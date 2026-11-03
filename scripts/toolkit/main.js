@@ -9,6 +9,7 @@ import { installToolkitSheetButton } from './sheet-button.js';
 import { actorEngenhocas } from './engenhocas/engenhocas-rules.js';
 import { registerDirectUseSetting, installDirectUse } from './engenhocas/direct-use.js';
 import { registerPoderesSetting } from './poderes/poderes-actions.js';
+import { registerLojaSetting } from './loja/loja-actions.js';
 import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-migration.js';
 
 import { renderToolkitHub } from './ui/hub-view.js';
@@ -30,6 +31,7 @@ const activateEngenhoca = lazy('./engenhocas/engenhocas-actions.js', 'activateEn
 const openHome = lazy('./home/home-app.js', 'openHome');
 const openFabricacao = lazy('./fabricacao/fabricacao-app.js', 'openFabricacao');
 const openGolpe = lazy('./golpe/golpe-app.js', 'openGolpe');
+const openLoja = lazy('./loja/loja-app.js', 'openLoja');
 const getSpellIndex = lazy('./core/spell-index.js', 'getSpellIndex');
 const reloadCompendiums = () => Promise.all([
   import('./core/spells/spell-catalog.js').then(m => m.getSpellCatalog({ refresh: true })),
@@ -63,6 +65,7 @@ export function bindToolkitHub(root,{
     leveler:()=> (services.openLeveler??openPlanner)({actor}),
     fabricacao:()=> openFabricacao({actor}),
     golpe:()=> openGolpe({actor}),
+    loja:()=> openLoja({actor}),
     regras:()=> openRegras({actor})
   };
   const onError=(action,error)=>{
@@ -107,6 +110,7 @@ if (globalThis.Hooks?.once) {
     registerTableRulesSetting();
     registerDirectUseSetting();
     registerPoderesSetting();
+    registerLojaSetting();
     game.settings.registerMenu?.(MODULE_ID, 'tableRulesMenu', { name: 'Regras da mesa', label: 'Abrir Regras da mesa', hint: 'Regras opcionais dos livros e homebrews (atributos, raças e devoções abertas, complicações, idade, origens, distinções).', icon: 'fa-solid fa-scale-balanced', type: RegrasApp, restricted: true });
     globalThis.game.t20Toolkit=Object.freeze({
       version:MODULE_VERSION, features:TOOLKIT_FEATURES,
@@ -123,6 +127,7 @@ if (globalThis.Hooks?.once) {
       usurpador:Object.freeze({open:openUsurpador}),
       fabricacao:Object.freeze({open:openFabricacao}),
       golpe:Object.freeze({open:openGolpe}),
+      loja:Object.freeze({open:openLoja}),
       buscador:Object.freeze({open:openBuscador,profiles:actor=>casterContext(actor),index:getSpellIndex,invalidate:reloadCompendiums}),
       report:openReport,
       diagnostics:(o={})=>diagnostics(o),

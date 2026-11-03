@@ -8,5 +8,6 @@ export const TOOLKIT_FEATURES = Object.freeze([
   Object.freeze({ id:'engenhocas', short:'Fabrique, ative e instale aparatos', title:'Engenhocas', status:'available', description:'Bancada (ativar e consertar), Oficina (fabricar) e Aparatos, numa janela só.' }),
   Object.freeze({ id:'fabricacao', short:'Cozinhe, prepare alquímicos, poções e pergaminhos', title:'Fabricação', status:'available', description:'Comidas, preparados alquímicos, catalisadores, venenos, poções e pergaminhos: teste de Ofício, matéria-prima e refeição do dia.' }),
   Object.freeze({ id:'golpe', short:'Monte o Golpe Pessoal do Guerreiro', title:'Golpe Pessoal', status:'available', description:'Escolha os efeitos e a arma do Golpe Pessoal (Jogo do Ano e Heróis de Arton); ele aparece na janela de ataque com o custo em PM.' }),
+  Object.freeze({ id:'loja', short:'Compre e venda com troco e barganha', title:'Loja', status:'available', description:'Vitrine dos compêndios ou escolhida pelo mestre, balcão com compra e venda juntas, barganha com Diplomacia e troco automático na bolsa.' }),
   Object.freeze({ id:'regras', short:'Regras opcionais e homebrews da campanha', title:'Regras da mesa', status:'available', description:'Métodos de atributos, raças e devoções abertas, complicações, idade, origens extras, distinções e ganhos fora da progressão.' })
 ]);

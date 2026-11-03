@@ -10,10 +10,11 @@ const groups = Object.freeze([
   {label:'CONSULTA',ids:['buscador']},
   {label:'MAGIAS E ESTUDO',ids:['grimorio','escriba']},
   {label:'MECÂNICAS ESPECIAIS',ids:['usurpador','engenhocas','fabricacao','golpe']},
+  {label:'COMÉRCIO',ids:['loja']},
   {label:'MESTRE',ids:['regras']}
 ]);
-const glyph = Object.freeze({hub:'fa-house',leveler:'fa-route',buscador:'fa-magnifying-glass',grimorio:'fa-book',escriba:'fa-feather',usurpador:'fa-hand-sparkles',engenhocas:'fa-gears',fabricacao:'fa-mortar-pestle',golpe:'fa-hand-fist',regras:'fa-scale-balanced'});
-const supportedActions = Object.freeze({leveler:'Abrir Planejador',engenhocas:'Abrir Engenhocas',grimorio:'Abrir Grimório',buscador:'Abrir Buscador',escriba:'Abrir Escriba',usurpador:'Abrir Usurpador',fabricacao:'Abrir Fabricação',golpe:'Abrir Golpe Pessoal',regras:'Abrir Regras da mesa'});
+const glyph = Object.freeze({hub:'fa-house',leveler:'fa-route',buscador:'fa-magnifying-glass',grimorio:'fa-book',escriba:'fa-feather',usurpador:'fa-hand-sparkles',engenhocas:'fa-gears',fabricacao:'fa-mortar-pestle',golpe:'fa-hand-fist',loja:'fa-store',regras:'fa-scale-balanced'});
+const supportedActions = Object.freeze({leveler:'Abrir Planejador',engenhocas:'Abrir Engenhocas',grimorio:'Abrir Grimório',buscador:'Abrir Buscador',escriba:'Abrir Escriba',usurpador:'Abrir Usurpador',fabricacao:'Abrir Fabricação',golpe:'Abrir Golpe Pessoal',loja:'Abrir Loja',regras:'Abrir Regras da mesa'});
 const featureById=(features,id)=>features.find(f=>f?.id===id);
 
 export function orderedToolkitFeatures(features=TOOLKIT_FEATURES) {
