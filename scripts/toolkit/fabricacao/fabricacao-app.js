@@ -2,6 +2,7 @@
  * Fabricação — janela do Toolkit.
  * Receitas: comidas, preparados alquímicos, catalisadores e venenos dos compêndios, com o teste de Ofício,
  * a matéria-prima (um terço do preço) e o tempo (JdA, Ofício).
+ * Poções e pergaminhos: as magias da ficha viram itens de uso único (JdA p. 333): preço 30 × PM², CD 20 + PM.
  * Refeições: comidas da ficha, comer (refeição do dia, efeito de 1 dia) e encerrar o dia.
  */
 import { watchActor } from '../ui/live-refresh.js';
@@ -10,12 +11,13 @@ import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC } from '../core/wallet.js';
-import { KINDS, CRAFT_SKILLS, CRAFT_TIME, materialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
-import { getRecipeCatalog, crafterInfo, craftRecipe, sheetFoods, eatFood, activeFood, clearFood } from './fabricacao-actions.js';
+import { KINDS, CRAFT_SKILLS, CRAFT_TIME, materialCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
+import { getRecipeCatalog, crafterInfo, craftRecipe, spellRecipes, sheetFoods, eatFood, activeFood, clearFood } from './fabricacao-actions.js';
 import { MODULE_ID } from '../../constants.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const VIEWS = [['receitas', 'Receitas'], ['refeicoes', 'Refeições']];
+const VIEWS = [['receitas', 'Receitas'], ['magicos', 'Poções e pergaminhos'], ['refeicoes', 'Refeições']];
+const RECIPE_KINDS = Object.values(KINDS).filter(k => !k.magic);
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export class FabricacaoApp extends ApplicationV2 {
@@ -28,6 +30,7 @@ export class FabricacaoApp extends ApplicationV2 {
       view: FabricacaoApp.#onView,
       kind: FabricacaoApp.#onKind,
       craft: FabricacaoApp.#onCraft,
+      craftSpell: FabricacaoApp.#onCraftSpell,
       eat: FabricacaoApp.#onEat,
       endFood: FabricacaoApp.#onEndFood,
       newDay: FabricacaoApp.#onNewDay,
@@ -65,11 +68,11 @@ export class FabricacaoApp extends ApplicationV2 {
     const info = this.actor ? crafterInfo(this.actor) : null;
     const tabs = `<div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'refeicoes' && this.actor ? ` <span class="t20tk-count">${activeFood(this.actor).filter(e => e.flags?.[MODULE_ID]?.food?.day).length}</span>` : ''}</button>`).join('')}
       ${this.ui.view === 'refeicoes' && this.actor ? '<span class="t20tk-eng-tools"><button type="button" class="t20tk-ui-button" data-action="newDay" title="Encerra as refeições do dia"><i class="fa-solid fa-sun" inert></i> Novo dia</button></span>' : ''}</div>`;
-    const body = this.ui.view === 'refeicoes' ? this.#renderMeals() : this.#renderRecipes(info);
+    const body = this.ui.view === 'refeicoes' ? this.#renderMeals() : this.ui.view === 'magicos' ? this.#renderMagic(info) : this.#renderRecipes(info);
     return toolFrame({
       tool: 'fabricacao', extra: 't20tk-eng t20tk-fab', actor: this.actor, who: '',
       eyebrow: 'Ofício', title: 'Fabricação',
-      subtitle: 'Comidas e alquimia: teste de Ofício, matéria-prima (um terço do preço) e um dia de trabalho.'
+      subtitle: 'Comidas, alquimia, poções e pergaminhos: teste de Ofício, matéria-prima (um terço do preço) e um dia de trabalho.'
     }, `${this.#renderStatus(info)}${tabs}${body}`);
   }
 
@@ -79,22 +82,23 @@ export class FabricacaoApp extends ApplicationV2 {
       const s = info.skills[k];
       return s ? `${sign(s.value)}${s.trained ? '' : ' (não treinado)'}` : '—';
     };
-    const tools = ['cozi', 'alqu'].filter(k => info.tools[k]).map(k => CRAFT_SKILLS[k].short);
+    const tools = ['cozi', 'alqu', 'escr'].filter(k => info.tools[k]).map(k => CRAFT_SKILLS[k].short);
     return `<section class="t20tk-eng-status"><div class="t20tk-metrics">
       ${metric('Ofício (cozinheiro)', skill('cozi'))}
       ${metric('Ofício (alquimista)', skill('alqu'))}
+      ${this.ui.view === 'magicos' ? metric('Ofício (escriba)', skill('escr')) : ''}
       ${metric('Instrumentos', tools.length ? tools.join(', ') : 'nenhum')}
       ${metric('Dinheiro', formatTC(info.money))}
       ${metric('PM', String(info.pm))}
-    </div>${info.mestreCuca || info.instavel ? `<p class="t20tk-bz-note">${[info.mestreCuca ? 'Mestre Cuca: +1 nos bônus numéricos das comidas que você faz.' : '', info.instavel ? 'Catalizador Instável: preparados na hora, por 3 PM.' : ''].filter(Boolean).join(' ')}</p>` : ''}</section>`;
+    </div>${info.mestreCuca || info.instavel || info.sintese ? `<p class="t20tk-bz-note">${[info.mestreCuca ? 'Mestre Cuca: +1 nos bônus numéricos das comidas que você faz.' : '', info.instavel ? 'Catalisador Instável: preparados e poções na hora, por 3 PM.' : '', info.sintese ? 'Síntese Rápida: o dobro de doses de alquímicos e poções.' : ''].filter(Boolean).join(' ')}</p>` : ''}</section>`;
   }
 
   #renderRecipes(info) {
-    const counts = Object.fromEntries(Object.keys(KINDS).map(k => [k, (this.recipes ?? []).filter(r => r.kind === k).length]));
+    const counts = Object.fromEntries(RECIPE_KINDS.map(k => [k.id, (this.recipes ?? []).filter(r => r.kind === k.id).length]));
     const chip = (value, label, n = null) => `<button type="button" class="t20tk-chip ${this.ui.kind === value ? 'is-on' : ''}" data-action="kind" data-value="${value}">${escapeHtml(label)}${n !== null ? ` <span class="t20tk-count">${n}</span>` : ''}</button>`;
     const filters = `<section class="t20tk-bz-filters">
       <label class="t20tk-search"><span aria-hidden="true"><i class="fa-solid fa-magnifying-glass" inert></i></span><input type="search" data-fab-query value="${escapeHtml(this.ui.query)}" placeholder="Buscar pelo nome ou livro…" aria-label="Buscar receita"></label>
-      <div class="t20tk-chips" role="group" aria-label="Tipo">${chip('', 'Todos')}${Object.values(KINDS).map(k => chip(k.id, k.plural, counts[k.id])).join('')}</div>
+      <div class="t20tk-chips" role="group" aria-label="Tipo">${chip('', 'Todos')}${RECIPE_KINDS.map(k => chip(k.id, k.plural, counts[k.id])).join('')}</div>
       <span class="t20tk-bz-count" data-fab-count>${this.rows().length} receitas</span>
     </section>`;
     return `${filters}<ol class="t20tk-bz-list" data-region="results">${this.#renderRows(info)}</ol>`;
@@ -119,6 +123,31 @@ export class FabricacaoApp extends ApplicationV2 {
         side: `<span class="t20tk-pill">${escapeHtml(r.priced ? `T$ ${r.price.toLocaleString('pt-BR')}` : 'sem preço')}</span>${canClick ? `<button type="button" class="t20tk-ui-button ${status === 'allowed' ? 't20tk-ui-button--primary' : ''}" data-action="craft" data-uuid="${escapeHtml(r.uuid)}">Fabricar…</button>` : ''}`
       });
     }).join('');
+  }
+
+  #renderMagic(info) {
+    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para fabricar poções e pergaminhos.</p>';
+    const { rights } = info;
+    const gm = !!game.user?.isGM;
+    const who = [
+      rights.scroll ? `Pergaminhos: ${rights.sources.scroll.join(' e ')}${rights.scrollHalf ? ' (matéria-prima pela metade)' : ''}` : 'Pergaminhos: precisa de Escrever Pergaminho',
+      rights.potionCircle ? `Poções até o ${rights.potionCircle}º círculo: ${rights.sources.potion.join(', ')}` : 'Poções: precisa de Preparar Poção ou Alquimista Iniciado'
+    ];
+    const head = `<p class="t20tk-bz-note">${escapeHtml(who.join(' · '))}. Preço T$ 30 × PM², CD 20 + PM, matéria-prima um terço do preço, um dia. Poções aceitam aprimoramentos ao fabricar; pergaminhos, ao ativar.</p>`;
+    const list = spellRecipes(this.actor, info);
+    if (!list.length) return `${head}<p class="t20tk-bz-empty">Nenhuma magia na ficha. Poções e pergaminhos usam magias (ou fórmulas) que você conhece.</p>`;
+    const line = o => {
+      const r = o.recipe;
+      return `${escapeHtml(r.kind === 'pergaminho' ? 'Pergaminho' : r.kindLabel)} <b>CD ${r.dc}</b> · T$ ${r.price.toLocaleString('pt-BR')} · matéria-prima <b>${escapeHtml(formatTC(magicMaterialCost(r, { rights })))}</b>${o.ok ? '' : ` <small>(${escapeHtml(o.reason)})</small>`}`;
+    };
+    const button = (o, kind, label) => (this.actor.isOwner && (o.ok || gm)
+      ? `<button type="button" class="t20tk-ui-button ${o.ok ? 't20tk-ui-button--primary' : ''}" data-action="craftSpell" data-id="${escapeHtml(o.recipe.spellId)}" data-kind="${kind}"${o.ok ? '' : ' title="Só o mestre pode fabricar sem o poder"'}>${label}</button>` : '');
+    return `${head}<ol class="t20tk-bz-list t20tk-fab-magic" data-region="results">${list.map(({ spell, scroll, potion }) => cardHTML({
+      img: spell.img, status: scroll.ok || potion.ok ? 'allowed' : 'blocked', name: spell.name,
+      metaHtml: `${Number(spell.system?.circulo) || 1}º círculo • ${scroll.recipe.basePM} PM`,
+      metaExtra: `<span class="t20tk-card-sub">${line(scroll)}</span><span class="t20tk-card-sub">${line(potion)}</span>${spell.system?.source ? `<span class="t20tk-card-source">${escapeHtml(spell.system.source)}</span>` : ''}`,
+      side: `${button(scroll, 'pergaminho', '<i class="fa-solid fa-scroll" inert></i> Pergaminho…')}${button(potion, 'pocao', '<i class="fa-solid fa-flask-vial" inert></i> Poção…')}`
+    })).join('')}</ol>`;
   }
 
   #renderMeals() {
@@ -181,6 +210,18 @@ export class FabricacaoApp extends ApplicationV2 {
     const recipe = this.recipes?.find(r => r.uuid === target.dataset.uuid);
     if (!recipe) return;
     try { await craftRecipe(this.actor, recipe); }
+    catch (error) {
+      console.error('[T20 Toolkit] Fabricação:', error);
+      ui.notifications.error(`Não foi possível fabricar: ${error.message}`);
+    }
+  }
+
+  static async #onCraftSpell(event, target) {
+    if (!this.actor) return;
+    const entry = spellRecipes(this.actor).find(e => e.spell.id === target.dataset.id);
+    if (!entry) return;
+    const recipe = target.dataset.kind === 'pocao' ? entry.potion.recipe : entry.scroll.recipe;
+    try { await craftRecipe(this.actor, recipe, { spell: entry.spell }); }
     catch (error) {
       console.error('[T20 Toolkit] Fabricação:', error);
       ui.notifications.error(`Não foi possível fabricar: ${error.message}`);
