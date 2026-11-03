@@ -10,6 +10,7 @@ import { planejadorBatch } from './batches/planejador.js';
 import { fabricacaoBatch } from './batches/fabricacao.js';
 import { golpeBatch } from './batches/golpe.js';
 import { poderesBatch } from './batches/poderes.js';
+import { lojaBatch } from './batches/loja.js';
 import { cleanup } from './helpers.js';
 
 const BATCHES = [
@@ -19,7 +20,8 @@ const BATCHES = [
   ['t20-toolkit.planejador', 'T20 Toolkit: Planejador', planejadorBatch],
   ['t20-toolkit.fabricacao', 'T20 Toolkit: Fabricação', fabricacaoBatch],
   ['t20-toolkit.golpe', 'T20 Toolkit: Golpe Pessoal', golpeBatch],
-  ['t20-toolkit.poderes', 'T20 Toolkit: Automações de poderes', poderesBatch]
+  ['t20-toolkit.poderes', 'T20 Toolkit: Automações de poderes', poderesBatch],
+  ['t20-toolkit.loja', 'T20 Toolkit: Loja', lojaBatch]
 ];
 
 Hooks.on('quenchReady', quench => {

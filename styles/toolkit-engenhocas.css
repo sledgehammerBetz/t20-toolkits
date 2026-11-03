@@ -67,3 +67,14 @@
 .t20tk-golpe .t20tk-golpe-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 var(--t20-pad) 14px; }
 .t20tk-golpe .t20tk-golpe-foot .t20tk-bz-note { margin: 0; flex: 1 1 240px; }
 .t20tk-chat button[data-t20tk-golpe] { margin-top: 6px; }
+
+/* Loja */
+.t20tk-loja .t20tk-loja-counter .t20tk-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 10px 0; }
+.t20tk-loja .t20tk-loja-line .t20tk-card-side { display: flex; align-items: center; gap: 6px; }
+.t20tk-loja .t20tk-loja-qty { width: 64px; height: 30px; text-align: center; }
+.t20tk-loja .t20tk-loja-actions { justify-content: flex-end; margin-top: 8px; }
+.t20tk-loja .t20tk-loja-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 12px; margin-bottom: 8px; }
+.t20tk-loja .t20tk-loja-grid .t20tk-pl-field { display: flex; flex-direction: column; gap: 4px; }
+.t20tk-loja .t20tk-loja-drop { margin: 0 0 8px; padding: 12px; border: 2px dashed var(--t20-border-subtle); border-radius: var(--t20-radius); color: var(--t20-text-secondary, inherit); text-align: center; }
+.t20tk-loja .t20tk-loja-drop.is-over { border-color: var(--t20-accent); color: var(--t20-accent); }
+@media (max-width: 720px) { .t20tk-loja .t20tk-loja-counter .t20tk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

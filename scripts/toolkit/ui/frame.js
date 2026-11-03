@@ -17,6 +17,7 @@ export const TOOLS = Object.freeze([
   { id: 'engenhocas', icon: 'fa-solid fa-gears', label: 'Engenhocas' },
   { id: 'fabricacao', icon: 'fa-solid fa-mortar-pestle', label: 'Fabricação' },
   { id: 'golpe', icon: 'fa-solid fa-hand-fist', label: 'Golpe Pessoal' },
+  { id: 'loja', icon: 'fa-solid fa-store', label: 'Loja' },
   { id: 'regras', icon: 'fa-solid fa-scale-balanced', label: 'Regras da mesa', bottom: true }
 ]);
 

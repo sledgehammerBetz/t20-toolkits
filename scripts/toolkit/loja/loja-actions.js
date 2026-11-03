@@ -1,0 +1,232 @@
+/**
+ * Loja — dados e ações: configuração da loja (mestre), catálogo dos compêndios, inventário vendável,
+ * barganha (Diplomacia contra a Vontade do negociante) e o acerto do balcão (paga, recebe, entrega e tira itens).
+ * O jogador mexe só na própria ficha (dinheiro e itens): não precisa do mestre conectado.
+ */
+import { MODULE_ID } from '../../constants.js';
+import { fold, actorPowers } from '../core/t20.js';
+import { getCompendiumIndex } from '../core/spell-index.js';
+import { sheetSkills } from '../core/sheet-skills.js';
+import { coinsOf, totalTC, formatTC, formatCoins, payCoins, addCoins } from '../core/wallet.js';
+import { postCard, chatFlavor } from '../ui/chat.js';
+import {
+  CATEGORY, PHYSICAL_TYPES, normalizeShop, packKind, classifyItem, shopSells, buyUnitTC, sellUnitTC,
+  barganhaResult, traderPerks, settle, coinDelta, sellUnits, OFFENDED_SECONDS
+} from './loja-rules.js';
+
+export const SETTING = 'loja';
+
+export function registerLojaSetting() {
+  game.settings.register(MODULE_ID, SETTING, {
+    name: 'Loja', hint: 'Configuração da Loja do Toolkit (aba Mestre da janela).',
+    scope: 'world', config: false, type: Object, default: {},
+    onChange: () => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith?.('t20tk-loja-') && app.rendered) app.render(); }
+  });
+}
+
+export const getShop = () => { try { return normalizeShop(game.settings.get(MODULE_ID, SETTING)); } catch { return normalizeShop(); } };
+export async function setShop(patch) {
+  if (!game.user?.isGM) throw new Error('Só o mestre muda a loja.');
+  return game.settings.set(MODULE_ID, SETTING, normalizeShop({ ...getShop(), ...patch }));
+}
+
+/* ---------- catálogo ---------- */
+
+let catalog = null;
+
+/** Itens com preço de todos os compêndios de Item: [{ uuid, name, key, img, price, qty, type, tipo, category, mundane, book, packLabel, core }]. */
+export async function getShopCatalog({ refresh = false } = {}) {
+  if (catalog && !refresh) return catalog;
+  const out = [];
+  for (const { pack, entries } of await getCompendiumIndex({ refresh })) {
+    const label = pack.metadata?.label ?? pack.collection;
+    const kind = packKind(pack.collection, label);
+    for (const e of entries) {
+      if (!PHYSICAL_TYPES.includes(e.type)) continue;
+      const price = Number(e.system?.preco);
+      if (!(price > 0)) continue;
+      out.push(Object.freeze(catalogEntry({ ...e, uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}` }, { kind, label, core: pack.collection.startsWith('tormenta20.') })));
+    }
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || (b.core - a.core));
+  catalog = Object.freeze(out);
+  return catalog;
+}
+
+function catalogEntry(e, { kind = '', label = '', core = false } = {}) {
+  const c = classifyItem(e, kind);
+  return {
+    uuid: e.uuid, name: e.name, key: fold(e.name), img: e.img, price: Number(e.system?.preco) || 0,
+    qty: Math.max(1, Number(e.system?.qtd) || 1), type: e.type, tipo: e.system?.tipo ?? '', pack: kind,
+    category: c.category, mundane: c.mundane, book: e.system?.source ?? '', packLabel: label, core
+  };
+}
+
+/** Item de vitrine (configuração) → entrada de catálogo. */
+export const stockEntry = s => ({
+  ...catalogEntry({ uuid: s.uuid, name: s.name, img: s.img, type: s.type, system: { preco: s.price, tipo: s.tipo, qtd: s.data?.system?.qtd } }, { kind: s.pack, label: s.data ? 'Mundo' : '' }),
+  data: s.data ?? null
+});
+
+/** O que a loja tem à venda agora (catálogo inteiro ou vitrine), já sem as categorias que ela não vende. */
+export async function shopGoods(shop = getShop()) {
+  const list = shop.mode === 'vitrine' ? shop.stock.map(stockEntry) : await getShopCatalog();
+  return list.filter(e => shopSells(shop, e.category));
+}
+
+/** Entrada de vitrine a partir de um item (documento de compêndio ou do mundo). */
+export function toStock(doc) {
+  const world = !doc.pack;
+  const kind = doc.pack ? packKind(doc.pack, doc.compendium?.metadata?.label ?? '') : '';
+  const data = world ? (() => { const d = doc.toObject(); delete d._id; delete d.folder; delete d.ownership; d.flags ??= {}; return d; })() : null;
+  return { uuid: doc.uuid, name: doc.name, img: doc.img, price: Number(doc.system?.preco) || 0, type: doc.type, tipo: doc.system?.tipo ?? '', pack: kind, data };
+}
+
+/* ---------- ficha ---------- */
+
+/** O que a janela precisa da ficha. */
+export function traderInfo(actor, { contactsActive = false } = {}) {
+  const dipl = sheetSkills(actor).find(s => s.key === 'dipl') ?? { key: 'dipl', label: 'Diplomacia', value: 0 };
+  const perks = traderPerks(actorPowers(actor).map(p => p.name), { contactsActive });
+  const coins = coinsOf(actor);
+  return { coins, money: totalTC(coins), dipl, perks, offended: offendedUntil(actor) };
+}
+
+/** Até quando o negociante está ofendido com o personagem (segundos do mundo), ou 0. */
+export function offendedUntil(actor, shop = getShop()) {
+  const f = actor?.getFlag?.(MODULE_ID, 'loja')?.offended;
+  if (!f || f.shop !== shop.name) return 0;
+  const now = game.time?.worldTime ?? 0;
+  return Number(f.until) > now ? Number(f.until) : 0;
+}
+
+/** Itens da ficha que dá para vender: físicos, com preço e quantidade. [{ item, category, units, price, pack, unitTC }]. */
+export function sellable(actor, shop = getShop()) {
+  return [...(actor?.items ?? [])].filter(i => PHYSICAL_TYPES.includes(i.type)).map(item => {
+    const { category } = classifyItem(item);
+    const u = sellUnits(item, category);
+    return { item, category, ...u, unitTC: sellUnitTC(u.price, shop), equipped: !!item.system?.equipado };
+  }).filter(r => r.price > 0 && r.units > 0)
+    .sort((a, b) => a.item.name.localeCompare(b.item.name, 'pt-BR'));
+}
+
+/* ---------- barganha ---------- */
+
+/**
+ * Teste de Diplomacia oposto pela Vontade do negociante. Rola os dois, posta no chat e, se o personagem falhar por 5
+ * ou mais, marca o negociante como ofendido por uma semana. Devolve o resultado de `barganhaResult` (+ totais), ou null.
+ */
+export async function rollBarganha(actor, { extra = 0, shop = getShop() } = {}) {
+  if (!shop.barganha) { ui.notifications.warn(`${shop.name} não baixa os preços.`); return null; }
+  const dipl = sheetSkills(actor).find(s => s.key === 'dipl') ?? { label: 'Diplomacia', value: 0 };
+  const bonus = (Number(dipl.value) || 0) + (Number(extra) || 0);
+  const mine = await new Roll(`1d20 + ${bonus}`).evaluate();
+  const theirs = await new Roll(`1d20 + ${shop.will}`).evaluate();
+  const r = barganhaResult({ total: mine.total, bonus, willTotal: theirs.total, willBonus: shop.will });
+  const text = r.pct ? `preço ${r.pct}% a seu favor` : r.offended ? 'negociante ofendido' : 'sem mudança';
+  await mine.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'loja', title: `Barganha com ${shop.name}`, result: `Diplomacia ${mine.total} contra Vontade ${theirs.total}: ${text}`, tone: r.pct ? 'success' : r.offended ? 'error' : 'info' }) });
+  if (r.offended) await actor.setFlag(MODULE_ID, 'loja', { offended: { shop: shop.name, until: (game.time?.worldTime ?? 0) + OFFENDED_SECONDS } });
+  return { ...r, total: mine.total, willTotal: theirs.total };
+}
+
+/** Mestre: desfaz a ofensa. */
+export const forgive = actor => actor.unsetFlag(MODULE_ID, 'loja');
+
+/* ---------- balcão ---------- */
+
+/**
+ * Linhas do balcão prontas para `settle`.
+ * `cart`: { buy: { uuid: qty }, sell: { itemId: qty } }; `goods`: de `shopGoods`.
+ */
+export function cartLines(actor, cart, goods, shop = getShop()) {
+  const lines = [];
+  for (const [uuid, qty] of Object.entries(cart.buy ?? {})) {
+    const g = goods.find(x => x.uuid === uuid);
+    if (g && qty > 0) lines.push({ side: 'buy', uuid, name: g.name, img: g.img, qty, unitTC: buyUnitTC(g.price, shop), mundane: g.mundane, pack: g.qty, entry: g });
+  }
+  const mine = sellable(actor, shop);
+  for (const [id, qty] of Object.entries(cart.sell ?? {})) {
+    const s = mine.find(x => x.item.id === id);
+    if (s && qty > 0) lines.push({ side: 'sell', id, name: s.item.name, img: s.item.img, qty: Math.min(qty, s.units), unitTC: s.unitTC, pack: s.pack, max: s.units });
+  }
+  return lines;
+}
+
+/** Dados do item comprado, com a quantidade do pacote vezes `qty`. */
+async function boughtData(line) {
+  let data;
+  if (line.entry?.data) data = foundry.utils.deepClone(line.entry.data);
+  else {
+    const doc = await fromUuid(line.uuid);
+    if (!doc) throw new Error(`Não encontrei ${line.name} no compêndio.`);
+    data = game.items.fromCompendium(doc);
+  }
+  delete data._id;
+  foundry.utils.setProperty(data, 'system.qtd', Math.max(1, Number(data.system?.qtd) || 1) * line.qty);
+  foundry.utils.setProperty(data, `flags.${MODULE_ID}.bought`, { shop: getShop().name });
+  return data;
+}
+
+/** Item igual já na ficha para empilhar: consumíveis e tesouros de mesmo nome, que não foram fabricados. */
+const stackTarget = (actor, data) => (['consumivel', 'tesouro'].includes(data.type)
+  ? [...actor.items].find(i => i.type === data.type && i.name === data.name && !i.flags?.[MODULE_ID]?.crafted) ?? null
+  : null);
+
+/**
+ * Fecha o negócio: confere o dinheiro, ajusta as moedas (troco em prata e cobre), entrega os itens comprados e tira
+ * os vendidos. Devolve { result, before, after } ou null.
+ */
+export async function checkout(actor, cart, { barganha = 0, contactsActive = false, shop = getShop(), goods = null } = {}) {
+  if (!actor?.isOwner) { ui.notifications.warn('Você não pode alterar esta ficha.'); return null; }
+  if (offendedUntil(actor, shop) && !game.user.isGM) { ui.notifications.warn(`${shop.name} não quer negociar com ${actor.name}.`); return null; }
+  goods ??= await shopGoods(shop);
+  const lines = cartLines(actor, cart, goods, shop);
+  if (!lines.length) { ui.notifications.info('O balcão está vazio.'); return null; }
+  const perks = traderInfo(actor, { contactsActive }).perks;
+  const result = settle(lines, { barganha, perks });
+  const before = coinsOf(actor);
+  let after;
+  if (result.net > 0) {
+    after = payCoins(before, result.net);
+    if (!after) { ui.notifications.warn(`Dinheiro insuficiente: faltam ${formatTC(result.net - totalTC(before))}.`); return null; }
+  } else after = addCoins(before, -result.net);
+
+  // Itens primeiro (se algo falhar, o dinheiro não muda).
+  const create = [];
+  for (const l of result.lines.filter(x => x.side === 'buy')) {
+    const data = await boughtData(l);
+    const existing = stackTarget(actor, data);
+    if (existing) await existing.update({ 'system.qtd': (Number(existing.system?.qtd) || 0) + data.system.qtd });
+    else create.push(data);
+  }
+  if (create.length) await actor.createEmbeddedDocuments('Item', create);
+  const remove = [];
+  for (const l of result.lines.filter(x => x.side === 'sell')) {
+    const item = actor.items.get(l.id);
+    if (!item) continue;
+    const left = (Number(item.system?.qtd) || 0) - l.qty * l.pack;
+    if (left > 0) await item.update({ 'system.qtd': left });
+    else remove.push(item.id);
+  }
+  if (remove.length) await actor.deleteEmbeddedDocuments('Item', remove);
+  await actor.update({ 'system.dinheiro.tc': after.tc, 'system.dinheiro.tp': after.tp, 'system.dinheiro.to': after.to });
+
+  const delta = coinDelta(before, after);
+  const coinsText = c => (c.to || c.tp || c.tc ? formatCoins(c) : 'nenhum');
+  const fmt = l => `${l.qty > 1 || l.pack > 1 ? `${l.qty * (l.side === 'buy' ? Math.max(1, l.entry?.qty ?? 1) : l.pack)}× ` : ''}${l.name}`;
+  const note = l => `${formatTC(l.total)}${l.pct ? ` (${l.side === 'sell' ? '+' : '−'}${l.pct}% ${l.why})` : ''}`;
+  await postCard(actor, {
+    tool: 'loja', tone: 'success', title: result.net > 0 ? 'Compra feita' : result.buy ? 'Troca feita' : 'Venda feita', subtitle: `${actor.name} · ${shop.name}`,
+    rows: [
+      ...(result.buy ? [['Compras', formatTC(result.buy)]] : []),
+      ...(result.sell ? [['Vendas', formatTC(result.sell)]] : []),
+      [result.net > 0 ? 'Pagou' : 'Recebeu', formatTC(Math.abs(result.net))],
+      ...(result.net > 0 ? [['Moedas entregues', coinsText(delta.paid)], ['Troco', coinsText(delta.got)]] : []),
+      ['Bolsa agora', formatCoins(after)]
+    ],
+    items: result.lines.map(l => ({ name: `${l.side === 'sell' ? 'Vendeu' : 'Comprou'} ${fmt(l)}`, img: l.img, note: note(l) }))
+  });
+  return { result, before, after };
+}
+
+export { CATEGORY };
