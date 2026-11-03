@@ -38,6 +38,7 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 | **Engenhocas** | Fabricar, ativar, consertar e instalar aparatos |
 | **Fabricação** | Comidas (refeição do dia), preparados alquímicos, catalisadores, venenos, poções (com aprimoramentos) e pergaminhos |
 | **Golpe Pessoal** | Monta o golpe do Guerreiro (efeitos do Jogo do Ano e de Heróis de Arton, arma, custo em PM); ele aparece na janela de ataque da arma, com bloqueios e lembretes no chat |
+| **Automações de poderes** | Sem janela: a janela de ataque do sistema já vem marcada conforme o alvo e a rodada (Marca da Presa e Inimigo de, Ataque Furtivo, Sangue dos Inimigos, Estudar o Adversário, Primeiro Sangue), com acúmulos da cena e avisos no chat. Desliga em Configurações do módulo |
 | **Regras da mesa** (mestre) | Métodos de atributos (pontos, 4d6, 3d6, épica, Khalmyr, Nimb, Valkaria), raças e devoções abertas, complicações, idade, origens extras, distinções, ganhos extras e retreino |
 
 ## Para o mestre

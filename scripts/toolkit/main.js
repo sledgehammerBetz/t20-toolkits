@@ -8,6 +8,7 @@ import { casterContext } from './core/caster-context.js';
 import { installToolkitSheetButton } from './sheet-button.js';
 import { actorEngenhocas } from './engenhocas/engenhocas-rules.js';
 import { registerDirectUseSetting, installDirectUse } from './engenhocas/direct-use.js';
+import { registerPoderesSetting } from './poderes/poderes-actions.js';
 import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-migration.js';
 
 import { renderToolkitHub } from './ui/hub-view.js';
@@ -105,6 +106,7 @@ if (globalThis.Hooks?.once) {
     registerCastingGuardSetting();
     registerTableRulesSetting();
     registerDirectUseSetting();
+    registerPoderesSetting();
     game.settings.registerMenu?.(MODULE_ID, 'tableRulesMenu', { name: 'Regras da mesa', label: 'Abrir Regras da mesa', hint: 'Regras opcionais dos livros e homebrews (atributos, raças e devoções abertas, complicações, idade, origens, distinções).', icon: 'fa-solid fa-scale-balanced', type: RegrasApp, restricted: true });
     globalThis.game.t20Toolkit=Object.freeze({
       version:MODULE_VERSION, features:TOOLKIT_FEATURES,
@@ -142,6 +144,7 @@ if (globalThis.Hooks?.once) {
     installCastingGuard(); installDirectUse();
     import('./fabricacao/fabricacao-actions.js').then(m=>m.installFabricacao()).catch(error=>console.error('[T20 Toolkit] Fabricação:',error));
     import('./golpe/golpe-actions.js').then(m=>m.installGolpe()).catch(error=>console.error('[T20 Toolkit] Golpe Pessoal:',error));
+    import('./poderes/poderes-actions.js').then(m=>m.installPoderes()).catch(error=>console.error('[T20 Toolkit] Poderes:',error));
   });
   Hooks.once('ready',async()=>{
     try {
