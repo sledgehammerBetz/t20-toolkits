@@ -1,0 +1,63 @@
+/**
+ * Ações do mestre pelo socket do módulo (module.json: "socket": true).
+ * Um jogador pede (`gmCall`), o mestre ativo executa e devolve o resultado. Quem já é mestre executa direto.
+ * Cada ação registrada confere sozinha se quem pediu pode fazer aquilo: o pedido chega com o usuário.
+ */
+import { MODULE_ID } from '../../constants.js';
+
+const CHANNEL = `module.${MODULE_ID}`;
+const handlers = new Map();
+const pending = new Map();
+let installed = false;
+const TIMEOUT = 15000;
+
+/** Registra uma ação que só o mestre executa. `fn(payload, user)` devolve dados simples (JSON). */
+export function registerGmAction(name, fn) { handlers.set(name, fn); }
+
+const activeGM = () => globalThis.game?.users?.activeGM ?? null;
+
+/** Liga a escuta do socket (uma vez, no `ready`). */
+export function installSocket() {
+  if (installed || !globalThis.game?.socket) return;
+  installed = true;
+  game.socket.on(CHANNEL, async msg => {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.reply) {
+      if (msg.to !== game.user.id) return;
+      const p = pending.get(msg.reply);
+      if (!p) return;
+      pending.delete(msg.reply);
+      clearTimeout(p.timer);
+      if (msg.error) p.reject(new Error(msg.error)); else p.resolve(msg.result);
+      return;
+    }
+    if (!msg.action || !game.user.isGM || activeGM()?.id !== game.user.id) return;
+    const user = game.users.get(msg.userId);
+    let result = null, error = null;
+    try { result = await runLocal(msg.action, msg.payload, user); }
+    catch (e) { error = e?.message ?? String(e); console.error(`[T20 Toolkit] Ação do mestre ${msg.action}:`, e); }
+    game.socket.emit(CHANNEL, { reply: msg.id, to: msg.userId, result, error });
+  });
+}
+
+async function runLocal(action, payload, user) {
+  const fn = handlers.get(action);
+  if (!fn) throw new Error(`Ação desconhecida: ${action}`);
+  return fn(payload ?? {}, user ?? game.user);
+}
+
+/**
+ * Executa `action` como mestre. Mestre: na hora. Jogador: pede ao mestre conectado e espera a resposta
+ * (erro se não houver mestre ou se ele não responder em 15 s).
+ */
+export async function gmCall(action, payload = {}) {
+  if (game.user?.isGM) return runLocal(action, payload, game.user);
+  if (!activeGM()) throw new Error('Precisa de um mestre conectado.');
+  installSocket();
+  const id = foundry.utils.randomID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error('O mestre não respondeu.')); }, TIMEOUT);
+    pending.set(id, { resolve, reject, timer });
+    game.socket.emit(CHANNEL, { id, action, payload, userId: game.user.id });
+  });
+}
