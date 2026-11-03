@@ -10,13 +10,14 @@ import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, formatCoins, coinsOf, totalTC, toTC } from '../core/wallet.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { NDS, KINDS, TESOURO_POR_CENA, treasureTotals } from './tesouro-rules.js';
+import { AXES, bondGraph, feelingLabels, bondTone } from './lacos-rules.js';
 import {
   getGroup, setGroup, groupMembers, getStash, createStash, addMember, removeMember, playerCharacters, isMember,
-  memberCard, skillTable, groupLevel, stash, splitCoins, requestSplit, rollTreasure, postTreasure, deliverTreasure, entryLabel
+  memberCard, skillTable, actorBonds, saveBond, groupLevel, stash, splitCoins, requestSplit, rollTreasure, postTreasure, deliverTreasure, entryLabel
 } from './grupo-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const VIEWS = [['membros', 'Membros'], ['pericias', 'Perícias'], ['estoque', 'Estoque'], ['tesouro', 'Tesouro']];
+const VIEWS = [['membros', 'Membros'], ['pericias', 'Perícias'], ['estoque', 'Estoque'], ['lacos', 'Laços'], ['tesouro', 'Tesouro']];
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const bar = (label, v) => {
   const pct = v.max > 0 ? Math.max(0, Math.min(100, Math.round((v.value / v.max) * 100))) : 0;
@@ -69,11 +70,12 @@ export class GrupoApp extends ApplicationV2 {
     const body = this.ui.view === 'pericias' ? this.#renderSkills(members)
       : this.ui.view === 'estoque' ? this.#renderStash(group, members)
         : this.ui.view === 'tesouro' ? this.#renderTreasure(members)
+          : this.ui.view === 'lacos' ? this.#renderBonds(members)
           : this.#renderMembers(group, members);
     return toolFrame({
       tool: 'grupo', extra: 't20tk-eng t20tk-grupo', actor: this.actor, who: this.actor && !isMember(this.actor, group) ? 'fora do grupo' : '',
       eyebrow: 'Grupo', title: group.name,
-      subtitle: 'Quem está no grupo, o melhor de cada perícia, o estoque em comum e o tesouro dos combates.'
+      subtitle: 'Quem está no grupo, o melhor de cada perícia, o estoque em comum, os laços entre os personagens e o tesouro dos combates.'
     }, `${tabs}${body}`);
   }
 
@@ -102,6 +104,34 @@ export class GrupoApp extends ApplicationV2 {
       </div>
     </article>`).join('');
     return `${gmBar}<div class="t20tk-gr-cards">${cards}</div>`;
+  }
+
+  #renderBonds(members) {
+    if (members.length < 2) return '<p class="t20tk-bz-empty">Laços precisam de pelo menos dois membros no grupo.</p>';
+    const data = members.map(m => ({ id: m.id, name: m.name, img: m.img, bonds: actorBonds(m).filter(b => members.some(x => x.id === b.to)) }));
+    const g = bondGraph(data);
+    const name = id => members.find(m => m.id === id)?.name ?? '';
+    const tip = e => `${name(e.from)} → ${name(e.to)}: ${[e.labels.join(', '), e.note].filter(Boolean).join(' — ') || 'laço'}`;
+    const svg = `<svg class="t20tk-gr-graph" viewBox="0 0 ${g.size} ${g.size}" role="img" aria-label="Laços do grupo">
+      <defs>${['pos', 'neg', 'mix', 'none'].map(t => `<marker id="t20tk-arrow-${t}" class="is-${t}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>`).join('')}
+      ${g.nodes.map(n => `<clipPath id="t20tk-clip-${n.id}"><circle cx="${n.x}" cy="${n.y}" r="${g.r}"/></clipPath>`).join('')}</defs>
+      ${g.edges.map(e => `<line class="t20tk-gr-edge is-${e.tone}" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" marker-end="url(#t20tk-arrow-${e.tone})"><title>${escapeHtml(tip(e))}</title></line>`).join('')}
+      ${g.nodes.map(n => `<g class="t20tk-gr-node${this.actor?.id === n.id ? ' is-self' : ''}"><title>${escapeHtml(n.name)}</title><circle cx="${n.x}" cy="${n.y}" r="${g.r + 2}"/><image href="${escapeHtml(n.img)}" x="${n.x - g.r}" y="${n.y - g.r}" width="${g.r * 2}" height="${g.r * 2}" clip-path="url(#t20tk-clip-${n.id})" preserveAspectRatio="xMidYMin slice"/><text x="${n.x}" y="${n.y + g.r + 14}">${escapeHtml(n.name.split(' ')[0])}</text></g>`).join('')}
+    </svg>`;
+    const legend = '<p class="t20tk-bz-note t20tk-gr-legend"><span class="is-pos">positivo</span> <span class="is-neg">negativo</span> <span class="is-mix">misto</span> · Laços são só narrativos: não dão bônus em testes. Passe o mouse numa seta para ler o laço.</p>';
+    const list = data.filter(m => m.bonds.length).map(m => `<li><b>${escapeHtml(m.name)}</b><ul>${m.bonds.map(b => `<li class="is-${bondTone(b)}">${escapeHtml(name(b.to))}: ${escapeHtml(feelingLabels(b).join(', ') || '—')}${b.note ? ` <em>${escapeHtml(b.note)}</em>` : ''}</li>`).join('')}</ul></li>`).join('');
+    const me = this.actor;
+    let editor = '';
+    if (me?.isOwner && members.some(m => m.id === me.id)) {
+      const mine = actorBonds(me);
+      editor = `<section class="t20tk-fab-section" data-lacos-editor><h3>Laços de ${escapeHtml(me.name)}</h3>
+        <ol class="t20tk-gr-bond-edit">${members.filter(m => m.id !== me.id).map(m => {
+          const b = mine.find(x => x.to === m.id) ?? { feelings: {}, note: '' };
+          const sel = a => `<label class="t20tk-pl-field">${a.pos} / ${a.neg}<select name="${a.id}"><option value="">—</option><option value="pos" ${b.feelings[a.id] === 'pos' ? 'selected' : ''}>${a.pos}</option><option value="neg" ${b.feelings[a.id] === 'neg' ? 'selected' : ''}>${a.neg}</option></select></label>`;
+          return `<li data-lacos-to="${m.id}"><span class="t20tk-gr-bond-who"><img src="${escapeHtml(m.img)}" alt=""> ${escapeHtml(m.name)}</span>${AXES.map(sel).join('')}<label class="t20tk-pl-field t20tk-gr-bond-note">Nota <input type="text" name="note" maxlength="300" value="${escapeHtml(b.note)}" placeholder="Por quê?"></label></li>`;
+        }).join('')}</ol></section>`;
+    }
+    return `<section class="t20tk-fab-section t20tk-gr-bonds"><div class="t20tk-gr-graph-wrap">${svg}</div>${legend}${list ? `<ul class="t20tk-gr-bond-list">${list}</ul>` : '<p class="t20tk-bz-empty">Nenhum laço ainda.</p>'}</section>${editor}`;
   }
 
   #renderSkills(members) {
@@ -194,6 +224,13 @@ export class GrupoApp extends ApplicationV2 {
 
   _onRender() {
     const el = this.element;
+    el.querySelector('[data-lacos-editor]')?.addEventListener('change', async ev => {
+      const row = ev.target.closest('[data-lacos-to]');
+      if (!row || !this.actor) return;
+      const feelings = Object.fromEntries(AXES.map(a => [a.id, row.querySelector(`[name="${a.id}"]`)?.value ?? '']));
+      const note = row.querySelector('[name="note"]')?.value ?? '';
+      await this.#run(() => saveBond(this.actor, row.dataset.lacosTo, { feelings, note }));
+    });
     el.querySelector('[data-grupo-settings]')?.addEventListener('change', async ev => {
       if (ev.target.name === 'name') await setGroup({ name: ev.target.value });
     });

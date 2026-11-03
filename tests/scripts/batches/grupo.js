@@ -213,7 +213,23 @@ export function grupoBatch(context) {
       assert.equal(riq.system.preco, 140);
     });
 
-    it('janela: abas Membros, Perícias, Estoque e Tesouro', async () => {
+    it('laços: só narrativos, um por destino, apagados quando ficam vazios', async () => {
+      const L = await tk('grupo/lacos-rules.js');
+      let list = L.setBond([], 'b', { feelings: { afeto: 'pos', respeito: 'neg' }, note: ' amigos ' }, 'a');
+      assert.deepEqual(list, [{ to: 'b', feelings: { respeito: 'neg', afeto: 'pos' }, note: 'amigos' }]);
+      assert.equal(L.bondTone(list[0]), 'mix');
+      assert.deepEqual(L.feelingLabels(list[0]), ['Inferioridade', 'Afeto']);
+      list = L.setBond(list, 'b', { feelings: { afeto: '', respeito: '' }, note: '' }, 'a');
+      assert.deepEqual(list, []);
+      assert.deepEqual(L.setBond([], 'a', { note: 'eu mesmo' }, 'a'), []);
+      const g = L.bondGraph([{ id: 'a', bonds: [{ to: 'b', feelings: { afeto: 'pos' } }] }, { id: 'b', bonds: [{ to: 'a', feelings: { afeto: 'neg' } }] }, { id: 'c', bonds: [] }]);
+      assert.lengthOf(g.nodes, 3);
+      assert.deepEqual(g.edges.map(e => [e.tone, e.mutual]), [['pos', true], ['neg', true]]);
+      await A.saveBond(ladina, guerreiro.id, { feelings: { confianca: 'pos' }, note: 'salvou minha vida' });
+      assert.deepEqual(A.actorBonds(ladina), [{ to: guerreiro.id, feelings: { confianca: 'pos' }, note: 'salvou minha vida' }]);
+    });
+
+    it('janela: abas Membros, Perícias, Estoque, Laços e Tesouro', async () => {
       const G = await tk('grupo/grupo-app.js');
       const app = await openApp(() => G.openGrupo({ actor: guerreiro }));
       try {
@@ -222,6 +238,9 @@ export function grupoBatch(context) {
         assert.ok(app.element.querySelector('.t20tk-gr-table td.is-best'));
         await clickAndRender(app, '[data-action="view"][data-view="estoque"]');
         assert.ok(app.element.querySelector('[data-action="split"]'));
+        await clickAndRender(app, '[data-action="view"][data-view="lacos"]');
+        assert.ok(app.element.querySelector('.t20tk-gr-edge.is-pos'), 'seta do laço não apareceu');
+        assert.ok(app.element.querySelector('[data-lacos-to]'), 'editor de laços não apareceu');
         await clickAndRender(app, '[data-action="view"][data-view="tesouro"]');
         await clickAndRender(app, '[data-action="rollTreasure"]', { timeout: 15000 });
         assert.ok(app.treasure, 'tesouro não rolou');
