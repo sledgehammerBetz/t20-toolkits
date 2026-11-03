@@ -12,6 +12,7 @@ import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.j
 import { registerGmAction, gmCall } from '../core/socket.js';
 import { postCard } from '../ui/chat.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
+import { normalizeBonds, setBond } from './lacos-rules.js';
 import { rollTreasure as rollTreasureRules, finalEntries, treasureTotals, KINDS } from './tesouro-rules.js';
 
 export const SETTING = 'grupo';
@@ -403,3 +404,14 @@ export async function deliverTreasure(result, { actor = null } = {}) {
   return { tc, items: items.length, texts, target: actor?.name ?? getStash()?.name ?? 'estoque' };
 }
 
+
+/* ---------- laços (só narrativos) ---------- */
+
+/** Laços que o personagem tem com os outros (`flags.t20-toolkit.lacos`). */
+export const actorBonds = actor => normalizeBonds(actor?.getFlag?.(MODULE_ID, 'lacos'), actor?.id);
+
+/** Muda o laço de `actor` com `toId` (sentimentos e nota). Só quem controla a ficha. */
+export async function saveBond(actor, toId, patch) {
+  if (!actor?.isOwner) throw new Error('Só quem controla a ficha muda os laços dela.');
+  return actor.setFlag(MODULE_ID, 'lacos', setBond(actorBonds(actor), toId, patch, actor.id));
+}

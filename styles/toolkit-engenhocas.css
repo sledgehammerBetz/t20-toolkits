@@ -114,3 +114,27 @@
 .t20tk-grupo .t20tk-gr-roll li.is-text { color: var(--t20-text-secondary); }
 .t20tk-grupo .t20tk-gr-treasure-form .t20tk-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 720px) { .t20tk-grupo .t20tk-gr-coins .t20tk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.t20tk-grupo .t20tk-gr-graph-wrap { display: flex; justify-content: center; }
+.t20tk-grupo .t20tk-gr-graph { width: 100%; max-width: 440px; height: auto; }
+.t20tk-grupo .t20tk-gr-node circle { fill: var(--t20-bg-surface-alt); stroke: var(--t20-border-strong); stroke-width: 2; }
+.t20tk-grupo .t20tk-gr-node.is-self circle { stroke: var(--t20-accent); stroke-width: 3; }
+.t20tk-grupo .t20tk-gr-node text { fill: var(--t20-text-primary); font-size: 12px; font-weight: 700; text-anchor: middle; }
+.t20tk-grupo .t20tk-gr-edge { stroke-width: 2.5; stroke: var(--t20-text-secondary); }
+.t20tk-grupo .t20tk-gr-edge.is-pos, .t20tk-grupo marker.is-pos path { stroke: var(--t20-success); fill: var(--t20-success); }
+.t20tk-grupo .t20tk-gr-edge.is-neg, .t20tk-grupo marker.is-neg path { stroke: var(--t20-error); fill: var(--t20-error); }
+.t20tk-grupo .t20tk-gr-edge.is-mix, .t20tk-grupo marker.is-mix path { stroke: var(--t20-warning); fill: var(--t20-warning); }
+.t20tk-grupo marker.is-none path { fill: var(--t20-text-secondary); }
+.t20tk-grupo .t20tk-gr-legend .is-pos { color: var(--t20-success); font-weight: 700; }
+.t20tk-grupo .t20tk-gr-legend .is-neg { color: var(--t20-error); font-weight: 700; }
+.t20tk-grupo .t20tk-gr-legend .is-mix { color: var(--t20-warning); font-weight: 700; }
+.t20tk-grupo .t20tk-gr-bond-list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+.t20tk-grupo .t20tk-gr-bond-list ul { margin: 2px 0 6px; padding-left: 16px; }
+.t20tk-grupo .t20tk-gr-bond-list li.is-pos::marker { color: var(--t20-success); }
+.t20tk-grupo .t20tk-gr-bond-list li.is-neg::marker { color: var(--t20-error); }
+.t20tk-grupo .t20tk-gr-bond-list li.is-mix::marker { color: var(--t20-warning); }
+.t20tk-grupo .t20tk-gr-bond-edit { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.t20tk-grupo .t20tk-gr-bond-edit > li { display: grid; grid-template-columns: 160px repeat(3, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 8px; align-items: end; padding: 6px 8px; border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); }
+.t20tk-grupo .t20tk-gr-bond-edit .t20tk-pl-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+.t20tk-grupo .t20tk-gr-bond-who { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+.t20tk-grupo .t20tk-gr-bond-who img { width: 32px; height: 32px; object-fit: cover; object-position: top; border: 0; border-radius: 50%; }
+@media (max-width: 720px) { .t20tk-grupo .t20tk-gr-bond-edit > li { grid-template-columns: 1fr 1fr; } }
