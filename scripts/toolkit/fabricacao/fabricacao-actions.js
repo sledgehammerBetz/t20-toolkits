@@ -290,7 +290,9 @@ export async function eatFood(actor, item) {
   if (food.special) {
     if (b.tempPV) updates['system.attributes.pv.temp'] = tempAfter(actor.system?.attributes?.pv?.temp, b.tempPV);
     if (b.tempPM) updates['system.attributes.pm.temp'] = tempAfter(actor.system?.attributes?.pm?.temp, b.tempPM);
-    const fx = foodEffects({ name: item.name, img: item.img, description: item.system?.description?.value ?? '', benefit: b, worldTime: game.time.worldTime, origin: item.uuid, moduleId: MODULE_ID });
+    // Origem no ator, não no item: com a transferência antiga do sistema, apagar o item (última unidade comida)
+    // apagaria junto os efeitos que apontam para ele, e a refeição do dia sumiria.
+    const fx = foodEffects({ name: item.name, img: item.img, description: item.system?.description?.value ?? '', benefit: b, worldTime: game.time.worldTime, origin: actor.uuid, moduleId: MODULE_ID });
     await actor.createEmbeddedDocuments('ActiveEffect', fx);
   }
   if (Object.keys(updates).length) await actor.update(updates);
