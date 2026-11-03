@@ -2,9 +2,9 @@
  * Bases (Heróis de Arton, p. 244–251): Tabela 3-6 contra os valores do sistema, pré-requisitos e limite de cômodos,
  * segurança (tipo, guarita, casa da guarda, quarto do capitão, gárgula, máximo 20), invasores, mobílias por cômodo,
  * suíte só para quem dorme nela e o efeito "Estruturas" na ficha dos residentes.
- * Personagens: Nobre com T$ 2.000 (Nobreza treinada) e Guerreira sem dinheiro; as bases se chamam "[Teste] …".
+ * Personagens: Nobre com T$ 2.000 (Nobreza treinada) e Guerreira (guerreira 1, para ter PV e PM) sem dinheiro; as bases se chamam "[Teste] …".
  */
-import { tk, makeActor, cleanup, openApp, waitFor, wait } from '../helpers.js';
+import { tk, makeActor, classData, cleanup, openApp, waitFor, wait } from '../helpers.js';
 
 export function basesBatch(context) {
   const { describe, it, assert, before, after } = context;
@@ -25,7 +25,7 @@ export function basesBatch(context) {
       R = await tk('bases/bases-rules.js');
       A = await tk('bases/bases-actions.js');
       nobre = await makeActor('Nobre', { attrs: { int: 2, car: 3 }, system: { pericias: { nobr: { treinado: true } }, dinheiro: { tp: 2000, tc: 0, to: 0 } } });
-      guerreira = await makeActor('Guerreira', { attrs: { for: 3, con: 2 }, system: { dinheiro: { tp: 0, tc: 0, to: 0 } } });
+      guerreira = await makeActor('Guerreira', { attrs: { for: 3, con: 2 }, system: { dinheiro: { tp: 0, tc: 0, to: 0 } }, items: [classData('Guerreiro', 1)] });
     });
     after(async () => {
       for (const b of game.actors.filter(a => a.type === 'bases' && a.name.startsWith('[Teste] '))) await b.delete();

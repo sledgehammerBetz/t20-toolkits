@@ -2,10 +2,10 @@
  * Domínios (Heróis de Arton, p. 314–327): 80 construções, terreno, governar (exemplo do livro: 2 → 3 com CD 26 e
  * 15 LO), pré-requisitos, batalha simplificada (exemplo do livro), eventos, impostos e manutenção, ações por turno,
  * benefícios na ficha do regente (e de quem o mestre indicar), domínio místico com PM = nível².
- * Personagens: Regente com T$ 12.000 e Nobreza treinada; Conselheira do grupo. As configurações `grupo` e
+ * Personagens: Regente (nobre 1, para ter PV e PM) com T$ 12.000 e Nobreza treinada; Conselheira do grupo. As configurações `grupo` e
  * `dominios` voltam ao que eram no fim.
  */
-import { tk, makeActor, cleanup, openApp, waitFor, wait } from '../helpers.js';
+import { tk, makeActor, classData, cleanup, openApp, waitFor, wait } from '../helpers.js';
 
 export function dominiosBatch(context) {
   const { describe, it, assert, before, after } = context;
@@ -30,7 +30,7 @@ export function dominiosBatch(context) {
       savedGroup = game.settings.get('t20-toolkit', 'grupo');
       savedDom = game.settings.get('t20-toolkit', 'dominios');
       await game.settings.set('t20-toolkit', 'dominios', {});
-      regente = await makeActor('Regente', { attrs: { int: 2, car: 2 }, system: { pericias: { nobr: { treinado: true } }, dinheiro: { tp: 12000, tc: 0, to: 0 } } });
+      regente = await makeActor('Regente', { attrs: { int: 2, car: 2 }, system: { pericias: { nobr: { treinado: true } }, dinheiro: { tp: 12000, tc: 0, to: 0 } }, items: [classData('Nobre', 1)] });
       conselheira = await makeActor('Conselheira', { attrs: { sab: 2 } });
       await game.settings.set('t20-toolkit', 'grupo', { name: '[Teste] Grupo', members: [regente.id, conselheira.id] });
     });

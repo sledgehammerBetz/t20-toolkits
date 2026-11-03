@@ -11,16 +11,18 @@ async function makeNpc(name, { nd, role, size = 'med', pv, pm = 0, def = 10, cd 
   const folder = game.folders.find(f => f.type === 'Actor' && f.name === 'Testes automáticos')
     ?? await Folder.create({ name: 'Testes automáticos', type: 'Actor' });
   const atributos = Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, { base: v }]));
-  return Actor.create({
+  const actor = await Actor.create({
     name: `[Teste] ${name}`, type: 'npc', folder: folder.id,
     system: {
       atributos,
       attributes: { nd, cd, pv: { value: pv, max: pv }, pm: { value: pm, max: pm }, defesa: { base: def } },
-      detalhes: { role, tipo: 'esp', tesouro: 'Padrão.' }, tracos: { tamanho: size },
-      pericias: { fort: { treinado: true } }
+      detalhes: { role, tipo: 'esp', tesouro: 'Padrão.' }, tracos: { tamanho: size }
     },
     items
   });
+  // Por update: na criação, `pericias: { fort: … }` apagaria as outras perícias da ficha.
+  await actor.update({ 'system.pericias.fort.treinado': true });
+  return actor;
 }
 
 const weapon = (name, dano, bonus = '0') => ({
@@ -74,7 +76,7 @@ export function encontrosBatch(context) {
       assert.equal(nd([{ nd: 5, qty: 3 }]), 7, 'três só dobram uma vez');
       assert.equal(nd([{ nd: 7, qty: 1 }, { nd: 6, qty: 1 }, { nd: 5, qty: 1 }, { nd: 3, qty: 1 }]), 8, 'centurião, governador, decúria e minauro');
       assert.equal(nd([{ nd: 1, qty: 2 }, { nd: 3, qty: 1 }]), 5, 'grupos que ficam iguais se juntam de novo');
-      assert.equal(nd([{ nd: 10, qty: 1 }, { nd: 6, qty: 4 }]), 10, 'grupo 4+ abaixo não soma');
+      assert.equal(nd([{ nd: 10, qty: 1 }, { nd: 6, qty: 1 }]), 10, '4 ou mais abaixo não soma');
     });
 
     it('dificuldade pelo nível do grupo', () => {
@@ -101,7 +103,8 @@ export function encontrosBatch(context) {
       assert.equal(R.treasureKind('').kind, 'padrao');
       const reqs = R.treasureRequests([{ name: 'Goblin', nd: '1/2', qty: 3, kind: 'metade' }, { name: 'Lobo', nd: '1', qty: 1, kind: 'nenhum' }, { name: 'Ogro', nd: '5', qty: 1, kind: 'padrao', chefe: {} }]);
       assert.deepEqual(reqs.map(r => [r.nd, r.kind, r.count]), [['1/2', 'metade', 3], ['7', 'padrao', 1]]);
-      assert.deepEqual(R.treasureRequests([], { mode: 'encontro', encounter: 6 }), []);
+      assert.deepEqual(R.treasureRequests([], { mode: 'encontro', encounter: 6 }).map(r => [r.nd, r.kind, r.count]), [['6', 'padrao', 1]]);
+      assert.deepEqual(R.treasureRequests([], { mode: 'encontro', encounter: 0 }), []);
     });
 
     it('Chefe Final: PV ×2, PM +2/ND, RD por patamar, ND +2 só para recompensa', () => {

@@ -33,7 +33,7 @@ export function buscadorBatch(context) {
       assert.equal(capacity.allowed, 4);
     });
 
-    it('Bola de Fogo (3º círculo) fica fora para o 1º nível', async () => {
+    it('Bola de Fogo (2º círculo) fica fora para o 1º nível', async () => {
       const r = evaluateSpell(await spell('Bola de Fogo'), ctxOf(mago).profiles);
       assert.equal(r.status, 'blocked');
     });
