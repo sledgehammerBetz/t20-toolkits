@@ -16,6 +16,7 @@ import { actorLevel } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
 import { chatFlavor, postCard } from '../ui/chat.js';
+import { registerStructureProvider, syncStructures } from '../core/structures.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
 import {
   PORTES, TIPOS, BUILD_COST, BUILD_DC, BUY_FACTOR, porteOf, tipoOf, comodoOf, comodoByName, mobiliaOf, mobiliaByName,
@@ -110,70 +111,30 @@ export function canPay(payer, tibares) {
 
 /* ---------- efeitos nos residentes ---------- */
 
-const queues = new Map();
-/** Uma sincronização por base de cada vez (as ações e os ganchos podem pedir juntas). */
-function queued(baseId, fn) {
-  const prev = queues.get(baseId) ?? Promise.resolve();
-  const next = prev.catch(() => null).then(fn);
-  queues.set(baseId, next.finally(() => { if (queues.get(baseId) === next) queues.delete(baseId); }));
-  return next;
-}
-
-const effectName = base => `Base: ${base.name}`;
-const ownEffects = (actor, baseId) => [...(actor?.effects ?? [])].filter(e => e.flags?.[F]?.base === baseId);
-
-/** Dados do efeito de um residente (null se a base não dá nada que mexa na ficha). */
-export function residentEffectData(base, state, actorId) {
+/** A base como estrutura para um residente (core/structures.js): benefícios somados dentro da base. */
+export function baseStructure(base, actorId, state = stateOf(base)) {
   const b = residentBenefits(state, actorId);
-  const changes = mergeChanges(b.changes);
-  if (!changes.length) return null;
-  return {
-    name: effectName(base), img: base.img || BASE_IMG, origin: base.uuid, disabled: false, transfer: false, changes,
-    description: `<p>Benefícios da base (${b.sources.map(s => `${s.name}: ${s.text}`).join('; ')}). Não se acumulam com outras estruturas (dádivas, domínios, negócios).</p>`,
-    flags: { [F]: { base: base.id } }
-  };
+  return { key: `base:${base.id}`, name: `Base: ${base.name}`, changes: mergeChanges(b.changes), sources: b.sources };
 }
+
+registerStructureProvider('bases', actor => worldBases().filter(b => isResident(b, actor)).map(b => baseStructure(b, actor.id)));
 
 /**
- * Refaz a base: segurança e número de cômodos na ficha da base e o efeito em cada residente.
- * Tira o efeito de quem deixou de morar nela. Só o mestre (ou quem controla todas as fichas) consegue gravar.
+ * Refaz a base: segurança e número de cômodos na ficha da base e o efeito "Estruturas" de cada residente
+ * (e de quem deixou de morar nela). Só o mestre (ou quem controla todas as fichas) consegue gravar.
  */
-export function syncBase(base) {
-  if (!base) return Promise.resolve(null);
-  return queued(base.id, async () => {
-    const fresh = game.actors.get(base.id) ?? base;
-    const state = stateOf(fresh);
-    const sec = security(state);
-    const patch = {};
-    if ((fresh.system?.seguranca?.bonus ?? 0) !== sec.bonus) patch['system.seguranca.bonus'] = sec.bonus;
-    if ((fresh.system?.rooms ?? 0) !== maxRooms(state)) patch['system.rooms'] = maxRooms(state);
-    if (Object.keys(patch).length) await fresh.update(patch);
-    const ids = new Set(residentIds(fresh));
-    for (const id of ids) {
-      const actor = game.actors.get(id);
-      if (!actor) continue;
-      const data = residentEffectData(fresh, state, id);
-      const [first, ...extra] = ownEffects(actor, fresh.id);
-      if (extra.length) await actor.deleteEmbeddedDocuments('ActiveEffect', extra.map(e => e.id));
-      if (!data) { if (first) await first.delete(); continue; }
-      if (first) await first.update({ name: data.name, img: data.img, changes: data.changes, description: data.description, disabled: false });
-      else await actor.createEmbeddedDocuments('ActiveEffect', [data]);
-    }
-    for (const actor of game.actors) {
-      if (ids.has(actor.id)) continue;
-      const stale = ownEffects(actor, fresh.id);
-      if (stale.length) await actor.deleteEmbeddedDocuments('ActiveEffect', stale.map(e => e.id));
-    }
-    return { security: sec.total, residents: ids.size };
-  });
-}
-
-/** Tira de todas as fichas o efeito de uma base apagada. */
-async function dropBaseEffects(baseId) {
-  for (const actor of game.actors) {
-    const stale = ownEffects(actor, baseId);
-    if (stale.length) await actor.deleteEmbeddedDocuments('ActiveEffect', stale.map(e => e.id));
-  }
+export async function syncBase(base) {
+  if (!base) return null;
+  const fresh = game.actors.get(base.id) ?? base;
+  const state = stateOf(fresh);
+  const sec = security(state);
+  const patch = {};
+  if ((fresh.system?.seguranca?.bonus ?? 0) !== sec.bonus) patch['system.seguranca.bonus'] = sec.bonus;
+  if ((fresh.system?.rooms ?? 0) !== maxRooms(state)) patch['system.rooms'] = maxRooms(state);
+  if (Object.keys(patch).length) await fresh.update(patch);
+  const ids = residentIds(fresh);
+  await syncStructures(ids);
+  return { security: sec.total, residents: ids.length };
 }
 
 /* ---------- ações do mestre ---------- */
@@ -566,7 +527,7 @@ export function installBases() {
     if ('residentes' in s || 'porte' in s || 'tipo' in s || 'seguranca' in s || 'name' in change || 'img' in change) later(actor);
   });
   for (const hook of ['createItem', 'deleteItem', 'updateItem']) Hooks.on(hook, item => { if (item.parent?.type === 'bases') later(item.parent); });
-  Hooks.on('deleteActor', actor => { if (actor.type === 'bases' && isActiveGM()) dropBaseEffects(actor.id).catch(e => console.error('[T20 Toolkit] Bases:', e)); });
+  Hooks.on('deleteActor', actor => { if (actor.type === 'bases' && isActiveGM()) syncStructures([]).catch(e => console.error('[T20 Toolkit] Bases:', e)); });
 }
 
 export { PORTES, TIPOS };
