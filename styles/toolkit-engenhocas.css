@@ -42,3 +42,6 @@
 .t20tk-fab .t20tk-fab-section > h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; border: 0; }
 .t20tk-fab .t20tk-fab-section .t20tk-bz-list { margin: 0; }
 .t20tk-fab .t20tk-bz-filters .t20tk-count { margin-left: 4px; }
+.t20tk-fab .t20tk-fab-magic .t20tk-card-side { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.t20tk-fab .t20tk-fab-magic .t20tk-card-sub { white-space: normal; }
+.t20tk-fab-confirm .t20tk-fab-augs { display: flex; flex-direction: column; gap: 4px; }
