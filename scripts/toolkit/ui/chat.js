@@ -4,9 +4,9 @@
  */
 import { escapeHtml } from '../core/t20.js';
 
-const ICONS = { planner: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 'fa-book', escriba: 'fa-feather', usurpador: 'fa-hand-sparkles', engenhocas: 'fa-gears', fabricacao: 'fa-mortar-pestle', golpe: 'fa-hand-fist', loja: 'fa-store', grupo: 'fa-people-group', poderes: 'fa-bolt', mesa: 'fa-dice-d20', hub: 'fa-house' };
+const ICONS = { planner: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 'fa-book', escriba: 'fa-feather', usurpador: 'fa-hand-sparkles', engenhocas: 'fa-gears', fabricacao: 'fa-mortar-pestle', golpe: 'fa-hand-fist', loja: 'fa-store', grupo: 'fa-people-group', poderes: 'fa-bolt', mesa: 'fa-dice-d20', encontros: 'fa-dragon', hub: 'fa-house' };
 const icon = tool => `<i class="fa-solid ${ICONS[tool] ?? 'fa-wand-sparkles'}" inert></i>`;
-const LABELS = { planner: 'Planejador', buscador: 'Buscador de Magias', grimorio: 'Grimório', escriba: 'Escriba Arcano', usurpador: 'Usurpador', engenhocas: 'Engenhocas', fabricacao: 'Fabricação', golpe: 'Golpe Pessoal', loja: 'Loja', grupo: 'Grupo', poderes: 'Automações de poderes', mesa: 'Mesa', hub: 'T20 Toolkit' };
+const LABELS = { planner: 'Planejador', buscador: 'Buscador de Magias', grimorio: 'Grimório', escriba: 'Escriba Arcano', usurpador: 'Usurpador', engenhocas: 'Engenhocas', fabricacao: 'Fabricação', golpe: 'Golpe Pessoal', loja: 'Loja', grupo: 'Grupo', poderes: 'Automações de poderes', mesa: 'Mesa', encontros: 'Encontros', hub: 'T20 Toolkit' };
 
 /**
  * @param {object} o
@@ -36,6 +36,8 @@ export function chatFlavor({ tool = 'hub', title = '', result = '', tone = 'info
   return `<div class="t20tk-chat t20tk-chat--flavor" data-tone="${tone}"><header><span class="t20tk-chat-icon">${icon(tool)}</span><span><small>${escapeHtml(LABELS[tool] ?? 'T20 Toolkit')}</small><strong>${escapeHtml(title)}</strong>${result ? `<em>${escapeHtml(result)}</em>` : ''}</span></header></div>`;
 }
 
-export async function postCard(actor, opts) {
-  return globalThis.ChatMessage?.create?.({ speaker: globalThis.ChatMessage.getSpeaker({ actor }), content: chatCard(opts) });
+/** Posta o cartão. `whisper: 'gm'` manda só para os mestres. */
+export async function postCard(actor, { whisper = null, ...opts } = {}) {
+  const to = whisper === 'gm' ? (globalThis.game?.users?.filter?.(u => u.isGM) ?? []).map(u => u.id) : null;
+  return globalThis.ChatMessage?.create?.({ speaker: globalThis.ChatMessage.getSpeaker({ actor }), content: chatCard(opts), ...(to ? { whisper: to } : {}) });
 }

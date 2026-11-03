@@ -138,3 +138,34 @@
 .t20tk-grupo .t20tk-gr-bond-who { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
 .t20tk-grupo .t20tk-gr-bond-who img { width: 32px; height: 32px; object-fit: cover; object-position: top; border: 0; border-radius: 50%; }
 @media (max-width: 720px) { .t20tk-grupo .t20tk-gr-bond-edit > li { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- Encontros ---------- */
+.t20tk-encontros .t20tk-en-cols { display: grid; grid-template-columns: minmax(300px, 2fr) minmax(380px, 3fr); gap: 12px; margin: 0 var(--t20-pad) 12px; align-items: start; }
+.t20tk-encontros .t20tk-en-cols > .t20tk-fab-section { margin: 0; }
+@media (max-width: 900px) { .t20tk-encontros .t20tk-en-cols { grid-template-columns: 1fr; } }
+.t20tk-encontros .t20tk-en-filters, .t20tk-encontros .t20tk-en-party { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: end; margin-bottom: 8px; }
+.t20tk-encontros .t20tk-en-filters .t20tk-pl-field, .t20tk-encontros .t20tk-en-party .t20tk-pl-field { flex: 0 1 auto; }
+.t20tk-encontros .t20tk-en-text { flex: 1 1 180px !important; }
+.t20tk-encontros .t20tk-en-party input[type="number"] { width: 70px; }
+.t20tk-encontros .t20tk-en-list { max-height: 520px; overflow-y: auto; }
+.t20tk-encontros .t20tk-en-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 6px; }
+.t20tk-encontros .t20tk-en-diff.is-pos strong { color: var(--t20-success); }
+.t20tk-encontros .t20tk-en-diff.is-warn strong { color: var(--t20-warning); }
+.t20tk-encontros .t20tk-en-diff.is-neg strong { color: var(--t20-error); }
+.t20tk-encontros .t20tk-en-diff strong { font-size: 13px; }
+.t20tk-encontros .t20tk-en-builder { margin: 6px 0 10px; }
+.t20tk-encontros .t20tk-en-entries { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; }
+.t20tk-encontros .t20tk-en-entry { padding: 6px 8px; border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface); }
+.t20tk-encontros .t20tk-en-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.t20tk-encontros .t20tk-en-entry-head img { width: 40px; height: 40px; object-fit: cover; border: 0; border-radius: var(--t20-radius); }
+.t20tk-encontros .t20tk-en-entry-name { display: flex; flex: 1 1 160px; flex-direction: column; min-width: 0; }
+.t20tk-encontros .t20tk-en-entry-name small { color: var(--t20-text-secondary); font-size: 11px; }
+.t20tk-encontros .t20tk-en-entry-head input[name="qty"] { width: 56px; }
+.t20tk-encontros .t20tk-en-entry .t20tk-chip { height: 28px; padding: 0 8px; font-size: 12px; }
+.t20tk-encontros .t20tk-en-sub { margin: 6px 0 0 48px; padding: 6px 8px; border-left: 3px solid var(--t20-accent); background: var(--t20-bg-surface-alt); border-radius: var(--t20-radius); }
+.t20tk-encontros .t20tk-en-sub .t20tk-bz-note { margin: 4px 0; }
+.t20tk-encontros .t20tk-en-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+.t20tk-encontros .t20tk-en-actions { display: flex; flex-direction: column; gap: 6px; }
+.t20tk-encontros .t20tk-en-actions .t20tk-wz-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.t20tk-encontros .t20tk-loja-drop { margin-top: 8px; padding: 10px; border: 1px dashed var(--t20-border-strong); border-radius: var(--t20-radius); text-align: center; font-size: 12px; color: var(--t20-text-secondary); }
+.t20tk-encontros .t20tk-loja-drop.is-over { border-color: var(--t20-accent); color: var(--t20-accent); }

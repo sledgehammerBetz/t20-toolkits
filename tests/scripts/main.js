@@ -13,6 +13,7 @@ import { poderesBatch } from './batches/poderes.js';
 import { lojaBatch } from './batches/loja.js';
 import { mesaBatch } from './batches/mesa.js';
 import { grupoBatch } from './batches/grupo.js';
+import { encontrosBatch } from './batches/encontros.js';
 import { cleanup } from './helpers.js';
 
 const BATCHES = [
@@ -25,7 +26,8 @@ const BATCHES = [
   ['t20-toolkit.poderes', 'T20 Toolkit: Automações de poderes', poderesBatch],
   ['t20-toolkit.loja', 'T20 Toolkit: Loja', lojaBatch],
   ['t20-toolkit.mesa', 'T20 Toolkit: Mesa', mesaBatch],
-  ['t20-toolkit.grupo', 'T20 Toolkit: Grupo', grupoBatch]
+  ['t20-toolkit.grupo', 'T20 Toolkit: Grupo', grupoBatch],
+  ['t20-toolkit.encontros', 'T20 Toolkit: Encontros', encontrosBatch]
 ];
 
 Hooks.on('quenchReady', quench => {
