@@ -36,7 +36,7 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 | **Escriba Arcano** | Copiar magias de pergaminhos e grimórios |
 | **Usurpador** | Usurpar magias divinas, Poder Capturado e Roubo Divino |
 | **Engenhocas** | Fabricar, ativar, consertar e instalar aparatos |
-| **Fabricação** | Comidas (refeição do dia), preparados alquímicos, catalisadores, venenos, poções (com aprimoramentos) e pergaminhos |
+| **Fabricação** | Comidas (refeição do dia, até cinco pratos), preparados alquímicos, catalisadores, venenos, poções (com aprimoramentos), pergaminhos e forja de itens superiores (melhorias e materiais especiais) e encantados |
 | **Golpe Pessoal** | Monta o golpe do Guerreiro (efeitos do Jogo do Ano e de Heróis de Arton, arma, custo em PM); ele aparece na janela de ataque da arma, com bloqueios e lembretes no chat |
 | **Loja** | Vitrine com os itens dos compêndios (ou só os que o mestre escolher, inclusive itens do mundo), balcão com compra e venda juntas, barganha com Diplomacia contra a Vontade do negociante, Negociação, Comerciante e Contatos no Submundo, e troco automático na bolsa. O mestre ajusta preços, quanto a loja paga por usados e se vende poções ou itens mágicos |
 | **Automações de poderes** | Sem janela: a janela de ataque do sistema já vem marcada conforme o alvo e a rodada (Marca da Presa e Inimigo de, Ataque Furtivo, Sangue dos Inimigos, Estudar o Adversário, Primeiro Sangue), com acúmulos da cena e avisos no chat. Aura Sagrada do Paladino segue os aliados dentro do raio (Aura Poderosa, de Cura, Ardente, de Invencibilidade e Antimagia). Desliga em Configurações do módulo |

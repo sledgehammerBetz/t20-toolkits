@@ -4,6 +4,7 @@
  * Ofício, Fabricar (JdA, perícias; texto do diário "Perícias" do sistema 1.5.015):
  * - matéria-prima custa um terço do preço do item;
  * - consumíveis levam um dia de trabalho; dá para fazer duas unidades no mesmo tempo com −5 no teste (pagando as duas);
+ *   pratos especiais levam 1 hora e podem ser até cinco com −5 (JdA p. 162; Gororoba e Água no Feijão, p. 95 e 90);
  * - CD 15 para itens simples (preparados, catalisadores...) e 20 para complexos (venenos...);
  * - sem os instrumentos do Ofício, −5 no teste.
  * Ofício (alquimista) fabrica alquímicos; Ofício (cozinheiro) fabrica alimentação.
@@ -11,6 +12,7 @@
  * "pode usar Sobrevivência no lugar de Ofício (cozinheiro)"): isso é lido da descrição.
  */
 import { toTC } from '../core/wallet.js';
+import { mealBatch, MEAL_TIME } from './forja-rules.js';
 
 export const CRAFT_SKILLS = Object.freeze({
   cozi: Object.freeze({ key: 'cozi', label: 'Ofício (cozinheiro)', short: 'cozinheiro' }),
@@ -34,6 +36,9 @@ export const RECIPE_TYPES = Object.freeze(['food', 'alchemy']);
 export const TWO_UNITS_PENALTY = -5;
 export const NO_TOOLS_PENALTY = -5;
 export const CRAFT_TIME = '1 dia';
+/** Tempo de trabalho da receita: pratos especiais levam 1 hora (JdA p. 162); outros consumíveis, 1 dia. */
+export const craftTime = recipe => (recipe?.kind === 'prato' ? MEAL_TIME : CRAFT_TIME);
+export const craftSeconds = recipe => (recipe?.kind === 'prato' ? 3600 : 86400);
 
 const ACCENT = { acute: '́', grave: '̀', circ: '̂', tilde: '̃', uml: '̈', cedil: '̧' };
 const NAMED = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ndash: '–', mdash: '—', ordm: 'º', ordf: 'ª', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
@@ -98,9 +103,13 @@ export function materialCost(price, { units = 1, half = false } = {}) {
  * @param {{units?:number, tools?:boolean}} o
  * @returns {{ dc:number, mods: Array<{label:string, value:number}> }}
  */
-export function craftCheck(recipe, { units = 1, tools = true } = {}) {
+export function craftCheck(recipe, { units = 1, tools = true, meal = {} } = {}) {
   const mods = [];
-  if (units > 1) mods.push({ label: 'Duas unidades', value: TWO_UNITS_PENALTY });
+  if (recipe?.kind === 'prato') {
+    // Pratos especiais (JdA p. 162): até cinco pratos com −5; Gororoba e Água no Feijão tiram a penalidade.
+    const { penalty } = mealBatch(units, meal);
+    if (penalty) mods.push({ label: `${units} pratos`, value: penalty });
+  } else if (units > 1) mods.push({ label: 'Duas unidades', value: TWO_UNITS_PENALTY });
   if (!tools) mods.push({ label: 'Sem instrumentos de ofício', value: NO_TOOLS_PENALTY });
   return { dc: recipe.dc, mods };
 }
