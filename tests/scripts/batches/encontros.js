@@ -1,0 +1,255 @@
+/**
+ * Encontros: ND do encontro (Ameaças de Arton p. 9), XP (Tormenta20 JdA p. 326), tesouro (JdA p. 327),
+ * Chefe Final (AdA p. 368) e Bando (AdA p. 388, Tabela 2-3 p. 382–384), montador por estrutura e a janela.
+ * Ameaças de exemplo: "[Teste] Aquin'ne" (lacaio ND 2, Pequeno, 14 PV, ataque +13 com 2d4+6, como o exemplo do
+ * cardume de aquin'ne do livro) e "[Teste] Ogro" (solo ND 5, 200 PV, 12 PM).
+ */
+import { tk, makeActor, cleanup, openApp, wait } from '../helpers.js';
+
+/** Ficha de NPC na pasta de testes. */
+async function makeNpc(name, { nd, role, size = 'med', pv, pm = 0, def = 10, cd = 10, attrs = {}, items = [] }) {
+  const folder = game.folders.find(f => f.type === 'Actor' && f.name === 'Testes automáticos')
+    ?? await Folder.create({ name: 'Testes automáticos', type: 'Actor' });
+  const atributos = Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, { base: v }]));
+  return Actor.create({
+    name: `[Teste] ${name}`, type: 'npc', folder: folder.id,
+    system: {
+      atributos,
+      attributes: { nd, cd, pv: { value: pv, max: pv }, pm: { value: pm, max: pm }, defesa: { base: def } },
+      detalhes: { role, tipo: 'esp', tesouro: 'Padrão.' }, tracos: { tamanho: size },
+      pericias: { fort: { treinado: true } }
+    },
+    items
+  });
+}
+
+const weapon = (name, dano, bonus = '0') => ({
+  name, type: 'arma', img: 'icons/svg/sword.svg',
+  system: { rolls: [
+    { name: 'Ataque', key: 'ataque0', type: 'ataque', parts: [['1d20', '', ''], ['luta', '', ''], [bonus, '', '']], versatil: '' },
+    { name: 'Dano', key: 'dano1', type: 'dano', parts: [[dano, 'corte', ''], ['', '', '']], versatil: '' }
+  ] }
+});
+
+export function encontrosBatch(context) {
+  const { describe, it, assert, before, after } = context;
+
+  describe('Encontros', function () {
+    this.timeout(60000);
+    let R, A, aquin, ogro, saved, created = [];
+
+    before(async () => {
+      R = await tk('encontros/encontros-rules.js');
+      A = await tk('encontros/encontros-actions.js');
+      saved = game.settings.get('t20-toolkit', 'encontros');
+      aquin = await makeNpc("Aquin'ne", { nd: '2', role: 'lackey', size: 'peq', pv: 14, def: 17, cd: 16, attrs: { for: 0, con: 2 }, items: [weapon('Tentáculo hídrico', '2d4+6', '6')] });
+      ogro = await makeNpc('Ogro', { nd: '5', role: 'solo', size: 'gra', pv: 200, pm: 12, def: 24, attrs: { for: 5 }, items: [weapon('Tacape', '2d8+12')] });
+    });
+    after(async () => {
+      if (created.length) await Actor.deleteDocuments(created.map(a => a.id).filter(id => game.actors.get(id)));
+      const root = game.folders.find(f => f.type === 'Actor' && f.name === 'Encontros' && !f.folder);
+      const test = root ? game.folders.filter(f => f.folder?.id === root.id && f.name.startsWith('[Teste]')) : [];
+      for (const f of test) await f.delete({ deleteSubfolders: true, deleteContents: true });
+      await game.settings.set('t20-toolkit', 'encontros', saved ?? {});
+      foundry.applications.instances.get('t20tk-encontros')?.close();
+      await cleanup();
+    });
+
+    /* ---------- regras ---------- */
+
+    it('ND: frações, S e S+, patamares', () => {
+      assert.equal(R.ndValue('1/4'), 0.25);
+      assert.equal(R.ndValue('S+'), 20);
+      assert.isNull(R.ndValue('???'));
+      assert.equal(R.ndLabel(0.75), '3/4');
+      assert.deepEqual(['4', '5', '10', '11', '17', 'S'].map(R.tier), [0, 1, 1, 2, 3, 4]);
+    });
+
+    it('ND do encontro: exemplos do livro (AdA p. 9)', () => {
+      const nd = list => R.encounterNd(list).nd;
+      assert.equal(nd([{ nd: 0.25, qty: 4 }]), 1, 'quatro ND 1/4');
+      assert.equal(nd([{ nd: 0.5, qty: 2 }]), 1, 'dois ND 1/2');
+      assert.equal(nd([{ nd: 1, qty: 2 }]), 3, 'dois ND 1');
+      assert.equal(nd([{ nd: 5, qty: 4 }]), 9, 'quatro ND 5');
+      assert.equal(nd([{ nd: 5, qty: 3 }]), 7, 'três só dobram uma vez');
+      assert.equal(nd([{ nd: 7, qty: 1 }, { nd: 6, qty: 1 }, { nd: 5, qty: 1 }, { nd: 3, qty: 1 }]), 8, 'centurião, governador, decúria e minauro');
+      assert.equal(nd([{ nd: 1, qty: 2 }, { nd: 3, qty: 1 }]), 5, 'grupos que ficam iguais se juntam de novo');
+      assert.equal(nd([{ nd: 10, qty: 1 }, { nd: 6, qty: 4 }]), 10, 'grupo 4+ abaixo não soma');
+    });
+
+    it('dificuldade pelo nível do grupo', () => {
+      assert.equal(R.difficulty(5, 5).id, 'equilibrado');
+      assert.equal(R.difficulty(7, 5).id, 'dificil');
+      assert.equal(R.difficulty(1, 6).id, 'irrelevante');
+    });
+
+    it('XP: ND × 1.000 ÷ personagens, irrelevante, empate e derrota (JdA p. 326)', () => {
+      const e = [{ name: 'Ogro', nd: '5', qty: 1 }];
+      assert.equal(R.encounterXp(e, { level: 5, characters: 4 }).each, 1250);
+      assert.equal(R.encounterXp(e, { level: 10, characters: 4 }).total, 0, 'ND 5 abaixo do nível');
+      assert.equal(R.encounterXp(e, { level: 5, characters: 4, outcome: 'empate' }).total, 2500);
+      assert.equal(R.encounterXp(e, { level: 5, characters: 4, outcome: 'derrota' }).total, 1250);
+      assert.equal(R.encounterXp([{ name: 'Goblin', nd: '1/4', qty: 4 }], { level: 1, characters: 4 }).total, 1000);
+      assert.equal(R.encounterXp([{ name: 'Ogro', nd: '5', qty: 1, chefe: {} }], { level: 5, characters: 1 }).total, 7000, 'chefe final ND +2');
+    });
+
+    it('tesouro: categoria e tesouro especial lidos do texto da ficha', () => {
+      assert.deepEqual(R.treasureKind('Nenhum.'), { kind: 'nenhum', extra: '' });
+      assert.deepEqual(R.treasureKind('Dobro e 4 peças de couro de dragão (CD 26 para extrair).'), { kind: 'dobro', extra: '4 peças de couro de dragão (CD 26 para extrair)' });
+      assert.deepEqual(R.treasureKind('Padrão mais adaga da Tormenta.'), { kind: 'padrao', extra: 'adaga da Tormenta' });
+      assert.equal(R.treasureKind('1d4 doses de veneno de aranha gigante.').kind, 'nenhum');
+      assert.equal(R.treasureKind('').kind, 'padrao');
+      const reqs = R.treasureRequests([{ name: 'Goblin', nd: '1/2', qty: 3, kind: 'metade' }, { name: 'Lobo', nd: '1', qty: 1, kind: 'nenhum' }, { name: 'Ogro', nd: '5', qty: 1, kind: 'padrao', chefe: {} }]);
+      assert.deepEqual(reqs.map(r => [r.nd, r.kind, r.count]), [['1/2', 'metade', 3], ['7', 'padrao', 1]]);
+      assert.deepEqual(R.treasureRequests([], { mode: 'encontro', encounter: 6 }), []);
+    });
+
+    it('Chefe Final: PV ×2, PM +2/ND, RD por patamar, ND +2 só para recompensa', () => {
+      assert.deepEqual(R.chefePlan({ nd: '1/2', pv: 10 }), { pvMax: 20, pmAdd: 0, rd: 0, rewardNd: 2, tier: 0 });
+      const p = R.chefePlan({ nd: '12', pv: 600, pm: 30 });
+      assert.include(p, { pvMax: 1200, pmAdd: 24, rd: 10, rewardNd: 14 });
+      assert.equal(R.chefePlan({ nd: '18', pv: 1 }).rd, 20);
+      assert.deepEqual([2, 5, 11, 17].map(n => R.recursosFor(String(n))), [2, 4, 6, 8]);
+      assert.equal(R.byTier('1d6/2d6/4d6/8d6', '7'), '2d6');
+      assert.equal(R.encounterNdOf({ nd: '5', chefe: {} }), 5, 'o ND do encontro não muda');
+    });
+
+    it('Bando: cardume de aquin\'ne do livro (ND 2 → 5, ataque +19, dano 4d4+12, Médio)', () => {
+      const p = R.bandoPlan({ nd: '2', role: 'lackey', size: 'peq', pv: 14, def: 18, cd: 16, saves: { fort: 12, ref: 7, von: 3 } }, { nd: '5', comp: 'dez' });
+      assert.equal(13 + p.atkDelta, 19);
+      assert.equal(p.size, 'med');
+      assert.equal(p.pv, 40);
+      assert.equal(p.damage, 2);
+      assert.equal(R.multiplyFormula('2d4+6', p.damage), '4d4+12');
+      assert.equal(R.multiplyFormula('1d8+@for+3', 4), '4d8+@for+12');
+      assert.throws(() => R.bandoPlan({ nd: '5', role: 'solo', size: 'med', pv: 1, saves: {} }, { nd: '5' }));
+      assert.equal(R.bandoDefaultNd('2', 'cem'), '9');
+      assert.equal(R.sizeUp('gra', 3), 'col', 'no máximo Colossal');
+    });
+
+    it('montador por estrutura: toda sugestão bate o ND alvo', () => {
+      const pool = [
+        { uuid: 'a', name: 'Goblin', nd: '1/2', role: 'lackey' }, { uuid: 'b', name: 'Orc', nd: '1', role: 'lackey' },
+        { uuid: 'c', name: 'Lobo', nd: '2', role: 'lackey' }, { uuid: 'd', name: 'Xamã', nd: '4', role: 'special' },
+        { uuid: 'e', name: 'Ogro', nd: '5', role: 'solo' }, { uuid: 'f', name: 'Dragão', nd: '3', role: 'solo' }
+      ];
+      let seed = 0.37;
+      const rng = () => (seed = (seed * 9301 + 0.49297) % 1);
+      for (const s of R.STRUCTURES) {
+        const list = R.suggest(s.id, 5, pool, rng);
+        assert.isAbove(list.length, 0, s.id);
+        assert.equal(R.encounterNd(list.map(e => ({ nd: R.encounterNdOf(e), qty: e.qty }))).nd, 5, s.id);
+      }
+      assert.isTrue(R.suggest('chefe', 5, pool, rng)[0].chefe !== null);
+      assert.deepEqual(R.suggest('solo', 9, pool, rng), []);
+    });
+
+    /* ---------- fichas ---------- */
+
+    it('ficha do Chefe Final: PV, PM, RD, Maior que a Morte e Rei da Arena', async () => {
+      const { actor, notes } = await A.actorFor({ uuid: ogro.uuid, name: ogro.name, nd: '5', qty: 1, chefe: { arena: 'templo', recursos: ['fonte', 'torreta'] } });
+      created.push(actor);
+      assert.match(actor.name, /Chefe Final/);
+      assert.equal(actor.system.attributes.pv.max, 400);
+      assert.equal(actor.system.attributes.pm.max, 22);
+      assert.equal(actor.system.tracos.resistencias.dano.base, 5);
+      assert.isTrue(actor.items.some(i => /maior que a morte/i.test(i.name)));
+      const arena = actor.items.find(i => i.name.startsWith('Rei da Arena'));
+      assert.ok(arena);
+      assert.include(arena.system.description.value, 'Cura acelerada 10');
+      assert.deepEqual(actor.getFlag('t20-toolkit', 'chefe'), { arena: 'templo', recursos: ['fonte', 'torreta'], rewardNd: 7 });
+      assert.isAbove(notes.length, 0);
+    });
+
+    it('ficha do Bando: ND, tamanho, PV, Defesa, CD, ataque, dano e resistências', async () => {
+      const before = aquin.system.pericias.fort.value;
+      const { actor } = await A.actorFor({ uuid: aquin.uuid, name: aquin.name, nd: '2', role: 'lackey', qty: 1, bando: { nd: '5', comp: 'dez' } });
+      created.push(actor);
+      await wait(100);
+      assert.match(actor.name, /^Bando de /);
+      assert.equal(actor.system.attributes.nd, '5');
+      assert.equal(actor.system.tracos.tamanho, 'med');
+      assert.equal(actor.system.attributes.pv.max, 40);
+      assert.equal(actor.system.attributes.defesa.base, 17 + 5);
+      assert.equal(actor.system.attributes.cd, 16 + 4);
+      const w = actor.items.find(i => i.name === 'Tentáculo hídrico');
+      assert.equal(w.system.rolls.find(r => r.type === 'dano').parts[0][0], '4d4+12');
+      const atk = w.system.rolls.find(r => r.type === 'ataque');
+      const total = actor.system.pericias.luta.value + Number(atk.parts[2][0]);
+      const baseTotal = aquin.system.pericias.luta.value + 6;
+      assert.equal(total - baseTotal, 6, 'ataque sobe o mesmo que a Tabela 2-3 (14 → 20)');
+      const cat = R.saveCategory(R.paramsRow('lackey', '2'), before);
+      assert.equal(actor.system.pericias.fort.value - before, R.paramsRow('lackey', '5')[cat] - R.paramsRow('lackey', '2')[cat]);
+      assert.isTrue(actor.items.some(i => i.name === 'Bando'));
+      assert.equal(actor.prototypeToken.width, 1);
+    });
+
+    it('ficha do mundo sem ajustes é reaproveitada', async () => {
+      const { actor } = await A.actorFor({ uuid: ogro.uuid, name: ogro.name, nd: '5', qty: 2 });
+      assert.equal(actor.id, ogro.id);
+    });
+
+    it('índice: fichas de NPC do mundo e compêndios, com ND legível', async () => {
+      A.invalidateThreats();
+      const list = await A.threatIndex();
+      assert.isTrue(list.some(t => t.uuid === ogro.uuid && t.role === 'solo' && t.nd === '5'));
+      assert.isTrue(list.every(t => R.ndValue(t.nd) !== null));
+      const hits = A.filterThreats(list, { text: 'ogro', ndMin: '5', ndMax: '5', role: 'solo' });
+      assert.isTrue(hits.some(t => t.uuid === ogro.uuid));
+    });
+
+    it('tesouro do encontro: uma rolagem em cada coluna por criatura, com o nome', async () => {
+      const r = await A.rollEncounterTreasure([{ name: 'Ogro', nd: '5', qty: 2, kind: 'padrao', tesouro: 'Padrão mais um dente.' }, { name: 'Lobo', nd: '1', qty: 1, kind: 'nenhum' }]);
+      const creature = r.rolls.filter(x => x.text.startsWith('Ogro'));
+      assert.equal(creature.length, 4);
+      assert.isTrue(r.rolls.some(x => x.entries.some(e => e.kind === 'text' && e.name.includes('um dente'))));
+    });
+
+    it('XP para os membros', async () => {
+      const pc = await makeActor('Aventureira');
+      const xp = await A.awardXp([{ name: 'Ogro', nd: '5', qty: 1 }], { level: 5, members: [pc] });
+      assert.equal(xp.each, 5000);
+      assert.equal(pc.system.attributes.nivel.xp.value, 5000);
+    });
+
+    it('salvar e apagar encontros', async () => {
+      const row = await A.saveEncounter({ name: '[Teste] Emboscada', entries: [{ uuid: ogro.uuid, name: 'Ogro', nd: '5', qty: 1 }], level: 5, characters: 4 });
+      assert.isTrue(A.getStore().saved.some(s => s.id === row.id));
+      await A.deleteEncounter(row.id);
+      assert.isFalse(A.getStore().saved.some(s => s.id === row.id));
+    });
+
+    it('colocar na cena: tokens escondidos e combate', async function () {
+      if (!canvas?.scene) this.skip();
+      const before = canvas.scene.tokens.size;
+      const done = await A.placeEncounter([{ uuid: aquin.uuid, name: aquin.name, nd: '2', role: 'lackey', qty: 3 }], { name: '[Teste] Cena', hidden: true, combat: false });
+      assert.equal(done.tokens, 3);
+      const tokens = canvas.scene.tokens.filter(t => t.actorId === aquin.id);
+      assert.isTrue(tokens.every(t => t.hidden));
+      assert.equal(canvas.scene.tokens.size - before, 3);
+      await canvas.scene.deleteEmbeddedDocuments('Token', tokens.map(t => t.id));
+    });
+
+    /* ---------- janela ---------- */
+
+    it('janela: lista, ND do encontro, Chefe e Bando, salvos', async () => {
+      const app = await openApp(() => game.t20Toolkit.encontros.open(), { selector: '.t20tk-en-cols' });
+      app.enc.entries = [R.entryOf({ uuid: ogro.uuid, name: 'Ogro', nd: '5', role: 'solo' }), R.entryOf({ uuid: aquin.uuid, name: "Aquin'ne", nd: '2', role: 'lackey' }, 4)];
+      app.enc.level = 5;
+      await app.render();
+      await wait(200);
+      const metric = [...app.element.querySelectorAll('.t20tk-metric')].find(m => m.textContent.includes('ND do encontro'));
+      assert.equal(metric.querySelector('strong').textContent.trim(), '7', 'quatro ND 2 formam ND 6; o ogro (ND 5) soma +1');
+      app.element.querySelector('[data-action="toggleChefe"][data-idx="0"]').click();
+      await wait(200);
+      assert.ok(app.element.querySelector('[data-en-chefe] select[name="arena"]'));
+      app.element.querySelector('[data-action="toggleBando"][data-idx="1"]').click();
+      await wait(200);
+      assert.ok(app.element.querySelector('[data-en-bando] select[name="bandoNd"]'));
+      app.element.querySelector('[data-action="view"][data-view="salvos"]').click();
+      await wait(200);
+      assert.ok(app.element.querySelector('.t20tk-bz-empty, .t20tk-bz-list'));
+      await app.close();
+    });
+  });
+}

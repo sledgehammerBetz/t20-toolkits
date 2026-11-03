@@ -19,7 +19,7 @@ import { engenhocaState, isEngenhoca, isInventorClass } from '../engenhocas/enge
 import { dayKey } from '../grimorio/grimorio-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const GLYPH = { leveler: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 'fa-book', escriba: 'fa-feather', usurpador: 'fa-hand-sparkles', engenhocas: 'fa-gears', fabricacao: 'fa-mortar-pestle', golpe: 'fa-hand-fist', loja: 'fa-store', grupo: 'fa-people-group', regras: 'fa-scale-balanced' };
+const GLYPH = { leveler: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 'fa-book', escriba: 'fa-feather', usurpador: 'fa-hand-sparkles', engenhocas: 'fa-gears', fabricacao: 'fa-mortar-pestle', golpe: 'fa-hand-fist', loja: 'fa-store', grupo: 'fa-people-group', encontros: 'fa-dragon', regras: 'fa-scale-balanced' };
 const glyph = id => `<i class="fa-solid ${GLYPH[id] ?? 'fa-circle-info'}" inert></i>`;
 const TOOL_OF = { leveler: 'planner' };
 
