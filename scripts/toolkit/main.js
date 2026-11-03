@@ -13,6 +13,7 @@ import { registerLojaSetting } from './loja/loja-actions.js';
 import { registerGrupoSetting } from './grupo/grupo-actions.js';
 import { registerEncontrosSetting } from './encontros/encontros-actions.js';
 import { registerBasesActions } from './bases/bases-actions.js';
+import { registerNegociosSetting } from './negocios/negocios-actions.js';
 import { installSocket } from './core/socket.js';
 import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-migration.js';
 
@@ -37,6 +38,7 @@ const openFabricacao = lazy('./fabricacao/fabricacao-app.js', 'openFabricacao');
 const openGolpe = lazy('./golpe/golpe-app.js', 'openGolpe');
 const openLoja = lazy('./loja/loja-app.js', 'openLoja');
 const openGrupo = lazy('./grupo/grupo-app.js', 'openGrupo');
+const openNegocios = lazy('./negocios/negocios-app.js', 'openNegocios');
 const openBases = lazy('./bases/bases-app.js', 'openBases');
 const openEncontros = lazy('./encontros/encontros-app.js', 'openEncontros');
 const rollTreasure = lazy('./grupo/grupo-actions.js', 'rollTreasure');
@@ -76,6 +78,7 @@ export function bindToolkitHub(root,{
     loja:()=> openLoja({actor}),
     grupo:()=> openGrupo({actor}),
     bases:()=> openBases({actor}),
+    negocios:()=> openNegocios({actor}),
     encontros:()=> openEncontros({actor}),
     regras:()=> openRegras({actor})
   };
@@ -125,6 +128,7 @@ if (globalThis.Hooks?.once) {
     registerGrupoSetting();
     registerEncontrosSetting();
     registerBasesActions();
+    registerNegociosSetting();
     game.settings.registerMenu?.(MODULE_ID, 'tableRulesMenu', { name: 'Regras da mesa', label: 'Abrir Regras da mesa', hint: 'Regras opcionais dos livros e homebrews (atributos, raças e devoções abertas, complicações, idade, origens, distinções) e ferramentas de Mesa (rerolar, Desfazer dano, prévia, régua de alcance).', icon: 'fa-solid fa-scale-balanced', type: RegrasApp, restricted: true });
     globalThis.game.t20Toolkit=Object.freeze({
       version:MODULE_VERSION, features:TOOLKIT_FEATURES,
@@ -144,6 +148,7 @@ if (globalThis.Hooks?.once) {
       loja:Object.freeze({open:openLoja}),
       grupo:Object.freeze({open:openGrupo,rollTreasure}),
       bases:Object.freeze({open:openBases}),
+      negocios:Object.freeze({open:openNegocios}),
       encontros:Object.freeze({open:openEncontros}),
       buscador:Object.freeze({open:openBuscador,profiles:actor=>casterContext(actor),index:getSpellIndex,invalidate:reloadCompendiums}),
       report:openReport,
@@ -168,6 +173,7 @@ if (globalThis.Hooks?.once) {
     import('./golpe/golpe-actions.js').then(m=>m.installGolpe()).catch(error=>console.error('[T20 Toolkit] Golpe Pessoal:',error));
     import('./poderes/poderes-actions.js').then(m=>m.installPoderes()).catch(error=>console.error('[T20 Toolkit] Poderes:',error));
     import('./mesa/mesa-actions.js').then(m=>m.installMesa()).catch(error=>console.error('[T20 Toolkit] Mesa:',error));
+    import('./negocios/negocios-actions.js').then(m=>m.installNegocios()).catch(error=>console.error('[T20 Toolkit] Negócios:',error));
     import('./bases/bases-actions.js').then(m=>m.installBases()).catch(error=>console.error('[T20 Toolkit] Bases:',error));
     import('./encontros/encontros-actions.js').then(m=>m.installEncontros()).catch(error=>console.error('[T20 Toolkit] Encontros:',error));
   });

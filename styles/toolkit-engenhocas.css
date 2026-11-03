@@ -188,3 +188,19 @@
 .t20tk-bases .t20tk-ba-work .t20tk-bz-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 .t20tk-bases .t20tk-loja-drop { margin-top: 8px; padding: 10px; border: 1px dashed var(--t20-border-strong); border-radius: var(--t20-radius); text-align: center; font-size: 12px; color: var(--t20-text-secondary); }
 .t20tk-bases .t20tk-loja-drop.is-over { border-color: var(--t20-accent); color: var(--t20-accent); }
+
+/* ---------- Negócios ---------- */
+.t20tk-negocios .t20tk-ng-cols { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(380px, 3fr); gap: 12px; margin: 0 var(--t20-pad) 12px; align-items: start; }
+.t20tk-negocios .t20tk-ng-cols > .t20tk-fab-section { margin: 0; }
+.t20tk-negocios .t20tk-ng-main > .t20tk-fab-section, .t20tk-negocios .t20tk-ng-main > .t20tk-wz-chips { margin-left: 0; margin-right: 0; }
+@media (max-width: 860px) { .t20tk-negocios .t20tk-ng-cols { grid-template-columns: 1fr; } }
+.t20tk-negocios .t20tk-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.t20tk-negocios .t20tk-ba-list { margin: 4px 0 8px; padding-left: 18px; font-size: 12px; }
+.t20tk-negocios .t20tk-ba-list.is-reminders { color: var(--t20-text-secondary); }
+.t20tk-negocios .t20tk-ng-access { list-style: none; padding-left: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.t20tk-negocios .t20tk-ba-actions { display: flex; flex-direction: column; gap: 8px; }
+.t20tk-negocios .t20tk-ba-action { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface); }
+.t20tk-negocios .t20tk-ba-action > p { flex: 1 1 100%; margin: 0; font-size: 12px; }
+.t20tk-negocios .t20tk-card-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; }
+.t20tk-negocios .t20tk-card-side select { max-width: 190px; height: 26px; font-size: 12px; }
+.t20tk-negocios .t20tk-ba-work .t20tk-bz-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }

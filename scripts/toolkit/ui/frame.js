@@ -20,6 +20,7 @@ export const TOOLS = Object.freeze([
   { id: 'loja', icon: 'fa-solid fa-store', label: 'Loja' },
   { id: 'grupo', icon: 'fa-solid fa-people-group', label: 'Grupo' },
   { id: 'bases', icon: 'fa-solid fa-chess-rook', label: 'Bases' },
+  { id: 'negocios', icon: 'fa-solid fa-shop', label: 'Negócios' },
   { id: 'encontros', icon: 'fa-solid fa-dragon', label: 'Encontros' },
   { id: 'regras', icon: 'fa-solid fa-scale-balanced', label: 'Regras da mesa', bottom: true }
 ]);

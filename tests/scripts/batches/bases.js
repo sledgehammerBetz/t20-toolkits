@@ -1,7 +1,7 @@
 /**
  * Bases (Heróis de Arton, p. 244–251): Tabela 3-6 contra os valores do sistema, pré-requisitos e limite de cômodos,
  * segurança (tipo, guarita, casa da guarda, quarto do capitão, gárgula, máximo 20), invasores, mobílias por cômodo,
- * suíte só para quem dorme nela e o efeito "Base: <nome>" na ficha dos residentes.
+ * suíte só para quem dorme nela e o efeito "Estruturas" na ficha dos residentes.
  * Personagens: Nobre com T$ 2.000 (Nobreza treinada) e Guerreira sem dinheiro; as bases se chamam "[Teste] …".
  */
 import { tk, makeActor, cleanup, openApp, waitFor, wait } from '../helpers.js';
@@ -12,7 +12,7 @@ export function basesBatch(context) {
   describe('Bases', function () {
     this.timeout(60000);
     let R, A, nobre, guerreira;
-    const effectOf = (actor, base) => actor.effects.find(e => e.flags?.['t20-toolkit']?.base === base.id);
+    const effectOf = (actor, base) => actor.effects.find(e => (e.flags?.['t20-toolkit']?.estruturas ?? []).includes(`base:${base.id}`));
     const skill = (actor, key) => Number(actor.system.pericias[key].value);
     const rejects = async (promise, re) => {
       let error = null;
@@ -198,7 +198,7 @@ export function basesBatch(context) {
       assert.equal(res.rolls[0].d, 100, 'd% 98 + 5 fica em 100');
       await waitFor(() => effectOf(guerreira, base), { what: 'o efeito da base' });
       await base.delete();
-      await waitFor(() => !guerreira.effects.some(e => e.flags?.['t20-toolkit']?.base === r.baseId), { what: 'o efeito sumir com a base' });
+      await waitFor(() => !guerreira.effects.some(e => (e.flags?.['t20-toolkit']?.estruturas ?? []).includes(`base:${r.baseId}`)), { what: 'o efeito sumir com a base' });
     });
 
     /* ---------- janela ---------- */

@@ -19,6 +19,7 @@ import {
   visibleBases, stateOf, residentIds, isResident, canManage, baseOp, constructBase, buildRoom, upgradeBase, reformBase,
   buyFurniture, repairRoom, startAdventure, collectIncome
 } from './bases-actions.js';
+import { linkedBusiness } from '../negocios/negocios-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['geral', 'Visão geral'], ['comodos', 'Cômodos'], ['mobilias', 'Mobílias'], ['nova', 'Nova base']];
@@ -149,7 +150,7 @@ export class BasesApp extends ApplicationV2 {
     if (who) {
       const b = residentBenefits(state, who.id);
       benefits = `<section class="t20tk-fab-section"><h3>Benefícios de ${escapeHtml(who.name)}</h3>
-        ${b.sources.length ? `<ul class="t20tk-ba-list">${b.sources.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul><p class="t20tk-bz-note">Já estão na ficha como o efeito "Base: ${escapeHtml(base.name)}".</p>` : '<p class="t20tk-bz-empty">Nada que mexa na ficha.</p>'}
+        ${b.sources.length ? `<ul class="t20tk-ba-list">${b.sources.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul><p class="t20tk-bz-note">Já estão na ficha, no efeito "Estruturas" (com negócios e outras bases, cada bônus vale o maior, sem somar).</p>` : '<p class="t20tk-bz-empty">Nada que mexa na ficha.</p>'}
         ${b.reminders.length ? `<h4>Lembretes</h4><ul class="t20tk-ba-list is-reminders">${b.reminders.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul>` : ''}
         <p class="t20tk-bz-note">Benefícios da base não se acumulam com os de outras estruturas (dádivas, domínios, negócios).</p></section>`;
     }
@@ -161,7 +162,8 @@ export class BasesApp extends ApplicationV2 {
         <div class="t20tk-ba-action"><p><b>Reformar</b> (troca o tipo, a critério do mestre): ${tib(rf.cost)}, CD ${rf.dc}.</p>
           <label class="t20tk-pl-field">Novo tipo <select name="reformTo">${TIPOS.filter(x => x.id !== t?.id).map(x => opt(x.id, `${x.label} — ${x.short}`, x.id === this.ui.reformTo)).join('')}</select></label>
           <button type="button" class="t20tk-ui-button" data-action="reform"><i class="fa-solid fa-hammer" inert></i> Reformar</button></div>
-        ${t?.id === 'empreendimento' ? `<div class="t20tk-ba-action"><p><b>Empreendimento</b>: uma vez por intervalo, um residente testa Inteligência + ${p.rooms} e a base rende o resultado em TO (o dinheiro vai para quem está em "Quem paga").</p>
+        ${t?.id === 'empreendimento' && linkedBusiness(base.id) ? `<div class="t20tk-ba-action"><p><b>Empreendimento</b>: conta como o negócio ${escapeHtml(linkedBusiness(base.id).name)} (nível ${linkedBusiness(base.id).level}); o rendimento sai pela janela Negócios.</p></div>` : ''}
+        ${t?.id === 'empreendimento' && !linkedBusiness(base.id) ? `<div class="t20tk-ba-action"><p><b>Empreendimento</b>: uma vez por intervalo, um residente testa Inteligência + ${p.rooms} e a base rende o resultado em TO (o dinheiro vai para quem está em "Quem paga").</p>
           <label class="t20tk-bz-check"><input type="checkbox" name="managed" ${this.ui.managed ? 'checked' : ''}> O residente gastou a ação administrando (dobro)</label>
           <button type="button" class="t20tk-ui-button" data-action="income" ${me && isResident(base, me) ? '' : 'disabled'}><i class="fa-solid fa-coins" inert></i> Render</button></div>` : ''}
         ${game.user?.isGM ? `<div class="t20tk-ba-action"><p><b>Início da aventura</b>: manutenção de ${tib(p.upkeep)}; sem pagar, um cômodo fica danificado. Também rola os PM da Ala dos Criados e lista o que cada um escolhe para a aventura.</p>
