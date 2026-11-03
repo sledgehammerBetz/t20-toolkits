@@ -100,8 +100,9 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
     else todo.push({ tone: 'info', tool: 'engenhocas', text: 'Inventor sem engenhocas ainda.', action: 'Fabricar' });
   }
 
-  // Fabricação: quem é treinado em Ofício (alquimista ou cozinheiro) ou tem refeição do dia.
-  const crafts = ['alqu', 'cozi'].filter(k => actor?.system?.pericias?.[k]?.treinado);
+  // Fabricação: quem é treinado em Ofício (alquimista ou cozinheiro), fabrica poções ou pergaminhos, ou tem refeição do dia.
+  const magicCrafter = ['escrever pergaminho', 'tinta do mago', 'preparar pocao', 'alquimista iniciado', 'caldeirao do bruxo'].some(n => [...(actor?.items ?? [])].some(i => i.type === 'poder' && fold(i.name) === n));
+  const crafts = [...['alqu', 'cozi'].filter(k => actor?.system?.pericias?.[k]?.treinado), ...(magicCrafter ? ['magia'] : [])];
   const meals = [...(actor?.effects ?? [])].filter(e => e.flags?.[MODULE_ID]?.food?.day).map(e => e.flags[MODULE_ID].food.name);
   if (crafts.length || meals.length) relevant.add('fabricacao');
   if (meals.length) info.push({ tool: 'fabricacao', text: `Refeição do dia: ${[...new Set(meals)].join(', ')}.` });

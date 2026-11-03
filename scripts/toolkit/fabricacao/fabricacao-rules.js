@@ -1,5 +1,5 @@
 /**
- * Fabricação (parte a): comidas, preparados alquímicos, catalisadores e venenos. Funções puras.
+ * Fabricação: comidas, preparados alquímicos, catalisadores e venenos (parte a); poções e pergaminhos (parte b). Funções puras.
  *
  * Ofício, Fabricar (JdA, perícias; texto do diário "Perícias" do sistema 1.5.015):
  * - matéria-prima custa um terço do preço do item;
@@ -14,14 +14,18 @@ import { toTC } from '../core/wallet.js';
 
 export const CRAFT_SKILLS = Object.freeze({
   cozi: Object.freeze({ key: 'cozi', label: 'Ofício (cozinheiro)', short: 'cozinheiro' }),
-  alqu: Object.freeze({ key: 'alqu', label: 'Ofício (alquimista)', short: 'alquimista' })
+  alqu: Object.freeze({ key: 'alqu', label: 'Ofício (alquimista)', short: 'alquimista' }),
+  // Ofício (escriba) não é perícia do sistema: é uma perícia personalizada (ofiN) com esse rótulo.
+  escr: Object.freeze({ key: 'escr', label: 'Ofício (escriba)', short: 'escriba' })
 });
 
 export const KINDS = Object.freeze({
   prato: Object.freeze({ id: 'prato', label: 'Comida', plural: 'Comidas', skill: 'cozi', dc: 15, icon: 'fa-utensils' }),
   preparado: Object.freeze({ id: 'preparado', label: 'Preparado alquímico', plural: 'Preparados', skill: 'alqu', dc: 15, icon: 'fa-flask' }),
   catalisador: Object.freeze({ id: 'catalisador', label: 'Catalisador', plural: 'Catalisadores', skill: 'alqu', dc: 15, icon: 'fa-gem' }),
-  veneno: Object.freeze({ id: 'veneno', label: 'Veneno', plural: 'Venenos', skill: 'alqu', dc: 20, icon: 'fa-skull-crossbones' })
+  veneno: Object.freeze({ id: 'veneno', label: 'Veneno', plural: 'Venenos', skill: 'alqu', dc: 20, icon: 'fa-skull-crossbones' }),
+  pocao: Object.freeze({ id: 'pocao', label: 'Poção', plural: 'Poções', skill: 'alqu', dc: 20, icon: 'fa-flask-vial', magic: true }),
+  pergaminho: Object.freeze({ id: 'pergaminho', label: 'Pergaminho', plural: 'Pergaminhos', skill: 'escr', dc: 20, icon: 'fa-scroll', magic: true })
 });
 
 /** Tipos de consumível do sistema que entram na Fabricação. */
@@ -102,11 +106,22 @@ export function craftCheck(recipe, { units = 1, tools = true } = {}) {
 }
 
 /**
- * Catalizador Instável (Inventor, JdA p. 69): ação completa e 3 PM, metade do custo, sem teste;
- * o item só dura até o fim da cena. Vale para preparados alquímicos (e poções, que ficam para a parte b).
+ * Catalisador Instável (Inventor, JdA p. 69): "ação completa e 3 PM para fabricar um preparado alquímico ou poção
+ * cuja fórmula conheça instantaneamente. O custo do item é reduzido à metade e você não precisa fazer o teste
+ * de Ofício (alquimista), mas ele só dura até o fim da cena."
  */
-export const UNSTABLE = Object.freeze({ pm: 3, kinds: Object.freeze(['preparado']) });
+export const UNSTABLE = Object.freeze({ pm: 3, kinds: Object.freeze(['preparado', 'pocao']) });
 export const canUnstable = recipe => UNSTABLE.kinds.includes(recipe?.kind);
+
+/**
+ * Síntese Rápida (Inventor, JdA p. 69): "Quando fabrica um item alquímico ou poção, você pode fabricar o dobro de doses
+ * no mesmo tempo (pagando o custo de matéria-prima de cada uma)." Itens alquímicos: preparados, catalisadores e venenos.
+ */
+export const QUICK_SYNTHESIS_KINDS = Object.freeze(['preparado', 'catalisador', 'veneno', 'pocao']);
+export const canQuickSynthesis = recipe => QUICK_SYNTHESIS_KINDS.includes(recipe?.kind);
+
+/** Unidades fabricadas: duas com −5 (consumíveis), e o dobro com Síntese Rápida. */
+export const craftUnits = ({ two = false, synthesis = false } = {}) => (two ? 2 : 1) * (synthesis ? 2 : 1);
 
 /* ---------- comidas ---------- */
 
@@ -211,4 +226,168 @@ export const tempAfter = (current, gain) => Math.max(Number(current) || 0, Numbe
 /** Item crafted: nome final e flags. `unstable` = Catalizador Instável (só até o fim da cena). */
 export function craftedName(name, { unstable = false } = {}) {
   return unstable ? `${name} (instável)` : name;
+}
+
+/* ---------- poções e pergaminhos (parte b) ---------- */
+
+/**
+ * Itens de uso único (JdA p. 333, "Fabricando itens mágicos"):
+ * - escolha uma magia ou fórmula que você conheça; poções só com magias que tenham como alvo uma criatura ou objeto,
+ *   ou que tenham efeito em área;
+ * - preço = T$ 30 × (custo em PM)² (mínimo 1 PM); CD para fabricar = 20 + custo em PM;
+ * - poções podem receber aprimoramentos, até o limite de gasto de PM, como ao lançar a magia (preço e CD ajustados);
+ *   pergaminhos não, mas quem ativa o pergaminho pode aplicá-los (pagando).
+ * Matéria-prima (um terço do preço), um dia de trabalho e duas unidades com −5 seguem a regra de Ofício (JdA p. 121).
+ * Poderes (JdA p. 131, 37, 38 e 69): Escrever Pergaminho (Ofício escriba, qualquer círculo); Tinta do Mago (Mago: como
+ * Escrever Pergaminho; com os dois, custo pela metade); Preparar Poção (Ofício alquimista, 1º e 2º círculos);
+ * Caldeirão do Bruxo (como Preparar Poção; com os dois, até o 5º círculo); Alquimista Iniciado (fórmulas de 1º e 2º
+ * círculos); Mestre Alquimista (fórmulas de qualquer círculo).
+ */
+export const MAGIC_PRICE_FACTOR = 30;
+export const MAGIC_BASE_DC = 20;
+/** Custo em PM por círculo (JdA p. 171), para magias sem custo gravado. */
+export const CIRCLE_PM = Object.freeze({ 1: 1, 2: 3, 3: 6, 4: 10, 5: 15 });
+
+/** Custo em PM da magia: `system.ativacao.custo`, ou o padrão do círculo. */
+export function spellPM(system = {}) {
+  const custo = Number(system?.ativacao?.custo);
+  if (Number.isFinite(custo) && custo > 0) return custo;
+  return CIRCLE_PM[Number(system?.circulo)] ?? 1;
+}
+
+/** Preço em T$ de uma poção ou pergaminho com `pm` PM. */
+export const magicPrice = pm => MAGIC_PRICE_FACTOR * Math.max(1, Number(pm) || 0) ** 2;
+/** CD de Ofício para fabricar uma poção ou pergaminho com `pm` PM. */
+export const magicDC = pm => MAGIC_BASE_DC + Math.max(0, Number(pm) || 0);
+
+/**
+ * A magia pode virar poção? Precisa ter alvo (criatura ou objeto) ou área. Magias só de efeito
+ * (convocações, criações) ou sem alvo ficam de fora.
+ */
+export function potionAllowed(system = {}) {
+  const alvo = String(system?.alvo ?? '').trim();
+  const area = String(system?.area ?? '').trim();
+  return !!(alvo || area);
+}
+
+/** Nome do item como o sistema faz ao preparar poções: Granada (área), Óleo (alvo objeto), Poção. */
+export function potionLabel(system = {}) {
+  if (String(system?.area ?? '').trim()) return 'Granada';
+  if (/objeto/i.test(String(system?.alvo ?? ''))) return 'Óleo';
+  return 'Poção';
+}
+
+/**
+ * O que a ficha permite fabricar. `powers`: nomes dos poderes (comparados sem acento).
+ * Devolve { scroll, scrollHalf, potionCircle, sources: { scroll: [...], potion: [...] } }.
+ */
+export function magicRights(powers = []) {
+  const set = new Set([...powers].map(n => String(n ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()));
+  const has = n => set.has(n);
+  const escrever = has('escrever pergaminho');
+  const tinta = has('tinta do mago');
+  const potionSources = [];
+  let potionCircle = 0;
+  if (has('preparar pocao')) { potionCircle = Math.max(potionCircle, 2); potionSources.push('Preparar Poção'); }
+  // Caldeirão do Bruxo (JdA p. 38): como Preparar Poção; com os dois, poções de até 5º círculo.
+  if (has('caldeirao do bruxo')) { potionCircle = Math.max(potionCircle, has('preparar pocao') ? 5 : 2); potionSources.push('Caldeirão do Bruxo'); }
+  if (has('alquimista iniciado')) { potionCircle = Math.max(potionCircle, 2); potionSources.push('Alquimista Iniciado'); }
+  if (has('mestre alquimista')) { potionCircle = 5; potionSources.push('Mestre Alquimista'); }
+  return {
+    scroll: escrever || tinta,
+    scrollHalf: escrever && tinta,
+    potionCircle,
+    sources: { scroll: [escrever ? 'Escrever Pergaminho' : '', tinta ? 'Tinta do Mago' : ''].filter(Boolean), potion: potionSources }
+  };
+}
+
+/** Aprimoramentos da magia que uma poção pode receber: efeitos "no uso" com custo em PM positivo. */
+export function spellAugments(effects = []) {
+  const out = [];
+  for (const e of effects ?? []) {
+    const f = e?.flags?.tormenta20;
+    if (!f?.onuse) continue;
+    const cost = Number(f.custo);
+    if (!Number.isFinite(cost) || cost <= 0) continue;
+    out.push({ id: e._id ?? e.id, name: String(e.name ?? '').trim(), cost, repeat: !!f.aumenta });
+  }
+  return out;
+}
+
+/**
+ * Custo em PM de uma poção com aprimoramentos. `chosen`: { id: vezes }.
+ * Devolve { pm, extra, list: [{ id, name, cost, times }] }.
+ */
+export function augmentedPM(basePM, augments = [], chosen = {}) {
+  const list = [];
+  let extra = 0;
+  for (const a of augments) {
+    const times = Math.max(0, Math.floor(Number(chosen?.[a.id]) || 0));
+    if (!times) continue;
+    const n = a.repeat ? times : 1;
+    extra += a.cost * n;
+    list.push({ ...a, times: n });
+  }
+  return { pm: (Number(basePM) || 0) + extra, extra, list };
+}
+
+/**
+ * Receita de poção ou pergaminho a partir de uma magia da ficha ({ id, uuid, name, img, system, effects }).
+ * `kind`: 'pocao' | 'pergaminho'. `chosen`: aprimoramentos (só poção).
+ */
+export function magicRecipe(spell, kind, { chosen = {} } = {}) {
+  const k = KINDS[kind];
+  if (!k?.magic) return null;
+  const system = spell?.system ?? {};
+  const basePM = spellPM(system);
+  const augments = kind === 'pocao' ? spellAugments(spell?.effects) : [];
+  const aug = augmentedPM(basePM, augments, kind === 'pocao' ? chosen : {});
+  const label = kind === 'pocao' ? potionLabel(system) : 'Pergaminho';
+  const price = magicPrice(aug.pm);
+  return {
+    kind, kindLabel: kind === 'pocao' ? label : k.label, skill: k.skill, dc: magicDC(aug.pm), notes: [], substitutes: [],
+    price, priced: true, spellId: spell?.id ?? spell?._id ?? null, spellName: spell?.name ?? '', circle: Number(system.circulo) || 1,
+    basePM, pm: aug.pm, augments, chosen: aug.list,
+    name: `${label} de ${spell?.name ?? ''}`, img: spell?.img ?? '', description: system?.description?.value ?? '',
+    potionOk: potionAllowed(system)
+  };
+}
+
+/** Pode fabricar esta receita mágica com estes direitos? Devolve { ok, reason }. */
+export function magicAllowed(recipe, rights) {
+  if (recipe.kind === 'pergaminho') {
+    return rights.scroll ? { ok: true, reason: '' } : { ok: false, reason: 'Precisa de Escrever Pergaminho (ou Tinta do Mago).' };
+  }
+  if (!recipe.potionOk) return { ok: false, reason: 'Poções só com magias que tenham alvo (criatura ou objeto) ou área.' };
+  if (!rights.potionCircle) return { ok: false, reason: 'Precisa de Preparar Poção (ou Alquimista Iniciado).' };
+  if (recipe.circle > rights.potionCircle) return { ok: false, reason: `Seus poderes fabricam poções até o ${rights.potionCircle}º círculo.` };
+  return { ok: true, reason: '' };
+}
+
+/** Matéria-prima de poção ou pergaminho (TC): um terço do preço; metade com Tinta do Mago + Escrever Pergaminho (pergaminhos). */
+export function magicMaterialCost(recipe, { units = 1, rights = null, unstable = false } = {}) {
+  const half = unstable || (recipe.kind === 'pergaminho' && !!rights?.scrollHalf);
+  return materialCost(recipe.price, { units, half });
+}
+
+/** Rótulo curto dos aprimoramentos escolhidos, para o nome e para empilhar. */
+export const augmentTag = list => (list ?? []).map(a => `${a.id}x${a.times}`).sort().join(',');
+
+/**
+ * Soma ao dano/cura da magia o que os aprimoramentos escolhidos acrescentam (mudança "dano", modo somar).
+ * `rolls`: system.rolls da magia (cópia). Devolve { rolls, baked: Set de ids de efeitos absorvidos }.
+ */
+export function bakeDamage(rolls = [], effects = [], chosen = []) {
+  const out = (rolls ?? []).map(r => ({ ...r, parts: (r.parts ?? []).map(p => [...p]) }));
+  const baked = new Set();
+  const target = out.find(r => r.type === 'dano' && r.parts?.[0]?.[0]);
+  if (!target) return { rolls: out, baked };
+  for (const c of chosen) {
+    const e = (effects ?? []).find(x => (x._id ?? x.id) === c.id);
+    const changes = e?.changes ?? [];
+    if (!changes.length || !changes.every(ch => ch.key === 'dano' && [0, 2].includes(Number(ch.mode)))) continue;
+    for (let i = 0; i < c.times; i++) for (const ch of changes) target.parts[0][0] = `${target.parts[0][0]}+${String(ch.value).replace(/^\+/, '')}`;
+    baked.add(c.id);
+  }
+  return { rolls: out, baked };
 }

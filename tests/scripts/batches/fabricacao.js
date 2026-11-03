@@ -1,16 +1,17 @@
 /**
- * Fabricação (parte a): comidas e alquímicos. JdA, Ofício (Fabricar) e Alimentação (p. 162).
- * Personagem: Inventor 1 com Int 3, treinado em Ofício (alquimista) e Ofício (cozinheiro), com Mestre Cuca e T$ 200.
- * Registrar em scripts/main.js: ['t20-toolkit.fabricacao', 'T20 Toolkit: Fabricação', fabricacaoBatch].
+ * Fabricação: comidas e alquímicos (parte a; JdA, Ofício (Fabricar) e Alimentação, p. 162) e poções e pergaminhos
+ * (parte b; JdA p. 333: preço 30 × PM², CD 20 + PM).
+ * Personagens: Inventor 1 com Int 3, treinado em Ofício (alquimista) e Ofício (cozinheiro), com Mestre Cuca e T$ 200;
+ * Arcanista (Mago) 5 com Ofício (escriba) e Ofício (alquimista), Escrever Pergaminho, Tinta do Mago e Preparar Poção.
  */
-import { tk, makeActor, addItems, classData, itemData, cleanup, openApp, compendiumItem, waitFor } from '../helpers.js';
+import { tk, makeActor, addItems, classData, itemData, spellData, cleanup, openApp, compendiumItem, waitFor } from '../helpers.js';
 
 export function fabricacaoBatch(context) {
   const { describe, it, assert, before, after } = context;
 
   describe('Fabricação', function () {
     this.timeout(30000);
-    let R, A, W, cook;
+    let R, A, W, cook, mage;
 
     before(async () => {
       R = await tk('fabricacao/fabricacao-rules.js');
@@ -20,6 +21,15 @@ export function fabricacaoBatch(context) {
         attrs: { int: 3 },
         system: { pericias: { alqu: { treinado: true }, cozi: { treinado: true } }, dinheiro: { tp: 200 } },
         items: [classData('Inventor', 1), itemData('Mestre Cuca')]
+      });
+      mage = await makeActor('Mago escriba', {
+        attrs: { int: 4 },
+        system: {
+          pericias: { alqu: { treinado: true }, ofi1: { label: 'Ofício (escriba)', custom: true, atributo: 'int', st: true, treinado: true } },
+          dinheiro: { tp: 2000 }
+        },
+        items: [classData('Arcanista', 5), itemData('Caminho do Arcanista: Mago'), itemData('Escrever Pergaminho'), itemData('Tinta do Mago'),
+          itemData('Preparar Poção'), spellData('Curar Ferimentos'), spellData('Bola de Fogo'), spellData('Armadura Arcana')]
       });
     });
     after(cleanup);
@@ -75,6 +85,67 @@ export function fabricacaoBatch(context) {
     it('a janela abre sem erro', async () => {
       const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: cook }));
       assert.match(app.element.textContent, /Bomba/);
+      await app.close();
+    });
+
+    it('poções e pergaminhos: preço 30 × PM² e CD 20 + PM (JdA p. 333)', () => {
+      assert.equal(R.magicPrice(1), 30);
+      assert.equal(R.magicDC(1), 21);
+      assert.equal(R.magicPrice(6), 1080);
+      assert.equal(R.magicDC(6), 26);
+    });
+
+    it('poderes da ficha: Escrever Pergaminho + Tinta do Mago (metade) e Preparar Poção (até 2º círculo)', () => {
+      const info = A.crafterInfo(mage);
+      assert.include(info.rights, { scroll: true, scrollHalf: true, potionCircle: 2 });
+      assert.equal(info.skills.escr?.key, 'ofi1', 'Ofício (escriba) é a perícia personalizada');
+      const by = n => A.spellRecipes(mage, info).find(e => e.spell.name === n);
+      const cura = by('Curar Ferimentos');
+      assert.isTrue(cura.scroll.ok && cura.potion.ok);
+      assert.include(cura.scroll.recipe, { kind: 'pergaminho', dc: 21, price: 30, skill: 'escr' });
+      assert.equal(R.magicMaterialCost(cura.scroll.recipe, { rights: info.rights }), 50, 'T$ 10 de matéria-prima, pela metade');
+      const bola = by('Bola de Fogo');
+      assert.isFalse(bola.potion.ok, 'Preparar Poção só vai até o 2º círculo');
+      assert.equal(bola.potion.recipe.kindLabel, 'Granada', 'magia de área vira granada');
+      assert.isTrue(bola.scroll.ok);
+    });
+
+    it('teste do pergaminho usa Ofício (escriba)', () => {
+      const cura = A.spellRecipes(mage).find(e => e.spell.name === 'Curar Ferimentos');
+      const test = A.craftTest(mage, cura.scroll.recipe, {});
+      assert.equal(test.skill.key, 'ofi1');
+      assert.equal(test.dc, 21);
+    });
+
+    it('poção com aprimoramento: PM, preço e CD sobem; dano somado à rolagem', () => {
+      const spell = mage.items.find(i => i.name === 'Curar Ferimentos');
+      const aug = R.spellAugments(spell.effects).find(a => a.repeat);
+      assert.ok(aug, 'Curar Ferimentos tem aprimoramento que aumenta a cura');
+      const recipe = R.magicRecipe(spell, 'pocao', { chosen: { [aug.id]: 1 } });
+      assert.include(recipe, { pm: 1 + aug.cost, price: R.magicPrice(1 + aug.cost), dc: R.magicDC(1 + aug.cost) });
+      const data = A.magicItemData(spell, recipe, { units: 1, actorName: mage.name });
+      assert.equal(data.type, 'consumivel');
+      assert.equal(data.system.tipo, 'potion');
+      assert.equal(data.system.ativacao.custo, 0);
+      assert.equal(data.flags.core.sourceId, spell.uuid);
+      assert.match(data.system.rolls.find(r => r.type === 'dano').parts[0][0], /\+1d8\+1$/);
+      assert.isFalse(data.effects.some(e => e.flags?.tormenta20?.onuse && Number(e.flags.tormenta20.custo) > 0), 'poção não fica com aprimoramento a pagar');
+    });
+
+    it('pergaminho na ficha: tipo scroll, custo 0 e aprimoramentos para quem ativar', async () => {
+      const spell = mage.items.find(i => i.name === 'Curar Ferimentos');
+      const recipe = R.magicRecipe(spell, 'pergaminho');
+      const [item] = await addItems(mage, [A.magicItemData(spell, recipe, { actorName: mage.name })]);
+      assert.equal(item.name, 'Pergaminho de Curar Ferimentos');
+      assert.equal(item.system.tipo, 'scroll');
+      assert.equal(item.system.preco, 30);
+      assert.isTrue(item.effects.some(e => e.flags?.tormenta20?.onuse && Number(e.flags.tormenta20.custo) > 0));
+    });
+
+    it('a aba de poções e pergaminhos abre sem erro', async () => {
+      const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: mage, view: 'magicos' }));
+      assert.match(app.element.textContent, /Curar Ferimentos/);
+      assert.match(app.element.textContent, /Granada/);
       await app.close();
     });
   });
