@@ -9,6 +9,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
+import { installAuras } from './aura-actions.js';
 import { effectKind, freshState, decide, sangueBonus, isCriticalRoll, missed, primeiroSangueEffect } from './poderes-rules.js';
 
 const STATE = 'poderesState';
@@ -17,7 +18,7 @@ const SETTING = 'powerAutomation';
 export function registerPoderesSetting() {
   game.settings.register(MODULE_ID, SETTING, {
     name: 'Automações de poderes',
-    hint: 'Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos, Estudar o Adversário e Primeiro Sangue: a janela de ataque já vem marcada conforme o alvo, a rodada e os acúmulos da cena.',
+    hint: 'Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos, Estudar o Adversário e Primeiro Sangue: a janela de ataque já vem marcada conforme o alvo, a rodada e os acúmulos da cena. Aura Sagrada do Paladino nos aliados dentro do raio, Aura de Cura, Aura Ardente e Aura de Invencibilidade.',
     scope: 'world', config: true, type: Boolean, default: true
   });
 }
@@ -218,6 +219,8 @@ const disposition = actor => actor?.token?.disposition ?? actor?.getActiveTokens
 
 async function onUpdateActor(actor, _change, options, userId) {
   if (!options?.t20tkDowned || userId !== game.user.id || !enabled()) return;
+  // A Aura de Invencibilidade pode ter desfeito o dano no mesmo update.
+  if (Number(actor.system?.attributes?.pv?.value) > 0) return;
   const attacker = game.combat?.started ? game.combat.combatant?.actor : null;
   if (!attacker || attacker === actor || !attacker.isOwner) return;
   if (!hasPower(attacker, 'Sangue dos Inimigos') || !inFury(attacker)) return;
@@ -233,6 +236,7 @@ let installed = false;
 export function installPoderes() {
   if (installed) return;
   installed = true;
+  installAuras();
   Hooks.on('renderAbilityUseDialog', (app, html) => { onAbilityDialog(app, html).catch(error => console.error('[T20 Toolkit] Poderes:', error)); });
   Hooks.on('createChatMessage', async (message, _options, userId) => {
     if (userId !== game.user.id || !enabled()) return;

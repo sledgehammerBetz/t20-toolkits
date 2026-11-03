@@ -108,4 +108,72 @@ export function poderesBatch(context) {
       await wait(50);
     });
   });
+
+  describe('Aura Sagrada', function () {
+    this.timeout(30000);
+    let AU, paladino, perto, longe, scene, tokP, tokPerto, tokLonge;
+    const mirrors = actor => actor.effects.filter(e => e.flags?.['t20-toolkit']?.aura);
+
+    before(async () => {
+      AU = await tk('poderes/aura-actions.js');
+      paladino = await makeActor('Paladino', {
+        attrs: { car: 3 },
+        items: [classData('Paladino', 18), itemData('Aura Sagrada', { type: 'poder' }), itemData('Aura de Cura', { type: 'poder' }), itemData('Aura de Invencibilidade', { type: 'poder' })]
+      });
+      perto = await makeActor('Aliado perto');
+      longe = await makeActor('Aliado longe');
+      for (const a of [perto, longe]) await a.update({ 'system.attributes.pv.value': 10, 'system.attributes.pv.max': 10 });
+      // Cena só de teste, sem abrir no mapa: grade de 100 px = 1,5 m.
+      scene = await Scene.create({ name: '[Teste] Aura', width: 3000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      [tokP, tokPerto, tokLonge] = await scene.createEmbeddedDocuments('Token', [
+        { name: 'Paladino', actorId: paladino.id, actorLink: true, x: 0, y: 0, disposition: 1 },
+        { name: 'Perto', actorId: perto.id, actorLink: true, x: 300, y: 0, disposition: 1 },
+        { name: 'Longe', actorId: longe.id, actorLink: true, x: 1500, y: 0, disposition: 1 }
+      ]);
+      const power = paladino.items.find(i => i.name === 'Aura Sagrada');
+      await paladino.createEmbeddedDocuments('ActiveEffect', [{ name: 'Aura Sagrada', img: 'icons/svg/aura.svg', origin: power.uuid, changes: [], flags: { tormenta20: { durationScene: true } } }]);
+    });
+    after(async () => { await scene?.delete(); await cleanup(); });
+
+    it('a cópia vai só para o aliado dentro de 9 m, com o Carisma do paladino', async () => {
+      assert.isTrue(AU.auraActive(paladino));
+      assert.closeTo(AU.tokenDistance(tokP, tokPerto), 4.5, 0.01);
+      await AU.syncAuras(scene);
+      assert.lengthOf(mirrors(perto), 1);
+      assert.equal(mirrors(perto)[0].changes[0].value, '3');
+      assert.lengthOf(mirrors(longe), 0);
+      assert.lengthOf(mirrors(paladino), 0);
+    });
+
+    it('acompanha o movimento e some quando a aura acaba', async () => {
+      await tokLonge.update({ x: 600 });
+      await AU.syncAuras(scene);
+      assert.lengthOf(mirrors(longe), 1);
+      await tokLonge.update({ x: 2500 });
+      await AU.syncAuras(scene);
+      assert.lengthOf(mirrors(longe), 0);
+    });
+
+    it('Aura de Cura: o cartão do turno traz o paladino e o aliado na aura', () => {
+      const source = AU.auraSources(scene).find(s => s.id === tokP.id);
+      const d = AU.turnCardData(source);
+      assert.equal(d.amount, 8);
+      assert.sameMembers(d.heal.map(t => t.id), [tokP.id, tokPerto.id]);
+    });
+
+    it('Aura de Invencibilidade: o primeiro dano da cena no aliado é ignorado', async () => {
+      assert.isTrue(AU.invencivelNow(perto));
+      await perto.update({ 'system.attributes.pv.value': 4 });
+      assert.equal(perto.system.attributes.pv.value, 10);
+      await perto.update({ 'system.attributes.pv.value': 4 });
+      assert.equal(perto.system.attributes.pv.value, 4);
+    });
+
+    it('sem a aura, as cópias saem', async () => {
+      const aura = paladino.effects.find(e => e.name === 'Aura Sagrada');
+      await aura.delete();
+      await AU.syncAuras(scene);
+      assert.lengthOf(mirrors(perto), 0);
+    });
+  });
 }
