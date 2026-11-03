@@ -1,0 +1,328 @@
+/**
+ * Grupo — janela do Toolkit.
+ * Membros (cartões com retrato, PV, PM, Defesa e as melhores perícias), Perícias (o melhor do grupo em cada uma),
+ * Estoque (moedas e itens em comum) e Tesouro (Tabela 8-1 por ND, entregue no estoque ou numa ficha).
+ */
+import { replaceKeepingPlace } from '../ui/render.js';
+import { escapeHtml } from '../core/t20.js';
+import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { cardHTML, metric } from '../ui/components.js';
+import { formatTC, formatCoins, coinsOf, totalTC, toTC } from '../core/wallet.js';
+import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
+import { NDS, KINDS, TESOURO_POR_CENA, treasureTotals } from './tesouro-rules.js';
+import {
+  getGroup, setGroup, groupMembers, getStash, createStash, addMember, removeMember, playerCharacters, isMember,
+  memberCard, skillTable, groupLevel, stash, splitCoins, requestSplit, rollTreasure, postTreasure, deliverTreasure, entryLabel
+} from './grupo-actions.js';
+
+const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
+const VIEWS = [['membros', 'Membros'], ['pericias', 'Perícias'], ['estoque', 'Estoque'], ['tesouro', 'Tesouro']];
+const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+const bar = (label, v) => {
+  const pct = v.max > 0 ? Math.max(0, Math.min(100, Math.round((v.value / v.max) * 100))) : 0;
+  return `<div class="t20tk-gr-bar" data-kind="${label}"><span>${label}</span><b>${v.value}/${v.max}</b><i style="width:${pct}%"></i></div>`;
+};
+
+export class GrupoApp extends ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    id: 't20tk-grupo',
+    classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-grupo-app'],
+    tag: 'section',
+    window: { title: 'Grupo', icon: 'fa-solid fa-people-group', resizable: true },
+    position: { width: 980, height: 780 },
+    actions: {
+      view: GrupoApp.#onView,
+      addPlayers: GrupoApp.#onAddPlayers,
+      removeMember: GrupoApp.#onRemoveMember,
+      createStash: GrupoApp.#onCreateStash,
+      openActor: GrupoApp.#onOpenActor,
+      coins: GrupoApp.#onCoins,
+      split: GrupoApp.#onSplit,
+      store: GrupoApp.#onStore,
+      take: GrupoApp.#onTake,
+      rollTreasure: GrupoApp.#onRollTreasure,
+      pickChoice: GrupoApp.#onPickChoice,
+      deliver: GrupoApp.#onDeliver,
+      t20nav: onNavigate,
+      theme: onTheme,
+      openSheet: GrupoApp.#onOpenSheet
+    }
+  };
+
+  constructor({ actor = null, view = null, ...options } = {}) {
+    super(options);
+    this.actor = actor;
+    this.ui = { view: view ?? 'membros', coins: 0, nd: '1', kind: 'padrao', count: 1 };
+    this.treasure = null;
+    this.delivered = null;
+    this._hooks = [];
+  }
+
+  get title() { return `Grupo — ${getGroup().name}`; }
+
+  /* ---------- render ---------- */
+
+  async _renderHTML() {
+    const group = getGroup();
+    const members = groupMembers(group);
+    const tabs = `<div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'membros' ? ` <span class="t20tk-count">${members.length}</span>` : ''}</button>`).join('')}</div>`;
+    const body = this.ui.view === 'pericias' ? this.#renderSkills(members)
+      : this.ui.view === 'estoque' ? this.#renderStash(group, members)
+        : this.ui.view === 'tesouro' ? this.#renderTreasure(members)
+          : this.#renderMembers(group, members);
+    return toolFrame({
+      tool: 'grupo', extra: 't20tk-eng t20tk-grupo', actor: this.actor, who: this.actor && !isMember(this.actor, group) ? 'fora do grupo' : '',
+      eyebrow: 'Grupo', title: group.name,
+      subtitle: 'Quem está no grupo, o melhor de cada perícia, o estoque em comum e o tesouro dos combates.'
+    }, `${tabs}${body}`);
+  }
+
+  #renderMembers(group, members) {
+    const gm = !!game.user?.isGM;
+    const gmBar = gm ? `<section class="t20tk-fab-section t20tk-gr-gm" data-grupo-settings>
+      <div class="t20tk-loja-grid">
+        <label class="t20tk-pl-field">Nome do grupo <input type="text" name="name" value="${escapeHtml(group.name)}"></label>
+      </div>
+      <div class="t20tk-wz-chips">
+        <button type="button" class="t20tk-ui-button" data-action="addPlayers"><i class="fa-solid fa-user-plus" inert></i> Adicionar os personagens dos jogadores</button>
+        ${getStash(group) ? '' : '<button type="button" class="t20tk-ui-button" data-action="createStash"><i class="fa-solid fa-box-archive" inert></i> Criar estoque</button>'}
+      </div>
+      <div class="t20tk-loja-drop" data-grupo-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste personagens para cá</div>
+    </section>` : '';
+    if (!members.length) return `${gmBar}<p class="t20tk-bz-empty">${gm ? 'Nenhum membro ainda. Adicione os personagens dos jogadores ou arraste fichas.' : 'O mestre ainda não montou o grupo.'}</p>`;
+    const cards = members.map(memberCard).map(c => `<article class="t20tk-gr-card${this.actor?.id === c.id ? ' is-self' : ''}">
+      <button type="button" class="t20tk-gr-portrait" data-action="openActor" data-id="${c.id}" aria-label="Abrir ficha de ${escapeHtml(c.name)}"><img src="${escapeHtml(c.img)}" alt=""></button>
+      <div class="t20tk-gr-body">
+        <h3>${escapeHtml(c.name)}</h3>
+        <p class="t20tk-gr-sub">${escapeHtml([c.race, c.classes].filter(Boolean).join(' · ') || 'sem classe')}${c.level ? ` · nível ${c.level}` : ''}</p>
+        ${bar('PV', c.pv)}${bar('PM', c.pm)}
+        <div class="t20tk-gr-stats"><span>Defesa <b>${c.defesa}</b></span><span>Bolsa <b>${escapeHtml(formatTC(c.money))}</b></span></div>
+        <ul class="t20tk-gr-top">${c.top.map(s => `<li${s.trained ? ' class="is-trained"' : ''}>${escapeHtml(s.label)} <b>${sign(s.value)}</b></li>`).join('')}</ul>
+        ${gm ? `<button type="button" class="t20tk-bz-link" data-action="removeMember" data-id="${c.id}">Tirar do grupo</button>` : ''}
+      </div>
+    </article>`).join('');
+    return `${gmBar}<div class="t20tk-gr-cards">${cards}</div>`;
+  }
+
+  #renderSkills(members) {
+    if (!members.length) return '<p class="t20tk-bz-empty">Nenhum membro no grupo.</p>';
+    const rows = skillTable(members);
+    const head = members.map(m => `<th scope="col" title="${escapeHtml(m.name)}">${escapeHtml(m.name.split(' ')[0])}</th>`).join('');
+    const name = id => members.find(m => m.id === id)?.name ?? '';
+    const body = rows.map(r => `<tr><th scope="row">${escapeHtml(r.label)}</th><td class="t20tk-gr-best">${r.best ? `${escapeHtml(name(r.best.id).split(' ')[0])} <b>${sign(r.best.value)}</b>` : '—'}</td>${members.map(m => {
+      const v = r.values.find(x => x.id === m.id);
+      if (!v) return '<td>—</td>';
+      return `<td class="${v.value === r.best?.value ? 'is-best' : ''}${v.trained ? ' is-trained' : ''}">${sign(v.value)}</td>`;
+    }).join('')}</tr>`).join('');
+    return `<p class="t20tk-bz-note">Destaque: o maior bônus do grupo em cada perícia. Em negrito: treinada.</p>
+      <div class="t20tk-gr-table-wrap"><table class="t20tk-gr-table"><thead><tr><th scope="col">Perícia</th><th scope="col">Melhor</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+
+  #renderStash(group, members) {
+    const s = getStash(group);
+    if (!s) return `<p class="t20tk-bz-empty">O grupo ainda não tem estoque.${game.user?.isGM ? ' <button type="button" class="t20tk-ui-button" data-action="createStash">Criar estoque</button>' : ' Peça ao mestre para criar.'}</p>`;
+    const a = this.actor;
+    const canUse = !!a?.isOwner;
+    const sc = coinsOf(s);
+    const coins = `<section class="t20tk-fab-section t20tk-gr-coins">
+      <div class="t20tk-metrics">
+        ${metric('Estoque', formatCoins(sc))}
+        ${metric('Total do estoque', formatTC(totalTC(sc)))}
+        ${a ? metric(a.name, formatCoins(coinsOf(a))) : ''}
+        ${metric('Membros', String(members.length))}
+      </div>
+      <div class="t20tk-wz-chips">
+        ${canUse ? `<label class="t20tk-pl-field">T$ <input type="number" name="coins" min="0" step="0.1" value="${this.ui.coins || ''}" placeholder="0"></label>
+        <button type="button" class="t20tk-ui-button" data-action="coins" data-dir="deposit"><i class="fa-solid fa-arrow-right-to-bracket" inert></i> Guardar no estoque</button>
+        <button type="button" class="t20tk-ui-button" data-action="coins" data-dir="withdraw"><i class="fa-solid fa-arrow-right-from-bracket" inert></i> Retirar</button>` : '<span class="t20tk-bz-note">Abra pela ficha de um membro para guardar e retirar.</span>'}
+        <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="split" ${members.length && totalTC(sc) >= members.length ? '' : 'disabled'}><i class="fa-solid fa-scale-balanced" inert></i> Dividir entre o grupo</button>
+      </div>
+    </section>`;
+    const qtyInput = (it, side) => {
+      const q = Number(it.system?.qtd) || 1;
+      return q > 1 ? `<input type="number" class="t20tk-loja-qty" min="1" max="${q}" step="1" value="${q}" data-grupo-qty="${side}-${it.id}" aria-label="Quantidade">` : '';
+    };
+    const stashItems = [...s.items].filter(i => PHYSICAL_TYPES.includes(i.type)).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+    const stashList = stashItems.length ? `<ol class="t20tk-bz-list">${stashItems.map(it => cardHTML({
+      img: it.img, name: it.name, meta: `${Number(it.system?.qtd) || 1} × T$ ${(Number(it.system?.preco) || 0).toLocaleString('pt-BR')}`,
+      side: canUse ? `${qtyInput(it, 'take')}<button type="button" class="t20tk-ui-button" data-action="take" data-id="${it.id}"><i class="fa-solid fa-hand" inert></i> Pegar</button>` : ''
+    })).join('')}</ol>` : '<p class="t20tk-bz-empty">Estoque vazio.</p>';
+    const mine = canUse ? [...a.items].filter(i => PHYSICAL_TYPES.includes(i.type)).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR')) : [];
+    const mineList = canUse ? (mine.length ? `<ol class="t20tk-bz-list">${mine.map(it => cardHTML({
+      img: it.img, name: it.name, status: it.system?.equipado ? 'review' : 'allowed',
+      meta: `${Number(it.system?.qtd) || 1} unidade(s)${it.system?.equipado ? ' • equipado' : ''}`,
+      side: `${qtyInput(it, 'store')}<button type="button" class="t20tk-ui-button" data-action="store" data-id="${it.id}"><i class="fa-solid fa-box-archive" inert></i> Guardar</button>`
+    })).join('')}</ol>` : '<p class="t20tk-bz-empty">Nada para guardar.</p>') : '';
+    return `${coins}
+      <section class="t20tk-fab-section"><h3>No estoque <span class="t20tk-count">${stashItems.length}</span></h3>${stashList}</section>
+      ${canUse ? `<section class="t20tk-fab-section"><h3>Com ${escapeHtml(a.name)} <span class="t20tk-count">${mine.length}</span></h3>${mineList}</section>` : ''}`;
+  }
+
+  #renderTreasure(members) {
+    const lvl = groupLevel(members);
+    const kinds = KINDS.map(k => `<option value="${k.id}" ${this.ui.kind === k.id ? 'selected' : ''}>${k.label}</option>`).join('');
+    const nds = NDS.map(n => `<option value="${n}" ${this.ui.nd === n ? 'selected' : ''}>ND ${n}</option>`).join('');
+    const form = `<section class="t20tk-fab-section t20tk-gr-treasure-form" data-grupo-treasure>
+      <div class="t20tk-loja-grid">
+        <label class="t20tk-pl-field">Nível de desafio <select name="nd">${nds}</select></label>
+        <label class="t20tk-pl-field">Tesouro da criatura <select name="kind">${kinds}</select></label>
+        <label class="t20tk-pl-field">Criaturas <input type="number" name="count" min="1" max="20" step="1" value="${this.ui.count}"></label>
+      </div>
+      <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="rollTreasure"><i class="fa-solid fa-dice-d20" inert></i> Rolar tesouro</button></div>
+      <p class="t20tk-bz-note">Tabela 8-1 (JdA p. 328): uma rolagem na coluna Dinheiro e outra na coluna Itens por criatura. Metade divide o dinheiro; Dobro rola duas vezes em cada coluna.${lvl ? ` Tesouro médio por cena para um grupo de nível ${lvl}: ${formatTC((TESOURO_POR_CENA[Math.min(20, lvl)] ?? 0) * 10)} (Tabela 8-6).` : ''}</p>
+    </section>`;
+    if (!this.treasure) return form;
+    const t = this.treasure;
+    const totals = treasureTotals(t);
+    const rolls = t.rolls.map((r, ri) => `<li class="t20tk-gr-roll"><p><b>${r.column === 'dinheiro' ? 'Dinheiro' : 'Itens'}</b> · d% ${r.d}: ${escapeHtml(r.text)}</p>${r.entries.length ? `<ul>${r.entries.map((e, ei) => e.kind === 'choice'
+      ? `<li>Escolha um (2D): ${e.options.map((o, oi) => `<button type="button" class="t20tk-chip ${e.pick === oi ? 'is-on' : ''}" data-action="pickChoice" data-roll="${ri}" data-entry="${ei}" data-pick="${oi}" ${this.delivered ? 'disabled' : ''}>${escapeHtml(entryLabel(o))}</button>`).join(' ')}</li>`
+      : `<li${e.kind === 'text' ? ' class="is-text"' : ''}>${escapeHtml(entryLabel(e))}</li>`).join('')}</ul>` : ''}</li>`).join('');
+    const stashName = getStash()?.name;
+    const done = this.delivered ? `<p class="t20tk-bz-note">Entregue a ${escapeHtml(this.delivered.target)}.${this.delivered.texts.length ? ` Sem item no compêndio (anote à mão): ${escapeHtml(this.delivered.texts.join(', '))}.` : ''}</p>` : '';
+    const buttons = this.delivered ? '' : `<div class="t20tk-wz-chips t20tk-loja-actions">
+      ${stashName ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="deliver" data-to="stash"><i class="fa-solid fa-box-archive" inert></i> Guardar no estoque</button>` : '<span class="t20tk-bz-note">Sem estoque: entregue a um personagem.</span>'}
+      ${this.actor?.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="deliver" data-to="actor"><i class="fa-solid fa-hand-holding" inert></i> Dar a ${escapeHtml(this.actor.name)}</button>` : ''}
+    </div>`;
+    return `${form}<section class="t20tk-fab-section">
+      <h3>Tesouro ND ${escapeHtml(t.nd)}</h3>
+      <div class="t20tk-metrics">${metric('Moedas', formatTC(totals.coinsTC))}${metric('Riquezas', totals.riquezas ? formatTC(totals.riquezas * 10) : '—')}${metric('Itens', String(totals.items))}</div>
+      <ol class="t20tk-gr-rolls">${rolls}</ol>${done}${buttons}
+    </section>`;
+  }
+
+  _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
+
+  _onRender() {
+    const el = this.element;
+    el.querySelector('[data-grupo-settings]')?.addEventListener('change', async ev => {
+      if (ev.target.name === 'name') await setGroup({ name: ev.target.value });
+    });
+    el.querySelector('[data-grupo-treasure]')?.addEventListener('change', ev => {
+      const t = ev.target;
+      if (t.name === 'count') this.ui.count = Math.max(1, Math.min(20, Math.floor(Number(t.value) || 1)));
+      else if (t.name) this.ui[t.name] = t.value;
+    });
+    el.querySelector('input[name="coins"]')?.addEventListener('change', ev => { this.ui.coins = Math.max(0, Number(ev.target.value) || 0); });
+    const drop = el.querySelector('[data-grupo-drop]');
+    drop?.addEventListener('dragover', ev => { ev.preventDefault(); drop.classList.add('is-over'); });
+    drop?.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+    drop?.addEventListener('drop', async ev => {
+      ev.preventDefault();
+      drop.classList.remove('is-over');
+      const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(ev);
+      if (data?.type !== 'Actor' || !data.uuid) return;
+      const actor = await fromUuid(data.uuid);
+      try { await addMember(actor); } catch (e) { ui.notifications.warn(e.message); }
+    });
+  }
+
+  _onFirstRender() {
+    const relevant = doc => {
+      const actor = doc?.documentName === 'Actor' ? doc : doc?.parent?.documentName === 'Actor' ? doc.parent : null;
+      if (!actor) return false;
+      const g = getGroup();
+      return g.members.includes(actor.id) || g.stashId === actor.id || this.actor?.id === actor.id;
+    };
+    let timer = null;
+    const refresh = doc => { if (!relevant(doc)) return; clearTimeout(timer); timer = setTimeout(() => this.rendered && this.render(), 100); };
+    for (const hook of ['updateActor', 'createItem', 'deleteItem', 'updateItem']) this._hooks.push([hook, Hooks.on(hook, refresh)]);
+  }
+
+  _onClose(options) {
+    for (const [hook, id] of this._hooks) Hooks.off(hook, id);
+    this._hooks = [];
+    super._onClose?.(options);
+  }
+
+  async #run(fn) {
+    try { return await fn(); }
+    catch (error) { console.error('[T20 Toolkit] Grupo:', error); ui.notifications.error(`Grupo: ${error.message}`); return null; }
+  }
+
+  static #onView(event, target) { this.ui.view = target.dataset.view; this.render(); }
+
+  static async #onAddPlayers() {
+    const list = playerCharacters();
+    if (!list.length) return ui.notifications.info('Nenhum jogador tem personagem atribuído.');
+    const g = getGroup();
+    await setGroup({ members: [...g.members, ...list.map(a => a.id)] });
+  }
+
+  static async #onRemoveMember(event, target) { await removeMember(target.dataset.id); }
+  static async #onCreateStash() { await this.#run(() => createStash()); this.render(); }
+  static #onOpenActor(event, target) {
+    const a = game.actors.get(target.dataset.id);
+    if (a?.testUserPermission(game.user, 'LIMITED')) a.sheet?.render(true);
+  }
+
+  static async #onCoins(event, target) {
+    if (!this.actor) return;
+    const input = this.element.querySelector('input[name="coins"]');
+    const tc = toTC(Number(input?.value) || this.ui.coins);
+    if (!(tc > 0)) return ui.notifications.info('Informe quanto em T$.');
+    this.ui.coins = 0;
+    await this.#run(() => stash({ op: target.dataset.dir, actorId: this.actor.id, tc }));
+    this.render();
+  }
+
+  static async #onSplit() {
+    const done = await this.#run(() => (game.user.isGM ? splitCoins() : requestSplit()));
+    if (done) ui.notifications.info(done.share ? `Cada membro recebeu ${formatTC(done.share)}.` : 'Não há dinheiro suficiente para dividir.');
+  }
+
+  #qty(side, id) {
+    const q = this.element.querySelector(`[data-grupo-qty="${side}-${id}"]`);
+    return q ? Math.max(1, Math.floor(Number(q.value) || 1)) : null;
+  }
+
+  static async #onStore(event, target) {
+    if (!this.actor) return;
+    await this.#run(() => stash({ op: 'store', actorId: this.actor.id, itemId: target.dataset.id, qty: this.#qty('store', target.dataset.id) }));
+  }
+
+  static async #onTake(event, target) {
+    if (!this.actor) return;
+    await this.#run(() => stash({ op: 'take', actorId: this.actor.id, itemId: target.dataset.id, qty: this.#qty('take', target.dataset.id) }));
+  }
+
+  static async #onRollTreasure(event, target) {
+    target.disabled = true;
+    const r = await this.#run(() => rollTreasure({ nd: this.ui.nd, kind: this.ui.kind, count: this.ui.count }));
+    if (r) {
+      this.treasure = r;
+      this.delivered = null;
+      await this.#run(() => postTreasure(r, { actor: this.actor }));
+    }
+    this.render();
+  }
+
+  static #onPickChoice(event, target) {
+    const e = this.treasure?.rolls?.[Number(target.dataset.roll)]?.entries?.[Number(target.dataset.entry)];
+    if (e?.kind === 'choice') e.pick = Number(target.dataset.pick);
+    this.render();
+  }
+
+  static async #onDeliver(event, target) {
+    if (!this.treasure || this.delivered) return;
+    target.disabled = true;
+    const done = await this.#run(() => deliverTreasure(this.treasure, { actor: target.dataset.to === 'actor' ? this.actor : null }));
+    if (done) this.delivered = done;
+    this.render();
+  }
+
+  static #onOpenSheet() { this.actor?.sheet?.render(true); }
+}
+
+export async function openGrupo({ actor = null, view = null } = {}) {
+  actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
+  const existing = foundry.applications.instances.get('t20tk-grupo');
+  if (existing) {
+    if (actor) existing.actor = actor;
+    if (view) existing.ui.view = view;
+    if (existing.rendered) { existing.render(); return reopen(existing); }
+    return reopen(existing);
+  }
+  const app = new GrupoApp({ actor, view });
+  await app.render({ force: true });
+  return app;
+}
