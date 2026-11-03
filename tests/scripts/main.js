@@ -7,13 +7,15 @@ import { buscadorBatch } from './batches/buscador.js';
 import { grimorioBatch } from './batches/grimorio.js';
 import { engenhocasBatch } from './batches/engenhocas.js';
 import { planejadorBatch } from './batches/planejador.js';
+import { fabricacaoBatch } from './batches/fabricacao.js';
 import { cleanup } from './helpers.js';
 
 const BATCHES = [
   ['t20-toolkit.buscador', 'T20 Toolkit: Buscador de Magias', buscadorBatch],
   ['t20-toolkit.grimorio', 'T20 Toolkit: Grimório', grimorioBatch],
   ['t20-toolkit.engenhocas', 'T20 Toolkit: Engenhocas', engenhocasBatch],
-  ['t20-toolkit.planejador', 'T20 Toolkit: Planejador', planejadorBatch]
+  ['t20-toolkit.planejador', 'T20 Toolkit: Planejador', planejadorBatch],
+  ['t20-toolkit.fabricacao', 'T20 Toolkit: Fabricação', fabricacaoBatch]
 ];
 
 Hooks.on('quenchReady', quench => {
