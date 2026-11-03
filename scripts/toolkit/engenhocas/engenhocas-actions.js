@@ -18,7 +18,8 @@ import {
   FLAG_SCOPE, FLAG_KEY, SKILL_KEY, APARATO_BY_ID, ENGENHOCA_ITEM_TYPE, COUPLE_PRICE, isEngenhoca, engenhocaState, engenhocaFlags, inventorContext,
   activationDC, activationExtras, activationCost, resistanceBonus, outcomePatch, NEW_DAY_PATCH, aparatoBlocker, buildEngenhocaItem, craftCheck,
   splitApplied, powerEffectKey, armorUpgradeCount, armorCapacity, coupleBlocker, actorEngenhocas,
-  engenhocaExecution, effectReminders, makerBlocker, limitCount
+  engenhocaExecution, effectReminders, makerBlocker, limitCount,
+  GAMBIARRA_BY_ID, GAMBIARRA_PRICE, gambiarraBlocker, gambiarraEffect, autoFailMax, stepRange, stepFormulaDice, automatoBlocker
 } from './engenhocas-rules.js';
 
 const DialogV2 = () => foundry.applications.api.DialogV2;
@@ -105,7 +106,7 @@ export async function craftEngenhoca(actor, { uuid, name = '', mode = 'hand', ro
 
 /* ---------- ativar ---------- */
 
-function buildPreview(actor, item, st, resBonus) {
+function buildPreview(actor, item, st, resBonus, g = null) {
   const snap = st.snapshot;
   const data = foundry.utils.deepClone({ name: item.name, type: 'magia', img: item.img || snap.img, system: snap.system, effects: snap.effects ?? [], flags: snap.flags ?? {} });
   data.system.ativacao ??= {};
@@ -116,6 +117,9 @@ function buildPreview(actor, item, st, resBonus) {
     data.system.resistencia.atributo = 'int'; // atributo-chave Inteligência
     data.system.resistencia.bonus = (Number(data.system.resistencia.bonus) || 0) + resBonus;
   }
+  // Gambiarras: Bobina Poderosa (dados de cura ou dano um passo maiores) e Luneta Aproximadora (alcance).
+  if (g?.bobina) for (const r of data.system.rolls ?? []) if (r?.type === 'dano') r.parts = (r.parts ?? []).map(([f, ...rest]) => [stepFormulaDice(f), ...rest]);
+  if (g?.range) data.system.alcance = stepRange(data.system.alcance, g.range);
   for (const e of data.effects) e._id = foundry.utils.randomID(); // ids próprios: a janela do sistema marca os aprimoramentos por id
   return new CONFIG.Item.documentClass(data, { parent: actor });
 }
@@ -232,7 +236,7 @@ async function confirmActivation(actor, item, st, inv, sys) {
   ].filter(Boolean);
   const calc = () => {
     const test = activationTest(actor, st, inv, c, { craft: !!craft });
-    const dc = craft ? { dc: craft.dc, parts: [['Base', 20], ['Magia', craft.pm]] } : activationDC(st, { upgradePM: sys.spellPM, personalizado: inv.personalizado, refrigeration: c.refrigeration });
+    const dc = craft ? { dc: craft.dc, parts: [['Base', 20], ['Magia', craft.pm]] } : activationDC(st, { upgradePM: sys.spellPM, personalizado: inv.personalizado, refrigeration: c.refrigeration, etiqueta: sys.etiqueta ?? 0 });
     if (noTake) c.take = 'roll';
     if (c.take === 'zero' && !canChooseZero(dc.dc, test.parts)) c.take = 'roll';
     if (c.take === 'ten' && !inv.maestria && !craft) c.take = 'roll';
@@ -265,6 +269,7 @@ async function confirmActivation(actor, item, st, inv, sys) {
       zeroOk ? chip('take', 'zero', c.take === 'zero', 'Escolher 0', `O resultado é só o bônus (${test.bonus}): passa sem rolar, sem acerto crítico nem falha crítica`) : ''].join('');
     const formula = c.take === 'zero' ? `0 + ${test.bonus}` : c.take === 'ten' ? test.formula.replace(/^1d20/, '10') : test.formula;
     return `<p><b>CD ${dc.dc}</b> = ${dc.parts.map(([k, v], i) => `${i ? (v >= 0 ? ' + ' : ' − ') : ''}${Math.abs(v)} <small>(${escapeHtml(k.toLowerCase())})</small>`).join('')}</p>
+      ${sys.gambiarraNote ? `<p class="t20tk-bz-note">${escapeHtml(sys.gambiarraNote)}</p>` : ''}
       ${sys.powerPM ? `<p class="t20tk-bz-note">Poderes marcados na janela do sistema: ${sys.powerPM} PM, sem somar na CD${fromSys.length ? ` (${escapeHtml(fromSys.join(', '))})` : ''}.</p>` : ''}
       <div class="t20tk-wz-field"><span>Teste</span><div class="t20tk-wz-chips">${skills}</div>
         ${test.substitutes.length ? `<p class="t20tk-bz-note">${test.substitutes.map(s => `<b>${escapeHtml(s.source)}</b> deixa usar ${escapeHtml(s.label)}`).join(' · ')}.</p>` : ''}
@@ -310,15 +315,18 @@ const spellDescription = (html, open = false) => (html
   : '');
 
 /** Rola (ou escolhe 10 / 0) o teste e posta no chat. Devolve { total, natural, success }. */
-async function rollActivation(actor, item, test, dc, take, title = item.name, [ok, ko] = ['ativou', 'falhou']) {
+async function rollActivation(actor, item, test, dc, take, title = item.name, [ok, ko] = ['ativou', 'falhou'], autoFail = 0) {
   if (take === 'zero') {
     await postCard(actor, { tool: 'engenhocas', tone: 'success', title, subtitle: `escolheu 0: ${ok}`, rows: [['Resultado', `${test.bonus} (só o bônus)`], ['CD', String(dc)]], note: 'Sem rolar o d20: não há acerto crítico nem falha crítica.' });
     return { total: test.bonus, natural: null, success: true };
   }
   const roll = await new Roll(take === 'ten' ? test.formula.replace(/^1d20/, '10') : test.formula, actor.getRollData()).evaluate();
-  const success = roll.total >= dc;
-  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'engenhocas', title, result: `${test.skill.key === SKILL_KEY ? 'Ofício (engenhoqueiro)' : test.skill.label}${take === 'ten' ? ' (escolheu 10)' : ''} contra CD ${dc}: ${success ? ok : ko}`, tone: success ? 'success' : 'error' }) });
-  return { total: roll.total, natural: take === 'ten' ? null : roll.dice?.[0]?.total, success };
+  const natural = take === 'ten' ? null : roll.dice?.[0]?.total;
+  // Gambiarras: falha automática com 1 a 1 + nº de gambiarras no d20.
+  const autoFailed = autoFail > 0 && natural !== null && Number(natural) <= autoFail;
+  const success = roll.total >= dc && !autoFailed;
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'engenhocas', title, result: `${test.skill.key === SKILL_KEY ? 'Ofício (engenhoqueiro)' : test.skill.label}${take === 'ten' ? ' (escolheu 10)' : ''} contra CD ${dc}: ${success ? ok : autoFailed ? `${ko} (falha automática com ${natural}, gambiarras)` : ko}`, tone: success ? 'success' : 'error' }) });
+  return { total: roll.total, natural, success, autoFailed };
 }
 
 /** Executa o efeito da magia como o item.roll() do sistema faz depois do diálogo. */
@@ -361,8 +369,17 @@ export async function activateEngenhoca(item) {
   const AbilityUseDialog = game.tormenta20?.applications?.AbilityUseDialog;
   if (!AbilityUseDialog) return ui.notifications.error('O diálogo de aprimoramentos do Tormenta20 não está disponível.');
 
+  // 0) gambiarras: o efeito de cada uma é rolado a cada uso
+  const gRolled = {};
+  for (const id of st.gambiarras) {
+    const die = GAMBIARRA_BY_ID.get(id)?.die;
+    if (die) gRolled[id] = (await new Roll(die).evaluate()).total;
+  }
+  const gx = gambiarraEffect(st, gRolled);
+  const gambiarraNote = gambiarraSummary(st, gx);
+
   // 1) aprimoramentos da magia e efeitos de poderes (diálogo do sistema)
-  const preview = buildPreview(actor, item, st, 0);
+  const preview = buildPreview(actor, item, st, 0, gx);
   preview.prepareFinalAttributes?.();
   // A janela do sistema só lista os aprimoramentos: põe a descrição da magia em cima para ajudar a escolher.
   const description = await enrichDescription(st.snapshot?.system?.description?.value ?? '', preview);
@@ -378,15 +395,23 @@ export async function activateEngenhoca(item) {
   const actorFx = [...(actor.effects ?? [])].map(e => ({ id: e.id, name: e.name, spell: !!(e.flags?.tormenta20?.onuse && e.flags?.tormenta20?.spell) }));
   const split = splitApplied(foundry.utils.expandObject(configuration).aprs ?? {}, [...(preview.effects ?? [])].map(e => e.id), actorFx);
   const ownFx = new Set(actorFx.filter(e => e.spell).map(e => powerEffectKey(e.name)).filter(Boolean));
-  if (split.spellPM > inv.int) return ui.notifications.warn(`Aprimoramentos custam ${split.spellPM} PM, mas o limite da engenhoca é ${inv.int} PM (Inteligência).`);
+  const pmLimit = inv.int + gx.pmLimit;
+  if (split.spellPM > pmLimit) return ui.notifications.warn(`Aprimoramentos custam ${split.spellPM} PM, mas o limite da engenhoca é ${pmLimit} PM (Inteligência${gx.pmLimit ? ` + ${gx.pmLimit} do Cristal Canalizador` : ''}).`);
+  // Autômato Engenhocado: só a engenhoca acoplada no autômato, 1× por rodada.
+  const viaAutomato = split.powers.has('automato');
+  const roundKey = game.combat?.started ? `${game.combat.id}:${game.combat.round}` : '';
+  if (viaAutomato) {
+    const why = st.coupled?.kind !== 'automato' ? 'Autômato Engenhocado: a engenhoca precisa estar acoplada no autômato.' : automatoBlocker(st.automatoRound, roundKey);
+    if (why && !game.user.isGM) return ui.notifications.warn(why);
+  }
 
   // 2) teste, CD, opções e custo
-  const choice = await confirmActivation(actor, item, st, inv, { ...split, ownFx, description });
+  const choice = await confirmActivation(actor, item, st, inv, { ...split, ownFx, description, etiqueta: -gx.dc, gambiarraNote });
   if (!choice) return null;
   const { dc, cost, test } = choice;
   if (cost.total > pmNow(actor)) return ui.notifications.warn(`PM insuficientes: a ativação custa ${cost.total} PM.`);
   // Forçar a Calibragem e Invenção Potente marcados na janela do sistema já somaram na CD para resistir.
-  const resBonus = resistanceBonus({ estabilizador: st.aparatos.includes('estabilizador'), calibrar: choice.calibrar && !split.powers.has('calibrar'), potente: choice.potente });
+  const resBonus = resistanceBonus({ estabilizador: st.aparatos.includes('estabilizador'), calibrar: choice.calibrar && !split.powers.has('calibrar'), potente: choice.potente }) + gx.resist;
   if (resBonus && preview.system.resistencia?.txt) {
     preview.system.resistencia.bonus = (Number(preview.system.resistencia.bonus) || 0) + resBonus;
     preview.prepareFinalAttributes?.();
@@ -394,14 +419,15 @@ export async function activateEngenhoca(item) {
   preview.system.ativacao.custo = cost.upgrades + cost.powers;
 
   // 3) teste
-  let r = await rollActivation(actor, item, test, dc.dc, choice.take);
+  const autoFail = autoFailMax(st);
+  let r = await rollActivation(actor, item, test, dc.dc, choice.take, item.name, undefined, autoFail);
   if (cost.total) await actor.spendMana(cost.total, 0, false);
 
   if (!r.success && inv.chutes && pmNow(actor) >= 1) {
     const again = await DialogV2().confirm({ window: { title: 'Chutes e Palavrões' }, content: `<p>Falhou (${r.total} contra CD ${dc.dc}). Pagar 1 PM para repetir o teste (1× por rodada)?</p>`, rejectClose: false });
     if (again) {
       await actor.spendMana(1, 0, false);
-      r = await rollActivation(actor, item, test, dc.dc, 'roll', `${item.name} — de novo (Chutes e Palavrões)`);
+      r = await rollActivation(actor, item, test, dc.dc, 'roll', `${item.name} — de novo (Chutes e Palavrões)`, undefined, autoFail);
     }
   }
   const success = r.success;
@@ -410,10 +436,10 @@ export async function activateEngenhoca(item) {
   if (!success && st.aparatos.includes('supressor-seguranca') && !st.supressorScene) {
     supressor = !!(await DialogV2().confirm({ window: { title: 'Supressor de Segurança' }, content: '<p>Usar o Supressor de Segurança (1× por cena)? A falha não enguiça a engenhoca nem aumenta a próxima CD.</p>', rejectClose: false }));
   }
-  await patchFlags(item, outcomePatch(st, { success, supressor, sceneId: 'cena', refrigeration: choice.refrigeration }));
+  await patchFlags(item, { ...outcomePatch(st, { success, supressor, sceneId: 'cena', refrigeration: choice.refrigeration }), ...(viaAutomato && roundKey ? { automatoRound: roundKey } : {}) });
 
   if (!success) {
-    const explode = inv.goblinoide && (r.total <= dc.dc - 5 || r.natural === 1);
+    const explode = inv.goblinoide && (r.total <= dc.dc - 5 || r.natural === 1 || r.autoFailed);
     await postCard(actor, {
       tool: 'engenhocas', tone: 'error', title: supressor ? 'Falhou, mas o Supressor segurou' : 'A engenhoca enguiçou', subtitle: item.name,
       rows: [['Teste', `${r.total} contra CD ${dc.dc}`], ['PM gastos', String(cost.total)]],
@@ -424,6 +450,7 @@ export async function activateEngenhoca(item) {
 
   const notes = [];
   if (resBonus) notes.push(`CD para resistir +${resBonus} (já no cartão).`);
+  if (gambiarraNote) notes.push(gambiarraNote);
   if (st.aparatos.includes('ligacao-convergencia')) notes.push('Ligação de Convergência: a engenhoca ligada a esta não pode ser ativada nesta cena.');
   if (choice.rapida || split.powers.has('rapida')) notes.push('Ativada com ação de movimento (Ativação Rápida).');
   if (split.powers.has('avancada')) notes.push('Ativada como ação livre (Armadura Avançada).');
@@ -528,6 +555,42 @@ export async function dismantleEngenhoca(item) {
   if (!ok) return false;
   await item.delete();
   return true;
+}
+
+/* ---------- gambiarras (Aprimorar Bugiganga) ---------- */
+
+/** Texto com o que as gambiarras rolaram neste uso. */
+export function gambiarraSummary(st, gx) {
+  if (!st.gambiarras.length) return '';
+  const out = [];
+  if (st.gambiarras.includes('etiqueta')) out.push(`Etiqueta de Instruções −${-gx.dc} na CD`);
+  if (st.gambiarras.includes('bateria')) out.push(`Bateria Potente +${gx.resist} na CD para resistir`);
+  if (st.gambiarras.includes('cristal')) out.push(`Cristal Canalizador +${gx.pmLimit} PM no limite de aprimoramentos`);
+  if (st.gambiarras.includes('luneta')) out.push(gx.range ? `Luneta Aproximadora: alcance +${gx.range} passo(s)` : 'Luneta Aproximadora: alcance igual (rolou 0)');
+  if (st.gambiarras.includes('bobina')) out.push('Bobina Poderosa: dados de cura ou dano um passo maiores');
+  return `Gambiarras: ${out.join('; ')}. Falha automática com 1 a ${autoFailMax(st)} no d20.`;
+}
+
+/** Instala uma gambiarra: 1 hora de trabalho e T$ 100. */
+export async function installGambiarra(actor, item, id, { pay = true } = {}) {
+  const def = GAMBIARRA_BY_ID.get(id);
+  const st = engenhocaState(item);
+  const why = gambiarraBlocker(st, id, actorInventor(actor));
+  if (why && !game.user.isGM) return ui.notifications.warn(why);
+  if (!def) return null;
+  if (pay && money(actor) < GAMBIARRA_PRICE) return ui.notifications.warn(`Faltam T$ ${GAMBIARRA_PRICE - money(actor)} (custa T$ ${GAMBIARRA_PRICE}).`);
+  await Promise.all([patchFlags(item, { gambiarras: [...st.gambiarras, id] }), pay ? actor.update({ 'system.dinheiro.tp': money(actor) - GAMBIARRA_PRICE }) : null]);
+  await postCard(actor, {
+    tool: 'engenhocas', tone: 'success', title: `${def.label} instalada`, subtitle: item.name,
+    rows: [['Preço', pay ? `T$ ${GAMBIARRA_PRICE}` : 'não descontado'], ['Tempo', '1 hora de trabalho'], ['Falha automática', `1 a ${1 + st.gambiarras.length + 1} no d20`]],
+    note: def.text
+  });
+  return true;
+}
+
+export async function removeGambiarra(item, id) {
+  const st = engenhocaState(item);
+  await patchFlags(item, { gambiarras: st.gambiarras.filter(g => g !== id) });
 }
 
 /* ---------- aparatos ---------- */

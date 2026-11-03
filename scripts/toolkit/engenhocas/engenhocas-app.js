@@ -3,6 +3,7 @@
  * Bancada: engenhocas da ficha (ativar, consertar, novo dia, desmontar).
  * Oficina: fabricar engenhocas a partir das magias dos compêndios.
  * Aparatos: instalar e remover aparatos (Heróis de Arton).
+ * Gambiarras (Aprimorar Bugiganga): no detalhe de cada engenhoca da Bancada.
  */
 import { watchActor } from '../ui/live-refresh.js';
 import { enrichDescription } from '../ui/enrich.js';
@@ -14,7 +15,8 @@ import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-fil
 import { toolFrame, onNavigate, onTheme } from '../ui/frame.js';
 import { metric, pill } from '../ui/components.js';
 import { APARATOS, APARATO_BY_ID, CRAFTABLE_TYPES, craftCheck, activationDC, aparatoBlocker, engenhocaState } from './engenhocas-rules.js';
-import { actorInventor, actorEngenhocas, craftEngenhoca, activateEngenhoca, repairEngenhoca, newDay, newScene, dismantleEngenhoca, installAparato, removeAparato, couplingArmors, automatoUsed, coupleEngenhoca, uncoupleEngenhoca, syncEngenhocas, activationSubstitutes } from './engenhocas-actions.js';
+import { actorInventor, actorEngenhocas, craftEngenhoca, activateEngenhoca, repairEngenhoca, newDay, newScene, dismantleEngenhoca, installAparato, removeAparato, couplingArmors, automatoUsed, coupleEngenhoca, uncoupleEngenhoca, syncEngenhocas, activationSubstitutes, installGambiarra, removeGambiarra } from './engenhocas-actions.js';
+import { GAMBIARRAS, GAMBIARRA_BY_ID, GAMBIARRA_PRICE, gambiarraBlocker, autoFailMax } from './engenhocas-rules.js';
 import { COUPLE_PRICE, coupleBlocker, engenhocaExecution, effectReminders, engenhocaFlags, limitCount, craftTime } from './engenhocas-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -47,6 +49,8 @@ export class EngenhocasApp extends ApplicationV2 {
       newDay: EngenhocasApp.#onNewDay,
       newScene: EngenhocasApp.#onNewScene,
       pickAparato: EngenhocasApp.#onPickAparato,
+      installGambiarra: EngenhocasApp.#onInstallGambiarra,
+      removeGambiarra: EngenhocasApp.#onRemoveGambiarra,
       install: EngenhocasApp.#onInstall,
       removeAparato: EngenhocasApp.#onRemoveAparato,
       openItem: EngenhocasApp.#onOpenItem,
@@ -222,8 +226,24 @@ export class EngenhocasApp extends ApplicationV2 {
         <button type="button" class="t20tk-ui-button" data-action="dismantle" data-id="${item.id}">Desmontar</button>
       </div>
       ${this.#renderCouple(item, st, inv)}
+      ${this.#renderGambiarras(item, st, inv)}
       <details class="t20tk-disclosure" open data-key="aparatos"><summary>Aparatos <span class="t20tk-count">${st.aparatos.length}/2</span></summary><div class="t20tk-disclosure-body">${aparatos}</div></details>
       <details class="t20tk-disclosure" data-key="efeito"><summary>Efeito simulado: ${escapeHtml(st.spellName)}</summary><div class="t20tk-disclosure-body t20tk-bz-description">${sys.description?.value ?? '<p>Sem descrição.</p>'}</div></details>`;
+  }
+
+  /** Gambiarras (Aprimorar Bugiganga, HdA p. 159): instaladas e as que ainda cabem. */
+  #renderGambiarras(item, st, inv) {
+    if (!inv.bugiganga && !st.gambiarras.length) return '';
+    const slots = Math.max(1, inv.bugigangaSlots || 0);
+    const installed = st.gambiarras.map(id => { const g = GAMBIARRA_BY_ID.get(id); return `<li data-kind="power"><b>${escapeHtml(g.label)}</b> <span class="t20tk-bz-meta">${escapeHtml(g.text)}</span> <button type="button" class="t20tk-bz-link" data-action="removeGambiarra" data-id="${item.id}" data-type="${id}">remover</button></li>`; }).join('');
+    const free = GAMBIARRAS.filter(g => !st.gambiarras.includes(g.id)).map(g => {
+      const why = gambiarraBlocker(st, g.id, inv);
+      return `<li><button type="button" class="t20tk-ui-button" data-action="installGambiarra" data-id="${item.id}" data-type="${g.id}" ${why && !game.user.isGM ? 'disabled' : ''}>Instalar</button> <b>${escapeHtml(g.label)}</b> <span class="t20tk-bz-meta">${escapeHtml(why || g.text)}</span></li>`;
+    }).join('');
+    return `<details class="t20tk-disclosure" ${st.gambiarras.length ? 'open' : ''} data-key="gambiarras"><summary>Gambiarras <span class="t20tk-count">${st.gambiarras.length}/${slots}</span></summary><div class="t20tk-disclosure-body">
+      ${st.gambiarras.length ? `<ul class="t20tk-pl-gains">${installed}</ul><p class="t20tk-bz-warn">Falha automática com 1 a ${autoFailMax(st)} no d20. O efeito de cada gambiarra é rolado a cada uso.</p>` : '<p class="t20tk-bz-note">Cada gambiarra custa T$ ' + GAMBIARRA_PRICE + ' e 1 hora de trabalho, e aumenta a falha automática da engenhoca em 1. Uma por poder da distinção Engenhoqueiro Goblin.</p>'}
+      ${free ? `<ul class="t20tk-eng-couple">${free}</ul><label class="t20tk-bz-check"><input type="checkbox" data-ui="pay" ${this.ui.pay ? 'checked' : ''}> Descontar T$ ${GAMBIARRA_PRICE} da ficha</label>` : ''}
+    </div></details>`;
   }
 
   /** Forma da engenhoca: empunhada, vestida ou acoplada (na armadura ou no autômato). */
@@ -434,6 +454,8 @@ export class EngenhocasApp extends ApplicationV2 {
   static #onOpenItem(event, target) { this.#item(target)?.sheet?.render(true); }
   static async #onCouple(event, target) { const i = this.#item(target); if (i) await coupleEngenhoca(this.actor, i, target.dataset.target, { pay: this.ui.pay }); }
   static async #onUncouple(event, target) { const i = this.#item(target); if (i) await uncoupleEngenhoca(i); }
+  static async #onInstallGambiarra(event, target) { const i = this.#item(target); if (i) await installGambiarra(this.actor, i, target.dataset.type, { pay: this.ui.pay }); }
+  static async #onRemoveGambiarra(event, target) { const i = this.#item(target); if (i) await removeGambiarra(i, target.dataset.type); }
   static #onPickAparato(event, target) { this.ui.aparato = target.dataset.type; this.ui.targets = []; this.render(); }
 
   static async #onInstall() {

@@ -15,7 +15,10 @@
  * O teste de ativação sofre penalidade de armadura (já está no Ofício (engenhoqueiro) da ficha; o Giroscópio tira).
  * Armadura Mecanizada (HdA): T$ 100 e 1 dia para acoplar na armadura (leve 1, pesada 3); não conta como vestida.
  *   Armadura Avançada: + nº de melhorias da armadura no teste de ativação de engenhoca acoplada.
- * Autômato Engenhocado (HdA): T$ 100 e 1 dia para acoplar no autômato uma engenhoca de 1º círculo.
+ * Autômato Engenhocado (HdA p. 70): T$ 100 e 1 dia para acoplar no autômato uma engenhoca de 1º círculo com alvo
+ *   1 criatura ou objeto, ou que afete uma área; 1× por rodada, +2 PM, ação de movimento, origem no autômato.
+ * Gambiarras (Aprimorar Bugiganga, HdA p. 159): 1 hora e T$ 100 cada; uma por poder da distinção Engenhoqueiro Goblin;
+ *   iguais não se acumulam; o efeito é rolado a cada uso; cada uma aumenta a falha automática em 1 (duas: 1, 2 ou 3).
  * Os custos de poderes que aparecem na janela de aprimoramentos do sistema (Invenção Potente, Ativação Rápida,
  *   Armadura Avançada, Autômato Engenhocado…) são pagos, mas não somam na CD: só os aprimoramentos da magia somam.
  *
@@ -71,6 +74,75 @@ export function aparatoBlocker(state, type) {
   if (def.requires && !state.aparatos.includes(def.requires)) return `Requer ${APARATO_BY_ID.get(def.requires).label}.`;
   return '';
 }
+
+/* ---------- gambiarras (Aprimorar Bugiganga, Heróis de Arton p. 159) ---------- */
+
+export const GAMBIARRA_PRICE = 100;
+
+export const GAMBIARRAS = Object.freeze([
+  { id: 'bateria', label: 'Bateria Potente', die: '1d4', text: '+1d4 na CD para resistir à engenhoca.' },
+  { id: 'bobina', label: 'Bobina Poderosa', die: null, text: 'Dados de cura ou de dano da engenhoca um passo maiores (até d12).' },
+  { id: 'cristal', label: 'Cristal Canalizador', die: '1d4', text: '+1d4 no limite de PM de aprimoramentos da engenhoca.' },
+  { id: 'etiqueta', label: 'Etiqueta de Instruções', die: '1d10', text: '−1d10 na CD do teste para ativar a engenhoca.' },
+  { id: 'luneta', label: 'Luneta Aproximadora', die: '1d3 - 1', text: 'Alcance da engenhoca 1d3 − 1 passos maior (curto → médio → longo).' }
+].map(g => Object.freeze(g)));
+
+export const GAMBIARRA_BY_ID = new Map(GAMBIARRAS.map(g => [g.id, g]));
+
+/** Poderes da distinção Engenhoqueiro Goblin (HdA p. 158–159): cada um abre uma vaga de gambiarra por engenhoca. */
+export const GOBLIN_DISTINCTION = Object.freeze(['Engenhocaria Goblinoide', 'Autodestruição', 'Manutenção Precária', 'Enjambração', 'Aprimorar Bugiganga', 'Abandonar Geringonça']);
+
+/** Pode instalar a gambiarra `id` nesta engenhoca? Devolve o motivo do bloqueio ou ''. */
+export function gambiarraBlocker(st, id, inv) {
+  if (!inv?.bugiganga) return 'Precisa do poder Aprimorar Bugiganga.';
+  const def = GAMBIARRA_BY_ID.get(id);
+  if (!def) return 'Gambiarra desconhecida.';
+  if (st.gambiarras.includes(id)) return `Já tem ${def.label} (gambiarras iguais não se acumulam).`;
+  const slots = Math.max(1, Number(inv.bugigangaSlots) || 0);
+  if (st.gambiarras.length >= slots) return `Já tem ${st.gambiarras.length} gambiarra(s): uma por poder da distinção (${slots}).`;
+  return '';
+}
+
+/** Maior resultado do d20 que falha sozinho: sem gambiarra não há falha automática; com n gambiarras, 1 + n. */
+export const autoFailMax = st => (st?.gambiarras?.length ? 1 + st.gambiarras.length : 0);
+
+const RANGE_STEPS = ['short', 'medium', 'long'];
+
+/** Alcance `steps` passos maior (curto → médio → longo). Outros alcances não mudam. */
+export function stepRange(alcance, steps) {
+  const i = RANGE_STEPS.indexOf(alcance);
+  if (i < 0 || !(steps > 0)) return alcance;
+  return RANGE_STEPS[Math.min(RANGE_STEPS.length - 1, i + Math.trunc(steps))];
+}
+
+const DIE_STEPS = [4, 6, 8, 10, 12];
+
+/** Dados da fórmula um passo maiores (d4 → d6 → … → d12). Outros dados ficam iguais. */
+export const stepFormulaDice = formula => String(formula ?? '').replace(/(\d*)d(\d+)/gi, (m, n, f) => {
+  const i = DIE_STEPS.indexOf(Number(f));
+  return i < 0 ? m : `${n}d${DIE_STEPS[Math.min(DIE_STEPS.length - 1, i + 1)]}`;
+});
+
+/**
+ * Efeito das gambiarras num uso, a partir dos dados rolados (`rolled` = { id: total }).
+ * Devolve { dc (negativo), resist, range (passos), pmLimit, bobina }.
+ */
+export function gambiarraEffect(st, rolled = {}) {
+  const has = id => st.gambiarras.includes(id);
+  const n = id => (has(id) ? Math.max(0, Number(rolled[id]) || 0) : 0);
+  return { dc: -n('etiqueta'), resist: n('bateria'), range: n('luneta'), pmLimit: n('cristal'), bobina: has('bobina') };
+}
+
+/* ---------- Autômato Engenhocado ---------- */
+
+/** A magia serve para o autômato? Alvo 1 criatura ou objeto (ou "1 humanoide", "1 animal"…), ou área. */
+export function automatoFits(system = {}) {
+  if (String(system.area ?? '').trim()) return true;
+  return /^1\s+\p{L}/u.test(fold(system.alvo ?? ''));
+}
+
+/** Autômato Engenhocado: 1× por rodada. `last` = chave da rodada do último uso. */
+export const automatoBlocker = (last, roundKey) => (roundKey && last === roundKey ? 'Autômato Engenhocado: já ativado nesta rodada.' : '');
 
 /* ---------- fabricação ---------- */
 
@@ -230,6 +302,8 @@ export function engenhocaState(item) {
     usesToday: Math.max(0, Math.trunc(Number(f.usesToday) || 0)),
     jammed: !!f.jammed,
     aparatos: Array.isArray(f.aparatos) ? f.aparatos.filter(a => APARATO_BY_ID.has(a)) : [],
+    gambiarras: Array.isArray(f.gambiarras) ? [...new Set(f.gambiarras.filter(g => GAMBIARRA_BY_ID.has(g)))] : [],
+    automatoRound: f.automatoRound ?? null,
     groups: f.aparatoGroups ?? {},
     refrigerationUsedToday: !!f.refrigerationUsedToday,
     supressorScene: f.supressorScene ?? null,
@@ -246,13 +320,14 @@ export function engenhocaState(item) {
  * @param {object} st  engenhocaState
  * @param {object} o   { upgradePM, personalizado, refrigeration }
  */
-export function activationDC(st, { upgradePM = 0, personalizado = false, refrigeration = false } = {}) {
+export function activationDC(st, { upgradePM = 0, personalizado = false, refrigeration = false, etiqueta = 0 } = {}) {
   const parts = [['Base', 15], ['Magia', st.pm]];
   if (st.usesToday) parts.push([`${st.usesToday} ativação(ões) hoje`, 5 * st.usesToday]);
   const ap = aparatoDC(st.aparatos.length, personalizado);
   if (ap) parts.push(['Aparatos', ap]);
   if (upgradePM) parts.push(['Aprimoramentos', upgradePM]);
   if (refrigeration) parts.push(['Refrigeração', -5]);
+  if (etiqueta) parts.push(['Etiqueta de Instruções', -Math.abs(etiqueta)]);
   return { dc: Math.max(0, parts.reduce((a, [, v]) => a + v, 0)), parts };
 }
 
@@ -348,6 +423,7 @@ export function coupleBlocker(st, target, inv) {
   if (target.kind === 'automato') {
     if (!inv.automatoEng) return 'Precisa do poder Autômato Engenhocado.';
     if (st.circle !== 1) return 'Só engenhocas de 1º círculo (alvo 1 criatura ou objeto, ou área).';
+    if (st.snapshot?.system && !automatoFits(st.snapshot.system)) return 'Só magias com alvo 1 criatura ou objeto, ou que afetem uma área.';
     if (target.used >= 1) return 'O autômato já tem uma engenhoca.';
     return '';
   }
@@ -380,6 +456,7 @@ export const isInventorClass = name => baseClassKey(name) === 'inventor';
  * `viaLevel`: nível de inventor do Engenhoqueiro pego por um poder de outra classe (Alma Livre, Diferentão...).
  */
 export function inventorContext({ classes = [], powerNames = [], int = 0, maxPV = 0, pda = 0, skillTrained = false, viaLevel = 0 }) {
+  const goblinPowers = GOBLIN_DISTINCTION.filter(p => [...new Set(powerNames.map(fold))].some(n => n.startsWith(fold(p)))).length;
   const names = new Set(powerNames.map(fold));
   const level = Math.max(classLevelMap(classes).inventor ?? 0, Number(viaLevel) || 0);
   const manutencao = has(names, 'Manutenção Eficiente');
@@ -400,7 +477,9 @@ export function inventorContext({ classes = [], powerNames = [], int = 0, maxPV 
     chutes: has(names, 'Chutes e Palavrões'),
     potente: has(names, 'Invenção Potente'),
     calibrar: has(names, 'Forçar a Calibragem'),
-    goblinoide: [...names].some(n => n.startsWith(fold('Engenhocaria Goblinoide')))
+    goblinoide: [...names].some(n => n.startsWith(fold('Engenhocaria Goblinoide'))),
+    bugiganga: has(names, 'Aprimorar Bugiganga'),
+    bugigangaSlots: goblinPowers
   };
 }
 
