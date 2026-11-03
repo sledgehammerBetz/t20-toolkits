@@ -22,6 +22,8 @@ import { originPowerData, originOf, customBenefits, customBenefitDone, customPow
 import { ORIGIN_ITEMS, originItemChoices, weaponOptions, findGear } from './origin-items.js';
 import { gainsAt, classSkills, classInfo } from './planner-rules.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
+import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
+import { viaFlag } from './cross-class.js';
 import { devotionCheck, mustBeDevout, grantedPowerCount } from '../core/gods.js';
 import { GRANTED_POWERS, POWER_ALIASES } from '../usurpador/usurpador-rules.js';
 import { raceAbilityChoices, racePools, raceSkillSlots, raceAttrBonus, raceChoiceProblems, powerGroupFilter } from './race-choices.js';
@@ -290,6 +292,29 @@ export function pickButton({ path, pool, title, item = null, type = '', school =
 }
 export const sign = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}`;
 
+/** Métodos com dados: ficam juntos num menu suspenso quando a mesa libera mais de um. */
+export const ROLL_METHODS = Object.freeze(['roll', 'classic', 'epic', 'nimb']);
+
+/**
+ * Escolha do método: pontos, Khalmyr e Valkaria como botões; as rolagens (4d6, 3d6, Épica, Nimb) num botão
+ * "Rolagem" com menu suspenso. O botão lembra a última rolagem usada (`cr.rollMethod`).
+ */
+export function methodPicker(methods, method, cr = {}) {
+  if (methods.length <= 1) return `<span class="t20tk-bz-note">${escapeHtml(ATTRIBUTE_METHODS[method]?.label ?? '')}</span>`;
+  const rolls = methods.filter(id => ROLL_METHODS.includes(id));
+  const grouped = rolls.length > 1;
+  const isRoll = ROLL_METHODS.includes(method);
+  const rollPick = isRoll ? method : rolls.includes(cr.rollMethod) ? cr.rollMethod : rolls[0];
+  const radio = (id, label, title, checked) => `<label title="${escapeHtml(title)}"><input type="radio" name="method" value="${id}" ${checked ? 'checked' : ''}><span>${escapeHtml(label)}</span></label>`;
+  const buttons = methods.filter(id => !grouped || !ROLL_METHODS.includes(id) || id === rolls[0]).map(id => (grouped && ROLL_METHODS.includes(id)
+    ? radio(rollPick, 'Rolagem', 'Rolar os atributos com dados', isRoll)
+    : radio(id, ATTRIBUTE_METHODS[id].short, ATTRIBUTE_METHODS[id].label, method === id))).join('');
+  const select = grouped && isRoll
+    ? `<label class="t20tk-ac-rollsel"><span>Dados</span><select name="rollMethod" data-wzmethod aria-label="Tipo de rolagem">${rolls.map(id => `<option value="${id}" ${id === method ? 'selected' : ''}>${escapeHtml(ATTRIBUTE_METHODS[id].label)}</option>`).join('')}</select></label>`
+    : '';
+  return `<div class="t20tk-ac-method"><div class="t20tk-seg" role="radiogroup" aria-label="Método">${buttons}</div>${select}</div>`;
+}
+
 /**
  * Página de Atributos: método (pontos, rolagens, Khalmyr, Nimb, Valkaria), base + raça + outros = total,
  * e todas as escolhas de bônus no mesmo lugar (atributos à escolha da raça, "+1" de habilidades raciais,
@@ -323,7 +348,7 @@ export function renderAttributes(cr, rules, race, age, bonus = {}, ex = {}) {
   const pill = method === 'points'
     ? `<div class="t20tk-ac-points ${v.left === 0 ? 'is-done' : v.left < 0 ? 'is-over' : ''}"><span>Pontos restantes</span><b>${v.left}</b></div>`
     : m.fixed ? '' : `<div class="t20tk-ac-points"><button type="button" class="t20tk-ui-button" data-action="rollAttributes">${(vk ? (cr.vDice ?? []).length : rolls.length) ? 'Rolar de novo' : vk ? 'Rolar 7d6' : 'Rolar atributos'}</button></div>`;
-  const seg = methods.length > 1 ? `<div class="t20tk-seg" role="radiogroup" aria-label="Método">${methods.map(id => `<label title="${escapeHtml(ATTRIBUTE_METHODS[id].label)}"><input type="radio" name="method" value="${id}" ${method === id ? 'checked' : ''}><span>${escapeHtml(ATTRIBUTE_METHODS[id].short)}</span></label>`).join('')}</div>` : `<span class="t20tk-bz-note">${escapeHtml(m.label)}</span>`;
+  const seg = methodPicker(methods, method, cr);
   const help = {
     points: `Custo: 1 → 1 ponto, 2 → 2, 3 → 4, 4 → 7. Cada atributo em −1 devolve 1 ponto. Gaste exatamente ${rules.pointBudget}.`,
     roll: 'Role 6 vezes 4d6 (descarta o menor); se a soma dos atributos for menor que 6, o menor é rolado de novo.',
@@ -493,6 +518,22 @@ export function creationPrereqContext(idx, cr, rules = getTableRules(), info = r
   };
 }
 
+/**
+ * Vagas de outra classe nas escolhas da raça (Diferentão): o poder não pode ser da classe escolhida
+ * (a classe é escolhida depois) e o personagem tem que ter classe para a vaga valer.
+ */
+export function viaProblems(idx, cr, info = raceInfo(idx, cr)) {
+  const out = [];
+  const cls = idx.classes.find(c => c.uuid === cr.cls);
+  for (const c of info.choices) c.slots.forEach((s, i) => {
+    if (!s.via) return;
+    const p = idx.powerByUuid.get(cr.raceChoices?.[c.key]?.[i]?.value);
+    if (!p || !cls) return;
+    if (!sourceAccepts(CROSS_CLASS_SOURCES[s.via], p.subtipo, { own: [fold(cls.name), fold(cls.variantOf ?? '')].filter(Boolean) })) out.push(`${c.name}: ${p.name} é da sua classe, escolha um poder de outra classe`);
+  });
+  return out;
+}
+
 /** O que falta, por etapa do assistente: [{step, text}]. */
 export function creationIssues(app, cr) {
   const rules = getTableRules();
@@ -503,6 +544,7 @@ export function creationIssues(app, cr) {
   if (!cr.race) push('race', 'raça');
   else if (rules.openRaces && info.race && !remapRacial(info.race.atributos, cr.raceMap ?? {}).ok) push('race', 'modificadores raciais repetidos');
   for (const p of info.problems) push('raceChoices', p);
+  for (const p of viaProblems(idx, cr, info)) push('raceChoices', p);
   const age = ageFor(cr, rules);
   if (age.complications && (cr.ageComps ?? []).filter(Boolean).length < age.complications) push('age', `${age.complications} complicação(ões) de idade`);
   if (age.extraPower && !cr.agePower) push('age', 'poder geral de "Já Vi Coisas"');
@@ -690,7 +732,8 @@ export async function applyCreation(app) {
         const pick = cr.raceChoices?.[c.key]?.[i] ?? {};
         if (!pick.value) continue;
         const isPower = slot.kind === 'power' || ((slot.kind === 'skillOrPower' || slot.kind === 'bonusOrPower') && pick.mode === 'power');
-        if (isPower) queueFrom(pick.value);
+        if (isPower && slot.via) queueFrom(pick.value, { flags: { [MODULE_ID]: { via: viaFlag(CROSS_CLASS_SOURCES[slot.via], idx.powerByUuid.get(pick.value)) } } });
+        else if (isPower) queueFrom(pick.value);
         else if (slot.kind === 'spell' && slot.asNote) spellNotes.push(fromUuid(pick.value).then(d => `${c.name}: ${d?.name ?? pick.value}`, () => `${c.name}: ${pick.value}`));
         else if (slot.kind === 'spell') queueFrom(pick.value, { flags: { [MODULE_ID]: { learnedBy: 'raca' } } });
         else if (slot.kind === 'note' || slot.kind === 'bonusOrPower') raceNotes.push(`${c.name}: ${slot.label ?? '+2 em'} ${labelsR[pick.value] ?? pick.value}`);

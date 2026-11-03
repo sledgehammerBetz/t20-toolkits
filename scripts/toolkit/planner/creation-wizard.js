@@ -18,6 +18,8 @@ import { powerGroupFilter, spellSlotFilter, siblingValues, poolGroup } from './r
 import { toggleSkill } from './skill-plan.js';
 import { getSpellIndex } from '../core/spell-index.js';
 import { CASTER_CLASSES } from '../core/caster-rules.js';
+import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
+import { viaCtx } from './cross-class.js';
 import {
   readCreation, raceInfo, creationSkills, creationIssues, ageFor, finalAttributes, originSlots, originSlot, slotPaths,
   otherAttributes, fxUuids, loadAttrEffects, creationPrereqContext, customPicks, customItems, chipField,
@@ -179,7 +181,11 @@ function stepRaceChoices(app, cr, rules, info) {
         }
         case 'skillOrPower': return `<div class="t20tk-wz-row"><span>Vaga ${i + 1}</span>${mode('Perícia', 'Poder geral')}${(p.mode ?? 'skill') === 'power' ? powerSel(slot.power) : '<small class="t20tk-bz-meta">perícia na etapa Perícias</small>'}</div>`;
         case 'bonusOrPower': return `<div class="t20tk-wz-row"><span>Vaga ${i + 1}</span>${mode('+2 em perícia', 'Poder da Tormenta')}${(p.mode ?? 'skill') === 'power' ? powerSel(slot.power) : skillChips(Object.entries(labels))}</div>`;
-        case 'power': return `<div class="t20tk-wz-row"><span>Poder</span>${powerSel(slot.power)}</div>`;
+        case 'power': {
+          // Diferentão: poder de OUTRA classe, então a classe precisa estar escolhida (etapa Classe vem depois).
+          if (slot.via && !cr.cls) return `<div class="t20tk-wz-row"><span>Poder</span><small class="t20tk-bz-meta">escolha a classe primeiro (etapa <b>Classe</b>) e volte aqui: o poder tem que ser de outra classe</small>${p.value ? powerSel(`via:${slot.via}`) : ''}</div>`;
+          return `<div class="t20tk-wz-row"><span>Poder</span>${powerSel(slot.via ? `via:${slot.via}` : slot.power)}</div>`;
+        }
         case 'spell': {
           const chosen = spells.find(x => x.uuid === p.value);
           return `<div class="t20tk-wz-row"><span>Magia${slot.school ? ` (${SPELL_SCHOOLS[slot.school]})` : ''}</span>${pickButton({ path, pool: 'spell', title: `${c.name}: ${slot.names ? 'magia da lista' : 'magia de 1º círculo'}`, item: chosen, type: slot.type ?? '', school: slot.school ?? '', names: slot.names ?? [], asNote: !!slot.asNote })}</div>`;
@@ -565,23 +571,25 @@ function renderPicker(app, cr) {
     count = `${rows.length} magias`;
     list = rows.map(s => card({ img: s.img, name: s.name, sub: [SPELL_TYPES[s.type], SPELL_SCHOOLS[s.school], s.range, s.cost ? `${s.cost} PM` : ''].filter(Boolean).join(' · '), tags: [{ text: s.packLabel }], selected: current === s.uuid, value: s.uuid, kind: 'pick' })).join('');
   } else {
-    const all = idx.powers.filter(powerGroupFilter(pk.pool));
+    const pctx = creationPrereqContext(idx, cr);
+    // Vaga de outra classe (Diferentão): só classes que o personagem não tem, nível efetivo da fonte nos pré-requisitos.
+    const viaDef = String(pk.pool).startsWith('via:') ? CROSS_CLASS_SOURCES[pk.pool.slice(4)] : null;
+    const all = viaDef ? idx.powers.filter(p => p.tipo === 'classe' && sourceAccepts(viaDef, p.subtipo, { own: pctx.ownClasses })) : idx.powers.filter(powerGroupFilter(pk.pool));
     const rows = all.filter(p => (!q || p.key.includes(q) || fold(text(p)).includes(q))
       && (!f.kind || p.tipo === f.kind) && (!f.cat || p.tipo !== 'geral' || catOf(p) === f.cat) && (!f.cls || p.subtipo === f.cls));
     const kinds = [...new Set(all.map(p => p.tipo))];
     const hasGeneral = all.some(p => p.tipo === 'geral') && !['combate', 'tormenta'].includes(pk.pool);
-    const classes = pk.pool === 'classe' ? [...new Set(all.map(p => p.subtipo).filter(Boolean))].sort() : [];
+    const classes = pk.pool === 'classe' || viaDef ? [...new Set(all.map(p => p.subtipo).filter(Boolean))].sort() : [];
     const clsLabel = k => idx.classes.find(c => c.key === k)?.name ?? (k === 'geral' ? 'Qualquer classe' : k);
     filters = `${kinds.length > 1 ? oneFilter(app, 'pick', 'kind', 'Grupo', kinds.map(k => ({ value: k, label: POWER_KINDS[k] ?? k }))) : ''}${hasGeneral ? oneFilter(app, 'pick', 'cat', 'Categoria', GENERAL_CATS.map(([value, label]) => ({ value, label }))) : ''}${classes.length ? oneFilter(app, 'pick', 'cls', 'Classe', classes.map(k => ({ value: k, label: clsLabel(k) }))) : ''}`;
     count = `${rows.length} poderes`;
-    const pctx = creationPrereqContext(idx, cr);
     // Poder geral à escolha de uma origem ("um poder de combate", "um poder da Tormenta"): precisa cumprir os pré-requisitos (JdA p. 85).
-    const strict = ['combate', 'tormenta', 'origemPropria'].includes(pk.pool);
+    const strict = !!viaDef || ['combate', 'tormenta', 'origemPropria'].includes(pk.pool);
     list = rows.map(p => {
       const pre = prerequisiteText(p.description);
       const t = text(p);
       const tag = p.tipo === 'classe' ? clsLabel(p.subtipo) : p.tipo === 'geral' ? GENERAL_CATS.find(([k]) => k === catOf(p))?.[1] : POWER_KINDS[p.tipo];
-      const pr = pre || p.tipo === 'geral' ? prereqTag(p, pctx) : { tag: null, blocked: false };
+      const pr = pre || p.tipo === 'geral' ? prereqTag(p, viaDef ? viaCtx(pctx, viaDef, p) : pctx) : { tag: null, blocked: false };
       return card({ img: p.img, name: p.name, sub: pre ? `Pré-requisitos: ${pre}` : (t.length > 140 ? `${t.slice(0, 140)}…` : t), tags: [pr.tag, { text: tag ?? '' }, { text: p.packLabel }].filter(x => x?.text), selected: current === p.uuid, value: p.uuid, kind: 'pick', disabled: strict && pr.blocked && current !== p.uuid, reason: 'Não cumpre os pré-requisitos' });
     }).join('');
   }
@@ -833,7 +841,7 @@ export function bindWizard(app, root) {
     clearTimeout(timer);
     timer = setTimeout(() => { wizardState(app).q[input.dataset.wzq] = input.value; wizardState(app).view[input.dataset.wzq] = 'list'; app.render(); }, 150);
   }));
-  root.querySelectorAll('input[data-wzmethod]').forEach(r => r.addEventListener('change', () => patch(app, { method: r.value, '-=assign': null })));
+  root.querySelectorAll('input[data-wzmethod], select[data-wzmethod]').forEach(r => r.addEventListener('change', () => patch(app, { method: r.value, '-=assign': null })));
   // Textos da origem própria: grava ao sair do campo (change), não a cada tecla.
   root.querySelectorAll('[data-wzinput]').forEach(el => el.addEventListener('change', () => patch(app, { [el.dataset.wzinput]: el.value })));
   root.querySelectorAll('input[data-wzcheck]').forEach(cb => cb.addEventListener('change', () => patch(app, { [cb.dataset.wzcheck]: cb.checked })));

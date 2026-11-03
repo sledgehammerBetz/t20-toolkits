@@ -43,7 +43,7 @@ export const RACE_ABILITY_CHOICES = Object.freeze({
   'sapiencia': { text: 'Uma magia de adivinhação de 1º círculo (atributo-chave Sabedoria).', slots: [{ kind: 'spell', school: 'adv' }] },
   'heranca de magika': { text: 'Uma magia arcana de 1º círculo.', slots: [{ kind: 'spell', type: 'arc' }] },
   'pratica arcana': { text: 'Uma magia arcana de 1º círculo que cause dano do tipo da Herança Dracônica.', slots: [{ kind: 'spell', type: 'arc' }] },
-  'diferentao': { text: 'Um poder de outra classe cujos pré-requisitos vocês cumpram.', slots: [{ kind: 'power', power: 'classe' }] },
+  'diferentao': { text: 'Um poder de outra classe cujos pré-requisitos vocês cumpram; no nível dessa classe conta o nível de personagem −4 (AdA p. 183).', slots: [{ kind: 'power', power: 'classe', via: 'diferentao' }] },
   'resistencia elemental': { text: 'Resistência 10 a um tipo de dano, conforme a ascendência.', slots: [{ kind: 'note', label: 'Tipo', options: ['frio (água)', 'eletricidade (ar)', 'fogo (fogo)', 'ácido (terra)', 'luz (luz)', 'trevas (trevas)'] }] },
   'heranca draconica': { text: 'Redução 5 contra um tipo de dano.', slots: [{ kind: 'note', label: 'Tipo', options: ELEMENTS }] },
   'fonte elemental': { text: 'Espírito elemental: imunidade ao tipo escolhido.', slots: [{ kind: 'note', label: 'Elemento', options: ['água (frio)', 'ar (eletricidade)', 'fogo (fogo)', 'terra (ácido)'] }] },
