@@ -9,6 +9,12 @@ import { tk, makeActor, classData, itemData, addItems, cleanup, waitFor, wait } 
 
 const simplePower = name => ({ name, type: 'poder', system: { tipo: 'geral' } });
 
+/** Cria os tokens e devolve na ordem pedida (o Foundry não garante a ordem do retorno). */
+async function createTokens(scene, data) {
+  const created = await scene.createEmbeddedDocuments('Token', data);
+  return data.map(d => created.find(t => t.name === d.name));
+}
+
 /** Abre a janela de ataque do sistema, lê o campo do efeito e fecha sem atacar. */
 async function dialogField(weapon, effect) {
   let seen = null;
@@ -126,7 +132,7 @@ export function poderesBatch(context) {
       for (const a of [perto, longe]) await a.update({ 'system.attributes.pv.value': 10, 'system.attributes.pv.max': 10 });
       // Cena só de teste, sem abrir no mapa: grade de 100 px = 1,5 m.
       scene = await Scene.create({ name: '[Teste] Aura', width: 3000, height: 1000, grid: { size: 100, distance: 1.5 } });
-      [tokP, tokPerto, tokLonge] = await scene.createEmbeddedDocuments('Token', [
+      [tokP, tokPerto, tokLonge] = await createTokens(scene, [
         { name: 'Paladino', actorId: paladino.id, actorLink: true, x: 0, y: 0, disposition: 1 },
         { name: 'Perto', actorId: perto.id, actorLink: true, x: 300, y: 0, disposition: 1 },
         { name: 'Longe', actorId: longe.id, actorLink: true, x: 1500, y: 0, disposition: 1 }
@@ -192,7 +198,7 @@ export function poderesBatch(context) {
       longe = await makeActor('Inimigo longe');
       aliado = await makeActor('Aliado');
       scene = await Scene.create({ name: '[Teste] Aura devoto', width: 3000, height: 1000, grid: { size: 100, distance: 1.5 } });
-      [tokD, tokI, tokL, tokA] = await scene.createEmbeddedDocuments('Token', [
+      [tokD, tokI, tokL, tokA] = await createTokens(scene, [
         { name: 'Devoto', actorId: devoto.id, actorLink: true, x: 0, y: 0, disposition: 1 },
         { name: 'Inimigo', actorId: inimigo.id, actorLink: true, x: 300, y: 0, disposition: -1 },
         { name: 'Longe', actorId: longe.id, actorLink: true, x: 2000, y: 0, disposition: -1 },
@@ -223,7 +229,7 @@ export function poderesBatch(context) {
       const fail = await D.resolveSave('medo', tokI.uuid, devoto.uuid, 99);
       assert.isFalse(fail.passed);
       assert.isTrue(inimigo.statuses.has('abalado'));
-      const pass = await D.resolveSave('medo', tokL.uuid, devoto.uuid, 1);
+      const pass = await D.resolveSave('medo', tokL.uuid, devoto.uuid, -99);
       assert.isTrue(pass.passed);
       const imm = D.immuneOf(longe);
       assert.equal(imm[`medo:${devoto.id}`], (game.time.worldTime || 0) + 86400);
@@ -237,7 +243,7 @@ export function poderesBatch(context) {
       await D.activateDevoto(devoto, 'paz');
       assert.deepEqual(D.pazGuards(inimigo, tokI, [tokD]).map(t => t.id), [tokD.id]);
       assert.lengthOf(D.pazGuards(aliado, tokA, [tokD]), 0, 'aliado não');
-      await D.resolveSave('paz', tokI.uuid, devoto.uuid, 1);
+      await D.resolveSave('paz', tokI.uuid, devoto.uuid, -99); // o inimigo está abalado (−2): CD 1 às vezes falha
       assert.lengthOf(D.pazGuards(inimigo, tokI, [tokD]), 0, 'imune por um dia');
     });
 
