@@ -204,3 +204,12 @@
 .t20tk-negocios .t20tk-card-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; }
 .t20tk-negocios .t20tk-card-side select { max-width: 190px; height: 26px; font-size: 12px; }
 .t20tk-negocios .t20tk-ba-work .t20tk-bz-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+
+/* ---------- Domínios ---------- */
+.t20tk-dominios .t20tk-dm-act { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; }
+.t20tk-dominios .t20tk-dm-act > p { flex: 1 1 260px; margin: 0; }
+.t20tk-dominios .t20tk-dm-act .t20tk-loja-grid { flex: 1 1 100%; }
+.t20tk-dominios .t20tk-dm-turn h4 { margin: 10px 0 4px; }
+.t20tk-dominios .t20tk-dm-units { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+.t20tk-dominios .t20tk-dm-units th, .t20tk-dominios .t20tk-dm-units td { padding: 2px 6px; text-align: left; border-bottom: 1px solid var(--t20-line, rgba(0, 0, 0, 0.12)); }
+.t20tk-dominios .t20tk-dm-log summary { cursor: pointer; }

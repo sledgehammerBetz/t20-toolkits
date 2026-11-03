@@ -89,7 +89,7 @@ function checkWallet(actor, who, user) {
   if (who?.kind === 'stash') { if (!groupMembers().some(m => m.testUserPermission(user, 'OWNER'))) throw new Error('Só membros do grupo usam o estoque.'); }
   else if (!actor.testUserPermission(user, 'OWNER')) throw new Error(`Sem permissão em ${actor.name}.`);
 }
-async function pay(who, tibares, user) {
+export async function pay(who, tibares, user) {
   const tc = toTC(tibares);
   if (!(tc > 0)) return null;
   const a = walletOf(who);
@@ -99,7 +99,7 @@ async function pay(who, tibares, user) {
   await a.update(coinUpdate(next));
   return a.name;
 }
-async function receive(who, tibares, user) {
+export async function receive(who, tibares, user) {
   const a = walletOf(who);
   checkWallet(a, who, user);
   if (tibares > 0) await a.update(coinUpdate(addCoins(coinsOf(a), toTC(tibares))));
