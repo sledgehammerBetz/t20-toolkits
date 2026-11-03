@@ -199,7 +199,7 @@ export function fabricacaoBatch(context) {
 
     it('forja: encantar sacrifica PM e destruir o item devolve', async () => {
       const smith = game.actors.find(a => a.name.endsWith('Ferreiro'));
-      const sword = smith.items.find(i => i.name === 'Espada Longa');
+      const sword = smith.items.find(i => i.type === 'arma');
       const max = Number(smith.system.attributes.pm.max);
       await smith.createEmbeddedDocuments('ActiveEffect', [Fo.sacrificeEffect({ item: sword, pm: 1, actor: smith })]);
       await waitFor(() => Number(smith.system.attributes.pm.max) === max - 1, { what: 'o PM máximo diminuir' });
