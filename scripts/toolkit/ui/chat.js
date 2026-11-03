@@ -4,9 +4,9 @@
  */
 import { escapeHtml } from '../core/t20.js';
 
-const ICONS = { planner: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 'fa-book', escriba: 'fa-feather', usurpador: 'fa-hand-sparkles', engenhocas: 'fa-gears', fabricacao: 'fa-mortar-pestle', golpe: 'fa-hand-fist', loja: 'fa-store', poderes: 'fa-bolt', hub: 'fa-house' };
+const ICONS = { planner: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 'fa-book', escriba: 'fa-feather', usurpador: 'fa-hand-sparkles', engenhocas: 'fa-gears', fabricacao: 'fa-mortar-pestle', golpe: 'fa-hand-fist', loja: 'fa-store', poderes: 'fa-bolt', mesa: 'fa-dice-d20', hub: 'fa-house' };
 const icon = tool => `<i class="fa-solid ${ICONS[tool] ?? 'fa-wand-sparkles'}" inert></i>`;
-const LABELS = { planner: 'Planejador', buscador: 'Buscador de Magias', grimorio: 'Grimório', escriba: 'Escriba Arcano', usurpador: 'Usurpador', engenhocas: 'Engenhocas', fabricacao: 'Fabricação', golpe: 'Golpe Pessoal', loja: 'Loja', poderes: 'Automações de poderes', hub: 'T20 Toolkit' };
+const LABELS = { planner: 'Planejador', buscador: 'Buscador de Magias', grimorio: 'Grimório', escriba: 'Escriba Arcano', usurpador: 'Usurpador', engenhocas: 'Engenhocas', fabricacao: 'Fabricação', golpe: 'Golpe Pessoal', loja: 'Loja', poderes: 'Automações de poderes', mesa: 'Mesa', hub: 'T20 Toolkit' };
 
 /**
  * @param {object} o

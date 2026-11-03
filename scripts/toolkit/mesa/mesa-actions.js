@@ -1,0 +1,389 @@
+/**
+ * Mesa: ganchos do chat, da ficha, da janela de uso e da régua.
+ * - Rerolar e Inserir resultado no menu de contexto das mensagens com rolagem. Ao mudar o crítico de um ataque
+ *   de arma, o dano da mesma mensagem é rolado de novo pelo próprio sistema (multiplicador, Lancinante etc.).
+ * - Cartão de dano, cura e mana com Desfazer sempre que PV ou PM mudam por este cliente.
+ * - Prévia do ataque e do dano na janela de uso (aprimoramentos e bônus já somados).
+ * - Régua de alcance: diagonal vale 1,5 m (só a régua de medir; o movimento segue a regra da cena).
+ * Sem trocar métodos do sistema: só ganchos e uma subclasse da régua.
+ */
+import { MODULE_ID } from '../../constants.js';
+import { escapeHtml } from '../core/t20.js';
+import { getTableRules } from '../core/table-rules.js';
+import { chatCard } from '../ui/chat.js';
+import {
+  d20Status, D20_OPTION_KEYS, parseDieValues,
+  poolSnapshot, touchesPools, poolDiff, hasDiff, undoUpdate, diffRows, diffTitle, diffTone,
+  formatRange, cleanFormula, critLabel, stepSquares, pathSquares
+} from './mesa-rules.js';
+
+const SYSTEM = '/systems/tormenta20/module';
+const rules = () => getTableRules();
+const log = (...a) => console.error('[T20 Toolkit] Mesa:', ...a);
+
+/* ---------- rerolar e inserir resultado ---------- */
+
+/** Quem pode rerolar esta mensagem. Inserir resultado: só o mestre. */
+export function canReroll(message, user = game.user) {
+  if (!message?.rolls?.length || !message.isContentVisible) return false;
+  const mode = rules().rerollMode;
+  if (mode === 'off') return false;
+  if (user.isGM) return true;
+  return mode === 'own' && message.isAuthor;
+}
+export const canInsert = (message, user = game.user) => !!(user.isGM && message?.rolls?.length && rules().rerollMode !== 'off');
+
+const rollLabel = (roll, i) => `${roll.options?.title || roll.options?.flavor || `Rolagem ${i + 1}`} (${roll.total})`;
+
+/** Escolhe a rolagem quando a mensagem tem mais de uma (ataque e dano, por exemplo). */
+async function pickRoll(message, title) {
+  if (message.rolls.length === 1) return 0;
+  const options = message.rolls.map((r, i) => `<option value="${i}">${escapeHtml(rollLabel(r, i))}</option>`).join('');
+  const out = await foundry.applications.api.DialogV2.prompt({
+    window: { title },
+    content: `<div class="form-group"><label>Rolagem</label><select name="roll">${options}</select></div>`,
+    ok: { label: 'Escolher', callback: (_e, button) => Number(button.form.elements.roll.value) },
+    rejectClose: false
+  });
+  return Number.isInteger(out) ? out : null;
+}
+
+/** Copia para a rolagem nova as opções dos d20 (margem de crítico, falha, CD) e o título. */
+function carryOptions(from, to) {
+  to.options = { ...from.options, ...to.options, title: from.options?.title, type: from.options?.type, rd: from.options?.rd, flavor: from.options?.flavor };
+  to.dice.forEach((d, i) => {
+    const o = from.dice?.[i];
+    if (!o || Number(o.faces) !== Number(d.faces)) return;
+    for (const k of D20_OPTION_KEYS) if (o.options?.[k] !== undefined) d.options[k] = o.options[k];
+  });
+  return to;
+}
+
+/** Mesma rolagem com os valores dos dados trocados pelos informados (modificadores kh/kl reaplicados). */
+export async function rollWithValues(roll, valuesPerDie) {
+  const copy = foundry.dice.Roll.fromData(roll.toJSON());
+  for (const [i, d] of copy.dice.entries()) {
+    const values = valuesPerDie[i];
+    if (!values) continue;
+    d.results = values.map(result => ({ result, active: true }));
+    await d._evaluateModifiers?.();
+  }
+  copy._total = copy._evaluateTotal();
+  return copy;
+}
+
+/** Janela para digitar os dados. */
+async function askValues(roll) {
+  const dice = roll.dice;
+  if (!dice.length) { ui.notifications.warn('Esta rolagem não tem dados para trocar.'); return null; }
+  const fields = dice.map((d, i) => `<div class="form-group"><label>${d.number}d${d.faces}</label><input type="text" name="d${i}" value="${escapeHtml(d.results.map(r => r.result).join(', '))}" autocomplete="off"></div>`).join('');
+  for (;;) {
+    const raw = await foundry.applications.api.DialogV2.prompt({
+      window: { title: 'Inserir resultado' },
+      content: `<p class="hint">Valores de cada dado, separados por vírgula. Vale para dados físicos ou correções do mestre.</p>${fields}`,
+      ok: { label: 'Aplicar', callback: (_e, button) => dice.map((_, i) => button.form.elements[`d${i}`].value) },
+      rejectClose: false
+    });
+    if (!raw) return null;
+    const parsed = dice.map((d, i) => parseDieValues(raw[i], { faces: Number(d.faces), count: Number(d.number) }));
+    const bad = parsed.find(p => !p.ok);
+    if (!bad) return parsed.map(p => p.values);
+    ui.notifications.warn(bad.error);
+  }
+}
+
+/** Troca a i-ésima rolagem no conteúdo do cartão (cartões do sistema guardam o HTML da rolagem). */
+async function replaceRollHtml(content, index, roll, total) {
+  if (!content || !/dice-roll/.test(content)) return content;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = content;
+  const holders = tpl.content.querySelectorAll('.dice-roll');
+  if (holders.length !== total) return content;
+  const fresh = document.createElement('template');
+  fresh.innerHTML = await roll.render();
+  holders[index].replaceWith(...fresh.content.childNodes);
+  return tpl.innerHTML;
+}
+
+/** Dano da mesma mensagem rolado de novo com o crítico novo, pelo `rollDamage` do sistema (só armas). */
+async function rerollDamageForCrit(message, critical) {
+  const itemData = message.flags?.tormenta20?.itemData;
+  const card = String(message.content ?? '').match(/data-item-id="([^"]+)"/);
+  const actor = ChatMessage.getSpeakerActor(message.speaker);
+  const item = actor?.items?.get(card?.[1] ?? '');
+  if (!item || item.type !== 'arma' || !itemData?.rolls?.some(r => r.type === 'dano')) return null;
+  const { rolled: _drop, ...system } = foundry.utils.deepClone(itemData);
+  const clone = item.clone({ system }, { keepId: true });
+  clone.system.rolled = { Ataque: { _critical: critical } };
+  await clone.rollDamage({ options: {} });
+  const out = {};
+  for (const r of clone.system.rolls.filter(x => x.type === 'dano')) {
+    const roll = clone.system.rolled[r.name];
+    if (roll) { roll.options.title = r.name; out[r.name] = roll; }
+  }
+  return out;
+}
+
+/**
+ * Reroll ou valores informados numa rolagem da mensagem. Atualiza rolagens, HTML do cartão e o histórico
+ * (`flags.t20-toolkit.mesa.history`), mostrado em baixo da mensagem.
+ */
+export async function changeRoll(message, index, { values = null, show3d = true } = {}) {
+  const old = message.rolls[index];
+  if (!old) return null;
+  let roll = values ? await rollWithValues(old, values) : carryOptions(old, await old.reroll());
+  if (!values && show3d) await game.dice3d?.showForRoll?.(roll, game.user, true, message.whisper?.length ? message.whisper : null, message.blind);
+  const rolls = [...message.rolls];
+  rolls[index] = roll;
+  let content = await replaceRollHtml(message.content, index, roll, rolls.length);
+  const entry = { kind: values ? 'insert' : 'reroll', user: game.user.name, title: old.options?.title || '', from: old.total, to: roll.total };
+
+  // Crítico mudou num ataque: refaz o dano da mesma mensagem.
+  const before = d20Status(old), after = d20Status(roll);
+  if (before && after && before.critical !== after.critical && old.options?.type === 'attack') {
+    try {
+      const damage = await rerollDamageForCrit(message, after.critical);
+      for (const [name, dmg] of Object.entries(damage ?? {})) {
+        const j = rolls.findIndex(r => r.options?.title === name && r.options?.type === 'damage');
+        if (j < 0) continue;
+        if (show3d) await game.dice3d?.showForRoll?.(dmg, game.user, true, message.whisper?.length ? message.whisper : null, message.blind);
+        entry.damage = { title: name, from: rolls[j].total, to: dmg.total };
+        rolls[j] = dmg;
+        content = await replaceRollHtml(content, j, dmg, rolls.length);
+      }
+      entry.critical = after.critical;
+    } catch (error) { log(error); }
+  }
+
+  const history = [...(message.flags?.[MODULE_ID]?.mesa?.history ?? []), entry];
+  const update = { rolls: rolls.map(r => r.toJSON()), content, [`flags.${MODULE_ID}.mesa.history`]: history };
+  if (index === 0 && message.flags?.tormenta20?.rollTotal !== undefined) update['flags.tormenta20.rollTotal'] = roll.total;
+  await message.update(update);
+  return { roll, entry };
+}
+
+async function onReroll(li) {
+  const message = game.messages.get(li.dataset.messageId);
+  const i = await pickRoll(message, 'Rerolar');
+  if (i !== null) await changeRoll(message, i).catch(log);
+}
+
+async function onInsert(li) {
+  const message = game.messages.get(li.dataset.messageId);
+  const i = await pickRoll(message, 'Inserir resultado');
+  if (i === null) return;
+  const values = await askValues(message.rolls[i]);
+  if (values) await changeRoll(message, i, { values }).catch(log);
+}
+
+function contextOptions(_app, options) {
+  const msg = li => game.messages.get(li?.dataset?.messageId);
+  options.push(
+    { name: 'Rerolar', icon: '<i class="fa-solid fa-rotate"></i>', condition: li => canReroll(msg(li)), callback: onReroll },
+    { name: 'Inserir resultado', icon: '<i class="fa-solid fa-dice-d20"></i>', condition: li => canInsert(msg(li)), callback: onInsert }
+  );
+}
+
+function historyHtml(history) {
+  const line = h => {
+    const what = h.kind === 'insert' ? 'Resultado inserido' : 'Rerolado';
+    const crit = h.critical === true ? ' · agora é crítico' : h.critical === false ? ' · deixou de ser crítico' : '';
+    const dmg = h.damage ? ` · ${escapeHtml(h.damage.title)}: ${h.damage.from} → ${h.damage.to}` : '';
+    return `<li><i class="fa-solid ${h.kind === 'insert' ? 'fa-dice-d20' : 'fa-rotate'}" inert></i> ${what} por ${escapeHtml(h.user)}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${h.from} → ${h.to}${crit}${dmg}</li>`;
+  };
+  return `<ul class="t20tk-mesa-history">${history.map(line).join('')}</ul>`;
+}
+
+/* ---------- dano, cura e mana com Desfazer ---------- */
+
+const pending = new Map();   // uuid do ator → retrato de antes da atualização
+const UNDO_OPTION = 't20tkUndo';
+
+function rememberBefore(actor, change, options) {
+  if (!actor || options?.[UNDO_OPTION] || !rules().damageUndo || !touchesPools(change)) return;
+  pending.set(actor.uuid, { before: poolSnapshot(actor.system?.attributes), at: Date.now() });
+}
+
+async function onUpdateActor(actor, change, options, userId) {
+  if (userId !== game.user.id) return;
+  const snap = pending.get(actor.uuid);
+  pending.delete(actor.uuid);
+  if (!snap || options?.[UNDO_OPTION] || Date.now() - snap.at > 10000) return;
+  const after = poolSnapshot(actor.system?.attributes);
+  const diff = poolDiff(snap.before, after);
+  if (!hasDiff(diff)) return;
+  await postPoolCard(actor, snap.before, after, diff);
+}
+
+/** Cartão compacto: quem, quanto, antes e depois, e o botão Desfazer. Ameaças só para o mestre. */
+export async function postPoolCard(actor, before, after, diff = poolDiff(before, after)) {
+  const html = '<div class="t20tk-mesa-undo"><button type="button" data-t20tk-mesa="undo"><i class="fa-solid fa-rotate-left" inert></i> Desfazer</button></div>';
+  const data = {
+    speaker: ChatMessage.getSpeaker({ actor, token: actor.token }),
+    content: chatCard({ tool: 'mesa', title: `${actor.name} ${diffTitle(diff)}`, tone: diffTone(diff), rows: diffRows(before, after, diff), html }),
+    flags: { [MODULE_ID]: { mesa: { undo: { actor: actor.uuid, diff } } } }
+  };
+  if (!actor.hasPlayerOwner) data.whisper = ChatMessage.getWhisperRecipients('GM').map(u => u.id);
+  return ChatMessage.create(data);
+}
+
+/** Desfaz: devolve a diferença sobre os valores de agora e marca a mensagem. */
+export async function undoMessage(message) {
+  const undo = message.flags?.[MODULE_ID]?.mesa?.undo;
+  if (!undo || undo.done) return false;
+  const actor = await fromUuid(undo.actor);
+  if (!actor) { ui.notifications.warn('A ficha deste cartão não existe mais.'); return false; }
+  const update = undoUpdate(undo.diff, poolSnapshot(actor.system?.attributes));
+  if (Object.keys(update).length) await actor.update(update, { [UNDO_OPTION]: true });
+  await message.update({ [`flags.${MODULE_ID}.mesa.undo.done`]: game.user.name });
+  return true;
+}
+
+const canUndo = message => game.user.isGM || message.isAuthor;
+
+/* ---------- prévia na janela de uso ---------- */
+
+let systemMods = null;
+async function sys() {
+  systemMods ??= Promise.all([import(`${SYSTEM}/apps/ability-use.mjs`), import(`${SYSTEM}/dice/dice.mjs`)])
+    .then(([use, dice]) => ({ applyOnUseEffects: use.applyOnUseEffects, simplifyRollFormula: dice.simplifyRollFormula }));
+  return systemMods;
+}
+
+const blank = v => ['', '0', undefined, null].includes(v);
+
+/** Ataque e dano que a arma, magia ou poder rolaria com o formulário como está. */
+export async function previewFor(item, form = {}) {
+  const { applyOnUseEffects, simplifyRollFormula } = await sys();
+  const clone = item.clone({}, { keepId: true });
+  applyOnUseEffects(clone, form);
+  for (const r of clone.system.rolls ?? []) {
+    if (r.type === 'ataque' && !blank(form.bonus)) r.parts.push([form.bonus, '']);
+    if (r.type === 'dano' && !blank(form.bonusdano)) r.parts.push([form.bonusdano, r.parts[0]?.[1] ?? '']);
+  }
+  const out = { attack: null, damage: [], cost: Number(clone.system.ativacao?.custo) || 0 };
+  if (clone.system.rolls?.some(r => r.type === 'ataque' && r.parts?.[0]?.[0])) {
+    const hit = clone.getAttackToHit?.();
+    if (hit) {
+      const parts = [...hit.parts];
+      if (form.rollKeep === 'khd20' || form.rollKeep === 'kld20') parts[0] = `2d20${form.rollKeep.slice(0, 2)}`;
+      out.attack = { formula: cleanFormula(simplifyRollFormula(parts.filterJoin('+'), hit.rollData)), crit: critLabel(clone.system.criticoM, clone.system.criticoX) };
+    }
+  }
+  const dano = (clone.system.rolls ?? []).filter(r => r.type === 'dano' && r.parts?.[0]?.[0]);
+  if (dano.length) {
+    const run = async (critical, minmax) => {
+      clone.system.rolled = { Ataque: { _critical: critical } };
+      await clone.rollDamage({ options: { minmax } });
+      return clone.system.rolled;
+    };
+    const lo = await run(false, 'min'), hi = await run(false, 'max');
+    const isWeapon = clone.type === 'arma';
+    const clo = isWeapon ? await run(true, 'min') : null, chi = isWeapon ? await run(true, 'max') : null;
+    for (const r of dano) {
+      if (!lo[r.name] || !hi[r.name]) continue;
+      out.damage.push({
+        title: r.name,
+        formula: cleanFormula(lo[r.name].formula),
+        range: formatRange(lo[r.name].total, hi[r.name].total),
+        crit: clo?.[r.name] ? { formula: cleanFormula(clo[r.name].formula), range: formatRange(clo[r.name].total, chi[r.name].total) } : null
+      });
+    }
+  }
+  return out;
+}
+
+function previewHtml(p) {
+  const rows = [];
+  if (p.attack) rows.push(`<div><dt>Ataque</dt><dd>${escapeHtml(p.attack.formula)} <small>crítico ${escapeHtml(p.attack.crit)}</small></dd></div>`);
+  for (const d of p.damage) {
+    const crit = d.crit ? ` <small>crítico ${escapeHtml(d.crit.formula)} (${escapeHtml(d.crit.range)})</small>` : '';
+    rows.push(`<div><dt>${escapeHtml(d.title || 'Dano')}</dt><dd>${escapeHtml(d.formula)} (${escapeHtml(d.range)})${crit}</dd></div>`);
+  }
+  return rows.length ? `<p class="t20tk-mesa-preview-title"><i class="fa-solid fa-eye" inert></i> Prévia</p><dl>${rows.join('')}</dl>` : '';
+}
+
+function onAbilityDialog(app, html) {
+  if (!rules().usePreview) return;
+  const item = app?.item;
+  if (!item?.actor || ['pericia', 'atributo'].includes(item.type) || !item.system?.rolls?.length) return;
+  const root = html?.[0] ?? html;
+  const form = root?.querySelector?.('form');
+  if (!form || form.querySelector('.t20tk-mesa-preview')) return;
+  const box = document.createElement('div');
+  box.className = 't20tk-mesa-preview';
+  (form.querySelector('.total-cost') ?? form.lastElementChild)?.before(box);
+  let timer = null, seq = 0;
+  const refresh = () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const mine = ++seq;
+      try {
+        const data = new foundry.applications.ux.FormDataExtended(form).object;
+        const p = await previewFor(item, data);
+        if (mine === seq) box.innerHTML = previewHtml(p);
+      } catch (error) {
+        console.debug('[T20 Toolkit] Mesa: prévia indisponível.', error);
+        if (mine === seq) box.innerHTML = '';
+      }
+      app.setPosition?.({ height: 'auto' });
+    }, 120);
+  };
+  form.addEventListener('change', refresh);
+  form.addEventListener('input', refresh);
+  form.addEventListener('click', ev => { if (ev.target.closest('.numCtrl')) refresh(); });
+  refresh();
+}
+
+/* ---------- régua de alcance ---------- */
+
+const fmt = n => Number(n).toNearest(0.01).toLocaleString(game.i18n.lang);
+
+function installRuler() {
+  const Base = CONFIG.Canvas.rulerClass;
+  if (!Base || Base.t20tkRange) return;
+  CONFIG.Canvas.rulerClass = class T20tkRangeRuler extends Base {
+    static t20tkRange = true;
+    _getWaypointLabelContext(waypoint, state) {
+      const ctx = super._getWaypointLabelContext(waypoint, state);
+      const grid = canvas?.grid;
+      if (!ctx?.distance || !rules().rangeRuler || !grid?.isSquare) return ctx;
+      try {
+        const points = [];
+        for (let w = waypoint; w; w = w.previous) points.unshift(w);
+        const offsets = points.map(p => grid.getOffset({ x: p.x, y: p.y }));
+        ctx.distance.total = fmt(pathSquares(offsets) * grid.distance);
+        if ('delta' in ctx.distance && offsets.length > 1) ctx.distance.delta = `+${fmt(stepSquares(offsets.at(-2), offsets.at(-1)) * grid.distance)}`;
+      } catch (error) { console.debug('[T20 Toolkit] Mesa: régua.', error); }
+      return ctx;
+    }
+  };
+}
+
+/* ---------- ganchos ---------- */
+
+let installed = false;
+export function installMesa() {
+  if (installed) return;
+  installed = true;
+  installRuler();
+  Hooks.on('getChatMessageContextOptions', contextOptions);
+  Hooks.on('preUpdateActor', (actor, change, options) => rememberBefore(actor, change, options));
+  Hooks.on('preUpdateActorDelta', (delta, change, options) => rememberBefore(delta?.parent?.actor, change, options));
+  Hooks.on('updateActor', (...args) => { onUpdateActor(...args).catch(log); });
+  Hooks.on('renderAbilityUseDialog', (app, html) => { try { onAbilityDialog(app, html); } catch (error) { log(error); } });
+  Hooks.on('renderChatMessageHTML', (message, html) => {
+    const mesa = message.flags?.[MODULE_ID]?.mesa;
+    if (!mesa || !html?.querySelector) return;
+    if (mesa.history?.length) html.querySelector('.message-content')?.insertAdjacentHTML('beforeend', historyHtml(mesa.history));
+    const button = html.querySelector('[data-t20tk-mesa="undo"]');
+    if (!button) return;
+    if (mesa.undo?.done) { button.replaceWith(Object.assign(document.createElement('span'), { className: 't20tk-mesa-done', textContent: `Desfeito por ${mesa.undo.done}` })); return; }
+    if (!canUndo(message)) { button.remove(); return; }
+    button.addEventListener('click', async ev => {
+      ev.preventDefault();
+      button.disabled = true;
+      try { await undoMessage(message); } catch (error) { log(error); button.disabled = false; }
+    });
+  });
+}

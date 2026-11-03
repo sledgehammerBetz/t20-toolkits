@@ -111,7 +111,7 @@ if (globalThis.Hooks?.once) {
     registerDirectUseSetting();
     registerPoderesSetting();
     registerLojaSetting();
-    game.settings.registerMenu?.(MODULE_ID, 'tableRulesMenu', { name: 'Regras da mesa', label: 'Abrir Regras da mesa', hint: 'Regras opcionais dos livros e homebrews (atributos, raças e devoções abertas, complicações, idade, origens, distinções).', icon: 'fa-solid fa-scale-balanced', type: RegrasApp, restricted: true });
+    game.settings.registerMenu?.(MODULE_ID, 'tableRulesMenu', { name: 'Regras da mesa', label: 'Abrir Regras da mesa', hint: 'Regras opcionais dos livros e homebrews (atributos, raças e devoções abertas, complicações, idade, origens, distinções) e ferramentas de Mesa (rerolar, Desfazer dano, prévia, régua de alcance).', icon: 'fa-solid fa-scale-balanced', type: RegrasApp, restricted: true });
     globalThis.game.t20Toolkit=Object.freeze({
       version:MODULE_VERSION, features:TOOLKIT_FEATURES,
       engenhocas:Object.freeze({open:openEngenhocas,activate:activateEngenhoca,list:actorEngenhocas}),
@@ -150,6 +150,7 @@ if (globalThis.Hooks?.once) {
     import('./fabricacao/fabricacao-actions.js').then(m=>m.installFabricacao()).catch(error=>console.error('[T20 Toolkit] Fabricação:',error));
     import('./golpe/golpe-actions.js').then(m=>m.installGolpe()).catch(error=>console.error('[T20 Toolkit] Golpe Pessoal:',error));
     import('./poderes/poderes-actions.js').then(m=>m.installPoderes()).catch(error=>console.error('[T20 Toolkit] Poderes:',error));
+    import('./mesa/mesa-actions.js').then(m=>m.installMesa()).catch(error=>console.error('[T20 Toolkit] Mesa:',error));
   });
   Hooks.once('ready',async()=>{
     try {

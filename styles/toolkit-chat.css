@@ -37,3 +37,18 @@
 .t20tk-chat-rows dt { margin: 0; padding: 0; font-size: 12px; line-height: 1.4; }
 .t20tk-chat-rows dd { padding: 0; font-size: 12px; line-height: 1.4; color: var(--c-text); }
 .t20tk-chat img { border: 0; box-shadow: none; }
+
+/* Mesa: Desfazer, histórico de rerolagens e prévia na janela de uso. */
+.t20tk-mesa-undo { display: flex; justify-content: flex-end; padding: 0 10px 8px; }
+.t20tk-mesa-undo button { width: auto; flex: 0 0 auto; line-height: 22px; padding: 0 10px; font-size: 11px; }
+.t20tk-mesa-done { font-size: 11px; font-style: italic; color: var(--c-soft); }
+.t20tk-mesa-history { list-style: none; margin: 4px 0 0; padding: 4px 6px; border-top: 1px dashed rgb(0 0 0 / .25); font-size: 11px; color: var(--color-dark-4, #444); }
+.t20tk-mesa-history li { margin: 1px 0; }
+.t20tk-mesa-preview { margin: 4px 0; padding: 6px 8px; border: 1px solid var(--color-border, rgb(0 0 0 / .2)); border-radius: 6px; font-size: 12px; }
+.t20tk-mesa-preview:empty { display: none; }
+.t20tk-mesa-preview-title { margin: 0 0 4px; font-weight: 700; }
+.t20tk-mesa-preview dl { display: grid; gap: 2px; margin: 0; }
+.t20tk-mesa-preview dl > div { display: flex; justify-content: space-between; gap: 10px; }
+.t20tk-mesa-preview dt { font-weight: 400; opacity: .8; }
+.t20tk-mesa-preview dd { margin: 0; font-weight: 700; text-align: right; }
+.t20tk-mesa-preview small { display: block; font-weight: 400; opacity: .8; }
