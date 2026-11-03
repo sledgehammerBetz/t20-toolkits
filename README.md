@@ -36,6 +36,7 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 | **Escriba Arcano** | Copiar magias de pergaminhos e grimórios |
 | **Usurpador** | Usurpar magias divinas, Poder Capturado e Roubo Divino |
 | **Engenhocas** | Fabricar, ativar, consertar e instalar aparatos |
+| **Fabricação** | Comidas (refeição do dia), preparados alquímicos, catalisadores, venenos, poções (com aprimoramentos) e pergaminhos |
 | **Regras da mesa** (mestre) | Métodos de atributos (pontos, 4d6, 3d6, épica, Khalmyr, Nimb, Valkaria), raças e devoções abertas, complicações, idade, origens extras, distinções, ganhos extras e retreino |
 
 ## Para o mestre
