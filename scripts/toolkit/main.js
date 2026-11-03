@@ -28,6 +28,7 @@ const openEngenhocas = lazy('./engenhocas/engenhocas-app.js', 'openEngenhocas');
 const activateEngenhoca = lazy('./engenhocas/engenhocas-actions.js', 'activateEngenhoca');
 const openHome = lazy('./home/home-app.js', 'openHome');
 const openFabricacao = lazy('./fabricacao/fabricacao-app.js', 'openFabricacao');
+const openGolpe = lazy('./golpe/golpe-app.js', 'openGolpe');
 const getSpellIndex = lazy('./core/spell-index.js', 'getSpellIndex');
 const reloadCompendiums = () => Promise.all([
   import('./core/spells/spell-catalog.js').then(m => m.getSpellCatalog({ refresh: true })),
@@ -60,6 +61,7 @@ export function bindToolkitHub(root,{
     usurpador:()=> openUsurpador({actor}),
     leveler:()=> (services.openLeveler??openPlanner)({actor}),
     fabricacao:()=> openFabricacao({actor}),
+    golpe:()=> openGolpe({actor}),
     regras:()=> openRegras({actor})
   };
   const onError=(action,error)=>{
@@ -118,6 +120,7 @@ if (globalThis.Hooks?.once) {
       escriba:Object.freeze({open:openEscriba}),
       usurpador:Object.freeze({open:openUsurpador}),
       fabricacao:Object.freeze({open:openFabricacao}),
+      golpe:Object.freeze({open:openGolpe}),
       buscador:Object.freeze({open:openBuscador,profiles:actor=>casterContext(actor),index:getSpellIndex,invalidate:reloadCompendiums}),
       report:openReport,
       diagnostics:(o={})=>diagnostics(o),
@@ -138,6 +141,7 @@ if (globalThis.Hooks?.once) {
   Hooks.once('setup',()=>{
     installCastingGuard(); installDirectUse();
     import('./fabricacao/fabricacao-actions.js').then(m=>m.installFabricacao()).catch(error=>console.error('[T20 Toolkit] Fabricação:',error));
+    import('./golpe/golpe-actions.js').then(m=>m.installGolpe()).catch(error=>console.error('[T20 Toolkit] Golpe Pessoal:',error));
   });
   Hooks.once('ready',async()=>{
     try {

@@ -1,0 +1,120 @@
+/**
+ * Golpe Pessoal (Guerreiro, JdA p. 65–66; novos efeitos em Heróis de Arton p. 68).
+ * Personagem: Guerreiro 5 com For 3, Golpe Pessoal e Espada Longa.
+ * Confere o custo, o efeito de uso na janela de ataque do sistema (dano, margem, 2d20, PM gastos),
+ * Sacrifício, o bloqueio do Perto da Morte e o limite de PM por rodada.
+ */
+import { tk, makeActor, classData, itemData, cleanup, openApp, waitFor, wait } from '../helpers.js';
+
+/** Abre a janela de ataque do sistema, marca o golpe e clica em usar. Devolve a mensagem do sistema. */
+async function attackWith(actor, weapon, effect, { use = true } = {}) {
+  let seen = null;
+  const hook = Hooks.on('renderAbilityUseDialog', (app, html) => {
+    if (app.item?.id !== weapon.id) return;
+    const root = html?.[0] ?? html;
+    const input = root.querySelector(`input[name="aprs.${effect.id}.aplica"]`);
+    seen = { found: !!input, disabled: !!input?.disabled };
+    if (input && !input.disabled && use) input.checked = true;
+    setTimeout(() => {
+      if (use && !input?.disabled) root.closest('.app, .application')?.querySelector('[data-button="use"]')?.click();
+      else app.close();
+    }, 50);
+  });
+  const before = game.messages.size;
+  try { await weapon.roll(); }
+  finally { Hooks.off('renderAbilityUseDialog', hook); }
+  if (use && !seen?.disabled) await waitFor(() => game.messages.size > before, { what: 'a mensagem do ataque' });
+  return { seen, message: game.messages.contents.at(-1) };
+}
+
+export function golpeBatch(context) {
+  const { describe, it, assert, before, after } = context;
+
+  describe('Golpe Pessoal', function () {
+    this.timeout(30000);
+    let R, A, guerreiro, golpe, espada;
+
+    before(async () => {
+      R = await tk('golpe/golpe-rules.js');
+      A = await tk('golpe/golpe-actions.js');
+      guerreiro = await makeActor('Guerreiro', {
+        attrs: { for: 3 },
+        items: [classData('Guerreiro', 5), itemData('Golpe Pessoal', { type: 'poder' }), itemData('Espada Longa', { type: 'arma' })]
+      });
+      await guerreiro.update({ 'system.attributes.pm.value': guerreiro.system.attributes.pm.max, 'system.attributes.pv.value': guerreiro.system.attributes.pv.max });
+      golpe = guerreiro.items.find(i => i.type === 'poder' && i.name === 'Golpe Pessoal');
+      espada = guerreiro.items.find(i => i.type === 'arma');
+    });
+    after(cleanup);
+
+    it('custo: soma dos efeitos, Letal duas vezes, Conjurador com a magia e mínimo 1 PM', () => {
+      const b = { name: 'X', picks: { brutal: 1, elemental: 2, letal: 2, preciso: 1, sacrificio: 1, conjurador: 1 }, elements: ['fogo', 'frio'], spell: { name: 'Raio', circle: 2 } };
+      assert.equal(R.golpeCost(b).total, 1 + 4 + 4 + 1 - 2 + (3 + 1));
+      assert.equal(R.golpeCost({ picks: { lento: 1 } }).total, 1);
+      assert.equal(R.golpeCost({ picks: { brutal: 1, amplo: 1 }, tomo: true }).total, 2);
+      assert.include(R.golpeChanges(b).map(c => c.value), '-5');
+    });
+
+    it('não salva sem arma, e Ricocheteante só com arma de arremesso', async () => {
+      const problems = R.golpeProblems({ name: 'X', picks: { brutal: 1 } }, { weapons: A.sheetWeapons(guerreiro) });
+      assert.isNotEmpty(problems);
+      const rico = R.golpeProblems({ name: 'X', picks: { ricocheteante: 1 }, weapons: [espada.name] }, { weapons: A.sheetWeapons(guerreiro) });
+      assert.include(rico.join(' '), 'arremesso');
+    });
+
+    it('salvar cria o efeito de uso só para a arma escolhida, com o custo', async () => {
+      await A.saveGolpe(guerreiro, golpe, { name: 'Lâmina do Trovão', weapons: [espada.name], picks: { brutal: 1, elemental: 1, letal: 1, preciso: 1, sacrificio: 1 }, elements: ['eletricidade'] });
+      const [fx] = A.golpeEffects(guerreiro, golpe.id);
+      assert.ok(fx, 'efeito no personagem');
+      assert.equal(fx.name, 'Golpe Pessoal: Lâmina do Trovão');
+      assert.include(fx.flags.tormenta20, { onuse: true, attack: true, custo: '4', items: espada.name });
+      assert.isTrue(fx.disabled);
+    });
+
+    it('janela de ataque: o golpe aparece, gasta os PM, soma o dano, rola 2d20 e tira 10 PV', async () => {
+      const [fx] = A.golpeEffects(guerreiro, golpe.id);
+      const pm = guerreiro.system.attributes.pm.value;
+      const pv = guerreiro.system.attributes.pv.value;
+      const { seen, message } = await attackWith(guerreiro, espada, fx);
+      assert.isTrue(seen?.found, 'golpe na janela de ataque');
+      const formulas = (message.rolls ?? []).map(r => r.formula).join(' | ');
+      assert.include(formulas, '2d20kh');
+      assert.include(formulas, '2d6');
+      await waitFor(() => guerreiro.system.attributes.pm.value === pm - 4, { what: 'gastar 4 PM' });
+      await waitFor(() => guerreiro.system.attributes.pv.value === pv - 10, { what: 'Sacrifício tirar 10 PV' });
+    });
+
+    it('Perto da Morte: bloqueado com mais de um quarto dos PV', async () => {
+      await A.saveGolpe(guerreiro, golpe, { name: 'Último Suspiro', weapons: [espada.name], picks: { brutal: 1, perto: 1 } });
+      await guerreiro.update({ 'system.attributes.pv.value': guerreiro.system.attributes.pv.max });
+      const [fx] = A.golpeEffects(guerreiro, golpe.id);
+      assert.include(A.blockReason(guerreiro, fx), 'Perto da Morte');
+      const { seen } = await attackWith(guerreiro, espada, fx, { use: false });
+      assert.isTrue(seen?.disabled, 'caixa desligada na janela de ataque');
+      await guerreiro.update({ 'system.attributes.pv.value': 1 });
+      assert.equal(A.blockReason(guerreiro, fx), '');
+    });
+
+    it('limite de PM por rodada: o nível', () => {
+      assert.include(R.roundLimitBlock({ spent: 4, cost: 2, limit: 5 }), 'Limite');
+      assert.equal(R.roundLimitBlock({ spent: 3, cost: 2, limit: 5 }), '');
+    });
+
+    it('apagar o poder apaga o efeito de uso', async () => {
+      const extra = (await guerreiro.createEmbeddedDocuments('Item', [await itemData('Golpe Pessoal', { type: 'poder' })]))[0];
+      await A.saveGolpe(guerreiro, extra, { name: 'Segundo', picks: { qualquer: 1, brutal: 1 } });
+      assert.lengthOf(A.golpeEffects(guerreiro, extra.id), 1);
+      await extra.delete();
+      await waitFor(() => !A.golpeEffects(guerreiro, extra.id).length, { what: 'o efeito sumir' });
+    });
+
+    it('a janela abre e mostra os efeitos', async () => {
+      const { openGolpe } = await tk('golpe/golpe-app.js');
+      const app = await openApp(() => openGolpe({ actor: guerreiro }));
+      await wait(100);
+      assert.ok(app.element.querySelector('.t20tk-golpe-effects'));
+      assert.include(app.element.textContent, 'Sifão');
+      await app.close();
+    });
+  });
+}
