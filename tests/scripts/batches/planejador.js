@@ -1,6 +1,7 @@
 /**
  * Planejador: ordem da criação, escolhas da raça (Moreau da Raposa), Ofícios citados em poderes e Familiar.
  * As etapas são conferidas pela própria janela, clicando como o jogador faria.
+ * Também: rolagens no menu suspenso, Kobolds e Kallyanach (AdA p. 151 e 183), Diferentão, deuses menores e Presente de Wynlla.
  */
 import { tk, makeActor, cleanup, openApp, clickAndRender, waitFor, compendiumItem } from '../helpers.js';
 
@@ -95,6 +96,102 @@ export function planejadorBatch(context) {
       const familiar = idx.powers.find(p => p.key === 'familiar');
       assert.isTrue(PC.isChoiceVariant(gato, [familiar, gato]));
       assert.isFalse(PC.isChoiceVariant(familiar, [familiar, gato]));
+    });
+  });
+  describe('Planejador: Kobolds na criação (AdA p. 183)', function () {
+    this.timeout(60000);
+    let app, actor;
+    const tile = name => [...app.element.querySelectorAll('[data-action=wzPool][data-pool=talentos]:not([data-add])')].find(b => b.querySelector('b')?.textContent.startsWith(name));
+
+    before(async () => {
+      actor = await makeActor('Kobolds');
+      app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
+      const race = await compendiumItem('Kobolds', { type: 'race' });
+      await clickAndRender(app, `[data-action=wzSelect][data-value="${race.uuid}"]`);
+      await clickAndRender(app, '[data-action=wzStep][data-step=raceChoices]');
+      await waitFor(() => tile('Organizadinhos'), { what: 'os Talentos do Bando' });
+    });
+    after(async () => { await app?.close(); await cleanup(); });
+
+    it('Os do Fundo pede Organizadinhos e Tática de Enxame pede Amontoados', async () => {
+      assert.isTrue(tile('Os do Fundo').disabled, 'Os do Fundo liberado sem Organizadinhos');
+      assert.isTrue(tile('Tática de Enxame').disabled, 'Tática de Enxame liberada sem Amontoados');
+      await clickAndRender(app, `[data-action=wzPool][data-value="${tile('Organizadinhos').dataset.value}"]`);
+      await waitFor(() => !tile('Os do Fundo').disabled, { what: 'Os do Fundo ser liberado' });
+    });
+
+    it('Armadilha Terrível pode ser escolhida duas vezes, cada uma com a sua magia', async () => {
+      await clickAndRender(app, `[data-action=wzPool][data-value="${tile('Organizadinhos').dataset.value}"]`); // tira
+      const trap = tile('Armadilha Terrível');
+      await clickAndRender(app, `[data-action=wzPool][data-value="${trap.dataset.value}"]:not([data-add])`);
+      await clickAndRender(app, `[data-action=wzPool][data-value="${trap.dataset.value}"][data-add]`);
+      const pool = await waitFor(() => { const l = actor.getFlag('t20-toolkit', 'plan.creation.racePool')?.talentos; return l?.length === 2 && l; }, { what: 'as duas cópias gravadas' });
+      assert.equal(pool[0], pool[1]);
+      const boxes = [...app.element.querySelectorAll('.t20tk-wz-box header b')].map(b => b.textContent);
+      assert.include(boxes, 'Armadilha Terrível (2ª)');
+    });
+  });
+
+  describe('Planejador: opções da criação', function () {
+    this.timeout(30000);
+    let CV, RC, G, MG, O;
+    before(async () => {
+      CV = await tk('planner/creation-view.js');
+      RC = await tk('planner/race-choices.js');
+      G = await tk('core/gods.js');
+      MG = await tk('core/minor-gods.js');
+      O = await tk('planner/origins.js');
+    });
+
+    it('rolagens 4d6, 3d6 e Nimb ficam num botão "Rolagem" com menu suspenso', () => {
+      const html = CV.methodPicker(['points', 'roll', 'classic', 'nimb'], 'classic', {});
+      const div = document.createElement('div'); div.innerHTML = html;
+      assert.deepEqual([...div.querySelectorAll('input[name=method]')].map(i => i.nextElementSibling.textContent), ['Pontos', 'Rolagem']);
+      assert.deepEqual([...div.querySelectorAll('select option')].map(o => o.value), ['roll', 'classic', 'nimb']);
+      assert.equal(div.querySelector('select').value, 'classic');
+      // com uma rolagem só, não há menu
+      div.innerHTML = CV.methodPicker(['points', 'roll'], 'roll', {});
+      assert.isNull(div.querySelector('select'));
+    });
+
+    it('Diferentão: só poder de outra classe', () => {
+      const [c] = RC.raceAbilityChoices(['Diferentão']);
+      assert.equal(c.slots[0].via, 'diferentao');
+    });
+
+    it('Prática Arcana repetida pede magias diferentes', () => {
+      const ch = RC.raceAbilityChoices(['Prática Arcana', 'Prática Arcana']);
+      assert.deepEqual(ch.map(c => c.key), ['pratica arcana', 'pratica arcana~2']);
+      const same = { 'pratica arcana': { 0: { value: 'x' } }, 'pratica arcana~2': { 0: { value: 'x' } } };
+      assert.lengthOf(RC.raceChoiceProblems(ch, same), 1);
+    });
+
+    it('devotos de Kallyanach e Kobolds (AdA)', () => {
+      const ok = (god, race) => G.devotionCheck({ god, race, classes: [{ name: 'Nobre' }] }).level;
+      assert.equal(ok('Wynna', 'Kallyanach'), 'ok');
+      assert.equal(ok('Tenebra', 'Kobolds'), 'ok');
+    });
+
+    it('deuses menores: 60 deuses, um poder, devotos do livro', () => {
+      assert.lengthOf(MG.MINOR_GODS, 60);
+      const chk = (god, race, cls) => G.devotionCheck({ god, race, classes: [{ name: cls }] }).level;
+      assert.equal(chk('Akok', 'Kobolds', 'Nobre'), 'ok');
+      assert.equal(chk('Akok', 'Anão', 'Nobre'), 'block');
+      assert.equal(chk('Akok', 'Anão', 'Clérigo'), 'ok');
+      assert.equal(chk('Akok', 'Anão', 'Paladino'), 'block');
+      assert.equal(G.grantedPowerCount('Akok', [{ name: 'Clérigo' }]), 1);
+      assert.equal(MG.minorGodPm(MG.minorGod('Sckhar'), 20), 6);
+      const missing = MG.MINOR_GODS.filter(g => !game.packs.some(p => p.documentName === 'Item' && p.index.some(e => e.type === 'poder' && e.name === g.power)));
+      assert.deepEqual(missing.map(g => g.power), [], 'poder concedido fora dos compêndios');
+    });
+
+    it('Presente de Wynlla entra nas origens de quem é nativo de Wynlla', () => {
+      assert.deepEqual(O.regionalPowersFor('Acólito', 'Wynlla').map(r => r.name), ['Presente de Wynlla']);
+      assert.deepEqual(O.regionalPowersFor('Acólito', 'Deheon'), []);
+      assert.deepEqual(O.regionalPowersFor('Amnésico', 'Wynlla'), []);
+      const d = O.regionalPowerData(O.REGIONAL_POWERS[0]);
+      assert.equal(d.system.tipo, 'geral');
+      assert.include(d.system.description.value, 'Pré-requisito');
     });
   });
 }

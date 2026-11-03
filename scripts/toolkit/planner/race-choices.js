@@ -84,9 +84,9 @@ export const RACE_POOLS = Object.freeze({
     { id: 'natureza', label: 'Natureza', count: 1, min: 1, match: n => n.startsWith('natureza') },
     { id: 'presentes', label: 'Presentes', count: 3, min: 3, match: () => true }
   ] },
-  kallyanach: { race: 'kallyanach', levelUp: 'bencaos', pools: [{ id: 'bencaos', label: 'Bênçãos dracônicas', count: 2, min: 2, note: 'Ameaças de Arton p. 151: escolha duas.', match: () => true }] },
+  kallyanach: { race: 'kallyanach', levelUp: 'bencaos', pools: [{ id: 'bencaos', label: 'Bênção de Kallyadranoch', count: 2, min: 2, repeat: ['pratica arcana'], note: 'Ameaças de Arton p. 151: escolha duas. Prática Arcana pode ser escolhida mais de uma vez, para outra magia.', match: () => true }] },
   mashin: { race: 'mashin', levelUp: 'maravilha', pools: [{ id: 'maravilha', label: 'Maravilha mecânica', count: 1, min: 0, note: 'Opcional: substitui uma das perícias do Chassi.', match: () => true }] },
-  kobolds: { race: 'kobolds', levelUp: 'talentos', pools: [{ id: 'talentos', label: 'Talentos do bando', count: 2, min: 2, note: 'Ameaças de Arton p. 183: escolham dois.', match: () => true }] }
+  kobolds: { race: 'kobolds', levelUp: 'talentos', pools: [{ id: 'talentos', label: 'Talentos do bando', count: 2, min: 2, repeat: ['armadilha terrivel'], note: 'Ameaças de Arton p. 183: escolham dois. Armadilha Terrível pode ser escolhida mais de uma vez, para outra magia; Os do Fundo pede Organizadinhos e Tática de Enxame pede Amontoados.', match: () => true }] }
 });
 
 /**
@@ -105,7 +105,7 @@ export function racePools(race, racialPowers) {
   return cfg.pools.map(pool => {
     const options = own.filter(p => !used.has(p.uuid) && pool.match(abilityKey(p.name)) && !seen.has(p.key) && seen.add(p.key));
     options.forEach(p => used.add(p.uuid));
-    return { id: pool.id, label: pool.label, count: pool.count, min: pool.min, note: pool.note ?? '', options };
+    return { id: pool.id, label: pool.label, count: pool.count, min: pool.min, note: pool.note ?? '', repeat: pool.repeat ?? [], options };
   }).filter(p => p.options.length);
 }
 
@@ -118,12 +118,20 @@ export const poolGroup = name => abilityKey(String(name ?? '').replace(/\s*\([^)
 /** Habilidades da raça (concedidas + escolhidas nos bancos) que pedem escolha. */
 export function raceAbilityChoices(abilityNames) {
   const out = [];
+  const seen = {};
   for (const name of abilityNames) {
-    const spec = RACE_ABILITY_CHOICES[abilityKey(name)];
-    if (spec) out.push({ key: abilityKey(name), name, ...spec });
+    const base = abilityKey(name);
+    const spec = RACE_ABILITY_CHOICES[base];
+    if (!spec) continue;
+    // Habilidade escolhida mais de uma vez (Prática Arcana, Armadilha Terrível): cada cópia tem a sua escolha.
+    const n = seen[base] = (seen[base] ?? 0) + 1;
+    out.push(n === 1 ? { key: base, base, name, ...spec } : { key: `${base}~${n}`, base, name: `${name} (${n}ª)`, ...spec });
   }
   return out;
 }
+
+/** A opção do banco pode ser escolhida mais de uma vez? */
+export const poolRepeats = (pool, option) => (pool.repeat ?? []).includes(abilityKey(option?.name ?? ''));
 
 /** Vagas de perícia livre que a raça dá (vão para a grade de Perícias). */
 export function raceSkillSlots(choices, picks = {}) {
@@ -178,9 +186,18 @@ export function raceChoiceProblems(choices, picks = {}, pools = [], poolPicks = 
     }
     if (!p.value) out.push(c.name);
   });
+  // Cópias da mesma habilidade (Prática Arcana, Armadilha Terrível): "para outras magias".
+  const byBase = {};
+  for (const c of choices) c.slots.forEach((s, i) => {
+    const v = picks[c.key]?.[i]?.value;
+    if (s.kind !== 'spell' || !v || !c.base) return;
+    const k = `${c.base}|${i}|${v}`;
+    if (byBase[k]) out.push(`${c.name}: escolha uma magia diferente da outra cópia`);
+    byBase[k] = true;
+  });
   for (const pool of pools) {
     const ids = poolPicks[pool.id] ?? [];
-    const names = ids.map(u => pool.options.find(o => o.uuid === u)?.name).filter(Boolean);
+    const names = ids.map(u => pool.options.find(o => o.uuid === u)).filter(o => o && !poolRepeats(pool, o)).map(o => o.name);
     if (new Set(names.map(poolGroup)).size < names.length) out.push(`${pool.label}: mesma habilidade duas vezes`);
     const n = ids.length;
     if (n < pool.min) out.push(`${pool.label} (${n}/${pool.min})`);

@@ -30,7 +30,7 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 | Ferramenta | O que faz |
 |---|---|
 | **Início** | Painel do personagem: PV, PM, atributos e o que falta fazer, com um botão para cada pendência |
-| **Planejador** | Criação em etapas (raça, escolhas da raça, idade, atributos, origem, classe, perícias, complicação, divindade) e os níveis 2–20 com pré-requisitos, retreino e ganhos fora da progressão |
+| **Planejador** | Criação em etapas (raça, escolhas da raça, idade, atributos, origem, classe, perícias, complicação, divindade com os deuses menores) e os níveis 2–20 com pré-requisitos, retreino e ganhos fora da progressão |
 | **Buscador de Magias** | Todas as magias dos compêndios, com 18 filtros (inclusive "considerar aprimoramentos"), e o que o personagem pode aprender |
 | **Grimório** | Memorização diária do Mago |
 | **Escriba Arcano** | Copiar magias de pergaminhos e grimórios |

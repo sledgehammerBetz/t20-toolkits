@@ -26,7 +26,7 @@ export const excludedPower = (className, powerKey) => (EXCLUDED_CLASS_POWERS[fol
 /** Poder que pode ser escolhido mais de uma vez ("pode escolher este poder outras vezes", "quantas vezes quiser"). */
 export function isRepeatable(html) {
   const text = String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  return /escolher (?:este|esse) poder (?:outras vezes|v[aá]rias vezes|quantas vezes quiser|mais de uma vez)/i.test(text);
+  return /escolher (?:este|esse|esta|essa) (?:poder|b[êe]n[çc][ãa]o|habilidade) (?:outras vezes|v[aá]rias vezes|quantas vezes quiser|mais de uma vez)/i.test(text);
 }
 
 /**

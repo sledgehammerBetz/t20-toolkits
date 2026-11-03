@@ -18,12 +18,13 @@ import { planFlag, draftUpdate } from './plan-draft.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { ATTRS, ATTR_LABELS, POINT_COST, stepPoint, validatePoints, parseClassSkills, skillKeyFor, intBonusSkills } from './creation-rules.js';
-import { originPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
+import { originPowerData, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
 import { ORIGIN_ITEMS, originItemChoices, weaponOptions, findGear } from './origin-items.js';
-import { gainsAt, classSkills, classInfo } from './planner-rules.js';
+import { gainsAt, classSkills, classInfo, evaluatePower } from './planner-rules.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
 import { viaFlag } from './cross-class.js';
+import { minorGod, minorGodPm } from '../core/minor-gods.js';
 import { devotionCheck, mustBeDevout, grantedPowerCount } from '../core/gods.js';
 import { GRANTED_POWERS, POWER_ALIASES } from '../usurpador/usurpador-rules.js';
 import { raceAbilityChoices, racePools, raceSkillSlots, raceAttrBonus, raceChoiceProblems, powerGroupFilter } from './race-choices.js';
@@ -534,6 +535,13 @@ export function viaProblems(idx, cr, info = raceInfo(idx, cr)) {
   return out;
 }
 
+/** Deus menor com classe divina: o segundo poder vira PM (GdDM p. 3), anotado no chat. */
+function minorGodRows(god, classes) {
+  const mg = minorGod(god);
+  if (!mg || !(mustBeDevout(classes) || classes.some(c => fold(c.name) === 'frade'))) return [];
+  return [['Deus menor', `+${minorGodPm(mg, 1)} PM em vez do segundo poder concedido (1 + status ${mg.status}, limitado pelo nível): some na ficha`]];
+}
+
 /** O que falta, por etapa do assistente: [{step, text}]. */
 export function creationIssues(app, cr) {
   const rules = getTableRules();
@@ -545,6 +553,13 @@ export function creationIssues(app, cr) {
   else if (rules.openRaces && info.race && !remapRacial(info.race.atributos, cr.raceMap ?? {}).ok) push('race', 'modificadores raciais repetidos');
   for (const p of info.problems) push('raceChoices', p);
   for (const p of viaProblems(idx, cr, info)) push('raceChoices', p);
+  if (info.poolChosen.length) {
+    const pctx = creationPrereqContext(idx, cr, rules, info);
+    for (const o of new Set(info.poolChosen)) {
+      const ev = evaluatePower(o, pctx);
+      if (ev.status === 'missing') push('raceChoices', `${o.name} pede ${ev.parts.filter(x => x.ok === false).map(x => x.text).join(', ')}`);
+    }
+  }
   const age = ageFor(cr, rules);
   if (age.complications && (cr.ageComps ?? []).filter(Boolean).length < age.complications) push('age', `${age.complications} complicação(ões) de idade`);
   if (age.extraPower && !cr.agePower) push('age', 'poder geral de "Já Vi Coisas"');
@@ -781,6 +796,7 @@ export async function applyCreation(app) {
         const [kind, value] = [pick.slice(0, pick.indexOf(':')), pick.slice(pick.indexOf(':') + 1)];
         if (kind === 'power') queueFrom(value);
         else if (kind === 'generic' && S.choice) queueFrom(S.choice);
+        else if (kind === 'regional') { const rp = REGIONAL_POWERS.find(r => r.name === value); if (rp) queueData(regionalPowerData(rp)); }
       }
     }
     // Ofícios fora da lista do sistema (extras e de origem) viram perícias personalizadas ofiN.
@@ -847,7 +863,7 @@ export async function applyCreation(app) {
     const raceName = race?.name ?? '';
     await postCard(actor, {
       tool: 'planner', tone: 'success', title: 'Personagem criado', subtitle: `${actor.name} · ${raceName} ${cls?.name ?? ''}`.trim(),
-      rows: [['Origem', origins.map(o => o.origin.name).join(' / ') || '—'], ['Divindade', god || '—'], ...(age.label ? [['Idade', age.label]] : [])],
+      rows: [['Origem', origins.map(o => o.origin.name).join(' / ') || '—'], ['Divindade', god || '—'], ...minorGodRows(god, dvc.classes), ...(age.label ? [['Idade', age.label]] : [])],
       itemsTitle: 'Adicionado à ficha', items: created.map(id => actor.items.get(id)).filter(Boolean).map(d => ({ name: d.name, img: d.img })),
       note: [raceNotes.length ? `Escolhas da raça: ${raceNotes.join('; ')}.` : '', age.levels ? `Começa com ${age.levels} nível(is) a mais: suba-os no Planejador.` : '', notes.length ? `Itens de origem para combinar com o mestre: ${notes.join('; ')}` : ''].filter(Boolean).join(' ')
     });
