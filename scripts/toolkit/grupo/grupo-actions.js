@@ -289,8 +289,21 @@ export const treasureDeps = () => ({
   draw: (table, bonus) => drawSystemTable(table, bonus)
 });
 
-export async function rollTreasure({ nd, kind = 'padrao', count = 1 }, deps = treasureDeps()) {
-  return rollTreasureRules({ nd, kind, count }, deps);
+/**
+ * Rola o tesouro. Sem `deps` (uso normal), soma o bônus da Sala do Tesouro de uma base onde algum membro mora
+ * (Heróis de Arton, p. 249: +5% em todo d% de tesouro aleatório, no máximo 100). `bonus` força outro valor.
+ */
+export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = null }, deps = null) {
+  const auto = !deps;
+  deps ??= treasureDeps();
+  let b = Number(bonus) || 0;
+  if (bonus === null && auto) {
+    try { b = (await import('../bases/bases-actions.js')).groupTreasureBonus(); } catch (e) { console.warn('[T20 Toolkit] Bases:', e); b = 0; }
+  }
+  const d = b ? { ...deps, roll: async f => { const v = await deps.roll(f); return f === '1d100' ? Math.min(100, v + b) : v; } } : deps;
+  const result = await rollTreasureRules({ nd, kind, count }, d);
+  if (b) result.bonus = b;
+  return result;
 }
 
 const KIND_LABEL = Object.fromEntries(KINDS.map(k => [k.id, k.label]));
@@ -316,7 +329,7 @@ export async function postTreasure(result, { actor = null } = {}) {
       name: `${r.column === 'dinheiro' ? 'Dinheiro' : 'Itens'} (d% ${r.d}): ${r.text}`,
       note: r.entries.map(entryLabel).join('; ')
     })),
-    note: result.rolls.every(r => !r.entries.length) ? 'Nada de valor.' : 'Tabela 8-1 (Tormenta20 JdA, p. 328).'
+    note: `${result.rolls.every(r => !r.entries.length) ? 'Nada de valor.' : 'Tabela 8-1 (Tormenta20 JdA, p. 328).'}${result.bonus ? ` Sala do Tesouro: +${result.bonus}% nos d%.` : ''}`
   });
 }
 
