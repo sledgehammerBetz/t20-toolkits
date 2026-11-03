@@ -3,7 +3,7 @@
  * Barganha (Diplomacia, diário "Perícias" do sistema): 10% se passar, 20% se passar por 10 ou mais, ofensa se falhar
  * por 5 ou mais. Negociação (JdA p. 93) e Comerciante (JdA p. 69): vende 10% mais caro, não soma com barganha.
  * Contatos no Submundo (JdA p. 73): −20% em itens mundanos, poções e pergaminhos, não soma com barganha.
- * Personagem: Car 2, Diplomacia treinada, Negociação, 2 TO e uma Espada Curta.
+ * Personagem: Car 2, Diplomacia treinada, Negociação, 2 TO e uma Espada curta.
  */
 import { tk, makeActor, itemData, cleanup, openApp, waitFor } from '../helpers.js';
 
@@ -21,7 +21,7 @@ export function lojaBatch(context) {
       mercador = await makeActor('Mercador', {
         attrs: { car: 2 },
         system: { pericias: { dipl: { treinado: true } }, dinheiro: { to: 2, tp: 0, tc: 0 } },
-        items: [itemData('Negociação'), itemData('Espada Curta', { type: 'arma' })]
+        items: [itemData('Negociação'), itemData('Espada curta', { type: 'arma' })]
       });
     });
     after(async () => {
@@ -32,7 +32,7 @@ export function lojaBatch(context) {
     it('catálogo: categorias, preço e pacote de Flechas', async () => {
       const cat = await A.getShopCatalog({ refresh: true });
       const by = n => cat.find(r => r.name === n && r.core);
-      assert.include(by('Espada Curta'), { category: 'armas', price: 10 });
+      assert.include(by('Espada curta'), { category: 'armas', price: 10 });
       assert.include(by('Flechas'), { category: 'municao', qty: 20 });
       assert.include(by('Bomba'), { category: 'alquimia', mundane: true });
       assert.isTrue(cat.every(r => r.price > 0));
@@ -81,22 +81,22 @@ export function lojaBatch(context) {
       assert.equal(mercador.items.find(i => i.name === 'Flechas')?.system.qtd, 20);
     });
 
-    it('compra uma Espada Curta (T$ 10) com 9 T$ e 1 TO', async () => {
+    it('compra uma Espada curta (T$ 10) com 9 T$ e 1 TO', async () => {
       const shop = R.normalizeShop({ price: 100, sell: 50 });
       const goods = await A.getShopCatalog();
-      const espada = goods.find(r => r.name === 'Espada Curta' && r.core);
+      const espada = goods.find(r => r.name === 'Espada curta' && r.core);
       assert.ok(await A.checkout(mercador, { buy: { [espada.uuid]: 1 }, sell: {} }, { shop, goods }));
       assert.equal(A.traderInfo(mercador).money, 90);
-      assert.equal(mercador.items.filter(i => i.name === 'Espada Curta').length, 2);
+      assert.equal(mercador.items.filter(i => i.name === 'Espada curta').length, 2);
     });
 
     it('venda com Negociação: metade do preço +10%, e o item sai da ficha', async () => {
       const shop = R.normalizeShop({ price: 100, sell: 50 });
-      const espada = mercador.items.find(i => i.name === 'Espada Curta');
+      const espada = mercador.items.find(i => i.name === 'Espada curta');
       const done = await A.checkout(mercador, { buy: {}, sell: { [espada.id]: 1 } }, { shop, goods: [] });
       assert.equal(done.result.sell, 55);
       assert.equal(A.traderInfo(mercador).money, 145);
-      assert.equal(mercador.items.filter(i => i.name === 'Espada Curta').length, 1);
+      assert.equal(mercador.items.filter(i => i.name === 'Espada curta').length, 1);
     });
 
     it('Flechas: o segundo pacote empilha e vende em pacotes de 20', async () => {
@@ -113,7 +113,7 @@ export function lojaBatch(context) {
     it('sem dinheiro, nada muda', async () => {
       const shop = R.normalizeShop({ price: 1000 });
       const goods = await A.getShopCatalog();
-      const espada = goods.find(r => r.name === 'Espada Curta' && r.core);
+      const espada = goods.find(r => r.name === 'Espada curta' && r.core);
       const before = A.traderInfo(mercador).coins;
       const items = mercador.items.size;
       assert.isNull(await A.checkout(mercador, { buy: { [espada.uuid]: 2 }, sell: {} }, { shop, goods }));
@@ -123,11 +123,11 @@ export function lojaBatch(context) {
 
     it('vitrine do mestre: só os itens escolhidos, sem itens mágicos se a loja não vende', async () => {
       const goods = await A.getShopCatalog();
-      const espada = goods.find(r => r.name === 'Espada Curta' && r.core);
+      const espada = goods.find(r => r.name === 'Espada curta' && r.core);
       const doc = await fromUuid(espada.uuid);
       await A.setShop({ mode: 'vitrine', stock: [A.toStock(doc)], magic: false });
       const shown = await A.shopGoods();
-      assert.deepEqual(shown.map(r => r.name), ['Espada Curta']);
+      assert.deepEqual(shown.map(r => r.name), ['Espada curta']);
       assert.equal(shown[0].category, 'armas');
     });
 

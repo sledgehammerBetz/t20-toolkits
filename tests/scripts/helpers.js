@@ -60,10 +60,9 @@ async function testFolder() {
 export async function makeActor(name, { attrs = {}, items = [], system = {}, flags = {} } = {}) {
   const folder = await testFolder();
   const atributos = Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, { base: v }]));
-  const actor = await Actor.create({
-    name: `[Teste] ${name}`, type: 'character', folder: folder.id,
-    system: foundry.utils.mergeObject({ atributos }, system), flags
-  });
+  const actor = await Actor.create({ name: `[Teste] ${name}`, type: 'character', folder: folder.id, system: { atributos }, flags });
+  // O resto entra por update: na criação, `pericias: { nobr: … }` apagaria as outras perícias da ficha.
+  if (Object.keys(system).length) await actor.update({ system });
   // Itens entram depois, como no arrastar para a ficha: só assim os efeitos dos poderes passam para o ator.
   if (items.length) await addItems(actor, items);
   return actor;
