@@ -19,8 +19,15 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   customOrigins: true,          // Sua Própria Origem (JdA p. 95): o jogador monta a origem, combinando com o mestre
   distinctions: false,
   extraGains: 'gm',             // 'off' | 'gm' | 'all' — ganhos fora da progressão no Planejador
-  retrain: 'off'                // 'off' | 'levelUp' (uma troca por nível de personagem) | 'free' — retreino no Planejador
+  retrain: 'off',               // 'off' | 'levelUp' (uma troca por nível de personagem) | 'free' — retreino no Planejador
+  // Mesa (ferramentas de jogo no chat e no mapa)
+  rerollMode: 'own',            // 'off' | 'gm' | 'own' — quem pode rerolar pelo menu do chat (inserir resultado: só o mestre)
+  damageUndo: true,             // cartão de dano, cura e mana com Desfazer
+  usePreview: true,             // prévia do ataque e do dano na janela de uso
+  rangeRuler: false             // régua de medir conta a diagonal como 1,5 m
 });
+
+export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
 
 export const RETRAIN_MODES = Object.freeze(['off', 'levelUp', 'free']);
 
@@ -53,7 +60,11 @@ export function normalizeRules(raw = {}) {
     customOrigins: !!(raw.customOrigins ?? d.customOrigins),
     distinctions: !!(raw.distinctions ?? d.distinctions),
     extraGains: ['off', 'gm', 'all'].includes(raw.extraGains) ? raw.extraGains : d.extraGains,
-    retrain: RETRAIN_MODES.includes(raw.retrain) ? raw.retrain : d.retrain
+    retrain: RETRAIN_MODES.includes(raw.retrain) ? raw.retrain : d.retrain,
+    rerollMode: REROLL_MODES.includes(raw.rerollMode) ? raw.rerollMode : d.rerollMode,
+    damageUndo: !!(raw.damageUndo ?? d.damageUndo),
+    usePreview: !!(raw.usePreview ?? d.usePreview),
+    rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler)
   };
 }
 

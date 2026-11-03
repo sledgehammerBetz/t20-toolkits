@@ -40,7 +40,8 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 | **Golpe Pessoal** | Monta o golpe do Guerreiro (efeitos do Jogo do Ano e de Heróis de Arton, arma, custo em PM); ele aparece na janela de ataque da arma, com bloqueios e lembretes no chat |
 | **Loja** | Vitrine com os itens dos compêndios (ou só os que o mestre escolher, inclusive itens do mundo), balcão com compra e venda juntas, barganha com Diplomacia contra a Vontade do negociante, Negociação, Comerciante e Contatos no Submundo, e troco automático na bolsa. O mestre ajusta preços, quanto a loja paga por usados e se vende poções ou itens mágicos |
 | **Automações de poderes** | Sem janela: a janela de ataque do sistema já vem marcada conforme o alvo e a rodada (Marca da Presa e Inimigo de, Ataque Furtivo, Sangue dos Inimigos, Estudar o Adversário, Primeiro Sangue), com acúmulos da cena e avisos no chat. Aura Sagrada do Paladino segue os aliados dentro do raio (Aura Poderosa, de Cura, Ardente, de Invencibilidade e Antimagia). Desliga em Configurações do módulo |
-| **Regras da mesa** (mestre) | Métodos de atributos (pontos, 4d6, 3d6, épica, Khalmyr, Nimb, Valkaria), raças e devoções abertas, complicações, idade, origens extras, distinções, ganhos extras e retreino |
+| **Mesa** | Sem janela: Rerolar e Inserir resultado no menu do chat (o dano da mensagem é refeito quando um ataque vira ou deixa de ser crítico), cartão de dano, cura e mana com Desfazer, prévia do ataque e do dano na janela de uso e régua de alcance com a diagonal valendo 1,5 m. Cada parte liga ou desliga em Regras da mesa |
+| **Regras da mesa** (mestre) | Métodos de atributos (pontos, 4d6, 3d6, épica, Khalmyr, Nimb, Valkaria), raças e devoções abertas, complicações, idade, origens extras, distinções, ganhos extras, retreino e as chaves da Mesa |
 
 ## Para o mestre
 
