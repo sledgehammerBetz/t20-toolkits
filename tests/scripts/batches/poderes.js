@@ -177,4 +177,75 @@ export function poderesBatch(context) {
       assert.lengthOf(mirrors(perto), 0);
     });
   });
+
+  describe('Auras dos devotos', function () {
+    this.timeout(30000);
+    let D, devoto, inimigo, longe, aliado, scene, tokD, tokI, tokL, tokA;
+
+    before(async () => {
+      D = await tk('poderes/aura-devoto.js');
+      devoto = await makeActor('Devoto', {
+        attrs: { car: 3 },
+        items: [classData('Clérigo', 4), itemData('Aura de Medo', { type: 'poder' }), itemData('Aura de Paz', { type: 'poder' }), itemData('Aura Restauradora', { type: 'poder' })]
+      });
+      inimigo = await makeActor('Inimigo perto');
+      longe = await makeActor('Inimigo longe');
+      aliado = await makeActor('Aliado');
+      scene = await Scene.create({ name: '[Teste] Aura devoto', width: 3000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      [tokD, tokI, tokL, tokA] = await scene.createEmbeddedDocuments('Token', [
+        { name: 'Devoto', actorId: devoto.id, actorLink: true, x: 0, y: 0, disposition: 1 },
+        { name: 'Inimigo', actorId: inimigo.id, actorLink: true, x: 300, y: 0, disposition: -1 },
+        { name: 'Longe', actorId: longe.id, actorLink: true, x: 2000, y: 0, disposition: -1 },
+        { name: 'Aliado', actorId: aliado.id, actorLink: true, x: 200, y: 0, disposition: 1 }
+      ]);
+    });
+    after(async () => { await scene?.delete(); await cleanup(); });
+
+    it('CD do poder: 10 + metade do nível + Carisma', () => {
+      assert.equal(D.cdFor(devoto, 'medo'), 15);
+    });
+
+    it('Aura de Medo: usar o poder liga a aura, e só o inimigo dentro de 9 m testa, uma vez', async () => {
+      await D.activateDevoto(devoto, 'medo');
+      await D.activateDevoto(devoto, 'medo');
+      assert.lengthOf(devoto.effects.filter(e => e.name === 'Aura de Medo'), 1, 'não duplica');
+      assert.isTrue(D.devotoActive(devoto, 'medo'));
+      await D.syncMedo(scene);
+      const effect = devoto.effects.find(e => e.name === 'Aura de Medo');
+      assert.deepEqual(effect.getFlag('t20-toolkit', 'testados'), [tokI.id]);
+      const card = game.messages.contents.at(-1);
+      assert.include(card.content, 'Vontade CD 15');
+      await D.syncMedo(scene);
+      assert.deepEqual(effect.getFlag('t20-toolkit', 'testados'), [tokI.id], 'não pede de novo');
+    });
+
+    it('teste de Vontade: falhou fica abalado; passou fica imune por um dia', async () => {
+      const fail = await D.resolveSave('medo', tokI.uuid, devoto.uuid, 99);
+      assert.isFalse(fail.passed);
+      assert.isTrue(inimigo.statuses.has('abalado'));
+      const pass = await D.resolveSave('medo', tokL.uuid, devoto.uuid, 1);
+      assert.isTrue(pass.passed);
+      const imm = D.immuneOf(longe);
+      assert.equal(imm[`medo:${devoto.id}`], (game.time.worldTime || 0) + 86400);
+      await tokL.update({ x: 400 });
+      await D.syncMedo(scene);
+      assert.notInclude(devoto.effects.find(e => e.name === 'Aura de Medo').getFlag('t20-toolkit', 'testados'), tokL.id, 'imune não testa');
+    });
+
+    it('Aura de Paz: protege o devoto do inimigo dentro da aura, não de quem está imune', async () => {
+      assert.lengthOf(D.pazGuards(inimigo, tokI, [tokD]), 0, 'sem a aura ligada');
+      await D.activateDevoto(devoto, 'paz');
+      assert.deepEqual(D.pazGuards(inimigo, tokI, [tokD]).map(t => t.id), [tokD.id]);
+      assert.lengthOf(D.pazGuards(aliado, tokA, [tokD]), 0, 'aliado não');
+      await D.resolveSave('paz', tokI.uuid, devoto.uuid, 1);
+      assert.lengthOf(D.pazGuards(inimigo, tokI, [tokD]), 0, 'imune por um dia');
+    });
+
+    it('Aura Restauradora: vale para o devoto e para o aliado a até 9 m', async () => {
+      assert.deepEqual(D.restauradoras(devoto, tokD).map(a => a.id), [devoto.id]);
+      assert.deepEqual(D.restauradoras(aliado, tokA).map(a => a.id), [devoto.id]);
+      await tokA.update({ x: 2500 });
+      assert.lengthOf(D.restauradoras(aliado, tokA), 0);
+    });
+  });
 }

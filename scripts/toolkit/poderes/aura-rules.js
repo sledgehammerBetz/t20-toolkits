@@ -65,3 +65,73 @@ export function isDamage(current = {}, next = {}) {
   const lower = (k) => next[k] !== undefined && Number(next[k]) < (Number(current[k]) || 0);
   return lower('value') || lower('temp');
 }
+
+/* ---------- auras dos devotos (poderes concedidos, JdA p. 132) ---------- */
+
+/**
+ * Aura de Medo (Dragões): 2 PM, 9 m, até o fim da cena; inimigos que entram fazem Vontade (CD Car) ou ficam
+ * abalados até o fim da cena; quem passa fica imune por um dia.
+ * Aura de Paz (Paz): 2 PM, alcance curto, uma cena; inimigo dentro da aura que tenta uma ação hostil contra você
+ * faz Vontade (CD Car) ou perde a ação; quem passa fica imune por um dia.
+ * Aura Restauradora (Vida): efeitos de cura usados por você e aliados em alcance curto recuperam +1 PV por dado.
+ */
+export const DEVOTO_AURAS = Object.freeze([
+  { id: 'medo', power: 'Aura de Medo', book: 'Jogo do Ano p. 132', text: 'Ao usar o poder, o Toolkit liga a aura (9 m, até o fim da cena). Cada inimigo que entra nela ganha um botão de Vontade no chat: falhou, fica abalado; passou, fica imune por um dia.' },
+  { id: 'paz', power: 'Aura de Paz', book: 'Jogo do Ano p. 132', text: 'Ao usar o poder, o Toolkit liga a aura (9 m, uma cena). Um inimigo dentro dela que ataca ou usa uma habilidade contra você vê o aviso na janela e ganha um botão de Vontade no chat: falhou, perde a ação; passou, fica imune por um dia.' },
+  { id: 'restauradora', power: 'Aura Restauradora', book: 'Jogo do Ano p. 132', text: 'Quando você ou um aliado a até 9 m rola uma cura, o chat lembra o bônus de +1 PV por dado.' }
+]);
+
+export const DAY = 86400;
+
+/** Qual aura de devoto é este efeito (pelo nome): 'medo', 'paz' ou ''. */
+export function devotoKind(name) {
+  const n = fold(name);
+  if (n === 'aura de medo') return 'medo';
+  if (n === 'aura de paz') return 'paz';
+  return '';
+}
+
+/** Inimigos: disposições de lados opostos (neutro não é inimigo de ninguém). */
+export const isEnemy = (a, b) => (Number(a) || 0) * (Number(b) || 0) < 0;
+
+/** CD do poder: a do sistema (`resistencia.cd`) ou 10 + metade do nível + Carisma. */
+export function auraCD({ itemCD, level = 0, car = 0 } = {}) {
+  const cd = Number(itemCD);
+  if (Number.isFinite(cd) && cd > 0) return cd;
+  return 10 + Math.floor((Number(level) || 0) / 2) + (Number(car) || 0);
+}
+
+/** Chave da imunidade: a mesma habilidade de um mesmo personagem. */
+export const immunityKey = (kind, sourceActorId) => `${kind}:${sourceActorId}`;
+
+/** O alvo está imune agora? `immune` = { chave: worldTime até quando }. */
+export function isImmune(immune, kind, sourceActorId, now) {
+  const until = Number(immune?.[immunityKey(kind, sourceActorId)]);
+  return Number.isFinite(until) && until > (Number(now) || 0);
+}
+
+/** Imunidades depois de passar no teste (descarta as vencidas). */
+export function withImmunity(immune, kind, sourceActorId, now) {
+  const t = Number(now) || 0;
+  const out = Object.fromEntries(Object.entries(immune ?? {}).filter(([, until]) => Number(until) > t));
+  out[immunityKey(kind, sourceActorId)] = t + DAY;
+  return out;
+}
+
+/**
+ * Aura de Medo: quem precisa testar agora.
+ * @param {Array<{id, disposition, immune}>} inside  tokens dentro do raio (sem o dono), `immune` já calculado
+ * @param {string[]} tested                           tokens que já testaram nesta aura
+ * @param {number} disposition                        disposição do dono da aura
+ */
+export function medoNewcomers(inside = [], tested = [], disposition = 1) {
+  return inside.filter(t => isEnemy(disposition, t.disposition) && !tested.includes(t.id) && !t.immune).map(t => t.id);
+}
+
+/** Resultado do teste de Vontade. */
+export const savePassed = (total, cd) => Number(total) >= Number(cd);
+
+/** Dados rolados numa rolagem (soma do número de dados de cada termo de dado). */
+export function diceCount(roll) {
+  return (roll?.dice ?? []).reduce((n, d) => n + (Number(d.number) || (d.results?.length ?? 0)), 0);
+}
