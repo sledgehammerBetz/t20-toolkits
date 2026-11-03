@@ -13,7 +13,8 @@ const simplePower = name => ({ name, type: 'poder', system: { tipo: 'geral' } })
 async function dialogField(weapon, effect) {
   let seen = null;
   const hook = Hooks.on('renderAbilityUseDialog', (app, html) => {
-    if (app.item?.id !== weapon.id) return;
+    // O sistema rola uma cópia da arma sem id: reconhece pelo nome e pela ficha.
+    if (app.item?.name !== weapon.name || app.item?.actor !== weapon.actor) return;
     const root = html?.[0] ?? html;
     // O Toolkit decide de forma assíncrona: espera um pouco antes de ler.
     setTimeout(() => {

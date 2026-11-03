@@ -43,8 +43,8 @@ export function auraSources(scene = canvas?.scene) {
   }));
 }
 
-/** Tokens dentro da aura de um paladino (sem ele). `filter` decide quem entra. */
-export function tokensInAura(source, filter = () => true, scene = canvas?.scene) {
+/** Tokens dentro da aura de um paladino (sem ele), na cena do token dele. `filter` decide quem entra. */
+export function tokensInAura(source, filter = () => true, scene = source.token?.parent ?? canvas?.scene) {
   return [...(scene?.tokens ?? [])].filter(t => t.id !== source.id && t.actor && filter(t) && tokenDistance(source.token, t) <= source.radius);
 }
 

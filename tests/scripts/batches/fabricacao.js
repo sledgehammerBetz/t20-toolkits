@@ -29,7 +29,7 @@ export function fabricacaoBatch(context) {
           dinheiro: { tp: 2000 }
         },
         items: [classData('Arcanista', 5), itemData('Caminho do Arcanista: Mago'), itemData('Escrever Pergaminho'), itemData('Tinta do Mago'),
-          itemData('Preparar Poção'), spellData('Curar Ferimentos'), spellData('Bola de Fogo'), spellData('Armadura Arcana')]
+          itemData('Preparar Poção'), spellData('Curar Ferimentos'), spellData('Bola de Fogo'), spellData('Erupção Glacial'), spellData('Armadura Arcana')]
       });
     });
     after(cleanup);
@@ -105,9 +105,10 @@ export function fabricacaoBatch(context) {
       assert.include(cura.scroll.recipe, { kind: 'pergaminho', dc: 21, price: 30, skill: 'escr' });
       assert.equal(R.magicMaterialCost(cura.scroll.recipe, { rights: info.rights }), 50, 'T$ 10 de matéria-prima, pela metade');
       const bola = by('Bola de Fogo');
-      assert.isFalse(bola.potion.ok, 'Preparar Poção só vai até o 2º círculo');
+      assert.isTrue(bola.potion.ok, 'Bola de Fogo é de 2º círculo');
       assert.equal(bola.potion.recipe.kindLabel, 'Granada', 'magia de área vira granada');
       assert.isTrue(bola.scroll.ok);
+      assert.isFalse(by('Erupção Glacial').potion.ok, 'Preparar Poção só vai até o 2º círculo');
     });
 
     it('teste do pergaminho usa Ofício (escriba)', () => {

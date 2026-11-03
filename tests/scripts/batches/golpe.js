@@ -10,7 +10,8 @@ import { tk, makeActor, classData, itemData, cleanup, openApp, waitFor, wait } f
 async function attackWith(actor, weapon, effect, { use = true } = {}) {
   let seen = null;
   const hook = Hooks.on('renderAbilityUseDialog', (app, html) => {
-    if (app.item?.id !== weapon.id) return;
+    // O sistema rola uma cópia da arma sem id: reconhece pelo nome e pela ficha.
+    if (app.item?.name !== weapon.name || app.item?.actor !== actor) return;
     const root = html?.[0] ?? html;
     const input = root.querySelector(`input[name="aprs.${effect.id}.aplica"]`);
     seen = { found: !!input, disabled: !!input?.disabled };
@@ -20,11 +21,13 @@ async function attackWith(actor, weapon, effect, { use = true } = {}) {
       else app.close();
     }, 50);
   });
-  const before = game.messages.size;
+  const before = new Set(game.messages.keys());
+  const attack = () => game.messages.contents.find(m => !before.has(m.id) && m.rolls?.length);
   try { await weapon.roll(); }
   finally { Hooks.off('renderAbilityUseDialog', hook); }
-  if (use && !seen?.disabled) await waitFor(() => game.messages.size > before, { what: 'a mensagem do ataque' });
-  return { seen, message: game.messages.contents.at(-1) };
+  // Depois do ataque vêm o cartão do golpe e os de dano da Mesa: a mensagem do sistema é a que tem rolagens.
+  if (use && !seen?.disabled) await waitFor(attack, { what: 'a mensagem do ataque' });
+  return { seen, message: attack() };
 }
 
 export function golpeBatch(context) {
@@ -32,11 +35,14 @@ export function golpeBatch(context) {
 
   describe('Golpe Pessoal', function () {
     this.timeout(30000);
-    let R, A, guerreiro, golpe, espada;
+    let R, A, guerreiro, golpe, espada, autoMana;
 
     before(async () => {
       R = await tk('golpe/golpe-rules.js');
       A = await tk('golpe/golpe-actions.js');
+      // Sem "gastar PM automaticamente" o sistema só mostra o custo no chat.
+      autoMana = game.settings.get('tormenta20', 'automaticManaSpend');
+      await game.settings.set('tormenta20', 'automaticManaSpend', true);
       guerreiro = await makeActor('Guerreiro', {
         attrs: { for: 3 },
         items: [classData('Guerreiro', 5), itemData('Golpe Pessoal', { type: 'poder' }), itemData('Espada Longa', { type: 'arma' })]
@@ -45,7 +51,10 @@ export function golpeBatch(context) {
       golpe = guerreiro.items.find(i => i.type === 'poder' && i.name === 'Golpe Pessoal');
       espada = guerreiro.items.find(i => i.type === 'arma');
     });
-    after(cleanup);
+    after(async () => {
+      await game.settings.set('tormenta20', 'automaticManaSpend', autoMana);
+      await cleanup();
+    });
 
     it('custo: soma dos efeitos, Letal duas vezes, Conjurador com a magia e mínimo 1 PM', () => {
       const b = { name: 'X', picks: { brutal: 1, elemental: 2, letal: 2, preciso: 1, sacrificio: 1, conjurador: 1 }, elements: ['fogo', 'frio'], spell: { name: 'Raio', circle: 2 } };

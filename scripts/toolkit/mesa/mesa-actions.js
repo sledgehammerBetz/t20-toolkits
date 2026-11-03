@@ -17,7 +17,6 @@ import {
   formatRange, cleanFormula, critLabel, stepSquares, pathSquares
 } from './mesa-rules.js';
 
-const SYSTEM = '/systems/tormenta20/module';
 const rules = () => getTableRules();
 const log = (...a) => console.error('[T20 Toolkit] Mesa:', ...a);
 
@@ -243,20 +242,39 @@ const canUndo = message => game.user.isGM || message.isAuthor;
 
 /* ---------- prévia na janela de uso ---------- */
 
-let systemMods = null;
-async function sys() {
-  systemMods ??= Promise.all([import(`${SYSTEM}/apps/ability-use.mjs`), import(`${SYSTEM}/dice/dice.mjs`)])
-    .then(([use, dice]) => ({ applyOnUseEffects: use.applyOnUseEffects, simplifyRollFormula: dice.simplifyRollFormula }));
-  return systemMods;
+/**
+ * O sistema vem num arquivo só e não exporta applyOnUseEffects; quem a chama é o botão "Usar" da janela de uso.
+ * Monta a janela da cópia sem desenhá-la e aperta o botão com um formulário feito dos dados.
+ */
+async function applyOnUseEffects(item, form) {
+  const Dialog = game.tormenta20?.applications?.AbilityUseDialog;
+  if (!Dialog) throw new Error('A janela de uso do Tormenta20 não está disponível.');
+  let opened;
+  const ready = new Promise(resolve => { opened = resolve; });
+  const Probe = class extends Dialog { render() { opened(this); return this; } };
+  const done = Dialog.create.call(Probe, item);
+  // Sem rolagens nem aprimoramentos o sistema já aplica (com o formulário vazio) e não abre janela.
+  const dialog = await Promise.race([ready, done.then(() => null)]);
+  if (!dialog) return;
+  const el = document.createElement('form');
+  for (const [name, value] of Object.entries(foundry.utils.flattenObject(form))) {
+    const input = document.createElement('input');
+    input.name = name;
+    if (typeof value === 'boolean') { input.type = 'checkbox'; input.checked = value; }
+    else { input.type = typeof value === 'number' ? 'number' : 'text'; input.value = value ?? ''; }
+    el.append(input);
+  }
+  dialog.data.buttons.use.callback([{ querySelector: () => el }]);
+  await done;
 }
 
 const blank = v => ['', '0', undefined, null].includes(v);
 
 /** Ataque e dano que a arma, magia ou poder rolaria com o formulário como está. */
 export async function previewFor(item, form = {}) {
-  const { applyOnUseEffects, simplifyRollFormula } = await sys();
+  const { simplifyRollFormula } = game.tormenta20.dice;
   const clone = item.clone({}, { keepId: true });
-  applyOnUseEffects(clone, form);
+  await applyOnUseEffects(clone, form);
   for (const r of clone.system.rolls ?? []) {
     if (r.type === 'ataque' && !blank(form.bonus)) r.parts.push([form.bonus, '']);
     if (r.type === 'dano' && !blank(form.bonusdano)) r.parts.push([form.bonusdano, r.parts[0]?.[1] ?? '']);
@@ -265,8 +283,9 @@ export async function previewFor(item, form = {}) {
   if (clone.system.rolls?.some(r => r.type === 'ataque' && r.parts?.[0]?.[0])) {
     const hit = clone.getAttackToHit?.();
     if (hit) {
-      const parts = [...hit.parts];
-      if (form.rollKeep === 'khd20' || form.rollKeep === 'kld20') parts[0] = `2d20${form.rollKeep.slice(0, 2)}`;
+      // getAttackToHit já tira o d20 das partes (o sistema usa o resto no rótulo "+X").
+      const d20 = form.rollKeep === 'khd20' || form.rollKeep === 'kld20' ? `2d20${form.rollKeep.slice(0, 2)}` : '1d20';
+      const parts = [d20, ...hit.parts];
       out.attack = { formula: cleanFormula(simplifyRollFormula(parts.filterJoin('+'), hit.rollData)), crit: critLabel(clone.system.criticoM, clone.system.criticoX) };
     }
   }
