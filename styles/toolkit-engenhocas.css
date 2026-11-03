@@ -45,3 +45,25 @@
 .t20tk-fab .t20tk-fab-magic .t20tk-card-side { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 .t20tk-fab .t20tk-fab-magic .t20tk-card-sub { white-space: normal; }
 .t20tk-fab-confirm .t20tk-fab-augs { display: flex; flex-direction: column; gap: 4px; }
+/* Golpe Pessoal (usa a base das Engenhocas) */
+.t20tk-golpe .t20tk-golpe-list { margin: 0 var(--t20-pad) 12px; flex: 0 0 auto; }
+.t20tk-golpe .t20tk-golpe-head { display: flex; flex-direction: column; gap: 8px; margin: 0 var(--t20-pad) 12px; }
+.t20tk-golpe .t20tk-golpe-name { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.t20tk-golpe .t20tk-golpe-name input { flex: 1; }
+.t20tk-golpe .t20tk-golpe-weapons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.t20tk-golpe .t20tk-golpe-weapons > span:first-child { font-weight: 700; }
+.t20tk-golpe .t20tk-golpe-check { display: inline-flex; align-items: center; gap: 6px; }
+.t20tk-golpe .t20tk-golpe-effects { list-style: none; margin: 0 var(--t20-pad) 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.t20tk-golpe .t20tk-golpe-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius-s); background: var(--t20-bg-surface); }
+.t20tk-golpe .t20tk-golpe-row.is-on { border-color: var(--t20-accent); background: var(--t20-accent-soft); }
+.t20tk-golpe .t20tk-golpe-ctl { flex: 0 0 92px; display: flex; justify-content: center; padding-top: 2px; }
+.t20tk-golpe .t20tk-golpe-step { display: inline-flex; align-items: center; gap: 6px; }
+.t20tk-golpe .t20tk-golpe-step .t20tk-ui-button { min-width: 26px; height: 24px; padding: 0 6px; }
+.t20tk-golpe .t20tk-golpe-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.t20tk-golpe .t20tk-golpe-copy small { color: var(--t20-text-secondary); font-weight: 400; }
+.t20tk-golpe .t20tk-golpe-copy em { color: var(--t20-text-secondary); font-size: 12px; }
+.t20tk-golpe .t20tk-golpe-extra { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.t20tk-golpe .t20tk-golpe-extra select { width: auto; max-width: 100%; }
+.t20tk-golpe .t20tk-golpe-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 var(--t20-pad) 14px; }
+.t20tk-golpe .t20tk-golpe-foot .t20tk-bz-note { margin: 0; flex: 1 1 240px; }
+.t20tk-chat button[data-t20tk-golpe] { margin-top: 6px; }
