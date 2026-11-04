@@ -2,15 +2,18 @@
  * Grupo — dados e ações: membros (setting de mundo `grupo`), estoque comum (um ator "simple" do sistema que todos
  * os jogadores controlam), moedas e itens entre ficha e estoque, divisão do dinheiro e o tesouro por ND.
  *
+ * Mestre: descanso do grupo inteiro (a janela de descanso do sistema, com os membros) e pedido de teste de perícia
+ * (cartão no chat com um botão por personagem). Transferência direta de itens e moedas entre dois membros.
+ *
  * Quem mexe no estoque é o próprio jogador (o estoque é dele também). Se o mestre tirou a permissão, ou quando a ação
  * mexe na ficha de outro jogador (dividir o dinheiro), o pedido vai para o mestre pelo socket (core/socket.js).
  */
 import { MODULE_ID } from '../../constants.js';
-import { fold, actorClasses, actorLevel } from '../core/t20.js';
+import { fold, actorClasses, actorLevel, escapeHtml } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
-import { postCard } from '../ui/chat.js';
+import { postCard, chatCard } from '../ui/chat.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { normalizeBonds, setBond } from './lacos-rules.js';
 import { rollTreasure as rollTreasureRules, finalEntries, treasureTotals, KINDS } from './tesouro-rules.js';
@@ -27,6 +30,16 @@ export function registerGrupoSetting() {
   });
   registerGmAction('grupo.split', (payload, user) => splitCoins({ user }));
   registerGmAction('grupo.stash', (payload, user) => stashOp(payload, user));
+  registerGmAction('grupo.transfer', (payload, user) => transferOp(payload, user));
+  Hooks.on('renderChatMessageHTML', (message, html) => {
+    for (const button of html?.querySelectorAll?.('[data-t20tk-grupo-test]') ?? []) {
+      button.addEventListener('click', async ev => {
+        ev.preventDefault();
+        try { await rollRequestedTest(button.dataset.actor, button.dataset.t20tkGrupoTest, button.dataset.cd, ev); }
+        catch (error) { console.error('[T20 Toolkit] Grupo:', error); ui.notifications.error(`Grupo: ${error.message}`); }
+      });
+    }
+  });
 }
 
 export function normalizeGroup(raw = {}) {
@@ -224,6 +237,80 @@ export async function splitCoins({ user = game.user } = {}) {
   return { share, members: members.length, left: total - share * members.length };
 }
 export const requestSplit = () => gmCall('grupo.split', {});
+
+/* ---------- transferência entre personagens ---------- */
+
+/** Itens ou moedas de uma ficha para outra. Quem pede precisa controlar a ficha de origem. */
+async function transferOp({ fromId, toId, itemId = null, qty = null, tc = 0 }, user = game.user) {
+  const from = game.actors.get(fromId), to = game.actors.get(toId);
+  if (!from || !to) throw new Error('Personagem não encontrado.');
+  if (from === to) throw new Error('Escolha outro personagem.');
+  if (!user.isGM && !from.testUserPermission(user, 'OWNER')) throw new Error(`Sem permissão na ficha de ${from.name}.`);
+  if (itemId) {
+    const data = await takeItem(from, itemId, qty);
+    await giveItems(to, [data]);
+    await postCard(from, { tool: 'grupo', tone: 'success', title: 'Item entregue', subtitle: `${from.name} → ${to.name}`, items: [{ name: data.name, img: data.img, note: `× ${data.system?.qtd ?? 1}` }] });
+    return { ok: true, name: data.name };
+  }
+  const n = Math.floor(Number(tc) || 0);
+  if (!(n > 0)) throw new Error('Informe quanto em T$.');
+  const next = payCoins(coinsOf(from), n);
+  if (!next) throw new Error(`${from.name} não tem ${formatTC(n)}.`);
+  await from.update(coinUpdate(next));
+  await to.update(coinUpdate(addCoins(coinsOf(to), n)));
+  await postCard(from, { tool: 'grupo', tone: 'success', title: 'Dinheiro entregue', subtitle: `${from.name} → ${to.name}`, rows: [['Valor', formatTC(n)]] });
+  return { ok: true, tc: n };
+}
+
+/** Entrega direto se este usuário controla as duas fichas; senão o mestre executa. */
+export async function transfer(payload) {
+  const from = game.actors.get(payload.fromId), to = game.actors.get(payload.toId);
+  return from?.isOwner && to?.isOwner ? transferOp(payload, game.user) : gmCall('grupo.transfer', payload);
+}
+
+/* ---------- mestre: descanso e pedido de teste ---------- */
+
+/** Descanso do grupo: a janela de descanso do sistema com todos os membros (condição, extras, cuidados). */
+export async function restGroup(members = groupMembers()) {
+  if (!game.user?.isGM) throw new Error('Só o mestre faz o descanso do grupo.');
+  if (!members.length) throw new Error('O grupo não tem membros.');
+  const Dialog = globalThis.tormenta20?.applications?.RestConfigDialog;
+  if (!Dialog) throw new Error('A janela de descanso do Tormenta20 não está disponível.');
+  return Dialog.create(members);
+}
+
+/** Perícias que algum membro tem: [{ key, label }], em ordem alfabética. */
+export function groupSkills(members = groupMembers()) {
+  const out = new Map();
+  for (const m of members) for (const sk of sheetSkills(m)) if (!out.has(sk.key)) out.set(sk.key, sk.label);
+  return [...out].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+}
+
+/** Cartão no chat pedindo um teste aos escolhidos; cada um rola pelo próprio botão. */
+export async function requestTest({ skill, cd = null, actorIds = [] }) {
+  if (!game.user?.isGM) throw new Error('Só o mestre pede testes.');
+  const actors = actorIds.map(id => game.actors.get(id)).filter(Boolean);
+  if (!actors.length) throw new Error('Escolha quem faz o teste.');
+  const label = groupSkills(actors).find(s => s.key === skill)?.label ?? skill;
+  const dc = Number(cd) > 0 ? Math.floor(Number(cd)) : '';
+  const html = `<p class="t20tk-chat-sub">${escapeHtml(label)}${dc ? ` · CD ${dc}` : ''}</p>${actors.map(a => `<button type="button" data-t20tk-grupo-test="${escapeHtml(skill)}" data-actor="${a.id}" data-cd="${dc}"><i class="fa-solid fa-dice-d20" inert></i> ${escapeHtml(a.name)}</button>`).join('')}<p class="t20tk-chat-note">Cada jogador clica no botão do próprio personagem.</p>`;
+  return ChatMessage.create({ speaker: { alias: getGroup().name }, content: chatCard({ tool: 'grupo', title: 'Teste pedido pelo mestre', html }), flags: { [MODULE_ID]: { grupoTest: skill } } });
+}
+
+/** Rola o teste pedido pela própria rolagem do sistema (com a janela de aprimoramentos, se a mesa usa). */
+export async function rollRequestedTest(actorId, skill, cd, event = null) {
+  const actor = game.actors.get(actorId);
+  if (!actor) throw new Error('Personagem não encontrado.');
+  if (!actor.isOwner) return ui.notifications.warn(`Só o dono de ${actor.name} rola este teste.`);
+  if (!actor.system?.pericias?.[skill]) throw new Error(`${actor.name} não tem essa perícia.`);
+  const dc = Number(cd) || 0;
+  const roll = await actor.rollPericia(skill, { message: false, event: { shiftKey: !!event?.shiftKey } });
+  if (!roll) return null;
+  const label = groupSkills([actor]).find(sk => sk.key === skill)?.label ?? skill;
+  const verdict = dc ? (roll.total >= dc ? ': passou' : ': falhou') : '';
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `${label}${dc ? ` (CD ${dc})` : ''}${verdict}`, flags: { [MODULE_ID]: { grupoTest: skill } } });
+  return { total: roll.total, passed: dc ? roll.total >= dc : null };
+}
 
 /* ---------- tesouro ---------- */
 
