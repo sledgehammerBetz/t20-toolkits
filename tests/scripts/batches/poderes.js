@@ -1,6 +1,6 @@
 /**
  * Automações de poderes (Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos,
- * Estudar o Adversário, Primeiro Sangue).
+ * Estudar o Adversário, Primeiro Sangue), auras e Combinações do Lutador.
  * Personagem: Bárbaro 3 com Sangue dos Inimigos, Marca da Presa e Espada Longa; os poderes de Heróis de Arton
  * entram como poderes simples com o mesmo nome (o suplemento pode não estar no mundo de teste).
  * Os alvos são passados direto às funções (o teste não depende de tokens no mapa).
@@ -252,6 +252,86 @@ export function poderesBatch(context) {
       assert.deepEqual(D.restauradoras(aliado, tokA).map(a => a.id), [devoto.id]);
       await tokA.update({ x: 2500 });
       assert.lengthOf(D.restauradoras(aliado, tokA), 0);
+    });
+  });
+  describe('Combinações do Lutador', function () {
+    this.timeout(30000);
+    let C, X, lutador, alvo, scene, tokL, tokX, desarmado, espada;
+
+    /** Poder com o efeito de uso como o do suplemento (o mundo de teste pode não ter Heróis de Arton). */
+    const comboPower = (name, effects) => ({
+      name, type: 'poder', system: { tipo: 'classe' },
+      effects: effects.map(([ename, changes = [], extra = {}]) => ({
+        name: ename, type: 'base', disabled: true, transfer: true, changes,
+        flags: { tormenta20: { onuse: true, self: false, attack: true, skill: false, ability: false, power: false, spell: false, consumable: false, aumenta: false, custo: '1', items: '', durationScene: false, ...extra } }
+      }))
+    });
+    const fakeAttack = (item, desc, total) => ({
+      content: `<div data-item-id="${item.id}"></div>`, flags: { tormenta20: { onUseEffects: [{ description: desc, cost: 1, qty: 1 }] } },
+      rolls: [{ options: { type: 'attack' }, total, dice: [{ faces: 20, results: [{ result: 10, active: true }] }] }]
+    });
+
+    before(async () => {
+      C = await tk('poderes/combinacoes-rules.js');
+      X = await tk('poderes/combinacoes.js');
+      lutador = await makeActor('Lutador', {
+        items: [
+          classData('Lutador', 3), itemData('Ataque desarmado', { type: 'arma' }), itemData('Espada Longa', { type: 'arma' }),
+          comboPower('Combinação: Boca do Estômago', [['Combinação: Boca do Estômago']]),
+          comboPower('Combinação: Chute Circular', [['Combinação: Chute Circular'], ['Chute Circular: Causa +1d6 pontos de dano para cada ponto em sua contagem de combinações.', [{ key: 'dano', mode: 2, value: '1d6', priority: null }], { aumenta: true, custo: '' }]]),
+          simplePower('Mestre das Combinações')
+        ]
+      });
+      alvo = await makeActor('Saco de pancadas');
+      desarmado = lutador.items.find(i => i.type === 'arma' && /desarmad/i.test(i.name));
+      espada = lutador.items.find(i => i.type === 'arma' && i !== desarmado);
+      scene = await Scene.create({ name: '[Teste] Combinações', width: 1000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      [tokL, tokX] = await createTokens(scene, [
+        { name: 'Lutador', actorId: lutador.id, actorLink: true, x: 0, y: 0, disposition: 1 },
+        { name: 'Saco', actorId: alvo.id, actorLink: true, x: 100, y: 0, disposition: -1 }
+      ]);
+    });
+    after(async () => { await scene?.delete(); await cleanup(); });
+
+    it('regras: nomes do suplemento, contagem, Mestre das Combinações e duração', () => {
+      assert.deepEqual(C.comboKind('Combinação: Boca do Estômago'), { id: 'estomago', role: 'base' });
+      assert.deepEqual(C.comboKind('Chute Circular: Causa +1d6 pontos de dano'), { id: 'circular', role: 'count' });
+      assert.deepEqual(C.comboKind('Um-Dois: ataca de vários lados'), { id: 'umdois', role: 'base' });
+      assert.deepEqual(C.combosUsed(['Combinação: Quebra-guarda', 'Ataque Furtivo']), ['quebra']);
+      let e = C.comboHit(null, 'estomago', { round: 1 });
+      assert.equal(e.count, 1);
+      e = C.comboHit(e, 'estomago', { round: 2, mestre: true });
+      assert.equal(e.count, 2, 'a mesma Combinação soma +1 mesmo com Mestre');
+      e = C.comboHit(e, 'circular', { round: 2, mestre: true });
+      assert.equal(e.count, 4, 'Combinação diferente soma +2');
+      assert.equal(C.comboCount(e, 3), 4);
+      assert.equal(C.comboCount(e, 4), 0, 'uma rodada inteira sem acerto zera');
+      assert.isTrue(C.comboDecide('estomago', { unarmed: false }).disable);
+      assert.isTrue(C.comboDecide('estomago', { used: true }).disable);
+      const until = C.untilNextTurnEnd({ combat: 'c', round: 2, turn: 1 });
+      assert.isFalse(C.expired(until, { combat: 'c', round: 3, turn: 1 }));
+      assert.isTrue(C.expired(until, { combat: 'c', round: 3, turn: 2 }));
+      assert.isTrue(C.expired(until, { combat: 'c', round: 4, turn: 0 }));
+    });
+
+    it('acerto soma a contagem contra o alvo e deixa o oponente enjoado', async () => {
+      const t = { id: tokX.id, uuid: tokX.uuid, name: 'Saco', defesa: 10 };
+      const lines = await X.afterCombo(lutador, fakeAttack(desarmado, 'Combinação: Boca do Estômago', 30), { targets: [t] });
+      assert.match(lines[0][1], /contagem 2/, 'primeiro acerto com Mestre das Combinações: +2');
+      assert.equal(X.countAgainst(lutador, tokX.id), 2);
+      await waitFor(() => alvo.statuses.has('enjoado'), { what: 'enjoado no alvo' });
+      const miss = await X.afterCombo(lutador, fakeAttack(desarmado, 'Combinação: Chute Circular', 1), { targets: [t] });
+      assert.match(miss[0][1], /errou/);
+      assert.equal(X.countAgainst(lutador, tokX.id), 2, 'errar não muda a contagem');
+    });
+
+    it('janela: Combinação bloqueada na arma e liberada no ataque desarmado', async () => {
+      const effect = lutador.effects.find(e => e.name === 'Combinação: Boca do Estômago');
+      assert.ok(effect, 'o efeito passou para a ficha');
+      const onSword = await dialogField(espada, effect);
+      assert.isTrue(onSword.found && onSword.disabled, 'espada não');
+      const unarmed = await dialogField(desarmado, effect);
+      assert.isTrue(unarmed.found && !unarmed.disabled, 'desarmado sim');
     });
   });
 }

@@ -10,6 +10,7 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { installAuras } from './aura-actions.js';
+import { installCombinacoes } from './combinacoes.js';
 import { effectKind, freshState, decide, sangueBonus, isCriticalRoll, missed, primeiroSangueEffect } from './poderes-rules.js';
 
 const STATE = 'poderesState';
@@ -18,7 +19,7 @@ const SETTING = 'powerAutomation';
 export function registerPoderesSetting() {
   game.settings.register(MODULE_ID, SETTING, {
     name: 'Automações de poderes',
-    hint: 'Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos, Estudar o Adversário e Primeiro Sangue: a janela de ataque já vem marcada conforme o alvo, a rodada e os acúmulos da cena. Aura Sagrada do Paladino nos aliados dentro do raio, Aura de Cura, Aura Ardente e Aura de Invencibilidade. Aura de Medo, Aura de Paz e Aura Restauradora dos devotos.',
+    hint: 'Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos, Estudar o Adversário e Primeiro Sangue: a janela de ataque já vem marcada conforme o alvo, a rodada e os acúmulos da cena. Aura Sagrada do Paladino nos aliados dentro do raio, Aura de Cura, Aura Ardente e Aura de Invencibilidade. Aura de Medo, Aura de Paz e Aura Restauradora dos devotos. Combinações do Lutador: contagem por oponente e condições do acerto.',
     scope: 'world', config: true, type: Boolean, default: true
   });
 }
@@ -43,7 +44,7 @@ export function targetInfo(token) {
   const a = token?.actor;
   const race = a?.system?.detalhes?.raca || [...(a?.items ?? [])].find(i => i.type === 'race')?.name || '';
   return {
-    id: token?.id ?? token?.document?.id, name: token?.name ?? a?.name ?? '',
+    id: token?.id ?? token?.document?.id, uuid: token?.document?.uuid ?? token?.uuid ?? '', name: token?.name ?? a?.name ?? '',
     tipo: a?.system?.detalhes?.tipo ?? '', raca: race,
     desprevenido: !!a?.statuses?.has?.('desprevenido'),
     defesa: a?.system?.attributes?.defesa?.value
@@ -237,6 +238,7 @@ export function installPoderes() {
   if (installed) return;
   installed = true;
   installAuras();
+  installCombinacoes();
   Hooks.on('renderAbilityUseDialog', (app, html) => { onAbilityDialog(app, html).catch(error => console.error('[T20 Toolkit] Poderes:', error)); });
   Hooks.on('createChatMessage', async (message, _options, userId) => {
     if (userId !== game.user.id || !enabled()) return;
