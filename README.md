@@ -35,7 +35,7 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 | **Grimório** | Memorização diária do Mago |
 | **Escriba Arcano** | Copiar magias de pergaminhos e grimórios |
 | **Usurpador** | Usurpar magias divinas, Poder Capturado e Roubo Divino |
-| **Engenhocas** | Fabricar, ativar, consertar e instalar aparatos |
+| **Engenhocas** | Fabricar, ativar, consertar e instalar aparatos; acoplar na armadura (Armadura Mecanizada) ou no autômato (Autômato Engenhocado, 1× por rodada); gambiarras do Aprimorar Bugiganga rolando o efeito a cada uso |
 | **Fabricação** | Comidas (refeição do dia), preparados alquímicos, catalisadores, venenos, poções (com aprimoramentos) e pergaminhos |
 | **Golpe Pessoal** | Monta o golpe do Guerreiro (efeitos do Jogo do Ano e de Heróis de Arton, arma, custo em PM); ele aparece na janela de ataque da arma, com bloqueios e lembretes no chat |
 | **Loja** | Vitrine com os itens dos compêndios (ou só os que o mestre escolher, inclusive itens do mundo), balcão com compra e venda juntas, barganha com Diplomacia contra a Vontade do negociante, Negociação, Comerciante e Contatos no Submundo, e troco automático na bolsa. O mestre ajusta preços, quanto a loja paga por usados e se vende poções ou itens mágicos |
