@@ -5,6 +5,7 @@
  * - Cartão de dano, cura e mana com Desfazer sempre que PV ou PM mudam por este cliente.
  * - Prévia do ataque e do dano na janela de uso (aprimoramentos e bônus já somados).
  * - Régua de alcance: diagonal vale 1,5 m (só a régua de medir; o movimento segue a regra da cena).
+ * - Metade do custo (Alta Arcana, Artista Completo): devolve o PM que o sistema gasta a mais.
  * Sem trocar métodos do sistema: só ganchos e uma subclasse da régua.
  */
 import { MODULE_ID } from '../../constants.js';
@@ -14,7 +15,8 @@ import { chatCard } from '../ui/chat.js';
 import {
   d20Status, D20_OPTION_KEYS, parseDieValues,
   poolSnapshot, touchesPools, poolDiff, hasDiff, undoUpdate, diffRows, diffTitle, diffTone,
-  formatRange, cleanFormula, critLabel, stepSquares, pathSquares
+  formatRange, cleanFormula, critLabel, stepSquares, pathSquares,
+  halfCostRefund, usedAsTruque, isHalfCostChange
 } from './mesa-rules.js';
 
 const rules = () => getTableRules();
@@ -379,6 +381,59 @@ function installRuler() {
   };
 }
 
+/* ---------- metade do custo ---------- */
+
+const messageItem = (actor, message) => {
+  const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
+  return id ? actor?.items?.get?.(id) ?? null : null;
+};
+
+/** Efeitos de uso aplicados nesta mensagem que cortam o custo pela metade (os nomes vêm no cartão do sistema). */
+export function halfCostEffects(item, message) {
+  const applied = new Set((message?.flags?.tormenta20?.onUseEffects ?? []).map(e => e?.description));
+  if (!applied.size) return [];
+  const all = (() => { try { return item?.validOnUseEffects ?? []; } catch { return []; } })();
+  return all.filter(ef => (ef.changes ?? []).some(isHalfCostChange)
+    && (applied.has(ef.name) || applied.has(ef.sourceName) || applied.has(`${ef.parent?.name} - ${ef.name}`)));
+}
+
+/** Quanto devolver por esta mensagem do sistema (0 se nada a corrigir). */
+export function halfCostRefundFor(actor, item, message) {
+  if (!actor || !item || !halfCostEffects(item, message).length) return 0;
+  const flags = message.flags?.tormenta20 ?? {};
+  return halfCostRefund({
+    custo: flags.itemData?.ativacao?.custo,
+    baseCusto: item.system?.ativacao?.custo,
+    custoPM: actor.system?.modificadores?.custoPM,
+    truque: usedAsTruque(item.type, flags.onUseEffects)
+  });
+}
+
+/**
+ * O sistema gasta o PM antes de criar o cartão do item, então aqui a ficha já mostra o gasto.
+ * Devolve a diferença e explica no chat.
+ */
+async function onHalfCost(message, userId) {
+  if (userId !== game.user.id || !rules().halfCostFix || message.flags?.[MODULE_ID]) return;
+  if (!game.settings.get('tormenta20', 'automaticManaSpend')) return;
+  const actor = ChatMessage.getSpeakerActor(message.speaker);
+  if (!actor?.isOwner) return;
+  const item = messageItem(actor, message);
+  const refund = halfCostRefundFor(actor, item, message);
+  if (!refund) return;
+  const pm = actor.system.attributes.pm;
+  const value = Math.min(Number(pm.max) || 0, (Number(pm.value) || 0) + refund);
+  if (value === pm.value) return;
+  await actor.update({ 'system.attributes.pm.value': value });
+  const names = halfCostEffects(item, message).map(e => e.name).join(', ');
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: chatCard({ tool: 'mesa', title: 'Metade do custo', html: `<p class="t20tk-chat-note">${escapeHtml(`${names}: ${actor.name} recebe de volta ${refund} PM. O sistema cobrou o custo cheio de ${item.name}.`)}</p>` }),
+    flags: { [MODULE_ID]: { mesa: { halfCost: refund } } },
+    ...(actor.hasPlayerOwner ? {} : { whisper: ChatMessage.getWhisperRecipients('GM').map(u => u.id) })
+  });
+}
+
 /* ---------- ganchos ---------- */
 
 let installed = false;
@@ -391,6 +446,7 @@ export function installMesa() {
   Hooks.on('preUpdateActorDelta', (delta, change, options) => rememberBefore(delta?.parent?.actor, change, options));
   Hooks.on('updateActor', (...args) => { onUpdateActor(...args).catch(log); });
   Hooks.on('renderAbilityUseDialog', (app, html) => { try { onAbilityDialog(app, html); } catch (error) { log(error); } });
+  Hooks.on('createChatMessage', (message, _o, userId) => { onHalfCost(message, userId).catch(log); });
   Hooks.on('renderChatMessageHTML', (message, html) => {
     const mesa = message.flags?.[MODULE_ID]?.mesa;
     if (!mesa || !html?.querySelector) return;

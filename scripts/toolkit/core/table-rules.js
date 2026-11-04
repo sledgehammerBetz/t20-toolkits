@@ -24,7 +24,8 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   rerollMode: 'own',            // 'off' | 'gm' | 'own' — quem pode rerolar pelo menu do chat (inserir resultado: só o mestre)
   damageUndo: true,             // cartão de dano, cura e mana com Desfazer
   usePreview: true,             // prévia do ataque e do dano na janela de uso
-  rangeRuler: false             // régua de medir conta a diagonal como 1,5 m
+  rangeRuler: false,            // régua de medir conta a diagonal como 1,5 m
+  halfCostFix: true             // Alta Arcana e Artista Completo: devolve o PM que o sistema cobra a mais
 });
 
 export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
@@ -64,7 +65,8 @@ export function normalizeRules(raw = {}) {
     rerollMode: REROLL_MODES.includes(raw.rerollMode) ? raw.rerollMode : d.rerollMode,
     damageUndo: !!(raw.damageUndo ?? d.damageUndo),
     usePreview: !!(raw.usePreview ?? d.usePreview),
-    rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler)
+    rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler),
+    halfCostFix: !!(raw.halfCostFix ?? d.halfCostFix)
   };
 }
 

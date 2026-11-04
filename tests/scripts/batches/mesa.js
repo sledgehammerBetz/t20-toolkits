@@ -1,6 +1,6 @@
 /**
  * Mesa: rerolar e inserir resultado pelo chat (com recálculo do dano quando o crítico muda), cartão de dano,
- * cura e mana com Desfazer, prévia da janela de uso e régua de alcance.
+ * cura e mana com Desfazer, prévia da janela de uso, régua de alcance e metade do custo (Alta Arcana).
  * Personagem: For 2, Espada Longa (1d8, crítico 19).
  */
 import { tk, makeActor, itemData, cleanup, waitFor } from '../helpers.js';
@@ -30,7 +30,7 @@ export function mesaBatch(context) {
     });
 
     it('regras: padrões da Mesa e valores inválidos', () => {
-      assert.include(T.normalizeRules({}), { rerollMode: 'own', damageUndo: true, usePreview: true, rangeRuler: false });
+      assert.include(T.normalizeRules({}), { rerollMode: 'own', damageUndo: true, usePreview: true, rangeRuler: false, halfCostFix: true });
       assert.equal(T.normalizeRules({ rerollMode: 'xyz' }).rerollMode, 'own');
       assert.equal(T.normalizeRules({ rerollMode: 'gm' }).rerollMode, 'gm');
     });
@@ -117,6 +117,42 @@ export function mesaBatch(context) {
       const [lo] = p.damage[0].range.split('–').map(Number);
       const [lo2] = withBonus.damage[0].range.split('–').map(Number);
       assert.equal(lo2, lo + 5);
+    });
+
+    it('metade do custo: conta do que devolver', () => {
+      assert.equal(R.halfCostRefund({ custo: 6, baseCusto: 6 }), 3);
+      assert.equal(R.halfCostRefund({ custo: 5, baseCusto: 3 }), 3, '5 PM viram 2');
+      assert.equal(R.halfCostRefund({ custo: 6, baseCusto: 6, custoPM: 1 }), 4, 'custoPM entra antes da metade');
+      assert.equal(R.halfCostRefund({ custo: 1, baseCusto: 1 }), 0, 'nunca abaixo de 1 PM');
+      assert.equal(R.halfCostRefund({ custo: 0, baseCusto: 0 }), 0, 'sem custo, nada gasto');
+      assert.equal(R.halfCostRefund({ custo: 6, baseCusto: 6, truque: true }), 0);
+      assert.isTrue(R.usedAsTruque('magia', [{ cost: -1 }]));
+      assert.isFalse(R.usedAsTruque('magia', [{ cost: '' }, { cost: 2 }]));
+      assert.isTrue(R.isHalfCostChange({ key: 'custo', value: '/2' }));
+    });
+
+    it('metade do custo: Alta Arcana gasta só a metade de uma magia de 6 PM', async () => {
+      const auto = game.settings.get('tormenta20', 'automaticManaSpend');
+      await game.settings.set('tormenta20', 'automaticManaSpend', true);
+      await T.setTableRules({ halfCostFix: true });
+      try {
+        const mago = await makeActor('Mesa Arcanista', { items: [
+          itemData('Alta Arcana', { type: 'poder' }),
+          itemData('Armadura Arcana', { type: 'magia', patch: { 'system.ativacao.custo': 6 } })
+        ] });
+        const efeito = mago.effects.find(e => e.name === 'Alta Arcana');
+        assert.ok(efeito, 'efeito da Alta Arcana na ficha');
+        await efeito.update({ disabled: false });
+        await mago.update({ 'system.attributes.pm.max': 20, 'system.attributes.pm.value': 20, 'system.attributes.pm.temp': 0 });
+        const magia = mago.items.find(i => i.type === 'magia');
+        const message = await magia.roll({ configureDialog: false });
+        assert.ok(message, 'cartão da magia');
+        assert.lengthOf(A.halfCostEffects(magia, message), 1);
+        await waitFor(() => mago.system.attributes.pm.value === 17, { what: 'PM devolvidos (20 - 3)' });
+        assert.ok(game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.mesa?.halfCost === 3), 'aviso no chat');
+      } finally {
+        await game.settings.set('tormenta20', 'automaticManaSpend', auto);
+      }
     });
 
     it('régua de alcance instalada', () => {
