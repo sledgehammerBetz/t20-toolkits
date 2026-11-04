@@ -1,5 +1,6 @@
 /**
- * Grupo: membros, perícias do grupo, estoque comum (moedas e itens), divisão do dinheiro e tesouro por ND.
+ * Grupo: membros, perícias do grupo, estoque comum (moedas e itens), divisão do dinheiro, transferência entre fichas,
+ * descanso e pedido de teste do mestre, e tesouro por ND.
  * Tesouro: Tabela 8-1 (JdA p. 328–329), riquezas 8-2 (p. 330), diversos e equipamento 8-3/8-4 (p. 331),
  * melhorias 8-5 (p. 332) com preço da Tabela 3-7 (p. 164), encantos com preço da Tabela 8-7 (p. 334).
  * Personagens: Ladina com Furtividade treinada e T$ 50; Guerreiro com Atletismo treinado, 3 TO e 5 Tochas.
@@ -188,6 +189,30 @@ export function grupoBatch(context) {
       assert.equal(stash.system.dinheiro.tc + stash.system.dinheiro.tp * 10 + stash.system.dinheiro.to * 100, 1);
     });
 
+    it('transferência: item com quantidade e moedas direto de uma ficha para outra', async () => {
+      const tocha = ladina.items.find(i => i.name === 'Tocha');
+      const before = guerreiro.items.find(i => i.name === 'Tocha')?.system.qtd ?? 0;
+      await A.transfer({ fromId: ladina.id, toId: guerreiro.id, itemId: tocha.id, qty: 1 });
+      assert.equal(ladina.items.get(tocha.id).system.qtd, 1);
+      assert.equal(guerreiro.items.find(i => i.name === 'Tocha').system.qtd, before + 1, 'empilha na tocha que ele já tinha');
+      const [l, g] = [A.memberCard(ladina).money, A.memberCard(guerreiro).money];
+      await A.transfer({ fromId: ladina.id, toId: guerreiro.id, tc: 25 });
+      assert.deepEqual([A.memberCard(ladina).money, A.memberCard(guerreiro).money], [l - 25, g + 25]);
+      let error = null;
+      try { await A.transfer({ fromId: ladina.id, toId: guerreiro.id, tc: 999999 }); } catch (e) { error = e; }
+      assert.match(error?.message ?? '', /não tem/);
+    });
+
+    it('mestre: pedido de teste com um botão por personagem e descanso pelo sistema', async () => {
+      const skills = A.groupSkills([ladina, guerreiro]);
+      assert.ok(skills.some(sk => sk.key === 'furt'));
+      const msg = await A.requestTest({ skill: 'furt', cd: 15, actorIds: [ladina.id, guerreiro.id] });
+      assert.include(msg.content, 'CD 15');
+      assert.equal((msg.content.match(/data-t20tk-grupo-test="furt"/g) ?? []).length, 2);
+      await msg.delete();
+      assert.ok(globalThis.tormenta20?.applications?.RestConfigDialog, 'janela de descanso do sistema');
+    });
+
     it('entregar tesouro: moedas, riqueza e espada superior com melhorias no estoque', async () => {
       const espada = await A.lookupItem('Espada longa');
       const result = {
@@ -234,6 +259,8 @@ export function grupoBatch(context) {
       const app = await openApp(() => G.openGrupo({ actor: guerreiro }));
       try {
         assert.equal(app.element.querySelectorAll('.t20tk-gr-card').length, 2);
+        assert.ok(app.element.querySelector('[data-action="rest"]'), 'descanso do grupo na aba do mestre');
+        assert.ok(app.element.querySelector('[data-action="requestTest"]'), 'pedido de teste na aba do mestre');
         await clickAndRender(app, '[data-action="view"][data-view="pericias"]');
         assert.ok(app.element.querySelector('.t20tk-gr-table td.is-best'));
         await clickAndRender(app, '[data-action="view"][data-view="estoque"]');
