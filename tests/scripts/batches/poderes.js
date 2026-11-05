@@ -1,6 +1,6 @@
 /**
  * Automações de poderes (Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos,
- * Estudar o Adversário, Primeiro Sangue), auras e Combinações do Lutador.
+ * Estudar o Adversário, Primeiro Sangue), auras, Combinações do Lutador e Baluarte.
  * Personagem: Bárbaro 3 com Sangue dos Inimigos, Marca da Presa e Espada Longa; os poderes de Heróis de Arton
  * entram como poderes simples com o mesmo nome (o suplemento pode não estar no mundo de teste).
  * Os alvos são passados direto às funções (o teste não depende de tokens no mapa).
@@ -332,6 +332,77 @@ export function poderesBatch(context) {
       assert.isTrue(onSword.found && onSword.disabled, 'espada não');
       const unarmed = await dialogField(desarmado, effect);
       assert.isTrue(unarmed.found && !unarmed.disabled, 'desarmado sim');
+    });
+  });
+  describe('Baluarte', function () {
+    this.timeout(30000);
+    let B, BR, cavaleiro, perto, longe, inimigo, scene, tokC, tokP, tokL, tokI;
+    const fakeUse = (item, used = []) => ({
+      content: `<div data-item-id="${item.id}"></div>`,
+      flags: { tormenta20: {
+        onUseEffects: used.map(d => ({ description: d, cost: 2, qty: 1 })),
+        effects: [[{ name: 'Baluarte', type: 'base', img: 'icons/svg/shield.svg', disabled: false, duration: { rounds: 1 },
+          changes: [{ key: 'system.attributes.defesa.bonus', mode: 2, value: 4, priority: null }, { key: 'system.modificadores.pericias.resistencia', mode: 2, value: 4, priority: null }],
+          flags: { tormenta20: { onuse: false } } }]]
+      } }
+    });
+
+    before(async () => {
+      BR = await tk('poderes/baluarte-rules.js');
+      B = await tk('poderes/baluarte.js');
+      cavaleiro = await makeActor('Cavaleiro', { items: [classData('Cavaleiro', 7), itemData('Baluarte', { type: 'poder' })] });
+      perto = await makeActor('Aliado adjacente');
+      longe = await makeActor('Aliado a 6 m');
+      inimigo = await makeActor('Inimigo adjacente');
+      scene = await Scene.create({ name: '[Teste] Baluarte', width: 2000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      [tokC, tokP, tokL, tokI] = await createTokens(scene, [
+        { name: 'Cavaleiro', actorId: cavaleiro.id, actorLink: true, x: 0, y: 0, disposition: 1 },
+        { name: 'Perto', actorId: perto.id, actorLink: true, x: 100, y: 100, disposition: 1 },
+        { name: 'Longe', actorId: longe.id, actorLink: true, x: 400, y: 0, disposition: 1 },
+        { name: 'Inimigo', actorId: inimigo.id, actorLink: true, x: 0, y: 100, disposition: -1 }
+      ]);
+    });
+    after(async () => { await scene?.delete(); await cleanup(); });
+
+    it('regras: aumentos a cada quatro níveis e aliados no 7º e no 15º', () => {
+      assert.equal(BR.maxAumentos(4), 0);
+      assert.equal(BR.maxAumentos(5), 1);
+      assert.equal(BR.maxAumentos(17), 4);
+      assert.isTrue(BR.baluarteDecide('adjacentes', 6).disable);
+      assert.isNull(BR.baluarteDecide('adjacentes', 7));
+      assert.isTrue(BR.baluarteDecide('curto', 14).disable);
+      assert.equal(BR.baluarteKind('afeta aliados em alcance curto'), 'curto');
+      assert.equal(BR.allyReach(['adjacentes', 'curto']), 'curto');
+      const until = BR.untilNextTurnStart({ combat: 'c', round: 2, turn: 1 });
+      assert.isFalse(BR.startedNextTurn(until, { combat: 'c', round: 3, turn: 0 }));
+      assert.isTrue(BR.startedNextTurn(until, { combat: 'c', round: 3, turn: 1 }));
+      assert.equal(B.baluarteLevel(cavaleiro), 7);
+    });
+
+    it('sem a opção de aliados: só o cavaleiro recebe', async () => {
+      const item = cavaleiro.items.find(i => i.type === 'poder');
+      await B.afterBaluarte(cavaleiro, fakeUse(item), { token: tokC });
+      assert.ok(cavaleiro.effects.find(e => e.name === 'Baluarte' && e.flags?.['t20-toolkit']?.baluarte));
+      assert.notOk(perto.effects.find(e => e.flags?.['t20-toolkit']?.baluarte));
+    });
+
+    it('aliados adjacentes: só o aliado encostado, não o inimigo nem o de longe', async () => {
+      const item = cavaleiro.items.find(i => i.type === 'poder');
+      const lines = await B.afterBaluarte(cavaleiro, fakeUse(item, ['afeta aliados adjacentes']), { token: tokC });
+      assert.match(lines.at(-1)[1], /Perto/);
+      const e = perto.effects.find(x => x.flags?.['t20-toolkit']?.baluarte);
+      assert.ok(e, 'aliado adjacente recebe');
+      assert.equal(String(e.changes.find(c => c.key === 'system.attributes.defesa.bonus').value), '4');
+      assert.notOk(longe.effects.find(x => x.flags?.['t20-toolkit']?.baluarte), 'o de longe não');
+      assert.notOk(inimigo.effects.find(x => x.flags?.['t20-toolkit']?.baluarte), 'inimigo não');
+      assert.lengthOf(cavaleiro.effects.filter(x => x.flags?.['t20-toolkit']?.baluarte), 1, 'o novo substitui o anterior');
+    });
+
+    it('alcance curto: o aliado a 6 m também recebe', async () => {
+      const item = cavaleiro.items.find(i => i.type === 'poder');
+      await B.afterBaluarte(cavaleiro, fakeUse(item, ['afeta aliados em alcance curto']), { token: tokC });
+      assert.ok(longe.effects.find(x => x.flags?.['t20-toolkit']?.baluarte));
+      assert.lengthOf(perto.effects.filter(x => x.flags?.['t20-toolkit']?.baluarte), 1);
     });
   });
 }

@@ -11,6 +11,7 @@ import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { installAuras } from './aura-actions.js';
 import { installCombinacoes } from './combinacoes.js';
+import { installBaluarte } from './baluarte.js';
 import { effectKind, freshState, decide, sangueBonus, isCriticalRoll, missed, primeiroSangueEffect } from './poderes-rules.js';
 
 const STATE = 'poderesState';
@@ -19,7 +20,7 @@ const SETTING = 'powerAutomation';
 export function registerPoderesSetting() {
   game.settings.register(MODULE_ID, SETTING, {
     name: 'Automações de poderes',
-    hint: 'Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos, Estudar o Adversário e Primeiro Sangue: a janela de ataque já vem marcada conforme o alvo, a rodada e os acúmulos da cena. Aura Sagrada do Paladino nos aliados dentro do raio, Aura de Cura, Aura Ardente e Aura de Invencibilidade. Aura de Medo, Aura de Paz e Aura Restauradora dos devotos. Combinações do Lutador: contagem por oponente e condições do acerto.',
+    hint: 'Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos, Estudar o Adversário e Primeiro Sangue: a janela de ataque já vem marcada conforme o alvo, a rodada e os acúmulos da cena. Aura Sagrada do Paladino nos aliados dentro do raio, Aura de Cura, Aura Ardente e Aura de Invencibilidade. Aura de Medo, Aura de Paz e Aura Restauradora dos devotos. Combinações do Lutador: contagem por oponente e condições do acerto. Baluarte do Cavaleiro: limite pelo nível e bônus para os aliados.',
     scope: 'world', config: true, type: Boolean, default: true
   });
 }
@@ -239,6 +240,7 @@ export function installPoderes() {
   installed = true;
   installAuras();
   installCombinacoes();
+  installBaluarte();
   Hooks.on('renderAbilityUseDialog', (app, html) => { onAbilityDialog(app, html).catch(error => console.error('[T20 Toolkit] Poderes:', error)); });
   Hooks.on('createChatMessage', async (message, _options, userId) => {
     if (userId !== game.user.id || !enabled()) return;
