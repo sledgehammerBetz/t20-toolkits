@@ -5,14 +5,20 @@
  * Ataque Especial, e o sistema soma dano, margem, multiplicador e RD e cobra os PM.
  * O Toolkit cuida do resto: bloqueios (Perto da Morte, Golpe de Abertura, Truque Secreto, limite de PM por
  * rodada), Sacrifício, lembretes no chat e o botão "Acertou" (Campeão, Sifão, Sequencial).
+ * Também ajuda a resolver: Amplo (quem o ataque atinge a até 9 m, com botão para marcar os alvos),
+ * Atordoante (teste de Fortitude por alvo; falhou fica atordoado até o início do seu próximo turno, uma vez
+ * por cena), Distante (o alcance novo) e Conjurador (botão que lança a magia sem gastar os PM de novo).
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import {
   EFFECT, normalizeBuild, golpeCost, golpeChanges, golpeNotes, golpeSummary, golpeProblems, effectName, chargedName,
-  roundLimitBlock, impactPush, sifaoGain, sequencialDie, spellCost
+  roundLimitBlock, impactPush, sifaoGain, sequencialDie, spellCost,
+  AMPLO_RANGE, distanteRange, amploHits, atordoanteCD
 } from './golpe-rules.js';
+import { tokenDistance } from '../poderes/aura-actions.js';
+import { turnOf, untilNext, expiryFlags, installExpiry } from '../core/expiry.js';
 
 const STATE = 'golpeState';
 const flagOf = e => e?.flags?.[MODULE_ID]?.golpe ?? null;
@@ -154,6 +160,22 @@ export function usedGolpes(actor, message) {
   return golpeEffects(actor).filter(e => flagOf(e).kind === 'main' && names.has(e.name));
 }
 
+const STUN_FLAG = 'atordoadoCena';
+const attackRoll = message => (message?.rolls ?? []).find(r => r?.options?.type === 'attack' || r?.dice?.[0]?.faces === 20) ?? null;
+const targetTokens = () => [...(game.user?.targets ?? [])].map(t => t.document ?? t);
+const messageItem = (actor, message) => {
+  const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
+  return id ? actor.items.get(id) ?? null : null;
+};
+function speakerToken(actor, message) {
+  const sp = message?.speaker;
+  if (sp?.token) {
+    const t = game.scenes?.get(sp.scene)?.tokens?.get(sp.token);
+    if (t) return t;
+  }
+  return actor?.token ?? actor?.getActiveTokens?.()[0]?.document ?? null;
+}
+
 async function onGolpeUsed(actor, effect, message) {
   const f = flagOf(effect);
   const item = actor.items.get(f.item);
@@ -179,19 +201,46 @@ async function onGolpeUsed(actor, effect, message) {
     await actor.update({ 'system.attributes.pv.value': pv - 10 });
     lines.push(['Sacrifício', `perdeu 10 PV (${pv} → ${pv - 10})`]);
   }
+  const buttons = [];
+  const roll = attackRoll(message);
+  const token = speakerToken(actor, message);
   for (const id of golpeNotes(b)) {
     const e = EFFECT[id];
     if (id === 'sacrificio' || id === 'perto' || id === 'abertura' || id === 'truque') continue;
     let text = e.text;
-    if (id === 'atordoante') text = `Quem sofrer dano: Fortitude CD ${(Number(actor.system?.attributes?.cd) || 10) + (Number(actor.system?.atributos?.for?.value) || 0)} ou fica atordoado por uma rodada (uma vez por cena).`;
+    if (id === 'atordoante') {
+      const cd = atordoanteCD({ cd: actor.system?.attributes?.cd, forca: actor.system?.atributos?.for?.value });
+      const targets = targetTokens();
+      const fresh = targets.filter(t => t.actor && t.actor.getFlag?.(MODULE_ID, STUN_FLAG) !== sceneKey());
+      text = `Quem sofrer dano: Fortitude CD ${cd} ou fica atordoado até o início do seu próximo turno (uma vez por cena).`;
+      if (targets.length && !fresh.length) text += ' Os alvos já foram atordoados nesta cena.';
+      for (const t of fresh) buttons.push(`<button type="button" data-t20tk-golpe="atord" data-token="${escapeHtml(t.uuid)}" data-source="${escapeHtml(actor.uuid)}" data-cd="${cd}"><i class="fa-solid fa-dice-d20" inert></i> ${escapeHtml(t.name)}: Fortitude</button>`);
+    }
     if (id === 'impactante' && damage) text = `Empurra o alvo ${impactPush(damage).toLocaleString('pt-BR')} m (${damage} de dano, antes da RD).`;
-    if (id === 'conjurador' && b.spell) text = `Se acertar, lance ${b.spell.uuid ? `@UUID[${b.spell.uuid}]{${b.spell.name}}` : b.spell.name} como ação livre no alvo ou no ponto atingido. Os ${spellCost(b.spell.circle)} PM da magia já estão no custo do golpe.`;
+    if (id === 'distante') {
+      const weapon = messageItem(actor, message);
+      if (weapon) { const r = distanteRange(weapon.system?.alcance); text = `Alcance de ${weapon.name}: ${r.from} → ${r.to}.`; }
+    }
+    if (id === 'amplo' && roll && token) {
+      const around = [...(token.parent?.tokens ?? [])].filter(t => t.id !== token.id && t.actor && tokenDistance(token, t) <= AMPLO_RANGE)
+        .map(t => ({ id: t.id, name: t.name, defesa: t.actor.system?.attributes?.defesa?.value }));
+      const { hit, miss, unknown } = amploHits(roll.total, around);
+      const names = list => list.map(c => c.name).join(', ');
+      text = around.length
+        ? [`Ataque ${roll.total} contra todos a até 9 m.`, hit.length ? `Atinge: ${names(hit)}.` : 'Não atinge ninguém.', miss.length ? `Erra: ${names(miss)}.` : '', unknown.length ? `Sem Defesa na ficha: ${names(unknown)}.` : ''].filter(Boolean).join(' ')
+        : 'Ninguém a até 9 m.';
+      if (hit.length) buttons.push(`<button type="button" data-t20tk-golpe="amplo" data-scene="${escapeHtml(token.parent.id)}" data-tokens="${escapeHtml(hit.map(c => c.id).join(','))}"><i class="fa-solid fa-crosshairs" inert></i> Marcar atingidos como alvos</button>`);
+    }
+    if (id === 'conjurador' && b.spell) {
+      text = `Se acertar, lance ${b.spell.uuid ? `@UUID[${b.spell.uuid}]{${b.spell.name}}` : b.spell.name} como ação livre no alvo ou no ponto atingido. Os ${spellCost(b.spell.circle)} PM da magia já estão no custo do golpe.`;
+      buttons.push(`<button type="button" data-t20tk-golpe="spell" data-actor="${escapeHtml(actor.uuid)}" data-item="${escapeHtml(f.item)}"><i class="fa-solid fa-wand-sparkles" inert></i> Lançar ${escapeHtml(b.spell.name)}</button>`);
+    }
     lines.push([e.label, text]);
   }
   const campeao = hasPower(actor, 'Campeão');
   const onHit = [campeao ? `Campeão: recupera ${Math.floor(cost / 2)} PM` : '', b.picks.sifao ? `Sifão: +${sifaoGain(damage, { level: actorLevel(actor), already: sifaoSoFar(s) })} PM temporários` : '', b.picks.sequencial ? `Sequencial: próximo golpe +${sequencialDie(sequencialHits(actor, f.item) + 1)}` : ''].filter(Boolean);
   if (!lines.length && !onHit.length) return;
-  const html = `${lines.length ? `<dl class="t20tk-chat-rows">${lines.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v.includes('@UUID') ? v : escapeHtml(v)}</dd></div>`).join('')}</dl>` : ''}${onHit.length ? `<p class="t20tk-chat-note">${escapeHtml(onHit.join(' · '))}</p><button type="button" data-t20tk-golpe="hit"><i class="fa-solid fa-bullseye" inert></i> Acertou</button>` : ''}`;
+  const html = `${lines.length ? `<dl class="t20tk-chat-rows">${lines.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${v.includes('@UUID') ? v : escapeHtml(v)}</dd></div>`).join('')}</dl>` : ''}${buttons.join('')}${onHit.length ? `<p class="t20tk-chat-note">${escapeHtml(onHit.join(' · '))}</p><button type="button" data-t20tk-golpe="hit"><i class="fa-solid fa-bullseye" inert></i> Acertou</button>` : ''}`;
   const content = chatCard({ tool: 'golpe', title: b.name, subtitle: `${cost} PM · ${golpeSummary(b)}`, html });
   await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }), content,
@@ -246,12 +295,74 @@ async function setSequencial(actor, itemId, hits) {
   await effect.update({ changes: golpeChanges(readBuild(item), { hits }) });
 }
 
+/* ---------- Atordoante, Amplo e Conjurador ---------- */
+
+/** Fortitude do alvo contra o Atordoante. Falhou: atordoado até o início do próximo turno de quem atacou. */
+export async function resolveAtordoante(tokenUuid, sourceUuid, cd) {
+  const token = await fromUuid(tokenUuid);
+  const target = token?.actor;
+  if (!target) return null;
+  if (!target.isOwner) { ui.notifications.warn('Só o mestre ou o dono da ficha rola este teste.'); return null; }
+  const source = await fromUuid(sourceUuid);
+  const roll = await new Roll('1d20 + @f', { f: Number(target.system?.pericias?.fort?.value) || 0 }).evaluate();
+  const passed = roll.total >= cd;
+  if (!passed) {
+    const base = (await ActiveEffect.implementation.fromStatusEffect('atordoado')).toObject();
+    const until = untilNext(turnOf(source), 'start');
+    await target.createEmbeddedDocuments('ActiveEffect', [{ ...base, origin: sourceUuid, flags: foundry.utils.mergeObject(base.flags ?? {}, expiryFlags(until)) }]);
+    await target.setFlag(MODULE_ID, STUN_FLAG, sceneKey());
+  }
+  await roll.toMessage({
+    speaker: ChatMessage.getSpeaker({ actor: target, token }),
+    flavor: `Fortitude (CD ${cd}) contra o Atordoante${source ? ` de ${source.name}` : ''}: ${passed ? 'passou' : 'falhou, atordoado'}`,
+    flags: { [MODULE_ID]: { golpeAtord: true } }
+  });
+  return { passed, total: roll.total };
+}
+
+/** Marca os atingidos pelo Amplo como alvos de quem clicou. */
+export function targetAmplo(sceneId, ids) {
+  if (canvas?.scene?.id !== sceneId) return ui.notifications.warn('Abra a cena do ataque para marcar os alvos.');
+  if (canvas.tokens?.setTargets) canvas.tokens.setTargets(ids);
+  else game.user.updateTokenTargets(ids);
+  return ids.length;
+}
+
+/**
+ * Conjurador: lança a magia do golpe pela rolagem do sistema e devolve os PM que ela cobrar
+ * (o custo da magia já entrou no golpe).
+ */
+export async function castGolpeSpell(actorUuid, itemId) {
+  const actor = await fromUuid(actorUuid);
+  if (!actor?.isOwner) return ui.notifications.warn('Só o dono do personagem lança a magia.');
+  const b = readBuild(actor.items.get(itemId));
+  if (!b.spell) return null;
+  let spell = [...actor.items].find(i => i.type === 'magia' && (i.uuid === b.spell.uuid || fold(i.name) === fold(b.spell.name)));
+  if (!spell && b.spell.uuid) {
+    const src = await fromUuid(b.spell.uuid);
+    if (src) spell = new CONFIG.Item.documentClass(src.toObject(), { parent: actor });
+  }
+  if (!spell) return ui.notifications.warn(`${b.spell.name} não está na ficha.`);
+  const pm = () => (Number(actor.system?.attributes?.pm?.value) || 0) + (Number(actor.system?.attributes?.pm?.temp) || 0);
+  const before = pm();
+  const message = await spell.roll();
+  if (!message) return null;
+  const spent = before - pm();
+  if (spent > 0) {
+    const cur = actor.system.attributes.pm;
+    await actor.update({ 'system.attributes.pm.value': Math.min(Number(cur.max) || 0, (Number(cur.value) || 0) + spent) });
+    await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: chatCard({ tool: 'golpe', title: b.name, html: `<p class="t20tk-chat-note">${escapeHtml(`Conjurador: ${spent} PM devolvidos (a magia já foi paga no golpe).`)}</p>` }), flags: { [MODULE_ID]: { golpeSpell: true } } });
+  }
+  return { spent };
+}
+
 /* ---------- ganchos ---------- */
 
 let installed = false;
 export function installGolpe() {
   if (installed) return;
   installed = true;
+  installExpiry();
   Hooks.on('renderAbilityUseDialog', onAbilityDialog);
   Hooks.on('createChatMessage', async (message, _options, userId) => {
     if (userId !== game.user.id) return;
@@ -264,14 +375,22 @@ export function installGolpe() {
     }
   });
   Hooks.on('renderChatMessageHTML', (message, html) => {
-    const button = html?.querySelector?.('[data-t20tk-golpe="hit"]');
-    if (!button) return;
-    button.addEventListener('click', async ev => {
-      ev.preventDefault();
-      button.disabled = true;
-      try { await applyHit(message); }
-      catch (error) { console.error('[T20 Toolkit] Golpe Pessoal:', error); button.disabled = false; }
-    });
+    for (const button of html?.querySelectorAll?.('[data-t20tk-golpe]') ?? []) {
+      button.addEventListener('click', async ev => {
+        ev.preventDefault();
+        button.disabled = true;
+        const d = button.dataset;
+        try {
+          let r = null;
+          if (d.t20tkGolpe === 'hit') r = await applyHit(message);
+          else if (d.t20tkGolpe === 'atord') r = await resolveAtordoante(d.token, d.source, Number(d.cd));
+          else if (d.t20tkGolpe === 'amplo') { targetAmplo(d.scene, d.tokens.split(',').filter(Boolean)); r = null; }
+          else if (d.t20tkGolpe === 'spell') r = await castGolpeSpell(d.actor, d.item);
+          // Marcar alvos e lançar podem ser repetidos; o teste e o acerto, não.
+          if (!r || ['amplo', 'spell'].includes(d.t20tkGolpe)) button.disabled = false;
+        } catch (error) { console.error('[T20 Toolkit] Golpe Pessoal:', error); button.disabled = false; }
+      });
+    }
   });
   // Poder apagado: some com os efeitos de uso.
   Hooks.on('deleteItem', (item, _options, userId) => {
