@@ -14,7 +14,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { actorLevel } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
-import { registerGmAction, gmCall } from '../core/socket.js';
+import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { chatFlavor, postCard } from '../ui/chat.js';
 import { registerStructureProvider, syncStructures } from '../core/structures.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
@@ -515,7 +515,6 @@ export function registerBasesActions() {
 /** Mestre ativo refaz os efeitos quando a base é mexida pela ficha do sistema (cômodos, residentes, tipo, porte). */
 export function installBases() {
   const timers = new Map();
-  const isActiveGM = () => game.user?.isGM && game.users?.activeGM?.id === game.user.id;
   const later = base => {
     if (!isActiveGM() || base?.type !== 'bases') return;
     clearTimeout(timers.get(base.id));

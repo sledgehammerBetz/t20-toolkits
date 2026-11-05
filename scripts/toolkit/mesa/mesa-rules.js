@@ -16,9 +16,6 @@ export function d20Status(roll) {
   return { value, critical: value >= critical, fumble: value <= fumble };
 }
 
-/** É rolagem de ataque (d20 com margem de crítico)? */
-export const isAttackRoll = roll => roll?.options?.type === 'attack' || !!(roll?.dice?.[0] && Number(roll.dice[0].faces) === 20 && roll.dice[0].options?.critical);
-
 /** Opções do d20 que o sistema guarda nos termos e que se perdem ao refazer a rolagem a partir da fórmula. */
 export const D20_OPTION_KEYS = Object.freeze(['critical', 'fumble', 'target']);
 

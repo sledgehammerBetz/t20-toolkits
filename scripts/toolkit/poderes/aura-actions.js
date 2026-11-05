@@ -9,6 +9,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, hasPower } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
+import { isActiveGM } from '../core/socket.js';
 import { enabled, sceneKey } from './poderes-actions.js';
 import { installDevoto, syncMedo } from './aura-devoto.js';
 import { AURA_NAME, isAuraSource, auraRadius, auraAmount, burnsIn, planAura, diffMirrors, isDamage } from './aura-rules.js';
@@ -84,7 +85,7 @@ export async function syncAuras(scene = canvas?.scene) {
 
 let timer = null;
 export function queueSync() {
-  if (!game.user?.isGM) return;
+  if (!isActiveGM()) return;
   clearTimeout(timer);
   timer = setTimeout(() => syncAuras().catch(error => console.error('[T20 Toolkit] Aura:', error)), 250);
 }
@@ -176,7 +177,7 @@ export function installAuras() {
   Hooks.on('updateActor', (actor, change) => { if (foundry.utils.hasProperty(change, 'system.atributos') && auraActive(actor)) queueSync(); });
   Hooks.on('preUpdateActor', onPreUpdateActor);
   Hooks.on('updateCombat', async (combat, change) => {
-    if (!game.user.isGM || !enabled() || !('turn' in change || 'round' in change)) return;
+    if (!isActiveGM() || !enabled() || !('turn' in change || 'round' in change)) return;
     const c = combat.combatant;
     if (!c?.token || !c.actor || !auraActive(c.actor)) return;
     const source = auraSources(c.token.parent).find(s => s.id === c.token.id);

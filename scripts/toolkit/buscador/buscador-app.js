@@ -7,8 +7,8 @@ import { watchActor } from '../ui/live-refresh.js';
 import { enrichDescription } from '../ui/enrich.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
-import { SPELL_TYPES, SPELL_SCHOOLS, CIRCLES, fold, escapeHtml, actorClasses, arcanistPaths, actorSpells, actorPowers } from '../core/t20.js';
-import { buildCasterProfiles, evaluateSpell, learningCapacity, necromancerRatioOk, learnedByFor, CASTER_CLASSES } from '../core/caster-rules.js';
+import { SPELL_TYPES, SPELL_SCHOOLS, fold, escapeHtml, actorPowers } from '../core/t20.js';
+import { evaluateSpell, necromancerRatioOk, learnedByFor, CASTER_CLASSES } from '../core/caster-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { readSchools, casterContext } from '../core/caster-context.js';
 import { refreshCompendiumIndex } from '../core/spell-index.js';
@@ -55,10 +55,7 @@ export class BuscadorApp extends ApplicationV2 {
       saveSchools: BuscadorApp.#onSaveSchools,
       saveDuplo: BuscadorApp.#onSaveDuplo,
       reload: BuscadorApp.#onReload,
-      openSheet: BuscadorApp.#onOpenSheet,
-      circle: BuscadorApp.#onCircle,
-      toggleFilters: BuscadorApp.#onToggleFilters,
-      clearFilters: BuscadorApp.#onClearFilters
+      openSheet: BuscadorApp.#onOpenSheet
     }
   };
 
@@ -77,9 +74,11 @@ export class BuscadorApp extends ApplicationV2 {
 
   /* ---------- dados ---------- */
 
-  async _prepareContext() {
+  async _prepareContext(options = {}) {
     this.index ??= await getSpellCatalog();
     this.sfOptions ??= filterOptions(this.index.spells, this.index.packs);
+    // Mudou só um filtro: a ficha é a mesma, então a avaliação de cada magia continua valendo.
+    if (options.filtersOnly && this.ctx) return this.ctx;
     const ctx = this.actor ? casterContext(this.actor) : { classes: [], profiles: [], known: [], capacity: null };
     this.ctx = ctx;
     this._rows = null;
@@ -130,7 +129,7 @@ export class BuscadorApp extends ApplicationV2 {
 
   /* ---------- render ---------- */
 
-  async _renderHTML(context) {
+  async _renderHTML() {
     const who = this.actor ? (this.ctx.classes.map(c => `${escapeHtml(c.name)} ${c.level}`).join(' / ') || 'sem classe') : '';
     return toolFrame({
       tool: 'buscador', actor: this.actor, who,
@@ -148,10 +147,10 @@ export class BuscadorApp extends ApplicationV2 {
     replaceKeepingPlace(content, result);
   }
 
-  _onRender(context, options) {
+  _onRender() {
     const root = this.element;
     root.querySelector('[data-region="profile"]')?.addEventListener('toggle', ev => { this.filters.profileOpen = ev.target.open; });
-    bindSpellFilterPanel(root, this.filters, kind => (kind === 'query' ? this.#updateResults() : this.render()));
+    bindSpellFilterPanel(root, this.filters, kind => (kind === 'query' ? this.#updateResults() : this.render({ filtersOnly: true })));
     for (const el of root.querySelectorAll('[data-filter]')) {
       el.addEventListener('change', () => {
         const key = el.dataset.filter;
@@ -419,28 +418,16 @@ export class BuscadorApp extends ApplicationV2 {
     this.render();
   }
 
-  static #onCircle(event, target) {
-    this.filters.circle = target.dataset.circle ?? '';
-    this.element.querySelectorAll('.t20tk-chip[data-action="circle"]').forEach(b => b.classList.toggle('is-on', b.dataset.circle === this.filters.circle));
-    this.#updateResults();
-  }
-
-  static #onToggleFilters(event, target) {
-    this.filters.panel = !this.filters.panel;
-    target.setAttribute('aria-expanded', String(this.filters.panel));
-    this.element.querySelector('.t20tk-filter-panel')?.toggleAttribute('hidden', !this.filters.panel);
-  }
-
-  static #onClearFilters() {
-    Object.assign(this.filters, { query: '', circle: '', type: '', school: '', pack: '', hideOwned: false });
-    this.render();
-  }
-
   static async #onReload(event, target) {
     if (target) target.disabled = true;
-    [this.index] = await Promise.all([getSpellCatalog({ refresh: true }), refreshCompendiumIndex()]);
-    this.sfOptions = filterOptions(this.index.spells, this.index.packs);
-    ui.notifications.info('Compêndios recarregados. Outras janelas do Toolkit já abertas veem a mudança quando forem reabertas.');
+    try {
+      [this.index] = await Promise.all([getSpellCatalog({ refresh: true }), refreshCompendiumIndex()]);
+      this.sfOptions = filterOptions(this.index.spells, this.index.packs);
+      ui.notifications.info('Compêndios recarregados. Outras janelas do Toolkit já abertas veem a mudança quando forem reabertas.');
+    } catch (error) {
+      console.error('[T20 Toolkit] Recarregar compêndios:', error);
+      ui.notifications.error(`Não foi possível recarregar os compêndios: ${error.message}`);
+    }
     this.render();
   }
 

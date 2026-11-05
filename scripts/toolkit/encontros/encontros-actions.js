@@ -7,6 +7,7 @@ import { MODULE_ID } from '../../constants.js';
 import { fold, escapeHtml } from '../core/t20.js';
 import { readPack, writePack } from '../core/pack-cache.js';
 import { postCard } from '../ui/chat.js';
+import { isActiveGM } from '../core/socket.js';
 import {
   ndValue, ndLabel, tier, TIER_LABELS, encounterNd, encounterNdOf, rewardNdOf, encounterXp, treasureRequests, treasureKind,
   chefePlan, bandoPlan, multiplyFormula, describe, ARENAS, RECURSOS, SIZE_LABELS, SIZE_SQUARES, BANDO_COMPS, OUTCOMES
@@ -72,7 +73,8 @@ export function threatIndex({ refresh = false } = {}) {
   if (indexPromise && !refresh) return indexPromise;
   indexPromise = (async () => {
     const out = [];
-    for (const pack of actorPacks()) {
+    // Os compêndios são lidos em paralelo; a lista sai na mesma ordem.
+    const loaded = await Promise.all(actorPacks().map(async pack => {
       let entries = refresh ? null : await readPack(INDEX_KIND, pack, game);
       if (!entries) {
         try {
@@ -80,6 +82,9 @@ export function threatIndex({ refresh = false } = {}) {
           writePack(INDEX_KIND, pack, entries, game);
         } catch (error) { console.warn(`[T20 Toolkit] Encontros: não foi possível ler ${pack.collection}:`, error); entries = []; }
       }
+      return { pack, entries };
+    }));
+    for (const { pack, entries } of loaded) {
       const label = pack.metadata?.label ?? pack.title ?? pack.collection;
       for (const e of entries) if (e.type === 'npc' || !e.type) out.push(toThreat(e, { uuid: e.uuid ?? `Compendium.${pack.collection}.Actor.${e._id}`, source: label }));
     }
@@ -395,7 +400,7 @@ export async function postEncounter(entries, { name = 'Encontro', notes = [], ti
 /** No fim do turno de um personagem jogador, avisa o mestre que o chefe pode ativar um recurso. */
 export function installEncontros() {
   Hooks.on('updateCombat', async (combat, changed) => {
-    if (!game.user?.isGM || game.users.activeGM?.id !== game.user.id) return;
+    if (!isActiveGM()) return;
     if (!('turn' in changed) && !('round' in changed)) return;
     const prevId = combat.previous?.combatantId;
     const prev = prevId ? combat.combatants.get(prevId) : null;

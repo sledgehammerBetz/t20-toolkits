@@ -4,6 +4,7 @@
  * Cassino e Mercado Multinivelado, e abrir um negócio novo (ou a partir de uma base do tipo Empreendimento).
  */
 import { replaceKeepingPlace } from '../ui/render.js';
+import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { cardHTML, metric } from '../ui/components.js';
@@ -13,10 +14,10 @@ import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
 import { worldBases } from '../bases/bases-actions.js';
 import {
   ATIVOS, CREATE_COST, CREATE_DC, MAX_LEVEL, PAGE, ativoOf, canTakeAsset, freeSlots, levelUpCost, incomeOf, businessBenefits,
-  beneficiaries, has, activeAssets
+  beneficiaries, has
 } from './negocios-rules.js';
 import {
-  getBusinesses, getBusiness, businessOp, createBusiness, levelUpBusiness, collectBusinessIncome, gamble, whoOf, linkedBusiness
+  getBusinesses, businessOp, createBusiness, levelUpBusiness, collectBusinessIncome, gamble, whoOf, linkedBusiness
 } from './negocios-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -54,8 +55,6 @@ export class NegociosApp extends ApplicationV2 {
     this.ui = { id, creating: false, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false, name: '', asset: '', dedicate: false, npcs: 1 };
     this._hooks = [];
   }
-
-  get title() { return 'Negócios'; }
 
   get business() {
     const list = getBusinesses();
@@ -207,7 +206,8 @@ export class NegociosApp extends ApplicationV2 {
       if (actor && actor.id !== this.actor?.id && actor.type !== 'bases' && actor.id !== getStash()?.id) return;
       clearTimeout(timer); timer = setTimeout(() => this.rendered && this.render(), 150);
     };
-    for (const hook of ['updateActor', 'createItem', 'deleteItem']) this._hooks.push([hook, Hooks.on(hook, refresh)]);
+    // PV e PM mudam o tempo todo no combate e esta janela não os mostra.
+    for (const hook of ['updateActor', 'createItem', 'deleteItem']) this._hooks.push([hook, Hooks.on(hook, (doc, change) => { if (hook === 'updateActor' && onlyIgnored(change, COMBAT_PATHS)) return; refresh(doc); })]);
   }
 
   _onClose(options) {

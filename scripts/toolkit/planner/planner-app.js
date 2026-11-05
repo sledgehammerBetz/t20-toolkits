@@ -16,10 +16,9 @@ import { classLevelMap, grantedAbilityKeys, CROSS_CLASS_SOURCES } from '../core/
 import { crossClassExtra } from '../core/caster-context.js';
 import { viaSlots, viaFlag, viaCtx, isAlmaLivrePick, almaLivre } from './cross-class.js';
 import { devotionCheck, mustBeDevout } from '../core/gods.js';
-import { BASE_CLASSES, progressionFor, classInfo, gainsAt, buildTimeline, evaluatePower, excludedPower } from './planner-rules.js';
+import { classInfo, gainsAt, buildTimeline, evaluatePower, excludedPower } from './planner-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { postCard } from '../ui/chat.js';
-import { disclosure } from '../ui/components.js';
 import { getTableRules } from '../core/table-rules.js';
 import { skillLabels, actorHasSkill } from './creation-view.js';
 import { trainSkillsUpdate } from './skill-plan.js';
@@ -34,8 +33,14 @@ import { renderRetroLevel, renderRetroPage, bindRetro, looseItems, unrecordedLev
 const inBatch = fn => function (event, target) { return batch(this, async () => { await flushDraft(this.actor); return fn.call(this, event, target); }); };
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const MARK = { ok: '✔', missing: '✘', review: '?', none: '' };
 const norm = v => fold(v).replace(/[^a-z0-9º ]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** Nomes de todos os poderes do índice (só leitura), montados uma vez por índice e não a cada conferência. */
+const powerKeys = new WeakMap();
+const powerKeysOf = index => {
+  let keys = powerKeys.get(index);
+  if (!keys) powerKeys.set(index, keys = new Set(index.powers.map(p => p.key)));
+  return keys;
+};
 
 export class PlannerApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -136,7 +141,7 @@ export class PlannerApp extends ApplicationV2 {
     return {
       attributes, classLevels, ownClasses: Object.keys(own), totalLevel: level, powers, skills, maxCircle: Math.max(0, ...profiles.map(p => p.maxCircle)),
       race: [...(actor?.items ?? [])].find(i => i.type === 'race')?.name ?? '',
-      knownPowerNames: new Set(this.index.powers.map(p => p.key))
+      knownPowerNames: powerKeysOf(this.index)
     };
   }
 

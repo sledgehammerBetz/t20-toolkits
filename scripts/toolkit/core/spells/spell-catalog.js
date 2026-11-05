@@ -23,9 +23,9 @@ export function applicationKinds(target, area, effect) {
   return kinds;
 }
 
-const plain = list => (Array.isArray(list) ? list : []).map(e => {
-  try { return e?.toObject ? e.toObject() : structuredClone(e); } catch { return JSON.parse(JSON.stringify(e ?? null)); }
-});
+// As entradas já chegam como objetos simples (do compêndio ou do cache do navegador) e ninguém as altera depois:
+// só documentos viram objeto; o resto é usado como está, sem copiar.
+const plain = list => (Array.isArray(list) ? list : []).map(e => (e?.toObject ? e.toObject() : e));
 
 /** Registro classificado a partir de uma entrada de índice (ou de um objeto com name/img/system/effects). */
 export function classifySpell(entry, pack = {}) {
@@ -87,9 +87,21 @@ async function packSpells(pack, refresh, gameRef) {
   return out;
 }
 
-/** Catálogo de todas as magias dos compêndios de Item do sistema e módulos. */
-export async function getSpellCatalog({ refresh = false, gameRef = globalThis.game } = {}) {
-  if (cache && !refresh) return cache;
+let loading = null;
+
+/** Catálogo de todas as magias dos compêndios de Item do sistema e módulos. Janelas abertas juntas esperam a mesma carga. */
+export function getSpellCatalog({ refresh = false, gameRef = globalThis.game } = {}) {
+  if (cache && !refresh) return Promise.resolve(cache);
+  if (loading && !refresh) return loading;
+  const run = buildCatalog(refresh, gameRef).then(
+    result => { if (loading === run) { cache = result; loading = null; } return result; },
+    error => { if (loading === run) loading = null; throw error; }
+  );
+  loading = run;
+  return run;
+}
+
+async function buildCatalog(refresh, gameRef) {
   const spells = [];
   const packs = [];
   const loaded = await Promise.all(spellPacks(gameRef).map(pack => packSpells(pack, refresh, gameRef).then(
@@ -101,8 +113,5 @@ export async function getSpellCatalog({ refresh = false, gameRef = globalThis.ga
     if (entries.length) packs.push({ id: pack.collection, label: pack.metadata?.label ?? pack.collection, count: entries.length });
   }
   spells.sort((a, b) => (a.circle ?? 9) - (b.circle ?? 9) || a.name.localeCompare(b.name, 'pt-BR'));
-  cache = Object.freeze({ spells: Object.freeze(spells), packs: Object.freeze(packs), byUuid: new Map(spells.map(s => [s.uuid, s])) });
-  return cache;
+  return Object.freeze({ spells: Object.freeze(spells), packs: Object.freeze(packs), byUuid: new Map(spells.map(s => [s.uuid, s])) });
 }
-
-export function invalidateSpellCatalog() { cache = null; }

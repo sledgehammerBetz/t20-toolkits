@@ -52,9 +52,6 @@ export function combineStructures(structures = []) {
 }
 
 const isStructureEffect = e => !!e.flags?.[F]?.estruturas || !!e.flags?.[F]?.base;
-export const structureEffect = actor => [...(actor?.effects ?? [])].find(e => !!e.flags?.[F]?.estruturas) ?? null;
-/** A estrutura `key` ('base:<id>') está no efeito do personagem? */
-export const hasStructure = (actor, key) => (structureEffect(actor)?.flags?.[F]?.estruturas ?? []).includes(key);
 
 /** Dados do efeito "Estruturas" do personagem (null se nada mexe na ficha). */
 export function structureEffectData(actor, structures = actorStructures(actor)) {
@@ -66,6 +63,17 @@ export function structureEffectData(actor, structures = actorStructures(actor)) 
     description: `<p>Benefícios de bases, negócios e domínios. Dentro de uma estrutura eles somam; entre estruturas diferentes vale o maior.</p><ul>${list}</ul>`,
     flags: { [F]: { estruturas: structures.map(s => s.key) } }
   };
+}
+
+/** O efeito gravado já é igual ao calculado? (homebrew e configurações refazem todos os personagens de uma vez) */
+function sameEffect(effect, data) {
+  const a = effect.changes ?? [];
+  const b = data.changes;
+  const keys = effect.flags?.[F]?.estruturas ?? [];
+  const want = data.flags[F].estruturas;
+  return effect.name === data.name && !effect.disabled && effect.description === data.description
+    && a.length === b.length && a.every((c, i) => c.key === b[i].key && Number(c.mode) === Number(b[i].mode) && String(c.value) === String(b[i].value))
+    && keys.length === want.length && keys.every((k, i) => k === want[i]);
 }
 
 const queues = new Map();
@@ -86,6 +94,7 @@ export function syncActorStructures(actor) {
     const stale = [...extra, ...mine.filter(e => !e.flags?.[F]?.estruturas)];
     if (stale.length) await actor.deleteEmbeddedDocuments('ActiveEffect', stale.map(e => e.id));
     if (!data) { if (first) await first.delete(); return null; }
+    if (first && sameEffect(first, data)) return data;
     if (first) await first.update({ name: data.name, changes: data.changes, description: data.description, disabled: false, [`flags.${F}.estruturas`]: data.flags[F].estruturas });
     else await actor.createEmbeddedDocuments('ActiveEffect', [data]);
     return data;

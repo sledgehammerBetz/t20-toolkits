@@ -24,8 +24,12 @@ export function onlyIgnored(changed, ignore) {
 export function watchActor(app, { hooks = DEFAULT_HOOKS, ignore = [], skip = null, wait = 80 } = {}) {
   let timer = null;
   const render = app.render;
-  // Um redesenho feito pela própria janela cancela o que estava esperando.
-  app.render = function (...args) { clearTimeout(timer); timer = null; return render.apply(this, args); };
+  // Um redesenho feito pela própria janela cancela o que estava esperando. O que só troca filtros
+  // (opção `filtersOnly`) reaproveita os dados da ficha, então deixa o redesenho pendente seguir.
+  app.render = function (...args) {
+    if (!args[0]?.filtersOnly) { clearTimeout(timer); timer = null; }
+    return render.apply(this, args);
+  };
   app._t20Refresh = (ms = wait) => {
     if (app._t20Busy) { app._t20Dirty = true; return; }
     clearTimeout(timer);

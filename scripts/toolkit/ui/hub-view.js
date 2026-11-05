@@ -1,8 +1,8 @@
 /** Apresentação do Hub. Sem side-effects, importação nem alteração de ficha. */
 import { TOOLKIT_FEATURES } from '../features.js';
 import { getToolkitTheme, themeClasses } from './theme-controller.js';
+import { escapeHtml as esc } from '../core/t20.js';
 
-const esc = x => String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statusLabel = Object.freeze({available:'Disponível',preview:'Prévia funcional',planned:'Em desenvolvimento'});
 const groups = Object.freeze([
   {label:'INÍCIO', ids:['hub']},

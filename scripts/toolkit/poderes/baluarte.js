@@ -8,9 +8,9 @@
  * Regras em baluarte-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, actorClasses, actorLevel } from '../core/t20.js';
+import { escapeHtml, fold, actorClasses, actorLevel, messageItem } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
-import { registerGmAction, gmCall } from '../core/socket.js';
+import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { enabled } from './poderes-actions.js';
 import { tokenDistance } from './aura-actions.js';
 import { BALUARTE_BOOK, SHORT_RANGE, baluarteKind, baluarteDecide, allyReach, touching, untilNextTurnStart, startedNextTurn } from './baluarte-rules.js';
@@ -154,11 +154,6 @@ async function postLines(actor, lines) {
   await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: chatCard({ tool: 'poderes', title: 'Baluarte', subtitle: BALUARTE_BOOK, html }), flags: { [MODULE_ID]: { baluarte: true } } });
 }
 
-const messageItem = (actor, message) => {
-  const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
-  return id ? actor.items.get(id) : null;
-};
-
 /* ---------- fim da duração ---------- */
 
 export async function expireBaluarte(combat = game.combat) {
@@ -185,11 +180,11 @@ export function installBaluarte() {
     try { await postLines(actor, await afterBaluarte(actor, message)); } catch (error) { log(error); }
   });
   Hooks.on('updateCombat', (combat, change) => {
-    if (!('turn' in (change ?? {}) || 'round' in (change ?? {}))) return;
+    if (!isActiveGM() || !('turn' in (change ?? {}) || 'round' in (change ?? {}))) return;
     expireBaluarte(combat).catch(log);
   });
   Hooks.on('deleteCombat', async combat => {
-    if (!game.user?.isGM) return;
+    if (!isActiveGM()) return;
     const actors = new Set([...(game.actors ?? [])].concat([...(canvas?.scene?.tokens ?? [])].map(t => t.actor)).filter(Boolean));
     for (const actor of actors) {
       const ids = [...actor.effects].filter(e => e.flags?.[MODULE_ID]?.baluarte && e.flags[MODULE_ID][FLAG]?.combat === combat.id).map(e => e.id);

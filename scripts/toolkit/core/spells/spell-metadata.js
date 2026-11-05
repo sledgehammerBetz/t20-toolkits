@@ -237,30 +237,6 @@ export function spellTypeFromSystem(system) {
 }
 
 
-export function spellTypeLabel(value) {
-  const code =
-    canonicalSpellType(
-      value
-    )
-
-    ||
-
-    clean(
-      value
-    );
-
-
-  return (
-    TYPE_LABELS[
-      code
-    ]
-
-    ??
-
-    "Não informado"
-  );
-}
-
 
 // ---------------------------------------------------------------------------
 // Escolas
@@ -860,46 +836,3 @@ export function eng4DurationKey(value) {
 }
 
 
-export function eng4DurationLabel(value) {
-  return DURATION_FILTER_LABELS[value] ?? "Especial / variável";
-}
-
-
-
-// ---------------------------------------------------------------------------
-// Testes de regressão dos metadados estáticos
-// ---------------------------------------------------------------------------
-
-export function runSpellMetadataSelfTest() {
-  const cases = [
-    ["tipo arcana", () => spellTypeFromSystem({ tipo: "Arcana" }) === "arc"],
-    ["tipo divino booleano", () => spellTypeFromSystem({ divina: true }) === "div"],
-    ["execução movimento", () => eng4ExecutionKey("Movimento") === "move"],
-    ["rótulo execução", () => eng4ExecutionLabel("reaction") === "Reação"],
-    ["alcance médio", () => eng4RangeKey("Médio") === "medium"],
-    ["rótulo alcance", () => eng4RangeLabel("long") === "Longo"],
-    ["resistência com bônus", () => resistanceText({ resistencia: { pericia: "fort", bonus: 2 } }) === "Fortitude +2"],
-    ["chave de resistência", () => resistanceSkillKey({ resistencia: { txt: "Vontade anula" } }) === "von"],
-    ["duração um dia", () => durationText({ duracao: { value: 1, units: "day" } }) === "1 dia"],
-    ["duração em rodadas", () => eng4DurationKey("1d4 rodadas") === "round"]
-  ];
-
-  const failures = [];
-  let passed = 0;
-
-  for (const [name, test] of cases) {
-    try {
-      if (test()) passed += 1;
-      else failures.push({ name, error: "resultado inesperado" });
-    } catch (error) {
-      failures.push({ name, error: error?.message ?? String(error) });
-    }
-  }
-
-  return {
-    ok: failures.length === 0,
-    passed,
-    total: cases.length,
-    failures
-  };
-}

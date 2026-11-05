@@ -98,10 +98,10 @@ export function mesaBatch(context) {
 
     it('Desfazer desligado: nenhum cartão', async () => {
       await T.setTableRules({ damageUndo: false });
-      await new Promise(r => setTimeout(r, 300));
+      await new Promise(r => { setTimeout(r, 300); });
       const count = game.messages.size;
       await guerreiro.update({ 'system.attributes.pv.value': pv(guerreiro) - 1 });
-      await new Promise(r => setTimeout(r, 300));
+      await new Promise(r => { setTimeout(r, 300); });
       assert.equal(game.messages.size, count);
       await T.setTableRules({ damageUndo: true });
     });

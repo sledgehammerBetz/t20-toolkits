@@ -16,7 +16,6 @@ export const KINDS = Object.freeze(['comodos', 'mobilias', 'construcoes', 'ativo
 export const KIND_LABELS = Object.freeze({
   comodos: 'Cômodos', mobilias: 'Mobílias', construcoes: 'Construções', ativos: 'Ativos', tesouros: 'Tesouros'
 });
-export const SOURCE = 'Homebrew do mestre';
 export const ID_PREFIX = 'hb-';
 
 /** Bônus que viram mudança de efeito ativo (mesmas chaves das estruturas dos livros). */

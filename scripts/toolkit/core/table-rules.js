@@ -214,15 +214,6 @@ export const AGE_HEROIS = Object.freeze({
     features: ['O Inverno da Vida: começa com 3 níveis a mais.', 'Não pode escolher Aumento de Atributo para atributos físicos.'] }
 });
 
-/** Multiplicador de idade a partir de "adulto" (Heróis de Arton, quadro "Idades das Raças"). */
-export function ageMultiplier(raceName = '') {
-  const r = String(raceName).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  if (/(^|\s)(anao|meio-elfo|qareen)/.test(r)) return 2;
-  if (/(dahllan|duende|eiradaan|elfo|golem|osteon|satiro|silfide)/.test(r) && !/meio-elfo/.test(r)) return 5;
-  if (/(goblin|trog)/.test(r)) return 0.7;
-  return 1;
-}
-
 /**
  * Efeitos da idade escolhida.
  * @param {'off'|'jda'|'herois'} system

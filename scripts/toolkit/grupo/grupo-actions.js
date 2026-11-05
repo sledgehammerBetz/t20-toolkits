@@ -13,7 +13,7 @@ import { fold, actorClasses, actorLevel, escapeHtml } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
-import { postCard, chatCard } from '../ui/chat.js';
+import { postCard } from '../ui/chat.js';
 import { installTestRequests, requestTest as requestTestCore, rollRequestedTest, requestOf, sendPrompts, recordResult } from './teste-pedido.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { normalizeBonds, setBond } from './lacos-rules.js';
@@ -286,12 +286,16 @@ export { rollRequestedTest, requestOf, sendPrompts, recordResult };
 /* ---------- tesouro ---------- */
 
 let index = null;
-/** Itens físicos de todos os compêndios de Item (com ou sem preço): { byUuid, byName } com o do sistema primeiro. */
+/**
+ * Itens físicos de todos os compêndios de Item (com ou sem preço): { byUuid, byName } com o do sistema primeiro.
+ * Refeito quando o índice comum muda ("Recarregar compêndios").
+ */
 async function itemIndex() {
-  if (index) return index;
   const { getCompendiumIndex } = await import('../core/spell-index.js');
+  const src = getCompendiumIndex();
+  if (index?.src === src) return index;
   const byUuid = new Map(), byName = new Map();
-  for (const { pack, entries } of await getCompendiumIndex()) {
+  for (const { pack, entries } of await src) {
     const core = pack.collection.startsWith('tormenta20.');
     for (const e of entries) {
       if (!PHYSICAL_TYPES.includes(e.type)) continue;
@@ -301,7 +305,7 @@ async function itemIndex() {
       if (!byName.has(k) || (core && !byName.get(k).core)) byName.set(k, row);
     }
   }
-  index = { byUuid, byName };
+  index = { src, byUuid, byName };
   return index;
 }
 

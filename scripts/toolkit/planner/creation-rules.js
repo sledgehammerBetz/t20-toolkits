@@ -94,9 +94,3 @@ export function skillKeyFor(name, labels) {
   if (m) return { key: null, custom: `Ofício: ${m[1].charAt(0).toUpperCase()}${m[1].slice(1)}` };
   return { key: null };
 }
-
-/** Benefícios de origem: exatamente 2 (perícias e/ou poderes). */
-export function validateOriginPicks(picks) {
-  const n = (picks ?? []).filter(Boolean).length;
-  return { ok: n === 2, n };
-}

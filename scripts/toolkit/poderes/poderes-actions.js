@@ -7,8 +7,9 @@
  * Regras e decisões em poderes-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, actorLevel, messageItem } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
+import { isActiveGM } from '../core/socket.js';
 import { installAuras } from './aura-actions.js';
 import { installCombinacoes } from './combinacoes.js';
 import { installBaluarte } from './baluarte.js';
@@ -151,10 +152,6 @@ async function onAbilityDialog(app, html) {
 
 const usedNames = message => (message?.flags?.tormenta20?.onUseEffects ?? []).map(u => fold(u?.description));
 const attackRoll = message => (message?.rolls ?? []).find(r => r?.options?.type === 'attack' || r?.dice?.[0]?.faces === 20) ?? null;
-const messageItem = (actor, message) => {
-  const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
-  return id ? actor.items.get(id) : null;
-};
 
 /**
  * Lê uma mensagem do sistema e atualiza o estado. Devolve as linhas para o cartão do Toolkit.
@@ -258,12 +255,15 @@ export function installPoderes() {
   };
   Hooks.on('createItem', syncPrimeiro);
   Hooks.on('deleteItem', syncPrimeiro);
-  Hooks.once('ready', async () => {
-    if (!game.user.isGM) return;
+  // Confere o Primeiro Sangue das fichas uma vez. O módulo é carregado no `setup`; se o `ready` já passou, roda agora.
+  const startup = async () => {
+    if (!isActiveGM()) return;
     for (const actor of game.actors ?? []) {
       if (actor.items?.some?.(i => i.type === 'poder' && fold(i.name) === 'primeiro sangue') || primeiroEffects(actor).length) {
         await ensurePrimeiroSangue(actor).catch(error => console.error('[T20 Toolkit] Poderes:', error));
       }
     }
-  });
+  };
+  if (game.ready) startup();
+  else Hooks.once('ready', startup);
 }
