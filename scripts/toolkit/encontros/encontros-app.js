@@ -12,7 +12,7 @@ import { cardHTML, metric } from '../ui/components.js';
 import { KINDS } from '../grupo/tesouro-rules.js';
 import { getGroup, groupMembers, groupLevel } from '../grupo/grupo-actions.js';
 import {
-  ndValue, ndLabel, tier, TIER_LABELS, difficulty, encounterNdOf, rewardNdOf, ND_ROWS, STRUCTURES, suggest, entryOf,
+  ndValue, ndLabel, tier, TIER_LABELS, difficulty, rewardNdOf, ND_ROWS, STRUCTURES, suggest, entryOf,
   ARENAS, RECURSOS, recursosFor, describe, BANDO_COMPS, bandoNdOptions, bandoDefaultNd, OUTCOMES, treasureKind
 } from './encontros-rules.js';
 import {
@@ -69,8 +69,6 @@ export class EncontrosApp extends ApplicationV2 {
     this.threats = null;
     this.loading = null;
   }
-
-  get title() { return 'Encontros'; }
 
   /* ---------- render ---------- */
 

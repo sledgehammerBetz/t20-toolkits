@@ -14,7 +14,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { actorLevel } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
-import { registerGmAction, gmCall } from '../core/socket.js';
+import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { chatFlavor, postCard } from '../ui/chat.js';
 import { registerStructureProvider, syncStructures } from '../core/structures.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
@@ -60,7 +60,7 @@ const html = (short, text, page) => `<p><strong>${short}.</strong>${text ? ` ${t
 export function comodoData(c, existing = 0) {
   return {
     name: existing ? `${c.name} ${existing + 1}` : c.name, type: 'comodo', img: ROOM_IMG,
-    system: { preco: c.cost, residentes: true, description: { value: html(c.short, c.reminder ?? c.start ?? '', PAGE_ROOMS) } },
+    system: { preco: c.cost, residentes: true, description: { value: html(c.short, c.reminder ?? c.start ?? '', c.homebrew ? 'Homebrew do mestre' : PAGE_ROOMS) } },
     flags: { [F]: { comodo: c.id } }
   };
 }
@@ -69,7 +69,7 @@ export function mobiliaData(m, room = null) {
   const notes = Object.values(m.where).map(e => e.note).filter(Boolean);
   return {
     name: m.name, type: 'mobilia', img: FURNITURE_IMG,
-    system: { preco: m.price, residentes: true, description: { value: html(m.short, [...new Set(notes)].join(' '), PAGE_FURNITURE) } },
+    system: { preco: m.price, residentes: true, description: { value: html(m.short, [...new Set(notes)].join(' '), m.homebrew ? 'Homebrew do mestre' : PAGE_FURNITURE) } },
     flags: { [F]: { mobilia: m.id, room } }
   };
 }
@@ -515,7 +515,6 @@ export function registerBasesActions() {
 /** Mestre ativo refaz os efeitos quando a base é mexida pela ficha do sistema (cômodos, residentes, tipo, porte). */
 export function installBases() {
   const timers = new Map();
-  const isActiveGM = () => game.user?.isGM && game.users?.activeGM?.id === game.user.id;
   const later = base => {
     if (!isActiveGM() || base?.type !== 'bases') return;
     clearTimeout(timers.get(base.id));

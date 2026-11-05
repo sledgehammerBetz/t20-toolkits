@@ -24,7 +24,9 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   rerollMode: 'own',            // 'off' | 'gm' | 'own' — quem pode rerolar pelo menu do chat (inserir resultado: só o mestre)
   damageUndo: true,             // cartão de dano, cura e mana com Desfazer
   usePreview: true,             // prévia do ataque e do dano na janela de uso
-  rangeRuler: false             // régua de medir conta a diagonal como 1,5 m
+  rangeRuler: false,            // régua de medir conta a diagonal como 1,5 m
+  halfCostFix: true,            // Alta Arcana e Artista Completo: devolve o PM que o sistema cobra a mais
+  testPopup: true               // teste pedido pelo mestre abre uma janela na tela do jogador
 });
 
 export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
@@ -64,7 +66,9 @@ export function normalizeRules(raw = {}) {
     rerollMode: REROLL_MODES.includes(raw.rerollMode) ? raw.rerollMode : d.rerollMode,
     damageUndo: !!(raw.damageUndo ?? d.damageUndo),
     usePreview: !!(raw.usePreview ?? d.usePreview),
-    rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler)
+    rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler),
+    halfCostFix: !!(raw.halfCostFix ?? d.halfCostFix),
+    testPopup: !!(raw.testPopup ?? d.testPopup)
   };
 }
 
@@ -209,15 +213,6 @@ export const AGE_HEROIS = Object.freeze({
   anciao: { label: 'Ancião (80+)', attrs: { for: -2, des: -2, con: -2 }, levels: 3, complications: 4, originBenefits: 2, noPhysicalIncrease: true,
     features: ['O Inverno da Vida: começa com 3 níveis a mais.', 'Não pode escolher Aumento de Atributo para atributos físicos.'] }
 });
-
-/** Multiplicador de idade a partir de "adulto" (Heróis de Arton, quadro "Idades das Raças"). */
-export function ageMultiplier(raceName = '') {
-  const r = String(raceName).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  if (/(^|\s)(anao|meio-elfo|qareen)/.test(r)) return 2;
-  if (/(dahllan|duende|eiradaan|elfo|golem|osteon|satiro|silfide)/.test(r) && !/meio-elfo/.test(r)) return 5;
-  if (/(goblin|trog)/.test(r)) return 0.7;
-  return 1;
-}
 
 /**
  * Efeitos da idade escolhida.

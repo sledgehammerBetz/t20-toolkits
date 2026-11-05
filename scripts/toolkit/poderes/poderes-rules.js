@@ -13,19 +13,6 @@
  */
 import { fold } from '../core/t20.js';
 
-export const JDA = 'Jogo do Ano';
-export const HA = 'Heróis de Arton';
-
-/** Poderes automatizados (o id é a chave do estado e das notas). */
-export const POWERS = Object.freeze([
-  { id: 'marca', power: 'Marca da Presa', book: `${JDA} p. 50`, text: 'O bônus de dano só vale contra a criatura marcada: ao usar o poder com um alvo selecionado, o Toolkit guarda a presa e desmarca o bônus nos ataques contra outros alvos.' },
-  { id: 'inimigo', power: 'Inimigo de', book: `${JDA} p. 51`, text: 'Ao usar Marca da Presa contra uma criatura do tipo escolhido, o dobro de dados vem marcado; contra outros tipos, desmarcado.' },
-  { id: 'furtivo', power: 'Ataque Furtivo', book: `${JDA} p. 73`, text: 'Vem marcado contra alvo desprevenido; uma vez por rodada (o segundo uso na rodada fica bloqueado). Flanco não é detectado: marque à mão.' },
-  { id: 'sangue', power: 'Sangue dos Inimigos', book: `${JDA} p. 42`, text: 'Em fúria, cada acerto crítico ou inimigo levado a 0 PV no seu turno soma +1 em ataque e dano até o fim da cena (limite = nível). Fora da fúria fica bloqueado.' },
-  { id: 'estudar', power: 'Estudar o Adversário', book: `${HA} p. 78`, text: 'O primeiro ataque errado na rodada soma +2 contra aquele alvo até o fim da cena; a janela de ataque já traz o acúmulo do alvo selecionado.' },
-  { id: 'primeiro', power: 'Primeiro Sangue', book: `${HA} p. 62`, text: '+2 no ataque e dano dois passos maior, só na primeira rodada do combate.' }
-]);
-
 /** Qual automação cuida deste efeito de uso (pelo nome do efeito). */
 export function effectKind(name) {
   const n = fold(name);

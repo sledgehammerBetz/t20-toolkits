@@ -2,7 +2,7 @@
  * Golpe Pessoal (Guerreiro, JdA p. 65–66; novos efeitos em Heróis de Arton p. 68).
  * Personagem: Guerreiro 5 com For 3, Golpe Pessoal e Espada Longa.
  * Confere o custo, o efeito de uso na janela de ataque do sistema (dano, margem, 2d20, PM gastos),
- * Sacrifício, o bloqueio do Perto da Morte e o limite de PM por rodada.
+ * Sacrifício, o bloqueio do Perto da Morte, o limite de PM por rodada, Distante, Amplo e Atordoante.
  */
 import { tk, makeActor, classData, itemData, cleanup, openApp, waitFor, wait } from '../helpers.js';
 
@@ -115,6 +115,34 @@ export function golpeBatch(context) {
       assert.lengthOf(A.golpeEffects(guerreiro, extra.id), 1);
       await extra.delete();
       await waitFor(() => !A.golpeEffects(guerreiro, extra.id).length, { what: 'o efeito sumir' });
+    });
+
+    it('regras: Distante, Amplo, CD do Atordoante e duração por turno', async () => {
+      assert.deepEqual(R.distanteRange(''), { from: 'corpo a corpo', to: 'curto (9 m)' });
+      assert.equal(R.distanteRange('medium').to, 'longo (90 m)');
+      assert.equal(R.distanteRange('long').to, 'longo (90 m)');
+      const h = R.amploHits(17, [{ name: 'A', defesa: 15 }, { name: 'B', defesa: 18 }, { name: 'C' }]);
+      assert.deepEqual([h.hit.map(c => c.name), h.miss.map(c => c.name), h.unknown.map(c => c.name)], [['A'], ['B'], ['C']]);
+      assert.equal(R.atordoanteCD({ cd: 12, forca: 3 }), 15);
+      const E = await tk('core/expiry.js');
+      const start = E.untilNext({ combat: 'c', round: 2, turn: 1 }, 'start');
+      const end = E.untilNext({ combat: 'c', round: 2, turn: 1 }, 'end');
+      assert.isTrue(E.isExpired(start, { combat: 'c', round: 3, turn: 1 }));
+      assert.isFalse(E.isExpired(end, { combat: 'c', round: 3, turn: 1 }));
+      assert.isTrue(E.isExpired(end, { combat: 'c', round: 3, turn: 2 }));
+      assert.isTrue(E.isExpired(end, { combat: 'outro', round: 1, turn: 0 }));
+    });
+
+    it('Atordoante: falhou fica atordoado, e só uma vez por cena', async () => {
+      const alvo = await makeActor('Alvo do golpe');
+      const scene = await Scene.create({ name: '[Teste] Atordoante', width: 1000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      try {
+        const [tok] = await scene.createEmbeddedDocuments('Token', [{ name: 'Alvo', actorId: alvo.id, actorLink: true, x: 0, y: 0 }]);
+        const r = await A.resolveAtordoante(tok.uuid, guerreiro.uuid, 99);
+        assert.isFalse(r.passed);
+        await waitFor(() => alvo.statuses.has('atordoado'), { what: 'atordoado' });
+        assert.ok(alvo.getFlag('t20-toolkit', 'atordoadoCena'), 'marcado na cena');
+      } finally { await scene.delete(); }
     });
 
     it('a janela abre e mostra os efeitos', async () => {

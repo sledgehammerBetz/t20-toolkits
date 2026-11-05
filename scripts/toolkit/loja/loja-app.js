@@ -62,9 +62,14 @@ export class LojaApp extends ApplicationV2 {
 
   /* ---------- dados ---------- */
 
+  /** Itens com a busca e a categoria atuais. A contagem e a lista pedem o mesmo resultado: fica guardado até algo mudar. */
   rows(list = this.goods) {
+    const key = `${this.ui.category}|${this.ui.query}`;
+    if (this._rows?.list === list && this._rows.key === key) return this._rows.out;
     const q = fold(this.ui.query);
-    return (list ?? []).filter(r => (!this.ui.category || r.category === this.ui.category) && (!q || r.key.includes(q) || fold(r.packLabel).includes(q)));
+    const out = (list ?? []).filter(r => (!this.ui.category || r.category === this.ui.category) && (!q || r.key.includes(q) || fold(r.packLabel).includes(q)));
+    this._rows = { list, key, out };
+    return out;
   }
 
   cartCount() { return Object.values(this.cart.buy).reduce((s, n) => s + n, 0) + Object.values(this.cart.sell).reduce((s, n) => s + n, 0); }

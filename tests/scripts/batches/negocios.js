@@ -42,7 +42,7 @@ export function negociosBatch(context) {
     /* ---------- regras ---------- */
 
     it('45 ativos, pré-requisitos e custo para subir (exemplo do livro)', () => {
-      assert.equal(R.ATIVOS.length, 45);
+      assert.equal(R.ATIVOS_LIVRO.length, 45);
       const b = R.normalizeBusiness({ id: 'x', level: 3, assets: ['bazar', 'botica', 'oficina'] });
       assert.deepEqual(R.levelUpCost(b), { level: 4, cost: 4000, dc: 28 });
       assert.deepEqual(R.levelUpCost({ ...b, assets: ['escritorio', 'estudio'] }), { level: 4, cost: 2000, dc: 23 });

@@ -86,8 +86,8 @@ export function grantedAbilityKeys(powerKeys) {
   return out;
 }
 
-/** Classes de onde a fonte tira poderes. `own` = classes do personagem (normalizadas, com as básicas); `chosen` = classe escolhida. */
-export function sourceClasses(def, { own = [], chosen = '' } = {}) {
+/** Classes de onde a fonte tira poderes. `chosen` = classe escolhida; com 'other', quem chama filtra pelas classes do personagem. */
+export function sourceClasses(def, { chosen = '' } = {}) {
   if (!def) return [];
   if (def.classes === 'chosen') return chosen ? [fold(chosen)] : [];
   if (def.classes === 'other') return null; // qualquer classe fora de `own`; quem chama filtra
@@ -99,7 +99,7 @@ export function sourceAccepts(def, cls, { own = [], chosen = '' } = {}) {
   const key = fold(cls);
   if (!def || !key) return false;
   if (def.classes === 'other') return !own.map(fold).includes(key) && !own.map(baseClassKey).includes(key);
-  return sourceClasses(def, { own, chosen }).includes(key);
+  return sourceClasses(def, { chosen }).includes(key);
 }
 
 /** Nível efetivo que a fonte dá (mínimo 0). ctx = { total, levels }. */

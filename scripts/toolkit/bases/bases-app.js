@@ -4,6 +4,7 @@
  * Cômodos (construídos e catálogo), Mobílias (compradas, onde estão e catálogo) e Nova base (construir, comprar, receber).
  */
 import { replaceKeepingPlace } from '../ui/render.js';
+import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { cardHTML, metric } from '../ui/components.js';
@@ -201,7 +202,7 @@ export class BasesApp extends ApplicationV2 {
       const check = canBuildRoom(state, c.id);
       const pre = [c.prereq?.porte ? `base ${porteOf(c.prereq.porte).label.toLowerCase()}+` : '', ...(c.prereq?.rooms ?? []).map(id => comodoOf(id)?.name)].filter(Boolean).join(', ');
       return cardHTML({
-        name: c.name, status: check.ok ? 'allowed' : 'blocked', meta: c.short, sub: [pre ? `Pré-requisito: ${pre}` : '', !check.ok ? check.reason : ''].filter(Boolean).join(' • '),
+        name: c.name, source: c.homebrew ? 'Homebrew do mestre' : '', status: check.ok ? 'allowed' : 'blocked', meta: `${c.short}${c.homebrew ? ` • ${tib(c.cost)}` : ''}`, sub: [pre ? `Pré-requisito: ${pre}` : '', !check.ok ? check.reason : ''].filter(Boolean).join(' • '),
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="build" data-id="${c.id}" ${check.ok ? '' : 'disabled'}><i class="fa-solid fa-trowel-bricks" inert></i> Construir</button>` : ''
       });
     }).join('')}</ol>`;
@@ -231,7 +232,7 @@ export class BasesApp extends ApplicationV2 {
     const catalog = `<ol class="t20tk-bz-list">${MOBILIAS.map(m => {
       const rooms = m.outside ? `lado de fora (até ${gargoyleLimit(state)})` : m.where['*'] ? 'qualquer cômodo' : Object.keys(m.where).map(id => comodoOf(id)?.name ?? id).join(', ');
       return cardHTML({
-        name: m.name, meta: `${m.short} • ${tib(m.price)}`, sub: `Onde: ${rooms}`, status: m.outside && !gargoyleLimit(state) ? 'blocked' : 'allowed',
+        name: m.name, source: m.homebrew ? 'Homebrew do mestre' : '', meta: `${m.short} • ${tib(m.price)}`, sub: `Onde: ${rooms}`, status: m.outside && !gargoyleLimit(state) ? 'blocked' : 'allowed',
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="buy" data-id="${m.id}"><i class="fa-solid fa-cart-shopping" inert></i> Comprar</button>` : ''
       });
     }).join('')}</ol>`;
@@ -312,7 +313,8 @@ export class BasesApp extends ApplicationV2 {
     };
     let timer = null;
     const refresh = doc => { if (!relevant(doc)) return; clearTimeout(timer); timer = setTimeout(() => this.rendered && this.render(), 150); };
-    for (const hook of ['createActor', 'deleteActor', 'updateActor', 'createItem', 'deleteItem', 'updateItem']) this._hooks.push([hook, Hooks.on(hook, refresh)]);
+    // PV e PM mudam o tempo todo no combate e esta janela não os mostra.
+    for (const hook of ['createActor', 'deleteActor', 'updateActor', 'createItem', 'deleteItem', 'updateItem']) this._hooks.push([hook, Hooks.on(hook, (doc, change) => { if (hook === 'updateActor' && onlyIgnored(change, COMBAT_PATHS)) return; refresh(doc); })]);
   }
 
   _onClose(options) {

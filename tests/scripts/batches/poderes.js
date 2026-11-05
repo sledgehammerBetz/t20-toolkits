@@ -1,6 +1,6 @@
 /**
  * Automações de poderes (Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos,
- * Estudar o Adversário, Primeiro Sangue).
+ * Estudar o Adversário, Primeiro Sangue), auras, Combinações do Lutador e Baluarte.
  * Personagem: Bárbaro 3 com Sangue dos Inimigos, Marca da Presa e Espada Longa; os poderes de Heróis de Arton
  * entram como poderes simples com o mesmo nome (o suplemento pode não estar no mundo de teste).
  * Os alvos são passados direto às funções (o teste não depende de tokens no mapa).
@@ -8,6 +8,12 @@
 import { tk, makeActor, classData, itemData, addItems, cleanup, waitFor, wait } from '../helpers.js';
 
 const simplePower = name => ({ name, type: 'poder', system: { tipo: 'geral' } });
+
+/** Cria os tokens e devolve na ordem pedida (o Foundry não garante a ordem do retorno). */
+async function createTokens(scene, data) {
+  const created = await scene.createEmbeddedDocuments('Token', data);
+  return data.map(d => created.find(t => t.name === d.name));
+}
 
 /** Abre a janela de ataque do sistema, lê o campo do efeito e fecha sem atacar. */
 async function dialogField(weapon, effect) {
@@ -126,7 +132,7 @@ export function poderesBatch(context) {
       for (const a of [perto, longe]) await a.update({ 'system.attributes.pv.value': 10, 'system.attributes.pv.max': 10 });
       // Cena só de teste, sem abrir no mapa: grade de 100 px = 1,5 m.
       scene = await Scene.create({ name: '[Teste] Aura', width: 3000, height: 1000, grid: { size: 100, distance: 1.5 } });
-      [tokP, tokPerto, tokLonge] = await scene.createEmbeddedDocuments('Token', [
+      [tokP, tokPerto, tokLonge] = await createTokens(scene, [
         { name: 'Paladino', actorId: paladino.id, actorLink: true, x: 0, y: 0, disposition: 1 },
         { name: 'Perto', actorId: perto.id, actorLink: true, x: 300, y: 0, disposition: 1 },
         { name: 'Longe', actorId: longe.id, actorLink: true, x: 1500, y: 0, disposition: 1 }
@@ -175,6 +181,228 @@ export function poderesBatch(context) {
       await aura.delete();
       await AU.syncAuras(scene);
       assert.lengthOf(mirrors(perto), 0);
+    });
+  });
+
+  describe('Auras dos devotos', function () {
+    this.timeout(30000);
+    let D, devoto, inimigo, longe, aliado, scene, tokD, tokI, tokL, tokA;
+
+    before(async () => {
+      D = await tk('poderes/aura-devoto.js');
+      devoto = await makeActor('Devoto', {
+        attrs: { car: 3 },
+        items: [classData('Clérigo', 4), itemData('Aura de Medo', { type: 'poder' }), itemData('Aura de Paz', { type: 'poder' }), itemData('Aura Restauradora', { type: 'poder' })]
+      });
+      inimigo = await makeActor('Inimigo perto');
+      longe = await makeActor('Inimigo longe');
+      aliado = await makeActor('Aliado');
+      scene = await Scene.create({ name: '[Teste] Aura devoto', width: 3000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      [tokD, tokI, tokL, tokA] = await createTokens(scene, [
+        { name: 'Devoto', actorId: devoto.id, actorLink: true, x: 0, y: 0, disposition: 1 },
+        { name: 'Inimigo', actorId: inimigo.id, actorLink: true, x: 300, y: 0, disposition: -1 },
+        { name: 'Longe', actorId: longe.id, actorLink: true, x: 2000, y: 0, disposition: -1 },
+        { name: 'Aliado', actorId: aliado.id, actorLink: true, x: 200, y: 0, disposition: 1 }
+      ]);
+    });
+    after(async () => { await scene?.delete(); await cleanup(); });
+
+    it('CD do poder: 10 + metade do nível + Carisma', () => {
+      assert.equal(D.cdFor(devoto, 'medo'), 15);
+    });
+
+    it('Aura de Medo: usar o poder liga a aura, e só o inimigo dentro de 9 m testa, uma vez', async () => {
+      await D.activateDevoto(devoto, 'medo');
+      await D.activateDevoto(devoto, 'medo');
+      assert.lengthOf(devoto.effects.filter(e => e.name === 'Aura de Medo'), 1, 'não duplica');
+      assert.isTrue(D.devotoActive(devoto, 'medo'));
+      await D.syncMedo(scene);
+      const effect = devoto.effects.find(e => e.name === 'Aura de Medo');
+      assert.deepEqual(effect.getFlag('t20-toolkit', 'testados'), [tokI.id]);
+      const card = game.messages.contents.at(-1);
+      assert.include(card.content, 'Vontade CD 15');
+      await D.syncMedo(scene);
+      assert.deepEqual(effect.getFlag('t20-toolkit', 'testados'), [tokI.id], 'não pede de novo');
+    });
+
+    it('teste de Vontade: falhou fica abalado; passou fica imune por um dia', async () => {
+      const fail = await D.resolveSave('medo', tokI.uuid, devoto.uuid, 99);
+      assert.isFalse(fail.passed);
+      assert.isTrue(inimigo.statuses.has('abalado'));
+      const pass = await D.resolveSave('medo', tokL.uuid, devoto.uuid, -99);
+      assert.isTrue(pass.passed);
+      const imm = D.immuneOf(longe);
+      assert.equal(imm[`medo:${devoto.id}`], (game.time.worldTime || 0) + 86400);
+      await tokL.update({ x: 400 });
+      await D.syncMedo(scene);
+      assert.notInclude(devoto.effects.find(e => e.name === 'Aura de Medo').getFlag('t20-toolkit', 'testados'), tokL.id, 'imune não testa');
+    });
+
+    it('Aura de Paz: protege o devoto do inimigo dentro da aura, não de quem está imune', async () => {
+      assert.lengthOf(D.pazGuards(inimigo, tokI, [tokD]), 0, 'sem a aura ligada');
+      await D.activateDevoto(devoto, 'paz');
+      assert.deepEqual(D.pazGuards(inimigo, tokI, [tokD]).map(t => t.id), [tokD.id]);
+      assert.lengthOf(D.pazGuards(aliado, tokA, [tokD]), 0, 'aliado não');
+      await D.resolveSave('paz', tokI.uuid, devoto.uuid, -99); // o inimigo está abalado (−2): CD 1 às vezes falha
+      assert.lengthOf(D.pazGuards(inimigo, tokI, [tokD]), 0, 'imune por um dia');
+    });
+
+    it('Aura Restauradora: vale para o devoto e para o aliado a até 9 m', async () => {
+      assert.deepEqual(D.restauradoras(devoto, tokD).map(a => a.id), [devoto.id]);
+      assert.deepEqual(D.restauradoras(aliado, tokA).map(a => a.id), [devoto.id]);
+      await tokA.update({ x: 2500 });
+      assert.lengthOf(D.restauradoras(aliado, tokA), 0);
+    });
+  });
+  describe('Combinações do Lutador', function () {
+    this.timeout(30000);
+    let C, X, lutador, alvo, scene, tokX, desarmado, espada;
+
+    /** Poder com o efeito de uso como o do suplemento (o mundo de teste pode não ter Heróis de Arton). */
+    const comboPower = (name, effects) => ({
+      name, type: 'poder', system: { tipo: 'classe' },
+      effects: effects.map(([ename, changes = [], extra = {}]) => ({
+        name: ename, type: 'base', disabled: true, transfer: true, changes,
+        flags: { tormenta20: { onuse: true, self: false, attack: true, skill: false, ability: false, power: false, spell: false, consumable: false, aumenta: false, custo: '1', items: '', durationScene: false, ...extra } }
+      }))
+    });
+    const fakeAttack = (item, desc, total) => ({
+      content: `<div data-item-id="${item.id}"></div>`, flags: { tormenta20: { onUseEffects: [{ description: desc, cost: 1, qty: 1 }] } },
+      rolls: [{ options: { type: 'attack' }, total, dice: [{ faces: 20, results: [{ result: 10, active: true }] }] }]
+    });
+
+    before(async () => {
+      C = await tk('poderes/combinacoes-rules.js');
+      X = await tk('poderes/combinacoes.js');
+      lutador = await makeActor('Lutador', {
+        items: [
+          classData('Lutador', 3), itemData('Ataque desarmado', { type: 'arma' }), itemData('Espada Longa', { type: 'arma' }),
+          comboPower('Combinação: Boca do Estômago', [['Combinação: Boca do Estômago']]),
+          comboPower('Combinação: Chute Circular', [['Combinação: Chute Circular'], ['Chute Circular: Causa +1d6 pontos de dano para cada ponto em sua contagem de combinações.', [{ key: 'dano', mode: 2, value: '1d6', priority: null }], { aumenta: true, custo: '' }]]),
+          simplePower('Mestre das Combinações')
+        ]
+      });
+      alvo = await makeActor('Saco de pancadas');
+      desarmado = lutador.items.find(i => i.type === 'arma' && /desarmad/i.test(i.name));
+      espada = lutador.items.find(i => i.type === 'arma' && i !== desarmado);
+      scene = await Scene.create({ name: '[Teste] Combinações', width: 1000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      [, tokX] = await createTokens(scene, [
+        { name: 'Lutador', actorId: lutador.id, actorLink: true, x: 0, y: 0, disposition: 1 },
+        { name: 'Saco', actorId: alvo.id, actorLink: true, x: 100, y: 0, disposition: -1 }
+      ]);
+    });
+    after(async () => { await scene?.delete(); await cleanup(); });
+
+    it('regras: nomes do suplemento, contagem, Mestre das Combinações e duração', () => {
+      assert.deepEqual(C.comboKind('Combinação: Boca do Estômago'), { id: 'estomago', role: 'base' });
+      assert.deepEqual(C.comboKind('Chute Circular: Causa +1d6 pontos de dano'), { id: 'circular', role: 'count' });
+      assert.deepEqual(C.comboKind('Um-Dois: ataca de vários lados'), { id: 'umdois', role: 'base' });
+      assert.deepEqual(C.combosUsed(['Combinação: Quebra-guarda', 'Ataque Furtivo']), ['quebra']);
+      let e = C.comboHit(null, 'estomago', { round: 1 });
+      assert.equal(e.count, 1);
+      e = C.comboHit(e, 'estomago', { round: 2, mestre: true });
+      assert.equal(e.count, 2, 'a mesma Combinação soma +1 mesmo com Mestre');
+      e = C.comboHit(e, 'circular', { round: 2, mestre: true });
+      assert.equal(e.count, 4, 'Combinação diferente soma +2');
+      assert.equal(C.comboCount(e, 3), 4);
+      assert.equal(C.comboCount(e, 4), 0, 'uma rodada inteira sem acerto zera');
+      assert.isTrue(C.comboDecide('estomago', { unarmed: false }).disable);
+      assert.isTrue(C.comboDecide('estomago', { used: true }).disable);
+      const until = C.untilNextTurnEnd({ combat: 'c', round: 2, turn: 1 });
+      assert.isFalse(C.expired(until, { combat: 'c', round: 3, turn: 1 }));
+      assert.isTrue(C.expired(until, { combat: 'c', round: 3, turn: 2 }));
+      assert.isTrue(C.expired(until, { combat: 'c', round: 4, turn: 0 }));
+    });
+
+    it('acerto soma a contagem contra o alvo e deixa o oponente enjoado', async () => {
+      const t = { id: tokX.id, uuid: tokX.uuid, name: 'Saco', defesa: 10 };
+      const lines = await X.afterCombo(lutador, fakeAttack(desarmado, 'Combinação: Boca do Estômago', 30), { targets: [t] });
+      assert.match(lines[0][1], /contagem 2/, 'primeiro acerto com Mestre das Combinações: +2');
+      assert.equal(X.countAgainst(lutador, tokX.id), 2);
+      await waitFor(() => alvo.statuses.has('enjoado'), { what: 'enjoado no alvo' });
+      const miss = await X.afterCombo(lutador, fakeAttack(desarmado, 'Combinação: Chute Circular', 1), { targets: [t] });
+      assert.match(miss[0][1], /errou/);
+      assert.equal(X.countAgainst(lutador, tokX.id), 2, 'errar não muda a contagem');
+    });
+
+    it('janela: Combinação bloqueada na arma e liberada no ataque desarmado', async () => {
+      const effect = lutador.effects.find(e => e.name === 'Combinação: Boca do Estômago');
+      assert.ok(effect, 'o efeito passou para a ficha');
+      const onSword = await dialogField(espada, effect);
+      assert.isTrue(onSword.found && onSword.disabled, 'espada não');
+      const unarmed = await dialogField(desarmado, effect);
+      assert.isTrue(unarmed.found && !unarmed.disabled, 'desarmado sim');
+    });
+  });
+  describe('Baluarte', function () {
+    this.timeout(30000);
+    let B, BR, cavaleiro, perto, longe, inimigo, scene, tokC;
+    const fakeUse = (item, used = []) => ({
+      content: `<div data-item-id="${item.id}"></div>`,
+      flags: { tormenta20: {
+        onUseEffects: used.map(d => ({ description: d, cost: 2, qty: 1 })),
+        effects: [[{ name: 'Baluarte', type: 'base', img: 'icons/svg/shield.svg', disabled: false, duration: { rounds: 1 },
+          changes: [{ key: 'system.attributes.defesa.bonus', mode: 2, value: 4, priority: null }, { key: 'system.modificadores.pericias.resistencia', mode: 2, value: 4, priority: null }],
+          flags: { tormenta20: { onuse: false } } }]]
+      } }
+    });
+
+    before(async () => {
+      BR = await tk('poderes/baluarte-rules.js');
+      B = await tk('poderes/baluarte.js');
+      cavaleiro = await makeActor('Cavaleiro', { items: [classData('Cavaleiro', 7), itemData('Baluarte', { type: 'poder' })] });
+      perto = await makeActor('Aliado adjacente');
+      longe = await makeActor('Aliado a 6 m');
+      inimigo = await makeActor('Inimigo adjacente');
+      scene = await Scene.create({ name: '[Teste] Baluarte', width: 2000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      [tokC] = await createTokens(scene, [
+        { name: 'Cavaleiro', actorId: cavaleiro.id, actorLink: true, x: 0, y: 0, disposition: 1 },
+        { name: 'Perto', actorId: perto.id, actorLink: true, x: 100, y: 100, disposition: 1 },
+        { name: 'Longe', actorId: longe.id, actorLink: true, x: 400, y: 0, disposition: 1 },
+        { name: 'Inimigo', actorId: inimigo.id, actorLink: true, x: 0, y: 100, disposition: -1 }
+      ]);
+    });
+    after(async () => { await scene?.delete(); await cleanup(); });
+
+    it('regras: aumentos a cada quatro níveis e aliados no 7º e no 15º', () => {
+      assert.equal(BR.maxAumentos(4), 0);
+      assert.equal(BR.maxAumentos(5), 1);
+      assert.equal(BR.maxAumentos(17), 4);
+      assert.isTrue(BR.baluarteDecide('adjacentes', 6).disable);
+      assert.isNull(BR.baluarteDecide('adjacentes', 7));
+      assert.isTrue(BR.baluarteDecide('curto', 14).disable);
+      assert.equal(BR.baluarteKind('afeta aliados em alcance curto'), 'curto');
+      assert.equal(BR.allyReach(['adjacentes', 'curto']), 'curto');
+      const until = BR.untilNextTurnStart({ combat: 'c', round: 2, turn: 1 });
+      assert.isFalse(BR.startedNextTurn(until, { combat: 'c', round: 3, turn: 0 }));
+      assert.isTrue(BR.startedNextTurn(until, { combat: 'c', round: 3, turn: 1 }));
+      assert.equal(B.baluarteLevel(cavaleiro), 7);
+    });
+
+    it('sem a opção de aliados: só o cavaleiro recebe', async () => {
+      const item = cavaleiro.items.find(i => i.type === 'poder');
+      await B.afterBaluarte(cavaleiro, fakeUse(item), { token: tokC });
+      assert.ok(cavaleiro.effects.find(e => e.name === 'Baluarte' && e.flags?.['t20-toolkit']?.baluarte));
+      assert.notOk(perto.effects.find(e => e.flags?.['t20-toolkit']?.baluarte));
+    });
+
+    it('aliados adjacentes: só o aliado encostado, não o inimigo nem o de longe', async () => {
+      const item = cavaleiro.items.find(i => i.type === 'poder');
+      const lines = await B.afterBaluarte(cavaleiro, fakeUse(item, ['afeta aliados adjacentes']), { token: tokC });
+      assert.match(lines.at(-1)[1], /Perto/);
+      const e = perto.effects.find(x => x.flags?.['t20-toolkit']?.baluarte);
+      assert.ok(e, 'aliado adjacente recebe');
+      assert.equal(String(e.changes.find(c => c.key === 'system.attributes.defesa.bonus').value), '4');
+      assert.notOk(longe.effects.find(x => x.flags?.['t20-toolkit']?.baluarte), 'o de longe não');
+      assert.notOk(inimigo.effects.find(x => x.flags?.['t20-toolkit']?.baluarte), 'inimigo não');
+      assert.lengthOf(cavaleiro.effects.filter(x => x.flags?.['t20-toolkit']?.baluarte), 1, 'o novo substitui o anterior');
+    });
+
+    it('alcance curto: o aliado a 6 m também recebe', async () => {
+      const item = cavaleiro.items.find(i => i.type === 'poder');
+      await B.afterBaluarte(cavaleiro, fakeUse(item, ['afeta aliados em alcance curto']), { token: tokC });
+      assert.ok(longe.effects.find(x => x.flags?.['t20-toolkit']?.baluarte));
+      assert.lengthOf(perto.effects.filter(x => x.flags?.['t20-toolkit']?.baluarte), 1);
     });
   });
 }

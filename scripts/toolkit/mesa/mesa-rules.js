@@ -16,9 +16,6 @@ export function d20Status(roll) {
   return { value, critical: value >= critical, fumble: value <= fumble };
 }
 
-/** É rolagem de ataque (d20 com margem de crítico)? */
-export const isAttackRoll = roll => roll?.options?.type === 'attack' || !!(roll?.dice?.[0] && Number(roll.dice[0].faces) === 20 && roll.dice[0].options?.critical);
-
 /** Opções do d20 que o sistema guarda nos termos e que se perdem ao refazer a rolagem a partir da fórmula. */
 export const D20_OPTION_KEYS = Object.freeze(['critical', 'fumble', 'target']);
 
@@ -150,3 +147,25 @@ export function pathSquares(offsets = []) {
   for (let k = 1; k < offsets.length; k++) n += stepSquares(offsets[k - 1], offsets[k]);
   return n;
 }
+
+/* ---------- metade do custo ---------- */
+
+/**
+ * Metade do custo em PM (Alta Arcana, Artista Completo): o efeito de uso tem a mudança `custo` = "/2".
+ * O sistema 1.5.015 mostra a metade no cartão, mas gasta o custo cheio (máximo(custo, 1) + custoPM).
+ * Devolve a diferença, sem deixar o custo abaixo de 1 PM. `custo`: custo depois dos aprimoramentos;
+ * `baseCusto`: custo do item sem eles (o sistema só gasta quando um dos dois passa de 0).
+ */
+export function halfCostRefund({ custo, baseCusto = 0, custoPM = 0, truque = false } = {}) {
+  if (truque || !(Number(custo) > 0 || Number(baseCusto) > 0)) return 0;
+  const spent = Math.max(Number(custo) || 0, 1) + (Number(custoPM) || 0);
+  const due = Math.max(1, Math.floor(spent / 2));
+  return Math.max(0, spent - due);
+}
+
+/** Truque como o sistema decide: magia com um aprimoramento de custo -1 ou não numérico (aí não gasta PM). */
+export const usedAsTruque = (type, onUseEffects = []) => type === 'magia'
+  && onUseEffects.some(e => e?.cost !== '' && e?.cost !== undefined && !Number(e.cost + 1));
+
+/** É a mudança que corta o custo pela metade. */
+export const isHalfCostChange = ch => ch?.key === 'custo' && String(ch?.value ?? '').trim() === '/2';

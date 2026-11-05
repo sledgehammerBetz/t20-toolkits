@@ -64,7 +64,16 @@ export function restoreState(root, { scroll, open, focus }) {
     const keyOf = keyer(root);
     const wanted = new Map(scroll);
     if (wanted.has('')) { targets.push([root, wanted.get('')]); wanted.delete(''); }
+    // A última parte da chave descreve o próprio elemento ([área] ou tag.classes:posição): só os que batem
+    // com ela têm a chave inteira montada (montar para cada elemento de uma lista longa custava caro).
+    const own = new Set([...wanted.keys()].map(k => {
+      const last = k.slice(k.lastIndexOf('>') + 1);
+      return last.startsWith('[') ? last : last.slice(0, last.lastIndexOf(':'));
+    }));
+    const tags = new Set([...own].filter(o => !o.startsWith('[')).map(o => o.split('.')[0]));
     if (wanted.size) for (const e of root.querySelectorAll('*')) {
+      const region = e.dataset?.region;
+      if (region ? !own.has(`[${region}]`) : (!tags.has(e.tagName) || !own.has(sigOf(e)))) continue;
       const k = keyOf(e);
       if (wanted.has(k)) { targets.push([e, wanted.get(k)]); wanted.delete(k); if (!wanted.size) break; }
     }

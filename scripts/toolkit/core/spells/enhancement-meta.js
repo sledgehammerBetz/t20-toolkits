@@ -11,32 +11,7 @@ import {
   eng5RelevantChangeKey
 } from "./enhancement-parsers.js";
 
-import {
-  SCHOOL_LABELS,
-  eng4ExecutionKey,
-  eng4ExecutionLabel,
-  eng4RangeKey,
-  eng4RangeLabel,
-  labelFrom,
-  spellTypeLabel,
-  resistanceSkillLabel,
-  eng4TranslateDurationLiteral,
-  eng4DurationKey,
-  eng4DurationLabel
-} from "./spell-metadata.js";
-
-import {
-  semanticProfileMatches,
-  buildSemanticProfile,
-  buildEnhancementSemanticEntries,
-  functionLabel,
-  elementLabel,
-  conditionLabel,
-  targetTypeLabel,
-  targetRelationLabel,
-  targetCountLabel,
-  defenseLabel
-} from "./spell-semantics.js";
+import { eng4RangeKey, eng4ExecutionKey, eng4TranslateDurationLiteral, eng4DurationKey } from "./spell-metadata.js";
 
 function clean(value) {
   return String(value ?? "").trim();
@@ -47,11 +22,6 @@ function norm(value) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-BR");
-}
-
-function num(value, fallback = 0) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 function rangeKeyFromChange(value) {
@@ -251,18 +221,3 @@ export function buildEnhancementMetaFromIndex(spell) {
   spell._eng6EnhancementMeta = meta;
   return meta;
 }
-
-function controlValue(root, selector, fallback = "") {
-  return root?.querySelector?.(selector)?.value ?? fallback;
-}
-
-function controlChecked(root, selector) {
-  return Boolean(root?.querySelector?.(selector)?.checked);
-}
-
-/**
- * Motor completo de filtros do Criador.
- *
- * O estado mutável da janela é recebido por callbacks. Dessa forma o motor
- * permanece isolado, mas preserva o comportamento validado do runtime antigo.
- */

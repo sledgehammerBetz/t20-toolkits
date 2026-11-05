@@ -62,11 +62,6 @@ export function divineTheft(level, total) {
   return Math.floor(Math.max(0, total) / 10);
 }
 
-/** Bônus fixo do teste de Usurpar: perícia + penalidade de armadura (≤ 0) − 5 se símbolo sagrado visível. */
-export function usurpBonus({ skill = 0, armorPenalty = 0, holySymbol = false }) {
-  return (Number(skill) || 0) + Math.min(0, Number(armorPenalty) || 0) - (holySymbol ? 5 : 0);
-}
-
 /**
  * Efeito temporário do Roubo Divino: um aprimoramento (flags.tormenta20.onuse) só desta magia,
  * que reduz o custo (custo negativo) e soma na CD (change "cd" → resistencia.bonus).

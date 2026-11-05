@@ -2,15 +2,19 @@
  * Grupo — dados e ações: membros (setting de mundo `grupo`), estoque comum (um ator "simple" do sistema que todos
  * os jogadores controlam), moedas e itens entre ficha e estoque, divisão do dinheiro e o tesouro por ND.
  *
+ * Mestre: descanso do grupo inteiro (a janela de descanso do sistema, com os membros) e pedido de teste de perícia
+ * (cartão no chat com um botão por personagem e a janela na tela de cada jogador, em teste-pedido.js). Transferência direta de itens e moedas entre dois membros.
+ *
  * Quem mexe no estoque é o próprio jogador (o estoque é dele também). Se o mestre tirou a permissão, ou quando a ação
  * mexe na ficha de outro jogador (dividir o dinheiro), o pedido vai para o mestre pelo socket (core/socket.js).
  */
 import { MODULE_ID } from '../../constants.js';
-import { fold, actorClasses, actorLevel } from '../core/t20.js';
+import { fold, actorClasses, actorLevel, escapeHtml } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
 import { postCard } from '../ui/chat.js';
+import { installTestRequests, requestTest as requestTestCore, rollRequestedTest, requestOf, sendPrompts, recordResult } from './teste-pedido.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { normalizeBonds, setBond } from './lacos-rules.js';
 import { rollTreasure as rollTreasureRules, finalEntries, treasureTotals, KINDS } from './tesouro-rules.js';
@@ -27,6 +31,8 @@ export function registerGrupoSetting() {
   });
   registerGmAction('grupo.split', (payload, user) => splitCoins({ user }));
   registerGmAction('grupo.stash', (payload, user) => stashOp(payload, user));
+  registerGmAction('grupo.transfer', (payload, user) => transferOp(payload, user));
+  installTestRequests();
 }
 
 export function normalizeGroup(raw = {}) {
@@ -225,15 +231,71 @@ export async function splitCoins({ user = game.user } = {}) {
 }
 export const requestSplit = () => gmCall('grupo.split', {});
 
+/* ---------- transferência entre personagens ---------- */
+
+/** Itens ou moedas de uma ficha para outra. Quem pede precisa controlar a ficha de origem. */
+async function transferOp({ fromId, toId, itemId = null, qty = null, tc = 0 }, user = game.user) {
+  const from = game.actors.get(fromId), to = game.actors.get(toId);
+  if (!from || !to) throw new Error('Personagem não encontrado.');
+  if (from === to) throw new Error('Escolha outro personagem.');
+  if (!user.isGM && !from.testUserPermission(user, 'OWNER')) throw new Error(`Sem permissão na ficha de ${from.name}.`);
+  if (itemId) {
+    const data = await takeItem(from, itemId, qty);
+    await giveItems(to, [data]);
+    await postCard(from, { tool: 'grupo', tone: 'success', title: 'Item entregue', subtitle: `${from.name} → ${to.name}`, items: [{ name: data.name, img: data.img, note: `× ${data.system?.qtd ?? 1}` }] });
+    return { ok: true, name: data.name };
+  }
+  const n = Math.floor(Number(tc) || 0);
+  if (!(n > 0)) throw new Error('Informe quanto em T$.');
+  const next = payCoins(coinsOf(from), n);
+  if (!next) throw new Error(`${from.name} não tem ${formatTC(n)}.`);
+  await from.update(coinUpdate(next));
+  await to.update(coinUpdate(addCoins(coinsOf(to), n)));
+  await postCard(from, { tool: 'grupo', tone: 'success', title: 'Dinheiro entregue', subtitle: `${from.name} → ${to.name}`, rows: [['Valor', formatTC(n)]] });
+  return { ok: true, tc: n };
+}
+
+/** Entrega direto se este usuário controla as duas fichas; senão o mestre executa. */
+export async function transfer(payload) {
+  const from = game.actors.get(payload.fromId), to = game.actors.get(payload.toId);
+  return from?.isOwner && to?.isOwner ? transferOp(payload, game.user) : gmCall('grupo.transfer', payload);
+}
+
+/* ---------- mestre: descanso e pedido de teste ---------- */
+
+/** Descanso do grupo: a janela de descanso do sistema com todos os membros (condição, extras, cuidados). */
+export async function restGroup(members = groupMembers()) {
+  if (!game.user?.isGM) throw new Error('Só o mestre faz o descanso do grupo.');
+  if (!members.length) throw new Error('O grupo não tem membros.');
+  const Dialog = globalThis.tormenta20?.applications?.RestConfigDialog;
+  if (!Dialog) throw new Error('A janela de descanso do Tormenta20 não está disponível.');
+  return Dialog.create(members);
+}
+
+/** Perícias que algum membro tem: [{ key, label }], em ordem alfabética. */
+export function groupSkills(members = groupMembers()) {
+  const out = new Map();
+  for (const m of members) for (const sk of sheetSkills(m)) if (!out.has(sk.key)) out.set(sk.key, sk.label);
+  return [...out].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+}
+
+/** Pedido de teste com o nome do grupo no cartão (o resto em teste-pedido.js). */
+export const requestTest = (opts = {}) => requestTestCore({ speaker: getGroup().name, ...opts });
+export { rollRequestedTest, requestOf, sendPrompts, recordResult };
+
 /* ---------- tesouro ---------- */
 
 let index = null;
-/** Itens físicos de todos os compêndios de Item (com ou sem preço): { byUuid, byName } com o do sistema primeiro. */
+/**
+ * Itens físicos de todos os compêndios de Item (com ou sem preço): { byUuid, byName } com o do sistema primeiro.
+ * Refeito quando o índice comum muda ("Recarregar compêndios").
+ */
 async function itemIndex() {
-  if (index) return index;
   const { getCompendiumIndex } = await import('../core/spell-index.js');
+  const src = getCompendiumIndex();
+  if (index?.src === src) return index;
   const byUuid = new Map(), byName = new Map();
-  for (const { pack, entries } of await getCompendiumIndex()) {
+  for (const { pack, entries } of await src) {
     const core = pack.collection.startsWith('tormenta20.');
     for (const e of entries) {
       if (!PHYSICAL_TYPES.includes(e.type)) continue;
@@ -243,7 +305,7 @@ async function itemIndex() {
       if (!byName.has(k) || (core && !byName.get(k).core)) byName.set(k, row);
     }
   }
-  index = { byUuid, byName };
+  index = { src, byUuid, byName };
   return index;
 }
 
@@ -293,15 +355,18 @@ export const treasureDeps = () => ({
  * Rola o tesouro. Sem `deps` (uso normal), soma o bônus da Sala do Tesouro de uma base onde algum membro mora
  * (Heróis de Arton, p. 249: +5% em todo d% de tesouro aleatório, no máximo 100). `bonus` força outro valor.
  */
-export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = null }, deps = null) {
+export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = null, homebrew = null }, deps = null) {
   const auto = !deps;
+  if (homebrew === null) {
+    try { homebrew = (await import('../homebrew/homebrew-actions.js')).treasuresForNd(nd); } catch (e) { console.warn('[T20 Toolkit] Homebrew:', e); homebrew = []; }
+  }
   deps ??= treasureDeps();
   let b = Number(bonus) || 0;
   if (bonus === null && auto) {
     try { b = (await import('../bases/bases-actions.js')).groupTreasureBonus(); } catch (e) { console.warn('[T20 Toolkit] Bases:', e); b = 0; }
   }
   const d = b ? { ...deps, roll: async f => { const v = await deps.roll(f); return f === '1d100' ? Math.min(100, v + b) : v; } } : deps;
-  const result = await rollTreasureRules({ nd, kind, count }, d);
+  const result = await rollTreasureRules({ nd, kind, count, homebrew }, d);
   if (b) result.bonus = b;
   return result;
 }
@@ -314,6 +379,7 @@ export function entryLabel(e) {
   if (e.kind === 'coins') return `${e.amount.toLocaleString('pt-BR')} ${e.currency}`;
   if (e.kind === 'riqueza') return `Riqueza ${e.tier === 'media' ? 'média' : e.tier} de ${formatTC(e.value * 10)}`;
   if (e.kind === 'choice') return e.options.map(entryLabel).join(' ou ');
+  if (e.kind === 'proprio') return `${e.name}${e.value ? ` (${formatTC(e.value * 10)})` : ''}`;
   const extra = e.labels?.length ? ` (${e.labels.join(', ')})` : '';
   return `${e.superior ? `${e.name} superior` : e.name}${extra}${e.note ? ` — ${e.note}` : ''}`;
 }
@@ -340,6 +406,13 @@ export async function entryItemData(e) {
       name: `Riqueza ${e.tier === 'media' ? 'média' : e.tier} (${formatTC(e.value * 10)})`, type: 'tesouro', img: 'icons/svg/item-bag.svg',
       system: { preco: e.value, qtd: 1, description: { value: `<p>Riqueza (Tabela 8-2, Tormenta20 JdA p. 330). Exemplos: ${e.examples}.</p>` } },
       flags: { [MODULE_ID]: { tesouro: { riqueza: e.tier } } }
+    };
+  }
+  if (e.kind === 'proprio') {
+    return {
+      name: e.name, type: 'tesouro', img: 'icons/svg/item-bag.svg',
+      system: { preco: e.value, qtd: 1, description: { value: `<p>${escapeHtml(e.note || 'Tesouro do mestre.')}</p><p><em>Homebrew do mestre</em></p>` } },
+      flags: { [MODULE_ID]: { tesouro: { homebrew: e.homebrew ?? null } } }
     };
   }
   if (e.kind !== 'item') return null;
@@ -406,7 +479,7 @@ export async function applyUpgradeEffects(items) {
 export async function deliverTreasure(result, { actor = null } = {}) {
   const entries = finalEntries(result);
   const tc = entries.filter(e => e.kind === 'coins').reduce((s, e) => s + e.tc, 0);
-  const items = (await Promise.all(entries.filter(e => e.kind === 'item' || e.kind === 'riqueza').map(entryItemData))).filter(Boolean);
+  const items = (await Promise.all(entries.filter(e => ['item', 'riqueza', 'proprio'].includes(e.kind)).map(entryItemData))).filter(Boolean);
   if (actor) {
     if (!actor.isOwner) throw new Error('Sem permissão nessa ficha.');
     if (tc > 0) await actor.update(coinUpdate(addCoins(coinsOf(actor), tc)));

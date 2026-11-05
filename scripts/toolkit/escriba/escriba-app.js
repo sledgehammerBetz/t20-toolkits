@@ -8,7 +8,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
 import { SPELL_SCHOOLS, SPELL_TYPES, escapeHtml, fold, actorClasses, arcanistPaths, actorSpells, hasPower, trainedSkillMatching } from '../core/t20.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
-import { getSpellCatalog, classifySpell } from '../core/spells/spell-catalog.js';
+import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { getSpellIndex } from '../core/spell-index.js';
@@ -38,7 +38,7 @@ export class EscribaApp extends ApplicationV2 {
   constructor({ actor = null, ...options } = {}) {
     super({ id: `t20tk-escriba-${actor?.id ?? 'livre'}`, ...options });
     this.actor = actor;
-    this.view = { tab: 'scrolls', query: '' };
+    this.view = { tab: 'scrolls' };
     this.sf = { ...EMPTY_FILTERS, panel: false };
     this.index = null;
     this._hooks = [];
@@ -46,9 +46,17 @@ export class EscribaApp extends ApplicationV2 {
 
   get title() { return this.actor ? `Escriba Arcano — ${this.actor.name}` : 'Escriba Arcano'; }
 
-  async _prepareContext() {
-    if (!this.index || !this.catalog) [this.index, this.catalog] = await Promise.all([getSpellIndex(), getSpellCatalog()]);
-    this.sfOptions ??= filterOptions(this.catalog.spells.filter(s => ['arc', 'uni'].includes(s.type)), this.catalog.packs);
+  async _prepareContext(options = {}) {
+    if (!this.index || !this.catalog) {
+      [this.index, this.catalog] = await Promise.all([getSpellIndex(), getSpellCatalog()]);
+      // Listas que só dependem dos compêndios: montadas uma vez, não a cada redesenho.
+      this.arcane = this.catalog.spells.filter(s => ['arc', 'uni'].includes(s.type));
+      this.sfOptions = filterOptions(this.arcane, this.catalog.packs);
+      this.byUuid = new Map(this.index.spells.map(s => [s.uuid, s]));
+      this.byKey = new Map(this.index.spells.map(s => [s.key, s]));
+    }
+    // Mudou só um filtro: a ficha é a mesma.
+    if (options.filtersOnly && this.ctxData) return this.ctxData;
     const actor = this.actor;
     const classes = actorClasses(actor);
     const paths = arcanistPaths(actor);
@@ -59,14 +67,9 @@ export class EscribaApp extends ApplicationV2 {
       hasPower: hasPower(actor, 'Escriba Arcano'),
       scribeSkill: trainedSkillMatching(actor, 'escriba')
     });
-    const byUuid = new Map(this.index.spells.map(s => [s.uuid, s]));
-    const byKey = new Map(this.index.spells.map(s => [s.key, s]));
     const scrolls = [...(actor?.items ?? [])]
       .filter(i => i.type === 'consumivel' && i.system?.tipo === 'scroll')
-      .map(i => {
-        const spell = this.#scrollSpell(i, byUuid, byKey);
-        return { item: i, spell };
-      });
+      .map(i => ({ item: i, spell: this.#scrollSpell(i, this.byUuid, this.byKey) }));
     this.ctxData = {
       arc, req, scrolls,
       maxCircle: arc?.maxCircle ?? 0,
@@ -122,11 +125,16 @@ export class EscribaApp extends ApplicationV2 {
       <ol class="t20tk-bz-list t20tk-es-list" data-region="results">${this.#renderRows()}</ol>`);
   }
 
+  /** Linhas da aba atual. A contagem e a lista pedem o mesmo resultado: fica guardado até a ficha, a aba ou um filtro mudar. */
   #rows() {
     const c = this.ctxData;
-    if (this.view.tab === 'scrolls') return c.scrolls.map(({ item, spell }) => ({ spell, label: item.name, scroll: item }));
-    const res = filterSpells(this.catalog.spells.filter(s => ['arc', 'uni'].includes(s.type)), this.sf);
-    return res.results.map(({ spell, via }) => ({ spell, via, label: spell.name }));
+    const key = `${this.view.tab}|${JSON.stringify(this.sf)}`;
+    if (this._rows?.ctx === c && this._rows.key === key) return this._rows.list;
+    const list = this.view.tab === 'scrolls'
+      ? c.scrolls.map(({ item, spell }) => ({ spell, label: item.name, scroll: item }))
+      : filterSpells(this.arcane, this.sf).results.map(({ spell, via }) => ({ spell, via, label: spell.name }));
+    this._rows = { ctx: c, key, list };
+    return list;
   }
 
   #renderRows() {
@@ -152,7 +160,7 @@ export class EscribaApp extends ApplicationV2 {
 
   _onRender() {
     bindSpellFilterPanel(this.element, this.sf, kind => {
-      if (kind !== 'query') return this.render();
+      if (kind !== 'query') return this.render({ filtersOnly: true });
       this.element.querySelector('[data-region="results"]').innerHTML = this.#renderRows();
       const c = this.element.querySelector('[data-sf-count]'); if (c) c.textContent = `${this.#rows().length} magias`;
     });
@@ -174,7 +182,7 @@ export class EscribaApp extends ApplicationV2 {
     const actor = this.actor;
     const c = this.ctxData;
     if (!actor?.isOwner) return ui.notifications.warn('Você não tem permissão para alterar esta ficha.');
-    const spell = this.index.spells.find(s => s.uuid === target.dataset.uuid);
+    const spell = this.byUuid.get(target.dataset.uuid);
     if (!spell) return;
     const cost = copyCost(spell.circle);
     if (!cost) return ui.notifications.warn('Círculo da magia não identificado.');

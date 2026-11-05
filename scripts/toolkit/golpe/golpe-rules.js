@@ -171,3 +171,33 @@ export function sifaoGain(damage, { level = 0, already = 0 } = {}) {
   const want = Math.floor((Number(damage) || 0) / 10);
   return Math.max(0, Math.min(want, Math.max(0, level - already)));
 }
+
+/* ---------- efeitos que o Toolkit agora ajuda a resolver ---------- */
+
+/** Raio do Amplo: alcance curto. */
+export const AMPLO_RANGE = 9;
+
+const RANGE_STEPS = [['melee', 'corpo a corpo'], ['short', 'curto (9 m)'], ['medium', 'médio (30 m)'], ['long', 'longo (90 m)']];
+
+/** Distante: um passo de alcance acima do da arma (`system.alcance`: '', '-', 'none' = corpo a corpo). */
+export function distanteRange(alcance) {
+  const key = ['short', 'medium', 'long'].includes(alcance) ? alcance : 'melee';
+  const i = RANGE_STEPS.findIndex(([k]) => k === key);
+  const next = RANGE_STEPS[Math.min(RANGE_STEPS.length - 1, i + 1)];
+  return { from: RANGE_STEPS[i][1], to: next[1] };
+}
+
+/** Amplo: quem o único teste de ataque atinge. `targets`: [{ id, name, defesa }]. */
+export function amploHits(total, targets = []) {
+  const t = Number(total);
+  const hit = [], miss = [], unknown = [];
+  for (const c of targets) {
+    const d = Number(c.defesa);
+    if (!Number.isFinite(t) || !Number.isFinite(d) || d <= 0) unknown.push(c);
+    else (t >= d ? hit : miss).push(c);
+  }
+  return { hit, miss, unknown };
+}
+
+/** CD do Atordoante: 10 + metade do nível + Força (a CD do personagem no sistema já tem 10 + metade do nível). */
+export const atordoanteCD = ({ cd = 10, forca = 0 } = {}) => (Number(cd) || 10) + (Number(forca) || 0);

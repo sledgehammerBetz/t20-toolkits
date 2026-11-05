@@ -43,8 +43,8 @@ export function dominiosBatch(context) {
     /* ---------- regras ---------- */
 
     it('80 construções em cinco grupos, todas com pré-requisitos válidos', () => {
-      assert.equal(R.CONSTRUCOES.length, 80);
-      const by = R.CONSTRUCOES.reduce((m, c) => ({ ...m, [c.skill]: (m[c.skill] ?? 0) + 1 }), {});
+      assert.equal(R.CONSTRUCOES_LIVRO.length, 80);
+      const by = R.CONSTRUCOES_LIVRO.reduce((m, c) => ({ ...m, [c.skill]: (m[c.skill] ?? 0) + 1 }), {});
       assert.deepEqual(by, { nobr: 40, guer: 10, enga: 10, reli: 10, mist: 10 });
       for (const c of R.CONSTRUCOES) for (const n of c.needs) assert.ok(R.construcaoOf(n), `${c.id} → ${n}`);
       assert.equal(R.UNIDADES.length, 7);

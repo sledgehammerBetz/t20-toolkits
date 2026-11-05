@@ -11,9 +11,11 @@ import { formatTC, formatCoins, coinsOf, totalTC, toTC } from '../core/wallet.js
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { NDS, KINDS, TESOURO_POR_CENA, treasureTotals } from './tesouro-rules.js';
 import { AXES, bondGraph, feelingLabels, bondTone } from './lacos-rules.js';
+import { ROLL_MODES } from './teste-rules.js';
 import {
   getGroup, setGroup, groupMembers, getStash, createStash, addMember, removeMember, playerCharacters, isMember,
-  memberCard, skillTable, actorBonds, saveBond, groupLevel, stash, splitCoins, requestSplit, rollTreasure, postTreasure, deliverTreasure, entryLabel
+  memberCard, skillTable, actorBonds, saveBond, groupLevel, stash, splitCoins, requestSplit, rollTreasure, postTreasure, deliverTreasure, entryLabel,
+  transfer, restGroup, groupSkills, requestTest
 } from './grupo-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -44,6 +46,10 @@ export class GrupoApp extends ApplicationV2 {
       rollTreasure: GrupoApp.#onRollTreasure,
       pickChoice: GrupoApp.#onPickChoice,
       deliver: GrupoApp.#onDeliver,
+      rest: GrupoApp.#onRest,
+      requestTest: GrupoApp.#onRequestTest,
+      give: GrupoApp.#onGive,
+      giveCoins: GrupoApp.#onGiveCoins,
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: GrupoApp.#onOpenSheet
@@ -53,7 +59,7 @@ export class GrupoApp extends ApplicationV2 {
   constructor({ actor = null, view = null, ...options } = {}) {
     super(options);
     this.actor = actor;
-    this.ui = { view: view ?? 'membros', coins: 0, nd: '1', kind: 'padrao', count: 1 };
+    this.ui = { view: view ?? 'membros', coins: 0, nd: '1', kind: 'padrao', count: 1, testSkill: '', testCd: '', testWho: null, testSecret: false, testMode: 'publicroll', giveTo: '' };
     this.treasure = null;
     this.delivered = null;
     this._hooks = [];
@@ -90,7 +96,7 @@ export class GrupoApp extends ApplicationV2 {
         ${getStash(group) ? '' : '<button type="button" class="t20tk-ui-button" data-action="createStash"><i class="fa-solid fa-box-archive" inert></i> Criar estoque</button>'}
       </div>
       <div class="t20tk-loja-drop" data-grupo-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste personagens para cá</div>
-    </section>` : '';
+    </section>${members.length ? this.#renderGmTools(members) : ''}` : '';
     if (!members.length) return `${gmBar}<p class="t20tk-bz-empty">${gm ? 'Nenhum membro ainda. Adicione os personagens dos jogadores ou arraste fichas.' : 'O mestre ainda não montou o grupo.'}</p>`;
     const cards = members.map(memberCard).map(c => `<article class="t20tk-gr-card${this.actor?.id === c.id ? ' is-self' : ''}">
       <button type="button" class="t20tk-gr-portrait" data-action="openActor" data-id="${c.id}" aria-label="Abrir ficha de ${escapeHtml(c.name)}"><img src="${escapeHtml(c.img)}" alt=""></button>
@@ -104,6 +110,28 @@ export class GrupoApp extends ApplicationV2 {
       </div>
     </article>`).join('');
     return `${gmBar}<div class="t20tk-gr-cards">${cards}</div>`;
+  }
+
+  /** Mestre: descanso do grupo e pedido de teste de perícia. */
+  #renderGmTools(members) {
+    const skills = groupSkills(members);
+    if (!skills.some(sk => sk.key === this.ui.testSkill)) this.ui.testSkill = skills.find(sk => sk.key === 'perc')?.key ?? skills[0]?.key ?? '';
+    const who = new Set(this.ui.testWho ?? members.map(m => m.id));
+    return `<section class="t20tk-fab-section t20tk-gr-gm" data-grupo-gmtools>
+      <h3>Ações do mestre</h3>
+      <div class="t20tk-wz-chips">
+        <button type="button" class="t20tk-ui-button" data-action="rest"><i class="fa-solid fa-bed" inert></i> Descanso do grupo</button>
+        <span class="t20tk-bz-note">Abre o descanso do sistema com os ${members.length} membros (condição, PV e PM extras, cuidados).</span>
+      </div>
+      <div class="t20tk-loja-grid">
+        <label class="t20tk-pl-field">Perícia <select name="testSkill">${skills.map(sk => `<option value="${escapeHtml(sk.key)}" ${sk.key === this.ui.testSkill ? 'selected' : ''}>${escapeHtml(sk.label)}</option>`).join('')}</select></label>
+        <label class="t20tk-pl-field">CD (opcional) <input type="number" name="testCd" min="0" step="1" value="${escapeHtml(this.ui.testCd)}" placeholder="—"></label>
+        <label class="t20tk-pl-field">Quem vê a rolagem <select name="testMode">${ROLL_MODES.map(m => `<option value="${m.value}" ${m.value === this.ui.testMode ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
+      </div>
+      <div class="t20tk-wz-chips"><label class="t20tk-bz-check"><input type="checkbox" name="testSecret" ${this.ui.testSecret ? 'checked' : ''}> CD secreta (os jogadores não veem a CD nem se passaram)</label></div>
+      <div class="t20tk-wz-chips">${members.map(m => `<label class="t20tk-bz-check"><input type="checkbox" name="testWho" value="${m.id}" ${who.has(m.id) ? 'checked' : ''}> ${escapeHtml(m.name)}</label>`).join('')}</div>
+      <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="requestTest"><i class="fa-solid fa-dice-d20" inert></i> Pedir teste</button></div>
+    </section>`;
   }
 
   #renderBonds(members) {
@@ -177,15 +205,19 @@ export class GrupoApp extends ApplicationV2 {
       img: it.img, name: it.name, meta: `${Number(it.system?.qtd) || 1} × T$ ${(Number(it.system?.preco) || 0).toLocaleString('pt-BR')}`,
       side: canUse ? `${qtyInput(it, 'take')}<button type="button" class="t20tk-ui-button" data-action="take" data-id="${it.id}"><i class="fa-solid fa-hand" inert></i> Pegar</button>` : ''
     })).join('')}</ol>` : '<p class="t20tk-bz-empty">Estoque vazio.</p>';
+    const others = canUse ? members.filter(m => m.id !== a.id) : [];
+    if (!others.some(m => m.id === this.ui.giveTo)) this.ui.giveTo = others[0]?.id ?? '';
+    const giveTo = others.length ? `<label class="t20tk-pl-field">Entregar a <select name="giveTo">${others.map(m => `<option value="${m.id}" ${m.id === this.ui.giveTo ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select></label>
+      <button type="button" class="t20tk-ui-button" data-action="giveCoins"><i class="fa-solid fa-coins" inert></i> Dar o valor em T$</button>` : '';
     const mine = canUse ? [...a.items].filter(i => PHYSICAL_TYPES.includes(i.type)).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR')) : [];
     const mineList = canUse ? (mine.length ? `<ol class="t20tk-bz-list">${mine.map(it => cardHTML({
       img: it.img, name: it.name, status: it.system?.equipado ? 'review' : 'allowed',
       meta: `${Number(it.system?.qtd) || 1} unidade(s)${it.system?.equipado ? ' • equipado' : ''}`,
-      side: `${qtyInput(it, 'store')}<button type="button" class="t20tk-ui-button" data-action="store" data-id="${it.id}"><i class="fa-solid fa-box-archive" inert></i> Guardar</button>`
+      side: `${qtyInput(it, 'store')}<button type="button" class="t20tk-ui-button" data-action="store" data-id="${it.id}"><i class="fa-solid fa-box-archive" inert></i> Guardar</button>${others.length ? `<button type="button" class="t20tk-ui-button" data-action="give" data-id="${it.id}" title="Entregar ao personagem escolhido"><i class="fa-solid fa-hand-holding" inert></i> Dar</button>` : ''}`
     })).join('')}</ol>` : '<p class="t20tk-bz-empty">Nada para guardar.</p>') : '';
     return `${coins}
       <section class="t20tk-fab-section"><h3>No estoque <span class="t20tk-count">${stashItems.length}</span></h3>${stashList}</section>
-      ${canUse ? `<section class="t20tk-fab-section"><h3>Com ${escapeHtml(a.name)} <span class="t20tk-count">${mine.length}</span></h3>${mineList}</section>` : ''}`;
+      ${canUse ? `<section class="t20tk-fab-section" data-grupo-give><h3>Com ${escapeHtml(a.name)} <span class="t20tk-count">${mine.length}</span></h3>${giveTo ? `<div class="t20tk-wz-chips">${giveTo}</div>` : ''}${mineList}</section>` : ''}`;
   }
 
   #renderTreasure(members) {
@@ -239,6 +271,15 @@ export class GrupoApp extends ApplicationV2 {
       if (t.name === 'count') this.ui.count = Math.max(1, Math.min(20, Math.floor(Number(t.value) || 1)));
       else if (t.name) this.ui[t.name] = t.value;
     });
+    el.querySelector('[data-grupo-gmtools]')?.addEventListener('change', ev => {
+      const t = ev.target;
+      if (t.name === 'testSkill') this.ui.testSkill = t.value;
+      else if (t.name === 'testCd') this.ui.testCd = t.value;
+      else if (t.name === 'testMode') this.ui.testMode = t.value;
+      else if (t.name === 'testSecret') this.ui.testSecret = t.checked;
+      else if (t.name === 'testWho') this.ui.testWho = [...el.querySelectorAll('[name="testWho"]:checked')].map(i => i.value);
+    });
+    el.querySelector('[data-grupo-give] select[name="giveTo"]')?.addEventListener('change', ev => { this.ui.giveTo = ev.target.value; });
     el.querySelector('input[name="coins"]')?.addEventListener('change', ev => { this.ui.coins = Math.max(0, Number(ev.target.value) || 0); });
     const drop = el.querySelector('[data-grupo-drop]');
     drop?.addEventListener('dragover', ev => { ev.preventDefault(); drop.classList.add('is-over'); });
@@ -344,6 +385,28 @@ export class GrupoApp extends ApplicationV2 {
     target.disabled = true;
     const done = await this.#run(() => deliverTreasure(this.treasure, { actor: target.dataset.to === 'actor' ? this.actor : null }));
     if (done) this.delivered = done;
+    this.render();
+  }
+
+  static async #onRest() { await this.#run(() => restGroup()); }
+
+  static async #onRequestTest() {
+    const ids = this.ui.testWho ?? groupMembers().map(m => m.id);
+    await this.#run(() => requestTest({ skill: this.ui.testSkill, cd: this.ui.testCd, actorIds: ids, secret: this.ui.testSecret, rollMode: this.ui.testMode }));
+  }
+
+  static async #onGive(event, target) {
+    if (!this.actor || !this.ui.giveTo) return;
+    await this.#run(() => transfer({ fromId: this.actor.id, toId: this.ui.giveTo, itemId: target.dataset.id, qty: this.#qty('store', target.dataset.id) }));
+  }
+
+  static async #onGiveCoins() {
+    if (!this.actor || !this.ui.giveTo) return;
+    const input = this.element.querySelector('input[name="coins"]');
+    const tc = toTC(Number(input?.value) || this.ui.coins);
+    if (!(tc > 0)) return ui.notifications.info('Informe quanto em T$ no campo acima.');
+    this.ui.coins = 0;
+    await this.#run(() => transfer({ fromId: this.actor.id, toId: this.ui.giveTo, tc }));
     this.render();
   }
 

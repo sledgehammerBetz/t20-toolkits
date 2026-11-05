@@ -37,9 +37,6 @@ export function viaSlots(app, level, row, entry, keyOf = uuid => app.index.power
     .map(([key, def]) => ({ id: viaId(key), kind: 'power', via: key, def, label: `Poder de ${classesLabel(def)} (${def.name})` }));
 }
 
-/** A vaga é de uma fonte de outra classe? */
-export const isViaGain = id => String(id ?? '').startsWith('via-');
-
 /** Poderes que a fonte permite, para quem tem as classes `ctx.ownClasses`. */
 export function viaPool(app, def, ctx) {
   const opts = { own: ctx.ownClasses ?? [], chosen: def === almaLivre ? almaLivreClass(app.actor) : '' };

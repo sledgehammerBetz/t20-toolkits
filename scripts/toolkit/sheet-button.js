@@ -1,4 +1,5 @@
 /** Acesso ao hub sem alterar os botões legados. */
+import { MODULE_ID } from '../constants.js';
 
 function actorFromApplication(app) {
   for (const c of [app?.actor, app?.document, app?.object, app?.document?.actor, app?.object?.actor]) {
@@ -7,7 +8,6 @@ function actorFromApplication(app) {
   }
   return null;
 }
-import { MODULE_ID } from '../constants.js';
 
 const BUTTON_CLASS='t20-toolkit-sheet-button';
 const ACTION='t20-toolkit-open';

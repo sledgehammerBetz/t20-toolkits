@@ -6,12 +6,12 @@
  */
 import { watchActor, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { getSpellCatalog, classifySpell } from '../core/spells/spell-catalog.js';
+import { classifySpell } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { MODULE_ID } from '../../constants.js';
 import { postCard } from '../ui/chat.js';
-import { SPELL_SCHOOLS, escapeHtml, actorSpells, arcanistPaths, actorClasses } from '../core/t20.js';
+import { SPELL_SCHOOLS, escapeHtml, actorSpells, actorClasses } from '../core/t20.js';
 import { magoSpells, memorizationLimit, dayKey, validateStudy } from './grimorio-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { readGrimorio, isMago } from './grimorio-state.js';
@@ -49,7 +49,10 @@ export class GrimorioApp extends ApplicationV2 {
 
   get title() { return this.actor ? `Grimório — ${this.actor.name}` : 'Grimório'; }
 
-  async _prepareContext() {
+  async _prepareContext(options = {}) {
+    // Mudou só um filtro: a ficha é a mesma e as magias já classificadas continuam valendo.
+    if (options.filtersOnly && this.ctxData) return this.ctxData;
+    this.classified = null;
     const actor = this.actor;
     const all = actor ? actorSpells(actor).filter(s => s.type !== 'eng') : [];
     const known = magoSpells(all);
@@ -102,8 +105,11 @@ export class GrimorioApp extends ApplicationV2 {
     }
     const locked = c.studiedToday && !game.user.isGM;
     // filtros compartilhados: as linhas fora do filtro ficam escondidas (não somem), para não perder a seleção
-    const classified = c.known.map(s => classifySpell({ ...(s.item.toObject?.() ?? s.item), uuid: s.id }));
-    this.sfOptions ??= filterOptions(classified, []);
+    if (!this.classified) {
+      this.classified = c.known.map(s => classifySpell({ ...(s.item.toObject?.() ?? s.item), uuid: s.id }));
+      this.sfOptions = filterOptions(this.classified, []);
+    }
+    const classified = this.classified;
     const res = filterSpells(classified, this.sf);
     const shown = new Map(res.results.map(r => [r.spell.uuid, r.via]));
     const isOn = s => (this.pending ? this.pending.has(s.id) : s.prepared);
@@ -155,7 +161,7 @@ export class GrimorioApp extends ApplicationV2 {
     };
     root.querySelectorAll('input[name="memorize"]').forEach(b => b.addEventListener('change', update));
     update();
-    bindSpellFilterPanel(root, this.sf, () => this.render());
+    bindSpellFilterPanel(root, this.sf, () => this.render({ filtersOnly: true }));
   }
 
   _onFirstRender() {
@@ -204,14 +210,13 @@ export class GrimorioApp extends ApplicationV2 {
       this.pending = null;
       const advance = this.element.querySelector('input[name="advanceTime"]')?.checked;
       if (advance && game.user.isGM) await game.time.advance(3600);
-      const names = c.known.filter(s => chosen.has(s.id)).map(s => s.name);
       const memo = c.known.filter(s => chosen.has(s.id));
       await postCard(actor, {
         tool: 'grimorio', tone: 'success', title: 'Estudo do grimório', subtitle: `${actor.name} · 1 hora`,
         itemsTitle: `Memorizadas (${memo.length})`, items: memo.map(s => ({ name: s.name, img: s.item?.img, note: s.circle ? `${s.circle}º círculo` : '' })),
         note: memo.length ? '' : 'Nenhuma magia memorizada.'
       });
-      ui.notifications.info(`${names.length} magia(s) memorizada(s).`);
+      ui.notifications.info(`${memo.length} magia(s) memorizada(s).`);
     } catch (error) {
       console.error('[T20 Toolkit] Falha ao registrar o estudo:', error);
       ui.notifications.error(`Não foi possível registrar o estudo: ${error.message}`);
@@ -223,7 +228,6 @@ export class GrimorioApp extends ApplicationV2 {
     await this.actor.update({ [`flags.${MODULE_ID}.grimorio.lastStudyDay`]: null });
     ui.notifications.info('Novo estudo liberado para hoje.');
   }
-
 
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
 

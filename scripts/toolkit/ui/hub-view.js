@@ -1,8 +1,8 @@
 /** Apresentação do Hub. Sem side-effects, importação nem alteração de ficha. */
 import { TOOLKIT_FEATURES } from '../features.js';
 import { getToolkitTheme, themeClasses } from './theme-controller.js';
+import { escapeHtml as esc } from '../core/t20.js';
 
-const esc = x => String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const statusLabel = Object.freeze({available:'Disponível',preview:'Prévia funcional',planned:'Em desenvolvimento'});
 const groups = Object.freeze([
   {label:'INÍCIO', ids:['hub']},
@@ -12,10 +12,10 @@ const groups = Object.freeze([
   {label:'MECÂNICAS ESPECIAIS',ids:['usurpador','engenhocas','fabricacao','golpe']},
   {label:'COMÉRCIO',ids:['loja']},
   {label:'GRUPO',ids:['grupo','bases','negocios','dominios']},
-  {label:'MESTRE',ids:['encontros','regras']}
+  {label:'MESTRE',ids:['encontros','homebrew','regras']}
 ]);
-const glyph = Object.freeze({hub:'fa-house',leveler:'fa-route',buscador:'fa-magnifying-glass',grimorio:'fa-book',escriba:'fa-feather',usurpador:'fa-hand-sparkles',engenhocas:'fa-gears',fabricacao:'fa-mortar-pestle',golpe:'fa-hand-fist',loja:'fa-store',grupo:'fa-people-group',bases:'fa-chess-rook',negocios:'fa-shop',dominios:'fa-chess-king',encontros:'fa-dragon',regras:'fa-scale-balanced'});
-const supportedActions = Object.freeze({leveler:'Abrir Planejador',engenhocas:'Abrir Engenhocas',grimorio:'Abrir Grimório',buscador:'Abrir Buscador',escriba:'Abrir Escriba',usurpador:'Abrir Usurpador',fabricacao:'Abrir Fabricação',golpe:'Abrir Golpe Pessoal',loja:'Abrir Loja',grupo:'Abrir Grupo',bases:'Abrir Bases',negocios:'Abrir Negócios',dominios:'Abrir Domínios',encontros:'Abrir Encontros',regras:'Abrir Regras da mesa'});
+const glyph = Object.freeze({hub:'fa-house',leveler:'fa-route',buscador:'fa-magnifying-glass',grimorio:'fa-book',escriba:'fa-feather',usurpador:'fa-hand-sparkles',engenhocas:'fa-gears',fabricacao:'fa-mortar-pestle',golpe:'fa-hand-fist',loja:'fa-store',grupo:'fa-people-group',bases:'fa-chess-rook',negocios:'fa-shop',dominios:'fa-chess-king',encontros:'fa-dragon',homebrew:'fa-flask',regras:'fa-scale-balanced'});
+const supportedActions = Object.freeze({leveler:'Abrir Planejador',engenhocas:'Abrir Engenhocas',grimorio:'Abrir Grimório',buscador:'Abrir Buscador',escriba:'Abrir Escriba',usurpador:'Abrir Usurpador',fabricacao:'Abrir Fabricação',golpe:'Abrir Golpe Pessoal',loja:'Abrir Loja',grupo:'Abrir Grupo',bases:'Abrir Bases',negocios:'Abrir Negócios',dominios:'Abrir Domínios',encontros:'Abrir Encontros',homebrew:'Abrir Homebrew',regras:'Abrir Regras da mesa'});
 const featureById=(features,id)=>features.find(f=>f?.id===id);
 
 export function orderedToolkitFeatures(features=TOOLKIT_FEATURES) {

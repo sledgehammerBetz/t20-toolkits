@@ -5,6 +5,7 @@
  * aberto com batalhas simplificadas; e criar um domínio novo.
  */
 import { replaceKeepingPlace } from '../ui/render.js';
+import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { cardHTML, metric } from '../ui/components.js';
@@ -18,7 +19,7 @@ import {
   beneficiaryOf, eventDC, battleMods, canRecruit
 } from './dominios-rules.js';
 import {
-  getDomains, getDomain, domainOp, createDomain, domainAction, rollDomainSkill, actionBonus, coexistLevel, domainCard
+  getDomains, domainOp, createDomain, domainAction, rollDomainSkill, actionBonus, coexistLevel, domainCard
 } from './dominios-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -67,8 +68,6 @@ export class DominiosApp extends ApplicationV2 {
     };
     this._hooks = [];
   }
-
-  get title() { return 'Domínios'; }
 
   get domain() {
     const list = getDomains();
@@ -233,7 +232,7 @@ export class DominiosApp extends ApplicationV2 {
       return `<h4>${label} <small>(teste de ${label}, CD ${buildDC(d)})</small></h4><ol class="t20tk-bz-list">${rows.map(({ c, check }) => {
         const pre = [...c.needs.map(n => construcaoOf(n)?.name), ...(c.terrain ? [c.terrain.map(x => terrenoOf(x).name).join(' ou ')] : [])].filter(Boolean).join(', ');
         const afford = d.treasury >= c.cost;
-        return cardHTML({ name: `${c.name} — ${c.cost} LO`, meta: c.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? (afford ? '' : 'Falta LO no tesouro.') : check.reason].filter(Boolean).join(' • '),
+        return cardHTML({ name: `${c.name} — ${c.cost} LO`, source: c.homebrew ? 'Homebrew do mestre' : '', meta: c.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? (afford ? '' : 'Falta LO no tesouro.') : check.reason].filter(Boolean).join(' • '),
           side: `<button type="button" class="t20tk-ui-button" data-action="build" data-building="${c.id}" ${check.ok && (afford || this.ui.free) && (left || this.ui.free) ? '' : 'disabled'}>Construir</button>` });
       }).join('')}</ol>`;
     }).join('');
@@ -357,7 +356,8 @@ export class DominiosApp extends ApplicationV2 {
       if (actor && actor.id !== this.actor?.id && actor.id !== this.domain?.regentId && actor.id !== getStash()?.id) return;
       clearTimeout(timer); timer = setTimeout(() => this.rendered && this.render(), 150);
     };
-    for (const hook of ['updateActor', 'createItem', 'deleteItem']) this._hooks.push([hook, Hooks.on(hook, refresh)]);
+    // PV e PM mudam o tempo todo no combate e esta janela não os mostra.
+    for (const hook of ['updateActor', 'createItem', 'deleteItem']) this._hooks.push([hook, Hooks.on(hook, (doc, change) => { if (hook === 'updateActor' && onlyIgnored(change, COMBAT_PATHS)) return; refresh(doc); })]);
   }
 
   _onClose(options) {

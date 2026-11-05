@@ -150,33 +150,3 @@ export function eng5RelevantChangeKey(key) {
   return text.includes("alcance") || text.includes("execucao") || text.includes("duracao") || text.includes("resistencia")
     || text.includes("alvo") || text.includes("area") || text.includes("efeito");
 }
-
-/**
- * Small regression suite for the parser layer. Returns a serializable report
- * and does not depend on Foundry globals.
- */
-export function runEnhancementParserSelfTest() {
-  const cases = [
-    ["alcance: médio -> longo", eng5RangeKeyFromText("muda o alcance de médio para longo"), "long"],
-    ["alcance: curto -> médio", eng5RangeKeyFromText("o alcance passa a médio"), "medium"],
-    ["alcance: pessoal", eng5RangeKeyFromText("muda o alcance para pessoal"), "self"],
-    ["execução: movimento", eng5ExecutionKeyFromText("muda a execução para ação de movimento"), "move"],
-    ["execução: reação", eng5ExecutionKeyFromText("a execução passa a reação"), "reaction"],
-    ["duração: cena", eng5DurationKeyFromText("muda a duração para cena"), "scene"],
-    ["duração: sustentada", eng5DurationKeyFromText("a duração passa a sustentada"), "sustained"],
-    ["resistência: Vontade", eng5ResistanceKeyFromText("Vontade anula"), "von"],
-    ["resistência removida", eng5ResistanceRemoved("muda a resistência para nenhuma"), true],
-    ["chave relevante", eng5RelevantChangeKey("system.alcance"), true]
-  ];
-
-  const failures = cases
-    .filter(([, actual, expected]) => actual !== expected)
-    .map(([name, actual, expected]) => ({ name, actual, expected }));
-
-  return {
-    ok: failures.length === 0,
-    total: cases.length,
-    passed: cases.length - failures.length,
-    failures
-  };
-}

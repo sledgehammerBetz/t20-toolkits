@@ -52,3 +52,14 @@
 .t20tk-mesa-preview dt { font-weight: 400; opacity: .8; }
 .t20tk-mesa-preview dd { margin: 0; font-weight: 700; text-align: right; }
 .t20tk-mesa-preview small { display: block; font-weight: 400; opacity: .8; }
+
+/* Teste pedido pelo mestre (grupo/teste-pedido.js) */
+.t20tk-chat .t20tk-test-list { display: grid; gap: 4px; padding: 6px 10px 8px; }
+.t20tk-chat .t20tk-test-row { display: flex; align-items: center; gap: 8px; }
+.t20tk-chat .t20tk-test-row > button { flex: 1 1 auto; margin: 0; }
+.t20tk-test-status { flex: 0 0 auto; font-size: 11px; font-weight: 700; color: var(--c-soft, inherit); white-space: nowrap; }
+.t20tk-test-status:empty { display: none; }
+.t20tk-test-status[data-state="pass"] { color: light-dark(#256344, #93D2B1); }
+.t20tk-test-status[data-state="fail"] { color: light-dark(#AA2B38, #FFA1A8); }
+.t20tk-test-status[data-state="pending"] { font-weight: 400; font-style: italic; }
+.t20tk-chat .t20tk-test-remind { display: block; width: calc(100% - 20px); margin: 0 10px 8px; }

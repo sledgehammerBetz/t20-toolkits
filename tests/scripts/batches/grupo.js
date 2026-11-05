@@ -1,5 +1,6 @@
 /**
- * Grupo: membros, perícias do grupo, estoque comum (moedas e itens), divisão do dinheiro e tesouro por ND.
+ * Grupo: membros, perícias do grupo, estoque comum (moedas e itens), divisão do dinheiro, transferência entre fichas,
+ * descanso e pedido de teste do mestre (com a janela na tela do jogador), e tesouro por ND.
  * Tesouro: Tabela 8-1 (JdA p. 328–329), riquezas 8-2 (p. 330), diversos e equipamento 8-3/8-4 (p. 331),
  * melhorias 8-5 (p. 332) com preço da Tabela 3-7 (p. 164), encantos com preço da Tabela 8-7 (p. 334).
  * Personagens: Ladina com Furtividade treinada e T$ 50; Guerreiro com Atletismo treinado, 3 TO e 5 Tochas.
@@ -188,6 +189,73 @@ export function grupoBatch(context) {
       assert.equal(stash.system.dinheiro.tc + stash.system.dinheiro.tp * 10 + stash.system.dinheiro.to * 100, 1);
     });
 
+    it('transferência: item com quantidade e moedas direto de uma ficha para outra', async () => {
+      const tocha = ladina.items.find(i => i.name === 'Tocha');
+      const before = guerreiro.items.find(i => i.name === 'Tocha')?.system.qtd ?? 0;
+      await A.transfer({ fromId: ladina.id, toId: guerreiro.id, itemId: tocha.id, qty: 1 });
+      assert.equal(ladina.items.get(tocha.id).system.qtd, 1);
+      assert.equal(guerreiro.items.find(i => i.name === 'Tocha').system.qtd, before + 1, 'empilha na tocha que ele já tinha');
+      const [l, g] = [A.memberCard(ladina).money, A.memberCard(guerreiro).money];
+      await A.transfer({ fromId: ladina.id, toId: guerreiro.id, tc: 25 });
+      assert.deepEqual([A.memberCard(ladina).money, A.memberCard(guerreiro).money], [l - 25, g + 25]);
+      let error = null;
+      try { await A.transfer({ fromId: ladina.id, toId: guerreiro.id, tc: 999999 }); } catch (e) { error = e; }
+      assert.match(error?.message ?? '', /não tem/);
+    });
+
+    it('mestre: pedido de teste com um botão por personagem e descanso pelo sistema', async () => {
+      const skills = A.groupSkills([ladina, guerreiro]);
+      assert.ok(skills.some(sk => sk.key === 'furt'));
+      const msg = await A.requestTest({ skill: 'furt', cd: 15, actorIds: [ladina.id, guerreiro.id] });
+      assert.include(msg.content, 'CD 15');
+      assert.equal((msg.content.match(/data-t20tk-grupo-test="furt"/g) ?? []).length, 2);
+      await msg.delete();
+      assert.ok(globalThis.tormenta20?.applications?.RestConfigDialog, 'janela de descanso do sistema');
+    });
+
+    it('teste na tela do jogador: regras do pedido, CD secreta, quem recebe a janela', async () => {
+      const T = await tk('grupo/teste-rules.js');
+      let r = T.normalizeRequest({ skill: 'perc', cd: '15', secret: true, rollMode: 'xx', actors: ['a', 'b', 'a'] });
+      assert.deepEqual(r, { skill: 'perc', label: 'perc', cd: 15, secret: true, rollMode: 'publicroll', actors: ['a', 'b'], results: {} });
+      assert.isFalse(T.normalizeRequest({ secret: true }).secret, 'sem CD não há CD secreta');
+      r = T.withResult(r, 'a', 17, 'u1');
+      assert.deepEqual(r.results.a, { total: 17, passed: true, userId: 'u1' });
+      assert.throws(() => T.withResult(r, 'z', 3));
+      assert.include(T.summarize(r), { passed: 1, failed: 0, complete: false });
+      assert.deepEqual(T.visibleResult(r, 'a'), { total: 17, passed: null }, 'jogador não vê o veredito com CD secreta');
+      assert.deepEqual(T.visibleResult(r, 'a', { isGM: true }), { total: 17, passed: true });
+      assert.equal(T.cdText(r), 'CD secreta');
+      const blind = T.normalizeRequest({ ...r, secret: false, rollMode: 'blindroll' });
+      assert.deepEqual(T.visibleResult(blind, 'a'), { total: null, passed: true }, 'às cegas o jogador não vê o total');
+      const users = [{ id: 'u1', active: true }, { id: 'u2', active: false }, { id: 'gm', active: true, isGM: true }, { id: 'u3', active: true }];
+      const own = { u1: ['a', 'b'], u2: ['b'], gm: ['a', 'b'], u3: ['b'] };
+      assert.deepEqual(T.recipients(r, users, [{ id: 'a' }, { id: 'b' }], (u, x) => own[u.id].includes(x.id)), { u1: ['b'], u3: ['b'] }, 'só jogadores conectados com personagem que falta rolar');
+    });
+
+    it('teste na tela do jogador: cartão guarda o pedido, anota o resultado e abre a janela', async () => {
+      const P = await tk('grupo/teste-pedido.js');
+      const msg = await A.requestTest({ skill: 'furt', cd: 12, secret: true, rollMode: 'gmroll', actorIds: [ladina.id, guerreiro.id] });
+      try {
+        const req = A.requestOf(msg);
+        assert.include(req, { skill: 'furt', cd: 12, secret: true, rollMode: 'gmroll' });
+        assert.notInclude(msg.content, 'CD 12', 'CD secreta não vai no texto do cartão');
+        assert.include(msg.content, 'CD secreta');
+        const res = await A.recordResult({ messageId: msg.id, actorId: ladina.id, total: 14 });
+        assert.deepEqual(res, { total: 14, passed: true });
+        assert.include(A.requestOf(game.messages.get(msg.id)).results[ladina.id], { total: 14, passed: true });
+        const el = document.createElement('div');
+        el.innerHTML = game.messages.get(msg.id).content;
+        Hooks.callAll('renderChatMessageHTML', game.messages.get(msg.id), el, {});
+        assert.match(el.querySelector(`[data-test-status="${ladina.id}"]`).textContent, /14 · passou/);
+        assert.match(el.querySelector(`[data-test-status="${guerreiro.id}"]`).textContent, /falta rolar/);
+        const app = await openApp(() => P.openTestPrompt(msg.id));
+        try {
+          assert.equal(app.element.querySelectorAll('[data-action="rollTest"]').length, 1, 'só o Guerreiro falta rolar');
+          assert.include(app.element.textContent, 'Furtividade');
+        } finally { await app.close(); }
+      } finally { await msg.delete(); }
+    });
+
     it('entregar tesouro: moedas, riqueza e espada superior com melhorias no estoque', async () => {
       const espada = await A.lookupItem('Espada longa');
       const result = {
@@ -234,6 +302,8 @@ export function grupoBatch(context) {
       const app = await openApp(() => G.openGrupo({ actor: guerreiro }));
       try {
         assert.equal(app.element.querySelectorAll('.t20tk-gr-card').length, 2);
+        assert.ok(app.element.querySelector('[data-action="rest"]'), 'descanso do grupo na aba do mestre');
+        assert.ok(app.element.querySelector('[data-action="requestTest"]'), 'pedido de teste na aba do mestre');
         await clickAndRender(app, '[data-action="view"][data-view="pericias"]');
         assert.ok(app.element.querySelector('.t20tk-gr-table td.is-best'));
         await clickAndRender(app, '[data-action="view"][data-view="estoque"]');

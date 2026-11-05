@@ -1,5 +1,6 @@
 /**
- * Engenhocas (JdA p. 68-70; HdA p. 158 e 236): círculo, custo, CD, limite, fabricação e teste de ativação.
+ * Engenhocas (JdA p. 68-70; HdA p. 70, 158, 159 e 236): círculo, custo, CD, limite, fabricação, teste de ativação,
+ * gambiarras (Aprimorar Bugiganga) e Autômato Engenhocado.
  * Personagem: Inventor 1 com Int 4, Engenhoqueiro e Engenhosidade (Inventor), treinado em Ofício (engenhoqueiro).
  */
 import { tk, makeActor, addItems, classData, itemData, cleanup, openApp, compendiumItem } from '../helpers.js';
@@ -79,6 +80,41 @@ export function engenhocasBatch(context) {
       const on = A.activationTest(inventor, st, inv, { skill: R.SKILL_KEY, fx: { [fx.id]: 1 }, text: {} });
       assert.equal(on.bonus - base.bonus, 4, 'Int 4 entra no bônus');
       assert.equal(on.pmCost - base.pmCost, fx.cost, 'paga o custo do efeito');
+    });
+
+    it('Gambiarras: pede Aprimorar Bugiganga, uma por poder da distinção, iguais não acumulam, T$ 100', async () => {
+      assert.include(A.actorInventor(inventor), { bugiganga: false });
+      const powers = await addItems(inventor, [
+        { name: 'Aprimorar Bugiganga', type: 'poder', system: { tipo: 'distincao', subtipo: 'Engenhoqueiro Goblin' } },
+        { name: 'Engenhocaria Goblinoide (Marca)', type: 'poder', system: { tipo: 'distincao', subtipo: 'Engenhoqueiro Goblin' } }
+      ]);
+      const inv = A.actorInventor(inventor);
+      assert.include(inv, { bugiganga: true, bugigangaSlots: 2 });
+      await inventor.update({ 'system.dinheiro.tp': 250 });
+      await A.installGambiarra(inventor, eng, 'etiqueta');
+      assert.deepEqual(R.engenhocaState(eng).gambiarras, ['etiqueta']);
+      assert.equal(inventor.system.dinheiro.tp, 150);
+      assert.match(R.gambiarraBlocker(R.engenhocaState(eng), 'etiqueta', inv), /não se acumulam/);
+      await A.installGambiarra(inventor, eng, 'bobina');
+      const st = R.engenhocaState(eng);
+      assert.match(R.gambiarraBlocker(st, 'bateria', inv), /uma por poder/);
+      assert.equal(R.autoFailMax(st), 3, 'duas gambiarras: falha com 1, 2 ou 3');
+      const gx = R.gambiarraEffect(st, { etiqueta: 6 });
+      assert.equal(R.activationDC(st, { etiqueta: -gx.dc }).dc, 10, 'Etiqueta tira o 1d10 rolado da CD');
+      assert.equal(R.stepFormulaDice('2d8+2'), '2d10+2', 'Bobina: dados um passo maiores');
+      await A.removeGambiarra(eng, 'bobina');
+      assert.deepEqual(R.engenhocaState(eng).gambiarras, ['etiqueta']);
+      await inventor.deleteEmbeddedDocuments('Item', powers.map(p => p.id));
+    });
+
+    it('Autômato Engenhocado: só alvo 1 criatura ou objeto, ou área; uma vez por rodada', () => {
+      assert.isTrue(R.automatoFits({ alvo: '1 criatura ou objeto' }));
+      assert.isTrue(R.automatoFits({ area: 'cone de 9m' }));
+      assert.isFalse(R.automatoFits({ alvo: 'você' }), 'Armadura Arcana (pessoal) não serve');
+      const st = R.engenhocaState(eng);
+      assert.match(R.coupleBlocker(st, { kind: 'automato', used: 0 }, { automatoEng: true }), /alvo 1 criatura/);
+      assert.match(R.automatoBlocker('c:2', 'c:2'), /já ativado/);
+      assert.equal(R.automatoBlocker('c:1', 'c:2'), '');
     });
 
     it('a janela abre para o Inventor sem erro', async () => {

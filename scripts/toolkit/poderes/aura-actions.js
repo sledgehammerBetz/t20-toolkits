@@ -4,11 +4,14 @@
  * token criado/apagado ou aura ligada/desligada, o Toolkit recalcula quem está no raio.
  * No início do turno do paladino, o chat traz botões de Aura de Cura e Aura Ardente.
  * A Aura de Invencibilidade corta o primeiro dano da cena no próprio update de PV.
+ * Auras dos devotos (Medo, Paz, Restauradora) em aura-devoto.js; a Aura de Medo é recalculada junto.
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, hasPower } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
+import { isActiveGM } from '../core/socket.js';
 import { enabled, sceneKey } from './poderes-actions.js';
+import { installDevoto, syncMedo } from './aura-devoto.js';
 import { AURA_NAME, isAuraSource, auraRadius, auraAmount, burnsIn, planAura, diffMirrors, isDamage } from './aura-rules.js';
 
 const auraFlag = e => e?.flags?.[MODULE_ID]?.aura ?? null;
@@ -77,11 +80,12 @@ export async function syncAuras(scene = canvas?.scene) {
     if (remove.length) await t.actor.deleteEmbeddedDocuments('ActiveEffect', remove);
     if (add.length) await t.actor.createEmbeddedDocuments('ActiveEffect', add.map(id => mirrorData(byId.get(id))));
   }
+  await syncMedo(scene);
 }
 
 let timer = null;
 export function queueSync() {
-  if (!game.user?.isGM) return;
+  if (!isActiveGM()) return;
   clearTimeout(timer);
   timer = setTimeout(() => syncAuras().catch(error => console.error('[T20 Toolkit] Aura:', error)), 250);
 }
@@ -164,6 +168,7 @@ let installed = false;
 export function installAuras() {
   if (installed) return;
   installed = true;
+  installDevoto();
   Hooks.on('canvasReady', queueSync);
   Hooks.on('updateToken', (doc, change) => { if ('x' in change || 'y' in change || 'disposition' in change || 'hidden' in change) queueSync(); });
   Hooks.on('createToken', queueSync);
@@ -172,7 +177,7 @@ export function installAuras() {
   Hooks.on('updateActor', (actor, change) => { if (foundry.utils.hasProperty(change, 'system.atributos') && auraActive(actor)) queueSync(); });
   Hooks.on('preUpdateActor', onPreUpdateActor);
   Hooks.on('updateCombat', async (combat, change) => {
-    if (!game.user.isGM || !enabled() || !('turn' in change || 'round' in change)) return;
+    if (!isActiveGM() || !enabled() || !('turn' in change || 'round' in change)) return;
     const c = combat.combatant;
     if (!c?.token || !c.actor || !auraActive(c.actor)) return;
     const source = auraSources(c.token.parent).find(s => s.id === c.token.id);

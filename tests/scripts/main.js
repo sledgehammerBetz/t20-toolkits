@@ -4,6 +4,7 @@
  * `game.t20ToolkitTests.run()` (devolve o resumo; `run(['t20-toolkit.engenhocas'])` roda uma bateria).
  */
 import { buscadorBatch } from './batches/buscador.js';
+import { magiasBatch } from './batches/magias.js';
 import { grimorioBatch } from './batches/grimorio.js';
 import { engenhocasBatch } from './batches/engenhocas.js';
 import { planejadorBatch } from './batches/planejador.js';
@@ -17,10 +18,14 @@ import { encontrosBatch } from './batches/encontros.js';
 import { basesBatch } from './batches/bases.js';
 import { negociosBatch } from './batches/negocios.js';
 import { dominiosBatch } from './batches/dominios.js';
+import { homebrewBatch } from './batches/homebrew.js';
+import { setupBatch } from './batches/setup.js';
+import { apiBatch } from './batches/api.js';
 import { cleanup } from './helpers.js';
 
 const BATCHES = [
   ['t20-toolkit.buscador', 'T20 Toolkit: Buscador de Magias', buscadorBatch],
+  ['t20-toolkit.magias', 'T20 Toolkit: Classificação e filtros de magia', magiasBatch],
   ['t20-toolkit.grimorio', 'T20 Toolkit: Grimório', grimorioBatch],
   ['t20-toolkit.engenhocas', 'T20 Toolkit: Engenhocas', engenhocasBatch],
   ['t20-toolkit.planejador', 'T20 Toolkit: Planejador', planejadorBatch],
@@ -33,7 +38,10 @@ const BATCHES = [
   ['t20-toolkit.encontros', 'T20 Toolkit: Encontros', encontrosBatch],
   ['t20-toolkit.bases', 'T20 Toolkit: Bases', basesBatch],
   ['t20-toolkit.negocios', 'T20 Toolkit: Negócios', negociosBatch],
-  ['t20-toolkit.dominios', 'T20 Toolkit: Domínios', dominiosBatch]
+  ['t20-toolkit.dominios', 'T20 Toolkit: Domínios', dominiosBatch],
+  ['t20-toolkit.homebrew', 'T20 Toolkit: Homebrew do mestre', homebrewBatch],
+  ['t20-toolkit.setup', 'T20 Toolkit: Configuração guiada', setupBatch],
+  ['t20-toolkit.api', 'T20 Toolkit: API para macros', apiBatch]
 ];
 
 Hooks.on('quenchReady', quench => {
@@ -45,7 +53,7 @@ async function run(keys = BATCHES.map(b => b[0])) {
   // O relatório do Quench precisa da janela de resultados aberta.
   if (!quench.app.rendered) await quench.app.render(true);
   const runner = await quench.runBatches(keys, { updateSnapshots: false });
-  await new Promise(resolve => runner.once('end', resolve));
+  await new Promise(resolve => { runner.once('end', resolve); });
   const falhas = [];
   runner.suite.eachTest?.(t => { if (t.state === 'failed') falhas.push({ teste: t.fullTitle(), erro: t.err?.message }); });
   const { passes, failures, pending } = runner.stats ?? {};
