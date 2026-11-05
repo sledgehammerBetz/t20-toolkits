@@ -1,0 +1,76 @@
+/**
+ * API para macros (`game.t20Toolkit`): nomes antigos continuam, personagem por nome/id/token, carteira em T$,
+ * teste de perícia, resumo de encontro e a ajuda gerada da mesma tabela.
+ * Personagem: Comerciante com 1 TO, 5 T$ e 3 TC.
+ */
+import { makeActor, cleanup } from '../helpers.js';
+
+export function apiBatch(context) {
+  const { describe, it, assert, before, after } = context;
+
+  describe('API para macros', function () {
+    this.timeout(30000);
+    let api, ana;
+    const rejects = async (promise, re) => {
+      let error = null;
+      try { await promise; } catch (e) { error = e; }
+      assert.ok(error, 'devia ter dado erro');
+      assert.match(error.message, re);
+    };
+
+    before(async () => {
+      api = game.t20Toolkit;
+      ana = await makeActor('Comerciante', { system: { dinheiro: { to: 1, tp: 5, tc: 3 } } });
+    });
+    after(cleanup);
+
+    it('os nomes antigos continuam lá', () => {
+      for (const p of ['open', 'home.open', 'planner.open', 'leveler.open', 'buscador.open', 'buscador.index', 'grimorio.read', 'engenhocas.activate', 'engenhocas.list', 'grupo.rollTreasure', 'grupo.requestTest', 'regras.setup', 'regras.get', 'theme.set', 'report', 'diagnostics', 'errors']) {
+        assert.isFunction(p.split('.').reduce((o, k) => o?.[k], api), p);
+      }
+      assert.isString(api.version);
+      assert.isTrue(Object.isFrozen(api) && Object.isFrozen(api.carteira));
+    });
+
+    it('acha o personagem por ficha, id, UUID e nome', () => {
+      for (const ref of [ana, ana.id, ana.uuid, ana.name]) assert.equal(api.actor(ref), ana);
+      assert.throws(() => api.actor('[Teste] Ninguém'), /não encontrado/);
+    });
+
+    it('carteira em T$: lê, paga com troco, recebe e recusa sem dinheiro', async () => {
+      const w = await api.carteira.get(ana.name);
+      assert.equal(w.totalTC, 153);
+      assert.equal(w.tibares, 15.3);
+      assert.isTrue(await api.carteira.canAfford(ana, 15.3));
+      assert.isFalse(await api.carteira.canAfford(ana, 15.4));
+      const paid = await api.carteira.pay(ana, 12.5);
+      assert.equal(paid.totalTC, 28);
+      assert.deepEqual([ana.system.dinheiro.to, ana.system.dinheiro.tp, ana.system.dinheiro.tc], [0, 2, 8]);
+      const got = await api.carteira.receive(ana.id, 10);
+      assert.equal(got.totalTC, 128);
+      await rejects(api.carteira.pay(ana, 1000), /não tem/);
+      assert.equal(await api.carteira.format(16.5), 'T$ 16,5');
+    });
+
+    it('teste de perícia sem pedido rola e dá o veredito', async () => {
+      const r = await api.grupo.rollTest(ana, 'luta', { cd: 1 });
+      assert.isNumber(r.total);
+      assert.isTrue(r.passed);
+    });
+
+    it('resumo de encontro: ND, dificuldade e XP', async () => {
+      const s = await api.encontros.summary([{ name: 'Goblin', nd: '1/2', qty: 2 }, { name: 'Ogro', nd: '3', qty: 1 }], { level: 3, characters: 4 });
+      assert.isNumber(s.nd);
+      assert.isString(s.ndLabel);
+      assert.ok(s.difficulty);
+      assert.equal(s.xp.total, 4000);
+      assert.equal(s.xp.each, 1000);
+    });
+
+    it('ajuda lista tudo e filtra', () => {
+      const all = api.help();
+      assert.ok(all.some(r => r.chamada === 'game.t20Toolkit.carteira.pay'));
+      assert.ok(api.help('carteira').every(r => /carteira/i.test(r.chamada + r.ajuda)));
+    });
+  });
+}

@@ -25,6 +25,28 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 - Botão **Toolkit** no topo da ficha do personagem, ou
 - Macro: `game.t20Toolkit.open()`
 
+## Macros
+
+Tudo o que o Toolkit faz por macro está em `game.t20Toolkit`. Rode `game.t20Toolkit.help()` no console (F12) para a lista completa,
+ou `help('carteira')` para filtrar. Onde pede personagem, vale a ficha, o token, o id ou o nome; sem nada, usa o token selecionado.
+Valores em T$ (0,5 = 5 TC).
+
+```js
+const tk = game.t20Toolkit;
+await tk.carteira.get();                                  // { tibares, texto, moedas, ... } do token selecionado
+await tk.carteira.pay('Valeska', 25);                     // desconta T$ 25 com troco; erro se faltar
+await tk.carteira.receive('Valeska', 120);
+await tk.grupo.rollTest('Valeska', 'luta', { cd: 15 });   // rola e posta passou/falhou
+await tk.grupo.requestTest({ skill: 'perc', cd: 20, secret: true });
+await tk.grupo.rollTreasure({ nd: 5, post: true, deliver: true });
+await tk.encontros.summary('Covil dos goblins');          // ND, dificuldade e XP do encontro salvo
+await tk.encontros.place('Covil dos goblins', { combat: true });
+await tk.mesa.undo();                                     // desfaz o último cartão de dano
+await tk.fabricacao.eat('Valeska', 'Batata Ambiciosa');
+```
+
+Outros módulos podem esperar o gancho `t20ToolkitReady`, que recebe a API.
+
 ## Ferramentas
 
 | Ferramenta | O que faz |
