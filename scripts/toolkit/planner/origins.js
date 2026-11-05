@@ -1396,6 +1396,39 @@ export function findOriginPower(powers, name) {
   return powers.find(p => p.key === key && (p.tipo === 'origem' || p.tipo === 'geral')) ?? powers.find(p => p.key === key) ?? null;
 }
 
+/**
+ * Poderes regionais do Atlas de Arton: para nativos do lugar, o poder entra na lista de poderes de certas origens.
+ * Não estão no Suplementos de Arton; o Toolkit cria o poder na ficha com o texto do livro.
+ */
+export const REGIONAL_POWERS = Object.freeze([
+  {
+    name: 'Presente de Wynlla', region: 'Wynlla', subtipo: 'magia', kind: 'Poder de Magia', source: 'Atlas de Arton', page: 111,
+    origins: ['Acólito', 'Aristocrata', 'Artesão', 'Artista', 'Assistente de Laboratório', 'Curandeiro', 'Estudioso', 'Guarda', 'Marujo', 'Membro de Guilda', 'Mercador', 'Minerador', 'Soldado', 'Trabalhador'],
+    text: 'Escolha uma magia arcana de 1º círculo que você saiba lançar. Quando lança esta magia, o custo total de seus aprimoramentos é reduzido em –1 PM. Quando está em Wynlla, em vez disso o custo em PM total dos aprimoramentos de suas magias arcanas é reduzido em um valor igual ao seu atributo-chave para magias arcanas. Estes efeitos são cumulativos com reduções no custo básico da magia.',
+    prereq: 'lançar magia arcana'
+  }
+]);
+
+/** Poderes regionais que a origem oferece a um nativo de `region`. */
+export const regionalPowersFor = (originName, region) => REGIONAL_POWERS.filter(r => r.region === region && r.origins.includes(originName));
+
+/** Regiões com poder regional para a origem (para mostrar a opção "nativo de…"). */
+export const regionsWithPowers = originName => [...new Set(REGIONAL_POWERS.filter(r => r.origins.includes(originName)).map(r => r.region))];
+
+/** Item do poder regional, com o texto do livro (pré-requisito no fim, como nos compêndios). */
+export function regionalPowerData(rp) {
+  return {
+    name: rp.name,
+    type: 'poder',
+    system: {
+      tipo: 'geral',
+      subtipo: rp.subtipo,
+      description: { value: `<p>${rp.text}</p><p><strong>Pré-requisito:</strong> ${rp.prereq}.</p><p><em>Para nativos de ${rp.region}, este poder é parte da lista de poderes das origens ${rp.origins.join(', ')}.</em></p>` },
+      source: `T20 - ${rp.source} (pág. ${rp.page})`
+    }
+  };
+}
+
 /** Poder de origem montado com o texto do livro, para a origem cujo poder não está em nenhum compêndio (ou null). */
 export function originPowerData(origin) {
   if (!origin?.text) return null;

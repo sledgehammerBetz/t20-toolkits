@@ -3,6 +3,7 @@
  * Regra: para ser devoto, a raça OU a classe precisa estar na lista do deus.
  * Humanos e clérigos podem ser devotos de qualquer deus. Clérigo, druida e paladino são devotos obrigatoriamente.
  * Usurpador (Inimigo dos Deuses) não pode ter devoção.
+ * Raças de suplemento com linha "Devotos" no livro entram nas listas: Kallyanach e Kobolds (Ameaças de Arton p. 151 e 183).
  * Devoções Abertas (Heróis de Arton p. 281, regra da mesa), em quatro modos:
  *   'off'   — livro: raça OU classe na lista;
  *   'race'  — qualquer raça: a raça deixa de contar e a CLASSE precisa estar na lista (clérigo: qualquer deus);
@@ -14,28 +15,29 @@
  * (Deuses de Arton p. 27), sem poder concedido. Devoções Abertas (qualquer classe) tira a lista da classe.
  */
 import { fold } from './t20.js';
+import { minorGod, raceInList } from './minor-gods.js';
 
 export const DEVOTEES = Object.freeze({
   'Aharadak': { any: true, note: 'A Tormenta aceita todos.' },
   'Allihanna': { races: ['Dahllan', 'Elfo', 'Sílfide'], classes: ['Bárbaro', 'Caçador', 'Druida'] },
-  'Arsenal': { races: ['Anão', 'Minotauro'], classes: ['Bárbaro', 'Cavaleiro', 'Guerreiro', 'Lutador'] },
+  'Arsenal': { races: ['Anão', 'Minotauro', 'Kallyanach'], classes: ['Bárbaro', 'Cavaleiro', 'Guerreiro', 'Lutador'] },
   'Azgher': { races: ['Aggelus', 'Qareen'], classes: ['Arcanista', 'Bárbaro', 'Caçador', 'Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
   'Hyninn': { races: ['Hynne', 'Goblin', 'Sílfide'], classes: ['Bardo', 'Bucaneiro', 'Ladino', 'Inventor', 'Nobre'] },
-  'Kallyadranoch': { races: ['Elfo', 'Medusa', 'Sulfure'], classes: ['Arcanista', 'Cavaleiro', 'Guerreiro', 'Lutador', 'Nobre'] },
-  'Khalmyr': { races: ['Aggelus', 'Anão'], classes: ['Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
-  'Lena': { races: ['Dahllan', 'Qareen'], classes: ['Nobre', 'Paladino'] },
+  'Kallyadranoch': { races: ['Elfo', 'Medusa', 'Sulfure', 'Kallyanach', 'Kobolds'], classes: ['Arcanista', 'Cavaleiro', 'Guerreiro', 'Lutador', 'Nobre'] },
+  'Khalmyr': { races: ['Aggelus', 'Anão', 'Kobolds'], classes: ['Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
+  'Lena': { races: ['Dahllan', 'Qareen', 'Kobolds'], classes: ['Nobre', 'Paladino'] },
   'Lin-Wu': { races: ['Anão'], classes: ['Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
   'Marah': { races: ['Aggelus', 'Elfo', 'Hynne', 'Qareen'], classes: ['Bardo', 'Nobre', 'Paladino'] },
-  'Megalokk': { races: ['Goblin', 'Medusa', 'Minotauro', 'Sulfure', 'Trog'], classes: ['Bárbaro', 'Caçador', 'Druida', 'Lutador'] },
+  'Megalokk': { races: ['Goblin', 'Medusa', 'Minotauro', 'Sulfure', 'Trog', 'Kallyanach', 'Kobolds'], classes: ['Bárbaro', 'Caçador', 'Druida', 'Lutador'] },
   'Nimb': { races: ['Goblin', 'Qareen', 'Sílfide'], classes: ['Arcanista', 'Bárbaro', 'Bardo', 'Bucaneiro', 'Inventor', 'Ladino'] },
   'Oceano': { races: ['Dahllan', 'Hynne', 'Minotauro', 'Sereia/Tritão'], classes: ['Bárbaro', 'Bucaneiro', 'Caçador', 'Druida'] },
   'Sszzaas': { races: ['Medusa'], classes: ['Arcanista', 'Bardo', 'Bucaneiro', 'Inventor', 'Ladino', 'Nobre'] },
   'Tanna-Toh': { races: ['Golem', 'Kliren'], classes: ['Arcanista', 'Bardo', 'Inventor', 'Nobre', 'Paladino'] },
-  'Tenebra': { races: ['Anão', 'Medusa', 'Qareen', 'Osteon', 'Sulfure', 'Trog'], classes: ['Arcanista', 'Bardo', 'Druida', 'Ladino'] }, // Druida: Dragão Brasil 204 / Deuses de Arton
+  'Tenebra': { races: ['Anão', 'Medusa', 'Qareen', 'Osteon', 'Sulfure', 'Trog', 'Kobolds'], classes: ['Arcanista', 'Bardo', 'Druida', 'Ladino'] }, // Druida: Dragão Brasil 204 / Deuses de Arton
   'Thwor': { any: true, note: 'Qualquer duyshidakk: o devoto precisa fazer parte do povo duyshidakk, seja qual for a raça (confirme com o mestre).' },
   'Thyatis': { races: ['Aggelus'], classes: ['Cavaleiro', 'Guerreiro', 'Inventor', 'Lutador', 'Paladino'] },
   'Valkaria': { any: true, note: 'Membros de todas as classes podem ser devotos de Valkaria.' },
-  'Wynna': { races: ['Elfo', 'Golem', 'Qareen', 'Sílfide'], classes: ['Arcanista', 'Bardo'] }
+  'Wynna': { races: ['Elfo', 'Golem', 'Qareen', 'Sílfide', 'Kallyanach'], classes: ['Arcanista', 'Bardo'] }
 });
 
 /** Raças do livro básico: as outras (suplementos) não aparecem nas listas e ficam a critério do mestre. */
@@ -66,6 +68,7 @@ export function altDevotionsFor(classes = []) {
 /** Quantos poderes concedidos a devoção dá: 0 sem deus, 2 para clérigo/druida/paladino, 1 para os outros. */
 export function grantedPowerCount(god, classes = []) {
   if (!god || ALT_DEVOTIONS[god]) return 0;
+  if (minorGod(god)) return 1;   // deus menor: um único poder (GdDM p. 3)
   const names = classNames(classes);
   return MUST_BE_DEVOUT.some(c => names.includes(fold(c))) ? 2 : 1;
 }
@@ -78,7 +81,8 @@ export function grantedPowerCount(god, classes = []) {
  * @returns {{ok:boolean, level:'ok'|'warn'|'block', reason:string}}
  */
 export function devotionCheck({ god, race = '', classes = [], rules = null }) {
-  const g = DEVOTEES[god];
+  const minor = DEVOTEES[god] ? null : minorGod(god);
+  const g = DEVOTEES[god] ?? minor;
   if (!god) return { ok: true, level: 'ok', reason: '' };
   const alt = ALT_DEVOTIONS[god];
   if (alt) {
@@ -92,16 +96,23 @@ export function devotionCheck({ god, race = '', classes = [], rules = null }) {
   const mode = rules?.openDevotions === true ? 'both' : (rules?.openDevotions || 'off');
   if (mode === 'both') return { ok: true, level: 'ok', reason: 'Devoções Abertas (regra da mesa): qualquer personagem pode ser devoto.' };
   // A classe devota restringe o deus, a menos que a mesa abra a devoção por classe.
-  if (mode !== 'class') {
+  // Deus menor: clérigos e frades sempre; druidas e paladinos só se estiverem na lista (GdDM p. 3).
+  if (minor && (names.includes(fold('Clérigo')) || names.includes(fold('Frade')))) return { ok: true, level: 'ok', reason: 'Todos os deuses menores aceitam clérigos e frades.' };
+  if (minor && mode !== 'class') {
+    for (const cls of ['Druida', 'Paladino']) {
+      if (names.includes(fold(cls)) && !minor.any && !minor.classes.includes(cls)) return { ok: false, level: 'block', reason: `${minor.name} não aceita ${cls.toLowerCase()}s.` };
+    }
+  }
+  if (!minor && mode !== 'class') {
     for (const [cls, gods] of Object.entries(CLASS_GODS)) {
       if (names.includes(fold(cls)) && !gods.includes(god)) return { ok: false, level: 'block', reason: `${cls} só pode ser devoto de ${gods.join(', ')}.` };
     }
   }
-  if (g.any) return { ok: true, level: g.note && god === 'Thwor' ? 'warn' : 'ok', reason: g.note ?? '' };
+  if (g.any) return { ok: true, level: g.note && (god === 'Thwor' || minor) ? 'warn' : 'ok', reason: g.note ?? '' };
   const raceCheck = () => {
     if (fold(race) === fold('Humano')) return { ok: true, level: 'ok', reason: 'Humanos podem ser devotos de qualquer deus.' };
-    if (g.races.some(r => fold(r) === fold(race))) return { ok: true, level: 'ok', reason: `${race} pode ser devoto de ${god}.` };
-    if (race && !CORE_RACES.some(r => fold(r) === fold(race))) return { ok: true, level: 'warn', reason: `${race} é de suplemento e não aparece na lista de ${god}: confira com o mestre.` };
+    if (raceInList(race, g.races)) return { ok: true, level: 'ok', reason: `${race} pode ser devoto de ${god}.` };
+    if (race && !minor && !CORE_RACES.some(r => fold(r) === fold(race))) return { ok: true, level: 'warn', reason: `${race} é de suplemento e não aparece na lista de ${god}: confira com o mestre.` };
     return null;
   };
   const classCheck = () => {

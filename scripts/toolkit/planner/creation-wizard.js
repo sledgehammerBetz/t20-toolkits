@@ -7,17 +7,20 @@ import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, SPELL_SCHOOLS, plainText } from '../core/t20.js';
 import { ATTRS, ATTR_LABELS } from './creation-rules.js';
-import { ORIGINS, findOriginPower, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName, customBenefitDone } from './origins.js';
+import { ORIGINS, findOriginPower, regionsWithPowers, regionalPowersFor, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName, customBenefitDone } from './origins.js';
 import { ORIGIN_ITEMS } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, prerequisiteText, evaluatePower } from './planner-rules.js';
 import { GENERAL_CATS, catOf } from './level-view.js';
 import { devotionCheck, mustBeDevout, DEVOTEES, ALT_DEVOTIONS, altDevotionsFor, grantedPowerCount } from '../core/gods.js';
 import { GRANTED_POWERS, POWER_ALIASES } from '../usurpador/usurpador-rules.js';
 import { getTableRules, allowedAgeRules, remapRacial, racialModifiers } from '../core/table-rules.js';
-import { powerGroupFilter, spellSlotFilter, siblingValues, poolGroup } from './race-choices.js';
+import { powerGroupFilter, spellSlotFilter, siblingValues, poolGroup, poolRepeats } from './race-choices.js';
 import { toggleSkill } from './skill-plan.js';
 import { getSpellIndex } from '../core/spell-index.js';
 import { CASTER_CLASSES } from '../core/caster-rules.js';
+import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
+import { MINOR_GODS, minorGod, minorGodLabel, minorGodPm } from '../core/minor-gods.js';
+import { viaCtx } from './cross-class.js';
 import {
   readCreation, raceInfo, creationSkills, creationIssues, ageFor, finalAttributes, originSlots, originSlot, slotPaths,
   otherAttributes, fxUuids, loadAttrEffects, creationPrereqContext, customPicks, customItems, chipField,
@@ -179,7 +182,11 @@ function stepRaceChoices(app, cr, rules, info) {
         }
         case 'skillOrPower': return `<div class="t20tk-wz-row"><span>Vaga ${i + 1}</span>${mode('Perícia', 'Poder geral')}${(p.mode ?? 'skill') === 'power' ? powerSel(slot.power) : '<small class="t20tk-bz-meta">perícia na etapa Perícias</small>'}</div>`;
         case 'bonusOrPower': return `<div class="t20tk-wz-row"><span>Vaga ${i + 1}</span>${mode('+2 em perícia', 'Poder da Tormenta')}${(p.mode ?? 'skill') === 'power' ? powerSel(slot.power) : skillChips(Object.entries(labels))}</div>`;
-        case 'power': return `<div class="t20tk-wz-row"><span>Poder</span>${powerSel(slot.power)}</div>`;
+        case 'power': {
+          // Diferentão: poder de OUTRA classe, então a classe precisa estar escolhida (etapa Classe vem depois).
+          if (slot.via && !cr.cls) return `<div class="t20tk-wz-row"><span>Poder</span><small class="t20tk-bz-meta">escolha a classe primeiro (etapa <b>Classe</b>) e volte aqui: o poder tem que ser de outra classe</small>${p.value ? powerSel(`via:${slot.via}`) : ''}</div>`;
+          return `<div class="t20tk-wz-row"><span>Poder</span>${powerSel(slot.via ? `via:${slot.via}` : slot.power)}</div>`;
+        }
         case 'spell': {
           const chosen = spells.find(x => x.uuid === p.value);
           return `<div class="t20tk-wz-row"><span>Magia${slot.school ? ` (${SPELL_SCHOOLS[slot.school]})` : ''}</span>${pickButton({ path, pool: 'spell', title: `${c.name}: ${slot.names ? 'magia da lista' : 'magia de 1º círculo'}`, item: chosen, type: slot.type ?? '', school: slot.school ?? '', names: slot.names ?? [], asNote: !!slot.asNote })}</div>`;
@@ -196,13 +203,22 @@ function stepRaceChoices(app, cr, rules, info) {
     }).join('');
     return `<section class="t20tk-wz-box"><header><b>${escapeHtml(c.name)}</b><small>${escapeHtml(c.text)}</small></header>${rows}</section>`;
   }).join('');
+  const pctx = info.pools.length ? creationPrereqContext(idx, cr, rules, info) : null;
   const pools = info.pools.map(pool => {
-    const chosen = new Set(cr.racePool?.[pool.id] ?? []);
-    const full = chosen.size >= pool.count;
+    const list = cr.racePool?.[pool.id] ?? [];
+    const chosen = new Set(list);
+    const full = list.length >= pool.count;
     const groups = new Set(pool.options.filter(o => chosen.has(o.uuid)).map(o => poolGroup(o.name)));
     const blockedBy = o => !chosen.has(o.uuid) && groups.has(poolGroup(o.name));
-    return `<section class="t20tk-wz-box"><header><b>${escapeHtml(pool.label)}</b><small>Escolha ${pool.min === pool.count ? pool.count : `até ${pool.count}`} (${chosen.size}/${pool.count}).${pool.note ? ` ${escapeHtml(pool.note)}` : ''}</small></header>
-      <ul class="t20tk-wz-tiles">${pool.options.map(o => `<li><button type="button" class="t20tk-wz-tile ${chosen.has(o.uuid) ? 'is-on' : ''}" data-action="wzPool" data-pool="${pool.id}" data-value="${o.uuid}" ${(full && !chosen.has(o.uuid)) || blockedBy(o) ? 'disabled' : ''} title="${escapeHtml(strip(o.description).slice(0, 300))}"><b>${escapeHtml(o.name)}</b><small>${escapeHtml(strip(o.description).slice(0, 110))}…</small></button></li>`).join('')}</ul></section>`;
+    // Pré-requisito dentro do banco (Os do Fundo → Organizadinhos, Tática de Enxame → Amontoados).
+    const missing = o => { const ev = evaluatePower(o, pctx); return ev.status === 'missing' ? ev.parts.filter(x => x.ok === false).map(x => x.text).join(', ') : ''; };
+    return `<section class="t20tk-wz-box"><header><b>${escapeHtml(pool.label)}</b><small>Escolha ${pool.min === pool.count ? pool.count : `até ${pool.count}`} (${list.length}/${pool.count}).${pool.note ? ` ${escapeHtml(pool.note)}` : ''}</small></header>
+      <ul class="t20tk-wz-tiles">${pool.options.map(o => {
+        const n = list.filter(u => u === o.uuid).length;
+        const miss = n ? '' : missing(o);
+        const again = poolRepeats(pool, o) && n && !full ? `<button type="button" class="t20tk-chip" data-action="wzPool" data-pool="${pool.id}" data-value="${o.uuid}" data-add="1" title="Escolher de novo, para outra magia">+1</button>` : '';
+        return `<li><button type="button" class="t20tk-wz-tile ${n ? 'is-on' : ''}" data-action="wzPool" data-pool="${pool.id}" data-value="${o.uuid}" ${(full && !n) || blockedBy(o) || miss ? 'disabled' : ''} title="${escapeHtml(miss ? `Pré-requisito: ${miss}` : strip(o.description).slice(0, 300))}"><b>${escapeHtml(o.name)}${n > 1 ? ` ×${n}` : ''}</b><small>${miss ? `Pede ${escapeHtml(miss)}` : `${escapeHtml(strip(o.description).slice(0, 110))}…`}</small></button>${again}</li>`;
+      }).join('')}</ul></section>`;
   }).join('');
   return `<div class="t20tk-wz-page">${pools}${blocks}${info.problems.length ? `<p class="t20tk-bz-warn">Falta: ${info.problems.map(escapeHtml).join('; ')}</p>` : ''}</div>`;
 }
@@ -269,6 +285,14 @@ function stepOrigin(app, cr, rules, info) {
         if (found) return tile(`power:${found.uuid}`, p, miss.length ? `poder · não cumpre: ${miss.join(', ')}` : ev.status === 'review' ? `poder · conferir: ${ev.parts.filter(x => x.ok === null).map(x => x.text).join(', ')}` : 'poder', miss.length > 0);
         return `<li><span class="t20tk-wz-tile is-off"><b>${escapeHtml(p)}</b><small>não está no compêndio</small></span></li>`;
       }).join('');
+      // Poderes regionais (Atlas de Arton): só para nativos da região, entram na lista de poderes da origem.
+      const regions = regionsWithPowers(origin.name);
+      const native = regions.includes(cr.homeland) ? cr.homeland : '';
+      const nativeRow = regions.length ? `<div class="t20tk-wz-row"><span>Nativo de</span><div class="t20tk-wz-chips">${regions.map(r => `<button type="button" class="t20tk-chip ${native === r ? 'is-on' : ''}" data-action="wzSet" data-field="homeland" data-value="${escapeHtml(r)}" title="Atlas de Arton: o poder regional entra na lista desta origem">${escapeHtml(r)}</button>`).join('')}</div></div>` : '';
+      const regionalTiles = native ? regionalPowersFor(origin.name, native).map(rp => {
+        const found = idx.powers.find(x => x.key === fold(rp.name));
+        return tile(found ? `power:${found.uuid}` : `regional:${rp.name}`, rp.name, `${rp.kind} regional (${rp.source} p. ${rp.page}) · pré-requisito: ${rp.prereq}`);
+      }).join('') : '';
       const craftNeeded = [...picks].some(x => /^skill:of[íi]cio$/i.test(x.trim()));
       const generic = [...picks].find(x => x.startsWith('generic:'));
       const genericSel = generic
@@ -276,7 +300,7 @@ function stepOrigin(app, cr, rules, info) {
         : '';
       detail = `${origin.special ? `<p class="t20tk-bz-warn">${escapeHtml(origin.special)}</p>` : ''}
         <p class="t20tk-bz-note">Escolha <b>${need}</b> benefício${need > 1 ? 's' : ''} (${picks.size}/${need}).</p>
-        <ul class="t20tk-wz-tiles">${skillTiles}${powerTiles}</ul>
+        ${nativeRow}<ul class="t20tk-wz-tiles">${skillTiles}${powerTiles}${regionalTiles}</ul>
         ${craftNeeded ? `<div class="t20tk-wz-row"><span>Qual Ofício</span>${craftChips(P.craft, S.craft, labels)}</div>` : ''}${genericSel}`;
     }
     detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(origin.name)}</h4>${detail}${!origin.custom && (ORIGIN_ITEMS[origin.name] ?? []).length ? renderOriginItems(idx, origin.name, S, P) : ''}</div>`;
@@ -481,30 +505,38 @@ function stepGod(app, cr, rules) {
   const required = mustBeDevout(dv.classes);
   if (dv.classes.some(c => fold(c.name) === 'usurpador')) return '<div class="t20tk-wz-page"><p class="t20tk-bz-note"><b>Inimigo dos Deuses:</b> o usurpador não pode ter devoção. Use o Usurpador para capturar poderes concedidos.</p></div>';
   const fg = fstate(app, 'god');
-  const gods = [...altDevotionsFor(dv.classes), ...Object.keys(GRANTED_POWERS)].filter(g => matches(app, 'god', g, '')
+  // Deuses menores só aparecem com o compêndio do Guia de Deuses Menores (o poder concedido precisa existir).
+  const minorPower = g => idx.powers.find(p => p.tipo === 'concedido' && p.key === fold(g.power));
+  const minors = MINOR_GODS.filter(minorPower).map(g => g.name);
+  const gods = [...altDevotionsFor(dv.classes), ...Object.keys(GRANTED_POWERS), ...minors].filter(g => matches(app, 'god', minorGod(g) ? minorGodLabel(minorGod(g)) : g, '')
+    && (!fg.kind || (fg.kind === 'minor') === !!minorGod(g))
     && (!fg.only || devotionCheck({ god: g, race: dv.race, classes: dv.classes, rules }).level !== 'block'));
   const list = `<ul class="t20tk-wz-list">${gods.map(g => {
     const r = devotionCheck({ god: g, race: dv.race, classes: dv.classes, rules });
-    const d = DEVOTEES[g];
+    const mg = minorGod(g);
+    const d = DEVOTEES[g] ?? mg;
     const alt = ALT_DEVOTIONS[g];
     const sub = alt ? `${alt.label}: sem deus` : d?.any ? 'Qualquer devoto' : d ? [...(d.races ?? []), ...(d.classes ?? [])].join(', ') : '';
-    const tags = r.level === 'block' ? [{ text: 'não pode', tone: 'warn' }] : r.level === 'warn' ? [{ text: 'confira', tone: 'accent' }] : [];
-    return card({ name: alt ? alt.label : g, sub, tags, selected: cr.god === g, value: g, kind: 'god', disabled: r.level === 'block', reason: r.reason });
+    const tags = [...(mg ? [{ text: `Deus menor · status ${mg.status}` }] : []), ...(r.level === 'block' ? [{ text: 'não pode', tone: 'warn' }] : r.level === 'warn' ? [{ text: 'confira', tone: 'accent' }] : [])];
+    return card({ name: alt ? alt.label : mg ? minorGodLabel(mg) : g, sub, tags, selected: cr.god === g, value: g, kind: 'god', disabled: r.level === 'block', reason: r.reason });
   }).join('')}</ul>`;
   let detail = '';
   if (cr.god) {
     const r = devotionCheck({ god: cr.god, race: dv.race, classes: dv.classes, rules });
-    const opts = (GRANTED_POWERS[cr.god] ?? []).map(n => idx.powers.find(p => p.key === fold(POWER_ALIASES[n] ?? n))).filter(Boolean);
+    const mg = minorGod(cr.god);
+    const opts = mg ? [minorPower(mg)].filter(Boolean) : (GRANTED_POWERS[cr.god] ?? []).map(n => idx.powers.find(p => p.key === fold(POWER_ALIASES[n] ?? n))).filter(Boolean);
     const want = grantedPowerCount(cr.god, dv.classes);
+    const divine = mustBeDevout(dv.classes) || dv.classes.some(c => fold(c.name) === 'frade');
+    const minorNote = mg ? `<p class="t20tk-bz-note"><b>Deus menor, status ${mg.status}</b> (Guia de Deuses Menores p. 3): um único poder concedido.${divine ? ` Como classe divina, em vez do segundo poder você recebe +${minorGodPm(mg, 1)} PM no 1º nível (1 + status, limitado pelo nível: até +${1 + mg.status}); o Toolkit anota no chat, some na ficha. Magias divinas só até o círculo que o deus oferece: confira com o mestre.` : ''}</p>` : '';
     const picked = [cr.godPower, cr.godPower2].filter(Boolean);
     const powersHtml = want ? `<p class="t20tk-eyebrow">${want > 1 ? `Poderes concedidos (escolha ${want})` : 'Poder concedido'}</p><ul class="t20tk-wz-tiles">${opts.map(p => `<li><button type="button" class="t20tk-wz-tile ${picked.includes(p.uuid) ? 'is-on' : ''}" data-action="wzGodPower" data-value="${p.uuid}"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(strip(p.description).slice(0, 120))}…</small></button></li>`).join('')}</ul>
       <p class="t20tk-bz-note">Ao se tornar devoto você segue as Obrigações & Restrições do deus.${want > 1 ? ' Como devoto de classe, você recebe dois poderes concedidos em vez de um.' : ''}</p>` : '';
-    detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(ALT_DEVOTIONS[cr.god]?.label ?? cr.god)}</h4>${r.reason ? `<p class="${r.level === 'ok' ? 't20tk-bz-note' : 't20tk-bz-warn'}">${escapeHtml(r.reason)}</p>` : ''}
-      ${powersHtml}</div>`;
+    detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(ALT_DEVOTIONS[cr.god]?.label ?? (mg ? minorGodLabel(mg) : cr.god))}</h4>${r.reason ? `<p class="${r.level === 'ok' ? 't20tk-bz-note' : 't20tk-bz-warn'}">${escapeHtml(r.reason)}</p>` : ''}
+      ${minorNote}${powersHtml}</div>`;
   }
   const DEV = { both: 'Devoções Abertas: qualquer raça e classe.', race: 'Devoções Abertas: qualquer raça (vale a classe).', class: 'Devoções Abertas: qualquer classe (vale a raça).' };
   const hasDetail = !!cr.god;
-  return split(`${selectedBar('god', cr.god ? { name: cr.god } : null)}${filterBox(app, 'god', [])}${oneFilter(app, 'god', 'only', 'Mostrar', [{ value: 'ok', label: 'Só os que posso seguir' }])}
+  return split(`${selectedBar('god', cr.god ? { name: cr.god } : null)}${filterBox(app, 'god', [])}${oneFilter(app, 'god', 'only', 'Mostrar', [{ value: 'ok', label: 'Só os que posso seguir' }])}${minors.length ? oneFilter(app, 'god', 'kind', 'Panteão', [{ value: 'major', label: 'Deuses maiores' }, { value: 'minor', label: 'Deuses menores' }]) : ''}
       <p class="t20tk-bz-note">${required ? `<b>${escapeHtml(required)}</b> precisa ser devoto.` : 'Devoção é opcional.'} ${DEV[rules.openDevotions] ?? ''}</p>`,
     `${viewToggle(app, 'god', hasDetail, `${gods.length} divindades`)}${showDetail(app, 'god', hasDetail) ? detail : list}`);
 }
@@ -565,23 +597,25 @@ function renderPicker(app, cr) {
     count = `${rows.length} magias`;
     list = rows.map(s => card({ img: s.img, name: s.name, sub: [SPELL_TYPES[s.type], SPELL_SCHOOLS[s.school], s.range, s.cost ? `${s.cost} PM` : ''].filter(Boolean).join(' · '), tags: [{ text: s.packLabel }], selected: current === s.uuid, value: s.uuid, kind: 'pick' })).join('');
   } else {
-    const all = idx.powers.filter(powerGroupFilter(pk.pool));
+    const pctx = creationPrereqContext(idx, cr);
+    // Vaga de outra classe (Diferentão): só classes que o personagem não tem, nível efetivo da fonte nos pré-requisitos.
+    const viaDef = String(pk.pool).startsWith('via:') ? CROSS_CLASS_SOURCES[pk.pool.slice(4)] : null;
+    const all = viaDef ? idx.powers.filter(p => p.tipo === 'classe' && sourceAccepts(viaDef, p.subtipo, { own: pctx.ownClasses })) : idx.powers.filter(powerGroupFilter(pk.pool));
     const rows = all.filter(p => (!q || p.key.includes(q) || fold(text(p)).includes(q))
       && (!f.kind || p.tipo === f.kind) && (!f.cat || p.tipo !== 'geral' || catOf(p) === f.cat) && (!f.cls || p.subtipo === f.cls));
     const kinds = [...new Set(all.map(p => p.tipo))];
     const hasGeneral = all.some(p => p.tipo === 'geral') && !['combate', 'tormenta'].includes(pk.pool);
-    const classes = pk.pool === 'classe' ? [...new Set(all.map(p => p.subtipo).filter(Boolean))].sort() : [];
+    const classes = pk.pool === 'classe' || viaDef ? [...new Set(all.map(p => p.subtipo).filter(Boolean))].sort() : [];
     const clsLabel = k => idx.classes.find(c => c.key === k)?.name ?? (k === 'geral' ? 'Qualquer classe' : k);
     filters = `${kinds.length > 1 ? oneFilter(app, 'pick', 'kind', 'Grupo', kinds.map(k => ({ value: k, label: POWER_KINDS[k] ?? k }))) : ''}${hasGeneral ? oneFilter(app, 'pick', 'cat', 'Categoria', GENERAL_CATS.map(([value, label]) => ({ value, label }))) : ''}${classes.length ? oneFilter(app, 'pick', 'cls', 'Classe', classes.map(k => ({ value: k, label: clsLabel(k) }))) : ''}`;
     count = `${rows.length} poderes`;
-    const pctx = creationPrereqContext(idx, cr);
     // Poder geral à escolha de uma origem ("um poder de combate", "um poder da Tormenta"): precisa cumprir os pré-requisitos (JdA p. 85).
-    const strict = ['combate', 'tormenta', 'origemPropria'].includes(pk.pool);
+    const strict = !!viaDef || ['combate', 'tormenta', 'origemPropria'].includes(pk.pool);
     list = rows.map(p => {
       const pre = prerequisiteText(p.description);
       const t = text(p);
       const tag = p.tipo === 'classe' ? clsLabel(p.subtipo) : p.tipo === 'geral' ? GENERAL_CATS.find(([k]) => k === catOf(p))?.[1] : POWER_KINDS[p.tipo];
-      const pr = pre || p.tipo === 'geral' ? prereqTag(p, pctx) : { tag: null, blocked: false };
+      const pr = pre || p.tipo === 'geral' ? prereqTag(p, viaDef ? viaCtx(pctx, viaDef, p) : pctx) : { tag: null, blocked: false };
       return card({ img: p.img, name: p.name, sub: pre ? `Pré-requisitos: ${pre}` : (t.length > 140 ? `${t.slice(0, 140)}…` : t), tags: [pr.tag, { text: tag ?? '' }, { text: p.packLabel }].filter(x => x?.text), selected: current === p.uuid, value: p.uuid, kind: 'pick', disabled: strict && pr.blocked && current !== p.uuid, reason: 'Não cumpre os pré-requisitos' });
     }).join('');
   }
@@ -761,7 +795,16 @@ export const WIZARD_ACTIONS = {
     const same = String(cur ?? '') === String(value);
     const special = {
       ageRule: () => patch(this, { ageRule: value, age: 'jovem', ageComps: [], adultPower: false, agePower: '' }),
-      age: () => patch(this, { age: value, ageComps: [], adultPower: false })
+      age: () => patch(this, { age: value, ageComps: [], adultPower: false }),
+      // Deixar de ser nativo tira os poderes regionais escolhidos nas origens.
+      homeland: () => {
+        const upd = { homeland: same ? '' : value };
+        for (const k of originSlots(cr, getTableRules(), raceInfo(this.index, cr).noOrigin)) {
+          const picks = originSlot(cr, k).picks ?? [];
+          if (picks.some(x => x.startsWith('regional:'))) upd[slotPaths(k).picks] = picks.filter(x => !x.startsWith('regional:'));
+        }
+        return patch(this, upd);
+      }
     };
     if (special[field]) return special[field]();
     await patch(this, { [field]: same ? '' : v });
@@ -810,10 +853,13 @@ export const WIZARD_ACTIONS = {
     await patch(this, { [P.picks]: [...cur] });
   },
   async wzPool(event, target) {
-    const { pool, value } = target.dataset;
-    const cur = new Set(readCreation(this.actor).racePool?.[pool] ?? []);
-    cur.has(value) ? cur.delete(value) : cur.add(value);
-    await patch(this, { [`racePool.${pool}`]: [...cur] });
+    const { pool, value, add } = target.dataset;
+    const cur = [...(readCreation(this.actor).racePool?.[pool] ?? [])];
+    const i = cur.lastIndexOf(value);
+    if (add) cur.push(value);           // opção repetível (Prática Arcana, Armadilha Terrível)
+    else if (i >= 0) cur.splice(i, 1);  // tira uma cópia
+    else cur.push(value);
+    await patch(this, { [`racePool.${pool}`]: cur });
   },
   async wzChoice(event, target) {
     const { ability, slot, value } = target.dataset;
@@ -833,7 +879,7 @@ export function bindWizard(app, root) {
     clearTimeout(timer);
     timer = setTimeout(() => { wizardState(app).q[input.dataset.wzq] = input.value; wizardState(app).view[input.dataset.wzq] = 'list'; app.render(); }, 150);
   }));
-  root.querySelectorAll('input[data-wzmethod]').forEach(r => r.addEventListener('change', () => patch(app, { method: r.value, '-=assign': null })));
+  root.querySelectorAll('input[data-wzmethod], select[data-wzmethod]').forEach(r => r.addEventListener('change', () => patch(app, { method: r.value, '-=assign': null })));
   // Textos da origem própria: grava ao sair do campo (change), não a cada tecla.
   root.querySelectorAll('[data-wzinput]').forEach(el => el.addEventListener('change', () => patch(app, { [el.dataset.wzinput]: el.value })));
   root.querySelectorAll('input[data-wzcheck]').forEach(cb => cb.addEventListener('change', () => patch(app, { [cb.dataset.wzcheck]: cb.checked })));
