@@ -4,6 +4,10 @@ Módulo para **Foundry VTT V13** com o sistema **Tormenta20 1.5.015**. Automatiz
 
 > **Beta fechada.** Use num mundo de teste ou faça backup antes.
 
+**[Guia com capturas de tela](docs/GUIA.md)** · **[Macros e API](docs/MACROS.md)**
+
+![Início do T20 Toolkit](docs/img/inicio-t20-toolkit.webp)
+
 ## Requisitos
 
 - Foundry VTT V13 (testado na 13.351)
@@ -28,7 +32,7 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 ## Macros
 
 Tudo o que o Toolkit faz por macro está em `game.t20Toolkit`. Rode `game.t20Toolkit.help()` no console (F12) para a lista completa,
-ou `help('carteira')` para filtrar. Onde pede personagem, vale a ficha, o token, o id ou o nome; sem nada, usa o token selecionado.
+ou `help('carteira')` para filtrar; a lista também está em [docs/MACROS.md](docs/MACROS.md). Onde pede personagem, vale a ficha, o token, o id ou o nome; sem nada, usa o token selecionado.
 Valores em T$ (0,5 = 5 TC).
 
 ```js
