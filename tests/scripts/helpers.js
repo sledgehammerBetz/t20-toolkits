@@ -6,7 +6,7 @@ export const TK = '/modules/t20-toolkit/scripts/toolkit';
 export const tk = path => import(`${TK}/${path}`);
 
 export const FOLDER_NAME = 'Testes automáticos';
-export const wait = ms => new Promise(r => setTimeout(r, ms));
+export const wait = ms => new Promise(r => { setTimeout(r, ms); });
 
 /** Espera `fn()` devolver algo verdadeiro (ou estoura depois de `timeout` ms). */
 export async function waitFor(fn, { timeout = 8000, step = 100, what = 'condição' } = {}) {

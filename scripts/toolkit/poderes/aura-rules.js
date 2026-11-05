@@ -13,15 +13,6 @@ export const AURA_NAME = 'Aura Sagrada';
 export const SHORT = 9;
 export const MEDIUM = 30;
 
-export const AURA_POWERS = Object.freeze([
-  { id: 'sagrada', power: 'Aura Sagrada', book: 'Jogo do Ano p. 84', text: 'Enquanto a aura está ativa no paladino, o Toolkit põe o bônus de Carisma nas resistências dos aliados dentro do raio e tira quando saem.' },
-  { id: 'poderosa', power: 'Aura Poderosa', book: 'Jogo do Ano p. 83', text: 'Raio de 30 m em vez de 9 m.' },
-  { id: 'cura', power: 'Aura de Cura', book: 'Jogo do Ano p. 83', text: 'No início do turno do paladino, o chat traz um botão de cura (5 + Car) para ele e cada aliado na aura.' },
-  { id: 'ardente', power: 'Aura Ardente', book: 'Jogo do Ano p. 83', text: 'No início do turno do paladino, o chat traz um botão de dano de luz (5 + Car) para cada espírito ou morto-vivo na aura.' },
-  { id: 'invencibilidade', power: 'Aura de Invencibilidade', book: 'Jogo do Ano p. 83', text: 'O primeiro dano da cena no paladino ou num aliado dentro da aura é ignorado.' },
-  { id: 'antimagia', power: 'Aura Antimagia', book: 'Jogo do Ano p. 82', text: 'Lembrete no início do turno: dá para rolar de novo resistência contra magia.' }
-]);
-
 /** É o efeito da aura ativa no paladino (o temporário criado ao usar o poder), não a cópia num aliado. */
 export function isAuraSource(effect, moduleId = 't20-toolkit') {
   if (!effect || effect.disabled) return false;

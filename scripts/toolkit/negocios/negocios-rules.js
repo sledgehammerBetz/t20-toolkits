@@ -12,7 +12,6 @@
  *   o resultado × 10 × nível. Empório: TO 100 × nível (ou o teste × 10 × nível em TO).
  * - Base do tipo Empreendimento (Heróis de Arton p. 245) pode contar como negócio de nível 1.
  */
-import { fold } from '../core/t20.js';
 
 export const CREATE_COST = 1000;
 export const CREATE_DC = 20;
@@ -85,7 +84,6 @@ export function setHomebrewAtivos(list = []) {
 }
 
 export const ativoOf = id => ATIVOS.find(a => a.id === id) ?? null;
-export const ativoByName = name => ATIVOS.find(a => fold(a.name) === fold(name)) ?? null;
 
 /* ---------- negócio ---------- */
 

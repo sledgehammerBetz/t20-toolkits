@@ -80,8 +80,19 @@ export function sendPrompts(message) {
   return sendToUsers('grupo.testPrompt', { messageId: message.id }, Object.keys(to));
 }
 
+// Uma gravação por cartão de cada vez: dois jogadores rolando juntos leriam o mesmo pedido e um apagaria o outro.
+const queues = new Map();
+
 /** Mestre: anota o resultado no cartão. Confere se quem mandou controla a ficha. */
-export async function recordResult({ messageId, actorId, total }, user = game.user) {
+export function recordResult(payload, user = game.user) {
+  const key = payload?.messageId ?? '';
+  const run = (queues.get(key) ?? Promise.resolve()).catch(() => null).then(() => writeResult(payload, user));
+  queues.set(key, run);
+  run.finally(() => { if (queues.get(key) === run) queues.delete(key); }).catch(() => null);
+  return run;
+}
+
+async function writeResult({ messageId, actorId, total }, user) {
   const message = game.messages.get(messageId);
   const request = requestOf(message);
   if (!request) throw new Error('Pedido de teste não encontrado.');
@@ -179,7 +190,7 @@ function refreshPrompt(messageId) {
 /** Abre (ou traz para a frente) a janela do pedido. A mensagem pode chegar um instante depois do aviso. */
 export async function openTestPrompt(messageId, { tries = 10 } = {}) {
   let message = game.messages.get(messageId);
-  for (let i = 0; !message && i < tries; i++) { await new Promise(r => setTimeout(r, 300)); message = game.messages.get(messageId); }
+  for (let i = 0; !message && i < tries; i++) { await new Promise(r => { setTimeout(r, 300); }); message = game.messages.get(messageId); }
   const request = requestOf(message);
   if (!request) return null;
   const mine = request.actors.map(id => game.actors.get(id)).filter(a => a?.isOwner && !request.results[a.id]);

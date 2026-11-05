@@ -9,7 +9,7 @@
  * Sem trocar métodos do sistema: só ganchos e uma subclasse da régua.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml } from '../core/t20.js';
+import { escapeHtml, messageItem } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { chatCard } from '../ui/chat.js';
 import {
@@ -200,8 +200,9 @@ function historyHtml(history) {
 const pending = new Map();   // uuid do ator → retrato de antes da atualização
 const UNDO_OPTION = 't20tkUndo';
 
+// Roda em toda atualização de ficha: as conferências baratas vêm antes de ler as Regras da mesa.
 function rememberBefore(actor, change, options) {
-  if (!actor || options?.[UNDO_OPTION] || !rules().damageUndo || !touchesPools(change)) return;
+  if (!actor || options?.[UNDO_OPTION] || !touchesPools(change) || !rules().damageUndo) return;
   pending.set(actor.uuid, { before: poolSnapshot(actor.system?.attributes), at: Date.now() });
 }
 
@@ -383,11 +384,6 @@ function installRuler() {
 
 /* ---------- metade do custo ---------- */
 
-const messageItem = (actor, message) => {
-  const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
-  return id ? actor?.items?.get?.(id) ?? null : null;
-};
-
 /** Efeitos de uso aplicados nesta mensagem que cortam o custo pela metade (os nomes vêm no cartão do sistema). */
 export function halfCostEffects(item, message) {
   const applied = new Set((message?.flags?.tormenta20?.onUseEffects ?? []).map(e => e?.description));
@@ -443,6 +439,7 @@ export function installMesa() {
   installRuler();
   Hooks.on('getChatMessageContextOptions', contextOptions);
   Hooks.on('preUpdateActor', (actor, change, options) => rememberBefore(actor, change, options));
+  // Token sem vínculo: a mudança pode chegar só pelo delta; o retrato repetido é o mesmo e não atrapalha.
   Hooks.on('preUpdateActorDelta', (delta, change, options) => rememberBefore(delta?.parent?.actor, change, options));
   Hooks.on('updateActor', (...args) => { onUpdateActor(...args).catch(log); });
   Hooks.on('renderAbilityUseDialog', (app, html) => { try { onAbilityDialog(app, html); } catch (error) { log(error); } });

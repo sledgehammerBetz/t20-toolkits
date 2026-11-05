@@ -7,7 +7,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { actorLevel, fold } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
-import { registerGmAction, gmCall } from '../core/socket.js';
+import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { registerStructureProvider, syncStructures, sumChanges } from '../core/structures.js';
 import { postCard } from '../ui/chat.js';
 import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
@@ -17,7 +17,6 @@ import {
   recruitIncome, businessBenefits, beneficiaries, has
 } from './negocios-rules.js';
 
-const F = MODULE_ID;
 export const SETTING = 'negocios';
 
 export function registerNegociosSetting() {
@@ -320,7 +319,7 @@ export function installNegocios() {
   let timer = null;
   Hooks.on('updateSetting', setting => {
     if (![`${MODULE_ID}.grupo`, `${MODULE_ID}.${SETTING}`].includes(setting?.key)) return;
-    if (!game.user?.isGM || game.users?.activeGM?.id !== game.user.id) return;
+    if (!isActiveGM()) return;
     clearTimeout(timer);
     timer = setTimeout(() => syncBusinesses().catch(e => console.error('[T20 Toolkit] Negócios:', e)), 300);
   });

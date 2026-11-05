@@ -50,8 +50,7 @@ export class HomebrewApp extends ApplicationV2 {
       exportFile: HomebrewApp.#onExport,
       importFile: HomebrewApp.#onImport,
       t20nav: onNavigate,
-      theme: onTheme,
-      openSheet: () => {}
+      theme: onTheme
     }
   };
 
@@ -60,8 +59,6 @@ export class HomebrewApp extends ApplicationV2 {
     this.actor = actor;
     this.ui = { kind: KINDS.includes(kind) ? kind : 'comodos', id: null, draft: null };
   }
-
-  get title() { return 'Homebrew do mestre'; }
 
   /* ---------- render ---------- */
 

@@ -108,7 +108,6 @@ export const canRedo = (c, level) => !!c.history[level]?.retro && !Object.entrie
 /* ---------- página de um nível sem registro ---------- */
 
 export function renderRetroLevel(app) {
-  const c = app.ctxData;
   const level = app.selected;
   const r = retroRow(app, level);
   if (app.browse?.kind === 'retro' && app.browse.level === level) return renderRetroBrowser(app, r);

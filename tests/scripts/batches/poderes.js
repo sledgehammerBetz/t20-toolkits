@@ -256,7 +256,7 @@ export function poderesBatch(context) {
   });
   describe('Combinações do Lutador', function () {
     this.timeout(30000);
-    let C, X, lutador, alvo, scene, tokL, tokX, desarmado, espada;
+    let C, X, lutador, alvo, scene, tokX, desarmado, espada;
 
     /** Poder com o efeito de uso como o do suplemento (o mundo de teste pode não ter Heróis de Arton). */
     const comboPower = (name, effects) => ({
@@ -286,7 +286,7 @@ export function poderesBatch(context) {
       desarmado = lutador.items.find(i => i.type === 'arma' && /desarmad/i.test(i.name));
       espada = lutador.items.find(i => i.type === 'arma' && i !== desarmado);
       scene = await Scene.create({ name: '[Teste] Combinações', width: 1000, height: 1000, grid: { size: 100, distance: 1.5 } });
-      [tokL, tokX] = await createTokens(scene, [
+      [, tokX] = await createTokens(scene, [
         { name: 'Lutador', actorId: lutador.id, actorLink: true, x: 0, y: 0, disposition: 1 },
         { name: 'Saco', actorId: alvo.id, actorLink: true, x: 100, y: 0, disposition: -1 }
       ]);
@@ -336,7 +336,7 @@ export function poderesBatch(context) {
   });
   describe('Baluarte', function () {
     this.timeout(30000);
-    let B, BR, cavaleiro, perto, longe, inimigo, scene, tokC, tokP, tokL, tokI;
+    let B, BR, cavaleiro, perto, longe, inimigo, scene, tokC;
     const fakeUse = (item, used = []) => ({
       content: `<div data-item-id="${item.id}"></div>`,
       flags: { tormenta20: {
@@ -355,7 +355,7 @@ export function poderesBatch(context) {
       longe = await makeActor('Aliado a 6 m');
       inimigo = await makeActor('Inimigo adjacente');
       scene = await Scene.create({ name: '[Teste] Baluarte', width: 2000, height: 1000, grid: { size: 100, distance: 1.5 } });
-      [tokC, tokP, tokL, tokI] = await createTokens(scene, [
+      [tokC] = await createTokens(scene, [
         { name: 'Cavaleiro', actorId: cavaleiro.id, actorLink: true, x: 0, y: 0, disposition: 1 },
         { name: 'Perto', actorId: perto.id, actorLink: true, x: 100, y: 100, disposition: 1 },
         { name: 'Longe', actorId: longe.id, actorLink: true, x: 400, y: 0, disposition: 1 },

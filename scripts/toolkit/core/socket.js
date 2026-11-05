@@ -24,6 +24,16 @@ export function registerClientAction(name, fn) { clientHandlers.set(name, fn); }
 
 const activeGM = () => globalThis.game?.users?.activeGM ?? null;
 
+/**
+ * Este cliente é o mestre ativo? Gravações automáticas (ganchos de combate, de fichas, de configurações) rodam só
+ * nele: com dois mestres conectados, cada um faria a mesma gravação. Sem mestre ativo conhecido, vale ser mestre.
+ */
+export function isActiveGM(gameRef = globalThis.game) {
+  if (!gameRef?.user?.isGM) return false;
+  const active = gameRef.users?.activeGM;
+  return !active || active.id === gameRef.user.id;
+}
+
 /** Liga a escuta do socket (uma vez, no `ready`). */
 export function installSocket() {
   if (installed || !globalThis.game?.socket) return;
@@ -52,7 +62,8 @@ export function installSocket() {
     if (!msg.action || !game.user.isGM || activeGM()?.id !== game.user.id) return;
     const user = game.users.get(msg.userId);
     let result = null, error = null;
-    try { result = await runLocal(msg.action, msg.payload, user); }
+    // Pedido sem usuário conhecido não roda: sem isso a ação conferiria as permissões do próprio mestre.
+    try { if (!user) throw new Error('Usuário desconhecido.'); result = await runLocal(msg.action, msg.payload, user); }
     catch (e) { error = e?.message ?? String(e); console.error(`[T20 Toolkit] Ação do mestre ${msg.action}:`, e); }
     game.socket.emit(CHANNEL, { reply: msg.id, to: msg.userId, result, error });
   });
@@ -61,7 +72,7 @@ export function installSocket() {
 async function runLocal(action, payload, user) {
   const fn = handlers.get(action);
   if (!fn) throw new Error(`Ação desconhecida: ${action}`);
-  return fn(payload ?? {}, user ?? game.user);
+  return fn(payload ?? {}, user);
 }
 
 /**

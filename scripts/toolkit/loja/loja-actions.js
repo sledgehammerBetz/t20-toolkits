@@ -34,11 +34,15 @@ export async function setShop(patch) {
 
 let catalog = null;
 
-/** Itens com preço de todos os compêndios de Item: [{ uuid, name, key, img, price, qty, type, tipo, category, mundane, book, packLabel, core }]. */
+/**
+ * Itens com preço de todos os compêndios de Item: [{ uuid, name, key, img, price, qty, type, tipo, category, mundane, book, packLabel, core }].
+ * Refeito quando o índice comum muda (inclusive pelo "Recarregar compêndios" de outra janela).
+ */
 export async function getShopCatalog({ refresh = false } = {}) {
-  if (catalog && !refresh) return catalog;
+  const src = getCompendiumIndex({ refresh });
+  if (catalog?.src === src) return catalog.list;
   const out = [];
-  for (const { pack, entries } of await getCompendiumIndex({ refresh })) {
+  for (const { pack, entries } of await src) {
     const label = pack.metadata?.label ?? pack.collection;
     const kind = packKind(pack.collection, label);
     for (const e of entries) {
@@ -49,8 +53,8 @@ export async function getShopCatalog({ refresh = false } = {}) {
     }
   }
   out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || (b.core - a.core));
-  catalog = Object.freeze(out);
-  return catalog;
+  catalog = { src, list: Object.freeze(out) };
+  return catalog.list;
 }
 
 function catalogEntry(e, { kind = '', label = '', core = false } = {}) {

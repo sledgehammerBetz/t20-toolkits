@@ -10,7 +10,7 @@
  * por cena), Distante (o alcance novo) e Conjurador (botão que lança a magia sem gastar os PM de novo).
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, actorLevel, messageItem } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import {
   EFFECT, normalizeBuild, golpeCost, golpeChanges, golpeNotes, golpeSummary, golpeProblems, effectName, chargedName,
@@ -18,6 +18,7 @@ import {
   AMPLO_RANGE, distanteRange, amploHits, atordoanteCD
 } from './golpe-rules.js';
 import { tokenDistance } from '../poderes/aura-actions.js';
+import { isActiveGM } from '../core/socket.js';
 import { turnOf, untilNext, expiryFlags, installExpiry } from '../core/expiry.js';
 
 const STATE = 'golpeState';
@@ -163,10 +164,7 @@ export function usedGolpes(actor, message) {
 const STUN_FLAG = 'atordoadoCena';
 const attackRoll = message => (message?.rolls ?? []).find(r => r?.options?.type === 'attack' || r?.dice?.[0]?.faces === 20) ?? null;
 const targetTokens = () => [...(game.user?.targets ?? [])].map(t => t.document ?? t);
-const messageItem = (actor, message) => {
-  const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
-  return id ? actor.items.get(id) ?? null : null;
-};
+
 function speakerToken(actor, message) {
   const sp = message?.speaker;
   if (sp?.token) {
@@ -400,7 +398,7 @@ export function installGolpe() {
   });
   // Fim do combate: o Sequencial volta a 1d6.
   Hooks.on('deleteCombat', async combat => {
-    if (!game.user.isGM) return;
+    if (!isActiveGM()) return;
     for (const c of combat.combatants ?? []) {
       const actor = c.actor;
       if (!actor) continue;

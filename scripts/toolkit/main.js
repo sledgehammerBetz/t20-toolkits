@@ -56,10 +56,7 @@ function asRoot(element) {
 }
 
 /** Uma única navegação, com comandos para as funcionalidades internas já implementadas. */
-export function bindToolkitHub(root,{
-  actor=null,gameRef=globalThis.game,
-  services={}
-}={}) {
+export function bindToolkitHub(root,{ actor=null, services={} }={}) {
   const element=asRoot(root);
   const shell=element?.matches?.('.t20tk-shell')?element:element?.querySelector?.('.t20tk-shell');
   if (!shell) return false;
@@ -101,7 +98,7 @@ export function bindToolkitHub(root,{
 }
 
 export async function openToolkitHub({
-  actor=null,gameRef=globalThis.game,
+  actor=null,
   DialogClass=globalThis.foundry?.applications?.api?.DialogV2
 }={}) {
   if (!DialogClass?.wait) throw new Error('DialogV2 indisponível: necessário Foundry V13.');
@@ -112,7 +109,7 @@ export async function openToolkitHub({
     buttons:[{action:'close',label:'Fechar',default:true,callback:()=>null}],
     render:(_event,app)=>{
       const root=asRoot(app?.element)??asRoot(_event?.target)??asRoot(_event?.currentTarget);
-      bindToolkitHub(root,{actor,gameRef});
+      bindToolkitHub(root,{actor});
     }
   });
 }
@@ -139,11 +136,6 @@ if (globalThis.Hooks?.once) {
       features:TOOLKIT_FEATURES, openToolkitHub, casterContext, reloadCompendiums, readGrimorio,
       openRegras, setupRegras:()=>openRegras({setup:true}), getTableRules:()=>getTableRules(),
       getToolkitTheme, setToolkitTheme, openReport, diagnostics:(o={})=>diagnostics(o), errorLog
-    });
-    game.settings.register(MODULE_ID,'toolkitHubButton',{
-      name:'Reservado: atalho do T20 Toolkit',
-      hint:'Configuração experimental reservada para o futuro botão do hub; atualmente o hub é aberto pela API.',
-      scope:'world',config:false,type:Boolean,default:true,requiresReload:true
     });
     game.settings.register(MODULE_ID,'toolkitSheetButton',{
       name:'Exibir atalho Toolkit na ficha',

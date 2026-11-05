@@ -10,7 +10,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { actorLevel } from '../core/t20.js';
 import { formatTC, toTC } from '../core/wallet.js';
-import { registerGmAction, gmCall } from '../core/socket.js';
+import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { registerStructureProvider, syncStructures, sumChanges } from '../core/structures.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { pay, receive, canPay, walletOf, whoOf } from '../negocios/negocios-actions.js';
@@ -271,7 +271,8 @@ const OPS = {
     for (const b of buildingIncome(d)) lines.push({ name: b.name, value: await roll(b.formula, rolls.buildings?.[b.id]) });
     const toll = tollBonus(d, level);
     if (toll) lines.push({ name: 'Posto de pedágio', value: toll });
-    for (const e of d.events.filter(e => e.id === 'corrupcao')) lines.push({ name: 'Corrupção', value: -(await roll('1d6', rolls.corruption)) });
+    const corruption = d.events.filter(e => e.id === 'corrupcao').length;
+    for (let i = 0; i < corruption; i++) lines.push({ name: 'Corrupção', value: -(await roll('1d6', rolls.corruption)) });
     if (d.turn.incomeMod) lines.push({ name: 'Eventos do turno', value: d.turn.incomeMod });
     if (d.caravan) {
       const c = caravanReturn(d.caravan.dice, caravanTest);
@@ -626,10 +627,10 @@ export function installDominios() {
   let timer = null;
   Hooks.on('updateSetting', setting => {
     if (setting?.key !== `${MODULE_ID}.${SETTING}`) return;
-    if (!game.user?.isGM || game.users?.activeGM?.id !== game.user.id) return;
+    if (!isActiveGM()) return;
     clearTimeout(timer);
     timer = setTimeout(() => syncDomains().catch(e => console.error('[T20 Toolkit] Domínios:', e)), 300);
   });
-  Hooks.on('deleteActor', () => { if (game.user?.isGM && game.users?.activeGM?.id === game.user.id) syncDomains().catch(() => null); });
+  Hooks.on('deleteActor', () => { if (isActiveGM()) syncDomains().catch(() => null); });
 }
 

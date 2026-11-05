@@ -96,7 +96,6 @@ const T84 = {
   esoterico: [[10, 'Bolsa de pó'], [25, 'Cajado arcano'], [35, 'Cetro elemental'], [42, 'Costela de lich'], [50, 'Dedo de ente'], [55, 'Luva de ferro'],
     [65, 'Medalhão de prata'], [75, 'Orbe cristalina'], [85, 'Tomo hermético'], [100, 'Varinha arcana']]
 };
-export const EQUIP_TYPE_LABEL = Object.freeze({ arma: 'arma', armadura: 'armadura ou escudo', esoterico: 'esotérico' });
 
 /**
  * Tabela 8-5: melhorias. `key` = chave do sistema em `system.upgrades.melhoriaN` (CONFIG.T20.upgrades);

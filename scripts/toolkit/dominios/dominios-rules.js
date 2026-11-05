@@ -375,10 +375,6 @@ export function upkeepOf(d) {
 
 /** Poder total das unidades. */
 export const armyPower = d => UNIDADES.reduce((s, u) => s + (d.units[u.id] ?? 0) * u.power, 0);
-export const unitCount = d => Object.values(d.units).reduce((s, n) => s + n, 0);
-
-/** Poder de quem ajuda na batalha, pelo patamar (iniciante 1, veterano 2, campeão 5, lenda 10). */
-export const helperPower = level => (level >= 17 ? 10 : level >= 11 ? 5 : level >= 5 ? 2 : 1);
 
 /**
  * Batalha simplificada: modificadores do teste oposto de Guerra.

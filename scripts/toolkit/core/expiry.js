@@ -5,6 +5,7 @@
  * fim da cena (durationScene do sistema).
  */
 import { MODULE_ID } from '../../constants.js';
+import { isActiveGM } from './socket.js';
 
 export const EXPIRY_FLAG = 'expira';
 
@@ -39,7 +40,7 @@ function actorsInPlay(combat) {
 }
 
 async function sweep(combat, test) {
-  if (!globalThis.game?.user?.isGM) return;
+  if (!isActiveGM()) return;
   for (const actor of actorsInPlay(combat)) {
     const ids = [...actor.effects].filter(e => e.flags?.[MODULE_ID]?.[EXPIRY_FLAG] && test(e.flags[MODULE_ID][EXPIRY_FLAG])).map(e => e.id);
     if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids).catch(error => console.error('[T20 Toolkit] Duração:', error));

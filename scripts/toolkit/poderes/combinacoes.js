@@ -9,9 +9,9 @@
  * Contagem na flag `comboState` do lutador (zera quando a cena muda). Regras em combinacoes-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, hasPower } from '../core/t20.js';
+import { escapeHtml, hasPower, messageItem } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
-import { registerGmAction, gmCall } from '../core/socket.js';
+import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { missed, freshState } from './poderes-rules.js';
 import { enabled, sceneKey, roundInfo, userTargets } from './poderes-actions.js';
 import {
@@ -86,10 +86,6 @@ function onAbilityDialog(app, html) {
 /* ---------- depois do ataque ---------- */
 
 const attackRoll = message => (message?.rolls ?? []).find(r => r?.options?.type === 'attack' || r?.dice?.[0]?.faces === 20) ?? null;
-const messageItem = (actor, message) => {
-  const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
-  return id ? actor.items.get(id) : null;
-};
 
 /** Efeito temporário com a marca de duração do Toolkit. */
 async function statusEffectData(statusId, { name, changes = [], until, origin }) {
@@ -217,11 +213,11 @@ export function installCombinacoes() {
     try { await postLines(actor, await afterCombo(actor, message)); } catch (error) { log(error); }
   });
   Hooks.on('updateCombat', (combat, change) => {
-    if (!('turn' in (change ?? {}) || 'round' in (change ?? {}))) return;
+    if (!isActiveGM() || !('turn' in (change ?? {}) || 'round' in (change ?? {}))) return;
     expireCombos(combat).catch(log);
   });
   Hooks.on('deleteCombat', async combat => {
-    if (!game.user?.isGM) return;
+    if (!isActiveGM()) return;
     for (const actor of new Set(combat.combatants.map(c => c.actor).filter(Boolean))) {
       const ids = [...actor.effects].filter(e => e.flags?.[MODULE_ID]?.combo).map(e => e.id);
       if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids).catch(log);

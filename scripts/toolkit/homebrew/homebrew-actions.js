@@ -6,6 +6,7 @@
  * Depois de uma mudança, o mestre refaz o efeito "Estruturas" de todos os personagens (os bônus podem ter mudado).
  */
 import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
+import { isActiveGM } from '../core/socket.js';
 import { setHomebrewBases } from '../bases/bases-rules.js';
 import { setHomebrewAtivos } from '../negocios/negocios-rules.js';
 import { setHomebrewConstrucoes } from '../dominios/dominios-rules.js';
@@ -44,7 +45,7 @@ export function applyHomebrew(raw = readSetting()) {
 let timer = null;
 function afterChange() {
   for (const app of foundry.applications.instances.values()) if (APPS.includes(app.id) && app.rendered) app.render();
-  if (!game.user?.isGM) return;
+  if (!isActiveGM()) return;
   clearTimeout(timer);
   timer = setTimeout(async () => {
     try {

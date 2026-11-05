@@ -6,7 +6,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme } from '../ui/frame.js';
-import { getTableRules, setTableRules, ATTRIBUTE_METHODS, AGE_HEROIS } from '../core/table-rules.js';
+import { getTableRules, setTableRules, ATTRIBUTE_METHODS } from '../core/table-rules.js';
 import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
 import { SETUP_SETTING, SETUP_OPTIONS, SETUP_STEPS, IMPACT, CREATION_PRESETS, PERFORMANCE_PROFILES, initialDraft, parseOptionValue,
   buildSetupPatch, overallImpact, profileValues, shouldAutoOpen } from '../core/setup-rules.js';
@@ -95,8 +95,7 @@ export class RegrasApp extends ApplicationV2 {
       setupFinish: RegrasApp.#onSetupFinish,
       setupSkip: RegrasApp.#onSetupSkip,
       t20nav: onNavigate,
-      theme: onTheme,
-      openSheet: () => {}
+      theme: onTheme
     }
   };
 

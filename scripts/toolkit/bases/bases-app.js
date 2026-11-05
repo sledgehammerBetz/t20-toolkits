@@ -4,6 +4,7 @@
  * Cômodos (construídos e catálogo), Mobílias (compradas, onde estão e catálogo) e Nova base (construir, comprar, receber).
  */
 import { replaceKeepingPlace } from '../ui/render.js';
+import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { cardHTML, metric } from '../ui/components.js';
@@ -312,7 +313,8 @@ export class BasesApp extends ApplicationV2 {
     };
     let timer = null;
     const refresh = doc => { if (!relevant(doc)) return; clearTimeout(timer); timer = setTimeout(() => this.rendered && this.render(), 150); };
-    for (const hook of ['createActor', 'deleteActor', 'updateActor', 'createItem', 'deleteItem', 'updateItem']) this._hooks.push([hook, Hooks.on(hook, refresh)]);
+    // PV e PM mudam o tempo todo no combate e esta janela não os mostra.
+    for (const hook of ['createActor', 'deleteActor', 'updateActor', 'createItem', 'deleteItem', 'updateItem']) this._hooks.push([hook, Hooks.on(hook, (doc, change) => { if (hook === 'updateActor' && onlyIgnored(change, COMBAT_PATHS)) return; refresh(doc); })]);
   }
 
   _onClose(options) {

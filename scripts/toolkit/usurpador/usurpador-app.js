@@ -88,8 +88,14 @@ export class UsurpadorApp extends ApplicationV2 {
   get title() { return this.actor ? `Usurpador — ${this.actor.name}` : 'Usurpador'; }
 
   async _prepareContext() {
-    if (!this.index || !this.catalog || !this.powers) [this.index, this.catalog, this.powers] = await Promise.all([getSpellIndex(), getSpellCatalog(), getGrantedPowerIndex()]);
-    this.sfOptions ??= filterOptions(this.catalog.spells.filter(s => ['div', 'uni'].includes(s.type)), this.catalog.packs);
+    if (!this.index || !this.catalog || !this.powers) {
+      [this.index, this.catalog, this.powers] = await Promise.all([getSpellIndex(), getSpellCatalog(), getGrantedPowerIndex()]);
+      // Só dependem dos compêndios: montados uma vez, não a cada redesenho.
+      this.divine = this.catalog.spells.filter(s => ['div', 'uni'].includes(s.type));
+      this.sfOptions = filterOptions(this.divine, this.catalog.packs);
+      this.spellByUuid = new Map(this.index.spells.map(s => [s.uuid, s]));
+      this.powerByKey = new Map(this.powers.map(p => [p.key, p]));
+    }
     const actor = this.actor;
     const profile = buildCasterProfiles({ classes: actorClasses(actor) }).find(p => p.id === 'usurpador') ?? null;
     const state = actor?.getFlag?.(MODULE_ID, 'usurpador') ?? {};
@@ -161,7 +167,6 @@ export class UsurpadorApp extends ApplicationV2 {
     return { skill, skills, substitutes, effects, texts, parts, bonus: fixedBonus(parts), fixed: parts.every(p => typeof p.value === 'number' || /^[+-]?\d+$/.test(String(p.value).trim())), formula: testFormula(parts), pmCost: Math.max(0, pmCost) };
   }
 
-  /** Chance do teste: escolhendo 10 é tudo ou nada; rolando, a do d20. */
   /** "Escolher 0": resultado = só o bônus (sem crítico nem falha crítica). Só vale quando o bônus já alcança a CD. */
   #canZero(dc, setup) { return setup.fixed && setup.bonus >= dc; }
   #zero(dc, setup) { return !!this.test.zero && this.#canZero(dc, setup); }
@@ -198,11 +203,11 @@ export class UsurpadorApp extends ApplicationV2 {
 
   /** Poderes do deus: nome do livro → item do compêndio (com apelidos). */
   powersOf(god) {
-    const byKey = new Map(this.powers.map(p => [p.key, p]));
+    const byKey = this.powerByKey;
+    const ownedKeys = new Set([...(this.actor?.items ?? [])].filter(i => i.type === 'poder').map(i => fold(i.name)));
     return (GRANTED_POWERS[god] ?? []).map(name => {
       const found = byKey.get(fold(POWER_ALIASES[name] ?? name)) ?? byKey.get(fold(name)) ?? null;
-      const owned = [...(this.actor?.items ?? [])].some(i => i.type === 'poder' && fold(i.name) === fold(found?.name ?? name));
-      return { god, name, found, owned };
+      return { god, name, found, owned: ownedKeys.has(fold(found?.name ?? name)) };
     });
   }
 
@@ -247,7 +252,7 @@ export class UsurpadorApp extends ApplicationV2 {
   #renderSpells() {
     const c = this.ctxData;
     const max = c.profile?.maxCircle ?? (game.user.isGM ? 5 : 0);
-    const res = filterSpells(this.catalog.spells.filter(s => (s.type === 'div' || s.type === 'uni') && s.circle && s.circle <= max), this.sf);
+    const res = filterSpells(this.divine.filter(s => s.circle && s.circle <= max), this.sf);
     const viaOf = new Map(res.results.map(r => [r.spell.uuid, r.via]));
     const rows = res.results.map(r => r.spell);
     if (!rows.length) return `<li class="t20tk-bz-empty">Nenhuma magia divina disponível.</li>`;
@@ -461,7 +466,7 @@ export class UsurpadorApp extends ApplicationV2 {
   static #onCastBack() { this.cast = null; this.render(); }
 
   static async #onUsurp(event, target) {
-    const spell = this.index.spells.find(s => s.uuid === target.dataset.uuid);
+    const spell = this.spellByUuid.get(target.dataset.uuid);
     if (!spell || !this.actor?.isOwner) return;
     this.cast = { kind: 'usurp', uuid: spell.uuid, name: spell.name, img: spell.img, circle: spell.circle, loading: true };
     await this.render();
@@ -550,7 +555,7 @@ export class UsurpadorApp extends ApplicationV2 {
 
   async #castUsurp(k) {
     const actor = this.actor;
-    const spell = this.index.spells.find(s => s.uuid === k.uuid);
+    const spell = this.spellByUuid.get(k.uuid);
     const cost = castCost(k.base, k.enh.map(e => ({ cost: e.cost, qty: k.picks[e.key] ?? 0 })));
     const dc = usurpDC(cost);
     const stale = actor.effects?.filter(e => e.getFlag?.(MODULE_ID, 'temp') === 'roubo-divino').map(e => e.id) ?? [];

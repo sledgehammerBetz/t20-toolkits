@@ -17,7 +17,7 @@ function openDb() {
   dbPromise = new Promise(resolve => {
     try {
       const req = globalThis.indexedDB?.open(DB_NAME, SCHEMA);
-      if (!req) return resolve(null);
+      if (!req) { resolve(null); return; }
       req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE); };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => resolve(null);

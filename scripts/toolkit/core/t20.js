@@ -9,7 +9,6 @@ export const SPELL_SCHOOLS = Object.freeze({
   abj: 'Abjuração', adv: 'Adivinhação', con: 'Convocação', enc: 'Encantamento',
   evo: 'Evocação', ilu: 'Ilusão', nec: 'Necromancia', tra: 'Transmutação'
 });
-export const CIRCLES = Object.freeze([1, 2, 3, 4, 5]);
 
 /** Normaliza texto para comparação (sem acento, minúsculo). */
 export function fold(value) {
@@ -78,6 +77,12 @@ export function actorSpells(actor) {
 }
 
 export const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Item da ficha usado numa mensagem do sistema (o cartão do item traz `data-item-id`). */
+export function messageItem(actor, message) {
+  const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
+  return id ? actor?.items?.get?.(id) ?? null : null;
+}
 
 /** Perícia treinada cujo nome contém o texto (ex.: Ofício "escriba"). Perícias de ofício extras são criadas pelo usuário. */
 export function trainedSkillMatching(actor, text) {

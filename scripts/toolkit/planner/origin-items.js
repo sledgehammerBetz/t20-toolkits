@@ -8,8 +8,6 @@
  *  { note: 'texto' }                             → não há item: fica no chat para o mestre aprovar
  * prof: simples | marcial | exotica | fogo · proposito: corpo-a-corpo | arremesso | disparo
  */
-import { fold } from '../core/t20.js';
-
 const W = (label, prof, proposito) => ({ weapon: { prof, proposito }, label });
 const MELEE = ['corpo-a-corpo', 'corpo-a-corpo-arremesso'];
 const RANGED = ['disparo', 'arremesso', 'corpo-a-corpo-arremesso'];
@@ -150,11 +148,6 @@ export const ORIGIN_ITEMS = Object.freeze({
   'Turista da Academia': [{ note: 'Três pergaminhos de magias arcanas de 1º círculo a sua escolha.' }],
   'Um com os Kami': [{ item: 'Bálsamo restaurador' }, { item: 'Essência de mana' }]
 });
-
-/** Texto dos itens de uma origem (para o chat e para a tela). */
-export function originItemsText(origin) {
-  return (ORIGIN_ITEMS[origin] ?? []).map(e => e.label ?? (e.item ? (e.qty > 1 ? `${e.item} ×${e.qty}` : e.item) : e.note ?? '')).join('; ');
-}
 
 /** A arma do índice encaixa na exigência? */
 export function weaponFits(w, spec) {

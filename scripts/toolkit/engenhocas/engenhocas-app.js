@@ -8,7 +8,7 @@
 import { watchActor } from '../ui/live-refresh.js';
 import { enrichDescription } from '../ui/enrich.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { SPELL_TYPES, SPELL_SCHOOLS, CIRCLES, escapeHtml, fold } from '../core/t20.js';
+import { SPELL_TYPES, SPELL_SCHOOLS, escapeHtml, fold } from '../core/t20.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
@@ -39,9 +39,6 @@ export class EngenhocasApp extends ApplicationV2 {
     actions: {
       view: EngenhocasApp.#onView,
       select: EngenhocasApp.#onSelect,
-      circle: EngenhocasApp.#onCircle,
-      toggleFilters: EngenhocasApp.#onToggleFilters,
-      clearFilters: EngenhocasApp.#onClearFilters,
       craft: EngenhocasApp.#onCraft,
       activate: EngenhocasApp.#onActivate,
       repair: EngenhocasApp.#onRepair,
@@ -75,29 +72,49 @@ export class EngenhocasApp extends ApplicationV2 {
   get title() { return this.actor ? `Engenhocas — ${this.actor.name}` : 'Engenhocas'; }
 
   async _prepareContext() {
-    this.index ??= await getSpellCatalog();
-    this.sfOptions ??= filterOptions(this.index.spells.filter(s => CRAFTABLE_TYPES.includes(s.type)), this.index.packs);
+    if (!this.index) {
+      this.index = await getSpellCatalog();
+      this.craftable = this.index.spells.filter(s => CRAFTABLE_TYPES.includes(s.type));
+      this.sfOptions = filterOptions(this.craftable, this.index.packs);
+    }
     return {};
   }
 
   /* ---------- dados ---------- */
 
-  inv() { return this.actor ? actorInventor(this.actor) : null; }
-  items() { return this.actor ? actorEngenhocas(this.actor) : []; }
+  // Durante um redesenho, o inventor, as engenhocas e a lista de magias são calculados uma vez só.
+  // Fora dele (nas ações), cada pedido lê a ficha de novo.
+  #memo = null;
+  #once(key, fn) {
+    if (!this.#memo) return fn();
+    if (!(key in this.#memo)) this.#memo[key] = fn();
+    return this.#memo[key];
+  }
+  #withMemo(fn) {
+    this.#memo = {};
+    try { return fn(); } finally { this.#memo = null; }
+  }
 
-  spells() {
+  inv() { return this.actor ? this.#once('inv', () => actorInventor(this.actor)) : null; }
+  items() { return this.actor ? this.#once('items', () => actorEngenhocas(this.actor)) : []; }
+
+  spells() { return this.#once('spells', () => this.#spells()); }
+
+  #spells() {
     const inv = this.inv();
     const made = new Set(this.items().map(i => fold(engenhocaState(i).spellName)));
-    const craftable = (this.index?.spells ?? []).filter(s => CRAFTABLE_TYPES.includes(s.type));
-    const res = filterSpells(craftable, this.sf);
+    const res = filterSpells(this.craftable ?? [], this.sf);
     this.filterError = res.error || res.warning;
+    const opts = { inventorLevel: inv?.level ?? 0, goblinoide: inv?.goblinoide, owned: limitCount(this.items()), limit: inv?.limit ?? 0 };
     return res.results.filter(({ spell }) => !(this.ui.hideMade && made.has(spell.key)))
-      .map(({ spell, via }) => ({ spell, via, check: craftCheck(spell, { inventorLevel: inv?.level ?? 0, goblinoide: inv?.goblinoide, owned: limitCount(this.items()), limit: inv?.limit ?? 0 }), made: made.has(spell.key) }));
+      .map(({ spell, via }) => ({ spell, via, check: craftCheck(spell, opts), made: made.has(spell.key) }));
   }
 
   /* ---------- render ---------- */
 
-  async _renderHTML() {
+  async _renderHTML() { return this.#withMemo(() => this.#html()); }
+
+  #html() {
     const inv = this.inv();
     const who = inv ? (inv.level ? `Inventor ${inv.level}` : 'sem nível de inventor') : '';
     const seg = `<div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'bancada' && this.actor ? ` <span class="t20tk-count">${this.items().length}</span>` : ''}</button>`).join('')}${this.ui.view === 'bancada' && this.actor ? '<span class="t20tk-eng-tools"><button type="button" class="t20tk-ui-button" data-action="newDay" title="Zera as ativações do dia e a refrigeração"><i class="fa-solid fa-sun" inert></i> Novo dia</button><button type="button" class="t20tk-ui-button" data-action="newScene" title="Libera os Supressores de Segurança">Nova cena</button></span>' : ''}</div>`;
@@ -115,9 +132,11 @@ export class EngenhocasApp extends ApplicationV2 {
     const root = this.element;
     bindSpellFilterPanel(root, this.sf, kind => {
       if (kind !== 'query') return this.render();
-      const list = root.querySelector('[data-region="results"]');
-      if (list) list.innerHTML = this.#renderSpellRows();
-      const c = root.querySelector('[data-sf-count]'); if (c) c.textContent = `${this.spells().length} magias`;
+      this.#withMemo(() => {
+        const list = root.querySelector('[data-region="results"]');
+        if (list) list.innerHTML = this.#renderSpellRows();
+        const c = root.querySelector('[data-sf-count]'); if (c) c.textContent = `${this.spells().length} magias`;
+      });
     });
     for (const el of root.querySelectorAll('[data-ui]')) {
       el.addEventListener('change', () => {
@@ -172,8 +191,7 @@ export class EngenhocasApp extends ApplicationV2 {
     if (!this.actor) return '<p class="t20tk-bz-empty">Sem personagem.</p>';
     const items = this.items();
     const inv = this.inv();
-    const tools = '';
-    if (!items.length) return `${tools}<p class="t20tk-bz-empty">Nenhuma engenhoca na ficha. Fabrique uma na <button type="button" class="t20tk-bz-link" data-action="view" data-view="oficina">Oficina</button>.</p>`;
+    if (!items.length) return `<p class="t20tk-bz-empty">Nenhuma engenhoca na ficha. Fabrique uma na <button type="button" class="t20tk-bz-link" data-action="view" data-view="oficina">Oficina</button>.</p>`;
     const selected = this.ui.item && items.find(i => i.id === this.ui.item) ? this.ui.item : items[0].id;
     this.ui.item = selected;
     const rows = items.map(item => {
@@ -196,7 +214,7 @@ export class EngenhocasApp extends ApplicationV2 {
         <span class="t20tk-card-side"><span class="t20tk-pill">${st.circle}º</span>${state}${btn}</span>
       </li>`;
     }).join('');
-    return `${tools}<div class="t20tk-bz-body">
+    return `<div class="t20tk-bz-body">
       <ol class="t20tk-bz-list" data-region="bench">${rows}</ol>
       <aside class="t20tk-bz-detail" data-region="detail">${this.#renderItemDetail(items.find(i => i.id === selected), inv)}</aside>
     </div>`;
@@ -434,10 +452,6 @@ export class EngenhocasApp extends ApplicationV2 {
     await this.#loadDetail(uuid);
     if (this.ui.spell === uuid) this.render();
   }
-
-  static #onCircle(event, target) { this.ui.circle = target.dataset.circle; this.render(); }
-  static #onToggleFilters() { this.ui.panel = !this.ui.panel; this.render(); }
-  static #onClearFilters() { Object.assign(this.ui, { query: '', circle: '', type: '', school: '', hideMade: false }); this.render(); }
 
   static async #onCraft() {
     const name = this.element.querySelector('[data-ui="name"]')?.value ?? this.ui.name;
