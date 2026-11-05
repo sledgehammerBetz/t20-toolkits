@@ -25,7 +25,8 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   damageUndo: true,             // cartão de dano, cura e mana com Desfazer
   usePreview: true,             // prévia do ataque e do dano na janela de uso
   rangeRuler: false,            // régua de medir conta a diagonal como 1,5 m
-  halfCostFix: true             // Alta Arcana e Artista Completo: devolve o PM que o sistema cobra a mais
+  halfCostFix: true,            // Alta Arcana e Artista Completo: devolve o PM que o sistema cobra a mais
+  testPopup: true               // teste pedido pelo mestre abre uma janela na tela do jogador
 });
 
 export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
@@ -66,7 +67,8 @@ export function normalizeRules(raw = {}) {
     damageUndo: !!(raw.damageUndo ?? d.damageUndo),
     usePreview: !!(raw.usePreview ?? d.usePreview),
     rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler),
-    halfCostFix: !!(raw.halfCostFix ?? d.halfCostFix)
+    halfCostFix: !!(raw.halfCostFix ?? d.halfCostFix),
+    testPopup: !!(raw.testPopup ?? d.testPopup)
   };
 }
 

@@ -229,3 +229,15 @@
 .t20tk-homebrew .t20tk-hb-bonuses > .t20tk-ui-button { align-self: flex-start; }
 .t20tk-homebrew .t20tk-hb-drop { border: 1px dashed var(--t20-border-strong); border-radius: 6px; padding: 10px 12px; font-size: 12px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .t20tk-homebrew .t20tk-es-tabs .t20tk-eng-tools { margin-left: auto; display: flex; gap: 6px; }
+
+/* Janela do teste pedido, na tela do jogador */
+.t20tk-test-prompt .window-content { padding: 12px; }
+.t20tk-test-prompt .t20tk-test-body { display: grid; gap: 10px; }
+.t20tk-test-prompt .t20tk-test-head { margin: 0; font-size: 15px; }
+.t20tk-test-prompt .t20tk-test-head span { margin-left: 6px; color: var(--t20-accent, #A41D2C); font-weight: 700; }
+.t20tk-test-prompt .t20tk-test-actors { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.t20tk-test-prompt .t20tk-test-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface); }
+.t20tk-test-prompt .t20tk-test-row img { flex: 0 0 36px; width: 36px; height: 36px; border: 0; border-radius: 6px; object-fit: cover; }
+.t20tk-test-prompt .t20tk-test-row > span { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.t20tk-test-prompt .t20tk-test-row small { color: var(--t20-text-secondary, inherit); }
+.t20tk-test-prompt .t20tk-test-row button { flex: 0 0 auto; }

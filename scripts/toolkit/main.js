@@ -46,6 +46,7 @@ const openBases = lazy('./bases/bases-app.js', 'openBases');
 const openEncontros = lazy('./encontros/encontros-app.js', 'openEncontros');
 const openHomebrew = lazy('./homebrew/homebrew-app.js', 'openHomebrew');
 const rollTreasure = lazy('./grupo/grupo-actions.js', 'rollTreasure');
+const requestTest = lazy('./grupo/grupo-actions.js', 'requestTest');
 const getSpellIndex = lazy('./core/spell-index.js', 'getSpellIndex');
 const reloadCompendiums = () => Promise.all([
   import('./core/spells/spell-catalog.js').then(m => m.getSpellCatalog({ refresh: true })),
@@ -155,7 +156,7 @@ if (globalThis.Hooks?.once) {
       fabricacao:Object.freeze({open:openFabricacao}),
       golpe:Object.freeze({open:openGolpe}),
       loja:Object.freeze({open:openLoja}),
-      grupo:Object.freeze({open:openGrupo,rollTreasure}),
+      grupo:Object.freeze({open:openGrupo,rollTreasure,requestTest}),
       bases:Object.freeze({open:openBases}),
       negocios:Object.freeze({open:openNegocios}),
       dominios:Object.freeze({open:openDominios}),

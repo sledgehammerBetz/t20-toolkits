@@ -11,6 +11,7 @@ import { formatTC, formatCoins, coinsOf, totalTC, toTC } from '../core/wallet.js
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { NDS, KINDS, TESOURO_POR_CENA, treasureTotals } from './tesouro-rules.js';
 import { AXES, bondGraph, feelingLabels, bondTone } from './lacos-rules.js';
+import { ROLL_MODES } from './teste-rules.js';
 import {
   getGroup, setGroup, groupMembers, getStash, createStash, addMember, removeMember, playerCharacters, isMember,
   memberCard, skillTable, actorBonds, saveBond, groupLevel, stash, splitCoins, requestSplit, rollTreasure, postTreasure, deliverTreasure, entryLabel,
@@ -58,7 +59,7 @@ export class GrupoApp extends ApplicationV2 {
   constructor({ actor = null, view = null, ...options } = {}) {
     super(options);
     this.actor = actor;
-    this.ui = { view: view ?? 'membros', coins: 0, nd: '1', kind: 'padrao', count: 1, testSkill: '', testCd: '', testWho: null, giveTo: '' };
+    this.ui = { view: view ?? 'membros', coins: 0, nd: '1', kind: 'padrao', count: 1, testSkill: '', testCd: '', testWho: null, testSecret: false, testMode: 'publicroll', giveTo: '' };
     this.treasure = null;
     this.delivered = null;
     this._hooks = [];
@@ -125,7 +126,9 @@ export class GrupoApp extends ApplicationV2 {
       <div class="t20tk-loja-grid">
         <label class="t20tk-pl-field">Perícia <select name="testSkill">${skills.map(sk => `<option value="${escapeHtml(sk.key)}" ${sk.key === this.ui.testSkill ? 'selected' : ''}>${escapeHtml(sk.label)}</option>`).join('')}</select></label>
         <label class="t20tk-pl-field">CD (opcional) <input type="number" name="testCd" min="0" step="1" value="${escapeHtml(this.ui.testCd)}" placeholder="—"></label>
+        <label class="t20tk-pl-field">Quem vê a rolagem <select name="testMode">${ROLL_MODES.map(m => `<option value="${m.value}" ${m.value === this.ui.testMode ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
       </div>
+      <div class="t20tk-wz-chips"><label class="t20tk-bz-check"><input type="checkbox" name="testSecret" ${this.ui.testSecret ? 'checked' : ''}> CD secreta (os jogadores não veem a CD nem se passaram)</label></div>
       <div class="t20tk-wz-chips">${members.map(m => `<label class="t20tk-bz-check"><input type="checkbox" name="testWho" value="${m.id}" ${who.has(m.id) ? 'checked' : ''}> ${escapeHtml(m.name)}</label>`).join('')}</div>
       <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="requestTest"><i class="fa-solid fa-dice-d20" inert></i> Pedir teste</button></div>
     </section>`;
@@ -272,6 +275,8 @@ export class GrupoApp extends ApplicationV2 {
       const t = ev.target;
       if (t.name === 'testSkill') this.ui.testSkill = t.value;
       else if (t.name === 'testCd') this.ui.testCd = t.value;
+      else if (t.name === 'testMode') this.ui.testMode = t.value;
+      else if (t.name === 'testSecret') this.ui.testSecret = t.checked;
       else if (t.name === 'testWho') this.ui.testWho = [...el.querySelectorAll('[name="testWho"]:checked')].map(i => i.value);
     });
     el.querySelector('[data-grupo-give] select[name="giveTo"]')?.addEventListener('change', ev => { this.ui.giveTo = ev.target.value; });
@@ -387,7 +392,7 @@ export class GrupoApp extends ApplicationV2 {
 
   static async #onRequestTest() {
     const ids = this.ui.testWho ?? groupMembers().map(m => m.id);
-    await this.#run(() => requestTest({ skill: this.ui.testSkill, cd: this.ui.testCd, actorIds: ids }));
+    await this.#run(() => requestTest({ skill: this.ui.testSkill, cd: this.ui.testCd, actorIds: ids, secret: this.ui.testSecret, rollMode: this.ui.testMode }));
   }
 
   static async #onGive(event, target) {

@@ -3,7 +3,7 @@
  * os jogadores controlam), moedas e itens entre ficha e estoque, divisão do dinheiro e o tesouro por ND.
  *
  * Mestre: descanso do grupo inteiro (a janela de descanso do sistema, com os membros) e pedido de teste de perícia
- * (cartão no chat com um botão por personagem). Transferência direta de itens e moedas entre dois membros.
+ * (cartão no chat com um botão por personagem e a janela na tela de cada jogador, em teste-pedido.js). Transferência direta de itens e moedas entre dois membros.
  *
  * Quem mexe no estoque é o próprio jogador (o estoque é dele também). Se o mestre tirou a permissão, ou quando a ação
  * mexe na ficha de outro jogador (dividir o dinheiro), o pedido vai para o mestre pelo socket (core/socket.js).
@@ -14,6 +14,7 @@ import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
 import { postCard, chatCard } from '../ui/chat.js';
+import { installTestRequests, requestTest as requestTestCore, rollRequestedTest, requestOf, sendPrompts, recordResult } from './teste-pedido.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { normalizeBonds, setBond } from './lacos-rules.js';
 import { rollTreasure as rollTreasureRules, finalEntries, treasureTotals, KINDS } from './tesouro-rules.js';
@@ -31,15 +32,7 @@ export function registerGrupoSetting() {
   registerGmAction('grupo.split', (payload, user) => splitCoins({ user }));
   registerGmAction('grupo.stash', (payload, user) => stashOp(payload, user));
   registerGmAction('grupo.transfer', (payload, user) => transferOp(payload, user));
-  Hooks.on('renderChatMessageHTML', (message, html) => {
-    for (const button of html?.querySelectorAll?.('[data-t20tk-grupo-test]') ?? []) {
-      button.addEventListener('click', async ev => {
-        ev.preventDefault();
-        try { await rollRequestedTest(button.dataset.actor, button.dataset.t20tkGrupoTest, button.dataset.cd, ev); }
-        catch (error) { console.error('[T20 Toolkit] Grupo:', error); ui.notifications.error(`Grupo: ${error.message}`); }
-      });
-    }
-  });
+  installTestRequests();
 }
 
 export function normalizeGroup(raw = {}) {
@@ -286,31 +279,9 @@ export function groupSkills(members = groupMembers()) {
   return [...out].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
 }
 
-/** Cartão no chat pedindo um teste aos escolhidos; cada um rola pelo próprio botão. */
-export async function requestTest({ skill, cd = null, actorIds = [] }) {
-  if (!game.user?.isGM) throw new Error('Só o mestre pede testes.');
-  const actors = actorIds.map(id => game.actors.get(id)).filter(Boolean);
-  if (!actors.length) throw new Error('Escolha quem faz o teste.');
-  const label = groupSkills(actors).find(s => s.key === skill)?.label ?? skill;
-  const dc = Number(cd) > 0 ? Math.floor(Number(cd)) : '';
-  const html = `<p class="t20tk-chat-sub">${escapeHtml(label)}${dc ? ` · CD ${dc}` : ''}</p>${actors.map(a => `<button type="button" data-t20tk-grupo-test="${escapeHtml(skill)}" data-actor="${a.id}" data-cd="${dc}"><i class="fa-solid fa-dice-d20" inert></i> ${escapeHtml(a.name)}</button>`).join('')}<p class="t20tk-chat-note">Cada jogador clica no botão do próprio personagem.</p>`;
-  return ChatMessage.create({ speaker: { alias: getGroup().name }, content: chatCard({ tool: 'grupo', title: 'Teste pedido pelo mestre', html }), flags: { [MODULE_ID]: { grupoTest: skill } } });
-}
-
-/** Rola o teste pedido pela própria rolagem do sistema (com a janela de aprimoramentos, se a mesa usa). */
-export async function rollRequestedTest(actorId, skill, cd, event = null) {
-  const actor = game.actors.get(actorId);
-  if (!actor) throw new Error('Personagem não encontrado.');
-  if (!actor.isOwner) return ui.notifications.warn(`Só o dono de ${actor.name} rola este teste.`);
-  if (!actor.system?.pericias?.[skill]) throw new Error(`${actor.name} não tem essa perícia.`);
-  const dc = Number(cd) || 0;
-  const roll = await actor.rollPericia(skill, { message: false, event: { shiftKey: !!event?.shiftKey } });
-  if (!roll) return null;
-  const label = groupSkills([actor]).find(sk => sk.key === skill)?.label ?? skill;
-  const verdict = dc ? (roll.total >= dc ? ': passou' : ': falhou') : '';
-  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `${label}${dc ? ` (CD ${dc})` : ''}${verdict}`, flags: { [MODULE_ID]: { grupoTest: skill } } });
-  return { total: roll.total, passed: dc ? roll.total >= dc : null };
-}
+/** Pedido de teste com o nome do grupo no cartão (o resto em teste-pedido.js). */
+export const requestTest = (opts = {}) => requestTestCore({ speaker: getGroup().name, ...opts });
+export { rollRequestedTest, requestOf, sendPrompts, recordResult };
 
 /* ---------- tesouro ---------- */
 
