@@ -26,10 +26,9 @@ import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
 import { viaFlag } from './cross-class.js';
 import { minorGod, minorGodPm } from '../core/minor-gods.js';
 import { devotionCheck, mustBeDevout, grantedPowerCount } from '../core/gods.js';
-import { GRANTED_POWERS, POWER_ALIASES } from '../usurpador/usurpador-rules.js';
-import { raceAbilityChoices, racePools, raceSkillSlots, raceAttrBonus, raceChoiceProblems, powerGroupFilter } from './race-choices.js';
+import { raceAbilityChoices, racePools, raceSkillSlots, raceAttrBonus, raceChoiceProblems } from './race-choices.js';
 import { skillPlan, keysForName, withExtraCrafts, isExtraCraft, trainSkillsUpdate } from './skill-plan.js';
-import { getTableRules, ATTRIBUTE_METHODS, enabledMethods, convertRoll, rollToValue, valkariaScores, remapRacial, racialModifiers, ageEffects, ageRuleFor, allowedAgeRules, AGE_JDA, AGE_HEROIS, AGE_COMPLICATIONS, ageComplicationItem, addAttrs } from '../core/table-rules.js';
+import { getTableRules, ATTRIBUTE_METHODS, enabledMethods, convertRoll, rollToValue, valkariaScores, remapRacial, ageEffects, ageRuleFor, allowedAgeRules, AGE_JDA, AGE_HEROIS, AGE_COMPLICATIONS, ageComplicationItem, addAttrs } from '../core/table-rules.js';
 
 const FLAG = `flags.${MODULE_ID}.plan.creation`;
 const CORE_CRAFTS = ['alfa', 'alqu', 'arme', 'arte', 'cozi', 'enge'];
