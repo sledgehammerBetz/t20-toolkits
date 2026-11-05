@@ -19,7 +19,7 @@ import { engenhocaState, isEngenhoca, isInventorClass } from '../engenhocas/enge
 import { dayKey } from '../grimorio/grimorio-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const GLYPH = { leveler: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 'fa-book', escriba: 'fa-feather', usurpador: 'fa-hand-sparkles', engenhocas: 'fa-gears', fabricacao: 'fa-mortar-pestle', golpe: 'fa-hand-fist', loja: 'fa-store', grupo: 'fa-people-group', bases: 'fa-chess-rook', negocios: 'fa-shop', dominios: 'fa-chess-king', encontros: 'fa-dragon', regras: 'fa-scale-balanced' };
+const GLYPH = { leveler: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 'fa-book', escriba: 'fa-feather', usurpador: 'fa-hand-sparkles', engenhocas: 'fa-gears', fabricacao: 'fa-mortar-pestle', golpe: 'fa-hand-fist', loja: 'fa-store', grupo: 'fa-people-group', bases: 'fa-chess-rook', negocios: 'fa-shop', dominios: 'fa-chess-king', encontros: 'fa-dragon', homebrew: 'fa-flask', regras: 'fa-scale-balanced' };
 const glyph = id => `<i class="fa-solid ${GLYPH[id] ?? 'fa-circle-info'}" inert></i>`;
 const TOOL_OF = { leveler: 'planner' };
 
@@ -205,7 +205,7 @@ export class HomeApp extends ApplicationV2 {
 
   #renderTools(relevant) {
     const tool = f => `<button type="button" class="t20tk-home-tool" data-action="openTool" data-tool="${f.id}" title="${escapeHtml(f.description)}"><span class="t20tk-home-glyph">${glyph(f.id)}</span><span><b>${escapeHtml(f.title)}</b><small>${escapeHtml(f.short ?? '')}</small></span></button>`;
-    const avail = TOOLKIT_FEATURES.filter(f => ['available', 'preview'].includes(f.status) && (f.id !== 'regras' || game.user?.isGM));
+    const avail = TOOLKIT_FEATURES.filter(f => ['available', 'preview'].includes(f.status) && (!['regras', 'homebrew'].includes(f.id) || game.user?.isGM));
     const mine = avail.filter(f => relevant.has(f.id));
     const rest = avail.filter(f => !relevant.has(f.id));
     return `<section class="t20tk-home-card"><header><b>${mine.length ? 'Ferramentas deste personagem' : 'Ferramentas'}</b></header>

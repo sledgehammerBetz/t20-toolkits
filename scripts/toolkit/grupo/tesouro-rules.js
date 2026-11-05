@@ -356,9 +356,11 @@ export async function resolveMoney(text, deps, { kind = 'padrao' } = {}) {
 
 /**
  * Rola o tesouro: `count` criaturas no ND `nd`, tesouro `kind` (padrao | metade | dobro | nenhum).
+ * `homebrew`: tesouros próprios do mestre que valem nesse ND ({ id, name, uuid, value, chance, reminder }); cada um
+ * tem `chance`% (d% ≤ chance) de sair a cada rolagem, numa linha à parte.
  * Devolve { nd, kind, count, rolls: [{ column, d, text, entries }] }.
  */
-export async function rollTreasure({ nd, kind = 'padrao', count = 1 }, deps) {
+export async function rollTreasure({ nd, kind = 'padrao', count = 1, homebrew = [] }, deps) {
   ndRow(nd);
   const rolls = [];
   if (kind === 'nenhum') return { nd: String(nd), kind, count, rolls };
@@ -370,8 +372,22 @@ export async function rollTreasure({ nd, kind = 'padrao', count = 1 }, deps) {
     const di = await deps.roll('1d100');
     const ti = itemResult(nd, di);
     rolls.push({ column: 'itens', d: di, text: ti, entries: await resolveItem(ti, deps) });
+    for (const h of homebrew ?? []) {
+      const dh = await deps.roll('1d100');
+      if (dh > h.chance) continue;
+      rolls.push({ column: 'itens', d: dh, text: `Tesouro do mestre (${h.chance}%)`, entries: [await homebrewEntry(h, deps)] });
+    }
   }
   return { nd: String(nd), kind, count, rolls };
+}
+
+/** Entrada de um tesouro do mestre: o item ligado (uuid) ou um tesouro com o valor em T$. */
+export async function homebrewEntry(h, deps) {
+  if (h.uuid) {
+    const found = await deps.lookup(h.name, { uuid: h.uuid });
+    if (found) return { kind: 'item', uuid: found.uuid ?? h.uuid, name: found.name ?? h.name, img: found.img ?? '', price: Number(found.price) || 0, type: found.type, tipo: found.tipo ?? '', upgrades: {}, labels: [], priceAdd: 0, homebrew: h.id };
+  }
+  return { kind: 'proprio', name: h.name, value: Number(h.value) || 0, note: h.reminder ?? '', homebrew: h.id };
 }
 
 /** Entradas que vão de fato para o estoque (resolve as escolhas do 2D). */
@@ -384,7 +400,7 @@ export function treasureTotals(result) {
   const entries = finalEntries(result);
   const coinsTC = entries.filter(e => e.kind === 'coins').reduce((s, e) => s + e.tc, 0);
   const riquezas = entries.filter(e => e.kind === 'riqueza').reduce((s, e) => s + e.value, 0);
-  const items = entries.filter(e => e.kind === 'item').length;
+  const items = entries.filter(e => e.kind === 'item' || e.kind === 'proprio').length;
   return { coinsTC, riquezas, items };
 }
 

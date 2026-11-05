@@ -201,7 +201,7 @@ export class BasesApp extends ApplicationV2 {
       const check = canBuildRoom(state, c.id);
       const pre = [c.prereq?.porte ? `base ${porteOf(c.prereq.porte).label.toLowerCase()}+` : '', ...(c.prereq?.rooms ?? []).map(id => comodoOf(id)?.name)].filter(Boolean).join(', ');
       return cardHTML({
-        name: c.name, status: check.ok ? 'allowed' : 'blocked', meta: c.short, sub: [pre ? `Pré-requisito: ${pre}` : '', !check.ok ? check.reason : ''].filter(Boolean).join(' • '),
+        name: c.name, source: c.homebrew ? 'Homebrew do mestre' : '', status: check.ok ? 'allowed' : 'blocked', meta: `${c.short}${c.homebrew ? ` • ${tib(c.cost)}` : ''}`, sub: [pre ? `Pré-requisito: ${pre}` : '', !check.ok ? check.reason : ''].filter(Boolean).join(' • '),
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="build" data-id="${c.id}" ${check.ok ? '' : 'disabled'}><i class="fa-solid fa-trowel-bricks" inert></i> Construir</button>` : ''
       });
     }).join('')}</ol>`;
@@ -231,7 +231,7 @@ export class BasesApp extends ApplicationV2 {
     const catalog = `<ol class="t20tk-bz-list">${MOBILIAS.map(m => {
       const rooms = m.outside ? `lado de fora (até ${gargoyleLimit(state)})` : m.where['*'] ? 'qualquer cômodo' : Object.keys(m.where).map(id => comodoOf(id)?.name ?? id).join(', ');
       return cardHTML({
-        name: m.name, meta: `${m.short} • ${tib(m.price)}`, sub: `Onde: ${rooms}`, status: m.outside && !gargoyleLimit(state) ? 'blocked' : 'allowed',
+        name: m.name, source: m.homebrew ? 'Homebrew do mestre' : '', meta: `${m.short} • ${tib(m.price)}`, sub: `Onde: ${rooms}`, status: m.outside && !gargoyleLimit(state) ? 'blocked' : 'allowed',
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="buy" data-id="${m.id}"><i class="fa-solid fa-cart-shopping" inert></i> Comprar</button>` : ''
       });
     }).join('')}</ol>`;

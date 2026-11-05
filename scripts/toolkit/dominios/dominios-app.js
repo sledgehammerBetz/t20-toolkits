@@ -233,7 +233,7 @@ export class DominiosApp extends ApplicationV2 {
       return `<h4>${label} <small>(teste de ${label}, CD ${buildDC(d)})</small></h4><ol class="t20tk-bz-list">${rows.map(({ c, check }) => {
         const pre = [...c.needs.map(n => construcaoOf(n)?.name), ...(c.terrain ? [c.terrain.map(x => terrenoOf(x).name).join(' ou ')] : [])].filter(Boolean).join(', ');
         const afford = d.treasury >= c.cost;
-        return cardHTML({ name: `${c.name} — ${c.cost} LO`, meta: c.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? (afford ? '' : 'Falta LO no tesouro.') : check.reason].filter(Boolean).join(' • '),
+        return cardHTML({ name: `${c.name} — ${c.cost} LO`, source: c.homebrew ? 'Homebrew do mestre' : '', meta: c.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? (afford ? '' : 'Falta LO no tesouro.') : check.reason].filter(Boolean).join(' • '),
           side: `<button type="button" class="t20tk-ui-button" data-action="build" data-building="${c.id}" ${check.ok && (afford || this.ui.free) && (left || this.ui.free) ? '' : 'disabled'}>Construir</button>` });
       }).join('')}</ol>`;
     }).join('');

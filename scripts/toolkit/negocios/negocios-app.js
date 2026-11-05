@@ -111,7 +111,7 @@ export class NegociosApp extends ApplicationV2 {
       const check = b ? canTakeAsset(b, a.id, { level }) : canTakeAsset({ assets: [], level: 1, choices: {} }, a.id, { level: 1 });
       const pre = [a.level > 1 ? `nível ${a.level}` : '', ...a.needs.map(n => ativoOf(n)?.name)].filter(Boolean).join(', ');
       return cardHTML({
-        name: a.name, meta: a.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? '' : check.reason].filter(Boolean).join(' • '),
+        name: a.name, source: a.homebrew ? 'Homebrew do mestre' : '', meta: a.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? '' : check.reason].filter(Boolean).join(' • '),
         side: action ? `<button type="button" class="t20tk-ui-button" data-action="${action}" data-asset="${a.id}" ${check.ok ? '' : 'disabled'}>${action === 'levelUp' ? 'Subir com este' : 'Escolher'}</button>` : ''
       });
     }).join('')}</ol>`;

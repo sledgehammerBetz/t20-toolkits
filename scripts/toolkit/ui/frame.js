@@ -23,15 +23,16 @@ export const TOOLS = Object.freeze([
   { id: 'negocios', icon: 'fa-solid fa-shop', label: 'Negócios' },
   { id: 'dominios', icon: 'fa-solid fa-chess-king', label: 'Domínios' },
   { id: 'encontros', icon: 'fa-solid fa-dragon', label: 'Encontros' },
+  { id: 'homebrew', icon: 'fa-solid fa-flask', label: 'Homebrew', title: 'Homebrew do mestre', bottom: true },
   { id: 'regras', icon: 'fa-solid fa-scale-balanced', label: 'Regras da mesa', bottom: true }
 ]);
 
 /** Pedaços da moldura, em HTML. */
 export function frameParts({ tool, actor = null, who = '', eyebrow = '', title = '', subtitle = '' }) {
   const theme = getToolkitTheme();
-  const rail = `<nav class="t20tk-rail" aria-label="Ferramentas do T20 Toolkit"><span class="t20tk-rail-brand">T20</span>${TOOLS.map(t => {
+  const rail = `<nav class="t20tk-rail" aria-label="Ferramentas do T20 Toolkit"><span class="t20tk-rail-brand">T20</span>${TOOLS.map((t, i) => {
     const name = t.title ?? t.label;
-    return `${t.bottom ? '<span class="t20tk-rail-spacer"></span>' : ''}<button type="button" class="t20tk-rail-btn${t.bottom ? ' t20tk-rail-btn--gm' : ''}" data-action="t20nav" data-tool="${t.id}" data-tooltip="${escapeHtml(name)}" data-tooltip-direction="RIGHT" aria-label="${escapeHtml(name)}"${t.id === tool ? ' aria-current="page"' : ''}><i class="${t.icon}" inert></i></button>`;
+    return `${t.bottom && !TOOLS[i - 1]?.bottom ? '<span class="t20tk-rail-spacer"></span>' : ''}<button type="button" class="t20tk-rail-btn${t.bottom ? ' t20tk-rail-btn--gm' : ''}" data-action="t20nav" data-tool="${t.id}" data-tooltip="${escapeHtml(name)}" data-tooltip-direction="RIGHT" aria-label="${escapeHtml(name)}"${t.id === tool ? ' aria-current="page"' : ''}><i class="${t.icon}" inert></i></button>`;
   }).join('')}</nav>`;
   const person = actor === false ? '' : actor
     ? `<span class="t20tk-head-actor"><b>${escapeHtml(actor.name)}</b>${who ? `<span>${who}</span>` : ''}<button type="button" class="t20tk-bz-link" data-action="openSheet">Abrir ficha</button></span>`

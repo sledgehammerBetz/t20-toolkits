@@ -27,7 +27,7 @@ const SKILL = (k, v = 1) => add(`system.pericias.${k}.bonus`, v);
  * `dynamic`: mudanças que dependem do personagem (calculadas em assetChanges); `reminder`: o que se lembra à mão;
  * `choice`: opções de escolha ({ id: rótulo }).
  */
-export const ATIVOS = Object.freeze([
+export const ATIVOS = [
   { id: 'academia', name: 'Academia', short: 'Parceiro veterano humanoide', level: 7, reminder: 'Você recebe um parceiro veterano humanoide de um tipo à sua escolha (exceto montaria); se morrer, é substituído na próxima visita.' },
   { id: 'alfaiataria', name: 'Alfaiataria', short: 'Um item vestido adicional', needs: ['oficina'], changes: [add('system.equipamentos.limiteVestido', 1)] },
   { id: 'alojamentos', name: 'Alojamentos', short: 'Descanso confortável', reminder: 'As condições de descanso no negócio são confortáveis.' },
@@ -75,7 +75,14 @@ export const ATIVOS = Object.freeze([
   { id: 'salao-de-marah', name: 'Salão de Marah', short: '+1 PM por patamar', dynamic: 'patamar' },
   { id: 'santuario', name: 'Santuário', short: 'Uma magia divina para devotos', needs: ['altar'], reminder: 'Devotos da divindade do santuário aprendem uma magia divina adicional de qualquer círculo que possam lançar.' },
   { id: 'torre-arcana', name: 'Torre Arcana', short: 'Uma magia arcana', needs: ['circulo-de-poder'], reminder: 'Você aprende uma magia arcana adicional de qualquer círculo que possa lançar.' }
-].map(a => Object.freeze({ level: 1, needs: [], changes: [], ...a })));
+].map(a => Object.freeze({ level: 1, needs: [], changes: [], ...a }));
+
+/** Só os do livro. ATIVOS recebe também os do mestre (homebrew/). */
+export const ATIVOS_LIVRO = Object.freeze([...ATIVOS]);
+export function setHomebrewAtivos(list = []) {
+  ATIVOS.length = 0;
+  ATIVOS.push(...ATIVOS_LIVRO, ...list.filter(e => !ATIVOS_LIVRO.some(b => b.id === e.id)));
+}
 
 export const ativoOf = id => ATIVOS.find(a => a.id === id) ?? null;
 export const ativoByName = name => ATIVOS.find(a => fold(a.name) === fold(name)) ?? null;

@@ -380,15 +380,18 @@ export const treasureDeps = () => ({
  * Rola o tesouro. Sem `deps` (uso normal), soma o bônus da Sala do Tesouro de uma base onde algum membro mora
  * (Heróis de Arton, p. 249: +5% em todo d% de tesouro aleatório, no máximo 100). `bonus` força outro valor.
  */
-export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = null }, deps = null) {
+export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = null, homebrew = null }, deps = null) {
   const auto = !deps;
+  if (homebrew === null) {
+    try { homebrew = (await import('../homebrew/homebrew-actions.js')).treasuresForNd(nd); } catch (e) { console.warn('[T20 Toolkit] Homebrew:', e); homebrew = []; }
+  }
   deps ??= treasureDeps();
   let b = Number(bonus) || 0;
   if (bonus === null && auto) {
     try { b = (await import('../bases/bases-actions.js')).groupTreasureBonus(); } catch (e) { console.warn('[T20 Toolkit] Bases:', e); b = 0; }
   }
   const d = b ? { ...deps, roll: async f => { const v = await deps.roll(f); return f === '1d100' ? Math.min(100, v + b) : v; } } : deps;
-  const result = await rollTreasureRules({ nd, kind, count }, d);
+  const result = await rollTreasureRules({ nd, kind, count, homebrew }, d);
   if (b) result.bonus = b;
   return result;
 }
@@ -401,6 +404,7 @@ export function entryLabel(e) {
   if (e.kind === 'coins') return `${e.amount.toLocaleString('pt-BR')} ${e.currency}`;
   if (e.kind === 'riqueza') return `Riqueza ${e.tier === 'media' ? 'média' : e.tier} de ${formatTC(e.value * 10)}`;
   if (e.kind === 'choice') return e.options.map(entryLabel).join(' ou ');
+  if (e.kind === 'proprio') return `${e.name}${e.value ? ` (${formatTC(e.value * 10)})` : ''}`;
   const extra = e.labels?.length ? ` (${e.labels.join(', ')})` : '';
   return `${e.superior ? `${e.name} superior` : e.name}${extra}${e.note ? ` — ${e.note}` : ''}`;
 }
@@ -427,6 +431,13 @@ export async function entryItemData(e) {
       name: `Riqueza ${e.tier === 'media' ? 'média' : e.tier} (${formatTC(e.value * 10)})`, type: 'tesouro', img: 'icons/svg/item-bag.svg',
       system: { preco: e.value, qtd: 1, description: { value: `<p>Riqueza (Tabela 8-2, Tormenta20 JdA p. 330). Exemplos: ${e.examples}.</p>` } },
       flags: { [MODULE_ID]: { tesouro: { riqueza: e.tier } } }
+    };
+  }
+  if (e.kind === 'proprio') {
+    return {
+      name: e.name, type: 'tesouro', img: 'icons/svg/item-bag.svg',
+      system: { preco: e.value, qtd: 1, description: { value: `<p>${escapeHtml(e.note || 'Tesouro do mestre.')}</p><p><em>Homebrew do mestre</em></p>` } },
+      flags: { [MODULE_ID]: { tesouro: { homebrew: e.homebrew ?? null } } }
     };
   }
   if (e.kind !== 'item') return null;
@@ -493,7 +504,7 @@ export async function applyUpgradeEffects(items) {
 export async function deliverTreasure(result, { actor = null } = {}) {
   const entries = finalEntries(result);
   const tc = entries.filter(e => e.kind === 'coins').reduce((s, e) => s + e.tc, 0);
-  const items = (await Promise.all(entries.filter(e => e.kind === 'item' || e.kind === 'riqueza').map(entryItemData))).filter(Boolean);
+  const items = (await Promise.all(entries.filter(e => ['item', 'riqueza', 'proprio'].includes(e.kind)).map(entryItemData))).filter(Boolean);
   if (actor) {
     if (!actor.isOwner) throw new Error('Sem permissão nessa ficha.');
     if (tc > 0) await actor.update(coinUpdate(addCoins(coinsOf(actor), tc)));

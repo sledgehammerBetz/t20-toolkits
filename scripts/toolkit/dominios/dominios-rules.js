@@ -81,7 +81,7 @@ export const GRUPOS = Object.freeze({ nobr: 'Nobreza', guer: 'Guerra', enga: 'En
  * `changes`: fixas; `dynamic`: dependem do personagem; `choice`; `income`: dado de rendimento por turno;
  * `recruit`: unidade; `event`: modificador nas rolagens de eventos; `reminder`: o que se lembra à mão.
  */
-export const CONSTRUCOES = Object.freeze([
+export const CONSTRUCOES = [
   // Nobreza
   { id: 'adega', name: 'Adega', skill: 'nobr', cost: 4, short: '+3 PM', changes: [PM(3)] },
   { id: 'aqueduto', name: 'Aqueduto', skill: 'nobr', cost: 15, short: 'Encontros aleatórios: rola dois e escolhe', reminder: 'Quando rola encontros aleatórios, rola duas vezes e escolhe um resultado.' },
@@ -167,7 +167,14 @@ export const CONSTRUCOES = Object.freeze([
   { id: 'camara-mistica', name: 'Câmara mística', skill: 'mist', cost: 15, needs: ['torre-de-estudos'], short: 'Um aprimoramento por aventura', reminder: 'Uma vez por aventura, pode usar um poder de magia de aprimoramento, mesmo sem tê-lo, sem pagar PM.' },
   { id: 'circulo-de-poder', name: 'Círculo de poder', skill: 'mist', cost: 10, needs: ['torre-de-estudos'], short: '+1 na CD de magias arcanas', reminder: 'A CD para resistir às suas magias arcanas aumenta em +1.' },
   { id: 'linhas-misticas', name: 'Linhas místicas', skill: 'mist', cost: 25, needs: ['circulo-de-poder'], short: 'Recuperação de PM +1 por nível', reminder: 'Quando descansa, sua recuperação de PM aumenta em +1 por nível.' }
-].map(c => Object.freeze({ needs: [], terrain: null, changes: [], ...c })));
+].map(c => Object.freeze({ needs: [], terrain: null, changes: [], ...c }));
+
+/** Só as do livro. CONSTRUCOES recebe também as do mestre (homebrew/). */
+export const CONSTRUCOES_LIVRO = Object.freeze([...CONSTRUCOES]);
+export function setHomebrewConstrucoes(list = []) {
+  CONSTRUCOES.length = 0;
+  CONSTRUCOES.push(...CONSTRUCOES_LIVRO, ...list.filter(e => !CONSTRUCOES_LIVRO.some(b => b.id === e.id)));
+}
 
 export const construcaoOf = id => CONSTRUCOES.find(c => c.id === id) ?? null;
 
@@ -339,6 +346,10 @@ export function buildingIncome(d) {
   if (has(d, 'madeireira')) out.push({ id: 'madeireira', name: 'Madeireira', formula: '1d8' });
   if (has(d, 'mina')) out.push({ id: 'mina', name: 'Mina', formula: '1d12' });
   if (has(d, 'porto')) out.push({ id: 'porto', name: 'Porto', formula: '1d6' });
+  for (const id of d.buildings) {
+    const c = construcaoOf(id);
+    if (c?.incomeFormula) out.push({ id, name: c.name, formula: c.incomeFormula });
+  }
   return out;
 }
 

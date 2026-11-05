@@ -87,7 +87,7 @@ export const tipoOf = value => TIPOS.find(t => t.id === value || fold(t.label) =
  * `furniture`: quantas mobílias o cômodo aceita (padrão 1). `reminder`: o que o mestre e os jogadores lembram à mão.
  * `start`: lembrete do início da aventura.
  */
-export const COMODOS = Object.freeze([
+export const COMODOS = [
   { id: 'adega', name: 'Adega', short: 'Aumenta o efeito de preparados e poções', reminder: 'Preparados e poções ingeridos pelos residentes: +1 por dado.' },
   { id: 'ala-dos-criados', name: 'Ala dos Criados', short: 'PM temporários', prereq: { porte: 'for' }, tempPM: true,
     start: 'Cada residente recebe 1d4 PM temporários por patamar (duram até serem gastos).' },
@@ -145,7 +145,7 @@ export const COMODOS = Object.freeze([
     reminder: 'Vale para até dois residentes que durmam nela; descanso na base fica confortável para eles.' },
   { id: 'tablado', name: 'Tablado', short: '+1 em Atuação', changes: [SKILL('atua')] },
   { id: 'vergel', name: 'Vergel', short: '+1 em Sobrevivência', changes: [SKILL('sobr')] }
-].map(r => Object.freeze({ cost: BUILD_COST, furniture: 1, changes: [], security: 0, ...r })));
+].map(r => Object.freeze({ cost: BUILD_COST, furniture: 1, changes: [], security: 0, ...r }));
 
 export const comodoOf = id => COMODOS.find(c => c.id === id) ?? null;
 /** Cômodo do catálogo pelo nome do item (sem o número das suítes repetidas: "Suíte 2"). */
@@ -157,7 +157,7 @@ export const comodoByName = name => COMODOS.find(c => fold(c.name) === fold(Stri
  * `where`: cômodo → efeito naquele cômodo ({ changes, security, note, skillUp, occupants }); '*' = qualquer cômodo;
  * `outside`: fica do lado de fora (gárgula). `skillUp`: +1 num dos bônus de perícia do cômodo (ídolo dourado).
  */
-export const MOBILIAS = Object.freeze([
+export const MOBILIAS = [
   { id: 'armadura-decorativa', name: 'Armadura Decorativa', price: 2000, short: '+1 na Defesa', where: { '*': { changes: [DEF(1)] } } },
   { id: 'armario-de-remedios', name: 'Armário de Remédios', price: 2000, short: '+1 PV por dado de preparados e poções de cura',
     where: { enfermaria: { note: 'Preparados e poções de cura recuperam +1 PV por dado.' }, estufa: { note: 'Preparados e poções de cura recuperam +1 PV por dado.' } } },
@@ -198,7 +198,19 @@ export const MOBILIAS = Object.freeze([
     where: { oratorio: { note: 'Conjuradores divinos recebem uma magia divina de qualquer círculo que possam lançar.' }, 'sala-de-estar': { changes: [RES(1)] } } },
   { id: 'retratos', name: 'Retratos', price: 1750, short: '+5 em testes para ajudar', where: { '*': { note: '+5 em testes de perícia para ajudar outros residentes.' } } },
   { id: 'roleta-ahleniense', name: 'Roleta Ahleniense', price: 2000, short: 'Rola novamente um teste', where: { 'sala-de-jogos': { note: 'Uma vez por aventura, role novamente um teste de perícia.' } } }
-].map(Object.freeze));
+].map(Object.freeze);
+
+/* ---------- homebrew do mestre ---------- */
+
+/** Só os do livro (Tabelas 3-7 e 3-8). COMODOS e MOBILIAS recebem também os do mestre (homebrew/). */
+export const COMODOS_LIVRO = Object.freeze([...COMODOS]);
+export const MOBILIAS_LIVRO = Object.freeze([...MOBILIAS]);
+const replaceTail = (list, book, extra) => { list.length = 0; list.push(...book, ...extra.filter(e => !book.some(b => b.id === e.id))); };
+/** Troca os cômodos e mobílias do mestre (já no formato do catálogo). */
+export function setHomebrewBases({ comodos = [], mobilias = [] } = {}) {
+  replaceTail(COMODOS, COMODOS_LIVRO, comodos);
+  replaceTail(MOBILIAS, MOBILIAS_LIVRO, mobilias);
+}
 
 export const mobiliaOf = id => MOBILIAS.find(m => m.id === id) ?? null;
 export const mobiliaByName = name => MOBILIAS.find(m => fold(m.name) === fold(name)) ?? null;

@@ -40,8 +40,8 @@ export function basesBatch(context) {
         assert.equal(CONFIG.T20.roomsNumber[p.id], p.rooms, `cômodos ${p.label}`);
         assert.ok(CONFIG.T20.porteType[p.id], `porte ${p.id} existe no sistema`);
       }
-      assert.equal(R.COMODOS.length, 41, 'Tabela 3-7');
-      assert.equal(R.MOBILIAS.length, 25, 'Tabela 3-8');
+      assert.equal(R.COMODOS_LIVRO.length, 41, 'Tabela 3-7');
+      assert.equal(R.MOBILIAS_LIVRO.length, 25, 'Tabela 3-8');
       assert.deepEqual(R.upgradeCost(R.baseState({ porte: 'min' })), { porte: 'mod', label: 'Modesta', cost: 2000, dc: 23 });
     });
 
