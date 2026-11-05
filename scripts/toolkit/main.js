@@ -1,7 +1,7 @@
 import { TOOLKIT_FEATURES } from './features.js';
 import { MODULE_ID, MODULE_VERSION } from '../constants.js';
 import { readGrimorio } from './grimorio/grimorio-state.js';
-import { RegrasApp, openRegras } from './regras/regras-app.js';
+import { RegrasApp, openRegras, registerSetupSetting, maybeOpenSetup } from './regras/regras-app.js';
 import { registerTableRulesSetting, getTableRules } from './core/table-rules.js';
 import { registerCastingGuardSetting, installCastingGuard } from './grimorio/casting-guard.js';
 import { casterContext } from './core/caster-context.js';
@@ -128,6 +128,7 @@ if (globalThis.Hooks?.once) {
     registerToolkitThemeSetting();
     registerCastingGuardSetting();
     registerTableRulesSetting();
+    registerSetupSetting();
     registerDirectUseSetting();
     registerPoderesSetting();
     registerLojaSetting();
@@ -147,7 +148,7 @@ if (globalThis.Hooks?.once) {
       hub:Object.freeze({open:openToolkitHub}),
       leveler:Object.freeze({open:openPlanner}),
       planner:Object.freeze({open:openPlanner}),
-      regras:Object.freeze({open:openRegras,get:()=>getTableRules()}),
+      regras:Object.freeze({open:openRegras,setup:()=>openRegras({setup:true}),get:()=>getTableRules()}),
       grimorio:Object.freeze({open:openGrimorio,read:readGrimorio}),
       escriba:Object.freeze({open:openEscriba}),
       usurpador:Object.freeze({open:openUsurpador}),
@@ -198,5 +199,6 @@ if (globalThis.Hooks?.once) {
     if (game.modules?.get?.(LEGACY_MODULE_ID)?.active) ui.notifications?.warn?.('T20 Toolkit: desative o módulo T20 Engenhocas original; as Engenhocas agora fazem parte do Toolkit.');
     if (game.system?.id === 'tormenta20' && game.system.version && game.system.version !== '1.5.015') console.warn(`[T20 Toolkit] Testado no Tormenta20 1.5.015; este mundo usa ${game.system.version}.`);
     await betaWelcome();
+    try { await maybeOpenSetup(); } catch(error) { console.warn('[T20 Toolkit] Configuração guiada:',error); }
   });
 }

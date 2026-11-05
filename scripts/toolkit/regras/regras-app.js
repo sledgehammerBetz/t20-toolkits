@@ -7,18 +7,69 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme } from '../ui/frame.js';
 import { getTableRules, setTableRules, ATTRIBUTE_METHODS, AGE_HEROIS } from '../core/table-rules.js';
+import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
+import { SETUP_SETTING, SETUP_OPTIONS, SETUP_STEPS, IMPACT, CREATION_PRESETS, PERFORMANCE_PROFILES, initialDraft, parseOptionValue,
+  buildSetupPatch, overallImpact, profileValues, shouldAutoOpen } from '../core/setup-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
 /** Cartão de política: título, texto e opções segmentadas. */
-function policy({ key, title, text, source = '', options, value, gm }) {
+function policy({ key, title, text, source = '', options, value, gm, impact = null, action = 'setRule' }) {
   return `<section class="t20tk-policy">
-    <header><h4>${escapeHtml(title)}</h4>${source ? `<span class="t20tk-policy-src">${escapeHtml(source)}</span>` : ''}</header>
+    <header><h4>${escapeHtml(title)}</h4>${impactTag(impact)}${source ? `<span class="t20tk-policy-src">${escapeHtml(source)}</span>` : ''}</header>
     ${text ? `<p class="t20tk-bz-note">${text}</p>` : ''}
     <div class="t20tk-policy-opts" role="radiogroup" aria-label="${escapeHtml(title)}">
-      ${options.map(o => `<button type="button" data-action="setRule" data-key="${key}" data-value="${escapeHtml(String(o.value))}" data-tone="${o.tone ?? 'neutral'}" aria-pressed="${String(value) === String(o.value)}" ${gm ? '' : 'disabled'}>${escapeHtml(o.label)}</button>`).join('')}
+      ${options.map(o => `<button type="button" data-action="${action}" data-key="${key}" data-value="${escapeHtml(String(o.value))}" data-tone="${o.tone ?? 'neutral'}" aria-pressed="${String(value) === String(o.value)}" ${gm ? '' : 'disabled'}>${escapeHtml(o.label)}</button>`).join('')}
     </div>
   </section>`;
+}
+
+/** Etiqueta de impacto no desempenho, com o porquê na dica. */
+function impactTag(impact) {
+  const opt = typeof impact === 'string' ? SETUP_OPTIONS.find(o => o.key === impact) : impact;
+  const level = opt?.impact ?? (typeof impact === 'object' ? impact?.level : null);
+  if (!level || !IMPACT[level]) return '';
+  return `<span class="t20tk-impact" data-impact="${level}" title="${escapeHtml(opt?.why ?? '')}"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i> ${escapeHtml(IMPACT[level].label)}</span>`;
+}
+
+/** Valores atuais das opções da configuração guiada (Regras da mesa + configurações do mundo). */
+export function currentSetupValues(gameRef = globalThis.game) {
+  const rules = getTableRules(gameRef);
+  const out = {};
+  for (const o of SETUP_OPTIONS) {
+    if (o.store === 'rules') out[o.key] = rules[o.key];
+    else { try { out[o.key] = gameRef.settings.get(MODULE_ID, o.setting); } catch { out[o.key] = o.default; } }
+  }
+  return out;
+}
+
+/** Grava o resultado da configuração guiada e marca como feita. */
+export async function applySetup(draft, gameRef = globalThis.game) {
+  if (!gameRef.user?.isGM) throw new Error('Só o mestre faz a configuração guiada.');
+  const { rules, settings } = buildSetupPatch(draft);
+  if (Object.keys(rules).length) await setTableRules(rules, gameRef);
+  for (const [k, v] of Object.entries(settings)) await gameRef.settings.set(MODULE_ID, k, v);
+  await markSetupDone(gameRef);
+  return { rules, settings };
+}
+
+export async function markSetupDone(gameRef = globalThis.game) {
+  try { await gameRef.settings.set(MODULE_ID, SETUP_SETTING, MODULE_VERSION); } catch { /* sem permissão */ }
+}
+
+export function registerSetupSetting(gameRef = globalThis.game) {
+  gameRef?.settings?.register?.(MODULE_ID, SETUP_SETTING, {
+    name: 'Configuração guiada feita', scope: 'world', config: false, type: String, default: ''
+  });
+}
+
+/** No ready: abre a configuração guiada para o mestre ativo, só na primeira vez no mundo. */
+export async function maybeOpenSetup(gameRef = globalThis.game) {
+  let done = '';
+  try { done = gameRef.settings.get(MODULE_ID, SETUP_SETTING) ?? ''; } catch { return null; }
+  const isActiveGM = !gameRef.users?.activeGM || gameRef.users.activeGM.id === gameRef.user?.id;
+  if (!shouldAutoOpen({ done, isGM: !!gameRef.user?.isGM, isActiveGM })) return null;
+  return openRegras({ setup: true });
 }
 
 const ONOFF = [{ value: 'true', label: 'Ligada', tone: 'on' }, { value: 'false', label: 'Desligada', tone: 'off' }];
@@ -34,17 +85,37 @@ export class RegrasApp extends ApplicationV2 {
       setRule: RegrasApp.#onSetRule,
       toggleMethod: RegrasApp.#onToggleMethod,
       toggleAge: RegrasApp.#onToggleAge,
+      setSetting: RegrasApp.#onSetSetting,
+      setupOpen: RegrasApp.#onSetupOpen,
+      setupNext: RegrasApp.#onSetupNext,
+      setupBack: RegrasApp.#onSetupBack,
+      setupPreset: RegrasApp.#onSetupPreset,
+      setupProfile: RegrasApp.#onSetupProfile,
+      setupValue: RegrasApp.#onSetupValue,
+      setupFinish: RegrasApp.#onSetupFinish,
+      setupSkip: RegrasApp.#onSetupSkip,
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: () => {}
     }
   };
 
-  constructor({ actor = null, ...options } = {}) { super(options); this.actor = actor; }
+  constructor({ actor = null, setup = false, ...options } = {}) {
+    super(options);
+    this.actor = actor;
+    /** Rascunho da configuração guiada; null mostra o painel normal. */
+    this.setup = setup && game.user?.isGM ? initialDraft(currentSetupValues()) : null;
+  }
 
   async _prepareContext() { return { rules: getTableRules(), gm: !!game.user?.isGM }; }
 
   async _renderHTML({ rules, gm }) {
+    if (this.setup && gm) return toolFrame({ tool: 'regras', extra: 't20tk-rg', actor: false, eyebrow: 'Mestre', title: 'Configuração guiada', subtitle: 'Primeiros passos do T20 Toolkit neste mundo.' }, setupBody(this.setup));
+    const auto = currentSetupValues();
+    const autoPolicy = key => {
+      const o = SETUP_OPTIONS.find(x => x.key === key);
+      return policy({ key: o.setting, title: o.title, text: escapeHtml(o.text), source: 'configuração do mundo', value: auto[key], gm, impact: key, action: 'setSetting', options: o.options });
+    };
     const methods = Object.entries(ATTRIBUTE_METHODS).map(([id, m]) => `<button type="button" class="t20tk-chip ${rules.methods[id] ? 'is-on' : ''}" data-action="toggleMethod" data-method="${id}" aria-pressed="${!!rules.methods[id]}" title="${escapeHtml(m.source)}" ${gm ? '' : 'disabled'}>${escapeHtml(m.label)}</button>`).join('');
     const AGES = { jda: ['Livro Básico', 'JdA p. 108: Maduro e Velho mudam atributos.'], herois: ['Heróis de Arton', 'p. 288: sete faixas etárias, níveis extras e complicações de idade.'] };
     // A idade do Livro Básico é regra do livro: sempre disponível. Só a de Heróis de Arton depende do mestre.
@@ -53,6 +124,9 @@ export class RegrasApp extends ApplicationV2 {
       : `<button type="button" class="t20tk-chip ${rules.ages[id] ? 'is-on' : ''}" data-action="toggleAge" data-age="${id}" aria-pressed="${!!rules.ages[id]}" title="${escapeHtml(tip)}" ${gm ? '' : 'disabled'}>${escapeHtml(label)}</button>`).join('');
     const body = `<div class="t20tk-regras">
       ${gm ? '' : '<p class="t20tk-bz-warn">Só o mestre altera estas regras. Você vê o que vale na mesa.</p>'}
+      ${gm ? `<section class="t20tk-policy t20tk-setup-cta"><header><h4>Configuração guiada</h4></header>
+        <p class="t20tk-bz-note">Escolha o estilo de criação de personagem e o perfil de desempenho em quatro passos. Cada ferramenta de jogo mostra o impacto que tem no desempenho.</p>
+        <div class="t20tk-policy-opts"><button type="button" data-action="setupOpen"><i class="fa-solid fa-wand-magic-sparkles"></i> Abrir configuração guiada</button></div></section>` : ''}
       <p class="t20tk-eyebrow">Atributos</p>
       <section class="t20tk-policy"><header><h4>Métodos permitidos</h4><span class="t20tk-policy-src">JdA · Heróis de Arton p. 280</span></header>
         <p class="t20tk-bz-note">Os jogadores escolhem entre os métodos marcados. Valkaria (7d6 distribuídos) ainda não está no Planejador.</p>
@@ -79,13 +153,17 @@ export class RegrasApp extends ApplicationV2 {
       ${policy({ key: 'retrain', title: 'Retreino', source: 'homebrew', text: 'Voltar num nível já aplicado e trocar um poder escolhido nele por outro (o Planejador troca o item na ficha e avisa se algum poder dependia do antigo). <b>Um por nível:</b> uma troca a cada nível de personagem. <b>Livre:</b> sem limite. O mestre sempre pode trocar quando a regra está ligada.', value: rules.retrain, gm,
         options: [{ value: 'off', label: 'Desligado', tone: 'off' }, { value: 'levelUp', label: 'Um por nível' }, { value: 'free', label: 'Livre', tone: 'on' }] })}
       <p class="t20tk-eyebrow">Mesa</p>
-      ${policy({ key: 'rerollMode', title: 'Rerolar pelo chat', source: 'menu do chat', text: 'Clique direito numa mensagem com rolagem: <b>Rerolar</b> refaz os dados (para poderes como Sortudo) e <b>Inserir resultado</b> (só o mestre) troca pelos valores de dados físicos. Se um ataque de arma vira ou deixa de ser crítico, o dano da mesma mensagem é rolado de novo. Tudo fica anotado embaixo da mensagem.', value: rules.rerollMode, gm,
+      ${policy({ key: 'rerollMode', impact: 'rerollMode', title: 'Rerolar pelo chat', source: 'menu do chat', text: 'Clique direito numa mensagem com rolagem: <b>Rerolar</b> refaz os dados (para poderes como Sortudo) e <b>Inserir resultado</b> (só o mestre) troca pelos valores de dados físicos. Se um ataque de arma vira ou deixa de ser crítico, o dano da mesma mensagem é rolado de novo. Tudo fica anotado embaixo da mensagem.', value: rules.rerollMode, gm,
         options: [{ value: 'off', label: 'Desligado', tone: 'off' }, { value: 'gm', label: 'Só o mestre' }, { value: 'own', label: 'Cada um nas suas', tone: 'on' }] })}
-      ${policy({ key: 'damageUndo', title: 'Dano, cura e mana com Desfazer', source: 'chat', text: 'Quando PV ou PM de uma ficha mudam (botões do chat, barra do token, ficha), sai um cartão curto com antes, depois e o botão <b>Desfazer</b>. Ameaças sem jogador: só o mestre vê. Se os cartões de dano do próprio sistema estiverem ligados, desligue um dos dois para não repetir.', value: rules.damageUndo, gm, options: ONOFF })}
-      ${policy({ key: 'usePreview', title: 'Prévia na janela de uso', source: 'janela de uso', text: 'A janela de usar arma, magia ou poder mostra o ataque e o dano (mínimo–máximo, e no crítico) com os aprimoramentos e bônus marcados.', value: rules.usePreview, gm, options: ONOFF })}
-      ${policy({ key: 'rangeRuler', title: 'Régua de alcance', source: 'régua de medir', text: 'A régua de medir conta cada quadrado na diagonal como 1,5 m, para conferir alcance. O movimento dos tokens continua com a regra de diagonal da cena.', value: rules.rangeRuler, gm, options: ONOFF })}
-      ${policy({ key: 'halfCostFix', title: 'Metade do custo em PM', source: 'Alta Arcana, Artista Completo', text: 'O sistema mostra a metade do custo no cartão, mas gasta o custo cheio. Com isto ligado, o Toolkit devolve a diferença logo depois do uso (o custo nunca fica abaixo de 1 PM) e avisa no chat.', value: rules.halfCostFix, gm, options: ONOFF })}
-      <p class="t20tk-bz-note">As mudanças valem na hora para todo o mundo. Personagens já criados não mudam.</p>
+      ${policy({ key: 'damageUndo', impact: 'damageUndo', title: 'Dano, cura e mana com Desfazer', source: 'chat', text: 'Quando PV ou PM de uma ficha mudam (botões do chat, barra do token, ficha), sai um cartão curto com antes, depois e o botão <b>Desfazer</b>. Ameaças sem jogador: só o mestre vê. Se os cartões de dano do próprio sistema estiverem ligados, desligue um dos dois para não repetir.', value: rules.damageUndo, gm, options: ONOFF })}
+      ${policy({ key: 'usePreview', impact: 'usePreview', title: 'Prévia na janela de uso', source: 'janela de uso', text: 'A janela de usar arma, magia ou poder mostra o ataque e o dano (mínimo–máximo, e no crítico) com os aprimoramentos e bônus marcados.', value: rules.usePreview, gm, options: ONOFF })}
+      ${policy({ key: 'rangeRuler', impact: 'rangeRuler', title: 'Régua de alcance', source: 'régua de medir', text: 'A régua de medir conta cada quadrado na diagonal como 1,5 m, para conferir alcance. O movimento dos tokens continua com a regra de diagonal da cena.', value: rules.rangeRuler, gm, options: ONOFF })}
+      ${policy({ key: 'halfCostFix', impact: 'halfCostFix', title: 'Metade do custo em PM', source: 'Alta Arcana, Artista Completo', text: 'O sistema mostra a metade do custo no cartão, mas gasta o custo cheio. Com isto ligado, o Toolkit devolve a diferença logo depois do uso (o custo nunca fica abaixo de 1 PM) e avisa no chat.', value: rules.halfCostFix, gm, options: ONOFF })}
+      <p class="t20tk-eyebrow">Automações</p>
+      ${autoPolicy('powerAutomation')}
+      ${autoPolicy('directUse')}
+      ${autoPolicy('grimorioGuard')}
+      <p class="t20tk-bz-note">As mudanças valem na hora para todo o mundo. Personagens já criados não mudam. Passe o mouse na etiqueta de impacto para ver o porquê.</p>
     </div>`;
     return toolFrame({ tool: 'regras', extra: 't20tk-rg', actor: false, eyebrow: 'Mestre', title: 'Regras da mesa', subtitle: 'Regras opcionais dos livros e homebrews da campanha.' }, body);
   }
@@ -105,6 +183,42 @@ export class RegrasApp extends ApplicationV2 {
     await this.#save({ [key]: v });
   }
 
+  static async #onSetSetting(event, target) {
+    if (!game.user?.isGM) return;
+    const o = SETUP_OPTIONS.find(x => x.setting === target.dataset.key);
+    const v = o ? parseOptionValue(o.key, target.dataset.value) : undefined;
+    if (v === undefined) return;
+    await game.settings.set(MODULE_ID, o.setting, v);
+    this.render();
+  }
+
+  static #onSetupOpen() { if (!game.user?.isGM) return; this.setup = initialDraft(currentSetupValues()); this.render(); }
+  static #onSetupNext() { if (this.setup) { this.setup.step = Math.min(SETUP_STEPS.length - 1, this.setup.step + 1); this.render(); } }
+  static #onSetupBack() { if (this.setup) { this.setup.step = Math.max(0, this.setup.step - 1); this.render(); } }
+  static #onSetupPreset(event, target) { if (this.setup && CREATION_PRESETS[target.dataset.preset]) { this.setup.preset = target.dataset.preset; this.render(); } }
+  static #onSetupProfile(event, target) { if (this.setup) { this.setup.values = profileValues(target.dataset.profile); this.render(); } }
+  static #onSetupValue(event, target) {
+    if (!this.setup) return;
+    const v = parseOptionValue(target.dataset.key, target.dataset.value);
+    if (v !== undefined) { this.setup.values[target.dataset.key] = v; this.render(); }
+  }
+
+  static async #onSetupFinish() {
+    if (!this.setup || !game.user?.isGM) return;
+    try { await applySetup(this.setup); }
+    catch (error) { console.error('[T20 Toolkit] Configuração guiada:', error); ui.notifications?.error?.('T20 Toolkit: não foi possível salvar a configuração. Veja F12.'); return; }
+    this.setup = null;
+    ui.notifications?.info?.('T20 Toolkit: configuração salva. Dá para mudar tudo aqui em Regras da mesa.');
+    this.render();
+    for (const app of foundry.applications.instances.values()) if (app !== this && app.rendered && app.constructor?.name === 'PlannerApp') app.render();
+  }
+
+  static async #onSetupSkip() {
+    if (game.user?.isGM) await markSetupDone();
+    this.setup = null;
+    this.render();
+  }
+
   static async #onToggleMethod(event, target) {
     const r = getTableRules();
     await this.#save({ methods: { ...r.methods, [target.dataset.method]: !r.methods[target.dataset.method] } });
@@ -117,8 +231,73 @@ export class RegrasApp extends ApplicationV2 {
 
 }
 
-export async function openRegras({ actor = null } = {}) {
+export async function openRegras({ actor = null, setup = false } = {}) {
   const existing = foundry.applications.instances.get('t20tk-regras');
-  if (existing) { existing.render({ force: true }); existing.bringToFront?.(); return existing; }
-  return new RegrasApp({ actor }).render({ force: true });
+  if (existing) {
+    if (setup && game.user?.isGM && !existing.setup) existing.setup = initialDraft(currentSetupValues());
+    existing.render({ force: true }); existing.bringToFront?.(); return existing;
+  }
+  return new RegrasApp({ actor, setup }).render({ force: true });
+}
+
+/* ---------- configuração guiada ---------- */
+
+const stepButtons = (draft, { next = 'Avançar' } = {}) => {
+  const last = draft.step === SETUP_STEPS.length - 1;
+  return `<footer class="t20tk-setup-nav">
+    <button type="button" data-action="setupSkip" class="t20tk-setup-skip">${draft.step === 0 ? 'Agora não' : 'Sair sem salvar'}</button>
+    <span class="t20tk-setup-dots">${SETUP_STEPS.map((_, i) => `<i data-on="${i === draft.step}"></i>`).join('')}</span>
+    ${draft.step > 0 ? '<button type="button" data-action="setupBack">Voltar</button>' : ''}
+    ${last ? '<button type="button" data-action="setupFinish" data-tone="on"><i class="fa-solid fa-check"></i> Salvar</button>' : `<button type="button" data-action="setupNext" data-tone="on">${escapeHtml(next)}</button>`}
+  </footer>`;
+};
+
+function optionCard(o, value) {
+  return `<section class="t20tk-policy">
+    <header><h4>${escapeHtml(o.title)}</h4>${impactTag(o)}</header>
+    <p class="t20tk-bz-note">${escapeHtml(o.text)} <i>${escapeHtml(o.why)}</i></p>
+    <div class="t20tk-policy-opts" role="radiogroup" aria-label="${escapeHtml(o.title)}">
+      ${o.options.map(x => `<button type="button" data-action="setupValue" data-key="${o.key}" data-value="${escapeHtml(String(x.value))}" data-tone="${x.tone ?? 'neutral'}" aria-pressed="${value === x.value}">${escapeHtml(x.label)}</button>`).join('')}
+    </div></section>`;
+}
+
+const describe = (o, v) => o.options.find(x => x.value === v)?.label ?? String(v);
+
+export function setupBody(draft) {
+  const step = SETUP_STEPS[draft.step] ?? 'inicio';
+  let inner = '';
+  if (step === 'inicio') {
+    inner = `<section class="t20tk-policy"><header><h4>Bem-vindo ao T20 Toolkit</h4></header>
+      <p class="t20tk-bz-note">Em quatro passos rápidos você escolhe como os personagens são criados neste mundo e quais ferramentas de jogo ficam ligadas.
+      Cada ferramenta traz uma etiqueta de impacto no desempenho: <b>baixo</b> quase não pesa, <b>médio</b> trabalha a cada mudança de ficha ou janela de uso,
+      <b>alto</b> trabalha toda vez que um token anda ou alguém ataca. Se só avançar, nada muda.</p>
+      <p class="t20tk-bz-note">Tudo pode ser mudado depois em <b>Regras da mesa</b>, e a configuração guiada pode ser aberta de novo por lá.</p></section>`;
+    return `<div class="t20tk-regras t20tk-setup">${inner}${stepButtons(draft, { next: 'Começar' })}</div>`;
+  }
+  if (step === 'criacao') {
+    inner = `<p class="t20tk-eyebrow">Passo 1 de 3 · Criação de personagem</p>
+      <div class="t20tk-setup-cards" role="radiogroup" aria-label="Estilo de criação">
+      ${Object.entries(CREATION_PRESETS).map(([id, p]) => `<button type="button" class="t20tk-setup-card" data-action="setupPreset" data-preset="${id}" aria-pressed="${draft.preset === id}">
+        <b>${escapeHtml(p.label)}</b><span>${escapeHtml(p.text)}</span></button>`).join('')}
+      </div>
+      <p class="t20tk-bz-note">Todas estas regras têm impacto baixo: só valem no Planejador, na criação e na subida de nível. Os detalhes (métodos, idade, origens) ficam em Regras da mesa.</p>`;
+  } else if (step === 'desempenho') {
+    const group = g => SETUP_OPTIONS.filter(o => o.group === g).map(o => optionCard(o, draft.values[o.key])).join('');
+    inner = `<p class="t20tk-eyebrow">Passo 2 de 3 · Ferramentas de jogo e desempenho</p>
+      <div class="t20tk-setup-cards" aria-label="Perfil de desempenho">
+      ${Object.entries(PERFORMANCE_PROFILES).map(([id, p]) => `<button type="button" class="t20tk-setup-card" data-action="setupProfile" data-profile="${id}">
+        <b>Perfil ${escapeHtml(p.label)}</b><span>${escapeHtml(p.text)}</span></button>`).join('')}
+      </div>
+      <p class="t20tk-eyebrow">Automações</p>${group('auto')}
+      <p class="t20tk-eyebrow">Mesa</p>${group('mesa')}`;
+  } else {
+    const preset = CREATION_PRESETS[draft.preset] ?? CREATION_PRESETS.manter;
+    const worst = overallImpact(draft.values);
+    inner = `<p class="t20tk-eyebrow">Passo 3 de 3 · Resumo</p>
+      <section class="t20tk-policy"><header><h4>Criação de personagem</h4></header><p class="t20tk-bz-note"><b>${escapeHtml(preset.label)}.</b> ${escapeHtml(preset.text)}</p></section>
+      <section class="t20tk-policy"><header><h4>Ferramentas de jogo</h4>${impactTag({ level: worst })}</header>
+        <ul class="t20tk-setup-sum">${SETUP_OPTIONS.map(o => `<li><span>${escapeHtml(o.title)}</span> <b>${escapeHtml(describe(o, draft.values[o.key]))}</b> ${impactTag(o)}</li>`).join('')}</ul></section>
+      <p class="t20tk-bz-note">Ao salvar, as mudanças valem na hora para todo o mundo. Personagens já criados não mudam.</p>`;
+  }
+  return `<div class="t20tk-regras t20tk-setup">${inner}${stepButtons(draft)}</div>`;
 }

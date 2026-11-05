@@ -386,6 +386,28 @@
 .t20tk-bz .t20tk-policy-opts button:disabled { opacity: 1; cursor: default; }
 .t20tk-bz .t20tk-policy-opts button:disabled:not([aria-pressed="true"]) { opacity: .55; }
 .t20tk-policy .t20tk-chips .t20tk-chip { height: 34px; }
+.t20tk-impact { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; cursor: help; }
+.t20tk-impact[data-impact="baixo"] { color: var(--t20-success); }
+.t20tk-impact[data-impact="medio"] { color: var(--t20-warning); }
+.t20tk-impact[data-impact="alto"] { color: var(--t20-error); }
+.t20tk-policy > header .t20tk-impact { margin-right: auto; }
+.t20tk-setup { display: flex; flex-direction: column; gap: 10px; }
+.t20tk-setup-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.t20tk-bz .t20tk-setup-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; height: auto; min-height: 0; margin: 0; padding: 10px 12px; border: 2px solid transparent; border-radius: var(--t20-radius-l); background: var(--t20-bg-surface-alt); color: var(--t20-text-primary); text-align: left; line-height: 1.3; }
+.t20tk-bz .t20tk-setup-card:hover { background: var(--t20-bg-selected); }
+.t20tk-bz .t20tk-setup-card[aria-pressed="true"] { border-color: var(--t20-accent); background: var(--t20-bg-selected); }
+.t20tk-setup-card b { font-size: 13px; }
+.t20tk-setup-card span { font-size: 11px; font-weight: 400; color: var(--t20-text-secondary); }
+.t20tk-setup-sum { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.t20tk-setup-sum li { display: flex; align-items: center; gap: 8px; }
+.t20tk-setup-sum li > span:first-child { flex: 1; }
+.t20tk-setup-nav { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 10px 0 0; background: var(--t20-bg-surface, transparent); }
+.t20tk-bz .t20tk-setup-nav button { flex: 0 0 auto; width: auto; height: 34px; min-height: 0; margin: 0; padding: 0 14px; border-radius: var(--t20-radius); font-size: 12px; font-weight: 700; }
+.t20tk-bz .t20tk-setup-nav button[data-tone="on"] { background: var(--t20-accent); color: var(--t20-text-on-accent, #fff); border: none; }
+.t20tk-setup-skip { margin-right: auto !important; }
+.t20tk-setup-dots { display: inline-flex; gap: 4px; margin-right: 8px; }
+.t20tk-setup-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--t20-border-subtle); }
+.t20tk-setup-dots i[data-on="true"] { background: var(--t20-accent); }
 
 /* Ganhos fora da progressão (Planejador) */
 .t20tk-shell .t20tk-extra-form { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(180px, 2fr); gap: 8px 10px; align-items: end; margin-top: 10px; }
