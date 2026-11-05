@@ -1,0 +1,309 @@
+/**
+ * Forja: itens superiores (melhorias) e itens encantados (encantos). Funções puras.
+ *
+ * Itens superiores (JdA p. 164–167):
+ * - de uma a quatro melhorias; preço +T$ 300 / 3.000 / 9.000 / 18.000 e CD +5 / +10 / +15 / +20 (Tabela 3-7);
+ * - só armas, armaduras e escudos, ferramentas, vestuário e esotéricos; cada melhoria uma vez por item (Tabela 3-8);
+ * - material especial é uma melhoria, mais o preço do material (Tabela 3-9);
+ * - fabricar segue a regra de Ofício (matéria-prima um terço do preço); só com Fabricar Item Superior (Inventor, p. 68);
+ * - adicionar melhorias a um item: paga um terço da diferença de preço, testa contra a CD do novo total
+ *   e, se falhar por 5 ou mais, estraga o item.
+ * Ofício (JdA p. 121): CD 15 para itens simples (armas simples, munições, armaduras leves, escudos) e 20 para complexos
+ * (armas marciais, exóticas ou de fogo, armaduras pesadas, ferramentas, vestuários, esotéricos); uma semana para não
+ * consumíveis comuns e um mês para superiores e/ou mágicos. Armeiro: armas, armaduras e escudos; artesão: ferramentas e
+ * esotéricos; alfaiate: vestuário.
+ * Itens encantados (JdA p. 334): como superiores, mas com encantos: menor 1, médio 2, maior 3; preço +T$ 18.000 /
+ * 36.000 / 72.000 e CD +10 / +15 / +20 (Tabela 8-7); sacrifica 1 / 2 / 3 PM para sempre (recupera se destruir o item).
+ * Um item pode ser superior e encantado (soma preço e CD). Itens específicos não recebem encantos.
+ */
+import { toTC } from '../core/wallet.js';
+
+export const UPGRADE_PRICE = Object.freeze([0, 300, 3000, 9000, 18000]);
+export const UPGRADE_DC = Object.freeze([0, 5, 10, 15, 20]);
+export const ENCHANT_PRICE = Object.freeze([0, 18000, 36000, 72000]);
+export const ENCHANT_DC = Object.freeze([0, 10, 15, 20]);
+export const ENCHANT_PM = Object.freeze([0, 1, 2, 3]);
+export const ENCHANT_TIER = Object.freeze(['', 'menor', 'médio', 'maior']);
+export const MAX_UPGRADES = 4;
+export const MAX_ENCHANTS = 3;
+export const TIME_COMMON = '1 semana';
+export const TIME_SUPERIOR = '1 mês';
+/** Falhar por 5 ou mais ao adicionar melhorias (ou encantos) estraga o item. */
+export const RUIN_MARGIN = 5;
+
+/** Categorias da forja (campo do sistema: arma; consumivel ammo; equipamento leve/pesada/escudo/esoterico/ferramenta/traje). */
+export const CATEGORIES = Object.freeze({
+  arma: Object.freeze({ id: 'arma', label: 'Arma', skill: 'arme', enchant: 'weapon' }),
+  municao: Object.freeze({ id: 'municao', label: 'Munição', skill: 'arme', enchant: 'weapon' }),
+  leve: Object.freeze({ id: 'leve', label: 'Armadura leve', skill: 'arme', enchant: 'armor' }),
+  pesada: Object.freeze({ id: 'pesada', label: 'Armadura pesada', skill: 'arme', enchant: 'armor' }),
+  escudo: Object.freeze({ id: 'escudo', label: 'Escudo', skill: 'arme', enchant: 'shield' }),
+  esoterico: Object.freeze({ id: 'esoterico', label: 'Esotérico', skill: 'arte', enchant: null }),
+  ferramenta: Object.freeze({ id: 'ferramenta', label: 'Ferramenta', skill: 'arte', enchant: null }),
+  traje: Object.freeze({ id: 'traje', label: 'Vestuário', skill: 'alfa', enchant: null })
+});
+
+export const FORGE_SKILLS = Object.freeze({
+  arme: 'Ofício (armeiro)', arte: 'Ofício (artesão)', alfa: 'Ofício (alfaiate)', mist: 'Misticismo', reli: 'Religião'
+});
+
+/** Categoria de um item (documento, dados ou entrada de índice), ou null se não pode ser forjado. */
+export function forgeCategory(item) {
+  const s = item?.system ?? {};
+  if (item?.type === 'arma') return ['natural', 'improvisada'].includes(s.proficiencia) ? null : 'arma';
+  if (item?.type === 'consumivel') return s.tipo === 'ammo' ? 'municao' : null;
+  if (item?.type === 'equipamento') return CATEGORIES[s.tipo] && s.tipo !== 'arma' && s.tipo !== 'municao' ? s.tipo : null;
+  return null;
+}
+
+/** CD base de Ofício (JdA p. 121). */
+export function baseDC(item) {
+  const cat = forgeCategory(item);
+  if (cat === 'arma') return (item?.system?.proficiencia ?? 'simples') === 'simples' ? 15 : 20;
+  if (['municao', 'leve', 'escudo'].includes(cat)) return 15;
+  return 20;
+}
+
+/* ---------- melhorias (Tabela 3-8) ---------- */
+
+const U = (key, label, extra = {}) => Object.freeze({ key, label, ...extra });
+const GENERAL = [U('golden', 'Banhado a ouro'), U('gems', 'Cravejado de gemas'), U('discreet', 'Discreto'), U('macabre', 'Macabro')];
+const WEAPON = [
+  U('accurate', 'Certeira'), U('pungent', 'Pungente', { requires: 'accurate' }), U('cruel', 'Cruel'), U('atrocious', 'Atroz', { requires: 'cruel' }),
+  U('balanced', 'Equilibrada'), U('harmonized', 'Harmonizada', { requiresAny: true }), U('injection', 'Injeção alquímica'),
+  U('massive', 'Maciça', { excludes: 'precise' }), U('specialmaterial', 'Material especial'),
+  U('scope', 'Mira telescópica', { note: 'Só armas de disparo (exceto fundas).' }), U('precise', 'Precisa', { excludes: 'massive' })
+];
+const ARMOR = [
+  U('adjusted', 'Ajustada'), U('undermeasure', 'Sob medida', { requires: 'adjusted' }),
+  U('delicate', 'Delicada', { only: ['pesada'], excludes: 'reinforced' }), U('thorny', 'Espinhosa'), U('specialmaterial', 'Material especial'),
+  U('polished', 'Polida'), U('reinforced', 'Reforçada', { excludes: 'delicate' }), U('sealed', 'Selada', { only: ['pesada'] })
+];
+const SHIELD = [
+  U('adjusted', 'Ajustada'), U('undermeasure', 'Sob medida', { requires: 'adjusted' }), U('thorny', 'Espinhoso'),
+  U('specialmaterial', 'Material especial'), U('polished', 'Polida'), U('reinforced', 'Reforçada')
+];
+const ESOTERIC = [
+  U('channeler', 'Canalizador'), U('energetic', 'Energético'), U('harmonized', 'Harmonizado'), U('specialmaterial', 'Material especial'),
+  U('powerful', 'Poderoso'), U('vigilant', 'Vigilante')
+];
+const TOOL = [U('enhanced', 'Aprimorado', { note: 'Só em ferramenta ou vestuário que modifique uma perícia.' })];
+
+export const UPGRADES = Object.freeze({
+  arma: Object.freeze([...WEAPON, ...GENERAL]),
+  municao: Object.freeze([...WEAPON, ...GENERAL]),
+  leve: Object.freeze([...ARMOR, ...GENERAL]),
+  pesada: Object.freeze([...ARMOR, ...GENERAL]),
+  escudo: Object.freeze([...SHIELD, ...GENERAL]),
+  esoterico: Object.freeze([...ESOTERIC, ...GENERAL]),
+  ferramenta: Object.freeze([...TOOL, ...GENERAL]),
+  traje: Object.freeze([...TOOL, ...GENERAL])
+});
+
+/** Melhorias que a categoria aceita. */
+export const upgradesFor = cat => (UPGRADES[cat] ?? []).filter(u => !u.only || u.only.includes(cat));
+
+/* ---------- materiais especiais (Tabela 3-9) ---------- */
+
+const M = (label, arma, leve, pesada, escudo, esoterico) => Object.freeze({ label, price: Object.freeze({ arma, municao: arma, leve, pesada, escudo, esoterico }) });
+export const MATERIALS = Object.freeze({
+  'ruby-steel': M('Aço-rubi', 6000, 3000, 6000, 3000, 6000),
+  adamant: M('Adamante', 3000, 6000, 18000, 6000, 3000),
+  'everlasting-ice': M('Gelo eterno', 600, 1500, 3000, 1500, 3000),
+  'dark-wood': M('Madeira Tollon', 1500, null, null, 1500, 1500),
+  'red-matter': M('Matéria vermelha', 1500, 6000, 18000, 6000, 3000),
+  mithril: M('Mitral', 1500, 1500, 12000, 1500, 3000)
+});
+
+/** Preço extra do material para a categoria (null se não pode). */
+export const materialPrice = (key, cat) => MATERIALS[key]?.price?.[cat] ?? null;
+
+/* ---------- encantos ---------- */
+
+/** Pré-requisitos dos encantos (JdA p. 335–339), pelas chaves do sistema. */
+export const ENCHANT_REQUIRES = Object.freeze({
+  weapon: Object.freeze({ energy: 'formidable', magnificent: 'formidable', lancinating: 'lacerating' }),
+  armor: Object.freeze({ guardian: 'defending' }),
+  shield: Object.freeze({ guardian: 'defending' })
+});
+
+/* ---------- quem fabrica ---------- */
+
+const foldName = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const WEAPONS = ['arma', 'municao'];
+const ARMORS = ['arma', 'municao', 'leve', 'pesada', 'escudo'];
+
+/** Melhorias do Fabricar Item Superior pelo nível de inventor (2, 5, 8, 11). */
+export const inventorUpgrades = level => (level >= 11 ? 4 : level >= 8 ? 3 : level >= 5 ? 2 : level >= 2 ? 1 : 0);
+/** Encantos do Fabricar Item Mágico pelo nível de inventor (9, 13, 17). */
+export const inventorEnchants = level => (level >= 17 ? 3 : level >= 13 ? 2 : level >= 9 ? 1 : 0);
+
+/**
+ * O que a ficha permite forjar.
+ * @param {{ powers?: Array<{name:string, subtipo?:string}>, inventorLevel?: number, trained?: Record<string,boolean> }} o
+ * Devolve { superior: [{ label, max, cats }], magic: [{ label, max, onlyExisting, skills }], genio, quarter: [{ label, cats }] }.
+ */
+export function forgeRights({ powers = [], inventorLevel = 0, trained = {} } = {}) {
+  const names = new Set(powers.map(p => foldName(p?.name ?? p)));
+  const has = n => names.has(foldName(n));
+  const superior = [];
+  const quarter = [];
+  const invSup = inventorUpgrades(inventorLevel) || (has('Fabricar Item Superior') ? 1 : 0);
+  if (invSup) superior.push({ label: 'Fabricar Item Superior', max: invSup, cats: null });
+  if (has('Metalurgia Hobgoblin') && trained.arme) { superior.push({ label: 'Metalurgia Hobgoblin', max: 1, cats: ARMORS }); quarter.push({ label: 'Metalurgia Hobgoblin', cats: ARMORS }); }
+  if (has('Armeiro Armado')) { superior.push({ label: 'Armeiro Armado', max: 1, cats: WEAPONS }); quarter.push({ label: 'Armeiro Armado', cats: WEAPONS }); }
+  if (has('Oficio do Mosteiro') || has('Ofício do Mosteiro')) superior.push({ label: 'Ofício do Mosteiro', max: 1, cats: ['traje', 'ferramenta', 'esoterico'] });
+  if (has('Flecheiro')) superior.push({ label: 'Flecheiro', max: 1, cats: ['municao'] });
+  if (has('Virtude do Forjador')) {
+    // "Para cada outro poder da distinção que possuir, pode fabricar armas com uma melhoria adicional (até 4)."
+    const others = powers.filter(p => /forjador lit[uú]rgico/i.test(String(p?.subtipo ?? '')) && foldName(p?.name) !== foldName('Virtude do Forjador')).length;
+    superior.push({ label: 'Virtude do Forjador', max: Math.min(MAX_UPGRADES, 1 + others), cats: WEAPONS });
+  }
+  const magic = [];
+  const invMag = inventorEnchants(inventorLevel) || (has('Fabricar Item Mágico') ? 1 : 0);
+  if (invMag) magic.push({ label: 'Fabricar Item Mágico', max: invMag, onlyExisting: false, skills: null });
+  // Heróis de Arton p. 82: encantar um item que já possui, com Misticismo (arcanas) ou Religião (divinas) no lugar de Ofício.
+  const enc = has('Encantar Itens Maiores') ? 3 : has('Encantar Itens Medios') ? 2 : has('Encantar Itens Menores') ? 1 : 0;
+  if (enc) magic.push({ label: ['', 'Encantar Itens Menores', 'Encantar Itens Médios', 'Encantar Itens Maiores'][enc], max: enc, onlyExisting: true, skills: ['mist', 'reli'] });
+  return { superior, magic, genio: has('Gênio Inovador'), golpe: has('Golpe de Gênio'), forjador: has('Virtude do Forjador'), quarter };
+}
+
+/** Maior número de melhorias que a ficha fabrica nesta categoria (Gênio Inovador: +1 gratuita, só pelo Inventor). */
+export function upgradeLimit(rights, cat) {
+  let max = 0;
+  let inventor = false;
+  for (const s of rights?.superior ?? []) {
+    if (s.cats && !s.cats.includes(cat)) continue;
+    if (s.max > max) max = s.max;
+    if (!s.cats) inventor = true;
+  }
+  return max + (rights?.genio && inventor ? 1 : 0);
+}
+
+/** Maior número de encantos (e se só vale para item já existente, e com quais perícias). */
+export function enchantLimit(rights, { existing = false } = {}) {
+  let best = { max: 0, skills: null, label: '' };
+  for (const m of rights?.magic ?? []) {
+    if (m.onlyExisting && !existing) continue;
+    if (m.max > best.max || (m.max === best.max && !m.skills)) best = { max: m.max, skills: m.skills, label: m.label };
+  }
+  return best;
+}
+
+/** A matéria-prima das melhorias sai a ¼ (Metalurgia Hobgoblin, Armeiro Armado) quando outra habilidade também fabrica. */
+export function quarterUpgrades(rights, cat) {
+  const q = (rights?.quarter ?? []).find(x => x.cats.includes(cat));
+  if (!q) return null;
+  const others = (rights?.superior ?? []).filter(s => s.label !== q.label && (!s.cats || s.cats.includes(cat)));
+  return others.length ? q.label : null;
+}
+
+/* ---------- conferir escolhas ---------- */
+
+/** Chaves já no item: { upgrades: [...], material, enchants: [...] } a partir de system.upgrades. */
+export function currentUpgrades(item) {
+  const u = item?.system?.upgrades ?? {};
+  const list = k => [1, 2, 3, 4].map(i => u[`${k}${i}`]).filter(Boolean);
+  return { upgrades: list('melhoria'), material: u.material || '', enchants: list('encanto') };
+}
+
+/** Conta só as melhorias que custam (Gênio Inovador: a quinta não conta no preço nem na CD). */
+const pricedCount = n => Math.min(MAX_UPGRADES, Math.max(0, n));
+
+/**
+ * Problemas nas escolhas (lista de textos; vazia = ok).
+ * @param {string} cat
+ * @param {{ upgrades: string[], material: string, enchants: string[] }} pick (estado final do item)
+ * @param {{ upgradeMax?: number, enchantMax?: number, specific?: boolean, label?: (key:string)=>string }} limits (label: nome do encanto)
+ */
+export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax = MAX_ENCHANTS, specific = false, label = k => k } = {}) {
+  const out = [];
+  const ups = pick.upgrades ?? [];
+  const set = new Set(ups);
+  const known = new Map(upgradesFor(cat).map(u => [u.key, u]));
+  if (set.size !== ups.length) out.push('Cada melhoria só pode ser aplicada uma vez.');
+  if (ups.length > upgradeMax) out.push(`Você fabrica itens com até ${upgradeMax} melhoria(s) nesta categoria.`);
+  for (const k of ups) {
+    const u = known.get(k);
+    if (!u) continue;
+    if (u.requires && !set.has(u.requires)) out.push(`${u.label} exige ${known.get(u.requires)?.label ?? u.requires}.`);
+    if (u.requiresAny && ups.length < 2) out.push(`${u.label} exige outra melhoria.`);
+    if (u.excludes && set.has(u.excludes) && k < u.excludes) out.push(`Um item não pode ser ${u.label.toLowerCase()} e ${(known.get(u.excludes)?.label ?? '').toLowerCase()}.`);
+  }
+  if (pick.material && !set.has('specialmaterial')) out.push('Material especial exige a melhoria material especial.');
+  if (set.has('specialmaterial') && !pick.material) out.push('Escolha o material especial.');
+  if (pick.material && materialPrice(pick.material, cat) === null && MATERIALS[pick.material]) out.push(`${MATERIALS[pick.material].label} não serve para ${CATEGORIES[cat]?.label.toLowerCase() ?? 'este item'}.`);
+  const ench = pick.enchants ?? [];
+  if (ench.length) {
+    if (!CATEGORIES[cat]?.enchant) out.push('Só armas, armaduras e escudos recebem encantos.');
+    if (specific) out.push('Itens mágicos específicos não recebem encantos.');
+    if (new Set(ench).size !== ench.length) out.push('Cada encanto só pode ser aplicado uma vez.');
+    if (ench.length > enchantMax) out.push(enchantMax ? `Você fabrica itens mágicos com até ${enchantMax} encanto(s).` : 'Você não sabe fabricar itens mágicos.');
+    const req = ENCHANT_REQUIRES[CATEGORIES[cat]?.enchant] ?? {};
+    for (const k of ench) if (req[k] && !ench.includes(req[k])) out.push(`${label(k)} exige ${label(req[k])}.`);
+  }
+  return out;
+}
+
+/**
+ * Preço, CD, matéria-prima (TC), PM e tempo da forja.
+ * @param {{ basePrice:number, cat:string, baseDC:number, before?:{upgrades,material,enchants}, after:{upgrades,material,enchants},
+ *   quarter?: boolean, forjador?: boolean }} o
+ * `before` = o que o item já tinha (adicionar melhorias a um item existente paga só a diferença).
+ */
+export function forgeQuote({ basePrice = 0, cat, baseDC: dc0 = 15, before = null, after, quarter = false, forjador = false }) {
+  const priceOf = st => {
+    const n = pricedCount(st?.upgrades?.length ?? 0);
+    const m = Math.min(MAX_ENCHANTS, st?.enchants?.length ?? 0);
+    const mat = st?.material ? (materialPrice(st.material, cat) ?? 0) : 0;
+    return { upgrades: UPGRADE_PRICE[n], material: mat, enchants: ENCHANT_PRICE[m], total: (Number(basePrice) || 0) + UPGRADE_PRICE[n] + mat + ENCHANT_PRICE[m], n, m };
+  };
+  const now = priceOf(after);
+  const old = before ? priceOf(before) : null;
+  const diff = k => now[k] - (old ? old[k] : 0);
+  const baseDiff = old ? 0 : (Number(basePrice) || 0);
+  // Um terço do preço (ou da diferença); com Metalurgia Hobgoblin / Armeiro Armado, as melhorias saem a um quarto.
+  const tp = (baseDiff + diff('material') + diff('enchants')) / 3 + diff('upgrades') / (quarter ? 4 : 3);
+  const cost = Math.max(0, toTC(tp));
+  const dc = dc0 + UPGRADE_DC[now.n] + ENCHANT_DC[now.m];
+  const pm = Math.max(0, ENCHANT_PM[now.m] - (old ? ENCHANT_PM[old.m] : 0));
+  const special = now.n > 0 || now.m > 0;
+  const time = special ? (forjador && cat === 'arma' && !now.m ? '2 semanas (Virtude do Forjador)' : TIME_SUPERIOR) : TIME_COMMON;
+  return { price: now.total, oldPrice: old?.total ?? null, cost, dc, pm, time, upgrades: now.n, enchants: now.m, tier: ENCHANT_TIER[now.m] };
+}
+
+/** Estragou? (só ao melhorar um item que já existe; JdA p. 167) */
+export const ruined = (total, dc) => Number(total) <= Number(dc) - RUIN_MARGIN;
+
+/** Dados de system.upgrades para o estado final. */
+export function upgradeFields(pick) {
+  const out = {};
+  for (let i = 0; i < 4; i++) out[`melhoria${i + 1}`] = pick.upgrades?.[i] ?? '';
+  out.material = pick.material ?? '';
+  for (let i = 0; i < 3; i++) out[`encanto${i + 1}`] = pick.enchants?.[i] ?? '';
+  return out;
+}
+
+/** Chaves novas (para criar os efeitos do sistema só das que entraram agora). */
+export const added = (before, after) => {
+  const had = new Set([...(before?.upgrades ?? []), ...(before?.enchants ?? [])]);
+  return [...(after?.upgrades ?? []), ...(after?.enchants ?? [])].filter(k => !had.has(k));
+};
+
+/* ---------- comidas: pratos para várias pessoas (JdA p. 162 e origens) ---------- */
+
+/**
+ * Pratos especiais (JdA p. 162): 1 hora e Ofício (cozinheiro) CD 15; −5 para fazer até cinco pratos (pagando todos).
+ * Gororoba (Taverneiro, p. 95): sem −5 para um prato adicional (dois pratos).
+ * Água no Feijão (p. 90): sem −5 e sem matéria-prima adicional para pratos para cinco pessoas.
+ * Devolve { penalty, paidUnits }.
+ */
+export function mealBatch(units, { gororoba = false, feijao = false } = {}) {
+  const n = Math.max(1, Math.min(5, Math.floor(Number(units) || 1)));
+  if (n === 1) return { penalty: 0, paidUnits: 1 };
+  if (feijao && n === 5) return { penalty: 0, paidUnits: 1 };
+  if (gororoba && n === 2) return { penalty: 0, paidUnits: 2 };
+  return { penalty: -5, paidUnits: n };
+}
+export const MEAL_TIME = '1 hora';
+export const MAX_MEALS = 5;

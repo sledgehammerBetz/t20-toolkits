@@ -2,7 +2,8 @@
  * Fabricação: comidas e alquímicos (parte a; JdA, Ofício (Fabricar) e Alimentação, p. 162) e poções e pergaminhos
  * (parte b; JdA p. 333: preço 30 × PM², CD 20 + PM).
  * Personagens: Inventor 1 com Int 3, treinado em Ofício (alquimista) e Ofício (cozinheiro), com Mestre Cuca e T$ 200;
- * Arcanista (Mago) 5 com Ofício (escriba) e Ofício (alquimista), Escrever Pergaminho, Tinta do Mago e Preparar Poção.
+ * Arcanista (Mago) 5 com Ofício (escriba) e Ofício (alquimista), Escrever Pergaminho, Tinta do Mago e Preparar Poção;
+ * Inventor 8 com Fabricar Item Superior e Ofício (armeiro) (forja, partes c e d; JdA p. 164–167 e 334).
  */
 import { tk, makeActor, addItems, classData, itemData, spellData, cleanup, openApp, compendiumItem, waitFor } from '../helpers.js';
 
@@ -11,12 +12,14 @@ export function fabricacaoBatch(context) {
 
   describe('Fabricação', function () {
     this.timeout(30000);
-    let R, A, W, cook, mage;
+    let R, A, W, F, Fo, cook, mage;
 
     before(async () => {
       R = await tk('fabricacao/fabricacao-rules.js');
       A = await tk('fabricacao/fabricacao-actions.js');
       W = await tk('core/wallet.js');
+      F = await tk('fabricacao/forja-rules.js');
+      Fo = await tk('fabricacao/forja-actions.js');
       cook = await makeActor('Cozinheiro', {
         attrs: { int: 3 },
         system: { pericias: { alqu: { treinado: true }, cozi: { treinado: true } }, dinheiro: { tp: 200 } },
@@ -141,6 +144,75 @@ export function fabricacaoBatch(context) {
       assert.equal(item.system.tipo, 'scroll');
       assert.equal(item.system.preco, 30);
       assert.isTrue(item.effects.some(e => e.flags?.tormenta20?.onuse && Number(e.flags.tormenta20.custo) > 0));
+    });
+
+    it('pratos especiais: 1 hora, até cinco pratos com −5, Gororoba e Água no Feijão (JdA p. 90, 95 e 162)', async () => {
+      const cat = await A.getRecipeCatalog();
+      const prato = cat.find(r => r.kind === 'prato' && r.core && r.priced);
+      assert.equal(R.craftTime(prato), '1 hora');
+      const one = A.craftTest(cook, prato, { units: 1, tools: true });
+      const five = A.craftTest(cook, prato, { units: 5, tools: true });
+      assert.equal(one.bonus - five.bonus, 5);
+      assert.deepEqual(F.mealBatch(5, { feijao: true }), { penalty: 0, paidUnits: 1 });
+      assert.deepEqual(F.mealBatch(2, { gororoba: true }), { penalty: 0, paidUnits: 2 });
+    });
+
+    it('forja: preço, matéria-prima e CD de itens superiores e encantados (JdA p. 167 e 334)', () => {
+      const none = { upgrades: [], material: '', enchants: [] };
+      const two = F.forgeQuote({ basePrice: 500, cat: 'leve', baseDC: 15, after: { ...none, upgrades: ['adjusted', 'reinforced'] } });
+      assert.include(two, { price: 3500, dc: 25, time: '1 mês' });
+      assert.equal(two.cost, 11667, 'T$ 1.166 e uns trocados');
+      const third = F.forgeQuote({ basePrice: 500, cat: 'leve', baseDC: 15, before: { ...none, upgrades: ['adjusted', 'reinforced'] }, after: { ...none, upgrades: ['adjusted', 'reinforced', 'polished'] } });
+      assert.equal(third.cost, 20000, 'um terço da diferença: T$ 2.000');
+      const magic = F.forgeQuote({ basePrice: 15, cat: 'arma', baseDC: 20, after: { ...none, enchants: ['flaming'] } });
+      assert.include(magic, { price: 18015, cost: 60050, dc: 30, pm: 1, tier: 'menor' });
+      const max = F.forgeQuote({ basePrice: 15, cat: 'arma', baseDC: 20, after: { upgrades: ['accurate', 'pungent', 'cruel', 'atrocious'], material: '', enchants: ['keen', 'flaming', 'frost'] } });
+      assert.include(max, { price: 90015, dc: 60, pm: 3 });
+      assert.isNotEmpty(F.forgeProblems('arma', { ...none, upgrades: ['pungent'] }), 'Pungente exige Certeira');
+      assert.isNotEmpty(F.forgeProblems('arma', { ...none, upgrades: ['massive', 'precise'] }), 'Maciça e Precisa não andam juntas');
+    });
+
+    it('forja: Inventor 8 fabrica três melhorias e nenhum encanto; a espada recebe melhorias e efeitos do sistema', async () => {
+      const smith = await makeActor('Ferreiro', {
+        attrs: { int: 4 },
+        system: { pericias: { arme: { treinado: true } }, dinheiro: { to: 100 } },
+        items: [classData('Inventor', 8), itemData('Fabricar Item Superior')]
+      });
+      const info = Fo.forgeInfo(smith);
+      assert.equal(F.upgradeLimit(info.rights, 'arma'), 3);
+      assert.equal(F.enchantLimit(info.rights).max, 0);
+      const src = await compendiumItem('Espada Longa', { type: 'arma' });
+      const [sword] = await addItems(smith, [game.items.fromCompendium(src)]);
+      const plan = Fo.forgePlan(info, { item: sword }, { upgrades: ['accurate', 'cruel'], material: '', enchants: [] });
+      assert.isEmpty(plan.problems);
+      assert.equal(plan.test.skill.key, 'arme');
+      assert.equal(plan.test.dc, 30, 'arma marcial (20) + duas melhorias (+10)');
+      await Fo.applyForge(sword, { before: plan.before, after: plan.after, price: plan.quote.price, basePrice: 15, actorName: smith.name });
+      assert.equal(sword.system.upgrades.melhoria1, 'accurate');
+      assert.equal(sword.system.upgrades.melhoria2, 'cruel');
+      assert.equal(sword.system.preco, 3015);
+      assert.isTrue(sword.effects.some(e => e.flags?.tormenta20?.upgrade === 'accurate'), 'efeito Certeira do sistema');
+      assert.equal(Fo.baseItemPrice(sword), 15);
+      const tooMany = Fo.forgePlan(info, { item: sword }, { upgrades: ['accurate', 'cruel', 'balanced', 'massive'], material: '', enchants: [] });
+      assert.isNotEmpty(tooMany.problems, 'quarta melhoria passa do limite');
+    });
+
+    it('forja: encantar sacrifica PM e destruir o item devolve', async () => {
+      const smith = game.actors.find(a => a.name.endsWith('Ferreiro'));
+      const sword = smith.items.find(i => i.type === 'arma');
+      const max = Number(smith.system.attributes.pm.max);
+      await smith.createEmbeddedDocuments('ActiveEffect', [Fo.sacrificeEffect({ item: sword, pm: 1, actor: smith })]);
+      await waitFor(() => Number(smith.system.attributes.pm.max) === max - 1, { what: 'o PM máximo diminuir' });
+      await sword.delete();
+      await waitFor(() => Number(smith.system.attributes.pm.max) === max, { what: 'o PM voltar' });
+    });
+
+    it('a aba Forja abre sem erro', async () => {
+      const smith = game.actors.find(a => a.name.endsWith('Ferreiro'));
+      const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: smith, view: 'forja' }));
+      assert.match(app.element.textContent, /Fabricar Item Superior \(até 3\)/);
+      assert.match(app.element.textContent, /Forjar item novo/);
+      await app.close();
     });
 
     it('a aba de poções e pergaminhos abre sem erro', async () => {

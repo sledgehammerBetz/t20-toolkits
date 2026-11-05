@@ -11,12 +11,14 @@ import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC } from '../core/wallet.js';
-import { KINDS, CRAFT_SKILLS, CRAFT_TIME, materialCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
+import { KINDS, CRAFT_SKILLS, craftTime, materialCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
 import { getRecipeCatalog, crafterInfo, craftRecipe, spellRecipes, sheetFoods, eatFood, activeFood, clearFood } from './fabricacao-actions.js';
 import { MODULE_ID } from '../../constants.js';
+import { CATEGORIES, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit } from './forja-rules.js';
+import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const VIEWS = [['receitas', 'Receitas'], ['magicos', 'Poções e pergaminhos'], ['refeicoes', 'Refeições']];
+const VIEWS = [['receitas', 'Receitas'], ['magicos', 'Poções e pergaminhos'], ['forja', 'Forja'], ['refeicoes', 'Refeições']];
 const RECIPE_KINDS = Object.values(KINDS).filter(k => !k.magic);
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -31,6 +33,8 @@ export class FabricacaoApp extends ApplicationV2 {
       kind: FabricacaoApp.#onKind,
       craft: FabricacaoApp.#onCraft,
       craftSpell: FabricacaoApp.#onCraftSpell,
+      forge: FabricacaoApp.#onForge,
+      forgeCat: FabricacaoApp.#onForgeCat,
       eat: FabricacaoApp.#onEat,
       endFood: FabricacaoApp.#onEndFood,
       newDay: FabricacaoApp.#onNewDay,
@@ -43,8 +47,9 @@ export class FabricacaoApp extends ApplicationV2 {
   constructor({ actor = null, view = null, ...options } = {}) {
     super({ id: `t20tk-fabricacao-${actor?.id ?? 'livre'}`, ...options });
     this.actor = actor;
-    this.ui = { view: view ?? 'receitas', kind: '', query: '' };
+    this.ui = { view: view ?? 'receitas', kind: '', query: '', forgeCat: '', forgeQuery: '' };
     this.recipes = null;
+    this.forgeCatalog = null;
     this._hooks = [];
   }
 
@@ -52,6 +57,7 @@ export class FabricacaoApp extends ApplicationV2 {
 
   async _prepareContext() {
     this.recipes ??= await getRecipeCatalog();
+    if (this.ui.view === 'forja') this.forgeCatalog ??= await getForgeCatalog();
     return {};
   }
 
@@ -68,11 +74,11 @@ export class FabricacaoApp extends ApplicationV2 {
     const info = this.actor ? crafterInfo(this.actor) : null;
     const tabs = `<div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'refeicoes' && this.actor ? ` <span class="t20tk-count">${activeFood(this.actor).filter(e => e.flags?.[MODULE_ID]?.food?.day).length}</span>` : ''}</button>`).join('')}
       ${this.ui.view === 'refeicoes' && this.actor ? '<span class="t20tk-eng-tools"><button type="button" class="t20tk-ui-button" data-action="newDay" title="Encerra as refeições do dia"><i class="fa-solid fa-sun" inert></i> Novo dia</button></span>' : ''}</div>`;
-    const body = this.ui.view === 'refeicoes' ? this.#renderMeals() : this.ui.view === 'magicos' ? this.#renderMagic(info) : this.#renderRecipes(info);
+    const body = this.ui.view === 'refeicoes' ? this.#renderMeals() : this.ui.view === 'magicos' ? this.#renderMagic(info) : this.ui.view === 'forja' ? this.#renderForge() : this.#renderRecipes(info);
     return toolFrame({
       tool: 'fabricacao', extra: 't20tk-eng t20tk-fab', actor: this.actor, who: '',
       eyebrow: 'Ofício', title: 'Fabricação',
-      subtitle: 'Comidas, alquimia, poções e pergaminhos: teste de Ofício, matéria-prima (um terço do preço) e um dia de trabalho.'
+      subtitle: 'Comidas, alquimia, poções, pergaminhos e forja de itens superiores e encantados: teste de Ofício e matéria-prima (um terço do preço).'
     }, `${this.#renderStatus(info)}${tabs}${body}`);
   }
 
@@ -118,7 +124,7 @@ export class FabricacaoApp extends ApplicationV2 {
       const canClick = this.actor?.isOwner && (r.priced || gm);
       return cardHTML({
         img: r.img, status, name: r.name,
-        metaHtml: `${escapeHtml(r.kindLabel)} • ${escapeHtml(CRAFT_SKILLS[r.skill].short)} • <b>CD ${r.dc}</b> • matéria-prima <b>${escapeHtml(r.priced ? formatTC(cost) : '—')}</b> • ${CRAFT_TIME}`,
+        metaHtml: `${escapeHtml(r.kindLabel)} • ${escapeHtml(CRAFT_SKILLS[r.skill].short)} • <b>CD ${r.dc}</b> • matéria-prima <b>${escapeHtml(r.priced ? formatTC(cost) : '—')}</b> • ${craftTime(r)}`,
         sub, source: r.book || r.packLabel,
         side: `<span class="t20tk-pill">${escapeHtml(r.priced ? `T$ ${r.price.toLocaleString('pt-BR')}` : 'sem preço')}</span>${canClick ? `<button type="button" class="t20tk-ui-button ${status === 'allowed' ? 't20tk-ui-button--primary' : ''}" data-action="craft" data-uuid="${escapeHtml(r.uuid)}">Fabricar…</button>` : ''}`
       });
@@ -150,6 +156,60 @@ export class FabricacaoApp extends ApplicationV2 {
     })).join('')}</ol>`;
   }
 
+  forgeRows() {
+    const q = fold(this.ui.forgeQuery);
+    return (this.forgeCatalog ?? []).filter(r => (!this.ui.forgeCat || r.cat === this.ui.forgeCat) && (!q || r.key.includes(q) || fold(r.packLabel).includes(q)));
+  }
+
+  #renderForgeRows(f = this.actor ? forgeInfo(this.actor) : null) {
+    const rows = this.forgeRows();
+    if (!rows.length) return '<li class="t20tk-bz-empty">Nenhum item encontrado.</li>';
+    const gm = !!game.user?.isGM;
+    return rows.slice(0, 200).map(r => {
+      const max = f ? upgradeLimit(f.rights, r.cat) : 0;
+      const ok = max > 0 || (f && enchantLimit(f.rights).max > 0 && CATEGORIES[r.cat].enchant);
+      const can = this.actor?.isOwner && (ok || gm);
+      return cardHTML({
+        img: r.img, status: ok ? 'allowed' : 'blocked', name: r.name,
+        metaHtml: `${escapeHtml(CATEGORIES[r.cat].label)} • ${escapeHtml(CATEGORIES[r.cat].skill === 'arme' ? 'armeiro' : CATEGORIES[r.cat].skill === 'arte' ? 'artesão' : 'alfaiate')} • <b>CD ${r.dc}</b>`,
+        sub: ok ? `Até ${max} melhoria(s)` : 'Precisa de Fabricar Item Superior (ou poder que fabrique este tipo).', source: r.book || r.packLabel,
+        side: `<span class="t20tk-pill">T$ ${r.price.toLocaleString('pt-BR')}</span>${can ? `<button type="button" class="t20tk-ui-button ${ok ? 't20tk-ui-button--primary' : ''}" data-action="forge" data-uuid="${escapeHtml(r.uuid)}">Forjar…</button>` : ''}`
+      });
+    }).join('') + (rows.length > 200 ? `<li class="t20tk-bz-empty">Mais ${rows.length - 200} itens: refine a busca.</li>` : '');
+  }
+
+  #renderForge() {
+    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para forjar.</p>';
+    const f = forgeInfo(this.actor);
+    const { rights } = f;
+    const sources = [
+      rights.superior.length ? `Melhorias: ${rights.superior.map(s => `${s.label} (até ${s.max})`).join(', ')}${rights.genio ? ', Gênio Inovador (+1 gratuita)' : ''}` : 'Melhorias: precisa de Fabricar Item Superior',
+      rights.magic.length ? `Encantos: ${rights.magic.map(m => `${m.label} (itens ${ENCHANT_TIER[m.max]}${m.onlyExisting ? ', só itens que você já tem' : ''})`).join(', ')}` : 'Encantos: precisa de Fabricar Item Mágico'
+    ];
+    const head = `<p class="t20tk-bz-note">${escapeHtml(sources.join(' · '))}. Melhorias: +T$ 300 / 3.000 / 9.000 / 18.000 e CD +5 a +20; encantos: +T$ 18.000 / 36.000 / 72.000, CD +10 a +20 e 1 a 3 PM sacrificados. Um mês de trabalho.</p>`;
+    const own = sheetForgeables(this.actor);
+    const ownList = own.length ? `<ol class="t20tk-bz-list">${own.map(item => {
+      const cat = forgeCategory(item);
+      const st = currentUpgrades(item);
+      const lines = [st.upgrades.length ? `Melhorias: ${st.upgrades.map(k => upgradeLabel(cat, k)).join(', ')}` : '', st.enchants.length ? `Encantos: ${st.enchants.map(k => enchantLabel(cat, k)).join(', ')}` : ''].filter(Boolean);
+      const specific = isSpecificMagic(item);
+      return cardHTML({
+        img: item.img, status: 'allowed', name: item.name,
+        meta: `${CATEGORIES[cat].label}${st.enchants.length ? ` · item mágico ${ENCHANT_TIER[Math.min(3, st.enchants.length)]}` : st.upgrades.length ? ' · superior' : ''}${specific ? ' · específico' : ''}`,
+        sub: lines.join(' · ') || 'Sem melhorias.',
+        side: this.actor.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="forge" data-id="${item.id}">Aprimorar…</button>` : ''
+      });
+    }).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhuma arma, armadura, escudo, esotérico, ferramenta ou vestuário na ficha.</p>';
+    const counts = Object.fromEntries(Object.keys(CATEGORIES).map(k => [k, (this.forgeCatalog ?? []).filter(r => r.cat === k).length]));
+    const chip = (value, label, n = null) => `<button type="button" class="t20tk-chip ${this.ui.forgeCat === value ? 'is-on' : ''}" data-action="forgeCat" data-value="${value}">${escapeHtml(label)}${n !== null ? ` <span class="t20tk-count">${n}</span>` : ''}</button>`;
+    const filters = `<section class="t20tk-bz-filters">
+      <label class="t20tk-search"><span aria-hidden="true"><i class="fa-solid fa-magnifying-glass" inert></i></span><input type="search" data-forge-query value="${escapeHtml(this.ui.forgeQuery)}" placeholder="Buscar pelo nome ou livro…" aria-label="Buscar item"></label>
+      <div class="t20tk-chips" role="group" aria-label="Tipo">${chip('', 'Todos')}${Object.values(CATEGORIES).map(c => chip(c.id, c.label, counts[c.id])).join('')}</div>
+    </section>`;
+    return `${head}<section class="t20tk-fab-section"><h3>Itens da ficha</h3>${ownList}</section>
+      <section class="t20tk-fab-section"><h3>Forjar item novo</h3>${filters}<ol class="t20tk-bz-list" data-region="forge-results">${this.#renderForgeRows(f)}</ol></section>`;
+  }
+
   #renderMeals() {
     if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p>';
     const now = game.time?.worldTime ?? 0;
@@ -178,6 +238,16 @@ export class FabricacaoApp extends ApplicationV2 {
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
 
   _onRender() {
+    const forgeInput = this.element.querySelector('[data-forge-query]');
+    let forgeTimer = null;
+    forgeInput?.addEventListener('input', ev => {
+      clearTimeout(forgeTimer);
+      forgeTimer = setTimeout(() => {
+        this.ui.forgeQuery = ev.target.value;
+        const list = this.element.querySelector('[data-region="forge-results"]');
+        if (list) list.innerHTML = this.#renderForgeRows();
+      }, 150);
+    });
     const input = this.element.querySelector('[data-fab-query]');
     let timer = null;
     input?.addEventListener('input', ev => {
@@ -204,6 +274,19 @@ export class FabricacaoApp extends ApplicationV2 {
 
   static #onView(event, target) { this.ui.view = target.dataset.view; this.render(); }
   static #onKind(event, target) { this.ui.kind = target.dataset.value; this.render(); }
+  static #onForgeCat(event, target) { this.ui.forgeCat = target.dataset.value; this.render(); }
+
+  static async #onForge(event, target) {
+    if (!this.actor) return ui.notifications.warn('Abra a Fabricação pela ficha do personagem.');
+    const item = target.dataset.id ? this.actor.items.get(target.dataset.id) : null;
+    const entry = item ? null : this.forgeCatalog?.find(r => r.uuid === target.dataset.uuid);
+    if (!item && !entry) return;
+    try { await forgeItem(this.actor, item ? { item } : { entry }); }
+    catch (error) {
+      console.error('[T20 Toolkit] Forja:', error);
+      ui.notifications.error(`Não foi possível forjar: ${error.message}`);
+    }
+  }
 
   static async #onCraft(event, target) {
     if (!this.actor) return ui.notifications.warn('Abra a Fabricação pela ficha do personagem.');
