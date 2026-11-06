@@ -1,6 +1,6 @@
 /**
  * Loja — janela do Toolkit.
- * Vitrine (o que a loja vende), Magias (pergaminhos e poções feitos de qualquer magia, com aprimoramentos na poção), Vender (itens da ficha), Balcão (compra e venda juntas, barganha, troco) e,
+ * Vitrine (o que a loja vende, também como item superior ou encantado), Aprimorar (melhorias e encantos nos itens da ficha), Magias (pergaminhos e poções feitos de qualquer magia, com aprimoramentos na poção), Vender (itens da ficha), Balcão (compra e venda juntas, barganha, troco) e,
  * para o mestre, a configuração da loja (preços, venda, barganha, vitrine escolhida a dedo).
  */
 import { watchActor } from '../ui/live-refresh.js';
@@ -9,13 +9,15 @@ import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
-import { CATEGORIES, CATEGORY, buyUnitTC, settle, sellsSpells, catalogSpell, spellOffer } from './loja-rules.js';
+import { CATEGORIES, CATEGORY, buyUnitTC, settle, sellsSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
+import { upgradesFor, MATERIALS, materialPrice, CATEGORIES as FORGE_CATS, forgeQuote } from '../fabricacao/forja-rules.js';
+import { enchantsFor, enchantLabel } from '../fabricacao/forja-actions.js';
 import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, checkout, forgive, toStock,
-  shopSpells, spellGoods, addSpellToCart } from './loja-actions.js';
+  shopSpells, addSpellToCart, extraGoods, addForgeToCart, upgradeable, addUpgradeToCart } from './loja-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const VIEWS = [['vitrine', 'Vitrine'], ['magias', 'Magias'], ['vender', 'Vender'], ['balcao', 'Balcão'], ['mestre', 'Mestre']];
-const emptyCart = () => ({ buy: {}, sell: {}, spell: {} });
+const VIEWS = [['vitrine', 'Vitrine'], ['magias', 'Magias'], ['aprimorar', 'Aprimorar'], ['vender', 'Vender'], ['balcao', 'Balcão'], ['mestre', 'Mestre']];
+const emptyCart = () => ({ buy: {}, sell: {}, spell: {}, forge: {}, upgrade: {} });
 const MAX_ROWS = 300;
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -31,6 +33,8 @@ export class LojaApp extends ApplicationV2 {
       addBuy: LojaApp.#onAddBuy,
       addSell: LojaApp.#onAddSell,
       addSpell: LojaApp.#onAddSpell,
+      addForge: LojaApp.#onAddForge,
+      addUpgrade: LojaApp.#onAddUpgrade,
       circle: LojaApp.#onCircle,
       removeLine: LojaApp.#onRemoveLine,
       clearCart: LojaApp.#onClearCart,
@@ -60,7 +64,8 @@ export class LojaApp extends ApplicationV2 {
   async _prepareContext() {
     this.shop = getShop();
     this.goods = await shopGoods(this.shop);
-    this.allGoods = [...this.goods, ...await spellGoods(this.cart, this.shop)];
+    this.allGoods = [...this.goods, ...await extraGoods(this.actor, this.cart, this.goods, this.shop)];
+    if (this.ui.view === 'aprimorar' && this.actor) this.forgeables = await upgradeable(this.actor);
     if (this.ui.view === 'magias') this.spells = await shopSpells(this.shop);
     if (this.ui.view === 'mestre' && game.user?.isGM) this.catalog = await getShopCatalog();
     return {};
@@ -87,7 +92,7 @@ export class LojaApp extends ApplicationV2 {
   async _renderHTML() {
     const gm = !!game.user?.isGM;
     const info = this.info();
-    const views = VIEWS.filter(([id]) => (id !== 'mestre' || gm) && (id !== 'magias' || sellsSpells(this.shop)));
+    const views = VIEWS.filter(([id]) => (id !== 'mestre' || gm) && (id !== 'magias' || sellsSpells(this.shop)) && (id !== 'aprimorar' || this.shop.superior));
     if (!views.some(([id]) => id === this.ui.view)) this.ui.view = 'vitrine';
     const count = this.cartCount();
     const tabs = `<div class="t20tk-es-tabs" role="tablist">${views.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'balcao' && count ? ` <span class="t20tk-count">${count}</span>` : ''}</button>`).join('')}</div>`;
@@ -95,6 +100,7 @@ export class LojaApp extends ApplicationV2 {
       : this.ui.view === 'balcao' ? this.#renderCounter(info)
         : this.ui.view === 'vender' ? this.#renderSell(info)
           : this.ui.view === 'magias' ? this.#renderSpells(info)
+            : this.ui.view === 'aprimorar' ? this.#renderUpgrade(info)
           : this.#renderShop(info);
     return toolFrame({
       tool: 'loja', extra: 't20tk-eng t20tk-loja', actor: this.actor, who: '',
@@ -149,7 +155,7 @@ export class LojaApp extends ApplicationV2 {
         img: r.img, status: afford ? 'allowed' : 'blocked', name: r.name,
         metaHtml: `${escapeHtml(CATEGORY[r.category]?.label ?? '')}${r.qty > 1 ? ` • pacote com ${r.qty}` : ''}`,
         source: r.book || r.packLabel,
-        side: `<span class="t20tk-pill">${escapeHtml(formatTC(unit))}</span>${canBuy ? `<button type="button" class="t20tk-ui-button ${afford ? 't20tk-ui-button--primary' : ''}" data-action="addBuy" data-uuid="${escapeHtml(r.uuid)}"><i class="fa-solid fa-cart-plus" inert></i> ${inCart ? `No balcão (${inCart})` : 'Pôr no balcão'}</button>` : ''}`
+        side: `<span class="t20tk-pill">${escapeHtml(formatTC(unit))}</span>${canBuy ? `<button type="button" class="t20tk-ui-button ${afford ? 't20tk-ui-button--primary' : ''}" data-action="addBuy" data-uuid="${escapeHtml(r.uuid)}"><i class="fa-solid fa-cart-plus" inert></i> ${inCart ? `No balcão (${inCart})` : 'Pôr no balcão'}</button>` : ''}${canBuy && this.shop.superior && shopForgeCat(r) ? `<button type="button" class="t20tk-ui-button" data-action="addForge" data-uuid="${escapeHtml(r.uuid)}" title="Com melhorias${this.shop.magic ? ', material especial ou encantos' : ' ou material especial'}"><i class="fa-solid fa-hammer" inert></i> Superior…</button>` : ''}`
       });
     }).join('');
     return rows.length > MAX_ROWS ? `${html}<li class="t20tk-bz-empty">Mostrando ${MAX_ROWS} de ${rows.length}: refine a busca.</li>` : html;
@@ -200,6 +206,76 @@ export class LojaApp extends ApplicationV2 {
       });
     }).join('');
     return rows.length > MAX_ROWS ? `${html}<li class="t20tk-bz-empty">Mostrando ${MAX_ROWS} de ${rows.length}: refine a busca.</li>` : html;
+  }
+
+  /* ---------- itens superiores ---------- */
+
+  #renderUpgrade(info) {
+    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para aprimorar seus itens.</p>';
+    const list = this.forgeables ?? [];
+    if (!list.length) return '<p class="t20tk-bz-empty">Nenhuma arma, munição, armadura, escudo, esotérico, ferramenta ou vestuário na ficha.</p>';
+    const canBuy = this.actor.isOwner && !(info.offended && !game.user.isGM);
+    return `<p class="t20tk-bz-note">${escapeHtml(this.shop.name)} acrescenta melhorias${this.shop.magic ? ', material especial e encantos' : ' e material especial'} aos seus itens. Você paga a diferença entre o preço novo e o antigo (JdA p. 164–167 e 334). Melhorias que o item já tem ficam.</p>
+      <ol class="t20tk-bz-list">${list.map(r => {
+      const label = k => enchantLabel(r.cat, k);
+      const now = pickLabel(r.cat, r.state, { label });
+      const inCart = Object.values(this.cart.upgrade).some(m => m.itemId === r.item.id);
+      return cardHTML({
+        img: r.item.img, status: 'allowed', name: r.item.name,
+        meta: `${FORGE_CATS[r.cat]?.label ?? ''} • ${now || 'sem melhorias'} • base T$ ${r.basePrice.toLocaleString('pt-BR')}`,
+        side: canBuy ? `<button type="button" class="t20tk-ui-button ${inCart ? 't20tk-ui-button--primary' : ''}" data-action="addUpgrade" data-id="${r.item.id}"><i class="fa-solid fa-hammer" inert></i> ${inCart ? 'No balcão' : 'Aprimorar…'}</button>` : ''
+      });
+    }).join('')}</ol>`;
+  }
+
+  /**
+   * Janela de melhorias, material e encantos. `before`: o que o item já tem (fica marcado e travado).
+   * `quote(pick)` → { text } para a prévia (null se nada novo); `problems(pick)` → lista. Devolve as escolhas finais ou null.
+   */
+  async #pickForge({ title, cat, before = { upgrades: [], material: '', enchants: [] }, quote, problems }) {
+    const Dialog = foundry.applications.api.DialogV2;
+    const enchOk = this.shop.magic && FORGE_CATS[cat]?.enchant;
+    const ups = upgradesFor(cat);
+    const enchants = enchOk ? enchantsFor(cat) : [];
+    const mats = Object.entries(MATERIALS).filter(([k]) => materialPrice(k, cat) !== null);
+    const pick = normalizePick({ upgrades: [...before.upgrades], material: before.material, enchants: [...before.enchants] });
+    const box = (name, key, label, on, locked, note = '') => `<label class="t20tk-bz-check" ${note ? `title="${escapeHtml(note)}"` : ''}><input type="checkbox" name="${name}" value="${escapeHtml(key)}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}> ${escapeHtml(label)}${locked ? ' <small>(já tem)</small>' : ''}</label>`;
+    const body = () => {
+      const q = quote(pick);
+      const bad = problems(pick);
+      return `<div class="t20tk-wz-field"><span>Melhorias</span><div class="t20tk-fab-augs">${ups.map(u => box('up', u.key, u.label, pick.upgrades.includes(u.key), before.upgrades.includes(u.key), u.note)).join('')}</div></div>
+        ${mats.length ? `<label class="t20tk-pl-field">Material especial <select name="material" ${before.material || !pick.upgrades.includes('specialmaterial') ? 'disabled' : ''}><option value="">—</option>${mats.map(([k, m]) => `<option value="${k}" ${pick.material === k ? 'selected' : ''}>${escapeHtml(m.label)} (+T$ ${materialPrice(k, cat).toLocaleString('pt-BR')})</option>`).join('')}</select></label>` : ''}
+        ${enchants.length ? `<div class="t20tk-wz-field"><span>Encantos</span><div class="t20tk-fab-augs">${enchants.map(e => box('en', e.key, e.label, pick.enchants.includes(e.key), before.enchants.includes(e.key))).join('')}</div></div>` : ''}
+        <p>${q ? q.text : 'Escolha ao menos uma melhoria ou encanto.'}</p>
+        ${bad.length ? `<p class="t20tk-bz-warn">${bad.map(escapeHtml).join(' ')}</p>` : ''}`;
+    };
+    return Dialog.wait({
+      window: { title },
+      position: { width: 560 },
+      content: `<div class="t20tk-loja-forge">${body()}</div>`,
+      rejectClose: false,
+      buttons: [
+        { action: 'go', label: 'Pôr no balcão', default: true, callback: () => {
+          const bad = problems(pick);
+          if (bad.length || !quote(pick)) { ui.notifications.warn(bad[0] ?? 'Escolha ao menos uma melhoria ou encanto.'); return null; }
+          return normalizePick(pick);
+        } },
+        { action: 'cancel', label: 'Cancelar', callback: () => null }
+      ],
+      render: (event, dialog) => {
+        const root = dialog.element.querySelector('.t20tk-loja-forge');
+        root?.addEventListener('change', ev => {
+          const t = ev.target;
+          const list = t.name === 'up' ? pick.upgrades : t.name === 'en' ? pick.enchants : null;
+          if (list) {
+            const i = list.indexOf(t.value);
+            if (t.checked && i < 0) list.push(t.value); else if (!t.checked && i >= 0) list.splice(i, 1);
+            if (t.name === 'up' && t.value === 'specialmaterial' && !t.checked && !before.material) pick.material = '';
+          } else if (t.name === 'material') pick.material = t.value;
+          root.innerHTML = body();
+        });
+      }
+    });
   }
 
   /** Aprimoramentos da poção: janela com um campo por aprimoramento. Devolve { id: vezes } ou null. */
@@ -299,6 +375,7 @@ export class LojaApp extends ApplicationV2 {
         <label class="t20tk-bz-check"><input type="checkbox" name="magic" ${s.magic ? 'checked' : ''}> Vende itens mágicos permanentes</label>
         <label class="t20tk-bz-check"><input type="checkbox" name="spells" ${s.spells ? 'checked' : ''} ${s.potions ? '' : 'disabled'}> Faz pergaminhos e poções de qualquer magia (aba Magias)</label>
         <label class="t20tk-pl-field">até o <select name="spellCircle">${[1, 2, 3, 4, 5].map(c => `<option value="${c}" ${s.spellCircle === c ? 'selected' : ''}>${c}º círculo</option>`).join('')}</select></label>
+        <label class="t20tk-bz-check"><input type="checkbox" name="superior" ${s.superior ? 'checked' : ''}> Faz itens superiores e aprimora os dos personagens${s.magic ? ' (com encantos)' : ''}</label>
       </div>
       ${this.actor?.getFlag?.('t20-toolkit', 'loja')?.offended ? `<p class="t20tk-bz-warn">${escapeHtml(this.actor.name)} ofendeu um negociante. <button type="button" class="t20tk-ui-button" data-action="forgive">Desfazer a ofensa</button></p>` : ''}
     </section>`;
@@ -389,6 +466,47 @@ export class LojaApp extends ApplicationV2 {
 
   static #onView(event, target) { this.ui.view = target.dataset.view; this.ui.category = ''; this.ui.query = ''; this.ui.circle = 0; this.render(); }
   static #onCircle(event, target) { this.ui.circle = Number(target.dataset.value) || 0; this.render(); }
+
+  static async #onAddForge(event, target) {
+    const entry = this.goods.find(g => g.uuid === target.dataset.uuid);
+    const cat = shopForgeCat(entry);
+    if (!cat) return;
+    const label = k => enchantLabel(cat, k);
+    const pick = await this.#pickForge({
+      title: `${entry.name}: superior ou encantado`, cat,
+      quote: p => {
+        const o = forgeOffer(entry, p, { label });
+        return o ? { text: `Preço: <b>${escapeHtml(formatTC(buyUnitTC(o.price, this.shop)))}</b> <small>(item T$ ${entry.price.toLocaleString('pt-BR')} + melhorias, material e encantos)</small>` } : null;
+      },
+      problems: p => shopForgeProblems(this.shop, cat, p, { label })
+    });
+    if (!pick) return;
+    if (!await addForgeToCart(this.cart, entry, pick, this.shop)) ui.notifications.warn('A loja não faz este item assim.');
+    this.render();
+  }
+
+  static async #onAddUpgrade(event, target) {
+    const id = target.dataset.id;
+    const r = this.forgeables?.find(x => x.item.id === id);
+    if (!r) return;
+    const label = k => enchantLabel(r.cat, k);
+    const add = p => ({ upgrades: p.upgrades.filter(k => !r.state.upgrades.includes(k)), material: r.state.material ? '' : p.material, enchants: p.enchants.filter(k => !r.state.enchants.includes(k)) });
+    const pick = await this.#pickForge({
+      title: `Aprimorar ${r.item.name}`, cat: r.cat, before: r.state,
+      quote: p => {
+        const a = add(p);
+        if (!a.upgrades.length && !a.enchants.length && !a.material) return null;
+        const q = forgeQuote({ basePrice: r.basePrice, cat: r.cat, before: r.state, after: p });
+        return { text: `Preço novo T$ ${q.price.toLocaleString('pt-BR')} (antes T$ ${q.oldPrice.toLocaleString('pt-BR')}): você paga <b>${escapeHtml(formatTC(buyUnitTC(Math.max(0, q.price - q.oldPrice), this.shop)))}</b>` };
+      },
+      problems: p => shopForgeProblems(this.shop, r.cat, p, { label })
+    });
+    if (!pick) return;
+    for (const [k, m] of Object.entries(this.cart.upgrade)) if (m.itemId === id) { delete this.cart.upgrade[k]; delete this.cart.buy[k]; }
+    const done = await addUpgradeToCart(this.actor, this.cart, id, add(pick), this.shop);
+    if (done.problems) ui.notifications.warn(done.problems[0]);
+    this.render();
+  }
 
   static async #onAddSpell(event, target) {
     const { uuid, kind } = target.dataset;

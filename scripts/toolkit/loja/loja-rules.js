@@ -12,10 +12,14 @@
  * - Venda: o mestre define a fração do preço que a loja paga (padrão metade).
  * - Magias como pergaminho ou poção (JdA cap. 8): preço T$ 30 × PM² (o custo da magia; na poção, mais os
  *   aprimoramentos escolhidos). Poção só de magia com alvo ou área (Granada se tiver área, Óleo se o alvo for objeto).
+ * - Itens superiores e encantados (JdA p. 164–167 e 334): preço do item + T$ 300 / 3.000 / 9.000 / 18.000 pelas
+ *   melhorias, mais o material especial, mais T$ 18.000 / 36.000 / 72.000 pelos encantos. Aprimorar um item que o
+ *   personagem já tem custa a diferença entre o preço novo e o antigo.
  * Quando dois ajustes não se acumulam, vale o melhor para o personagem.
  */
 import { toTC } from '../core/wallet.js';
 import { magicRecipe, augmentTag } from '../fabricacao/fabricacao-rules.js';
+import { CATEGORIES as FORGE_CATS, forgeCategory, forgeQuote, forgeProblems, upgradesFor, MATERIALS } from '../fabricacao/forja-rules.js';
 
 export const CATEGORIES = Object.freeze([
   Object.freeze({ id: 'armas', label: 'Armas', icon: 'fa-khanda' }),
@@ -47,7 +51,8 @@ export const DEFAULT_SHOP = Object.freeze({
   magic: false,            // vende itens mágicos permanentes
   potions: true,           // vende poções e pergaminhos
   spells: true,            // faz pergaminhos e poções de qualquer magia (aba Magias)
-  spellCircle: 5           // círculo máximo dessas magias
+  spellCircle: 5,          // círculo máximo dessas magias
+  superior: true           // vende e aprimora itens superiores (encantos só se também vender itens mágicos)
 });
 
 const n = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -86,7 +91,8 @@ export function normalizeShop(raw = {}) {
     magic: !!s.magic,
     potions: s.potions !== false,
     spells: s.spells !== false,
-    spellCircle: clampPct(s.spellCircle, 1, 5, DEFAULT_SHOP.spellCircle)
+    spellCircle: clampPct(s.spellCircle, 1, 5, DEFAULT_SHOP.spellCircle),
+    superior: s.superior !== false
   };
 }
 
@@ -236,6 +242,69 @@ export function spellOffer(spell, kind, chosen = {}) {
     pm: r.pm, circle: r.circle, kindLabel: r.kindLabel, augments: r.augments, chosen: r.chosen,
     spell: { uuid: spell.uuid, kind, chosen: picked }
   };
+}
+
+/* ---------- itens superiores e encantados ---------- */
+
+/** Escolhas normalizadas: { upgrades: [...], material, enchants: [...] }. */
+export const normalizePick = p => ({
+  upgrades: [...new Set((p?.upgrades ?? []).filter(Boolean))], material: p?.material || '', enchants: [...new Set((p?.enchants ?? []).filter(Boolean))]
+});
+
+const pickTag = p => `${p.upgrades.join('+')}~${p.material}~${p.enchants.join('+')}`;
+export const forgeKey = (uuid, pick) => `forja|${pickTag(normalizePick(pick))}|${uuid}`;
+export const upgradeKey = (itemId, pick) => `aprimorar|${pickTag(normalizePick(pick))}|${itemId}`;
+export const hasPick = p => !!(p?.upgrades?.length || p?.enchants?.length);
+
+/** Categoria da forja de uma entrada da vitrine (null para itens mágicos específicos e o que não se forja). */
+export function shopForgeCat(entry) {
+  if (!entry || entry.category === 'magicos') return null;
+  return forgeCategory({ type: entry.type, system: { tipo: entry.tipo, proficiencia: entry.proficiencia } });
+}
+
+/** A loja aceita estas escolhas? Lista de problemas (vazia = ok). `label`: nome do encanto. */
+export function shopForgeProblems(shop, cat, pick, { label = k => k } = {}) {
+  const p = normalizePick(pick);
+  const out = forgeProblems(cat, p, { label });
+  if (p.enchants.length && !shop?.magic) out.push('Esta loja não vende itens mágicos: sem encantos.');
+  if (p.enchants.length && !FORGE_CATS[cat]?.enchant) out.push('Só armas, armaduras e escudos recebem encantos.');
+  return [...new Set(out)];
+}
+
+/** Rótulo curto das escolhas, com os nomes das melhorias e do material (encantos por `label`). */
+export function pickLabel(cat, pick, { label = k => k } = {}) {
+  const p = normalizePick(pick);
+  const ups = new Map(upgradesFor(cat).map(u => [u.key, u.label]));
+  return [...p.upgrades.filter(k => k !== 'specialmaterial').map(k => ups.get(k) ?? k), p.material ? MATERIALS[p.material]?.label ?? p.material : '', ...p.enchants.map(label)]
+    .filter(Boolean).join(', ');
+}
+
+/**
+ * Oferta de um item da vitrine com melhorias, material e encantos: entrada de vitrine com `forge`, ou null.
+ * Preço = preço do item + melhorias + material + encantos (forgeQuote).
+ */
+export function forgeOffer(entry, pick, { label = k => k } = {}) {
+  const cat = shopForgeCat(entry);
+  const p = normalizePick(pick);
+  if (!cat || !hasPick(p)) return null;
+  const q = forgeQuote({ basePrice: entry.price, cat, after: p });
+  return {
+    ...entry, uuid: forgeKey(entry.uuid, p), name: `${entry.name} (${pickLabel(cat, p, { label })})`, price: q.price,
+    category: p.enchants.length ? 'magicos' : entry.category, mundane: !p.enchants.length,
+    forge: { uuid: entry.uuid, cat, pick: p, basePrice: entry.price, price: q.price }
+  };
+}
+
+/**
+ * Aprimorar um item da ficha: { cat, before, after, basePrice, price, oldPrice, diff } ou null.
+ * `after` são as escolhas novas somadas ao que o item já tem (a loja não tira melhorias).
+ */
+export function upgradeQuote({ cat, before, add, basePrice }) {
+  const b = normalizePick(before);
+  const a = normalizePick({ upgrades: [...b.upgrades, ...(add?.upgrades ?? [])], material: b.material || add?.material || '', enchants: [...b.enchants, ...(add?.enchants ?? [])] });
+  if (a.upgrades.length === b.upgrades.length && a.enchants.length === b.enchants.length && a.material === b.material) return null;
+  const q = forgeQuote({ basePrice, cat, before: b, after: a });
+  return { cat, before: b, after: a, basePrice, price: q.price, oldPrice: q.oldPrice, diff: Math.max(0, q.price - q.oldPrice) };
 }
 
 /** Uma semana em segundos (negociante ofendido). */
