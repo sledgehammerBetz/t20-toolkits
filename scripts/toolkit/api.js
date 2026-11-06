@@ -177,6 +177,7 @@ async function eat(ref, item) {
 }
 const clearFood = async (ref, opts = {}) => (await load(F)).clearFood(owned(resolveActor(ref)), opts);
 const recipes = async (opts = {}) => (await load(F)).getRecipeCatalog(opts);
+const craftList = async (ref, entries, opts = {}) => (await load(F)).craftPlan(owned(resolveActor(ref)), entries, opts);
 
 /* ---------- golpe e engenhocas ---------- */
 
@@ -243,6 +244,7 @@ export function apiEntries(base = {}) {
     ['fabricacao.foods', foods, 'foods(actor?) → comidas no inventário e o benefício de cada uma.'],
     ['fabricacao.eat', eat, 'eat(actor, item) come uma unidade (nome, id ou item).'],
     ['fabricacao.clearFood', clearFood, 'clearFood(actor?) encerra as refeições do dia.'],
+    ['fabricacao.craftList', craftList, 'craftList(actor, [{ uuid } | { spellId, kind: pergaminho|pocao }, two?], { pay, advance }) fabrica a lista e posta um cartão.'],
 
     ['golpe.open', opener('./golpe/golpe-app.js', 'openGolpe'), 'Golpe Pessoal.'],
     ['golpe.list', golpeList, 'list(actor?) → golpes pessoais da ficha com a construção.'],

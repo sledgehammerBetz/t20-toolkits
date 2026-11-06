@@ -1,6 +1,6 @@
 /**
  * Fabricação: comidas e alquímicos (parte a; JdA, Ofício (Fabricar) e Alimentação, p. 162) e poções e pergaminhos
- * (parte b; JdA p. 333: preço 30 × PM², CD 20 + PM).
+ * (parte b; JdA p. 333: preço 30 × PM², CD 20 + PM) e a lista de fabricação (vários itens, um cartão).
  * Personagens: Inventor 1 com Int 3, treinado em Ofício (alquimista) e Ofício (cozinheiro), com Mestre Cuca e T$ 200;
  * Arcanista (Mago) 5 com Ofício (escriba) e Ofício (alquimista), Escrever Pergaminho, Tinta do Mago e Preparar Poção;
  * Inventor 8 com Fabricar Item Superior e Ofício (armeiro) (forja, partes c e d; JdA p. 164–167 e 334).
@@ -212,6 +212,48 @@ export function fabricacaoBatch(context) {
       const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: smith, view: 'forja' }));
       assert.match(app.element.textContent, /Fabricar Item Superior \(até 3\)/);
       assert.match(app.element.textContent, /Forjar item novo/);
+      await app.close();
+    });
+
+    it('lista: totais de custo, tempo e sucessos esperados; Escolher 10 quando basta', () => {
+      const t = R.planTotals([{ cost: 100, hours: 8, chance: 100 }, { cost: 50, hours: 1, chance: 50 }, { cost: 0, hours: 8, chance: 25 }]);
+      assert.deepInclude(t, { cost: 150, hours: 17, days: 2, rest: 1, expected: 1.8 });
+      assert.equal(R.planTimeText(t), '2 dias e 1 hora de trabalho');
+      assert.equal(R.planTimeText({ days: 0, rest: 0 }), 'sem tempo');
+      assert.equal(R.planHours({ kind: 'prato' }), 1);
+      assert.equal(R.planHours({ kind: 'preparado' }), 8);
+      assert.equal(R.planTake(20, 10), 'ten');
+      assert.equal(R.planTake(21, 10), 'roll');
+    });
+
+    it('lista: o mago fabrica dois pergaminhos de uma vez, paga a matéria-prima e recebe um cartão', async () => {
+      const cura = mage.items.find(i => i.name === 'Curar Ferimentos');
+      const entries = [{ spellId: cura.id, kind: 'pergaminho' }, { spellId: cura.id, kind: 'pergaminho' }];
+      const line = A.planLine(mage, entries[0]);
+      assert.include(line, { ok: true, cost: 50, hours: 8 });
+      assert.equal(line.test.dc, 21);
+      const before = W.totalTC(W.coinsOf(mage));
+      const count = () => Number(mage.items.find(i => i.name === 'Pergaminho de Curar Ferimentos')?.system?.qtd) || 0;
+      const had = count();
+      const msgs = game.messages.size;
+      const r = await A.craftPlan(mage, entries, { recipes: [] });
+      assert.ok(r, 'a lista foi fabricada');
+      assert.equal(r.cost, 100);
+      assert.equal(W.totalTC(W.coinsOf(mage)), before - 100, 'pagou T$ 10 de matéria-prima');
+      assert.equal(r.done.length + r.failed.length, 2);
+      assert.equal(count() - had, r.done.length, 'os pergaminhos feitos empilham');
+      const card = game.messages.contents.slice(msgs).find(m => /Lista de fabricação/.test(m.content));
+      assert.ok(card, 'um cartão com a lista');
+    });
+
+    it('a aba Lista abre sem erro', async () => {
+      const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: mage, view: 'lista' }));
+      assert.match(app.element.textContent, /A lista está vazia/);
+      const cura = mage.items.find(i => i.name === 'Curar Ferimentos');
+      app.plan.push({ spellId: cura.id, kind: 'pergaminho', two: false });
+      await app.render();
+      assert.match(app.element.textContent, /Fabricar tudo/);
+      assert.match(app.element.textContent, /1 dia de trabalho/);
       await app.close();
     });
 

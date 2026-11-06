@@ -13,7 +13,8 @@ import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CRAFT_SKILLS, craftTime, craftSeconds, UNSTABLE, classifyRecipe, materialCost, craftCheck, canUnstable, craftedName,
   foodBenefit, isSpecialFood, benefitLines, foodEffects, foodFlag, expiredFood, restBonus, tempAfter,
-  canQuickSynthesis, craftUnits, magicRights, magicRecipe, magicAllowed, magicMaterialCost, augmentTag, bakeDamage
+  canQuickSynthesis, craftUnits, magicRights, magicRecipe, magicAllowed, magicMaterialCost, augmentTag, bakeDamage,
+  planHours, planTotals, planTimeText, planTake
 } from './fabricacao-rules.js';
 import { mealBatch, MAX_MEALS } from './forja-rules.js';
 
@@ -243,11 +244,12 @@ async function confirmCraft(actor, base, info, spell = null) {
 }
 
 /** Rola (ou escolhe 10 / 0) e posta no chat. Devolve { total, success }. */
-async function rollCraft(actor, recipe, test, take) {
+async function rollCraft(actor, recipe, test, take, { quietTen = false } = {}) {
   const title = `Fabricar ${recipe.name}`;
   if (take === 'zero') return { total: test.bonus, success: true };
   const roll = await new Roll(take === 'ten' ? test.formula.replace(/^1d20/, '10') : test.formula, actor.getRollData()).evaluate();
   const success = roll.total >= test.dc;
+  if (quietTen && take === 'ten') return { total: roll.total, success };
   await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'fabricacao', title, result: `${test.skill.label}${take === 'ten' ? ' (escolheu 10)' : ''} contra CD ${test.dc}: ${success ? 'sucesso' : 'falha'}`, tone: success ? 'success' : 'error' }) });
   return { total: roll.total, success };
 }
@@ -403,6 +405,99 @@ export async function craftRecipe(actor, base, { spell = null } = {}) {
     ].filter(Boolean).join(' ')
   });
   return item;
+}
+
+/* ---------- planejar: lista de itens a fabricar ---------- */
+
+/**
+ * Uma linha da lista pronta para mostrar e fabricar. `entry` = { uuid } (receita do catálogo) ou { spellId, kind }
+ * (poção ou pergaminho de uma magia da ficha), mais { two } (duas unidades com −5).
+ * Devolve { entry, recipe, spell, units, cost, test, take, chance, hours, ok, reason } ou null.
+ */
+export function planLine(actor, entry, { recipes = [], info = crafterInfo(actor) } = {}) {
+  let recipe = null, spell = null;
+  if (entry.spellId) {
+    spell = actor.items.get(entry.spellId);
+    if (!spell) return null;
+    recipe = magicRecipe(spell, entry.kind);
+  } else recipe = recipes.find(r => r.uuid === entry.uuid) ?? null;
+  if (!recipe) return null;
+  const c = { units: entry.two && recipe.kind !== 'prato' ? 2 : 1, tools: info.tools[recipe.skill], aug: {} };
+  const { units, cost } = craftAmount(recipe, info, c);
+  const test = craftTest(actor, recipe, c);
+  const take = planTake(test.dc, test.bonus);
+  const chance = chanceFor(take, test.dc, test.bonus);
+  const allowed = recipe.spellId ? magicAllowed(recipe, info.rights) : { ok: true, reason: '' };
+  const trained = test.skill.key !== test.options[0].key || test.skill.trained;
+  const ok = allowed.ok && trained && (recipe.priced !== false);
+  const reason = !allowed.ok ? allowed.reason : !trained ? `${CRAFT_SKILLS[recipe.skill].label} não está treinado.` : recipe.priced === false ? 'Sem preço no compêndio.' : '';
+  return { entry, recipe, spell, units, cost, test, take, chance, hours: planHours(recipe), ok, reason };
+}
+
+/** Totais da lista: { cost, hours, days, rest, expected, text }. */
+export function planSummary(lines) {
+  const t = planTotals(lines);
+  return { ...t, text: planTimeText(t) };
+}
+
+/** Item pronto de uma receita (comida, alquímico, poção ou pergaminho), empilhando com os iguais. */
+async function makeCrafted(actor, recipe, { spell = null, units = 1, info, unstable = false }) {
+  let data;
+  if (recipe.spellId) data = magicItemData(spell, recipe, { units, unstable, actorName: actor.name });
+  else {
+    const source = await fromUuid(recipe.uuid);
+    if (!source) throw new Error(`Não encontrei ${recipe.name} no compêndio.`);
+    data = craftedItemData(game.items.fromCompendium(source), recipe, { units, mestreCuca: info.mestreCuca, unstable, actorName: actor.name });
+  }
+  const existing = stackTarget(actor, data);
+  const item = existing
+    ? (await existing.update({ 'system.qtd': (Number(existing.system?.qtd) || 0) + units }), existing)
+    : (await actor.createEmbeddedDocuments('Item', [data]))[0];
+  return { item, data };
+}
+
+/**
+ * Fabrica a lista: paga a matéria-prima de cada linha (gasta mesmo na falha), faz cada teste (Escolher 10 quando
+ * basta, senão rola), entrega o que deu certo e posta um cartão só. Linhas que a ficha não pode fazer ficam de fora.
+ * `pay`: descontar a matéria-prima; `advance` (mestre): avançar o relógio pelo tempo total.
+ * Devolve { done: [...], failed: [...], skipped: [...], cost } ou null.
+ */
+export async function craftPlan(actor, entries, { recipes = null, pay: payIt = true, advance = false } = {}) {
+  if (!actor?.isOwner) { ui.notifications.warn('Você não pode alterar esta ficha.'); return null; }
+  recipes ??= await getRecipeCatalog();
+  const info = crafterInfo(actor);
+  const lines = entries.map(e => planLine(actor, e, { recipes, info })).filter(Boolean);
+  const gm = !!game.user?.isGM;
+  const todo = lines.filter(l => l.ok || gm);
+  const skipped = lines.filter(l => !todo.includes(l));
+  if (!todo.length) { ui.notifications.warn('Nada na lista que esta ficha possa fabricar.'); return null; }
+  const total = todo.reduce((s, l) => s + l.cost, 0);
+  if (payIt && total > totalTC(coinsOf(actor))) { ui.notifications.warn(`Dinheiro insuficiente para a matéria-prima: ${formatTC(total)}.`); return null; }
+  if (payIt && total > 0) await pay(actor, total);
+  const done = [], failed = [];
+  for (const l of todo) {
+    const r = await rollCraft(actor, l.recipe, l.test, l.take, { quietTen: true });
+    if (!r.success) { failed.push({ ...l, total: r.total }); continue; }
+    const { item, data } = await makeCrafted(actor, l.recipe, { spell: l.spell, units: l.units, info });
+    done.push({ ...l, total: r.total, item, data });
+  }
+  const sum = planSummary(todo);
+  if (advance && gm) await game.time.advance(sum.hours * 3600);
+  await postCard(actor, {
+    tool: 'fabricacao', tone: failed.length ? (done.length ? 'warning' : 'error') : 'success', title: 'Lista de fabricação', subtitle: `${actor.name} · ${todo.length} item(ns)`,
+    rows: [
+      ['Feitos', String(done.length)], ['Falharam', String(failed.length)],
+      ['Matéria-prima', `${formatTC(total)}${payIt ? ' (pago)' : ' (a acertar)'}`],
+      ['Tempo', sum.text],
+      ...(skipped.length ? [['Fora da lista', skipped.map(l => l.recipe.name).join(', ')]] : [])
+    ],
+    items: [
+      ...done.map(l => ({ name: `${l.units > 1 ? `${l.units}× ` : ''}${l.item?.name ?? l.data.name}`, img: l.data.img, note: `${l.take === 'ten' ? 'escolheu 10' : l.total} contra CD ${l.test.dc}` })),
+      ...failed.map(l => ({ name: `Falhou: ${l.recipe.name}`, img: l.recipe.img, note: `${l.total} contra CD ${l.test.dc}` }))
+    ],
+    note: failed.length ? 'A matéria-prima e o tempo das falhas foram gastos.' : ''
+  });
+  return { done, failed, skipped, cost: total };
 }
 
 /* ---------- comer ---------- */
