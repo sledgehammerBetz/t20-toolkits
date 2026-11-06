@@ -286,17 +286,35 @@ export const automatedMaterial = (cat, material) => {
  * - Elétrica: 2 PM, se acertar, um raio atinge outra criatura em alcance curto: 1d8 de eletricidade.
  * - Drenante: no acerto crítico em criatura viva, ela fica fraca e você ganha 2d10 PV temporários.
  * - Sanguinária: criatura viva atingida fica sangrando.
+ * - Dançarina: 1 PM e ação de movimento, a arma ataca sozinha; sustentada (1 PM por turno).
+ * - Conjuradora: um conjurador guarda na arma uma magia com alvo de criatura ou área (paga ao guardar); ao acertar,
+ *   solta como ação livre, sem custo. Uma por vez (leitura do texto no singular).
  */
 export const CHAT_ENCHANTS = Object.freeze({
   flaming: Object.freeze({ action: 'bola', label: 'Bola de fogo', pm: 2, formula: '6d6[fogo]', save: 'refl', when: 'sempre', note: 'Em vez do ataque normal; Reflexos reduz à metade.' }),
   shock: Object.freeze({ action: 'raio', label: 'Raio', pm: 2, formula: '1d8[eletricidade]', when: 'acerto', note: 'Se acertou: outra criatura em alcance curto (marque o alvo do raio).' }),
   draining: Object.freeze({ action: 'drenar', label: 'Drenar', pm: 0, formula: '2d10', status: 'fraco', when: 'critico', note: 'Acerto crítico em criatura viva: ela fica fraca e você ganha PV temporários.' }),
-  bloodthirsty: Object.freeze({ action: 'sangrar', label: 'Sangrar', pm: 0, status: 'sangrando', when: 'acerto', note: 'Criatura viva atingida fica sangrando.' })
+  bloodthirsty: Object.freeze({ action: 'sangrar', label: 'Sangrar', pm: 0, status: 'sangrando', when: 'acerto', note: 'Criatura viva atingida fica sangrando.' }),
+  // Fase d (JdA p. 335 e duração sustentada, p. 227).
+  dancing: Object.freeze({ action: 'dancar', label: 'Fazer dançar', pm: 1, self: true, when: 'sempre', note: 'Ação de movimento: a arma flutua e ataca uma criatura em alcance curto, com as suas estatísticas. Sustentada: 1 PM no início de cada turno seu.' }),
+  caster: Object.freeze({ action: 'soltar', label: 'Soltar a magia', pm: 0, self: true, when: 'guardada', note: 'Se acertou: ação livre, sem pagar o custo; o alvo é a criatura atingida (ou o ponto de origem da área).' })
 });
 
-/** Ações que o ataque oferece: [{ key, ...CHAT_ENCHANTS[key] }]. Drenante só no crítico. */
-export function chatEnchantActions(enchants = [], { crit = false } = {}) {
-  return enchants.filter(k => CHAT_ENCHANTS[k] && (CHAT_ENCHANTS[k].when !== 'critico' || crit)).map(k => ({ key: k, ...CHAT_ENCHANTS[k] }));
+/** Ações que o ataque oferece: [{ key, ...CHAT_ENCHANTS[key] }]. Drenante só no crítico; Conjuradora só com magia guardada. */
+export function chatEnchantActions(enchants = [], { crit = false, stored = false } = {}) {
+  const ok = k => CHAT_ENCHANTS[k] && (CHAT_ENCHANTS[k].when !== 'critico' || crit) && (CHAT_ENCHANTS[k].when !== 'guardada' || stored);
+  return enchants.filter(ok).map(k => ({ key: k, ...CHAT_ENCHANTS[k] }));
+}
+
+/**
+ * Arma dançarina, duração sustentada (JdA p. 227): no início de cada turno seu, 1 PM (ação livre) para manter; quem
+ * não paga até o próximo início de turno perde o efeito. Estado do efeito: { prompt, paid } (chaves de turno).
+ * Devolve 'ask' (perguntar de novo), 'drop' (não pagou o último pedido) ou 'skip' (já perguntado neste turno).
+ */
+export function danceUpkeep(state = {}, key) {
+  if (state.prompt === key) return 'skip';
+  if (state.prompt && state.paid !== state.prompt) return 'drop';
+  return 'ask';
 }
 
 /** CD "For ou Des, à sua escolha": a CD base do personagem (10 + metade do nível) + o maior dos dois. */
