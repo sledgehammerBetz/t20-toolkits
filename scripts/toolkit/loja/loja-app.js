@@ -92,7 +92,7 @@ export class LojaApp extends ApplicationV2 {
     return toolFrame({
       tool: 'loja', extra: 't20tk-eng t20tk-loja', actor: this.actor, who: '',
       eyebrow: 'Comércio', title: this.shop.name,
-      subtitle: 'Compre e venda com o dinheiro da ficha: o troco volta em T$ e TC. Barganha com Diplomacia contra a Vontade do negociante.'
+      subtitle: 'Compre e venda com o dinheiro da ficha, com troco. Barganha com Diplomacia contra a Vontade do negociante.'
     }, `${this.#renderStatus(info)}${tabs}${body}`);
   }
 

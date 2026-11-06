@@ -7,7 +7,7 @@ import { MODULE_ID } from '../../constants.js';
 import { fold, actorPowers } from '../core/t20.js';
 import { getCompendiumIndex } from '../core/spell-index.js';
 import { sheetSkills } from '../core/sheet-skills.js';
-import { coinsOf, totalTC, formatTC, formatCoins, payCoins, addCoins } from '../core/wallet.js';
+import { coinsOf, totalTC, formatTC, formatCoins, settlePay, settleReceive, MONEY_OPTION } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORY, PHYSICAL_TYPES, normalizeShop, packKind, classifyItem, shopSells, buyUnitTC, sellUnitTC,
@@ -178,7 +178,8 @@ const stackTarget = (actor, data) => (['consumivel', 'tesouro'].includes(data.ty
 
 /**
  * Fecha o negócio: confere o dinheiro, ajusta as moedas (troco em prata e cobre), entrega os itens comprados e tira
- * os vendidos. Devolve { result, before, after } ou null.
+ * os vendidos. Com o troco realista (Regras da mesa), as moedas entregues e o troco seguem o limiar de ouro.
+ * Devolve { result, before, after, paid, change } ou null.
  */
 export async function checkout(actor, cart, { barganha = 0, contactsActive = false, shop = getShop(), goods = null } = {}) {
   if (!actor?.isOwner) { ui.notifications.warn('Você não pode alterar esta ficha.'); return null; }
@@ -189,11 +190,12 @@ export async function checkout(actor, cart, { barganha = 0, contactsActive = fal
   const perks = traderInfo(actor, { contactsActive }).perks;
   const result = settle(lines, { barganha, perks });
   const before = coinsOf(actor);
-  let after;
+  let after, paid = null, change = null;
   if (result.net > 0) {
-    after = payCoins(before, result.net);
-    if (!after) { ui.notifications.warn(`Dinheiro insuficiente: faltam ${formatTC(result.net - totalTC(before))}.`); return null; }
-  } else after = addCoins(before, -result.net);
+    const r = settlePay(before, result.net);
+    if (!r) { ui.notifications.warn(`Dinheiro insuficiente: faltam ${formatTC(result.net - totalTC(before))}.`); return null; }
+    ({ coins: after, paid, change } = r);
+  } else after = settleReceive(before, -result.net);
 
   // Itens primeiro (se algo falhar, o dinheiro não muda).
   const create = [];
@@ -213,9 +215,9 @@ export async function checkout(actor, cart, { barganha = 0, contactsActive = fal
     else remove.push(item.id);
   }
   if (remove.length) await actor.deleteEmbeddedDocuments('Item', remove);
-  await actor.update({ 'system.dinheiro.tc': after.tc, 'system.dinheiro.tp': after.tp, 'system.dinheiro.to': after.to });
+  await actor.update({ 'system.dinheiro.tc': after.tc, 'system.dinheiro.tp': after.tp, 'system.dinheiro.to': after.to }, { [MONEY_OPTION]: true });
 
-  const delta = coinDelta(before, after);
+  const delta = paid ? { paid, got: change } : coinDelta(before, after);
   const coinsText = c => (c.to || c.tp || c.tc ? formatCoins(c) : 'nenhum');
   const fmt = l => `${l.qty > 1 || l.pack > 1 ? `${l.qty * (l.side === 'buy' ? Math.max(1, l.entry?.qty ?? 1) : l.pack)}× ` : ''}${l.name}`;
   const note = l => `${formatTC(l.total)}${l.pct ? ` (${l.side === 'sell' ? '+' : '−'}${l.pct}% ${l.why})` : ''}`;
@@ -230,7 +232,7 @@ export async function checkout(actor, cart, { barganha = 0, contactsActive = fal
     ],
     items: result.lines.map(l => ({ name: `${l.side === 'sell' ? 'Vendeu' : 'Comprou'} ${fmt(l)}`, img: l.img, note: note(l) }))
   });
-  return { result, before, after };
+  return { result, before, after, paid, change };
 }
 
 export { CATEGORY };

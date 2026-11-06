@@ -3,6 +3,7 @@
  * Barganha (Diplomacia, diário "Perícias" do sistema): 10% se passar, 20% se passar por 10 ou mais, ofensa se falhar
  * por 5 ou mais. Negociação (JdA p. 93) e Comerciante (JdA p. 69): vende 10% mais caro, não soma com barganha.
  * Contatos no Submundo (JdA p. 73): −20% em itens mundanos, poções e pergaminhos, não soma com barganha.
+ * Troco realista (Regras da mesa): prata abaixo do limiar de ouro, ouro a partir dele. Monitor de dinheiro: cartão ao mestre.
  * Personagem: Car 2, Diplomacia treinada, Negociação, 2 TO e uma Espada curta.
  */
 import { tk, makeActor, itemData, cleanup, openApp, waitFor } from '../helpers.js';
@@ -12,12 +13,16 @@ export function lojaBatch(context) {
 
   describe('Loja', function () {
     this.timeout(30000);
-    let R, A, mercador, saved;
+    let R, A, W, M, T, mercador, saved, savedRules;
 
     before(async () => {
       R = await tk('loja/loja-rules.js');
       A = await tk('loja/loja-actions.js');
+      W = await tk('core/wallet.js');
+      M = await tk('core/money-monitor.js');
+      T = await tk('core/table-rules.js');
       saved = game.settings.get('t20-toolkit', 'loja');
+      savedRules = game.settings.get('t20-toolkit', 'tableRules');
       mercador = await makeActor('Mercador', {
         attrs: { car: 2 },
         system: { pericias: { dipl: { treinado: true } }, dinheiro: { to: 2, tp: 0, tc: 0 } },
@@ -26,6 +31,7 @@ export function lojaBatch(context) {
     });
     after(async () => {
       await game.settings.set('t20-toolkit', 'loja', saved ?? {});
+      await game.settings.set('t20-toolkit', 'tableRules', savedRules ?? {});
       await cleanup();
     });
 
@@ -129,6 +135,73 @@ export function lojaBatch(context) {
       const shown = await A.shopGoods();
       assert.deepEqual(shown.map(r => r.name), ['Espada curta']);
       assert.equal(shown[0].category, 'armas');
+    });
+
+    it('troco realista: prata abaixo do limiar, ouro a partir dele, menor troco', () => {
+      const lim = 1000 * 10;
+      // T$ 10 com 1 TO e 9 T$ (sem cobre): a prata não fecha a conta sem troco, então usa 1 TO.
+      assert.deepEqual(W.payCoinsReal({ to: 1, tp: 9, tc: 0 }, 100, lim).paid, { tc: 0, tp: 0, to: 1 });
+      // T$ 5 com 3 TO e 20 T$: só prata, sem troco.
+      assert.deepEqual(W.payCoinsReal({ to: 3, tp: 20, tc: 0 }, 50, lim), { coins: { tc: 0, tp: 15, to: 3 }, paid: { tc: 0, tp: 5, to: 0 }, change: { tc: 0, tp: 0, to: 0 } });
+      // T$ 0,5 com 1 T$ e 10 TC: paga com cobre (sem troco) em vez de dar a prata.
+      assert.deepEqual(W.payCoinsReal({ to: 0, tp: 1, tc: 10 }, 5, lim).paid, { tc: 5, tp: 0, to: 0 });
+      // T$ 1.250 com 200 TO e 2.000 T$: acima do limiar, 125 TO.
+      assert.deepEqual(W.payCoinsReal({ to: 200, tp: 2000, tc: 0 }, 12500, lim).paid, { tc: 0, tp: 0, to: 125 });
+      // T$ 1.255 só com ouro: 126 TO e troco de 5 T$.
+      assert.deepEqual(W.payCoinsReal({ to: 130, tp: 0, tc: 0 }, 12550, lim).change, { tc: 0, tp: 5, to: 0 });
+      // Abaixo do limiar, T$ 900 com 10 TO e 900 T$: só prata.
+      assert.deepEqual(W.payCoinsReal({ to: 10, tp: 900, tc: 0 }, 9000, lim).paid, { tc: 0, tp: 900, to: 0 });
+      assert.isNull(W.payCoinsReal({ to: 0, tp: 0, tc: 0 }, 1, lim));
+      // Troco pequeno de 1 TO vira prata e cobre.
+      assert.deepEqual(W.payCoinsReal({ to: 1, tp: 0, tc: 0 }, 3, lim).change, { tc: 7, tp: 9, to: 0 });
+      // Receber: ouro só a partir do limiar.
+      assert.deepEqual(W.addCoinsReal({}, 500, lim), { tc: 0, tp: 50, to: 0 });
+      assert.deepEqual(W.addCoinsReal({}, 12345, lim), { tc: 5, tp: 4, to: 123 });
+      assert.include(T.normalizeRules({}), { realChange: true, goldThreshold: 1000, moneyMonitor: 'off' });
+      assert.equal(T.normalizeRules({ moneyMonitor: 'x', goldThreshold: -5 }).moneyMonitor, 'off');
+      assert.equal(T.normalizeRules({ goldThreshold: -5 }).goldThreshold, 0);
+    });
+
+    it('troco realista na Loja: o cartão mostra as moedas entregues e o troco', async () => {
+      await T.setTableRules({ realChange: true, goldThreshold: 1000 });
+      const cliente = await makeActor('Cliente', { system: { dinheiro: { to: 2, tp: 3, tc: 0 } } });
+      const shop = R.normalizeShop({ price: 100 });
+      const goods = await A.getShopCatalog();
+      const flechas = goods.find(r => r.name === 'Flechas' && r.core);
+      const done = await A.checkout(cliente, { buy: { [flechas.uuid]: 1 }, sell: {} }, { shop, goods });
+      assert.deepEqual(done.paid, { tc: 0, tp: 1, to: 0 }, 'T$ 1 sai da prata, sem mexer no ouro');
+      assert.deepEqual(A.traderInfo(cliente).coins, { tc: 0, tp: 2, to: 2 });
+      await T.setTableRules({ realChange: false });
+      const espada = goods.find(r => r.name === 'Espada curta' && r.core);
+      await cliente.update({ 'system.dinheiro.tc': 50 });
+      await A.checkout(cliente, { buy: { [espada.uuid]: 1 }, sell: {} }, { shop, goods });
+      assert.deepEqual(A.traderInfo(cliente).coins, { tc: 0, tp: 7, to: 1 }, 'sem o troco realista, paga do cobre para o ouro');
+      await T.setTableRules({ realChange: true });
+    });
+
+    it('monitor de dinheiro: avisa o mestre, junta mudanças seguidas e ignora a Loja', async () => {
+      assert.isFalse(M.shouldAnnounce({ mode: 'off' }));
+      assert.isTrue(M.shouldAnnounce({ mode: 'players', byGM: false }));
+      assert.isFalse(M.shouldAnnounce({ mode: 'players', byGM: true }));
+      assert.isTrue(M.shouldAnnounce({ mode: 'all', byGM: true }));
+      assert.isFalse(M.shouldAnnounce({ mode: 'all', byGM: true, option: true }));
+      assert.equal(M.formatDelta(M.moneyDelta({ to: 1, tp: 5 }, { to: 3, tp: 0 })), '+2 TO, −5 T$');
+      await T.setTableRules({ moneyMonitor: 'all' });
+      const rico = await makeActor('Monitorado', { system: { dinheiro: { to: 0, tp: 10, tc: 0 } } });
+      const cards = () => game.messages.contents.filter(m => m.flags?.['t20-toolkit']?.moneyMonitor?.actor === rico.uuid);
+      await rico.update({ 'system.dinheiro.tp': 15 });
+      await rico.update({ 'system.dinheiro.to': 2 });
+      await waitFor(() => cards().length, { what: 'o cartão do monitor', timeout: 8000 });
+      assert.equal(cards().length, 1, 'duas mudanças seguidas, um cartão');
+      assert.deepEqual(cards()[0].flags['t20-toolkit'].moneyMonitor.before, { to: 0, tp: 10, tc: 0, tl: 0 });
+      assert.include(cards()[0].content, '+2 TO, +5 T$');
+      assert.isTrue(cards()[0].whisper.length > 0);
+      const goods = await A.getShopCatalog();
+      const flechas = goods.find(r => r.name === 'Flechas' && r.core);
+      await A.checkout(rico, { buy: { [flechas.uuid]: 1 }, sell: {} }, { shop: R.normalizeShop({}), goods });
+      await new Promise(r => setTimeout(r, M.GROUP_MS + 500));
+      assert.equal(cards().length, 1, 'a compra da Loja já tem o próprio cartão');
+      await T.setTableRules({ moneyMonitor: 'off' });
     });
 
     it('a janela abre nas quatro abas', async () => {

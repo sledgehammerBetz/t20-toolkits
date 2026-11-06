@@ -78,7 +78,7 @@ async function walletPay(ref, tibares) {
   const actor = owned(resolveActor(ref));
   const cost = w.toTC(tibares);
   if (cost < 0) throw new Error('T20 Toolkit: valor negativo; use receive.');
-  const next = await w.pay(actor, cost);
+  const next = await w.pay(actor, cost, { announced: false });
   if (!next) throw new Error(`T20 Toolkit: ${actor.name} não tem ${w.formatTC(cost)}.`);
   return walletGet(actor);
 }
@@ -87,7 +87,7 @@ async function walletReceive(ref, tibares) {
   const actor = owned(resolveActor(ref));
   const amount = w.toTC(tibares);
   if (amount < 0) throw new Error('T20 Toolkit: valor negativo; use pay.');
-  await w.receive(actor, amount);
+  await w.receive(actor, amount, { announced: false });
   return walletGet(actor);
 }
 const walletCanAfford = async (ref, tibares) => (await load(W)).canAfford(resolveActor(ref), await tibaresToTC(tibares));
@@ -233,8 +233,8 @@ export function apiEntries(base = {}) {
     ['usurpador.open', opener('./usurpador/usurpador-app.js', 'openUsurpador'), 'Usurpador.'],
 
     ['carteira.get', walletGet, 'get(actor?) → { tc, tp, to, totalTC, tibares, texto, moedas }.'],
-    ['carteira.pay', walletPay, 'pay(actor, T$) desconta (cobre, prata, ouro; troco em prata e cobre). Erro se faltar.'],
-    ['carteira.receive', walletReceive, 'receive(actor, T$) credita em prata e cobre.'],
+    ['carteira.pay', walletPay, 'pay(actor, T$) desconta (troco realista se ligado nas Regras da mesa; senão cobre, prata, ouro e troco em prata e cobre). Erro se faltar.'],
+    ['carteira.receive', walletReceive, 'receive(actor, T$) credita em prata e cobre (ouro acima do limiar, com troco realista).'],
     ['carteira.canAfford', walletCanAfford, 'canAfford(actor, T$) → true/false.'],
     ['carteira.format', walletFormat, 'format(T$) → "T$ 16,5".'],
 
