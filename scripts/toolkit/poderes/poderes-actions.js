@@ -10,6 +10,9 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, hasPower, actorLevel, messageItem } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
+import { getTableRules } from '../core/table-rules.js';
+import { flankReport } from '../mesa/janela.js';
+import { canFlankWith } from '../mesa/janela-rules.js';
 import { installAuras } from './aura-actions.js';
 import { installCombinacoes } from './combinacoes.js';
 import { installBaluarte } from './baluarte.js';
@@ -126,6 +129,18 @@ export function decideFor(actor, effect, opts) {
   return decide(kind, contextFor(actor, effect, opts));
 }
 
+/** Alvos do usuário; num ataque corpo a corpo, cada um diz se está flanqueado (Flanquear pelo mapa ligado). */
+export function flankedTargets(actor, item, tokens = [...(game.user?.targets ?? [])]) {
+  const targets = tokens.map(targetInfo);
+  const names = [...(actor?.items ?? [])].filter(i => i.type === 'poder').map(i => i.name);
+  if (!getTableRules().autoFlank || !canFlankWith(item, names)) return targets;
+  try {
+    const report = flankReport(actor, item, tokens);
+    report.forEach((r, i) => { if (targets[i]) targets[i].flanqueado = !!r.ally; });
+  } catch (error) { console.debug('[T20 Toolkit] Poderes: flanco.', error); }
+  return targets;
+}
+
 async function onAbilityDialog(app, html) {
   if (!enabled()) return;
   const item = app?.item;
@@ -133,7 +148,7 @@ async function onAbilityDialog(app, html) {
   if (!actor || !['arma', 'poder'].includes(item.type)) return;
   const root = html?.[0] ?? html;
   if (!root?.querySelectorAll) return;
-  const targets = userTargets();
+  const targets = flankedTargets(actor, item);
   const state = readState(actor);
   const notes = [];
   for (const input of root.querySelectorAll('input[name^="aprs."][name$=".aplica"]')) {

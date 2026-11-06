@@ -1,6 +1,7 @@
 /**
  * Mesa: rerolar e inserir resultado pelo chat (com recálculo do dano quando o crítico muda), cartão de dano,
- * cura e mana com Desfazer, prévia da janela de uso, régua de alcance e metade do custo (Alta Arcana).
+ * cura e mana com Desfazer, prévia da janela de uso, régua de alcance, metade do custo (Alta Arcana) e a janela de uso
+ * (Manobra, Flanqueando, Dano máximo e mínimo, Escolher 0/10/20).
  * Personagem: For 2, Espada Longa (1d8, crítico 19).
  */
 import { tk, makeActor, itemData, cleanup, waitFor } from '../helpers.js';
@@ -13,12 +14,15 @@ export function mesaBatch(context) {
 
   describe('Mesa', function () {
     this.timeout(30000);
-    let R, A, T, guerreiro, espada, saved;
+    let R, A, T, J, JR, P, guerreiro, espada, saved;
 
     before(async () => {
       R = await tk('mesa/mesa-rules.js');
       A = await tk('mesa/mesa-actions.js');
       T = await tk('core/table-rules.js');
+      J = await tk('mesa/janela.js');
+      JR = await tk('mesa/janela-rules.js');
+      P = await tk('poderes/poderes-rules.js');
       saved = game.settings.get('t20-toolkit', 'tableRules');
       await T.setTableRules({ rerollMode: 'own', damageUndo: true, usePreview: true });
       guerreiro = await makeActor('Mesa', { attrs: { for: 2 }, items: [itemData('Espada Longa', { type: 'arma' })] });
@@ -153,6 +157,93 @@ export function mesaBatch(context) {
       } finally {
         await game.settings.set('tormenta20', 'automaticManaSpend', auto);
       }
+    });
+
+    it('janela: modificador de manobra e alcance pelo tamanho (JdA Tabela 1-21)', () => {
+      assert.deepEqual(['min', 'peq', 'med', 'gra', 'eno', 'col'].map(JR.maneuverModifier), [-5, -2, 0, 2, 5, 10]);
+      assert.deepEqual(['med', 'gra', 'eno', 'col'].map(JR.naturalReach), [1, 2, 3, 6]);
+      assert.equal(JR.weaponReach('med', { propriedades: { alo: true } }), 2, 'arma alongada dobra o alcance');
+    });
+
+    it('janela: quem pode flanquear (JdA p. 239)', () => {
+      const melee = { proposito: 'corpo-a-corpo' };
+      assert.isTrue(JR.canFlankWith({ type: 'arma', name: 'Espada Longa', system: melee }));
+      assert.isFalse(JR.canFlankWith({ type: 'arma', name: 'Arco Longo', system: { proposito: 'disparo' } }), 'à distância não');
+      assert.isFalse(JR.canFlankWith({ type: 'arma', name: 'Ataque Desarmado', system: melee }), 'desarmado não');
+      assert.isTrue(JR.canFlankWith({ type: 'arma', name: 'Ataque Desarmado', system: melee }, ['Briga']), 'desarmado com Briga');
+      assert.isTrue(JR.canFlankWith({ type: 'arma', name: 'Ataque Desarmado', system: melee }, ['Estilo Desarmado']));
+    });
+
+    it('janela: geometria do flanco', () => {
+      const sq = (x, y, w = 1, h = 1) => ({ x, y, w, h });
+      const alvo = sq(5, 5);
+      const f = (a, b, extra = {}) => JR.flanksWith({ attacker: a, ally: b, target: alvo, ...extra });
+      assert.isTrue(f(sq(4, 5), sq(6, 5)), 'lados opostos');
+      assert.isTrue(f(sq(4, 4), sq(6, 6)), 'cantos opostos');
+      assert.isFalse(f(sq(4, 5), sq(5, 4)), 'lados vizinhos');
+      assert.isFalse(f(sq(4, 4), sq(4, 6)), 'mesmo lado');
+      assert.isFalse(f(sq(4, 5), sq(8, 5)), 'aliado longe demais');
+      assert.isTrue(f(sq(3, 5), sq(6, 5), { attackerReach: 2 }), 'atacante com alcance 2');
+      const grande = sq(5, 5, 2, 2);
+      assert.isTrue(JR.flanksWith({ attacker: sq(4, 5), ally: sq(7, 6), target: grande }), 'alvo Grande, lados opostos');
+      assert.isFalse(JR.flanksWith({ attacker: sq(4, 5), ally: sq(5, 7), target: grande }), 'alvo Grande, lados vizinhos');
+    });
+
+    it('janela: Ataque Furtivo conta o flanco', () => {
+      assert.isTrue(P.decide('furtivo', { targets: [{ id: 'a', flanqueado: true }] }).check);
+      assert.isFalse(P.decide('furtivo', { targets: [{ id: 'a' }] }).check);
+    });
+
+    it('janela: Escolher troca o d20 da fórmula (JdA p. 221)', () => {
+      assert.equal(JR.takeFormula('1d20 + 8', 10), '10 + 8');
+      assert.equal(JR.takeFormula('2d20kh + 5', 20), '20 + 5');
+      assert.equal(JR.takeFormula('1d20 + 8', 0), '8');
+      assert.isNull(JR.takeFormula('1d8 + 2', 10));
+      assert.equal(JR.parseTake('10'), 10);
+      assert.isNull(JR.parseTake(''));
+      assert.isNull(JR.parseTake('15'));
+    });
+
+    it('janela: efeitos do Toolkit na ficha (uma vez só, manobra pelo tamanho)', async () => {
+      const made = await J.ensureToolEffects(guerreiro, ['flanco', 'manobra', 'max', 'min']);
+      assert.hasAllKeys(made, ['flanco', 'manobra', 'max', 'min']);
+      assert.isTrue(made.flanco.disabled, 'desligado: a janela marca quando vale');
+      await J.ensureToolEffects(guerreiro, ['flanco', 'manobra', 'max', 'min']);
+      assert.lengthOf(J.toolEffects(guerreiro), 4, 'não duplica');
+      await guerreiro.update({ 'system.tracos.tamanho': 'gra' });
+      const again = await J.ensureToolEffects(guerreiro, ['manobra']);
+      assert.equal(again.manobra.changes[0].value, '2', 'Grande: +2 na manobra');
+      await guerreiro.update({ 'system.tracos.tamanho': 'med' });
+      const kinds = JR.relevantKinds(espada, { rules: T.getTableRules() });
+      assert.deepEqual(kinds, { flanco: true, manobra: true, max: true, min: true });
+    });
+
+    it('janela: o sistema aplica Flanqueando (+2) e Dano máximo e mínimo', async () => {
+      const fx = await J.ensureToolEffects(guerreiro, ['flanco', 'max', 'min']);
+      const base = await A.previewFor(espada, {});
+      const flank = await A.previewFor(espada, { [`aprs.${fx.flanco.id}.aplica`]: true, [`aprs.${fx.flanco.id}.custo`]: '0' });
+      assert.notEqual(flank.attack.formula, base.attack.formula, 'o +2 entra no ataque');
+      const max = await A.previewFor(espada, { [`aprs.${fx.max.id}.aplica`]: true, [`aprs.${fx.max.id}.custo`]: '0' });
+      const [, hi] = base.damage[0].range.split('–').map(Number);
+      assert.equal(max.damage[0].range, String(hi), 'sempre o máximo');
+      const min = await A.previewFor(espada, { [`aprs.${fx.min.id}.aplica`]: true, [`aprs.${fx.min.id}.custo`]: '0' });
+      const [lo] = base.damage[0].range.split('–').map(Number);
+      assert.equal(min.damage[0].range, String(lo), 'sempre o mínimo');
+    });
+
+    it('janela: Escolher 10 num teste de Luta', async () => {
+      const message = await guerreiro.rollPericia('luta', { event: { shiftKey: true } });
+      const msg = message?.rolls ? message : game.messages.contents.findLast(m => m.speaker?.actor === guerreiro.id && m.rolls?.length);
+      assert.ok(msg, 'mensagem do teste');
+      const roll = msg.rolls.find(r => r.dice?.some(d => Number(d.faces) === 20));
+      const d20 = roll.dice.find(d => Number(d.faces) === 20).total;
+      const bonus = roll.total - d20;
+      assert.isTrue(await J.applyTake(msg, 10));
+      const fresh = game.messages.get(msg.id);
+      const now = fresh.rolls.find(r => r.options?.type === roll.options?.type) ?? fresh.rolls[0];
+      assert.equal(now.total, 10 + bonus);
+      assert.isFalse(now.dice.some(d => Number(d.faces) === 20), 'sem d20: sem crítico nem falha');
+      assert.equal(fresh.flags['t20-toolkit'].mesa.history.at(-1).kind, 'take');
     });
 
     it('régua de alcance instalada', () => {

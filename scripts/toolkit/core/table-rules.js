@@ -26,7 +26,12 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   usePreview: true,             // prévia do ataque e do dano na janela de uso
   rangeRuler: false,            // régua de medir conta a diagonal como 1,5 m
   halfCostFix: true,            // Alta Arcana e Artista Completo: devolve o PM que o sistema cobra a mais
-  testPopup: true               // teste pedido pelo mestre abre uma janela na tela do jogador
+  testPopup: true,              // teste pedido pelo mestre abre uma janela na tela do jogador
+  // Janela de uso
+  maneuver: true,               // linha Manobra (modificador de tamanho) nas armas corpo a corpo
+  autoFlank: true,              // linha Flanqueando (+2), marcada sozinha pelo mapa
+  damageExtremes: true,         // linhas Dano máximo e Dano mínimo
+  takeChoice: true              // Escolher 0/10/20 na janela de teste de perícia
 });
 
 export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
@@ -68,7 +73,11 @@ export function normalizeRules(raw = {}) {
     usePreview: !!(raw.usePreview ?? d.usePreview),
     rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler),
     halfCostFix: !!(raw.halfCostFix ?? d.halfCostFix),
-    testPopup: !!(raw.testPopup ?? d.testPopup)
+    testPopup: !!(raw.testPopup ?? d.testPopup),
+    maneuver: !!(raw.maneuver ?? d.maneuver),
+    autoFlank: !!(raw.autoFlank ?? d.autoFlank),
+    damageExtremes: !!(raw.damageExtremes ?? d.damageExtremes),
+    takeChoice: !!(raw.takeChoice ?? d.takeChoice)
   };
 }
 
