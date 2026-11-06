@@ -157,6 +157,7 @@ if (globalThis.Hooks?.once) {
     import('./negocios/negocios-actions.js').then(m=>m.installNegocios()).catch(error=>console.error('[T20 Toolkit] Negócios:',error));
     import('./dominios/dominios-actions.js').then(m=>m.installDominios()).catch(error=>console.error('[T20 Toolkit] Domínios:',error));
     import('./bases/bases-actions.js').then(m=>m.installBases()).catch(error=>console.error('[T20 Toolkit] Bases:',error));
+    import('./core/money-monitor.js').then(m=>m.installMoneyMonitor()).catch(error=>console.error('[T20 Toolkit] Monitor de dinheiro:',error));
     import('./encontros/encontros-actions.js').then(m=>m.installEncontros()).catch(error=>console.error('[T20 Toolkit] Encontros:',error));
   });
   Hooks.once('ready',async()=>{

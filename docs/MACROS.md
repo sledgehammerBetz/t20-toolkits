@@ -69,8 +69,8 @@ Voltar ao [guia](GUIA.md).
 | Chamada | O que faz |
 |---|---|
 | `carteira.get` | get(actor?) → { tc, tp, to, totalTC, tibares, texto, moedas }. |
-| `carteira.pay` | pay(actor, T$) desconta (cobre, prata, ouro; troco em prata e cobre). Erro se faltar. |
-| `carteira.receive` | receive(actor, T$) credita em prata e cobre. |
+| `carteira.pay` | pay(actor, T$) desconta (troco realista se ligado nas Regras da mesa; senão cobre, prata, ouro e troco em prata e cobre). Erro se faltar. |
+| `carteira.receive` | receive(actor, T$) credita em prata e cobre (ouro acima do limiar, com troco realista). |
 | `carteira.canAfford` | canAfford(actor, T$) → true/false. |
 | `carteira.format` | format(T$) → "T$ 16,5". |
 

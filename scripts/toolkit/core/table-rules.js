@@ -33,8 +33,14 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   damageExtremes: true,         // linhas Dano máximo e Dano mínimo
   takeChoice: true,             // Escolher 0/10/20 na janela de teste de perícia
   // Itens
-  upgradePrice: true            // preço do item acompanha melhorias, material e encantos (aba de melhorias)
+  upgradePrice: true,           // preço do item acompanha melhorias, material e encantos (aba de melhorias)
+  // Dinheiro
+  realChange: true,             // troco realista: prata no dia a dia, ouro a partir do limiar
+  goldThreshold: 1000,          // limiar do ouro, em T$
+  moneyMonitor: 'off'           // 'off' | 'players' | 'all' — aviso ao mestre quando o dinheiro de uma ficha muda
 });
+
+export const MONEY_MONITOR_MODES = Object.freeze(['off', 'players', 'all']);
 
 export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
 
@@ -80,7 +86,10 @@ export function normalizeRules(raw = {}) {
     autoFlank: !!(raw.autoFlank ?? d.autoFlank),
     damageExtremes: !!(raw.damageExtremes ?? d.damageExtremes),
     takeChoice: !!(raw.takeChoice ?? d.takeChoice),
-    upgradePrice: !!(raw.upgradePrice ?? d.upgradePrice)
+    upgradePrice: !!(raw.upgradePrice ?? d.upgradePrice),
+    realChange: !!(raw.realChange ?? d.realChange),
+    goldThreshold: Number.isFinite(Number(raw.goldThreshold)) && raw.goldThreshold !== null && raw.goldThreshold !== '' ? Math.max(0, Math.min(1000000, Math.round(Number(raw.goldThreshold)))) : d.goldThreshold,
+    moneyMonitor: MONEY_MONITOR_MODES.includes(raw.moneyMonitor) ? raw.moneyMonitor : d.moneyMonitor
   };
 }
 
