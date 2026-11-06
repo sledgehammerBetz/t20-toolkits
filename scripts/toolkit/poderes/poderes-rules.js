@@ -6,7 +6,7 @@
  *
  * Fontes:
  *  - Marca da Presa e Inimigo de (Criatura): JdA p. 50–51.
- *  - Ataque Furtivo: JdA p. 73.
+ *  - Ataque Furtivo: JdA p. 73 (desprevenido, ou flanqueado num ataque corpo a corpo: flanco em mesa/janela.js).
  *  - Sangue dos Inimigos: JdA p. 42.
  *  - Estudar o Adversário: Heróis de Arton p. 78.
  *  - Primeiro Sangue: Heróis de Arton p. 62.
@@ -115,8 +115,8 @@ export function decide(kind, ctx = {}) {
     case 'furtivo': {
       if (roundKey && state.furtivo === roundKey) return { check: false, disable: true, note: 'Ataque Furtivo: já usado nesta rodada.' };
       if (!targets.length) return null;
-      if (targets.every(t => t.desprevenido)) return { check: true };
-      return { check: false, note: 'Ataque Furtivo: o alvo não está desprevenido (se estiver flanqueado, marque à mão).' };
+      if (targets.every(t => t.desprevenido || t.flanqueado)) return { check: true };
+      return { check: false, note: 'Ataque Furtivo: o alvo não está desprevenido nem flanqueado (se o mapa não mostra a cena, marque à mão).' };
     }
     case 'sangue': {
       if (!ctx.inFury) return { check: false, disable: true, note: 'Sangue dos Inimigos: só em fúria.' };

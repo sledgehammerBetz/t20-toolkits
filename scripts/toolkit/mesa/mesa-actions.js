@@ -156,11 +156,26 @@ export async function changeRoll(message, index, { values = null, show3d = true 
     } catch (error) { log(error); }
   }
 
+  await saveRolls(message, rolls, content, entry, index === 0 ? roll.total : null);
+  return { roll, entry };
+}
+
+/** Grava as rolagens novas, o HTML do cartão e uma linha no histórico da mensagem. */
+async function saveRolls(message, rolls, content, entry, firstTotal = null) {
   const history = [...(message.flags?.[MODULE_ID]?.mesa?.history ?? []), entry];
   const update = { rolls: rolls.map(r => r.toJSON()), content, [`flags.${MODULE_ID}.mesa.history`]: history };
-  if (index === 0 && message.flags?.tormenta20?.rollTotal !== undefined) update['flags.tormenta20.rollTotal'] = roll.total;
+  if (firstTotal !== null && message.flags?.tormenta20?.rollTotal !== undefined) update['flags.tormenta20.rollTotal'] = firstTotal;
   await message.update(update);
-  return { roll, entry };
+}
+
+/** Troca a i-ésima rolagem da mensagem por outra já avaliada (Escolher 10, por exemplo) e anota no histórico. */
+export async function replaceRoll(message, index, roll, entry) {
+  const rolls = [...message.rolls];
+  if (!rolls[index]) return null;
+  rolls[index] = roll;
+  const content = await replaceRollHtml(message.content, index, roll, rolls.length);
+  await saveRolls(message, rolls, content, entry, index === 0 ? roll.total : null);
+  return roll;
 }
 
 async function onReroll(li) {
@@ -187,6 +202,9 @@ function contextOptions(_app, options) {
 
 function historyHtml(history) {
   const line = h => {
+    if (h.kind === 'take') {
+      return `<li><i class="fa-solid fa-hand" inert></i> Escolheu ${h.value}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${h.to}${h.value === 0 ? ', só o bônus' : ''}${Number.isFinite(h.die) ? ` (o d20 rolado tinha dado ${h.die})` : ''}.</li>`;
+    }
     const what = h.kind === 'insert' ? 'Resultado inserido' : 'Rerolado';
     const crit = h.critical === true ? ' · agora é crítico' : h.critical === false ? ' · deixou de ser crítico' : '';
     const dmg = h.damage ? ` · ${escapeHtml(h.damage.title)}: ${h.damage.from} → ${h.damage.to}` : '';
@@ -437,6 +455,7 @@ export function installMesa() {
   if (installed) return;
   installed = true;
   installRuler();
+  import('./janela.js').then(m => m.installJanela()).catch(log);
   Hooks.on('getChatMessageContextOptions', contextOptions);
   Hooks.on('preUpdateActor', (actor, change, options) => rememberBefore(actor, change, options));
   // Token sem vínculo: a mudança pode chegar só pelo delta; o retrato repetido é o mesmo e não atrapalha.
