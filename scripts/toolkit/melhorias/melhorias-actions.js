@@ -10,6 +10,7 @@
  *   o Toolkit grava.
  * - Encantos e materiais de bônus fixo (Formidável, Flamejante, Defensor, Adamante, Mitral...): um efeito no uso da arma
  *   e/ou um na ficha de quem tem o item, refeitos quando os encantos mudam (só com a automação de melhorias do item).
+ * - Flamejante, Elétrica, Drenante e Sanguinária: cartão com botões depois do ataque (encantos-chat.js).
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from '../core/t20.js';
@@ -215,4 +216,5 @@ export function installMelhorias() {
   Hooks.on('renderItemSheet', onRenderItemSheet);
   Hooks.on('updateItem', onUpdateItem);
   Hooks.on('createItem', onCreateItem);
+  import('./encantos-chat.js').then(m => m.installEncantosChat()).catch(e => console.error('[T20 Toolkit] Encantos no chat:', e));
 }

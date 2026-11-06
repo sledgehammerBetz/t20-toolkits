@@ -277,3 +277,27 @@ export const automatedMaterial = (cat, material) => {
   const r = materialChanges(cat, material);
   return r.use.length + r.actor.length > 0;
 };
+
+/* ---------- encantos com ação no chat (fase c) ---------- */
+
+/**
+ * Encantos de arma com botão no cartão do ataque (texto das dicas do sistema 1.5.015, JdA p. 335–337):
+ * - Flamejante: 2 PM, em vez do ataque, bola de fogo num alvo em alcance médio: 6d6 de fogo, Reflexos (CD For ou Des) reduz à metade.
+ * - Elétrica: 2 PM, se acertar, um raio atinge outra criatura em alcance curto: 1d8 de eletricidade.
+ * - Drenante: no acerto crítico em criatura viva, ela fica fraca e você ganha 2d10 PV temporários.
+ * - Sanguinária: criatura viva atingida fica sangrando.
+ */
+export const CHAT_ENCHANTS = Object.freeze({
+  flaming: Object.freeze({ action: 'bola', label: 'Bola de fogo', pm: 2, formula: '6d6[fogo]', save: 'refl', when: 'sempre', note: 'Em vez do ataque normal; Reflexos reduz à metade.' }),
+  shock: Object.freeze({ action: 'raio', label: 'Raio', pm: 2, formula: '1d8[eletricidade]', when: 'acerto', note: 'Se acertou: outra criatura em alcance curto (marque o alvo do raio).' }),
+  draining: Object.freeze({ action: 'drenar', label: 'Drenar', pm: 0, formula: '2d10', status: 'fraco', when: 'critico', note: 'Acerto crítico em criatura viva: ela fica fraca e você ganha PV temporários.' }),
+  bloodthirsty: Object.freeze({ action: 'sangrar', label: 'Sangrar', pm: 0, status: 'sangrando', when: 'acerto', note: 'Criatura viva atingida fica sangrando.' })
+});
+
+/** Ações que o ataque oferece: [{ key, ...CHAT_ENCHANTS[key] }]. Drenante só no crítico. */
+export function chatEnchantActions(enchants = [], { crit = false } = {}) {
+  return enchants.filter(k => CHAT_ENCHANTS[k] && (CHAT_ENCHANTS[k].when !== 'critico' || crit)).map(k => ({ key: k, ...CHAT_ENCHANTS[k] }));
+}
+
+/** CD "For ou Des, à sua escolha": a CD base do personagem (10 + metade do nível) + o maior dos dois. */
+export const forDesCD = ({ cd = 10, forca = 0, des = 0 } = {}) => (Number(cd) || 10) + Math.max(Number(forca) || 0, Number(des) || 0);

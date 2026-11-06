@@ -3,7 +3,7 @@
  * sistema, gravação com a automação desligada e melhorias/encantos do mestre (Homebrew) nas listas do sistema e na Forja.
  * Personagem: Armeiro com uma Espada Longa (T$ 15) e um Couro Batido. `tableRules` e `homebrew` voltam ao que eram no fim.
  */
-import { tk, makeActor, addItems, compendiumItem, cleanup, waitFor } from '../helpers.js';
+import { tk, makeActor, addItems, compendiumItem, classData, cleanup, waitFor } from '../helpers.js';
 
 export function melhoriasBatch(context) {
   const { describe, it, assert, before, after } = context;
@@ -130,6 +130,32 @@ export function melhoriasBatch(context) {
       await waitFor(() => !sword.effects.some(e => e.flags?.['t20-toolkit']?.encantos), { what: 'automação desligada tira o efeito' });
       await sword.update({ 'system.enableAutoUpgrades': true, 'system.upgrades.encanto1': '', 'system.upgrades.encanto2': '' });
       await MA.setBasePrice(sword, 15);
+    });
+
+    it('encantos no chat: Flamejante paga 2 PM, rola 6d6 e aplica metade; Sanguinária deixa sangrando', async () => {
+      const C = await tk('melhorias/encantos-chat.js');
+      assert.deepEqual(M.chatEnchantActions(['flaming', 'draining', 'bloodthirsty']).map(a => a.action), ['bola', 'sangrar'], 'Drenante só no crítico');
+      assert.include(M.chatEnchantActions(['draining'], { crit: true }).map(a => a.action), 'drenar');
+      assert.equal(M.forDesCD({ cd: 12, forca: 3, des: 1 }), 15);
+      const caster = await makeActor('Espadachim flamejante', { attrs: { for: 3 }, items: [classData('Guerreiro', 3)] });
+      await caster.update({ 'system.attributes.pm.value': 5 });
+      const foe = await makeActor('Alvo de treino', { items: [classData('Guerreiro', 5)] });
+      const pv0 = Number(foe.system.attributes.pv.value);
+      const data = {
+        actorUuid: caster.uuid, itemName: 'Espada flamejante', crit: false, cd: 15, attack: 20, targets: [{ uuid: foe.uuid, name: foe.name }],
+        actions: [{ key: 'flaming', action: 'bola', label: 'Flamejante', state: 'open', total: null, targets: [] },
+          { key: 'bloodthirsty', action: 'sangrar', label: 'Sanguinária', state: 'open', total: null, targets: [] }]
+      };
+      const msg = await C.postEncantoCard(caster, data);
+      const bola = await C.rollEncanto(msg, 'bola');
+      assert.equal(Number(caster.system.attributes.pm.value), 3, '2 PM gastos');
+      assert.isAtLeast(bola.total, 6);
+      await C.applyEncanto(msg, 'bola', { half: true });
+      await waitFor(() => Number(foe.system.attributes.pv.value) < pv0 || Math.floor(bola.total / 2) === 0, { what: 'o dano da bola de fogo' });
+      assert.equal(pv0 - Number(foe.system.attributes.pv.value), Math.floor(bola.total / 2), 'metade, passou no Reflexos');
+      await C.applyEncanto(msg, 'sangrar');
+      await waitFor(() => foe.statuses.has('sangrando'), { what: 'sangrando' });
+      assert.equal(msg.getFlag('t20-toolkit', 'encantoAcoes').actions.every(a => a.state === 'done'), true);
     });
 
     it('melhoria e encanto do mestre: listas do sistema, efeito automático, Forja e preço', async () => {
