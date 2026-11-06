@@ -195,6 +195,54 @@ export function riquezaRow(tier, d) {
 
 export const diversoName = d => pick(T83, d)[1];
 export const equipName = (type, d) => pick(T84[type], d)[1];
+
+/* ---------- itens de outros livros ---------- */
+
+/**
+ * Livros cujos itens mundanos podem entrar nas Tabelas 8-3 e 8-4 (escolha do mestre). Os livros não trazem tabela
+ * de tesouro própria: cada item do livro ligado ocupa um número a mais no dado (d100 vira d100 + itens), com o
+ * peso do item mais raro da tabela do livro básico. Desligados, a tabela é a do livro, sem mudança.
+ */
+export const BOOKS = Object.freeze([
+  Object.freeze({ id: 'herois', label: 'Heróis de Arton', pack: 'suplementos-de-arton.herois-de-arton' }),
+  Object.freeze({ id: 'ameacas', label: 'Ameaças de Arton', pack: 'suplementos-de-arton.ameacas-de-arton' }),
+  Object.freeze({ id: 'deuses', label: 'Deuses de Arton', pack: 'suplementos-de-arton.deuses-de-arton' }),
+  Object.freeze({ id: 'atlas', label: 'Atlas de Arton', pack: 'suplementos-de-arton.atlas-de-arton' })
+]);
+export const EXTRA_SLOTS = Object.freeze(['diverso', 'arma', 'armadura', 'esoterico']);
+
+/** Pastas dos compêndios que não são equipamento comum: mágicos, artefatos, litúrgicos, comida, montaria. */
+const NOT_MUNDANE = /m[aá]gic|artefato|lit[uú]rgic|avatar|aliment|animais|montaria/i;
+
+/**
+ * Em qual tabela um item de outro livro entra: 'diverso' (8-3), 'arma', 'armadura', 'esoterico' (8-4) ou null.
+ * `entry` = { type, system: { tipo, preco } }; `folder` = caminho da pasta no compêndio ("HdA - Itens/Vestuário").
+ */
+export function extraSlot(entry, folder = '') {
+  if (!(Number(entry?.system?.preco) > 0)) return null;
+  if (NOT_MUNDANE.test(String(folder))) return null;
+  const type = entry?.type;
+  const tipo = String(entry?.system?.tipo ?? '');
+  if (type === 'arma') return 'arma';
+  if (type === 'consumivel') return tipo === 'ammo' && /muni/i.test(folder) ? 'arma' : ['potion', 'scroll', 'food'].includes(tipo) ? null : 'diverso';
+  if (type === 'equipamento') {
+    if (['leve', 'pesada', 'escudo'].includes(tipo)) return /armadura|escudo/i.test(folder) ? 'armadura' : null;
+    if (tipo === 'esoterico') return 'esoterico';
+    return 'diverso';
+  }
+  if (type === 'tesouro') return 'diverso';
+  return null;
+}
+
+/** Dado da tabela com os itens extras: 100 + quantos itens de outros livros estão ligados nela. */
+export const extraDie = (extras, slot) => 100 + (extras?.[slot]?.length ?? 0);
+
+/** Resultado de uma tabela com extras: o nome do livro básico (d ≤ 100) ou o item extra { name, uuid, book }. */
+export function extraPick(slot, d, extras) {
+  if (d <= 100) return { name: slot === 'diverso' ? diversoName(d) : equipName(slot, d) };
+  const list = extras?.[slot] ?? [];
+  return list[Math.min(list.length, d - 100) - 1] ?? { name: slot === 'diverso' ? diversoName(100) : equipName(slot, 100) };
+}
 export const equipType = d6 => (d6 <= 3 ? 'arma' : d6 <= 5 ? 'armadura' : 'esoterico');
 export const magicType = d6 => (d6 <= 2 ? 'arma' : d6 === 3 ? 'armadura' : 'acessorio');
 export function upgradeRow(type, d) {
@@ -226,9 +274,9 @@ const half = (v, kind) => (kind === 'metade' ? Math.floor(v / 2) : v);
  * @property {(table:string, bonus?:number)=>Promise<{d:number, uuid?:string, name?:string, text?:string}>} draw  sorteio numa tabela do sistema
  */
 
-/** Item do compêndio pelo nome, ou entrada de texto quando não existe. */
-async function itemByName(name, deps, extra = {}) {
-  const found = await deps.lookup(name);
+/** Item do compêndio pelo nome (ou pelo uuid, para os itens de outros livros), ou entrada de texto quando não existe. */
+async function itemByName(name, deps, extra = {}, uuid = null) {
+  const found = await deps.lookup(name, uuid ? { uuid } : undefined);
   if (!found) return { kind: 'text', name, note: 'não encontrado nos compêndios', ...extra };
   return { kind: 'item', uuid: found.uuid, name: found.name, img: found.img ?? '', price: Number(found.price) || 0, type: found.type, tipo: found.tipo ?? '', upgrades: {}, labels: [], priceAdd: 0, ...extra };
 }
@@ -242,17 +290,25 @@ async function fromSystemTable(table, deps, bonus = 0) {
   return { kind: 'text', name: r?.text ?? r?.name ?? table, d: r?.d };
 }
 
+/** Item da Tabela 8-4 do tipo (com os itens de outros livros ligados, em `deps.extras`). */
+async function baseGear(type, deps) {
+  const extras = deps.extras;
+  const label = type === 'arma' ? 'Arma (Tabela 8-4)' : type === 'armadura' ? 'Armadura ou escudo (Tabela 8-4)' : 'Esotérico (Tabela 8-4)';
+  const d = await deps.roll(`1d${extraDie(extras, type)}`, label);
+  const hit = extraPick(type, d, extras);
+  return itemByName(hit.name, deps, { d, ...(hit.book ? { book: hit.book } : {}) }, hit.uuid);
+}
+
 /** Item superior: tipo, item da Tabela 8-4 e as melhorias da Tabela 8-5. */
 export async function superiorItem(type, count, deps) {
-  const d = await deps.roll('1d100');
-  const base = await itemByName(equipName(type, d), deps, { d });
+  const base = await baseGear(type, deps);
   const chosen = [];
   let left = count;
   for (let guard = 0; left > 0 && guard < 60; guard++) {
-    const u = upgradeRow(type, await deps.roll('1d100'));
+    const u = upgradeRow(type, await deps.roll('1d100', `Melhoria ${chosen.length + 1} (Tabela 8-5)`));
     if (chosen.some(c => c.key === u.key) || u.slots > left) continue;
     if (u.key === 'specialmaterial') {
-      const [mat, key] = MATERIALS[(await deps.roll('1d6')) - 1] ?? MATERIALS[0];
+      const [mat, key] = MATERIALS[(await deps.roll('1d6', 'Material especial')) - 1] ?? MATERIALS[0];
       u.label = `${u.label}: ${mat}`;
       u.material = key;
       u.materialName = mat;
@@ -270,8 +326,8 @@ export async function superiorItem(type, count, deps) {
 
 /** Arma ou armadura mágica: item base e encantos; "específico" troca tudo por um item específico. */
 export async function magicGear(type, tier, deps) {
-  const d = await deps.roll('1d100');
-  const baseName = equipName(type, d);
+  const base = await baseGear(type, deps);
+  const baseName = base.name;
   const want = TIER_ENCHANTS[tier] ?? 1;
   const table = type === 'arma' ? SYSTEM_TABLES.armaMagica : SYSTEM_TABLES.armaduraMagica;
   const chosen = [];
@@ -288,7 +344,6 @@ export async function magicGear(type, tier, deps) {
     chosen.push(e);
     left -= e.slots;
   }
-  const base = await itemByName(baseName, deps, { d });
   const enchant = { magic: tier, enchantments: chosen.map(c => c.label), priceAdd: ENCHANT_PRICE[want] ?? 0 };
   if (base.kind !== 'item') return { ...base, note: `mágico (${enchant.enchantments.join(', ')})` };
   return { ...base, ...enchant, labels: enchant.enchantments };
@@ -296,8 +351,8 @@ export async function magicGear(type, tier, deps) {
 
 /** Escolha do 2D: gera os dois tipos e deixa escolher (se os dois dados derem o mesmo tipo, não há escolha). */
 async function withTypeDice(twoDice, toType, make, deps) {
-  const types = [toType(await deps.roll('1d6'))];
-  if (twoDice) types.push(toType(await deps.roll('1d6')));
+  const types = [toType(await deps.roll('1d6', 'Tipo de item'))];
+  if (twoDice) types.push(toType(await deps.roll('1d6', 'Tipo de item (2D, segundo dado)')));
   const unique = [...new Set(types)];
   if (unique.length === 1) return [await make(unique[0])];
   return [{ kind: 'choice', pick: 0, options: [await make(unique[0]), await make(unique[1])] }];
@@ -309,16 +364,15 @@ export async function resolveItem(text, deps) {
   switch (p.type) {
     case 'none': return [];
     case 'diverso': {
-      const d = await deps.roll('1d100');
-      return [await itemByName(diversoName(d), deps, { d })];
+      const extras = deps.extras;
+      const d = await deps.roll(`1d${extraDie(extras, 'diverso')}`, 'Item diverso (Tabela 8-3)');
+      const hit = extraPick('diverso', d, extras);
+      return [await itemByName(hit.name, deps, { d, ...(hit.book ? { book: hit.book } : {}) }, hit.uuid)];
     }
     case 'equipamento':
-      return withTypeDice(p.twoDice, equipType, async type => {
-        const d = await deps.roll('1d100');
-        return itemByName(equipName(type, d), deps, { d, equipType: type });
-      }, deps);
+      return withTypeDice(p.twoDice, equipType, async type => ({ ...(await baseGear(type, deps)), equipType: type }), deps);
     case 'pocao': {
-      const n = Math.max(1, await deps.roll(p.count));
+      const n = Math.max(1, await deps.roll(p.count, 'Quantas poções'));
       const out = [];
       for (let i = 0; i < n; i++) out.push(await fromSystemTable(SYSTEM_TABLES.pocoes, deps, p.bonus));
       return out;
@@ -338,16 +392,16 @@ export async function resolveMoney(text, deps, { kind = 'padrao' } = {}) {
   const p = parseMoney(text);
   if (p.type === 'none') return [];
   if (p.type === 'coins') {
-    const amount = await deps.roll(p.formula);
+    const amount = await deps.roll(p.formula, `Moedas (${text})`);
     const tc = half(amount * p.perUnit, kind);
     return [{ kind: 'coins', tc, amount: half(amount, kind), currency: p.currency }];
   }
-  const n = Math.max(1, await deps.roll(p.count));
+  const n = Math.max(1, await deps.roll(p.count, 'Quantas riquezas'));
   const out = [];
   for (let i = 0; i < n; i++) {
-    const d = await deps.roll('1d100');
+    const d = await deps.roll('1d100', `Riqueza ${p.tier === 'media' ? 'média' : p.tier} (Tabela 8-2)`);
     const row = riquezaRow(p.tier, d + p.bonus);
-    const value = half(await deps.roll(formula(row.value)), kind);
+    const value = half(await deps.roll(formula(row.value), 'Valor da riqueza'), kind);
     out.push({ kind: 'riqueza', tier: p.tier, d: Math.min(100, d + p.bonus), value, examples: row.examples });
   }
   return out;
@@ -365,14 +419,15 @@ export async function rollTreasure({ nd, kind = 'padrao', count = 1, homebrew = 
   if (kind === 'nenhum') return { nd: String(nd), kind, count, rolls };
   const times = Math.max(1, Math.floor(Number(count) || 1)) * (kind === 'dobro' ? 2 : 1);
   for (let i = 0; i < times; i++) {
-    const dm = await deps.roll('1d100');
+    const who = times > 1 ? ` ${i + 1}/${times}` : '';
+    const dm = await deps.roll('1d100', `Dinheiro${who} (Tabela 8-1, ND ${nd})`);
     const tm = moneyResult(nd, dm);
     rolls.push({ column: 'dinheiro', d: dm, text: tm, entries: await resolveMoney(tm, deps, { kind }) });
-    const di = await deps.roll('1d100');
+    const di = await deps.roll('1d100', `Itens${who} (Tabela 8-1, ND ${nd})`);
     const ti = itemResult(nd, di);
     rolls.push({ column: 'itens', d: di, text: ti, entries: await resolveItem(ti, deps) });
     for (const h of homebrew ?? []) {
-      const dh = await deps.roll('1d100');
+      const dh = await deps.roll('1d100', `Tesouro do mestre: ${h.name}`);
       if (dh > h.chance) continue;
       rolls.push({ column: 'itens', d: dh, text: `Tesouro do mestre (${h.chance}%)`, entries: [await homebrewEntry(h, deps)] });
     }

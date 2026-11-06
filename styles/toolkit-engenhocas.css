@@ -112,6 +112,10 @@
 .t20tk-grupo .t20tk-gr-roll p { margin: 0 0 4px; font-size: 12px; }
 .t20tk-grupo .t20tk-gr-roll ul { margin: 0; padding-left: 18px; font-size: 13px; }
 .t20tk-grupo .t20tk-gr-roll li.is-text { color: var(--t20-text-secondary); }
+.t20tk-grupo .t20tk-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 13px; }
+.t20tk-grupo .t20tk-gr-steps .t20tk-gr-rolls li { margin: 0 0 4px; font-size: 13px; }
+.t20tk-grupo .t20tk-gr-step-now { padding: 8px 10px; border-left: 3px solid var(--t20-accent); background: var(--t20-bg-surface-alt); border-radius: var(--t20-radius); }
+.t20tk-grupo .t20tk-gr-step-now p { margin: 0 0 6px; }
 .t20tk-grupo .t20tk-gr-treasure-form .t20tk-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 720px) { .t20tk-grupo .t20tk-gr-coins .t20tk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .t20tk-grupo .t20tk-gr-graph-wrap { display: flex; justify-content: center; }
