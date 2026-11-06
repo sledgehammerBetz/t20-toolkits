@@ -247,7 +247,7 @@ export function lojaBatch(context) {
       assert.isNull(R.upgradeQuote({ cat: 'arma', before: { upgrades: ['accurate'] }, add: { upgrades: ['accurate'] }, basePrice: 10 }));
 
       const shop = R.normalizeShop({ superior: true });
-      const ferreira = await makeActor('Freguesa', { system: { dinheiro: { to: 50, tp: 0, tc: 0 } } });
+      const ferreira = await makeActor('Freguesa', { system: { dinheiro: { to: 500, tp: 0, tc: 0 } } });
       const goods = await A.getShopCatalog();
       const espada = goods.find(r => r.name === 'Espada curta' && r.core);
       const cart = { buy: {}, sell: {}, spell: {}, forge: {}, upgrade: {} };
