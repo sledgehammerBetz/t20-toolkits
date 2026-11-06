@@ -220,7 +220,8 @@ export function mesaBatch(context) {
         assert.ok(message, 'cartão da magia');
         assert.lengthOf(A.halfCostEffects(magia, message), 1);
         await waitFor(() => mago.system.attributes.pm.value === 17, { what: 'PM devolvidos (20 - 3)' });
-        assert.ok(game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.mesa?.halfCost === 3), 'aviso no chat');
+        // O aviso vem logo depois do PM: espera por ele também.
+        await waitFor(() => game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.mesa?.halfCost === 3), { what: 'o aviso no chat' });
       } finally {
         await game.settings.set('tormenta20', 'automaticManaSpend', auto);
       }
