@@ -195,8 +195,12 @@ export function forgePlan(info, src, pick, c = {}) {
 
 /** Preço do item sem melhorias nem encantos (o sistema não guarda o preço base): usa a marca da forja, se houver. */
 export function baseItemPrice(item) {
-  const mark = Number(item?.flags?.[MODULE_ID]?.forged?.basePrice);
-  if (Number.isFinite(mark) && mark >= 0) return mark;
+  const flags = item?.flags?.[MODULE_ID] ?? {};
+  for (const v of [flags.basePrice, flags.forged?.basePrice]) {
+    if (v === undefined || v === null || v === '') continue;
+    const mark = Number(v);
+    if (Number.isFinite(mark) && mark >= 0) return mark;
+  }
   const price = Number(item?.system?.preco) || 0;
   const st = currentUpgrades(item);
   const q = forgeQuote({ basePrice: 0, cat: forgeCategory(item), after: st });
@@ -301,6 +305,7 @@ export async function applyForge(item, { before, after, price, basePrice, actorN
   await item.update({
     'system.upgrades': upgradeFields(after),
     'system.preco': price,
+    [`flags.${MODULE_ID}.basePrice`]: basePrice,
     [`flags.${MODULE_ID}.forged`]: { ...prev, basePrice, by: prev.by || actorName, makerId: prev.makerId || makerId, upgrades: after.upgrades.length, enchants: after.enchants.length }
   });
   await addUpgradeEffects(item, added(before, after));

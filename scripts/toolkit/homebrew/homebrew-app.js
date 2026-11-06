@@ -1,6 +1,6 @@
 /**
  * Homebrew do mestre — janela do Toolkit.
- * Abas por catálogo (cômodos, mobílias, construções, ativos, tesouros): lista do que o mestre criou e um formulário
+ * Abas por catálogo (cômodos, mobílias, construções, ativos, tesouros, melhorias, encantos): lista do que o mestre criou e um formulário
  * para criar ou editar. As entradas aparecem nas janelas Bases, Domínios, Negócios e Grupo com a marca
  * "Homebrew do mestre". Exportar e importar em JSON para levar a outro mundo.
  * Jogadores veem a lista; só o mestre muda.
@@ -14,7 +14,7 @@ import { COMODOS, PORTES } from '../bases/bases-rules.js';
 import { CONSTRUCOES, GRUPOS } from '../dominios/dominios-rules.js';
 import { ATIVOS } from '../negocios/negocios-rules.js';
 import {
-  KINDS, KIND_LABELS, BONUS_TARGETS, SKILLS, ND_VALUES, BUILD_SKILLS, normalizeEntry, bonusText
+  KINDS, KIND_LABELS, BONUS_TARGETS, ITEM_TARGETS, ITEM_KINDS, ITEM_CATS, SKILLS, ND_VALUES, BUILD_SKILLS, normalizeEntry, bonusText
 } from './homebrew-rules.js';
 import { getHomebrew, saveEntry, deleteEntry, importHomebrew, exportHomebrew } from './homebrew-actions.js';
 
@@ -28,6 +28,8 @@ const HELP = {
   mobilias: 'Entram em "Comprar mobília" das Bases. O efeito vale quando a mobília está num dos cômodos aceitos (ou em qualquer um).',
   construcoes: 'Entram na lista "Construir" dos Domínios, no grupo da perícia escolhida, com o custo em LO. O rendimento (fórmula em LO) entra no turno do domínio. Os bônus valem para o regente (ou para quem receber a construção).',
   ativos: 'Entram nos ativos dos Negócios. Os bônus valem para o dono e os membros do grupo, como os ativos do livro.',
+  melhorias: 'Entram na aba de melhorias dos itens do tipo escolhido (ficha do item) e na aba Forja da Fabricação. Contam como uma melhoria no preço e na CD (JdA p. 164). Os bônus da arma valem "no uso" da arma; os outros valem para quem tem o item, se a automação de melhorias do item estiver ligada.',
+  encantos: 'Entram na aba de melhorias de armas, armaduras e escudos (ficha do item) e na Forja. Contam como um encanto no preço, na CD e nos PM sacrificados (JdA p. 334). Os bônus da arma valem "no uso" da arma; os outros valem para quem tem o item, se a automação de melhorias do item estiver ligada.',
   tesouros: 'A cada criatura rolada no ND da faixa, cada tesouro tem a chance (d%) de sair, numa linha à parte do tesouro da Tabela 8-1 (aba Tesouro do Grupo e Encontros). Arraste um item do mundo ou de um compêndio para ligar; sem item, sai um tesouro com o valor em T$.'
 };
 
@@ -80,7 +82,7 @@ export class HomebrewApp extends ApplicationV2 {
       <form class="t20tk-hb-form" data-kind="${kind}" onsubmit="return false">${this.#fields(kind, this.ui.draft, gm)}</form></section>`;
     return toolFrame({
       tool: 'homebrew', extra: 't20tk-eng t20tk-homebrew', actor: false, eyebrow: 'Mestre', title: 'Homebrew do mestre',
-      subtitle: 'Cômodos, mobílias, construções, ativos e tesouros próprios da campanha, nos catálogos das ferramentas.'
+      subtitle: 'Cômodos, mobílias, construções, ativos, tesouros, melhorias e encantos próprios da campanha, nos catálogos das ferramentas.'
     }, `${tabs}<div class="t20tk-ng-cols">${side}<div class="t20tk-ng-main">${main}</div></div>`);
   }
 
@@ -90,8 +92,10 @@ export class HomebrewApp extends ApplicationV2 {
     const input = (name, value, attrs = '') => `<input name="${name}" value="${escapeHtml(value ?? '')}" ${attrs} ${dis}>`;
     const number = (name, value, attrs = '') => input(name, value, `type="number" step="1" ${attrs}`);
     const multi = (name, options, chosen) => `<select name="${name}" multiple size="6" ${dis}>${options.map(([v, l]) => opt(v, l, chosen.includes(v))).join('')}</select>`;
+    const item = ITEM_KINDS.includes(kind);
+    const targets = item ? ITEM_TARGETS : BONUS_TARGETS;
     const top = `<div class="t20tk-loja-grid">${field('Nome', input('name', d.name, 'required maxlength="80"'))}
-      ${kind !== 'tesouros' ? field('Resumo', input('short', d.short, `maxlength="120" placeholder="${escapeHtml(bonusText(d.bonuses) || 'aparece na lista')}"`)) : ''}</div>`;
+      ${kind !== 'tesouros' ? field('Resumo', input('short', d.short, `maxlength="120" placeholder="${escapeHtml(bonusText(d.bonuses, targets) || 'aparece na lista')}"`)) : ''}</div>`;
     let specific = '';
     if (kind === 'comodos') {
       const rooms = COMODOS.filter(c => c.id !== d.id).map(c => [c.id, c.name]);
@@ -114,6 +118,8 @@ export class HomebrewApp extends ApplicationV2 {
       const needs = ATIVOS.filter(a => a.id !== d.id).map(a => [a.id, a.name]);
       specific = `<div class="t20tk-loja-grid">${field('Nível mínimo do negócio', number('level', d.level, 'min="1" max="7"'))}</div>
         ${field('Ativos exigidos (Ctrl para vários)', multi('needs', needs, d.needs))}`;
+    } else if (item) {
+      specific = field('Tipos de item (nenhum marcado = todos)', multi('cats', Object.entries(ITEM_CATS[kind]), d.cats ?? []));
     } else {
       const linked = d.uuid ? globalThis.fromUuidSync?.(d.uuid) : null;
       specific = `<div class="t20tk-hb-drop" data-drop="item">${d.uuid
@@ -127,12 +133,12 @@ export class HomebrewApp extends ApplicationV2 {
     }
     const bonuses = kind === 'tesouros' ? '' : `<fieldset class="t20tk-hb-bonuses"><legend>Bônus na ficha</legend>
       ${(d.bonuses ?? []).map((b, i) => `<div class="t20tk-hb-bonus" data-index="${i}">
-        <select name="b-target" ${dis}>${Object.entries(BONUS_TARGETS).map(([k, t]) => opt(k, t.label, k === b.target)).join('')}</select>
+        <select name="b-target" ${dis}>${Object.entries(targets).map(([k, t]) => opt(k, t.label, k === b.target)).join('')}</select>
         ${b.target === 'pericia' ? `<select name="b-skill" ${dis}>${Object.entries(SKILLS).map(([k, l]) => opt(k, l, k === b.skill)).join('')}</select>` : '<input type="hidden" name="b-skill" value="">'}
         <input type="number" name="b-value" step="1" value="${escapeHtml(b.value ?? 1)}" aria-label="Valor" ${dis}>
         ${gm ? `<button type="button" class="t20tk-bz-link" data-action="dropBonus" data-index="${i}">Tirar</button>` : ''}</div>`).join('') || '<p class="t20tk-bz-empty">Nenhum: só o lembrete.</p>'}
       ${gm && (d.bonuses ?? []).length < 8 ? '<button type="button" class="t20tk-ui-button" data-action="addBonus"><i class="fa-solid fa-plus" inert></i> Bônus</button>' : ''}
-      <p class="t20tk-bz-note">Somam dentro da mesma estrutura; entre estruturas diferentes vale o maior (efeito "Estruturas").</p></fieldset>`;
+      <p class="t20tk-bz-note">${item ? 'Ataque, dano, margem e multiplicador só valem em armas; os outros bônus valem em armaduras, escudos, esotéricos e ferramentas.' : 'Somam dentro da mesma estrutura; entre estruturas diferentes vale o maior (efeito "Estruturas").'}</p></fieldset>`;
     const reminder = field(kind === 'tesouros' ? 'Descrição' : 'Lembrete (o que não é automático)', `<textarea name="reminder" rows="3" maxlength="600" ${dis}>${escapeHtml(d.reminder ?? '')}</textarea>`);
     const buttons = gm ? `<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="save"><i class="fa-solid fa-floppy-disk" inert></i> Salvar</button>
       ${this.ui.id ? '<button type="button" class="t20tk-ui-button" data-action="remove"><i class="fa-solid fa-trash" inert></i> Apagar</button>' : ''}</div>` : '';
@@ -241,6 +247,7 @@ function blank(kind) {
     case 'mobilias': return { ...base, price: 1000, rooms: [] };
     case 'construcoes': return { ...base, skill: 'nobr', cost: 5, needs: [], income: '' };
     case 'ativos': return { ...base, level: 1, needs: [] };
+    case 'melhorias': case 'encantos': return { ...base, cats: [] };
     default: return { id: '', name: '', uuid: '', value: 0, ndMin: '1', ndMax: '20', chance: 10, reminder: '' };
   }
 }
@@ -253,6 +260,7 @@ function summary(kind, e) {
     case 'mobilias': return `${e.short} • ${tib(e.price)} • ${e.rooms.length ? e.rooms.map(id => nameOf(COMODOS, id)).join(', ') : 'qualquer cômodo'}`;
     case 'construcoes': return `${e.short} • ${GRUPOS[e.skill]} • ${e.cost} LO${e.income ? ` • rende ${e.income} LO` : ''}${pre(e.needs.map(id => nameOf(CONSTRUCOES, id)))}`;
     case 'ativos': return `${e.short}${e.level > 1 ? ` • nível ${e.level}` : ''}${pre(e.needs.map(id => nameOf(ATIVOS, id)))}`;
+    case 'melhorias': case 'encantos': return `${e.short} • ${e.cats.length === Object.keys(ITEM_CATS[kind]).length ? 'todos os tipos' : e.cats.map(c => ITEM_CATS[kind][c]).join(', ')}`;
     default: return `ND ${e.ndMin}–${e.ndMax} • ${e.chance}%${e.uuid ? ' • item ligado' : e.value ? ` • ${tib(e.value)}` : ''}`;
   }
 }

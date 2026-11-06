@@ -247,3 +247,15 @@
 .t20tk-painel .t20tk-painel-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; }
 .t20tk-painel .t20tk-painel-row input[type="number"] { width: 5em; }
 .t20tk-painel .t20tk-fab-section + .t20tk-fab-section { margin-top: 12px; }
+
+/* Melhorias e encantos: quadro de preço na aba de melhorias do item (ficha do sistema) */
+.t20tk-mel { margin: 0.75rem 0 0.25rem; padding: 0.4rem 0.6rem; border: 1px solid var(--color-border-light-tertiary, #8884); border-radius: 6px; }
+.t20tk-mel legend { font-weight: 600; padding: 0 0.3rem; }
+.t20tk-mel-table { width: 100%; border-collapse: collapse; margin: 0.2rem 0; background: none; border: none; }
+.t20tk-mel-table th, .t20tk-mel-table td { padding: 0.15rem 0.3rem; text-align: left; font-weight: normal; background: none; }
+.t20tk-mel-table td { text-align: right; white-space: nowrap; }
+.t20tk-mel-table tfoot th, .t20tk-mel-table tfoot td { border-top: 1px solid var(--color-border-light-tertiary, #8884); font-weight: 600; }
+.t20tk-mel-table input[type="number"] { width: 7rem; height: 1.6rem; margin-left: 0.4rem; }
+.t20tk-mel-note { margin: 0.25rem 0; font-size: var(--font-size-12, 12px); opacity: 0.85; }
+.t20tk-mel-note button { width: auto; display: inline-block; height: 1.6rem; line-height: 1.4rem; padding: 0 0.5rem; margin-left: 0.3rem; }
+.t20tk-mel-warn { margin: 0.25rem 0; font-size: var(--font-size-12, 12px); color: var(--color-level-warning, #c77c00); }
