@@ -12,9 +12,17 @@
  */
 import { fold } from '../core/t20.js';
 
-export const KINDS = Object.freeze(['comodos', 'mobilias', 'construcoes', 'ativos', 'tesouros']);
+export const KINDS = Object.freeze(['comodos', 'mobilias', 'construcoes', 'ativos', 'tesouros', 'melhorias', 'encantos']);
 export const KIND_LABELS = Object.freeze({
-  comodos: 'Cômodos', mobilias: 'Mobílias', construcoes: 'Construções', ativos: 'Ativos', tesouros: 'Tesouros'
+  comodos: 'Cômodos', mobilias: 'Mobílias', construcoes: 'Construções', ativos: 'Ativos', tesouros: 'Tesouros',
+  melhorias: 'Melhorias', encantos: 'Encantos'
+});
+/** Catálogos de itens (melhorias e encantos): entram nas listas da aba de melhorias do item e na Forja. */
+export const ITEM_KINDS = Object.freeze(['melhorias', 'encantos']);
+/** Tipos de item que cada um aceita (vazio = todos). */
+export const ITEM_CATS = Object.freeze({
+  melhorias: Object.freeze({ arma: 'Armas e munições', armadura: 'Armaduras', escudo: 'Escudos', esoterico: 'Esotéricos', ferramenta: 'Ferramentas e vestuário' }),
+  encantos: Object.freeze({ arma: 'Armas e munições', armadura: 'Armaduras', escudo: 'Escudos' })
 });
 export const ID_PREFIX = 'hb-';
 
@@ -30,6 +38,19 @@ export const BONUS_TARGETS = Object.freeze({
   vestido: { label: 'Itens vestidos', key: () => 'system.equipamentos.limiteVestido' },
   deslocamento: { label: 'Deslocamento (m)', key: () => 'system.attributes.movement.walk.bonus' }
 });
+
+/**
+ * Bônus que só valem nas armas: mudanças "no uso" da arma, como as melhorias do sistema (Certeira: ataque; Cruel: dano;
+ * Precisa: criticoM −1 = margem +1; Maciça: criticoX).
+ */
+export const WEAPON_TARGETS = Object.freeze({
+  ataqueArma: { label: 'Ataque com a arma', key: () => 'ataque', weapon: true },
+  danoArma: { label: 'Dano da arma', key: () => 'dano', weapon: true },
+  margem: { label: 'Margem de ameaça', key: () => 'criticoM', weapon: true, sign: -1 },
+  multiplicador: { label: 'Multiplicador de crítico', key: () => 'criticoX', weapon: true }
+});
+/** Bônus de melhorias e encantos: os da arma e os da ficha (estes valem para quem tem o item). */
+export const ITEM_TARGETS = Object.freeze({ ...WEAPON_TARGETS, ...BONUS_TARGETS });
 
 /** Perícias do sistema (chaves de `system.pericias`). */
 export const SKILLS = Object.freeze({
@@ -72,11 +93,11 @@ export function makeId(name, taken = []) {
 export const isHomebrewId = id => String(id ?? '').startsWith(ID_PREFIX);
 
 /** Bônus normalizados: [{ target, skill?, value }], só os de alvo conhecido e valor diferente de zero. */
-export function normalizeBonuses(list) {
+export function normalizeBonuses(list, targets = BONUS_TARGETS) {
   return (Array.isArray(list) ? list : []).map(b => ({
     target: String(b?.target ?? ''), skill: b?.target === 'pericia' ? String(b?.skill ?? '') : undefined,
     value: Math.round(num(b?.value) * 10) / 10
-  })).filter(b => BONUS_TARGETS[b.target] && b.value && (b.target !== 'pericia' || SKILLS[b.skill]))
+  })).filter(b => targets[b.target] && b.value && (b.target !== 'pericia' || SKILLS[b.skill]))
     .map(b => (b.target === 'pericia' ? b : { target: b.target, value: b.value })).slice(0, 8);
 }
 
@@ -85,23 +106,29 @@ export const bonusChanges = bonuses => normalizeBonuses(bonuses)
   .map(b => Object.freeze({ key: BONUS_TARGETS[b.target].key(b.skill), mode: 2, value: String(b.value) }));
 
 /** Texto curto dos bônus ("+1 em Conhecimento, +2 PM"). */
-export function bonusText(bonuses) {
-  return normalizeBonuses(bonuses).map(b => {
+export function bonusText(bonuses, targets = BONUS_TARGETS) {
+  return normalizeBonuses(bonuses, targets).map(b => {
     const v = `${b.value > 0 ? '+' : ''}${String(b.value).replace('.', ',')}`;
     if (b.target === 'pericia') return `${v} em ${SKILLS[b.skill]}`;
-    if (b.target === 'pm' || b.target === 'pv') return `${v} ${BONUS_TARGETS[b.target].label}`;
-    return `${v} em ${BONUS_TARGETS[b.target].label.toLowerCase()}`;
+    if (b.target === 'pm' || b.target === 'pv') return `${v} ${targets[b.target].label}`;
+    return `${v} em ${targets[b.target].label.toLowerCase()}`;
   }).join(', ');
 }
 
 /* ---------- entradas ---------- */
 
 /** Campos comuns: id, nome, resumo, bônus e lembrete. */
-function common(raw) {
+function common(raw, targets = BONUS_TARGETS) {
   const name = text(raw?.name, 80);
-  const bonuses = normalizeBonuses(raw?.bonuses);
-  return { id: String(raw?.id ?? ''), name, bonuses, reminder: text(raw?.reminder, 600), short: text(raw?.short, 120) || bonusText(bonuses) || 'Homebrew' };
+  const bonuses = normalizeBonuses(raw?.bonuses, targets);
+  return { id: String(raw?.id ?? ''), name, bonuses, reminder: text(raw?.reminder, 600), short: text(raw?.short, 120) || bonusText(bonuses, targets) || 'Homebrew' };
 }
+
+/** Melhoria ou encanto: tipos de item aceitos (vazio = todos os do catálogo). */
+const itemEntry = kind => raw => {
+  const cats = ids(raw?.cats).filter(c => ITEM_CATS[kind][c]);
+  return { ...common(raw, ITEM_TARGETS), cats: cats.length ? cats : Object.keys(ITEM_CATS[kind]) };
+};
 
 const NORMALIZERS = {
   /** Cômodo: custo (T$), porte mínimo, cômodos exigidos, segurança, mobílias que cabem, se repete. */
@@ -127,7 +154,11 @@ const NORMALIZERS = {
       id: String(raw?.id ?? ''), name: text(raw?.name, 80), uuid: text(raw?.uuid, 200) || '', value: clamp(int(raw?.value), 0, 1e7),
       ndMin: lo, ndMax: hi, chance: clamp(int(raw?.chance, 10), 1, 100), reminder: text(raw?.reminder, 600)
     };
-  }
+  },
+  /** Melhoria: conta como uma melhoria no preço e na CD (JdA p. 164); bônus na arma ou em quem tem o item. */
+  melhorias: itemEntry('melhorias'),
+  /** Encanto: conta como um encanto no preço, na CD e nos PM (JdA p. 334). */
+  encantos: itemEntry('encantos')
 };
 
 /** Entrada normalizada de um catálogo (null se não tem nome ou o catálogo não existe). */

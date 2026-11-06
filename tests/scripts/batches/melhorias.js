@@ -1,0 +1,122 @@
+/**
+ * Melhorias e encantos no item (fase a): preço acompanha a aba de melhorias (JdA p. 164–167 e 334), quadro na aba do
+ * sistema, gravação com a automação desligada e melhorias/encantos do mestre (Homebrew) nas listas do sistema e na Forja.
+ * Personagem: Armeiro com uma Espada Longa (T$ 15) e um Couro Batido. `tableRules` e `homebrew` voltam ao que eram no fim.
+ */
+import { tk, makeActor, addItems, compendiumItem, cleanup, waitFor } from '../helpers.js';
+
+export function melhoriasBatch(context) {
+  const { describe, it, assert, before, after } = context;
+
+  describe('Melhorias e encantos', function () {
+    this.timeout(60000);
+    let M, MA, Fr, Fo, TR, smith, sword, saved;
+    const none = { upgrades: [], material: '', enchants: [] };
+    const price = () => Number(sword.system.preco);
+
+    before(async () => {
+      M = await tk('melhorias/melhorias-rules.js');
+      MA = await tk('melhorias/melhorias-actions.js');
+      Fr = await tk('fabricacao/forja-rules.js');
+      Fo = await tk('fabricacao/forja-actions.js');
+      TR = await tk('core/table-rules.js');
+      saved = Object.fromEntries(['homebrew', 'tableRules'].map(k => [k, game.settings.get('t20-toolkit', k)]));
+      await TR.setTableRules({ upgradePrice: true });
+      smith = await makeActor('Armeiro', {});
+      const src = await compendiumItem('Espada Longa', { type: 'arma' });
+      [sword] = await addItems(smith, [game.items.fromCompendium(src)]);
+    });
+    after(async () => {
+      for (const app of foundry.applications.instances.values()) if (app.document?.parent === smith) await app.close?.();
+      for (const w of Object.values(ui.windows ?? {})) if (w.document?.parent === smith) await w.close?.();
+      for (const [k, v] of Object.entries(saved)) await game.settings.set('t20-toolkit', k, v ?? {});
+      await cleanup();
+    });
+
+    it('conta do preço: base, melhorias, material e encantos (Tabelas 3-7, 3-9 e 8-7)', () => {
+      const one = M.repriceUpgrades({ cat: 'arma', price: 15, before: none, after: { ...none, upgrades: ['accurate'] } });
+      assert.include(one, { base: 15, price: 315 });
+      const back = M.repriceUpgrades({ cat: 'arma', price: 315, before: { ...none, upgrades: ['accurate'] }, after: none });
+      assert.include(back, { base: 15, price: 15 }, 'sem preço base guardado, deduz do preço atual');
+      const b = M.priceBreakdown({ cat: 'leve', base: 500, state: { upgrades: ['specialmaterial', 'adjusted'], material: 'mithril', enchants: ['blessed'] } });
+      assert.equal(b.total, 500 + 3000 + 1500 + 18000);
+      assert.include(b, { dc: 20, pm: 1, tier: 'menor' });
+      assert.deepEqual(M.mergedUpgrades({ melhoria1: 'a' }, { 'system.upgrades.melhoria2': 'b', name: 'x' }), { melhoria1: 'a', melhoria2: 'b' });
+    });
+
+    it('trocar melhorias, material e encantos refaz o preço e guarda o preço base', async () => {
+      assert.equal(price(), 15);
+      await sword.update({ 'system.upgrades.melhoria1': 'accurate' });
+      assert.equal(price(), 315);
+      assert.equal(sword.flags['t20-toolkit'].basePrice, 15);
+      await sword.update({ 'system.upgrades.melhoria2': 'specialmaterial', 'system.upgrades.material': 'mithril' });
+      assert.equal(price(), 15 + 3000 + 1500, 'duas melhorias + Mitral para arma');
+      await sword.update({ 'system.upgrades.encanto1': 'flaming' });
+      assert.equal(price(), 15 + 3000 + 1500 + 18000);
+      await sword.update({ system: { upgrades: { melhoria1: '', melhoria2: '', material: '', encanto1: '' } } });
+      assert.equal(price(), 15, 'sem nada volta ao preço base');
+    });
+
+    it('preço base editável; mudança que já traz o preço (Forja) e regra desligada não são refeitas', async () => {
+      await MA.setBasePrice(sword, 100);
+      assert.equal(price(), 100);
+      await sword.update({ 'system.upgrades.melhoria1': 'cruel' });
+      assert.equal(price(), 400);
+      await sword.update({ 'system.upgrades.melhoria2': 'balanced', 'system.preco': 999 });
+      assert.equal(price(), 999, 'o preço da mudança vale');
+      await TR.setTableRules({ upgradePrice: false });
+      await sword.update({ 'system.upgrades.melhoria2': '' });
+      assert.equal(price(), 999, 'regra desligada: o preço não muda');
+      await TR.setTableRules({ upgradePrice: true });
+      await MA.applyUpgradePrice(sword);
+      assert.equal(price(), 400, 'botão "Usar": base 100 + uma melhoria');
+      await sword.update({ 'system.upgrades.melhoria1': '' });
+      await MA.setBasePrice(sword, 15);
+    });
+
+    it('a aba de melhorias ganha o quadro e grava as escolhas com a automação desligada', async () => {
+      await sword.update({ 'system.enableAutoUpgrades': false });
+      await sword.sheet.render(true);
+      const box = () => sword.sheet.element?.[0]?.querySelector?.('.tab.enhancements [data-t20tk-mel]') ?? sword.sheet.element?.querySelector?.('.tab.enhancements [data-t20tk-mel]');
+      await waitFor(() => box(), { what: 'o quadro na aba de melhorias' });
+      assert.include(box().textContent, 'Preço base');
+      const root = box().closest('.tab.enhancements');
+      const sel = root.querySelector('select.updateUpgrades[data-name="system.upgrades.melhoria1"]');
+      assert.ok(sel, 'campo da primeira melhoria');
+      sel.value = 'accurate';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      await waitFor(() => sword.system.upgrades.melhoria1 === 'accurate', { what: 'gravar a melhoria' });
+      await waitFor(() => price() === 315, { what: 'o preço novo' });
+      await waitFor(() => box()?.textContent.includes('315'), { what: 'o quadro redesenhado' });
+      await sword.sheet.close();
+      await sword.update({ 'system.upgrades.melhoria1': '', 'system.enableAutoUpgrades': true });
+    });
+
+    it('melhoria e encanto do mestre: listas do sistema, efeito automático, Forja e preço', async () => {
+      const H = await tk('homebrew/homebrew-actions.js');
+      await game.settings.set('t20-toolkit', 'homebrew', {
+        melhorias: [{ name: 'Rúnica', cats: ['arma'], bonuses: [{ target: 'ataqueArma', value: 1 }, { target: 'margem', value: 1 }] }],
+        encantos: [{ name: 'Brilhante', cats: ['armadura'], bonuses: [{ target: 'pericia', skill: 'dipl', value: 2 }], reminder: 'Brilha como uma tocha.' }]
+      });
+      await waitFor(() => CONFIG.T20.weaponUpgrades['hb-runica'], { what: 'a melhoria do mestre na lista' });
+      assert.equal(H.getHomebrew().melhorias[0].id, 'hb-runica');
+      assert.equal(CONFIG.T20.armorEnchantments['hb-brilhante'], 'Brilhante');
+      assert.notExists(CONFIG.T20.shieldEnchantments['hb-brilhante'], 'só armaduras');
+      const fx = CONFIG.T20.upgrades.weapon['hb-runica'];
+      assert.deepEqual(fx.changes.map(c => [c.key, c.value]), [['ataque', '1'], ['criticoM', '-1']]);
+      assert.isTrue(fx.flags.tormenta20.onuse);
+      assert.isTrue(CONFIG.T20.upgrades.armor.leve['hb-brilhante'].transfer);
+      assert.include(Fr.upgradesFor('arma').map(u => u.key), 'hb-runica');
+      assert.notInclude(Fr.upgradesFor('leve').map(u => u.key), 'hb-runica');
+      assert.include(Fo.enchantsFor('leve').map(e => e.key), 'hb-brilhante');
+      await sword.update({ 'system.upgrades.melhoria1': 'hb-runica' });
+      assert.equal(price(), 315, 'conta como uma melhoria');
+      assert.equal(await Fo.addUpgradeEffects(sword, ['hb-runica']), 1);
+      assert.isTrue(sword.effects.some(e => e.flags?.tormenta20?.upgrade === 'hb-runica'), 'efeito no uso da arma');
+      await game.settings.set('t20-toolkit', 'homebrew', {});
+      await waitFor(() => !CONFIG.T20.weaponUpgrades['hb-runica'], { what: 'tirar a melhoria do mestre' });
+      assert.notExists(CONFIG.T20.upgrades.weapon['hb-runica']);
+      assert.notInclude(Fr.upgradesFor('arma').map(u => u.key), 'hb-runica');
+    });
+  });
+}

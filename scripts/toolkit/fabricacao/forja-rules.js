@@ -100,8 +100,15 @@ export const UPGRADES = Object.freeze({
   traje: Object.freeze([...TOOL, ...GENERAL])
 });
 
-/** Melhorias que a categoria aceita. */
-export const upgradesFor = cat => (UPGRADES[cat] ?? []).filter(u => !u.only || u.only.includes(cat));
+/** Melhorias do mestre (Homebrew), no formato { key, label, cats, note }. Trocadas por setHomebrewUpgrades. */
+let HOMEBREW_UPGRADES = [];
+export function setHomebrewUpgrades(list = []) {
+  HOMEBREW_UPGRADES = (Array.isArray(list) ? list : []).map(u => Object.freeze({ ...u, homebrew: true }));
+}
+
+/** Melhorias que a categoria aceita (as do livro e as do mestre). */
+export const upgradesFor = cat => [...(UPGRADES[cat] ?? []), ...HOMEBREW_UPGRADES.filter(u => u.cats?.includes(cat))]
+  .filter(u => !u.only || u.only.includes(cat));
 
 /* ---------- materiais especiais (Tabela 3-9) ---------- */
 

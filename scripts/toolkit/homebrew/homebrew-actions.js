@@ -2,7 +2,8 @@
  * Homebrew do mestre — setting de mundo `homebrew` e ligação com os catálogos das ferramentas.
  *
  * Ao carregar o mundo e a cada mudança, as entradas do mestre entram em COMODOS/MOBILIAS (Bases), CONSTRUCOES
- * (Domínios) e ATIVOS (Negócios); os tesouros entram na rolagem do Grupo e dos Encontros. Só o mestre grava.
+ * (Domínios) e ATIVOS (Negócios); os tesouros entram na rolagem do Grupo e dos Encontros; melhorias e encantos entram
+ * nas listas da aba de melhorias do item (CONFIG.T20) e na Forja. Só o mestre grava.
  * Depois de uma mudança, o mestre refaz o efeito "Estruturas" de todos os personagens (os bônus podem ter mudado).
  */
 import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
@@ -10,6 +11,8 @@ import { isActiveGM } from '../core/socket.js';
 import { setHomebrewBases } from '../bases/bases-rules.js';
 import { setHomebrewAtivos } from '../negocios/negocios-rules.js';
 import { setHomebrewConstrucoes } from '../dominios/dominios-rules.js';
+import { setHomebrewUpgrades } from '../fabricacao/forja-rules.js';
+import { applyItemHomebrew } from '../melhorias/melhorias-rules.js';
 import {
   normalizeHomebrew, upsertEntry, removeEntry, mergeHomebrew, exportData, toComodo, toMobilia, toConstrucao, toAtivo, treasuresFor
 } from './homebrew-rules.js';
@@ -19,7 +22,7 @@ const APPS = ['t20tk-homebrew', 't20tk-bases', 't20tk-negocios', 't20tk-dominios
 
 export function registerHomebrewSetting() {
   game.settings.register(MODULE_ID, SETTING, {
-    name: 'Homebrew do mestre', hint: 'Cômodos, mobílias, construções, ativos e tesouros criados pelo mestre (janela Homebrew do Toolkit).',
+    name: 'Homebrew do mestre', hint: 'Cômodos, mobílias, construções, ativos, tesouros, melhorias e encantos criados pelo mestre (janela Homebrew do Toolkit).',
     scope: 'world', config: false, type: Object, default: {},
     onChange: value => { applyHomebrew(value); afterChange(); }
   });
@@ -39,12 +42,13 @@ export function applyHomebrew(raw = readSetting()) {
   setHomebrewBases({ comodos: hb.comodos.map(toComodo), mobilias: hb.mobilias.map(toMobilia) });
   setHomebrewConstrucoes(hb.construcoes.map(toConstrucao));
   setHomebrewAtivos(hb.ativos.map(toAtivo));
+  setHomebrewUpgrades(applyItemHomebrew(globalThis.CONFIG?.T20, hb));
   return hb;
 }
 
 let timer = null;
 function afterChange() {
-  for (const app of foundry.applications.instances.values()) if (APPS.includes(app.id) && app.rendered) app.render();
+  for (const app of foundry.applications.instances.values()) if ((APPS.includes(app.id) || app.id?.startsWith?.('t20tk-fabricacao-')) && app.rendered) app.render();
   if (!isActiveGM()) return;
   clearTimeout(timer);
   timer = setTimeout(async () => {

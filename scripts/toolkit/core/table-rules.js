@@ -31,7 +31,9 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   maneuver: true,               // linha Manobra (modificador de tamanho) nas armas corpo a corpo
   autoFlank: true,              // linha Flanqueando (+2), marcada sozinha pelo mapa
   damageExtremes: true,         // linhas Dano máximo e Dano mínimo
-  takeChoice: true              // Escolher 0/10/20 na janela de teste de perícia
+  takeChoice: true,             // Escolher 0/10/20 na janela de teste de perícia
+  // Itens
+  upgradePrice: true            // preço do item acompanha melhorias, material e encantos (aba de melhorias)
 });
 
 export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
@@ -77,7 +79,8 @@ export function normalizeRules(raw = {}) {
     maneuver: !!(raw.maneuver ?? d.maneuver),
     autoFlank: !!(raw.autoFlank ?? d.autoFlank),
     damageExtremes: !!(raw.damageExtremes ?? d.damageExtremes),
-    takeChoice: !!(raw.takeChoice ?? d.takeChoice)
+    takeChoice: !!(raw.takeChoice ?? d.takeChoice),
+    upgradePrice: !!(raw.upgradePrice ?? d.upgradePrice)
   };
 }
 
