@@ -203,6 +203,43 @@ export function basesBatch(context) {
 
     /* ---------- janela ---------- */
 
+    it('teste na tela do jogador: o mestre espera a rolagem do jogador; sem jogador, rola aqui', async () => {
+      const RR = await tk('core/remote-roll.js');
+      assert.equal(RR.rollResultText({ label: 'Nobreza', dc: 20 }, 22), 'Nobreza contra CD 20: sucesso');
+      assert.equal(RR.rollResultText({ label: 'Inteligência + 3 (cômodos)', unit: 'TO' }, 14), 'Inteligência + 3 (cômodos): 14 TO');
+      const owns = id => ({ testUserPermission: u => u.id !== 'x' && id === 'n' });
+      const users = [
+        { id: 'g', name: 'Mestre', active: true, isGM: true },
+        { id: 'p1', name: 'Ana', active: true, isGM: false, character: { id: 'outro' } },
+        { id: 'p2', name: 'Bia', active: true, isGM: false, character: { id: 'n' } },
+        { id: 'p3', name: 'Caio', active: false, isGM: false, character: { id: 'n' } }
+      ];
+      assert.equal(RR.pickRoller({ id: 'n', ...owns('n') }, users)?.name, 'Bia', 'o jogador cujo personagem é este');
+      assert.isNull(RR.pickRoller({ id: 'z', ...owns('z') }, users), 'sem dono conectado');
+      // Sem jogador: rola aqui mesmo, com o cartão de sempre.
+      const here = await RR.rollAsOwner(nobre, { formula: '1d20 + 5', tool: 'bases', title: 'Teste', label: 'Nobreza', dc: 1 }, { roller: null });
+      assert.isAtLeast(here.total, 6);
+      assert.isTrue(here.success);
+      // Com jogador: manda o pedido e espera a mensagem do jogador escolhido, com a mesma fórmula.
+      const sent = [];
+      const player = { id: 'p2', name: 'Bia' };
+      const pending = RR.rollAsOwner(nobre, { formula: '1d20 + 5', tool: 'bases', title: 'Teste', label: 'Nobreza', dc: 20 }, { roller: player, send: (action, payload, to) => sent.push({ action, payload, to }) });
+      await waitFor(() => sent.length, { what: 'o pedido ao jogador' });
+      assert.deepEqual(sent[0].to, ['p2']);
+      assert.equal(sent[0].action, 'core.rollPrompt');
+      const id = sent[0].payload.id;
+      assert.isFalse(RR.receiveRemoteRoll(id, { author: { id: 'p1' }, rolls: [{ formula: '1d20 + 5', total: 25 }] }), 'outro jogador não vale');
+      assert.isFalse(RR.receiveRemoteRoll(id, { author: { id: 'p2' }, rolls: [{ formula: '1d20 + 9', total: 25 }] }), 'outra fórmula não vale');
+      assert.isTrue(RR.receiveRemoteRoll(id, { author: { id: 'p2' }, rolls: [{ formula: '1d20+5', total: 21 }] }));
+      assert.deepEqual(await pending, { total: 21, success: true, by: 'Bia' });
+      // O jogador não respondeu a tempo: o mestre rola e o pedido some da tela do jogador.
+      const late = [];
+      const out = await RR.rollAsOwner(nobre, { formula: '1d20', tool: 'bases', title: 'Teste', label: 'Nobreza', dc: 0 }, { roller: player, wait: 50, send: (action, payload) => late.push(action) });
+      assert.deepEqual(late, ['core.rollPrompt', 'core.rollPromptDone']);
+      assert.isAtLeast(out.total, 1);
+      assert.lengthOf(RR.waitingRolls(), 0);
+    });
+
     it('janela: visão geral, cômodos, mobílias e nova base', async () => {
       const r = await A.runOp('create', { name: '[Teste] Janela', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
       const app = await openApp(() => game.t20Toolkit.bases.open({ actor: nobre, baseId: r.baseId }), { selector: '.t20tk-bases' });

@@ -12,6 +12,7 @@ import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { NDS, KINDS, TESOURO_POR_CENA, treasureTotals } from './tesouro-rules.js';
 import { AXES, bondGraph, feelingLabels, bondTone } from './lacos-rules.js';
 import { ROLL_MODES } from './teste-rules.js';
+import { VITALS_MODES, vitalsView } from './entrega-rules.js';
 import { BOOKS } from './tesouro-rules.js';
 import { getBooks, setBooks, availableBooks } from './tesouro-livros.js';
 import { TreasureSteps } from './tesouro-passo.js';
@@ -24,9 +25,12 @@ import {
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['membros', 'Membros'], ['pericias', 'Perícias'], ['estoque', 'Estoque'], ['lacos', 'Laços'], ['tesouro', 'Tesouro']];
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
-const bar = (label, v) => {
-  const pct = v.max > 0 ? Math.max(0, Math.min(100, Math.round((v.value / v.max) * 100))) : 0;
-  return `<div class="t20tk-gr-bar" data-kind="${label}"><span>${label}</span><b>${v.value}/${v.max}</b><i style="width:${pct}%"></i></div>`;
+/** Barra de PV ou PM conforme o que a mesa deixa ver dos colegas (o mestre e os donos veem tudo). */
+const bar = (label, v, mode = 'all', full = true) => {
+  const view = vitalsView(label, v, mode, full);
+  if (view.show === 'none') return '';
+  if (view.show === 'word') return `<div class="t20tk-gr-bar is-word" data-kind="${label}"><span>${label}</span><b>${escapeHtml(view.text)}</b></div>`;
+  return `<div class="t20tk-gr-bar" data-kind="${label}"><span>${label}</span>${view.text ? `<b>${view.text}</b>` : ''}<i style="width:${view.pct}%"></i></div>`;
 };
 
 export class GrupoApp extends ApplicationV2 {
@@ -96,7 +100,10 @@ export class GrupoApp extends ApplicationV2 {
     const gmBar = gm ? `<section class="t20tk-fab-section t20tk-gr-gm" data-grupo-settings>
       <div class="t20tk-loja-grid">
         <label class="t20tk-pl-field">Nome do grupo <input type="text" name="name" value="${escapeHtml(group.name)}"></label>
+        <label class="t20tk-pl-field">PV e PM dos colegas <select name="vitals">${VITALS_MODES.map(m => `<option value="${m.value}" ${m.value === group.vitals ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
+        <label class="t20tk-pl-field">Entrega entre jogadores <select name="confirmGive"><option value="false" ${group.confirmGive ? '' : 'selected'}>Direta</option><option value="true" ${group.confirmGive ? 'selected' : ''}>Quem recebe aceita</option></select></label>
       </div>
+      <p class="t20tk-bz-note">O jogador vê tudo da própria ficha; a escolha vale para as fichas dos colegas. Com aceite, nada sai da ficha até quem recebe clicar em Aceitar no chat.</p>
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="addPlayers"><i class="fa-solid fa-user-plus" inert></i> Adicionar os personagens dos jogadores</button>
         ${getStash(group) ? '' : '<button type="button" class="t20tk-ui-button" data-action="createStash"><i class="fa-solid fa-box-archive" inert></i> Criar estoque</button>'}
@@ -109,7 +116,7 @@ export class GrupoApp extends ApplicationV2 {
       <div class="t20tk-gr-body">
         <h3>${escapeHtml(c.name)}</h3>
         <p class="t20tk-gr-sub">${escapeHtml([c.race, c.classes].filter(Boolean).join(' · ') || 'sem classe')}${c.level ? ` · nível ${c.level}` : ''}</p>
-        ${bar('PV', c.pv)}${bar('PM', c.pm)}
+        ${bar('PV', c.pv, group.vitals, gm || c.owner)}${bar('PM', c.pm, group.vitals, gm || c.owner)}
         <div class="t20tk-gr-stats"><span>Defesa <b>${c.defesa}</b></span><span>Bolsa <b>${escapeHtml(formatTC(c.money))}</b></span></div>
         <ul class="t20tk-gr-top">${c.top.map(s => `<li${s.trained ? ' class="is-trained"' : ''}>${escapeHtml(s.label)} <b>${sign(s.value)}</b></li>`).join('')}</ul>
         ${gm ? `<button type="button" class="t20tk-bz-link" data-action="removeMember" data-id="${c.id}">Tirar do grupo</button>` : ''}
@@ -318,6 +325,8 @@ export class GrupoApp extends ApplicationV2 {
     });
     el.querySelector('[data-grupo-settings]')?.addEventListener('change', async ev => {
       if (ev.target.name === 'name') await setGroup({ name: ev.target.value });
+      else if (ev.target.name === 'vitals') await setGroup({ vitals: ev.target.value });
+      else if (ev.target.name === 'confirmGive') await setGroup({ confirmGive: ev.target.value === 'true' });
     });
     el.querySelector('[data-grupo-treasure]')?.addEventListener('change', ev => {
       const t = ev.target;
@@ -475,7 +484,8 @@ export class GrupoApp extends ApplicationV2 {
 
   static async #onGive(event, target) {
     if (!this.actor || !this.ui.giveTo) return;
-    await this.#run(() => transfer({ fromId: this.actor.id, toId: this.ui.giveTo, itemId: target.dataset.id, qty: this.#qty('store', target.dataset.id) }));
+    const out = await this.#run(() => transfer({ fromId: this.actor.id, toId: this.ui.giveTo, itemId: target.dataset.id, qty: this.#qty('store', target.dataset.id) }));
+    if (out?.pending) ui.notifications.info(`Grupo: oferta enviada (${out.label}). Espere o aceite no chat.`);
   }
 
   static async #onGiveCoins() {
@@ -484,7 +494,8 @@ export class GrupoApp extends ApplicationV2 {
     const tc = toTC(Number(input?.value) || this.ui.coins);
     if (!(tc > 0)) return ui.notifications.info('Informe quanto em T$ no campo acima.');
     this.ui.coins = 0;
-    await this.#run(() => transfer({ fromId: this.actor.id, toId: this.ui.giveTo, tc }));
+    const out = await this.#run(() => transfer({ fromId: this.actor.id, toId: this.ui.giveTo, tc }));
+    if (out?.pending) ui.notifications.info(`Grupo: oferta enviada (${out.label}). Espere o aceite no chat.`);
     this.render();
   }
 

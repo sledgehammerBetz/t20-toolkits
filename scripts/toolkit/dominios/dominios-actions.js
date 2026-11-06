@@ -13,6 +13,7 @@ import { formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { registerStructureProvider, syncStructures, sumChanges } from '../core/structures.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
+import { rollAsOwner } from '../core/remote-roll.js';
 import { pay, receive, canPay, walletOf, whoOf } from '../negocios/negocios-actions.js';
 import {
   CREATE_COST, CREATE_DC, LO, PAGE, normalizeDomain, normalizeTurn, has, canBuild, usesOutpost, buildDC, governCost, construcaoOf,
@@ -586,10 +587,8 @@ export async function rollDomainSkill(actor, { skill = 'nobr', dc = 20, bonus = 
   const s = actor.system?.pericias?.[skill];
   const label = s?.label ? game.i18n.localize(s.label) : skill;
   const formula = `1d20 + ${Number(s?.value) || 0}${bonus ? ` + ${Number(bonus) || 0}` : ''}`;
-  const r = await new Roll(formula).evaluate();
-  const success = dc ? r.total >= dc : true;
-  await r.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'dominios', title, result: dc ? `${label} contra CD ${dc}: ${success ? 'sucesso' : 'falha'}` : `${label}: ${r.total}`, tone: success ? 'success' : 'error' }) });
-  return { total: r.total, success };
+  const { total, success } = await rollAsOwner(actor, { formula, tool: 'dominios', title, label, dc });
+  return { total, success };
 }
 
 const tib = v => formatTC(toTC(v));

@@ -80,6 +80,7 @@ export function mesaBatch(context) {
       const i = message.rolls.findIndex(r => r.options?.type === 'attack');
       assert.isAtLeast(i, 0);
       const margin = message.rolls[i].dice[0].options.critical;
+      const original = message.rolls[i].total;   // a mensagem é atualizada no lugar: guardar antes
       const out = await A.changeRoll(message, i, { show3d: false });
       const fresh = game.messages.get(message.id);
       assert.equal(fresh.rolls[i].dice[0].options.critical, margin);
@@ -91,7 +92,7 @@ export function mesaBatch(context) {
       const holder = () => html.querySelectorAll('.dice-roll')[i];
       if (!holder()?.querySelector('.t20tk-mesa-old')) A.markChangedRolls(fresh, html);
       assert.isTrue(holder().classList.contains('t20tk-mesa-changed'));
-      assert.equal(holder().querySelector('.t20tk-mesa-old')?.textContent, String(message.rolls[i].total));
+      assert.equal(holder().querySelector('.t20tk-mesa-old')?.textContent, String(original));
     });
 
     it('inserir resultado: 19 vira crítico e o dano é rolado de novo com o dado dobrado', async () => {
@@ -122,9 +123,12 @@ export function mesaBatch(context) {
       assert.equal(pv(guerreiro), start);
       assert.ok(game.messages.get(card.id).flags['t20-toolkit'].mesa.undo.done);
       assert.isFalse(await A.undoMessage(game.messages.get(card.id)), 'não desfaz duas vezes');
-      // Refazer aplica o dano de novo; depois, dá para desfazer outra vez.
+      // Refazer aplica o dano de novo, dentro dos limites da ficha (o ator de teste sem classe tem PV mínimo 0);
+      // depois, dá para desfazer outra vez.
       assert.isTrue(await A.redoMessage(game.messages.get(card.id)));
-      assert.equal(pv(guerreiro), start - 7);
+      const lo = Number(guerreiro.system.attributes.pv.min);
+      const redoneTo = Number.isFinite(lo) ? Math.max(lo, start - 7) : start - 7;
+      assert.equal(pv(guerreiro), redoneTo);
       const redone = game.messages.get(card.id).flags['t20-toolkit'].mesa.undo;
       assert.notOk(redone.done);
       assert.equal(redone.redone, game.user.name);

@@ -116,6 +116,23 @@ export function negociosBatch(context) {
       g = await A.runOp('gamble', { id: b.id, die: 2 });
       assert.include(g, { received: 200, debt: 0 });
       assert.equal(mercadora.system.dinheiro.tp, 200);
+      // Diário: abriu, subiu, rendeu e apostou, mais novo primeiro.
+      const lines = R.logLines(A.getBusiness(b.id)).map(l => l.text);
+      assert.match(lines[0], /^Cassino \(2\): ganhou T\$ 400/);
+      assert.isTrue(lines.some(t => /^Rendeu 200 T\$ para /.test(t)), 'rendimento');
+      assert.isTrue(lines.some(t => /^Subiu para o nível 2 .*Cassino/.test(t)), 'nível e ativo');
+      assert.match(lines.at(-1), /^Aberto/);
+    });
+
+    it('diário: guarda as últimas linhas, mais novo no fim', () => {
+      let b = R.normalizeBusiness({ id: 'x', name: 'X' });
+      assert.deepEqual(b.log, []);
+      for (let i = 0; i < R.LOG_MAX + 5; i++) b = R.withLog(b, `linha ${i}`, { at: i + 1, user: 'Mestre' });
+      b = R.normalizeBusiness(b);
+      assert.lengthOf(b.log, R.LOG_MAX);
+      assert.equal(b.log.at(-1).text, `linha ${R.LOG_MAX + 4}`);
+      assert.equal(R.logLines(b)[0].text, `linha ${R.LOG_MAX + 4}`);
+      assert.lengthOf(R.normalizeLog([{ text: '' }, null, { text: 'ok' }]), 1);
     });
 
     it('estruturas não se acumulam: base com biblioteca + livraria = +1; base Empreendimento vira negócio', async () => {

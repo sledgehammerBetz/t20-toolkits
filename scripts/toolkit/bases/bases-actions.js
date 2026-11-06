@@ -16,6 +16,7 @@ import { actorLevel } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { chatFlavor, postCard } from '../ui/chat.js';
+import { rollAsOwner, installRemoteRolls } from '../core/remote-roll.js';
 import { registerStructureProvider, syncStructures } from '../core/structures.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
 import {
@@ -386,18 +387,19 @@ export async function runOp(op, payload = {}, user = game.user) {
 /** Executa a ação: o mestre na hora; o jogador pede ao mestre pelo socket. */
 export const baseOp = (op, payload = {}) => (game.user?.isGM ? runOp(op, payload, game.user) : gmCall('bases.op', { op, payload }));
 
-/* ---------- testes (rolados por quem pede) ---------- */
+/* ---------- testes (rolados por quem pede; o mestre pede na tela do jogador, em core/remote-roll.js) ---------- */
 
-/** Teste de perícia (Nobreza por padrão) contra a CD. Posta a rolagem. Devolve { total, success }. */
-export async function rollSkill(actor, { skill = 'nobr', dc = BUILD_DC, bonus = 0, title = 'Base' } = {}) {
+/**
+ * Teste de perícia (Nobreza por padrão) contra a CD. Posta a rolagem. Devolve { total, success }.
+ * `tool`: de que ferramenta é o cartão (Negócios usa esta mesma função).
+ */
+export async function rollSkill(actor, { skill = 'nobr', dc = BUILD_DC, bonus = 0, title = 'Base', tool = 'bases' } = {}) {
   if (!actor) throw new Error('Abra pela ficha de quem faz o teste.');
   const s = actor.system?.pericias?.[skill];
   const label = s?.label ? game.i18n.localize(s.label) : skill;
   const formula = `1d20 + ${Number(s?.value) || 0}${bonus ? ` + ${Number(bonus) || 0}` : ''}`;
-  const roll = await new Roll(formula).evaluate();
-  const success = roll.total >= dc;
-  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'bases', title, result: `${label} contra CD ${dc}: ${success ? 'sucesso' : 'falha'}`, tone: success ? 'success' : 'error' }) });
-  return { total: roll.total, success };
+  const { total, success } = await rollAsOwner(actor, { formula, tool, title, label, dc });
+  return { total, success };
 }
 
 /** Teste de Inteligência do Empreendimento (bônus = cômodos que a base pode ter). */
@@ -405,9 +407,8 @@ export async function rollIncome(actor, base) {
   if (!actor) throw new Error('Abra pela ficha do residente que faz o teste.');
   const bonus = maxRooms(stateOf(base));
   const int = Number(actor.system?.atributos?.int?.value) || 0;
-  const roll = await new Roll(`1d20 + ${int} + ${bonus}`).evaluate();
-  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'bases', title: `Empreendimento — ${base.name}`, result: `Inteligência + ${bonus} (cômodos): ${roll.total} TO`, tone: 'success' }) });
-  return roll.total;
+  const { total } = await rollAsOwner(actor, { formula: `1d20 + ${int} + ${bonus}`, tool: 'bases', title: `Empreendimento — ${base.name}`, label: `Inteligência + ${bonus} (cômodos)`, unit: 'TO' });
+  return total;
 }
 
 /**
@@ -510,6 +511,7 @@ export function groupTreasureBonus(members = groupMembers()) {
 
 export function registerBasesActions() {
   registerGmAction('bases.op', ({ op, payload }, user) => runOp(op, payload, user));
+  installRemoteRolls();
 }
 
 /** Mestre ativo refaz os efeitos quando a base é mexida pela ficha do sistema (cômodos, residentes, tipo, porte). */
