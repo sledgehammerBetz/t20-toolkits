@@ -118,6 +118,8 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 ![Diálogo de forjar item](img/forja-dialogo-forjar-item.webp)
 
+**Lista:** o botão **Lista** em Receitas e em Poções e pergaminhos põe o item numa lista de fabricação. A aba mostra cada item com CD, teste (Escolher 10 quando já basta, senão rola), chance, matéria-prima e tempo, e soma o custo, o tempo de trabalho e os sucessos esperados. **2×** faz duas unidades com −5. **Fabricar tudo** paga a matéria-prima de uma vez (dá para desmarcar), faz cada teste, entrega o que deu certo e posta um cartão só; o mestre pode avançar o relógio pelo tempo total.
+
 **Refeições:** os pratos especiais do inventário com o benefício de cada um. **Comer** aplica o efeito do dia; **Novo dia** encerra as refeições.
 
 ![Fabricação, refeições](img/fabricacao-refeicoes.webp)

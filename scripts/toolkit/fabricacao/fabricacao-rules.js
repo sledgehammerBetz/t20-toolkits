@@ -400,3 +400,29 @@ export function bakeDamage(rolls = [], effects = [], chosen = []) {
   }
   return { rolls: out, baked };
 }
+
+/* ---------- planejar: lista de itens a fabricar (parte d) ---------- */
+
+/** Horas de trabalho de uma linha da lista: pratos 1 hora, o resto 1 dia (8 horas de trabalho). */
+export const WORKDAY_HOURS = 8;
+export const planHours = recipe => (recipe?.kind === 'prato' ? 1 : WORKDAY_HOURS);
+
+/**
+ * Totais da lista: `rows` = [{ cost (TC), hours, chance (0–100) }].
+ * Devolve { cost, hours, days, rest, expected } — `days` e `rest` em dias de 8 horas; `expected` = sucessos esperados.
+ */
+export function planTotals(rows = []) {
+  const cost = rows.reduce((s, r) => s + (Number(r.cost) || 0), 0);
+  const hours = rows.reduce((s, r) => s + (Number(r.hours) || 0), 0);
+  const expected = rows.reduce((s, r) => s + (Number(r.chance) || 0) / 100, 0);
+  return { cost, hours, days: Math.floor(hours / WORKDAY_HOURS), rest: hours % WORKDAY_HOURS, expected: Math.round(expected * 10) / 10 };
+}
+
+/** "2 dias e 3 horas de trabalho". */
+export function planTimeText({ days = 0, rest = 0 } = {}) {
+  const parts = [days ? `${days} dia${days > 1 ? 's' : ''}` : '', rest ? `${rest} hora${rest > 1 ? 's' : ''}` : ''].filter(Boolean);
+  return parts.length ? `${parts.join(' e ')} de trabalho` : 'sem tempo';
+}
+
+/** Escolher 10 quando já basta; senão rolar. */
+export const planTake = (dc, bonus) => (10 + (Number(bonus) || 0) >= (Number(dc) || 0) ? 'ten' : 'roll');
