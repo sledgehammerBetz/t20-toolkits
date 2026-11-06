@@ -138,13 +138,38 @@ export function encontrosBatch(context) {
       ];
       let seed = 0.37;
       const rng = () => (seed = (seed * 9301 + 0.49297) % 1);
-      for (const s of R.STRUCTURES) {
+      for (const s of R.STRUCTURES.filter(x => !x.parts)) {
         const list = R.suggest(s.id, 5, pool, rng);
         assert.isAbove(list.length, 0, s.id);
         assert.equal(R.encounterNd(list.map(e => ({ nd: R.encounterNdOf(e), qty: e.qty }))).nd, 5, s.id);
       }
+      // Com ameaças de todo ND e papel, todas as estruturas fecham o alvo (as de bando precisam de ND 4 ou mais).
+      const full = R.ND_ROWS.filter(r => r !== 'S' && r !== 'S+').flatMap(nd => ['solo', 'lackey', 'special'].map(role => ({ uuid: `${role}${nd}`, name: `${role} ${nd}`, nd, role })));
+      assert.isAtLeast(R.STRUCTURES.length, 36);
+      for (const target of [8, 12, 18]) for (const s of R.STRUCTURES) {
+        const list = R.suggest(s.id, target, full, rng);
+        assert.isAbove(list.length, 0, `${s.id} ND ${target}`);
+        assert.equal(Math.floor(R.encounterNd(list.map(e => ({ nd: R.encounterNdOf(e), qty: e.qty }))).nd), target, `${s.id} ND ${target}`);
+        for (const [i, part] of (s.parts ?? []).entries()) {
+          if (part.chefe) assert.ok(list[i].chefe, `${s.id}: chefe`);
+          if (part.bando) assert.equal(list[i].bando?.comp, part.bando, `${s.id}: bando`);
+          if (!part.bando) assert.equal(list[i].role, part.role, `${s.id}: papel da parte ${i}`);
+        }
+      }
       assert.isTrue(R.suggest('chefe', 5, pool, rng)[0].chefe !== null);
       assert.deepEqual(R.suggest('solo', 9, pool, rng), []);
+    });
+
+    it('ambiente e subtipos: natação, voo e o texto livre do subtipo', () => {
+      assert.deepEqual(R.subtypesOf('Morto-vivo, Humano / bando'), ['morto-vivo', 'humano']);
+      assert.deepEqual(R.subtypesOf(''), []);
+      assert.equal(R.moveMeters({ base: 12, bonus: [] }), 12);
+      assert.equal(R.moveMeters(9), 9);
+      assert.isTrue(R.fitsEnvironment({ swim: true }, 'aquatico'));
+      assert.isFalse(R.fitsEnvironment({ swim: false, fly: true }, 'aquatico'));
+      assert.isTrue(R.fitsEnvironment({}, ''));
+      const list = [{ subtypes: ['dragao'], subtypeLabels: ['dragão'] }, { subtypes: ['dragao'], subtypeLabels: ['Dragão'] }, { subtypes: ['elfo'], subtypeLabels: ['elfo'] }];
+      assert.deepEqual(R.subtypeOptions(list), [{ id: 'dragao', label: 'dragão', count: 2 }]);
     });
 
     /* ---------- fichas ---------- */
@@ -187,6 +212,29 @@ export function encontrosBatch(context) {
       assert.equal(actor.prototypeToken.width, 1);
     });
 
+    it('Chefe Final pelo menu do ator: cópia na mesma pasta, original igual, recursos até o limite', async () => {
+      const pvBefore = ogro.system.attributes.pv.max;
+      const boss = await A.makeChefe(ogro, { arena: 'templo', recursos: ['fonte', 'torreta', 'selo', 'linhas', 'orbe'] });
+      try {
+        assert.notEqual(boss.id, ogro.id);
+        assert.equal(boss.folder?.id ?? null, ogro.folder?.id ?? null);
+        assert.equal(boss.name, `${ogro.name} (Chefe Final)`);
+        assert.equal(boss.system.attributes.pv.max, pvBefore * 2);
+        assert.equal(ogro.system.attributes.pv.max, pvBefore, 'a ficha original mudou');
+        assert.equal(boss.getFlag('t20-toolkit', 'chefe').recursos.length, R.recursosFor('5'));
+        assert.isTrue(boss.items.some(i => i.name.startsWith('Rei da Arena: Templo')));
+        let err = null;
+        try { await A.makeChefe(boss); } catch (e) { err = e; }
+        assert.match(err?.message ?? '', /já é um Chefe Final/);
+        const options = [];
+        Hooks.callAll('getActorContextOptions', null, options);
+        const item = options.find(o => o.t20tkChefe);
+        assert.ok(item, 'sem o item no menu do ator');
+        assert.isTrue(item.condition({ dataset: { entryId: ogro.id } }));
+        assert.isFalse(item.condition({ dataset: { entryId: boss.id } }), 'chefe de novo no menu');
+      } finally { await boss.delete(); }
+    });
+
     it('ficha do mundo sem ajustes é reaproveitada', async () => {
       const { actor } = await A.actorFor({ uuid: ogro.uuid, name: ogro.name, nd: '5', qty: 2 });
       assert.equal(actor.id, ogro.id);
@@ -199,6 +247,12 @@ export function encontrosBatch(context) {
       assert.isTrue(list.every(t => R.ndValue(t.nd) !== null));
       const hits = A.filterThreats(list, { text: 'ogro', ndMin: '5', ndMax: '5', role: 'solo' });
       assert.isTrue(hits.some(t => t.uuid === ogro.uuid));
+      const swimmers = A.filterThreats(list, { env: 'aquatico' });
+      assert.isAbove(swimmers.length, 0, 'nenhuma ameaça que nada nos compêndios');
+      assert.isTrue(swimmers.every(t => t.swim));
+      assert.isTrue(A.filterThreats(list, { env: 'aereo' }).every(t => t.fly));
+      const sub = R.subtypeOptions(list)[0];
+      if (sub) assert.isTrue(A.filterThreats(list, { subtipo: sub.id }).every(t => t.subtypes.includes(sub.id)));
     });
 
     it('tesouro do encontro: uma rolagem em cada coluna por criatura, com o nome', async () => {
@@ -249,6 +303,9 @@ export function encontrosBatch(context) {
       app.element.querySelector('[data-action="toggleBando"][data-idx="1"]').click();
       await wait(200);
       assert.ok(app.element.querySelector('[data-en-bando] select[name="bandoNd"]'));
+      assert.isAtLeast(app.element.querySelectorAll('[name="structure"] optgroup').length, 5);
+      assert.ok(app.element.querySelector('[data-en-filters] select[name="env"]'));
+      assert.ok(app.element.querySelector('[data-en-filters] select[name="subtipo"]'));
       app.element.querySelector('[data-action="view"][data-view="salvos"]').click();
       await wait(200);
       assert.ok(app.element.querySelector('.t20tk-bz-empty, .t20tk-bz-list'));

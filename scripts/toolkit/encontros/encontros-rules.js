@@ -348,14 +348,96 @@ export function bandoPlan(base, { nd, comp = 'dez' } = {}) {
 
 /* ---------- montador por estrutura ---------- */
 
+/**
+ * Estruturas do montador. As seis primeiras têm regra própria em `suggest`; as outras são descritas por partes:
+ * { role, d, qty, chefe?, bando? }, com `d` = passos de ND abaixo da ameaça principal (d 0) na escala
+ * 1/4, 1/2, 1, 2 … 20. O montador acha o ND da principal que dá o alvo (AdA p. 9), variando um pouco a quantidade
+ * de grupos grandes de lacaios e o ND das partes de apoio. Bando: a parte já é o bando (AdA p. 388), com a
+ * criatura-base 3 (cerca de dez) ou 7 (dezenas a cem) ND abaixo.
+ */
+const P = (role, d = 0, qty = 1, extra = {}) => Object.freeze({ role, d, qty, ...extra });
+const S = (id, group, label, parts, hint = '') => Object.freeze({ id, group, label, hint, parts: Object.freeze(parts) });
 export const STRUCTURES = Object.freeze([
-  Object.freeze({ id: 'solo', label: 'Solo', hint: 'Uma criatura solo do ND alvo.' }),
-  Object.freeze({ id: 'dupla', label: 'Dupla', hint: 'Duas criaturas de ND alvo –2.' }),
-  Object.freeze({ id: 'lider', label: 'Líder e lacaios', hint: 'Um especial ou solo um pouco abaixo do alvo e um grupo de lacaios.' }),
-  Object.freeze({ id: 'horda', label: 'Horda de lacaios', hint: 'Quatro ou mais lacaios iguais.' }),
-  Object.freeze({ id: 'bando', label: 'Bando', hint: 'Um lacaio transformado em bando (AdA p. 388).' }),
-  Object.freeze({ id: 'chefe', label: 'Chefe Final', hint: 'Um solo ou especial como chefe final, com arena e recursos (AdA p. 368).' })
+  Object.freeze({ id: 'solo', group: 'Básicas', label: 'Solo', hint: 'Uma criatura solo do ND alvo.' }),
+  Object.freeze({ id: 'dupla', group: 'Básicas', label: 'Dupla', hint: 'Duas criaturas de ND alvo –2.' }),
+  Object.freeze({ id: 'lider', group: 'Básicas', label: 'Líder e lacaios', hint: 'Um especial ou solo um pouco abaixo do alvo e um grupo de lacaios.' }),
+  Object.freeze({ id: 'horda', group: 'Básicas', label: 'Horda de lacaios', hint: 'Quatro ou mais lacaios iguais.' }),
+  Object.freeze({ id: 'bando', group: 'Básicas', label: 'Bando', hint: 'Um lacaio transformado em bando (AdA p. 388).' }),
+  Object.freeze({ id: 'chefe', group: 'Básicas', label: 'Chefe Final', hint: 'Um solo ou especial como chefe final, com arena e recursos (AdA p. 368).' }),
+  S('solo-guardas', 'Solo', 'Solo com dois guardas', [P('solo'), P('lackey', 3, 2)], 'O solo segura a atenção; os guardas cercam.'),
+  S('solo-matilha', 'Solo', 'Solo com uma matilha', [P('solo'), P('lackey', 4, 5)], 'Muitos lacaios fracos em volta de um solo.'),
+  S('solo-horda', 'Solo', 'Solo e uma horda', [P('solo'), P('lackey', 6, 8)], 'Horda grande de lacaios bem abaixo do solo.'),
+  S('solo-conselheiro', 'Solo', 'Solo com conselheiro', [P('solo'), P('special', 1)], 'Um especial um pouco abaixo apoia o solo.'),
+  S('solo-trio', 'Solo', 'Trio de solos', [P('solo', 0, 3)], 'Três solos iguais.'),
+  S('solo-rivais', 'Solo', 'Dois solos diferentes', [P('solo'), P('solo', 1)], 'Dois solos de ND vizinhos.'),
+  S('solo-pet', 'Solo', 'Solo com fera de estimação', [P('solo'), P('solo', 3)], 'Um solo e uma criatura bem mais fraca ao lado.'),
+  S('esp-guarda', 'Especial', 'Especial com guarda pessoal', [P('special'), P('lackey', 2, 2)], 'Conjurador ou líder atrás de dois lacaios fortes.'),
+  S('esp-lacaios', 'Especial', 'Especial com lacaios', [P('special'), P('lackey', 3, 4)], 'Quatro lacaios seguram a linha.'),
+  S('esp-horda', 'Especial', 'Especial comandando uma horda', [P('special'), P('lackey', 5, 8)], 'Uma horda e quem a comanda.'),
+  S('esp-guardacostas', 'Especial', 'Especial com guarda-costas', [P('special'), P('solo', 1)], 'Um solo protege o especial.'),
+  S('esp-protegido', 'Especial', 'Conjurador protegido', [P('special'), P('solo', 2), P('lackey', 4, 3)], 'Especial, um solo e lacaios na frente.'),
+  S('esp-dupla', 'Especial', 'Dois especiais com lacaios', [P('special', 0, 2), P('lackey', 4, 4)], 'Dois especiais iguais e lacaios.'),
+  S('esp-capitao', 'Especial', 'Capitão, tenentes e soldados', [P('special'), P('solo', 2, 2), P('lackey', 4, 4)], 'Uma cadeia de comando inteira.'),
+  S('esp-cabala', 'Especial', 'Cabala', [P('special', 0, 3)], 'Três especiais iguais, sem ninguém na frente.'),
+  S('lac-patrulha', 'Lacaios', 'Patrulha', [P('lackey', 0, 3)], 'Poucos lacaios fortes.'),
+  S('lac-grupo', 'Lacaios', 'Grupo de lacaios', [P('lackey', 0, 4)], 'Quatro lacaios iguais.'),
+  S('lac-horda', 'Lacaios', 'Horda grande', [P('lackey', 0, 8)], 'Muitos lacaios fracos.'),
+  S('lac-misto', 'Lacaios', 'Veteranos e recrutas', [P('lackey', 0, 2), P('lackey', 2, 4)], 'Dois lacaios fortes e quatro fracos.'),
+  S('lac-sargento', 'Lacaios', 'Lacaios com sargento', [P('solo'), P('lackey', 1, 4)], 'Um solo no comando de lacaios quase do mesmo ND.'),
+  S('misto-equipe', 'Misto', 'Equipe rival', [P('solo'), P('special', 1), P('lackey', 3, 2)], 'Solo, especial e lacaios: um grupo de aventureiros inimigo.'),
+  S('misto-exercito', 'Misto', 'Pequeno exército', [P('solo'), P('special', 2, 2), P('lackey', 4, 6)], 'Um pouco de tudo, em número.'),
+  S('misto-emboscada', 'Misto', 'Emboscada', [P('special', 0, 2), P('lackey', 2, 3)], 'Especiais escondidos e lacaios para segurar.'),
+  S('bando-dez', 'Bando', 'Um bando (cerca de dez)', [P('lackey', 0, 1, { bando: 'dez' })], 'Um bando de cerca de dez (AdA p. 388).'),
+  S('bando-cem', 'Bando', 'Um bando enorme (dezenas a cem)', [P('lackey', 0, 1, { bando: 'cem' })], 'Um bando de dezenas a cem (AdA p. 388).'),
+  S('bando-dois', 'Bando', 'Dois bandos', [P('lackey', 0, 2, { bando: 'dez' })], 'Dois bandos iguais.'),
+  S('bando-solo', 'Bando', 'Solo com um bando', [P('solo'), P('lackey', 1, 1, { bando: 'dez' })], 'Um solo e um bando de apoio.'),
+  S('bando-especial', 'Bando', 'Especial liderando um bando', [P('special'), P('lackey', 1, 1, { bando: 'dez' })], 'O bando faz o que o especial manda.'),
+  S('bando-lacaios', 'Bando', 'Bando com lacaios avulsos', [P('lackey', 0, 1, { bando: 'dez' }), P('lackey', 2, 3)], 'Um bando e alguns lacaios soltos.'),
+  S('chefe-lacaios', 'Chefe Final', 'Chefe final com lacaios', [P('solo', 0, 1, { chefe: true }), P('lackey', 3, 3)], 'Chefe final (AdA p. 368) e três lacaios.'),
+  S('chefe-escolta', 'Chefe Final', 'Chefe final com escolta', [P('solo', 0, 1, { chefe: true }), P('special', 2)], 'Chefe final e um especial de apoio.'),
+  S('chefe-conjurador', 'Chefe Final', 'Chefe final conjurador com guarda', [P('special', 0, 1, { chefe: true }), P('lackey', 2, 3)], 'Um especial como chefe final, atrás de lacaios.'),
+  S('chefe-bando', 'Chefe Final', 'Chefe final com um bando', [P('solo', 0, 1, { chefe: true }), P('lackey', 2, 1, { bando: 'dez' })], 'Chefe final e um bando.'),
+  S('chefe-horda', 'Chefe Final', 'Chefe final com uma horda', [P('solo', 0, 1, { chefe: true }), P('lackey', 5, 8)], 'Chefe final e uma horda.')
 ]);
+
+/** Grupos de estruturas, na ordem do menu. */
+export const STRUCTURE_GROUPS = Object.freeze([...new Set(STRUCTURES.map(s => s.group))]);
+
+/* ---------- ambientes e subtipos ---------- */
+
+/** Ambientes do montador: só entram ameaças com esse deslocamento na ficha (system.attributes.movement). */
+export const ENVIRONMENTS = Object.freeze([
+  Object.freeze({ id: 'aquatico', label: 'Aquático', move: 'swim' }),
+  Object.freeze({ id: 'aereo', label: 'Aéreo', move: 'fly' })
+]);
+
+/** Metros de um deslocamento da ficha: número (fichas antigas) ou { base }. */
+export const moveMeters = v => (v && typeof v === 'object' ? Number(v.base ?? v.value) : Number(v)) || 0;
+
+/** Subtipos do texto livre `system.detalhes.raca` ("Morto-vivo, Humano" → ['morto-vivo', 'humano']). "Bando" não conta. */
+export function subtypesOf(raca) {
+  return [...new Set(String(raca ?? '').split(/[,/;]/).map(s => fold(s)).filter(s => s && s !== 'bando'))];
+}
+
+/** A ameaça serve ao ambiente? Sem ambiente, todas servem. */
+export function fitsEnvironment(t, env) {
+  const e = ENVIRONMENTS.find(x => x.id === env);
+  return !e || !!t?.[e.move];
+}
+
+/**
+ * Subtipos para o filtro: os que aparecem em pelo menos `min` ameaças (abaixo disso costuma ser erro de digitação),
+ * com o nome como está na ficha e quantas têm. [{ id, label, count }], em ordem alfabética.
+ */
+export function subtypeOptions(list, min = 2) {
+  const map = new Map();
+  for (const t of list ?? []) for (const [i, id] of (t.subtypes ?? []).entries()) {
+    const row = map.get(id) ?? { id, label: (t.subtypeLabels?.[i] ?? id), count: 0 };
+    row.count++;
+    map.set(id, row);
+  }
+  return [...map.values()].filter(r => r.count >= min).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+}
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length) % list.length];
 const ofNd = (pool, nd, roles) => pool.filter(c => ndValue(c.nd) === nd && (!roles || roles.includes(c.role || 'solo')));
@@ -426,7 +508,44 @@ export function suggest(structure, target, pool, rng = Math.random) {
       if (c.length) { const e = entryOf(pick(c, rng)); e.chefe = { arena: '', recursos: [] }; add([e]); }
       break;
     }
-    default: break;
+    default: {
+      const def = STRUCTURES.find(x => x.id === structure);
+      return def?.parts ? suggestParts(def.parts, Math.floor(t), pool, rng) : [];
+    }
   }
   return hits.length ? pick(hits, rng) : [];
+}
+
+/**
+ * Estrutura por partes: acha os ND das partes que dão o alvo, com ameaças no `pool` para cada uma, e sorteia uma
+ * das combinações. Grupos de 4 ou mais lacaios podem variar de −2 a +4; partes de apoio, 1 passo para cima ou baixo.
+ */
+export function suggestParts(parts, target, pool, rng = Math.random) {
+  const variants = parts.map((x, i) => {
+    const qtys = x.role === 'lackey' && x.qty >= 4 && !x.bando ? [x.qty, x.qty - 1, x.qty + 1, x.qty - 2, x.qty + 2, x.qty + 4] : [x.qty];
+    const ds = i === 0 || x.d === 0 ? [x.d] : [x.d, x.d - 1, x.d + 1].filter(d => d > 0);
+    return ds.flatMap(d => qtys.map(q => ({ d, q })));
+  });
+  const combos = variants.reduce((acc, vs) => acc.flatMap(c => vs.map(v => [...c, v])), [[]]);
+  const hits = [];
+  for (let pi = 0; pi < NUMERIC_NDS.length; pi++) for (const combo of combos) {
+    const nds = combo.map(v => NUMERIC_NDS[pi - v.d]);
+    if (nds.some(n => n === undefined)) continue;
+    if (Math.floor(encounterNd(parts.map((x, i) => ({ nd: nds[i], qty: combo[i].q }))).nd) !== target) continue;
+    const lists = parts.map((x, i) => {
+      if (!x.bando) return ofNd(pool, nds[i], [x.role]);
+      const base = nds[i] - (x.bando === 'cem' ? 7 : 3);
+      return base >= 1 ? ofNd(pool, base, ['lackey']) : [];
+    });
+    if (lists.some(l => !l.length)) continue;
+    hits.push({ nds, combo, lists });
+  }
+  if (!hits.length) return [];
+  const h = pick(hits, rng);
+  return parts.map((x, i) => {
+    const e = entryOf(pick(h.lists[i], rng), h.combo[i].q);
+    if (x.bando) e.bando = { nd: String(h.nds[i]), comp: x.bando };
+    if (x.chefe) e.chefe = { arena: '', recursos: [] };
+    return e;
+  });
 }

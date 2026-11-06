@@ -220,6 +220,10 @@ Pelas regras de Heróis de Arton (p. 314–327). O resumo do domínio (regente, 
 
 Só o mestre. À esquerda, as ameaças dos compêndios (e fichas de NPC arrastadas para cá) com filtros de ND, papel, tipo e fonte. À direita, o encontro: ND, dificuldade para o nível do grupo e XP. **Montar por estrutura** sugere criaturas para um ND alvo. Cada criatura pode virar **Chefe Final** ou **Bando**. Embaixo: colocar na cena, rolar tesouro, dar XP e salvar.
 
+O montador tem 40 estruturas em seis grupos (básicas, solo, especial, lacaios, misto, bando e chefe final): cada uma acha o ND de cada parte que fecha o ND alvo (AdA p. 9). Os filtros **Subtipo** (o texto da ficha, como "dragão" ou "morto-vivo") e **Ambiente** (aquático: só quem nada; aéreo: só quem voa) valem para a lista e para as sugestões.
+
+No diretório de atores, o menu de uma ameaça tem **Chefe Final…**: escolha a arena e os recursos e o Toolkit cria uma cópia "(Chefe Final)" na mesma pasta, com os ajustes de AdA p. 368. A ficha original não muda.
+
 ![Encontros, montar](img/encontros-montar.webp)
 
 **Salvos:** os encontros guardados para abrir na sessão.

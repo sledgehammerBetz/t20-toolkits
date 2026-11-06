@@ -10,12 +10,13 @@ import { postCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
 import {
   ndValue, ndLabel, tier, TIER_LABELS, encounterNd, encounterNdOf, rewardNdOf, encounterXp, treasureRequests, treasureKind,
-  chefePlan, bandoPlan, multiplyFormula, describe, ARENAS, RECURSOS, SIZE_LABELS, SIZE_SQUARES, BANDO_COMPS, OUTCOMES
+  chefePlan, bandoPlan, multiplyFormula, describe, ARENAS, RECURSOS, SIZE_LABELS, SIZE_SQUARES, BANDO_COMPS, OUTCOMES,
+  subtypesOf, moveMeters, fitsEnvironment, recursosFor
 } from './encontros-rules.js';
 
 export const SETTING = 'encontros';
-const INDEX_KIND = 'npc-index-1';
-const FIELDS = ['system.attributes.nd', 'system.detalhes.role', 'system.detalhes.tipo', 'system.detalhes.tesouro', 'system.tracos.tamanho'];
+const INDEX_KIND = 'npc-index-2';
+const FIELDS = ['system.attributes.nd', 'system.detalhes.role', 'system.detalhes.tipo', 'system.detalhes.tesouro', 'system.tracos.tamanho', 'system.detalhes.raca', 'system.attributes.movement'];
 /** Habilidades do Bestiário de Arton, quando o módulo está ativo ("Bando", "Maior que a morte"). */
 const ABILITY_PACK = 'bestiario-de-arton.habilidades-do-bestiario';
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -63,7 +64,9 @@ export function toThreat(e, { uuid, source }) {
   return {
     uuid, source, name: e.name, img: e.img,
     nd: String(s.attributes?.nd ?? '').trim(), role: s.detalhes?.role ?? '', tipo: s.detalhes?.tipo ?? '',
-    tesouro: s.detalhes?.tesouro ?? '', size: s.tracos?.tamanho ?? 'med', key: fold(e.name)
+    tesouro: s.detalhes?.tesouro ?? '', size: s.tracos?.tamanho ?? 'med', key: fold(e.name),
+    subtypes: subtypesOf(s.detalhes?.raca), subtypeLabels: subtypeLabels(s.detalhes?.raca),
+    swim: moveMeters(s.attributes?.movement?.swim) > 0, fly: moveMeters(s.attributes?.movement?.fly) > 0
   };
 }
 
@@ -95,7 +98,18 @@ export function threatIndex({ refresh = false } = {}) {
 }
 export const invalidateThreats = () => { indexPromise = null; };
 
-/** Filtro da lista: { text, ndMin, ndMax, role, tipo, source }. */
+/** Nomes dos subtipos como estão na ficha, na mesma ordem de `subtypesOf`. */
+function subtypeLabels(raca) {
+  const seen = new Set();
+  return String(raca ?? '').split(/[,/;]/).map(x => x.trim()).filter(x => {
+    const k = fold(x);
+    if (!k || k === 'bando' || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** Filtro da lista: { text, ndMin, ndMax, role, tipo, source, env, subtipo }. */
 export function filterThreats(list, f = {}) {
   const text = fold(f.text);
   const lo = ndValue(f.ndMin) ?? 0, hi = ndValue(f.ndMax) ?? 99;
@@ -105,6 +119,8 @@ export function filterThreats(list, f = {}) {
     if (f.role && (t.role || 'solo') !== f.role) return false;
     if (f.tipo && t.tipo !== f.tipo) return false;
     if (f.source && t.source !== f.source) return false;
+    if (f.env && !fitsEnvironment(t, f.env)) return false;
+    if (f.subtipo && !(t.subtypes ?? []).includes(f.subtipo)) return false;
     return !text || t.key.includes(text);
   });
 }
@@ -398,7 +414,69 @@ export async function postEncounter(entries, { name = 'Encontro', notes = [], ti
 /* ---------- Rei da Arena: lembrete da ação de recurso ---------- */
 
 /** No fim do turno de um personagem jogador, avisa o mestre que o chefe pode ativar um recurso. */
+/**
+ * Chefe Final a partir de uma ficha de NPC do mundo (menu do diretório de atores): cria uma cópia "(Chefe Final)"
+ * na mesma pasta, com os ajustes de AdA p. 368 e o Rei da Arena escolhido. A ficha original não muda.
+ */
+export async function makeChefe(actor, chefe = { arena: '', recursos: [] }) {
+  if (!game.user?.isGM) throw new Error('Só o mestre cria chefes finais.');
+  if (actor?.type !== 'npc') throw new Error('Só ameaças (NPC) viram Chefe Final.');
+  if (actor.getFlag(MODULE_ID, 'chefe')) throw new Error(`${actor.name} já é um Chefe Final.`);
+  const max = recursosFor(actor.system?.attributes?.nd);
+  const clean = { arena: ARENAS.some(x => x.id === chefe?.arena) ? chefe.arena : '', recursos: [...new Set(chefe?.recursos ?? [])].filter(id => RECURSOS.some(r => r.id === id)).slice(0, max) };
+  const data = actor.toObject();
+  delete data._id;
+  const { plan } = await applyChefe(data, clean);
+  const made = await Actor.create(data);
+  const lacaio = (actor.system?.detalhes?.role ?? '') === 'lackey';
+  await postCard(null, {
+    tool: 'encontros', tone: 'success', title: `${made.name}`, whisper: 'gm',
+    rows: [['PV', String(plan.pvMax)], ['PM', plan.pmAdd ? `+${plan.pmAdd}` : ''], ['RD', plan.rd ? String(plan.rd) : ''], ['ND para XP e tesouro', ndLabel(plan.rewardNd)]],
+    note: `Chefe Final (Ameaças de Arton, p. 368): PV ×2, PM +2 por ND, Maior que a Morte, RD pelo patamar.${lacaio ? ' Atenção: lacaios não costumam ser bons chefes (AdA p. 368).' : ''}`
+  });
+  return made;
+}
+
+/** Janela do menu: arena e recursos (dois por patamar) e cria o chefe. */
+export async function promptChefe(actor) {
+  const nd = actor.system?.attributes?.nd;
+  const max = recursosFor(nd);
+  const arenas = ['<option value="">Sem arena</option>', ...ARENAS.map(x => `<option value="${x.id}">${escapeHtml(x.name)}</option>`)].join('');
+  const recursos = RECURSOS.map(r => `<label class="t20tk-en-check" title="${escapeHtml(describe(r, nd))}"><input type="checkbox" name="recurso" value="${r.id}"> ${escapeHtml(r.name)}</label>`).join(' ');
+  const result = await foundry.applications.api.DialogV2.wait({
+    window: { title: `Chefe Final: ${actor.name}`, icon: 'fa-solid fa-crown' },
+    content: `<p>Cria uma cópia de ${escapeHtml(actor.name)} como Chefe Final (Ameaças de Arton, p. 368). A ficha original não muda.</p>
+      <div class="form-group"><label>Arena</label><select name="arena">${arenas}</select></div>
+      <p>Recursos do Rei da Arena (até ${max} no patamar ${TIER_LABELS[Math.min(3, tier(nd))]}):</p><div class="t20tk-en-recursos">${recursos}</div>`,
+    buttons: [
+      { action: 'ok', label: 'Criar Chefe Final', icon: 'fa-solid fa-crown', default: true, callback: (event, button) => {
+        const form = button.form;
+        return { arena: form.elements.arena?.value ?? '', recursos: [...form.querySelectorAll('[name="recurso"]:checked')].map(i => i.value) };
+      } },
+      { action: 'cancel', label: 'Cancelar' }
+    ],
+    rejectClose: false
+  });
+  if (!result || result === 'cancel') return null;
+  if (result.recursos.length > max) ui.notifications.warn(`Só ${max} recursos neste patamar; ficaram os ${max} primeiros.`);
+  const made = await makeChefe(actor, result);
+  made?.sheet?.render(true);
+  return made;
+}
+
+/** Item "Chefe Final…" no menu das ameaças do diretório de atores. */
+function actorMenu(_app, options) {
+  if (options.some(o => o.t20tkChefe)) return;
+  const actorOf = li => game.actors.get(li?.dataset?.entryId ?? li?.dataset?.documentId);
+  options.push({
+    name: 'Chefe Final…', icon: '<i class="fa-solid fa-crown"></i>', t20tkChefe: true,
+    condition: li => game.user?.isGM && actorOf(li)?.type === 'npc' && !actorOf(li)?.getFlag(MODULE_ID, 'chefe'),
+    callback: li => promptChefe(actorOf(li)).catch(e => ui.notifications.error(`Encontros: ${e.message}`))
+  });
+}
+
 export function installEncontros() {
+  Hooks.on('getActorContextOptions', actorMenu);
   Hooks.on('updateCombat', async (combat, changed) => {
     if (!isActiveGM()) return;
     if (!('turn' in changed) && !('round' in changed)) return;
