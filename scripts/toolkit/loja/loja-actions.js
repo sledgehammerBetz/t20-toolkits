@@ -11,8 +11,10 @@ import { coinsOf, totalTC, formatTC, formatCoins, settlePay, settleReceive, MONE
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORY, PHYSICAL_TYPES, normalizeShop, packKind, classifyItem, shopSells, buyUnitTC, sellUnitTC,
-  barganhaResult, traderPerks, settle, coinDelta, sellUnits, OFFENDED_SECONDS, sellsSpells, catalogSpell, spellOffer
+  barganhaResult, traderPerks, settle, coinDelta, sellUnits, OFFENDED_SECONDS, sellsSpells, catalogSpell, spellOffer,
+  forgeOffer, upgradeQuote, upgradeKey, shopForgeProblems, pickLabel, hasPick
 } from './loja-rules.js';
+import { forgeCategory, currentUpgrades, upgradeFields } from '../fabricacao/forja-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 
 export const SETTING = 'loja';
@@ -62,7 +64,7 @@ function catalogEntry(e, { kind = '', label = '', core = false } = {}) {
   const c = classifyItem(e, kind);
   return {
     uuid: e.uuid, name: e.name, key: fold(e.name), img: e.img, price: Number(e.system?.preco) || 0,
-    qty: Math.max(1, Number(e.system?.qtd) || 1), type: e.type, tipo: e.system?.tipo ?? '', pack: kind,
+    qty: Math.max(1, Number(e.system?.qtd) || 1), type: e.type, tipo: e.system?.tipo ?? '', proficiencia: e.system?.proficiencia ?? '', pack: kind,
     category: c.category, mundane: c.mundane, book: e.system?.source ?? '', packLabel: label, core
   };
 }
@@ -122,6 +124,95 @@ export async function addSpellToCart(cart, uuid, kind, chosen = {}, qty = 1) {
   cart.spell[o.uuid] = o.spell;
   cart.buy[o.uuid] = (cart.buy[o.uuid] ?? 0) + qty;
   return o.uuid;
+}
+
+/* ---------- itens superiores e encantados ---------- */
+
+const forjaActions = () => import('../fabricacao/forja-actions.js');
+
+/** Nome do encanto pela lista do sistema (precisa do CONFIG). */
+export async function enchantNamer(cat) {
+  const { enchantLabel } = await forjaActions();
+  return k => enchantLabel(cat, k);
+}
+
+/** Entradas de vitrine dos itens superiores no balcão (`cart.forge`: { chave: { uuid, pick } }), a partir de `goods`. */
+export async function forgeGoods(cart, goods, shop = getShop()) {
+  const out = [];
+  if (!shop.superior) return out;
+  for (const [key, m] of Object.entries(cart?.forge ?? {})) {
+    if (!cart.buy?.[key]) continue;
+    const base = goods.find(g => g.uuid === m.uuid);
+    if (!base) continue;
+    const cat = forgeCategory({ type: base.type, system: { tipo: base.tipo, proficiencia: base.proficiencia } });
+    const label = await enchantNamer(cat);
+    if (shopForgeProblems(shop, cat, m.pick, { label }).length) continue;
+    const o = forgeOffer(base, m.pick, { label });
+    if (o) out.push(o);
+  }
+  return out;
+}
+
+/** Põe no balcão um item da vitrine com melhorias e encantos. Devolve a chave, ou null se a loja não aceita. */
+export async function addForgeToCart(cart, entry, pick, shop = getShop()) {
+  const o = forgeOffer(entry, pick);
+  if (!o || !shop.superior || shopForgeProblems(shop, o.forge.cat, pick).length) return null;
+  cart.forge ??= {};
+  cart.forge[o.uuid] = { uuid: entry.uuid, pick: o.forge.pick };
+  cart.buy[o.uuid] = (cart.buy[o.uuid] ?? 0) + 1;
+  return o.uuid;
+}
+
+/** Itens da ficha que a loja aprimora: [{ item, cat, state, basePrice }]. */
+export async function upgradeable(actor) {
+  const { sheetForgeables, baseItemPrice, isSpecificMagic } = await forjaActions();
+  return sheetForgeables(actor).map(item => ({ item, cat: forgeCategory(item), state: currentUpgrades(item), basePrice: baseItemPrice(item), specific: isSpecificMagic(item) }));
+}
+
+/** Oferta de aprimoramento de um item da ficha: entrada de vitrine com `upgrade`, ou null. */
+export async function upgradeOffer(actor, itemId, add, shop = getShop()) {
+  const { baseItemPrice, isSpecificMagic } = await forjaActions();
+  const item = actor?.items?.get(itemId);
+  const cat = forgeCategory(item);
+  if (!item || !cat || !shop.superior) return null;
+  const q = upgradeQuote({ cat, before: currentUpgrades(item), add, basePrice: baseItemPrice(item) });
+  if (!q) return null;
+  const label = await enchantNamer(cat);
+  const problems = shopForgeProblems(shop, cat, q.after, { label });
+  if (q.after.enchants.length > q.before.enchants.length && isSpecificMagic(item)) problems.push('Itens mágicos específicos não recebem encantos.');
+  if (problems.length) return { problems };
+  const newOnes = { upgrades: q.after.upgrades.filter(k => !q.before.upgrades.includes(k)), material: q.after.material !== q.before.material ? q.after.material : '', enchants: q.after.enchants.filter(k => !q.before.enchants.includes(k)) };
+  return {
+    uuid: upgradeKey(item.id, newOnes), name: `Aprimorar ${item.name}: ${pickLabel(cat, newOnes, { label })}`, img: item.img, price: q.diff, qty: 1,
+    category: 'aprimorar', mundane: !q.after.enchants.length, upgrade: { itemId: item.id, ...q, add: newOnes }, problems: []
+  };
+}
+
+/** Entradas de vitrine dos aprimoramentos no balcão (`cart.upgrade`: { chave: { itemId, add } }). */
+export async function upgradeGoods(actor, cart, shop = getShop()) {
+  const out = [];
+  for (const [key, m] of Object.entries(cart?.upgrade ?? {})) {
+    if (!cart.buy?.[key]) continue;
+    const o = await upgradeOffer(actor, m.itemId, m.add, shop);
+    if (o && !o.problems.length) out.push({ ...o, uuid: key });
+  }
+  return out;
+}
+
+/** Põe um aprimoramento no balcão. Devolve { key } ou { problems }. */
+export async function addUpgradeToCart(actor, cart, itemId, add, shop = getShop()) {
+  const o = await upgradeOffer(actor, itemId, add, shop);
+  if (!o) return { problems: ['Nada a aprimorar.'] };
+  if (o.problems.length) return { problems: o.problems };
+  cart.upgrade ??= {};
+  cart.upgrade[o.uuid] = { itemId, add: o.upgrade.add };
+  cart.buy[o.uuid] = 1;
+  return { key: o.uuid };
+}
+
+/** Tudo o que pode estar no balcão além da vitrine: magias, itens superiores e aprimoramentos. */
+export async function extraGoods(actor, cart, goods, shop = getShop()) {
+  return [...await spellGoods(cart, shop), ...await forgeGoods(cart, goods, shop), ...(actor ? await upgradeGoods(actor, cart, shop) : [])];
 }
 
 /* ---------- ficha ---------- */
@@ -184,7 +275,7 @@ export function cartLines(actor, cart, goods, shop = getShop()) {
   const lines = [];
   for (const [uuid, qty] of Object.entries(cart.buy ?? {})) {
     const g = goods.find(x => x.uuid === uuid);
-    if (g && qty > 0) lines.push({ side: 'buy', uuid, name: g.name, img: g.img, qty, unitTC: buyUnitTC(g.price, shop), mundane: g.mundane, pack: g.qty, entry: g });
+    if (g && qty > 0) lines.push({ side: 'buy', uuid, name: g.name, img: g.img, qty: g.upgrade ? 1 : qty, unitTC: buyUnitTC(g.price, shop), mundane: g.mundane, pack: g.qty, entry: g, ...(g.upgrade ? { max: 1 } : {}) });
   }
   const mine = sellable(actor, shop);
   for (const [id, qty] of Object.entries(cart.sell ?? {})) {
@@ -198,6 +289,7 @@ export function cartLines(actor, cart, goods, shop = getShop()) {
 async function boughtData(line) {
   let data;
   if (line.entry?.spell) data = await spellItemData(line.entry);
+  else if (line.entry?.forge) data = await forgedItemData(line.entry);
   else if (line.entry?.data) data = foundry.utils.deepClone(line.entry.data);
   else {
     const doc = await fromUuid(line.uuid);
@@ -223,8 +315,25 @@ async function spellItemData(entry) {
   return data;
 }
 
+/** Item da vitrine com as melhorias, o material e os encantos gravados como a Forja grava (preço base na flag). */
+async function forgedItemData(entry) {
+  const f = entry.forge;
+  let data;
+  if (entry.data) data = foundry.utils.deepClone(entry.data);
+  else {
+    const doc = await fromUuid(f.uuid);
+    if (!doc) throw new Error(`Não encontrei ${entry.name} no compêndio.`);
+    data = game.items.fromCompendium(doc);
+  }
+  foundry.utils.setProperty(data, 'system.upgrades', { ...(data.system?.upgrades ?? {}), ...upgradeFields(f.pick) });
+  foundry.utils.setProperty(data, 'system.preco', f.price);
+  foundry.utils.setProperty(data, `flags.${MODULE_ID}.basePrice`, f.basePrice);
+  foundry.utils.setProperty(data, `flags.${MODULE_ID}.shopForged`, true);
+  return data;
+}
+
 /** Item igual já na ficha para empilhar: consumíveis e tesouros de mesmo nome, que não foram fabricados. */
-const stackTarget = (actor, data) => (['consumivel', 'tesouro'].includes(data.type)
+const stackTarget = (actor, data) => (['consumivel', 'tesouro'].includes(data.type) && !data.flags?.[MODULE_ID]?.shopForged
   ? [...actor.items].find(i => i.type === data.type && i.name === data.name && !i.flags?.[MODULE_ID]?.crafted
     && (i.flags?.[MODULE_ID]?.magicBought?.augments ?? '') === (data.flags?.[MODULE_ID]?.magicBought?.augments ?? '')) ?? null
   : null);
@@ -237,7 +346,8 @@ const stackTarget = (actor, data) => (['consumivel', 'tesouro'].includes(data.ty
 export async function checkout(actor, cart, { barganha = 0, contactsActive = false, shop = getShop(), goods = null } = {}) {
   if (!actor?.isOwner) { ui.notifications.warn('Você não pode alterar esta ficha.'); return null; }
   if (offendedUntil(actor, shop) && !game.user.isGM) { ui.notifications.warn(`${shop.name} não quer negociar com ${actor.name}.`); return null; }
-  goods = [...(goods ?? await shopGoods(shop)), ...await spellGoods(cart, shop)];
+  goods ??= await shopGoods(shop);
+  goods = [...goods, ...await extraGoods(actor, cart, goods, shop)];
   const lines = cartLines(actor, cart, goods, shop);
   if (!lines.length) { ui.notifications.info('O balcão está vazio.'); return null; }
   const perks = traderInfo(actor, { contactsActive }).perks;
@@ -252,13 +362,29 @@ export async function checkout(actor, cart, { barganha = 0, contactsActive = fal
 
   // Itens primeiro (se algo falhar, o dinheiro não muda).
   const create = [];
-  for (const l of result.lines.filter(x => x.side === 'buy')) {
+  const upgrades = result.lines.filter(x => x.side === 'buy' && x.entry?.upgrade);
+  for (const l of result.lines.filter(x => x.side === 'buy' && !x.entry?.upgrade)) {
     const data = await boughtData(l);
     const existing = stackTarget(actor, data);
     if (existing) await existing.update({ 'system.qtd': (Number(existing.system?.qtd) || 0) + data.system.qtd });
     else create.push(data);
   }
-  if (create.length) await actor.createEmbeddedDocuments('Item', create);
+  const created = create.length ? await actor.createEmbeddedDocuments('Item', create) : [];
+  if (created.some(i => i.flags?.[MODULE_ID]?.shopForged)) {
+    const { addUpgradeEffects } = await forjaActions();
+    for (const item of created.filter(i => i.flags?.[MODULE_ID]?.shopForged)) {
+      const st = currentUpgrades(item);
+      await addUpgradeEffects(item, [...st.upgrades, ...st.enchants]);
+    }
+  }
+  if (upgrades.length) {
+    const { applyForge } = await forjaActions();
+    for (const l of upgrades) {
+      const u = l.entry.upgrade;
+      const item = actor.items.get(u.itemId);
+      if (item) await applyForge(item, { before: u.before, after: u.after, price: u.price, basePrice: u.basePrice, actorName: shop.name });
+    }
+  }
   const remove = [];
   for (const l of result.lines.filter(x => x.side === 'sell')) {
     const item = actor.items.get(l.id);

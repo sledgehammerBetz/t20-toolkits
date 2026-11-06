@@ -4,6 +4,7 @@
  * por 5 ou mais. Negociação (JdA p. 93) e Comerciante (JdA p. 69): vende 10% mais caro, não soma com barganha.
  * Contatos no Submundo (JdA p. 73): −20% em itens mundanos, poções e pergaminhos, não soma com barganha.
  * Magias como pergaminho ou poção: T$ 30 × PM² (JdA p. 333), aprimoramentos somam no PM da poção.
+ * Itens superiores e encantados (JdA p. 164–167 e 334): preço do item + melhorias + material + encantos; aprimorar paga a diferença.
  * Troco realista (Regras da mesa): prata abaixo do limiar de ouro, ouro a partir dele. Monitor de dinheiro: cartão ao mestre.
  * Personagem: Car 2, Diplomacia treinada, Negociação, 2 TO e uma Espada curta.
  */
@@ -231,10 +232,50 @@ export function lojaBatch(context) {
       assert.equal(A.traderInfo(aprendiz).money, 100);
     });
 
+    it('itens superiores e encantados: preço do livro, encantos só onde vende mágicos, aprimorar paga a diferença', async () => {
+      const espadaE = { uuid: 'E', name: 'Espada curta', price: 10, type: 'arma', tipo: '', category: 'armas', mundane: true, qty: 1 };
+      const sup = R.forgeOffer(espadaE, { upgrades: ['accurate'] });
+      assert.include(sup, { price: 310, mundane: true, category: 'armas', name: 'Espada curta (Certeira)' });
+      const mag = R.forgeOffer(espadaE, { upgrades: ['accurate'], enchants: ['x'] });
+      assert.include(mag, { price: 18310, mundane: false, category: 'magicos' });
+      assert.isNull(R.forgeOffer(espadaE, {}), 'sem escolha, não é superior');
+      assert.isNull(R.forgeOffer({ ...espadaE, category: 'magicos' }, { upgrades: ['accurate'] }), 'item mágico específico fica de fora');
+      assert.match(R.shopForgeProblems(R.normalizeShop({ magic: false }), 'arma', { enchants: ['x'] }).join(' '), /não vende itens mágicos/);
+      assert.isEmpty(R.shopForgeProblems(R.normalizeShop({ magic: true }), 'arma', { enchants: ['x'] }));
+      assert.match(R.shopForgeProblems(R.normalizeShop({}), 'arma', { upgrades: ['pungent'] }).join(' '), /exige/);
+      assert.include(R.upgradeQuote({ cat: 'arma', before: { upgrades: ['accurate'] }, add: { upgrades: ['cruel'] }, basePrice: 10 }), { price: 3010, oldPrice: 310, diff: 2700 });
+      assert.isNull(R.upgradeQuote({ cat: 'arma', before: { upgrades: ['accurate'] }, add: { upgrades: ['accurate'] }, basePrice: 10 }));
+
+      const shop = R.normalizeShop({ superior: true });
+      const ferreira = await makeActor('Freguesa', { system: { dinheiro: { to: 500, tp: 0, tc: 0 } } });
+      const goods = await A.getShopCatalog();
+      const espada = goods.find(r => r.name === 'Espada curta' && r.core);
+      const cart = { buy: {}, sell: {}, spell: {}, forge: {}, upgrade: {} };
+      assert.ok(await A.addForgeToCart(cart, espada, { upgrades: ['accurate'] }, shop));
+      assert.isNull(await A.addForgeToCart({ buy: {} }, espada, { enchants: ['x'] }, R.normalizeShop({ magic: false })));
+      const done = await A.checkout(ferreira, cart, { shop, goods });
+      assert.equal(done.result.buy, 3100);
+      const item = ferreira.items.find(i => i.name === 'Espada curta');
+      assert.equal(item.system.upgrades.melhoria1, 'accurate');
+      assert.equal(item.system.preco, 310);
+      assert.equal(item.flags['t20-toolkit'].basePrice, 10);
+
+      const cart2 = { buy: {}, sell: {}, spell: {}, forge: {}, upgrade: {} };
+      const add = await A.addUpgradeToCart(ferreira, cart2, item.id, { upgrades: ['cruel'] }, shop);
+      assert.ok(add.key, add.problems?.join(' '));
+      const up = await A.checkout(ferreira, cart2, { shop, goods });
+      assert.equal(up.result.buy, 27000, 'paga só a diferença: T$ 3.010 − T$ 310');
+      const after = ferreira.items.get(item.id);
+      assert.deepEqual([after.system.upgrades.melhoria1, after.system.upgrades.melhoria2], ['accurate', 'cruel']);
+      assert.equal(after.system.preco, 3010);
+      assert.equal(A.traderInfo(ferreira).money, 50000 - 3100 - 27000);
+      assert.match((await A.addUpgradeToCart(ferreira, { buy: {} }, item.id, { upgrades: ['pungent', 'atrocious', 'balanced'] }, shop)).problems?.join(' ') ?? '', /até 4|melhoria/);
+    });
+
     it('a janela abre em todas as abas', async () => {
       const L = await tk('loja/loja-app.js');
       const app = await openApp(() => L.openLoja({ actor: mercador }));
-      for (const view of ['magias', 'vender', 'balcao', 'mestre', 'vitrine']) {
+      for (const view of ['magias', 'aprimorar', 'vender', 'balcao', 'mestre', 'vitrine']) {
         app.ui.view = view;
         await app.render();
         await waitFor(() => app.element.querySelector(`[data-view="${view}"][aria-pressed="true"]`), { what: `a aba ${view}` });
