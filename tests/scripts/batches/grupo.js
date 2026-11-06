@@ -206,7 +206,8 @@ export function grupoBatch(context) {
         st.close();
         assert.ok(result, 'o tesouro não terminou');
         assert.match(st.steps[0].label, /^Dinheiro \(Tabela 8-1, ND 1\)/);
-        assert.match(st.steps[1].label, /^Itens \(Tabela 8-1, ND 1\)/);
+        const itens = st.steps.findIndex(x => /^Itens \(Tabela 8-1, ND 1\)/.test(x.label));
+        assert.isAbove(itens, 0, 'o dado dos Itens vem depois do Dinheiro (e das moedas, se saíram)');
         assert.equal(result.rolls[0].d, st.steps[0].total);
         assert.equal(st.steps[0].by, game.user.name);
 
