@@ -291,6 +291,22 @@ async function applyOnUseEffects(item, form) {
 
 const blank = v => ['', '0', undefined, null].includes(v);
 
+/**
+ * Um aprimoramento marcado no formulário maximiza ou minimiza o dano (mudança CUSTOM `dano` = max/min)?
+ * O sistema leva isso em `options.minmax` da rolagem, que a prévia não recebe: aqui a prévia lê do formulário.
+ */
+export function forcedMinmax(item, form = {}) {
+  const applied = foundry.utils.expandObject(form).aprs ?? {};
+  let out = null;
+  for (const [id, v] of Object.entries(applied)) {
+    if (!v?.aplica) continue;
+    const effect = item?.actor?.effects?.get?.(id) ?? item?.effects?.get?.(id);
+    const ch = (effect?.changes ?? []).find(c => c.key === 'dano' && Number(c.mode) === 0 && ['max', 'min'].includes(c.value));
+    if (ch) out = ch.value;
+  }
+  return out;
+}
+
 /** Ataque e dano que a arma, magia ou poder rolaria com o formulário como está. */
 export async function previewFor(item, form = {}) {
   const { simplifyRollFormula } = game.tormenta20.dice;
@@ -317,9 +333,11 @@ export async function previewFor(item, form = {}) {
       await clone.rollDamage({ options: { minmax } });
       return clone.system.rolled;
     };
-    const lo = await run(false, 'min'), hi = await run(false, 'max');
+    const forced = forcedMinmax(item, form);
+    const [mn, mx] = forced ? [forced, forced] : ['min', 'max'];
+    const lo = await run(false, mn), hi = await run(false, mx);
     const isWeapon = clone.type === 'arma';
-    const clo = isWeapon ? await run(true, 'min') : null, chi = isWeapon ? await run(true, 'max') : null;
+    const clo = isWeapon ? await run(true, mn) : null, chi = isWeapon ? await run(true, mx) : null;
     for (const r of dano) {
       if (!lo[r.name] || !hi[r.name]) continue;
       out.damage.push({

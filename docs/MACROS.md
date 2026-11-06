@@ -119,7 +119,7 @@ Voltar ao [guia](GUIA.md).
 | `grupo.add` | add(actor) põe no grupo. **mestre** |
 | `grupo.remove` | remove(actor) tira do grupo. **mestre** |
 | `grupo.rest` | rest() abre o descanso do sistema com todo o grupo. **mestre** |
-| `grupo.rollTest` | rollTest(actor, 'luta', { cd }) rola a perícia e posta o veredito. |
+| `grupo.rollTest` | rollTest(actor, 'luta', { cd, dialog }) rola a perícia direto (dialog: true abre a janela de aprimoramentos) e posta o veredito. |
 | `grupo.requestTest` | requestTest({ skill: 'perc', cd, actors, secret }) pede o teste aos jogadores. **mestre** |
 | `grupo.rollTreasure` | rollTreasure({ nd, kind, count, post, deliver, actor }) rola a Tabela 8-1. |
 
