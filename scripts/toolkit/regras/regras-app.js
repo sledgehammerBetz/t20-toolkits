@@ -294,8 +294,6 @@ export function setupBody(draft) {
       ${Object.entries(PERFORMANCE_PROFILES).map(([id, p]) => `<button type="button" class="t20tk-setup-card" data-action="setupProfile" data-profile="${id}">
         <b>Perfil ${escapeHtml(p.label)}</b><span>${escapeHtml(p.text)}</span></button>`).join('')}
       </div>
-      <p class="t20tk-eyebrow">Itens</p>
-      ${policy({ key: 'upgradePrice', title: 'Preço das melhorias e encantos', source: 'JdA p. 164–167 e 334', text: 'Na aba de melhorias do item, trocar uma melhoria, o material especial ou um encanto refaz o preço: preço base + T$ 300 / 3.000 / 9.000 / 18.000 pelas melhorias, o material e T$ 18.000 / 36.000 / 72.000 pelos encantos. O preço base fica guardado no item e pode ser corrigido lá. A aba ganha um quadro com a conta, a CD extra de fabricação e os PM sacrificados.', value: rules.upgradePrice, gm, options: ONOFF })}
       <p class="t20tk-eyebrow">Automações</p>${group('auto')}
       <p class="t20tk-eyebrow">Mesa</p>${group('mesa')}`;
   } else {

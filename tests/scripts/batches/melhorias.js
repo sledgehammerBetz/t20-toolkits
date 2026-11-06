@@ -88,7 +88,7 @@ export function melhoriasBatch(context) {
       await waitFor(() => sword.system.upgrades.melhoria1 === 'accurate', { what: 'gravar a melhoria' });
       await waitFor(() => price() === 315, { what: 'o preço novo' });
       await waitFor(() => box()?.textContent.includes('315'), { what: 'o quadro redesenhado' });
-      await sword.sheet.close();
+      await sword.sheet.close({ animate: false });
       await sword.update({ 'system.upgrades.melhoria1': '', 'system.enableAutoUpgrades': true });
     });
 
@@ -109,7 +109,7 @@ export function melhoriasBatch(context) {
       assert.include(Fr.upgradesFor('arma').map(u => u.key), 'hb-runica');
       assert.notInclude(Fr.upgradesFor('leve').map(u => u.key), 'hb-runica');
       assert.include(Fo.enchantsFor('leve').map(e => e.key), 'hb-brilhante');
-      await sword.update({ 'system.upgrades.melhoria1': 'hb-runica' });
+      await sword.update({ 'system.upgrades.melhoria1': 'hb-runica', 'system.enableAutoUpgrades': true });
       assert.equal(price(), 315, 'conta como uma melhoria');
       assert.equal(await Fo.addUpgradeEffects(sword, ['hb-runica']), 1);
       assert.isTrue(sword.effects.some(e => e.flags?.tormenta20?.upgrade === 'hb-runica'), 'efeito no uso da arma');
