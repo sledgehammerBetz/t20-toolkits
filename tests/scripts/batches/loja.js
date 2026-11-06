@@ -186,8 +186,9 @@ export function lojaBatch(context) {
       assert.isTrue(M.shouldAnnounce({ mode: 'all', byGM: true }));
       assert.isFalse(M.shouldAnnounce({ mode: 'all', byGM: true, option: true }));
       assert.equal(M.formatDelta(M.moneyDelta({ to: 1, tp: 5 }, { to: 3, tp: 0 })), '+2 TO, −5 T$');
-      await T.setTableRules({ moneyMonitor: 'all' });
       const rico = await makeActor('Monitorado', { system: { dinheiro: { to: 0, tp: 10, tc: 0 } } });
+      await new Promise(r => setTimeout(r, 200));
+      await T.setTableRules({ moneyMonitor: 'all' });
       const cards = () => game.messages.contents.filter(m => m.flags?.['t20-toolkit']?.moneyMonitor?.actor === rico.uuid);
       await rico.update({ 'system.dinheiro.tp': 15 });
       await rico.update({ 'system.dinheiro.to': 2 });

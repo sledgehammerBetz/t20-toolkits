@@ -300,12 +300,6 @@ export function setupBody(draft) {
       ${Object.entries(PERFORMANCE_PROFILES).map(([id, p]) => `<button type="button" class="t20tk-setup-card" data-action="setupProfile" data-profile="${id}">
         <b>Perfil ${escapeHtml(p.label)}</b><span>${escapeHtml(p.text)}</span></button>`).join('')}
       </div>
-      <p class="t20tk-eyebrow">Dinheiro</p>
-      ${policy({ key: 'realChange', title: 'Troco realista', source: 'economia de Arton', text: 'O dia a dia é em prata. Abaixo do limiar de ouro, a Loja, a Fabricação e a Forja pagam com prata e cobre, e o ouro só entra se faltar prata; o troco volta em prata e cobre. A partir do limiar, paga-se com ouro primeiro e o troco pode vir em ouro. O valor é o mesmo; só mudam as moedas que trocam de mão, e o cartão do chat mostra as moedas entregues e o troco. Desligado, paga do cobre ao ouro e devolve em prata e cobre.', value: rules.realChange, gm, options: ONOFF })}
-      ${policy({ key: 'goldThreshold', title: 'Limiar do ouro', source: 'troco realista', text: 'A partir de que valor um negócio usa tibares de ouro.', value: rules.goldThreshold, gm,
-        options: [{ value: 100, label: 'T$ 100' }, { value: 500, label: 'T$ 500' }, { value: 1000, label: 'T$ 1.000', tone: 'on' }, { value: 5000, label: 'T$ 5.000' }] })}
-      ${policy({ key: 'moneyMonitor', title: 'Monitor de dinheiro', source: 'chat do mestre', text: 'Quando as moedas de uma ficha mudam, o mestre recebe um cartão sussurrado com antes, mudança e agora. Mudanças seguidas viram um cartão só. A Loja, a Fabricação e a Forja já mostram o próprio cartão e não repetem o aviso. <b>Jogadores:</b> só o que os jogadores mudam. <b>Tudo:</b> também o que o mestre e as macros mudam.', value: rules.moneyMonitor, gm,
-        options: [{ value: 'off', label: 'Desligado', tone: 'off' }, { value: 'players', label: 'Jogadores' }, { value: 'all', label: 'Tudo', tone: 'on' }] })}
       <p class="t20tk-eyebrow">Automações</p>${group('auto')}
       <p class="t20tk-eyebrow">Mesa</p>${group('mesa')}`;
   } else {
