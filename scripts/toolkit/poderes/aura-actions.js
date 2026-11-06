@@ -12,6 +12,7 @@ import { chatCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
 import { enabled, sceneKey } from './poderes-actions.js';
 import { installDevoto, syncMedo } from './aura-devoto.js';
+import { installAuraModelo } from './aura-modelo.js';
 import { AURA_NAME, isAuraSource, auraRadius, auraAmount, burnsIn, planAura, diffMirrors, isDamage } from './aura-rules.js';
 
 const auraFlag = e => e?.flags?.[MODULE_ID]?.aura ?? null;
@@ -169,6 +170,7 @@ export function installAuras() {
   if (installed) return;
   installed = true;
   installDevoto();
+  installAuraModelo();
   Hooks.on('canvasReady', queueSync);
   Hooks.on('updateToken', (doc, change) => { if ('x' in change || 'y' in change || 'disposition' in change || 'hidden' in change) queueSync(); });
   Hooks.on('createToken', queueSync);

@@ -278,6 +278,66 @@ export function poderesBatch(context) {
     });
   });
 
+  describe('Modelo de Aura', function () {
+    this.timeout(30000);
+    let MR, M, dono, perto, longe, inimigo, scene, tokDono, tokPerto, tokLonge, tokInimigo, effect;
+    const copies = actor => actor.effects.filter(e => e.flags?.['t20-toolkit']?.auraCopia);
+
+    before(async () => {
+      MR = await tk('poderes/aura-modelo-rules.js');
+      M = await tk('poderes/aura-modelo.js');
+      dono = await makeActor('Dono da aura');
+      perto = await makeActor('Aliado na aura');
+      longe = await makeActor('Aliado fora da aura');
+      inimigo = await makeActor('Inimigo na aura');
+      // Grade de 100 px = 1,5 m: 300 px = 4,5 m.
+      scene = await Scene.create({ name: '[Teste] Modelo de Aura', width: 3000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      const made = await scene.createEmbeddedDocuments('Token', [
+        { name: 'Dono', actorId: dono.id, actorLink: true, x: 0, y: 0, disposition: 1 },
+        { name: 'Perto', actorId: perto.id, actorLink: true, x: 300, y: 0, disposition: 1 },
+        { name: 'Longe', actorId: longe.id, actorLink: true, x: 1500, y: 0, disposition: 1 },
+        { name: 'Inimigo', actorId: inimigo.id, actorLink: true, x: 0, y: 300, disposition: -1 }
+      ]);
+      [tokDono, tokPerto, tokLonge, tokInimigo] = ['Dono', 'Perto', 'Longe', 'Inimigo'].map(n => made.find(t => t.name === n));
+      [effect] = await dono.createEmbeddedDocuments('ActiveEffect', [{ name: 'Estandarte', img: 'icons/svg/aura.svg', changes: [{ key: 'system.attributes.defesa.bonus', mode: 2, value: '2' }] }]);
+      await M.setAuraModel(effect, { radius: 9, who: 'aliados' });
+    });
+    after(async () => { await scene?.delete(); await cleanup(); });
+
+    it('regras: raio 0 não é aura; aliados, inimigos e todos', () => {
+      assert.isFalse(MR.modelConfig({ radius: 0 }).enabled);
+      assert.equal(MR.modelConfig({ radius: 9, who: 'x' }).who, 'aliados');
+      assert.isTrue(MR.affects('aliados', 1, 1) && !MR.affects('aliados', 1, -1));
+      assert.isTrue(MR.affects('inimigos', 1, -1) && !MR.affects('inimigos', 1, 0), 'neutro não é inimigo');
+      assert.isTrue(MR.affects('todos', 1, -1));
+      const plan = MR.planModels([{ token: 'a', disposition: 1, radius: 9, who: 'aliados', name: 'X' }, { token: 'b', disposition: 1, radius: 9, who: 'aliados', name: 'X' }],
+        [{ id: 'c', disposition: 1 }], () => 3);
+      assert.lengthOf(plan.get('c'), 1, 'mesma aura não acumula');
+    });
+
+    it('a cópia vai só para o aliado dentro do raio e acompanha a configuração', async () => {
+      await M.syncModels(scene);
+      assert.lengthOf(copies(perto), 1);
+      assert.equal(copies(perto)[0].changes[0].value, '2');
+      assert.lengthOf(copies(longe), 0);
+      assert.lengthOf(copies(inimigo), 0);
+      assert.lengthOf(copies(dono), 0, 'o dono já tem o próprio efeito');
+      await M.setAuraModel(dono.effects.get(effect.id), { radius: 9, who: 'inimigos' });
+      await M.syncModels(scene);
+      assert.lengthOf(copies(perto), 0);
+      assert.lengthOf(copies(inimigo), 1);
+    });
+
+    it('mudança no efeito recria a cópia; desligar tira', async () => {
+      await dono.effects.get(effect.id).update({ changes: [{ key: 'system.attributes.defesa.bonus', mode: 2, value: '3' }] });
+      await M.syncModels(scene);
+      assert.equal(copies(inimigo)[0].changes[0].value, '3');
+      await dono.effects.get(effect.id).update({ disabled: true });
+      await M.syncModels(scene);
+      assert.lengthOf(copies(inimigo), 0);
+    });
+  });
+
   describe('Aura Sagrada', function () {
     this.timeout(30000);
     let AU, paladino, perto, longe, scene, tokP, tokPerto, tokLonge;
