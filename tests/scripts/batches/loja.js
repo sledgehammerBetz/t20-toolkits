@@ -3,6 +3,7 @@
  * Barganha (Diplomacia, diário "Perícias" do sistema): 10% se passar, 20% se passar por 10 ou mais, ofensa se falhar
  * por 5 ou mais. Negociação (JdA p. 93) e Comerciante (JdA p. 69): vende 10% mais caro, não soma com barganha.
  * Contatos no Submundo (JdA p. 73): −20% em itens mundanos, poções e pergaminhos, não soma com barganha.
+ * Magias como pergaminho ou poção: T$ 30 × PM² (JdA p. 333), aprimoramentos somam no PM da poção.
  * Troco realista (Regras da mesa): prata abaixo do limiar de ouro, ouro a partir dele. Monitor de dinheiro: cartão ao mestre.
  * Personagem: Car 2, Diplomacia treinada, Negociação, 2 TO e uma Espada curta.
  */
@@ -205,10 +206,35 @@ export function lojaBatch(context) {
       await T.setTableRules({ moneyMonitor: 'off' });
     });
 
-    it('a janela abre nas quatro abas', async () => {
+    it('magias: pergaminho e poção a T$ 30 × PM², aprimoramentos e círculo da loja', async () => {
+      const fake = { uuid: 'Teste.X', name: 'Magia Teste', img: '', system: { circulo: 2, ativacao: { custo: 3 }, alvo: '1 criatura' },
+        effects: [{ _id: 'a1', name: 'Aumenta', flags: { tormenta20: { onuse: true, custo: '2', aumenta: true } } }] };
+      assert.include(R.spellOffer(fake, 'pergaminho'), { price: 270, category: 'pocoes', mundane: true, name: 'Pergaminho de Magia Teste' });
+      const p = R.spellOffer(fake, 'pocao', { a1: 2 });
+      assert.include(p, { price: 30 * 49, pm: 7, name: 'Poção de Magia Teste (7 PM)', uuid: 'magia|pocao|a1x2|Teste.X' });
+      assert.isNull(R.spellOffer({ ...fake, system: { circulo: 1 } }, 'pocao'), 'sem alvo nem área, não vira poção');
+      assert.isTrue((await A.shopSpells(R.normalizeShop({ spellCircle: 1 }))).every(s => (s.circle ?? 1) <= 1));
+      assert.isEmpty(await A.shopSpells(R.normalizeShop({ potions: false })));
+      const cura = (await A.shopSpells(R.normalizeShop({}))).find(s => s.name === 'Curar Ferimentos');
+      assert.ok(cura, 'Curar Ferimentos está à venda');
+      const aprendiz = await makeActor('Aprendiz', { system: { dinheiro: { to: 0, tp: 100, tc: 0 } } });
+      const cart = { buy: {}, sell: {}, spell: {} };
+      await A.addSpellToCart(cart, cura.uuid, 'pergaminho');
+      await A.addSpellToCart(cart, cura.uuid, 'pergaminho');
+      await A.addSpellToCart(cart, cura.uuid, 'pocao');
+      assert.equal(Object.keys(cart.buy).length, 2);
+      const done = await A.checkout(aprendiz, cart, { shop: R.normalizeShop({}), goods: [] });
+      assert.equal(done.result.buy, 900, 'três itens de 1 PM a T$ 30');
+      const scroll = aprendiz.items.find(i => i.system.tipo === 'scroll');
+      assert.include({ name: scroll?.name, qtd: scroll?.system.qtd, preco: scroll?.system.preco }, { name: 'Pergaminho de Curar Ferimentos', qtd: 2, preco: 30 });
+      assert.ok(aprendiz.items.find(i => i.system.tipo === 'potion'), 'a poção entrou na ficha');
+      assert.equal(A.traderInfo(aprendiz).money, 100);
+    });
+
+    it('a janela abre em todas as abas', async () => {
       const L = await tk('loja/loja-app.js');
       const app = await openApp(() => L.openLoja({ actor: mercador }));
-      for (const view of ['vender', 'balcao', 'mestre', 'vitrine']) {
+      for (const view of ['magias', 'vender', 'balcao', 'mestre', 'vitrine']) {
         app.ui.view = view;
         await app.render();
         await waitFor(() => app.element.querySelector(`[data-view="${view}"][aria-pressed="true"]`), { what: `a aba ${view}` });

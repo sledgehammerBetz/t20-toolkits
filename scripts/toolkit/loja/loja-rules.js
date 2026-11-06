@@ -10,9 +10,12 @@
  * - Contatos no Submundo (Ladino, JdA p. 73): itens mundanos, poções e pergaminhos com 20% de desconto, não cumulativo
  *   com barganha e outros descontos.
  * - Venda: o mestre define a fração do preço que a loja paga (padrão metade).
+ * - Magias como pergaminho ou poção (JdA cap. 8): preço T$ 30 × PM² (o custo da magia; na poção, mais os
+ *   aprimoramentos escolhidos). Poção só de magia com alvo ou área (Granada se tiver área, Óleo se o alvo for objeto).
  * Quando dois ajustes não se acumulam, vale o melhor para o personagem.
  */
 import { toTC } from '../core/wallet.js';
+import { magicRecipe, augmentTag } from '../fabricacao/fabricacao-rules.js';
 
 export const CATEGORIES = Object.freeze([
   Object.freeze({ id: 'armas', label: 'Armas', icon: 'fa-khanda' }),
@@ -42,7 +45,9 @@ export const DEFAULT_SHOP = Object.freeze({
   barganha: true,          // o negociante aceita barganhar
   will: 2,                 // bônus de Vontade do negociante
   magic: false,            // vende itens mágicos permanentes
-  potions: true            // vende poções e pergaminhos
+  potions: true,           // vende poções e pergaminhos
+  spells: true,            // faz pergaminhos e poções de qualquer magia (aba Magias)
+  spellCircle: 5           // círculo máximo dessas magias
 });
 
 const n = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -79,7 +84,9 @@ export function normalizeShop(raw = {}) {
     barganha: s.barganha !== false,
     will: clampPct(s.will, -10, 40, DEFAULT_SHOP.will),
     magic: !!s.magic,
-    potions: s.potions !== false
+    potions: s.potions !== false,
+    spells: s.spells !== false,
+    spellCircle: clampPct(s.spellCircle, 1, 5, DEFAULT_SHOP.spellCircle)
   };
 }
 
@@ -193,6 +200,42 @@ export function sellUnits(item, category) {
   const price = Math.max(0, n(item?.system?.preco));
   if (category === 'municao') return { units: Math.floor(qtd / AMMO_PACK), price, pack: AMMO_PACK };
   return { units: qtd, price, pack: 1 };
+}
+
+/* ---------- magias como pergaminho ou poção ---------- */
+
+/** A loja tem a aba Magias? */
+export const sellsSpells = shop => !!shop?.spells && shop?.potions !== false;
+
+/** Chave do balcão de uma magia: tipo, aprimoramentos e UUID. */
+export const spellKey = (uuid, kind, tag = '') => `magia|${kind}|${tag}|${uuid}`;
+
+/** Registro do catálogo de magias → o formato que a Fabricação lê ({ id, uuid, name, img, system, effects }). */
+export function catalogSpell(s) {
+  return {
+    id: s?.id ?? null, uuid: s?.uuid ?? '', name: s?.name ?? '', img: s?.img ?? '',
+    system: { circulo: s?.circle ?? 1, ativacao: { custo: s?.cost ?? 0 }, alvo: s?.target ?? '', area: s?.area ?? '' },
+    effects: s?._eng6RawEffects ?? []
+  };
+}
+
+/**
+ * Oferta de uma magia como pergaminho ('pergaminho') ou poção ('pocao'), com os aprimoramentos `chosen` ({ id: vezes },
+ * só na poção). Devolve uma entrada de vitrine ({ uuid: chave do balcão, name, price, category, mundane, spell, ... })
+ * ou null se a magia não vira esse item.
+ */
+export function spellOffer(spell, kind, chosen = {}) {
+  const r = magicRecipe(spell, kind, { chosen: kind === 'pocao' ? chosen : {} });
+  if (!r || (kind === 'pocao' && !r.potionOk)) return null;
+  const tag = augmentTag(r.chosen);
+  const picked = Object.fromEntries(r.chosen.map(a => [a.id, a.times]));
+  return {
+    uuid: spellKey(spell.uuid, kind, tag), name: `${r.name}${kind === 'pocao' && r.chosen.length ? ` (${r.pm} PM)` : ''}`, key: '',
+    img: spell.img ?? '', price: r.price, qty: 1, type: 'consumivel', tipo: kind === 'pocao' ? 'potion' : 'scroll', pack: '',
+    category: 'pocoes', mundane: true, book: '', packLabel: '', core: false,
+    pm: r.pm, circle: r.circle, kindLabel: r.kindLabel, augments: r.augments, chosen: r.chosen,
+    spell: { uuid: spell.uuid, kind, chosen: picked }
+  };
 }
 
 /** Uma semana em segundos (negociante ofendido). */
