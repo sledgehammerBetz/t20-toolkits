@@ -1,6 +1,6 @@
 /**
  * Loja — janela do Toolkit.
- * Vitrine (o que a loja vende), Vender (itens da ficha), Balcão (compra e venda juntas, barganha, troco) e,
+ * Vitrine (o que a loja vende), Magias (pergaminhos e poções feitos de qualquer magia, com aprimoramentos na poção), Vender (itens da ficha), Balcão (compra e venda juntas, barganha, troco) e,
  * para o mestre, a configuração da loja (preços, venda, barganha, vitrine escolhida a dedo).
  */
 import { watchActor } from '../ui/live-refresh.js';
@@ -9,11 +9,13 @@ import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
-import { CATEGORIES, CATEGORY, buyUnitTC, settle } from './loja-rules.js';
-import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, checkout, forgive, toStock } from './loja-actions.js';
+import { CATEGORIES, CATEGORY, buyUnitTC, settle, sellsSpells, catalogSpell, spellOffer } from './loja-rules.js';
+import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, checkout, forgive, toStock,
+  shopSpells, spellGoods, addSpellToCart } from './loja-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const VIEWS = [['vitrine', 'Vitrine'], ['vender', 'Vender'], ['balcao', 'Balcão'], ['mestre', 'Mestre']];
+const VIEWS = [['vitrine', 'Vitrine'], ['magias', 'Magias'], ['vender', 'Vender'], ['balcao', 'Balcão'], ['mestre', 'Mestre']];
+const emptyCart = () => ({ buy: {}, sell: {}, spell: {} });
 const MAX_ROWS = 300;
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -28,6 +30,8 @@ export class LojaApp extends ApplicationV2 {
       category: LojaApp.#onCategory,
       addBuy: LojaApp.#onAddBuy,
       addSell: LojaApp.#onAddSell,
+      addSpell: LojaApp.#onAddSpell,
+      circle: LojaApp.#onCircle,
       removeLine: LojaApp.#onRemoveLine,
       clearCart: LojaApp.#onClearCart,
       barganha: LojaApp.#onBarganha,
@@ -44,8 +48,8 @@ export class LojaApp extends ApplicationV2 {
   constructor({ actor = null, view = null, ...options } = {}) {
     super({ id: `t20tk-loja-${actor?.id ?? 'livre'}`, ...options });
     this.actor = actor;
-    this.ui = { view: view ?? 'vitrine', category: '', query: '' };
-    this.cart = { buy: {}, sell: {} };
+    this.ui = { view: view ?? 'vitrine', category: '', query: '', circle: 0 };
+    this.cart = emptyCart();
     this.deal = { barganha: null, contacts: false, extra: 0 };
     this.goods = null;
     this._hooks = [];
@@ -56,6 +60,8 @@ export class LojaApp extends ApplicationV2 {
   async _prepareContext() {
     this.shop = getShop();
     this.goods = await shopGoods(this.shop);
+    this.allGoods = [...this.goods, ...await spellGoods(this.cart, this.shop)];
+    if (this.ui.view === 'magias') this.spells = await shopSpells(this.shop);
     if (this.ui.view === 'mestre' && game.user?.isGM) this.catalog = await getShopCatalog();
     return {};
   }
@@ -81,13 +87,14 @@ export class LojaApp extends ApplicationV2 {
   async _renderHTML() {
     const gm = !!game.user?.isGM;
     const info = this.info();
-    const views = VIEWS.filter(([id]) => id !== 'mestre' || gm);
+    const views = VIEWS.filter(([id]) => (id !== 'mestre' || gm) && (id !== 'magias' || sellsSpells(this.shop)));
     if (!views.some(([id]) => id === this.ui.view)) this.ui.view = 'vitrine';
     const count = this.cartCount();
     const tabs = `<div class="t20tk-es-tabs" role="tablist">${views.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'balcao' && count ? ` <span class="t20tk-count">${count}</span>` : ''}</button>`).join('')}</div>`;
     const body = this.ui.view === 'mestre' ? this.#renderGM()
       : this.ui.view === 'balcao' ? this.#renderCounter(info)
         : this.ui.view === 'vender' ? this.#renderSell(info)
+          : this.ui.view === 'magias' ? this.#renderSpells(info)
           : this.#renderShop(info);
     return toolFrame({
       tool: 'loja', extra: 't20tk-eng t20tk-loja', actor: this.actor, who: '',
@@ -148,6 +155,74 @@ export class LojaApp extends ApplicationV2 {
     return rows.length > MAX_ROWS ? `${html}<li class="t20tk-bz-empty">Mostrando ${MAX_ROWS} de ${rows.length}: refine a busca.</li>` : html;
   }
 
+  /* ---------- magias ---------- */
+
+  spellRows() {
+    const q = fold(this.ui.query);
+    return (this.spells ?? []).filter(s => (!this.ui.circle || (s.circle ?? 1) === this.ui.circle) && (!q || s.key.includes(q)));
+  }
+
+  #renderSpells(info) {
+    const list = this.spells ?? [];
+    if (!list.length) return '<p class="t20tk-bz-empty">Nenhuma magia nos compêndios até o círculo desta loja.</p>';
+    const circles = [...new Set(list.map(s => s.circle ?? 1))].sort();
+    const chip = (v, label) => `<button type="button" class="t20tk-chip ${this.ui.circle === v ? 'is-on' : ''}" data-action="circle" data-value="${v}">${escapeHtml(label)}${v ? ` <span class="t20tk-count">${list.filter(s => (s.circle ?? 1) === v).length}</span>` : ''}</button>`;
+    return `<p class="t20tk-bz-note">Pergaminhos e poções feitos de qualquer magia, pelo preço do livro: T$ 30 × PM². Na poção você escolhe os aprimoramentos, que somam no PM. Poção só de magia com alvo ou área.</p>
+      <section class="t20tk-bz-filters">
+      <label class="t20tk-search"><span aria-hidden="true"><i class="fa-solid fa-magnifying-glass" inert></i></span><input type="search" data-loja-query value="${escapeHtml(this.ui.query)}" placeholder="Buscar magia…" aria-label="Buscar magia"></label>
+      <div class="t20tk-chips" role="group" aria-label="Círculo">${chip(0, 'Todos')}${circles.map(c => chip(c, `${c}º círculo`)).join('')}</div>
+      <span class="t20tk-bz-count" data-loja-count>${this.spellRows().length} magias</span>
+    </section><ol class="t20tk-bz-list" data-region="results">${this.#renderSpellRows(info)}</ol>`;
+  }
+
+  #renderSpellRows(info = this.info()) {
+    const rows = this.spellRows();
+    if (!rows.length) return '<li class="t20tk-bz-empty">Nenhuma magia encontrada.</li>';
+    const canBuy = !!this.actor?.isOwner && !(info?.offended && !game.user.isGM);
+    const inCart = s => Object.entries(this.cart.spell).filter(([k, m]) => m.uuid === s.uuid && this.cart.buy[k]).reduce((n, [k]) => n + this.cart.buy[k], 0);
+    const html = rows.slice(0, MAX_ROWS).map(s => {
+      const spell = catalogSpell(s);
+      const offers = ['pergaminho', 'pocao'].map(kind => spellOffer(spell, kind)).filter(Boolean);
+      const n = inCart(s);
+      const button = o => {
+        const unit = buyUnitTC(o.price, this.shop);
+        const afford = !info || info.money >= unit;
+        const label = o.spell.kind === 'pocao' ? o.kindLabel : 'Pergaminho';
+        return canBuy
+          ? `<button type="button" class="t20tk-ui-button ${afford ? 't20tk-ui-button--primary' : ''}" data-action="addSpell" data-uuid="${escapeHtml(s.uuid)}" data-kind="${o.spell.kind}" title="${o.spell.kind === 'pocao' && o.augments.length ? 'Escolha os aprimoramentos ao pôr no balcão' : ''}"><i class="fa-solid fa-cart-plus" inert></i> ${escapeHtml(label)} ${escapeHtml(formatTC(unit))}${o.spell.kind === 'pocao' && o.augments.length ? '+' : ''}</button>`
+          : `<span class="t20tk-pill">${escapeHtml(label)} ${escapeHtml(formatTC(unit))}</span>`;
+      };
+      return cardHTML({
+        img: s.img, status: 'allowed', name: s.name,
+        metaHtml: `${s.circle ?? 1}º círculo • ${offers[0]?.pm ?? 1} PM${s.type ? ` • ${escapeHtml(s.type)}` : ''}${n ? ` • <b>no balcão: ${n}</b>` : ''}`,
+        source: s.book || s.packLabel,
+        side: offers.map(button).join('')
+      });
+    }).join('');
+    return rows.length > MAX_ROWS ? `${html}<li class="t20tk-bz-empty">Mostrando ${MAX_ROWS} de ${rows.length}: refine a busca.</li>` : html;
+  }
+
+  /** Aprimoramentos da poção: janela com um campo por aprimoramento. Devolve { id: vezes } ou null. */
+  async #pickAugments(offer) {
+    const Dialog = foundry.applications.api.DialogV2;
+    const field = a => (a.repeat
+      ? `<label class="t20tk-pl-field">${escapeHtml(a.name)} <small>(+${a.cost} PM cada)</small> <input type="number" name="${escapeHtml(a.id)}" value="0" min="0" step="1"></label>`
+      : `<label class="t20tk-bz-check"><input type="checkbox" name="${escapeHtml(a.id)}"> ${escapeHtml(a.name)} <small>(+${a.cost} PM)</small></label>`);
+    return Dialog.wait({
+      window: { title: `${offer.kindLabel}: aprimoramentos` },
+      position: { width: 460 },
+      content: `<p class="t20tk-bz-note">Cada aprimoramento soma no PM da poção, e o preço é T$ 30 × PM². Sem nenhum: ${offer.pm} PM.</p><div class="t20tk-fab-augs">${offer.augments.map(field).join('')}</div>`,
+      rejectClose: false,
+      buttons: [
+        { action: 'go', label: 'Pôr no balcão', default: true, callback: (event, button) => Object.fromEntries(offer.augments.map(a => {
+          const el = button.form.elements[a.id];
+          return [a.id, el?.type === 'checkbox' ? (el.checked ? 1 : 0) : Math.max(0, Math.floor(Number(el?.value) || 0))];
+        }).filter(([, v]) => v)) },
+        { action: 'cancel', label: 'Cancelar', callback: () => null }
+      ]
+    });
+  }
+
   #renderSell(info) {
     if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para vender.</p>';
     const mine = sellable(this.actor, this.shop);
@@ -165,8 +240,8 @@ export class LojaApp extends ApplicationV2 {
 
   #renderCounter(info) {
     if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para usar o balcão.</p>';
-    const lines = cartLines(this.actor, this.cart, this.goods, this.shop);
-    if (!lines.length) return '<p class="t20tk-bz-empty">O balcão está vazio. Escolha itens na Vitrine ou em Vender.</p>';
+    const lines = cartLines(this.actor, this.cart, this.allGoods, this.shop);
+    if (!lines.length) return '<p class="t20tk-bz-empty">O balcão está vazio. Escolha itens na Vitrine, em Magias ou em Vender.</p>';
     const deal = this.deal;
     const pct = deal.barganha?.pct ?? 0;
     const r = settle(lines, { barganha: pct, perks: info.perks });
@@ -222,6 +297,8 @@ export class LojaApp extends ApplicationV2 {
         <label class="t20tk-bz-check"><input type="checkbox" name="barganha" ${s.barganha ? 'checked' : ''}> Aceita barganha</label>
         <label class="t20tk-bz-check"><input type="checkbox" name="potions" ${s.potions ? 'checked' : ''}> Vende poções e pergaminhos</label>
         <label class="t20tk-bz-check"><input type="checkbox" name="magic" ${s.magic ? 'checked' : ''}> Vende itens mágicos permanentes</label>
+        <label class="t20tk-bz-check"><input type="checkbox" name="spells" ${s.spells ? 'checked' : ''} ${s.potions ? '' : 'disabled'}> Faz pergaminhos e poções de qualquer magia (aba Magias)</label>
+        <label class="t20tk-pl-field">até o <select name="spellCircle">${[1, 2, 3, 4, 5].map(c => `<option value="${c}" ${s.spellCircle === c ? 'selected' : ''}>${c}º círculo</option>`).join('')}</select></label>
       </div>
       ${this.actor?.getFlag?.('t20-toolkit', 'loja')?.offended ? `<p class="t20tk-bz-warn">${escapeHtml(this.actor.name)} ofendeu um negociante. <button type="button" class="t20tk-ui-button" data-action="forgive">Desfazer a ofensa</button></p>` : ''}
     </section>`;
@@ -259,10 +336,11 @@ export class LojaApp extends ApplicationV2 {
       timer = setTimeout(() => {
         this.ui.query = ev.target.value;
         const gmView = this.ui.view === 'mestre';
+        const spellView = this.ui.view === 'magias';
         const list = el.querySelector('[data-region="results"]');
-        if (list) list.innerHTML = gmView ? this.#renderCatalogRows() : this.#renderGoods();
+        if (list) list.innerHTML = gmView ? this.#renderCatalogRows() : spellView ? this.#renderSpellRows() : this.#renderGoods();
         const count = el.querySelector('[data-loja-count]');
-        if (count) count.textContent = `${this.rows(gmView ? this.catalog : this.goods).length} itens`;
+        if (count) count.textContent = spellView ? `${this.spellRows().length} magias` : `${this.rows(gmView ? this.catalog : this.goods).length} itens`;
       }, 150);
     });
     for (const q of el.querySelectorAll('[data-loja-qty]')) q.addEventListener('change', ev => {
@@ -281,7 +359,7 @@ export class LojaApp extends ApplicationV2 {
     el.querySelector('[data-loja-settings]')?.addEventListener('change', async ev => {
       const t = ev.target;
       if (!t.name) return;
-      const value = t.type === 'checkbox' ? t.checked : t.type === 'number' ? Number(t.value) : t.value;
+      const value = t.type === 'checkbox' ? t.checked : t.type === 'number' || t.name === 'spellCircle' ? Number(t.value) : t.value;
       await setShop({ [t.name]: value });
     });
     const drop = el.querySelector('[data-loja-drop]');
@@ -309,7 +387,23 @@ export class LojaApp extends ApplicationV2 {
     super._onClose?.(options);
   }
 
-  static #onView(event, target) { this.ui.view = target.dataset.view; this.ui.category = ''; this.ui.query = ''; this.render(); }
+  static #onView(event, target) { this.ui.view = target.dataset.view; this.ui.category = ''; this.ui.query = ''; this.ui.circle = 0; this.render(); }
+  static #onCircle(event, target) { this.ui.circle = Number(target.dataset.value) || 0; this.render(); }
+
+  static async #onAddSpell(event, target) {
+    const { uuid, kind } = target.dataset;
+    const s = this.spells?.find(x => x.uuid === uuid);
+    if (!s) return;
+    const offer = spellOffer(catalogSpell(s), kind);
+    if (!offer) return;
+    let chosen = {};
+    if (kind === 'pocao' && offer.augments.length) {
+      chosen = await this.#pickAugments(offer);
+      if (!chosen) return;
+    }
+    await addSpellToCart(this.cart, uuid, kind, chosen);
+    this.render();
+  }
   static #onCategory(event, target) { this.ui.category = target.dataset.value; this.render(); }
 
   static #onAddBuy(event, target) {
@@ -327,7 +421,7 @@ export class LojaApp extends ApplicationV2 {
 
   static #onRemoveLine(event, target) { delete this.cart[target.dataset.side][target.dataset.key]; this.render(); }
 
-  static #onClearCart() { this.cart = { buy: {}, sell: {} }; this.deal = { barganha: null, contacts: this.deal.contacts, extra: 0 }; this.render(); }
+  static #onClearCart() { this.cart = emptyCart(); this.deal = { barganha: null, contacts: this.deal.contacts, extra: 0 }; this.render(); }
 
   static async #onBarganha() {
     if (!this.actor || this.deal.barganha) return;
@@ -342,7 +436,7 @@ export class LojaApp extends ApplicationV2 {
     try {
       const done = await checkout(this.actor, this.cart, { barganha: this.deal.barganha?.pct ?? 0, contactsActive: this.deal.contacts, shop: this.shop, goods: this.goods });
       if (done) {
-        this.cart = { buy: {}, sell: {} };
+        this.cart = emptyCart();
         this.deal = { barganha: null, contacts: this.deal.contacts, extra: 0 };
       }
     } catch (error) {

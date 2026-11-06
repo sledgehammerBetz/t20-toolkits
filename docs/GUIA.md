@@ -130,7 +130,7 @@ Para o Guerreiro. Dê um nome, escolha a arma e marque os efeitos (Jogo do Ano e
 
 ## Loja
 
-Compra e venda com o dinheiro da ficha, com troco. Com o **troco realista** (Regras da mesa, ligado por padrão) o dia a dia é em prata: abaixo do limiar de ouro (padrão T$ 1.000) paga-se com prata e cobre, e acima dele com ouro primeiro; o cartão mostra as moedas entregues e o troco. O **monitor de dinheiro** (Regras da mesa, desligado por padrão) sussurra ao mestre um cartão quando as moedas de uma ficha mudam fora da Loja, da Fabricação e da Forja.
+Compra e venda com o dinheiro da ficha, com troco. A aba **Magias** faz pergaminhos e poções de qualquer magia dos compêndios a T$ 30 × PM²; na poção você escolhe os aprimoramentos, que somam no PM (o mestre liga a aba e o círculo máximo na aba Mestre). Com o **troco realista** (Regras da mesa, ligado por padrão) o dia a dia é em prata: abaixo do limiar de ouro (padrão T$ 1.000) paga-se com prata e cobre, e acima dele com ouro primeiro; o cartão mostra as moedas entregues e o troco. O **monitor de dinheiro** (Regras da mesa, desligado por padrão) sussurra ao mestre um cartão quando as moedas de uma ficha mudam fora da Loja, da Fabricação e da Forja.
 
 **Vitrine:** o catálogo, com busca e categorias. **Pôr no balcão** separa o item para comprar.
 

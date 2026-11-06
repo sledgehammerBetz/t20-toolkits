@@ -11,8 +11,9 @@ import { coinsOf, totalTC, formatTC, formatCoins, settlePay, settleReceive, MONE
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORY, PHYSICAL_TYPES, normalizeShop, packKind, classifyItem, shopSells, buyUnitTC, sellUnitTC,
-  barganhaResult, traderPerks, settle, coinDelta, sellUnits, OFFENDED_SECONDS
+  barganhaResult, traderPerks, settle, coinDelta, sellUnits, OFFENDED_SECONDS, sellsSpells, catalogSpell, spellOffer
 } from './loja-rules.js';
+import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 
 export const SETTING = 'loja';
 
@@ -84,6 +85,43 @@ export function toStock(doc) {
   const kind = doc.pack ? packKind(doc.pack, doc.compendium?.metadata?.label ?? '') : '';
   const data = world ? (() => { const d = doc.toObject(); delete d._id; delete d.folder; delete d.ownership; d.flags ??= {}; return d; })() : null;
   return { uuid: doc.uuid, name: doc.name, img: doc.img, price: Number(doc.system?.preco) || 0, type: doc.type, tipo: doc.system?.tipo ?? '', pack: kind, data };
+}
+
+/* ---------- magias ---------- */
+
+/** Magias que a loja faz como pergaminho ou poção (registros do catálogo), até o círculo da loja. */
+export async function shopSpells(shop = getShop()) {
+  if (!sellsSpells(shop)) return [];
+  const { spells } = await getSpellCatalog();
+  return spells.filter(s => (s.circle ?? 1) <= shop.spellCircle);
+}
+
+/** Oferta de uma magia do catálogo pelo UUID. */
+export async function spellOfferFor(uuid, kind, chosen = {}) {
+  const s = (await getSpellCatalog()).byUuid.get(uuid);
+  return s ? spellOffer(catalogSpell(s), kind, chosen) : null;
+}
+
+/** Entradas de vitrine das magias que estão no balcão (`cart.spell`: { chave: { uuid, kind, chosen } }). */
+export async function spellGoods(cart, shop = getShop()) {
+  const metas = Object.entries(cart?.spell ?? {}).filter(([key]) => cart.buy?.[key]);
+  if (!metas.length || !sellsSpells(shop)) return [];
+  const out = [];
+  for (const [, m] of metas) {
+    const o = await spellOfferFor(m.uuid, m.kind, m.chosen);
+    if (o && o.circle <= shop.spellCircle) out.push(o);
+  }
+  return out;
+}
+
+/** Põe uma magia no balcão. Devolve a chave. */
+export async function addSpellToCart(cart, uuid, kind, chosen = {}, qty = 1) {
+  const o = await spellOfferFor(uuid, kind, chosen);
+  if (!o) return null;
+  cart.spell ??= {};
+  cart.spell[o.uuid] = o.spell;
+  cart.buy[o.uuid] = (cart.buy[o.uuid] ?? 0) + qty;
+  return o.uuid;
 }
 
 /* ---------- ficha ---------- */
@@ -159,7 +197,8 @@ export function cartLines(actor, cart, goods, shop = getShop()) {
 /** Dados do item comprado, com a quantidade do pacote vezes `qty`. */
 async function boughtData(line) {
   let data;
-  if (line.entry?.data) data = foundry.utils.deepClone(line.entry.data);
+  if (line.entry?.spell) data = await spellItemData(line.entry);
+  else if (line.entry?.data) data = foundry.utils.deepClone(line.entry.data);
   else {
     const doc = await fromUuid(line.uuid);
     if (!doc) throw new Error(`Não encontrei ${line.name} no compêndio.`);
@@ -171,9 +210,23 @@ async function boughtData(line) {
   return data;
 }
 
+/** Pergaminho ou poção pronto, feito pela Fabricação a partir da magia do compêndio, marcado como comprado. */
+async function spellItemData(entry) {
+  const { magicRecipe } = await import('../fabricacao/fabricacao-rules.js');
+  const { magicItemData } = await import('../fabricacao/fabricacao-actions.js');
+  const doc = await fromUuid(entry.spell.uuid);
+  if (!doc) throw new Error(`Não encontrei a magia de ${entry.name}.`);
+  const recipe = magicRecipe(doc, entry.spell.kind, { chosen: entry.spell.chosen });
+  const data = magicItemData(doc, recipe, { units: 1 });
+  const crafted = data.flags?.[MODULE_ID]?.crafted ?? {};
+  data.flags[MODULE_ID] = { magicBought: { kind: crafted.kind, spell: crafted.spell, pm: crafted.pm, augments: crafted.augments } };
+  return data;
+}
+
 /** Item igual já na ficha para empilhar: consumíveis e tesouros de mesmo nome, que não foram fabricados. */
 const stackTarget = (actor, data) => (['consumivel', 'tesouro'].includes(data.type)
-  ? [...actor.items].find(i => i.type === data.type && i.name === data.name && !i.flags?.[MODULE_ID]?.crafted) ?? null
+  ? [...actor.items].find(i => i.type === data.type && i.name === data.name && !i.flags?.[MODULE_ID]?.crafted
+    && (i.flags?.[MODULE_ID]?.magicBought?.augments ?? '') === (data.flags?.[MODULE_ID]?.magicBought?.augments ?? '')) ?? null
   : null);
 
 /**
@@ -184,7 +237,7 @@ const stackTarget = (actor, data) => (['consumivel', 'tesouro'].includes(data.ty
 export async function checkout(actor, cart, { barganha = 0, contactsActive = false, shop = getShop(), goods = null } = {}) {
   if (!actor?.isOwner) { ui.notifications.warn('Você não pode alterar esta ficha.'); return null; }
   if (offendedUntil(actor, shop) && !game.user.isGM) { ui.notifications.warn(`${shop.name} não quer negociar com ${actor.name}.`); return null; }
-  goods ??= await shopGoods(shop);
+  goods = [...(goods ?? await shopGoods(shop)), ...await spellGoods(cart, shop)];
   const lines = cartLines(actor, cart, goods, shop);
   if (!lines.length) { ui.notifications.info('O balcão está vazio.'); return null; }
   const perks = traderInfo(actor, { contactsActive }).perks;
