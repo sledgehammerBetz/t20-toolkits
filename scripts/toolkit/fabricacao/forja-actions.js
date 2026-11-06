@@ -374,7 +374,7 @@ export async function forgeItem(actor, src) {
       ['Tempo', quote.time]
     ],
     items: [{ name: item.name, img: item.img, note: quote.tier ? `item mágico ${quote.tier}` : '' }],
-    note: ens ? 'Os efeitos dos encantos não são automáticos: confira a descrição de cada um na aba de melhorias do item.' : ''
+    note: ens ? 'Só os bônus fixos dos encantos são automáticos (com a automação de melhorias do item ligada); o resto está na descrição de cada um, na aba de melhorias do item.' : ''
   });
   return item;
 }
