@@ -181,6 +181,46 @@ export function poderesBatch(context) {
     });
   });
 
+  describe('Seta Infalível de Talude', function () {
+    this.timeout(30000);
+    let SR, S, mago, alvo, outro;
+    before(async () => {
+      SR = await tk('poderes/seta-rules.js');
+      S = await tk('poderes/seta.js');
+      mago = await makeActor('Mago das setas');
+      alvo = await makeActor('Alvo das setas');
+      outro = await makeActor('Outro alvo das setas');
+      for (const a of [alvo, outro]) await a.update({ 'system.attributes.pv.max': 40, 'system.attributes.pv.value': 40 });
+    });
+    after(cleanup);
+
+    it('regras: cada dado é uma seta (dado + 1) e o bônus vai em uma seta só', () => {
+      const roll = { total: 9, dice: [{ faces: 4, results: [{ result: 3, active: true }, { result: 1, active: true }] }] };
+      const r = SR.arrowsFrom(roll);
+      assert.deepEqual(r.arrows.map(a => a.value), [4, 2]);
+      assert.equal(r.extra, 3, '9 − (4 + 2): bônus de dano da magia');
+      assert.deepEqual(SR.defaultAssignment(3, 2), [0, 1, 0]);
+      assert.deepEqual(SR.damagePerTarget(r, [0, 1], 2), [7, 2]);
+      assert.deepEqual(SR.damagePerTarget(r, [1, 1], 2), [0, 9], 'concentradas num alvo');
+      assert.isTrue(SR.isSeta({ type: 'magia', name: 'Seta Infalível de Talude' }));
+      assert.isFalse(SR.isSeta({ type: 'poder', name: 'Seta Infalível' }));
+    });
+
+    it('cartão: distribui em rodízio e aplica o dano de essência em cada alvo', async () => {
+      const roll = await new Roll('2d4[essencia]+2').evaluate();
+      const data = S.setaData(roll, [{ uuid: alvo.uuid, name: alvo.name }, { uuid: outro.uuid, name: outro.name }]);
+      assert.equal(data.type, 'essencia');
+      assert.deepEqual(data.assign, [0, 1]);
+      const message = await S.postSetaCard(mago, data);
+      const [a, b] = data.arrows.map(x => x.value);
+      await S.applySeta(message);
+      assert.equal(alvo.system.attributes.pv.value, 40 - a);
+      assert.equal(outro.system.attributes.pv.value, 40 - b);
+      assert.isTrue(message.getFlag('t20-toolkit', 'seta').applied);
+      assert.deepEqual(await S.applySeta(message), [], 'não aplica duas vezes');
+    });
+  });
+
   describe('Aura Sagrada', function () {
     this.timeout(30000);
     let AU, paladino, perto, longe, scene, tokP, tokPerto, tokLonge;
