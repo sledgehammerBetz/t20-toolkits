@@ -12,7 +12,7 @@ import { cardHTML, metric } from '../ui/components.js';
 import { KINDS } from '../grupo/tesouro-rules.js';
 import { getGroup, groupMembers, groupLevel } from '../grupo/grupo-actions.js';
 import {
-  ndValue, ndLabel, tier, TIER_LABELS, difficulty, rewardNdOf, ND_ROWS, STRUCTURES, suggest, entryOf,
+  ndValue, ndLabel, tier, TIER_LABELS, difficulty, rewardNdOf, ND_ROWS, STRUCTURES, STRUCTURE_GROUPS, ENVIRONMENTS, subtypeOptions, suggest, entryOf,
   ARENAS, RECURSOS, recursosFor, describe, BANDO_COMPS, bandoNdOptions, bandoDefaultNd, OUTCOMES, treasureKind
 } from './encontros-rules.js';
 import {
@@ -63,7 +63,7 @@ export class EncontrosApp extends ApplicationV2 {
     const party = partyDefaults();
     this.enc = { id: null, name: 'Encontro', entries: [], level: party.level, characters: party.characters };
     this.ui = {
-      view: view ?? 'montar', text: '', ndMin: '', ndMax: '', role: '', tipo: '', source: '',
+      view: view ?? 'montar', text: '', ndMin: '', ndMax: '', role: '', tipo: '', source: '', env: '', subtipo: '',
       target: String(party.level), structure: 'solo', hidden: true, combat: true, treasureMode: 'criatura', outcome: 'vitoria'
     };
     this.threats = null;
@@ -98,10 +98,12 @@ export class EncontrosApp extends ApplicationV2 {
       <label class="t20tk-pl-field">Papel <select name="role">${opt('', 'Todos', this.ui.role)}${Object.entries(ROLE_LABELS).map(([k, v]) => opt(k, v, this.ui.role)).join('')}</select></label>
       <label class="t20tk-pl-field">Tipo <select name="tipo">${opt('', 'Todos', this.ui.tipo)}${tipos.map(k => opt(k, TIPO_LABELS[k] ?? k, this.ui.tipo)).join('')}</select></label>
       <label class="t20tk-pl-field">Fonte <select name="source">${opt('', 'Todas', this.ui.source)}${sources.map(s => opt(s, s, this.ui.source)).join('')}</select></label>
+      <label class="t20tk-pl-field">Subtipo <select name="subtipo">${opt('', 'Todos', this.ui.subtipo)}${subtypeOptions(this.ui.tipo ? list.filter(t => t.tipo === this.ui.tipo) : list).map(o => opt(o.id, `${o.label} (${o.count})`, this.ui.subtipo)).join('')}</select></label>
+      <label class="t20tk-pl-field">Ambiente <select name="env">${opt('', 'Qualquer', this.ui.env)}${ENVIRONMENTS.map(e => opt(e.id, `${e.label} (${e.move === 'swim' ? 'natação' : 'voo'})`, this.ui.env)).join('')}</select></label>
     </div>`;
     const rows = shown.map(t => cardHTML({
       img: t.img, name: t.name, action: 'openThreat', uuid: t.uuid,
-      meta: `ND ${t.nd} · ${ROLE_LABELS[t.role] ?? 'sem papel'}${t.tipo ? ` · ${TIPO_LABELS[t.tipo] ?? t.tipo}` : ''}`, source: t.source,
+      meta: `ND ${t.nd} · ${ROLE_LABELS[t.role] ?? 'sem papel'}${t.tipo ? ` · ${TIPO_LABELS[t.tipo] ?? t.tipo}` : ''}${t.subtypeLabels?.length ? ` (${t.subtypeLabels.join(', ')})` : ''}${t.swim ? ' · nada' : ''}${t.fly ? ' · voa' : ''}`, source: t.source,
       side: `<button type="button" class="t20tk-ui-button" data-action="addThreat" data-uuid="${escapeHtml(t.uuid)}" aria-label="Adicionar ${escapeHtml(t.name)}"><i class="fa-solid fa-plus" inert></i></button>`
     })).join('');
     return `<section class="t20tk-fab-section t20tk-en-threats">
@@ -170,10 +172,10 @@ export class EncontrosApp extends ApplicationV2 {
     const builder = `<details class="t20tk-disclosure t20tk-en-builder" ${enc.entries.length ? '' : 'open'}><summary>Montar por estrutura</summary><div class="t20tk-disclosure-body" data-en-builder>
       <div class="t20tk-en-party">
         <label class="t20tk-pl-field">ND alvo <select name="target">${Array.from({ length: 20 }, (_, i) => opt(String(i + 1), `ND ${i + 1}`, this.ui.target)).join('')}</select></label>
-        <label class="t20tk-pl-field">Estrutura <select name="structure">${STRUCTURES.map(s => opt(s.id, s.label, this.ui.structure)).join('')}</select></label>
+        <label class="t20tk-pl-field">Estrutura <select name="structure">${STRUCTURE_GROUPS.map(g => `<optgroup label="${escapeHtml(g)}">${STRUCTURES.filter(s => s.group === g).map(s => opt(s.id, s.label, this.ui.structure)).join('')}</optgroup>`).join('')}</select></label>
         <button type="button" class="t20tk-ui-button" data-action="suggest"><i class="fa-solid fa-dice" inert></i> Sugerir</button>
       </div>
-      <p class="t20tk-bz-note">${escapeHtml(STRUCTURES.find(s => s.id === this.ui.structure)?.hint ?? '')} Sorteia entre as ameaças do filtro de tipo e fonte à esquerda e troca o encontro atual.</p>
+      <p class="t20tk-bz-note">${escapeHtml(STRUCTURES.find(s => s.id === this.ui.structure)?.hint ?? '')} Sorteia entre as ameaças do filtro de tipo, subtipo, ambiente e fonte à esquerda e troca o encontro atual.</p>
     </div></details>`;
     const entries = enc.entries.length ? `<ol class="t20tk-en-entries" data-en-entries>${enc.entries.map((e, i) => this.#entryRow(e, i)).join('')}</ol>` : '<p class="t20tk-bz-empty">Encontro vazio. Adicione ameaças da lista ou use "Montar por estrutura".</p>';
     const disabled = enc.entries.length ? '' : 'disabled';
@@ -227,7 +229,12 @@ export class EncontrosApp extends ApplicationV2 {
       clearTimeout(timer);
       timer = setTimeout(() => this.render(), 250);
     });
-    filters?.addEventListener('change', ev => { if (ev.target.name && ev.target.name !== 'text') { this.ui[ev.target.name] = ev.target.value; this.render(); } });
+    filters?.addEventListener('change', ev => {
+      if (!ev.target.name || ev.target.name === 'text') return;
+      this.ui[ev.target.name] = ev.target.value;
+      if (ev.target.name === 'tipo') this.ui.subtipo = '';
+      this.render();
+    });
     el.querySelector('[data-en-party]')?.addEventListener('change', ev => {
       const t = ev.target;
       if (t.name === 'name') this.enc.name = t.value;
@@ -318,9 +325,9 @@ export class EncontrosApp extends ApplicationV2 {
   }
 
   static #onSuggest() {
-    const pool = filterThreats(this.threats, { tipo: this.ui.tipo, source: this.ui.source });
+    const pool = filterThreats(this.threats, { tipo: this.ui.tipo, source: this.ui.source, subtipo: this.ui.subtipo, env: this.ui.env });
     const list = suggest(this.ui.structure, Number(this.ui.target), pool);
-    if (!list.length) return ui.notifications.warn('Nenhuma combinação com essas ameaças para esse ND. Mude o tipo, a fonte ou a estrutura.');
+    if (!list.length) return ui.notifications.warn('Nenhuma combinação com essas ameaças para esse ND. Mude o tipo, o subtipo, o ambiente, a fonte ou a estrutura.');
     this.enc.entries = list;
     this.render();
   }
