@@ -5,7 +5,7 @@
  * entram como poderes simples com o mesmo nome (o suplemento pode não estar no mundo de teste).
  * Os alvos são passados direto às funções (o teste não depende de tokens no mapa).
  */
-import { tk, makeActor, classData, itemData, addItems, cleanup, waitFor, wait } from '../helpers.js';
+import { tk, makeActor, classData, itemData, addItems, cleanup, waitFor, wait, openApp } from '../helpers.js';
 
 const simplePower = name => ({ name, type: 'poder', system: { tipo: 'geral' } });
 
@@ -335,6 +335,52 @@ export function poderesBatch(context) {
       await dono.effects.get(effect.id).update({ disabled: true });
       await M.syncModels(scene);
       assert.lengthOf(copies(inimigo), 0);
+    });
+  });
+
+  describe('Painel de automações', function () {
+    this.timeout(30000);
+    let PR, PA, A, V, ator;
+    before(async () => {
+      PR = await tk('poderes/painel-rules.js');
+      PA = await tk('poderes/painel-app.js');
+      A = await tk('poderes/poderes-actions.js');
+      V = await tk('poderes/veneno.js');
+      ator = await makeActor('Dono dos contadores');
+      await ator.update({ 'system.attributes.pv.max': 100, 'system.attributes.pv.value': 100 });
+    });
+    after(cleanup);
+
+    it('regras: seções, correção de número e venenos', () => {
+      const secs = PR.panelSections({ poderes: { sangue: 2, estudar: { t1: 1 }, marca: { targets: ['t1'], aumentos: 1 } }, venenos: [{ id: 'v', name: 'Cicuta', formula: '1d12', rounds: 2 }],
+        effects: [{ id: 'e1', name: 'Um-Dois', flags: { 't20-toolkit': { combo: true } } }, { id: 'e2', name: 'Espreitar', flags: { 't20-toolkit': { poder: 'espreitar' } } }], name: () => 'Goblin' });
+      assert.deepEqual(secs.map(s => s.id), ['poderes', 'venenos', 'efeitos']);
+      assert.lengthOf(secs.find(s => s.id === 'efeitos').rows, 1, 'efeito de uso fixo não entra');
+      assert.isTrue(secs.every(s => s.help));
+      assert.equal(PR.editState({ sangue: 3 }, 'sangue', '1').sangue, 1);
+      assert.notProperty(PR.editState({ marca: { targets: ['a'] } }, 'marca', null), 'marca');
+      assert.equal(PR.editState({}, 'estudar.t2', 2).estudar.t2, 2);
+      assert.deepEqual(PR.editPoisons([{ id: 'v', rounds: 2 }], 'v', 0), []);
+      assert.equal(PR.editPoisons([{ id: 'v', rounds: 2 }], 'v', 5)[0].rounds, 5);
+    });
+
+    it('na ficha: corrige um acúmulo, encerra veneno e efeito temporário, e a janela abre', async () => {
+      await A.writeState(ator, { ...A.readState(ator), sanguinario: 3 });
+      assert.include(PA.sectionsFor(ator).find(s => s.id === 'poderes').rows.map(r => r.key), 'poderes.sanguinario');
+      await PA.applyPanelEdit(ator, 'poderes.sanguinario', 1);
+      assert.equal(A.readState(ator).sanguinario, 1);
+      await V.applyPoison(ator, 'Cicuta', true);
+      const [v] = V.activePoisons(ator);
+      await PA.applyPanelEdit(ator, `venenos.${v.id}`, null);
+      assert.lengthOf(V.activePoisons(ator), 0);
+      await waitFor(() => !ator.statuses.has('envenenado'), { what: 'a condição sair' });
+      const [fx] = await ator.createEmbeddedDocuments('ActiveEffect', [{ name: '[Teste] Combinação', img: 'icons/svg/aura.svg', changes: [], flags: { 't20-toolkit': { combo: true } } }]);
+      assert.include(PA.sectionsFor(ator).find(s => s.id === 'efeitos').rows.map(r => r.key), `efeito.${fx.id}`);
+      await PA.applyPanelEdit(ator, `efeito.${fx.id}`, null);
+      assert.isUndefined(ator.effects.get(fx.id));
+      const app = await openApp(() => game.t20Toolkit.automacoes.open({ actor: ator }), { selector: '.t20tk-painel' });
+      assert.ok(app.element.querySelector('[data-painel-key="poderes.sanguinario"]'));
+      await app.close();
     });
   });
 

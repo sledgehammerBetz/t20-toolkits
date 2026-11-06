@@ -241,3 +241,9 @@
 .t20tk-test-prompt .t20tk-test-row > span { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
 .t20tk-test-prompt .t20tk-test-row small { color: var(--t20-text-secondary, inherit); }
 .t20tk-test-prompt .t20tk-test-row button { flex: 0 0 auto; }
+
+/* Painel de automações */
+.t20tk-painel .t20tk-painel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.t20tk-painel .t20tk-painel-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; }
+.t20tk-painel .t20tk-painel-row input[type="number"] { width: 5em; }
+.t20tk-painel .t20tk-fab-section + .t20tk-fab-section { margin-top: 12px; }
