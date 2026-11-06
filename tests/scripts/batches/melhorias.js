@@ -3,7 +3,7 @@
  * sistema, gravação com a automação desligada e melhorias/encantos do mestre (Homebrew) nas listas do sistema e na Forja.
  * Personagem: Armeiro com uma Espada Longa (T$ 15) e um Couro Batido. `tableRules` e `homebrew` voltam ao que eram no fim.
  */
-import { tk, makeActor, addItems, compendiumItem, classData, cleanup, waitFor } from '../helpers.js';
+import { tk, makeActor, addItems, compendiumItem, classData, spellData, cleanup, waitFor } from '../helpers.js';
 
 export function melhoriasBatch(context) {
   const { describe, it, assert, before, after } = context;
@@ -156,6 +156,46 @@ export function melhoriasBatch(context) {
       await C.applyEncanto(msg, 'sangrar');
       await waitFor(() => foe.statuses.has('sangrando'), { what: 'sangrando' });
       assert.equal(msg.getFlag('t20-toolkit', 'encantoAcoes').actions.every(a => a.state === 'done'), true);
+    });
+
+    it('Dançarina sustentada (1 PM por turno, cai sem pagar) e Conjuradora guarda a magia pagando o custo', async () => {
+      const C = await tk('melhorias/encantos-chat.js');
+      assert.equal(M.danceUpkeep({}, 't1'), 'ask');
+      assert.equal(M.danceUpkeep({ prompt: 't1', paid: 't1' }, 't2'), 'ask');
+      assert.equal(M.danceUpkeep({ prompt: 't1', paid: null }, 't2'), 'drop');
+      assert.equal(M.danceUpkeep({ prompt: 't2' }, 't2'), 'skip');
+      const dancer = await makeActor('Dançarino', { items: [classData('Guerreiro', 3)] });
+      await dancer.update({ 'system.attributes.pm.value': 5 });
+      const src = await compendiumItem('Espada Longa', { type: 'arma' });
+      const [blade] = await addItems(dancer, [game.items.fromCompendium(src)]);
+      await blade.update({ 'system.upgrades.encanto1': 'dancing', 'system.upgrades.encanto2': 'caster' });
+      const msg = await C.postEncantoCard(dancer, {
+        actorUuid: dancer.uuid, itemUuid: blade.uuid, itemName: blade.name, crit: false, cd: 10, attack: 15, targets: [],
+        actions: [{ key: 'dancing', action: 'dancar', label: 'Dançarina', state: 'open', total: null, targets: [] }]
+      });
+      await C.rollEncanto(msg, 'dancar');
+      assert.equal(Number(dancer.system.attributes.pm.value), 4, '1 PM para fazer dançar');
+      const fx = () => dancer.effects.find(e => e.flags?.['t20-toolkit']?.danca);
+      assert.ok(fx(), 'efeito da arma dançarina');
+      await C.danceTurn(dancer, 'k1');
+      const card = game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.dancaManter);
+      assert.ok(card, 'cartão de manutenção');
+      await C.danceAnswer(card, 'manter');
+      assert.equal(Number(dancer.system.attributes.pm.value), 3, '1 PM para manter');
+      await C.danceTurn(dancer, 'k2');
+      assert.ok(fx(), 'pagou o turno anterior: continua');
+      await C.danceTurn(dancer, 'k3');
+      assert.notOk(fx(), 'não pagou: a arma caiu');
+      const spell = (await addItems(dancer, [spellData('Bola de Fogo')]))[0];
+      await dancer.update({ 'system.attributes.pm.value': 10 });
+      const stored = await C.storeSpell(blade, spell);
+      assert.equal(stored.name, 'Bola de Fogo');
+      assert.equal(Number(dancer.system.attributes.pm.value), 10 - stored.pm, 'paga o custo ao guardar');
+      assert.equal(C.storedSpell(blade).uuid, spell.uuid);
+      assert.include(M.chatEnchantActions(['caster'], { stored: true }).map(a => a.action), 'soltar');
+      assert.isNull(await C.storeSpell(blade, spell), 'uma por vez');
+      await C.clearStored(blade);
+      assert.isNull(C.storedSpell(blade));
     });
 
     it('melhoria e encanto do mestre: listas do sistema, efeito automático, Forja e preço', async () => {

@@ -10,9 +10,11 @@
  *   o Toolkit grava.
  * - Encantos e materiais de bônus fixo (Formidável, Flamejante, Defensor, Adamante, Mitral...): um efeito no uso da arma
  *   e/ou um na ficha de quem tem o item, refeitos quando os encantos mudam (só com a automação de melhorias do item).
- * - Flamejante, Elétrica, Drenante e Sanguinária: cartão com botões depois do ataque (encantos-chat.js).
+ * - Flamejante, Elétrica, Drenante, Sanguinária, Dançarina e Conjuradora: cartão com botões depois do ataque
+ *   (encantos-chat.js); a magia da Conjuradora é guardada pela aba de melhorias.
  */
 import { MODULE_ID } from '../../constants.js';
+import { installEncantosChat, storedSpell, storeSpell, clearStored } from './encantos-chat.js';
 import { escapeHtml } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { forgeCategory, currentUpgrades, forgeProblems, CATEGORIES, MATERIALS } from '../fabricacao/forja-rules.js';
@@ -176,8 +178,19 @@ export function panelHTML(item, { editable = false } = {}) {
     ${d.automated.length && d.auto ? `<p class="t20tk-mel-note"><i class="fa-solid fa-wand-magic-sparkles" inert></i> Efeito automático: ${d.automated.map(escapeHtml).join(', ')}.</p>` : ''}
     ${d.problems.map(p => `<p class="t20tk-mel-warn"><i class="fa-solid fa-triangle-exclamation" inert></i> ${escapeHtml(p)}</p>`).join('')}
     ${d.differs ? `<p class="t20tk-mel-note">Preço na ficha: ${tib(d.price)}.${editable ? ` <button type="button" data-t20tk-price>Usar ${tib(d.total)}</button>` : ''}</p>` : ''}
+    ${casterHTML(item, d, editable)}
     <p class="t20tk-mel-note">${d.rule ? 'O preço acompanha as trocas desta aba' : 'Preço automático desligado em Regras da mesa'} (${BOOK}).${d.auto ? '' : ' Automação de melhorias desligada: as escolhas ficam gravadas, mas sem efeitos.'} ${CATEGORIES[d.cat]?.label ?? ''}.</p>
   </fieldset>`;
+}
+
+/** Conjuradora: a magia guardada e o seletor para guardar uma da ficha. */
+function casterHTML(item, d, editable) {
+  if (!d.state.enchants.includes('caster')) return '';
+  const st = storedSpell(item);
+  if (st) return `<p class="t20tk-mel-note"><i class="fa-solid fa-hat-wizard" inert></i> Magia guardada: <b>${escapeHtml(st.name)}</b> (${st.pm} PM pagos). Sai sem custo ao acertar, pelo cartão do ataque.${editable ? ' <button type="button" data-t20tk-caster-clear>Tirar</button>' : ''}</p>`;
+  const spells = item.actor?.items?.filter(i => i.type === 'magia') ?? [];
+  if (!editable || !spells.length) return '<p class="t20tk-mel-note"><i class="fa-solid fa-hat-wizard" inert></i> Conjuradora: nenhuma magia guardada.</p>';
+  return `<p class="t20tk-mel-note"><i class="fa-solid fa-hat-wizard" inert></i> Guardar uma magia (com alvo de criatura ou área; paga o custo agora): <select data-t20tk-caster-spell>${spells.map(sp => `<option value="${sp.id}">${escapeHtml(sp.name)}</option>`).join('')}</select> <button type="button" data-t20tk-caster-store>Guardar</button></p>`;
 }
 
 /** renderItemSheet: quadro na aba de melhorias e gravação das escolhas com a automação desligada. */
@@ -201,6 +214,12 @@ export function onRenderItemSheet(app, html) {
   box?.querySelector('[data-t20tk-base]')?.addEventListener('change', ev => { ev.stopPropagation(); setBasePrice(item, ev.currentTarget.value); });
   box?.querySelector('[data-t20tk-base]')?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } });
   box?.querySelector('[data-t20tk-price]')?.addEventListener('click', ev => { ev.preventDefault(); applyUpgradePrice(item); });
+  box?.querySelector('[data-t20tk-caster-clear]')?.addEventListener('click', ev => { ev.preventDefault(); clearStored(item); });
+  box?.querySelector('[data-t20tk-caster-store]')?.addEventListener('click', ev => {
+    ev.preventDefault();
+    const spell = item.actor?.items?.get(box.querySelector('[data-t20tk-caster-spell]')?.value);
+    if (spell) storeSpell(item, spell);
+  });
   // Itens encantados antes do Toolkit (ou vindos de fora): acerta os efeitos ao abrir a aba.
   if (editable && !item.t20tkSyncing && !enchantEffectsInSync(item)) {
     item.t20tkSyncing = true;
@@ -216,5 +235,5 @@ export function installMelhorias() {
   Hooks.on('renderItemSheet', onRenderItemSheet);
   Hooks.on('updateItem', onUpdateItem);
   Hooks.on('createItem', onCreateItem);
-  import('./encantos-chat.js').then(m => m.installEncantosChat()).catch(e => console.error('[T20 Toolkit] Encantos no chat:', e));
+  installEncantosChat();
 }
