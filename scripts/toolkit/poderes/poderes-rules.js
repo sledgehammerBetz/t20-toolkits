@@ -10,6 +10,10 @@
  *  - Sangue dos Inimigos: JdA p. 42.
  *  - Estudar o Adversário: Heróis de Arton p. 78.
  *  - Primeiro Sangue: Heróis de Arton p. 62.
+ *  - Sanguinário e Sequência de Golpes: Heróis de Arton p. 79.
+ *  - Sede Sanguinária: Heróis de Arton p. 57.
+ *  - Tiro de Abate: Heróis de Arton p. 62.
+ *  - Espreitar: JdA p. 51.
  */
 import { fold } from '../core/t20.js';
 
@@ -22,7 +26,18 @@ export function effectKind(name) {
   if (n.startsWith('sangue dos inimigos')) return 'sangue';
   if (n.startsWith('estudar o adversario')) return 'estudar';
   if (n.startsWith('primeiro sangue')) return 'primeiro';
+  if (n.startsWith('sanguinario')) return 'sanguinario';
+  if (n.startsWith('sequencia de golpes')) return 'sequencia';
+  if (n.startsWith('tiro de abate')) return 'abate';
+  // O efeito do Espreitar que vem no compêndio soma ataque no dano da marca: o Toolkit põe o dele, nos testes de perícia.
+  if (n === 'espreitar') return 'espreitar-sistema';
+  if (n.startsWith('espreitar')) return 'espreitar';
   return '';
+}
+
+/** Tipo de um efeito: a flag do Toolkit manda; senão, o nome. */
+export function kindOf(effect, moduleId = 't20-toolkit') {
+  return effect?.flags?.[moduleId]?.poder || effectKind(effect?.name);
 }
 
 /* ---------- estado da cena ---------- */
@@ -86,6 +101,32 @@ export function missed(total, defesa) {
   return t < d;
 }
 
+/* ---------- Sanguinário, Sequência de Golpes, Sede Sanguinária ---------- */
+
+/** Limite "pela sua Força" (no mínimo 1). */
+export const strengthCap = str => Math.max(1, Number(str) || 0);
+
+/** Acúmulos limitados pela Força. */
+export const cappedStacks = (stacks, str) => Math.max(0, Math.min(Number(stacks) || 0, strengthCap(str)));
+
+/** Sanguinário: dano de 10 ou mais num inimigo conta um acúmulo. */
+export const SANGUINARIO_MIN = 10;
+export const sanguinarioTriggers = loss => (Number(loss) || 0) >= SANGUINARIO_MIN;
+
+/** Sequência de Golpes: estado depois de um acerto corpo a corpo (`seq` = { turn, target, n }). */
+export function nextSequencia(seq, { turnKey, target, str }) {
+  if (!turnKey || !target) return seq ?? null;
+  const same = seq?.turn === turnKey && seq?.target === target;
+  return { turn: turnKey, target, n: cappedStacks((same ? Number(seq.n) || 0 : 0) + 1, str) };
+}
+
+/** Sede Sanguinária: 10 PV e 2 PM, sem passar do máximo. */
+export const SEDE = Object.freeze({ pv: 10, pm: 2 });
+export function sedeRecovery({ pv = 0, pvMax = 0, pm = 0, pmMax = 0 } = {}) {
+  const up = (v, max, n) => Math.max(Number(v) || 0, Math.min((Number(v) || 0) + n, Number(max) || 0));
+  return { pv: up(pv, pvMax, SEDE.pv), pm: up(pm, pmMax, SEDE.pm) };
+}
+
 /* ---------- decisões da janela de ataque ---------- */
 
 /**
@@ -95,7 +136,7 @@ export function missed(total, defesa) {
  *   targets: [{ id, name, tipo, raca, desprevenido }]   alvos (id = token)
  *   state:   estado da cena (marca.targets, furtivo, sangue, estudar)
  *   round:   rodada do combate (0 fora de combate); roundKey: chave da rodada
- *   inFury, level, inimigoName
+ *   inFury, level, inimigoName, str (Força), turnKey (rodada e turno), ranged (ataque à distância)
  * @returns {{check?:boolean, disable?:boolean, value?:number, note?:string}|null}  null = não mexe
  */
 export function decide(kind, ctx = {}) {
@@ -129,6 +170,32 @@ export function decide(kind, ctx = {}) {
       const n = Number(state.estudar?.[targets[0].id]) || 0;
       return { value: n, note: n ? `Estudar o Adversário: +${2 * n} contra ${targets[0].name}.` : '' };
     }
+    case 'sanguinario': {
+      const n = cappedStacks(state.sanguinario, ctx.str);
+      if (!n) return { check: false, disable: true, note: 'Sanguinário: nenhum acúmulo ainda nesta cena (cada 10 ou mais de dano num inimigo soma +1).' };
+      return { check: true, value: n };
+    }
+    case 'sequencia': {
+      const seq = state.sequencia;
+      const live = seq && ctx.turnKey && seq.turn === ctx.turnKey && Number(seq.n) > 0;
+      if (!live) return { check: false, disable: true, note: 'Sequência de Golpes: nenhum acerto corpo a corpo neste turno.' };
+      if (targets.length !== 1) return { value: Number(seq.n), check: false, note: 'Sequência de Golpes: vale contra uma criatura só.' };
+      if (targets[0].id !== seq.target) return { check: false, note: 'Sequência de Golpes: o bônus é contra a criatura que você já acertou neste turno.' };
+      return { check: true, value: cappedStacks(seq.n, ctx.str) };
+    }
+    case 'abate': {
+      if (ctx.ranged === false) return { check: false, disable: true, note: 'Tiro de Abate: só com ataques à distância.' };
+      if (ctx.roundKey && state.abate === ctx.turnKey) return { check: true };
+      return { check: false, note: 'Tiro de Abate: marque se usou a ação mirar neste turno; os outros ataques à distância do turno já vêm marcados.' };
+    }
+    case 'espreitar': {
+      const marca = state.marca;
+      if (!marca?.targets?.length || !targets.length) return null;
+      if (!targets.every(t => marca.targets.includes(t.id))) return { check: false, note: 'Espreitar: o alvo não é a presa marcada.' };
+      return { check: true, value: espreitarBonus(marca) };
+    }
+    case 'espreitar-sistema':
+      return { check: false, disable: true, note: 'Espreitar: o Toolkit dá o bônus nos testes de perícia contra a presa (o efeito do compêndio somaria no ataque).' };
     case 'primeiro': {
       if (round === 1) return { check: true };
       return { check: false, disable: true, note: round ? 'Primeiro Sangue: só na primeira rodada do combate.' : 'Primeiro Sangue: só em combate, na primeira rodada.' };
@@ -137,15 +204,63 @@ export function decide(kind, ctx = {}) {
   }
 }
 
-/** Efeito de uso do Primeiro Sangue que o Toolkit põe no personagem (o do suplemento não passa para a ficha). */
-export function primeiroSangueEffect(origin, img) {
-  return {
-    name: 'Primeiro Sangue', img: img || 'icons/svg/blood.svg', type: 'base', disabled: true, transfer: false, origin,
+/* ---------- efeitos de uso que o Toolkit põe na ficha ---------- */
+
+const ONUSE = Object.freeze({ onuse: true, self: false, attack: false, skill: false, ability: false, power: false, spell: false, consumable: false, equipment: false, aumenta: false, custo: '', durationScene: false, items: '' });
+
+/**
+ * Poderes cujo efeito de uso o Toolkit cria (o do compêndio não passa para a ficha, não existe, ou faz outra coisa).
+ * `power`: nome do poder na ficha; `changes(value)`: mudanças com o valor atual.
+ */
+export const POWER_EFFECTS = Object.freeze({
+  primeiro: Object.freeze({
+    power: 'Primeiro Sangue', name: 'Primeiro Sangue', img: 'icons/svg/blood.svg', targets: { attack: true },
     description: 'Primeira rodada do combate: +2 no ataque e dados de dano dois passos maiores (Heróis de Arton p. 62).',
-    changes: [{ key: 'ataque', mode: 2, value: '2', priority: 0 }, { key: 'passos', mode: 2, value: '2', priority: 0 }],
-    flags: {
-      tormenta20: { onuse: true, self: false, attack: true, skill: false, ability: false, power: false, spell: false, consumable: false, aumenta: false, custo: '', durationScene: false, items: '' },
-      't20-toolkit': { poder: 'primeiro' }
-    }
+    changes: () => [{ key: 'ataque', mode: 2, value: '2', priority: 0 }, { key: 'passos', mode: 2, value: '2', priority: 0 }]
+  }),
+  sanguinario: Object.freeze({
+    power: 'Sanguinário', name: 'Sanguinário', img: 'icons/svg/blood.svg', targets: { attack: true, spell: true, power: true },
+    description: 'Cada vez que causa 10 ou mais de dano num inimigo: +1 cumulativo nas rolagens de dano até o fim da cena, limitado pela Força (Heróis de Arton p. 79).',
+    changes: (v = 1) => [{ key: 'dano', mode: 2, value: String(Math.max(1, v)), priority: 0 }]
+  }),
+  sequencia: Object.freeze({
+    power: 'Sequência de Golpes', name: 'Sequência de Golpes', img: 'icons/svg/sword.svg', targets: { attack: true },
+    description: 'Depois de acertar uma criatura corpo a corpo: +1 cumulativo no ataque e no dano contra ela neste turno, limitado pela Força (Heróis de Arton p. 79).',
+    changes: (v = 1) => [{ key: 'ataque', mode: 2, value: String(Math.max(1, v)), priority: 0 }, { key: 'dano', mode: 2, value: String(Math.max(1, v)), priority: 0 }]
+  }),
+  abate: Object.freeze({
+    power: 'Tiro de Abate', name: 'Tiro de Abate', img: 'icons/svg/target.svg', targets: { attack: true },
+    description: 'Usou a ação mirar: até o fim do turno, +2 no ataque e na margem de ameaça com ataques à distância; os dados da Marca da Presa também multiplicam no crítico (Heróis de Arton p. 62).',
+    changes: (marca = '') => [
+      { key: 'ataque', mode: 2, value: '2', priority: 0 },
+      { key: 'criticoM', mode: 2, value: '-2', priority: 0 },
+      ...(marca ? [{ key: 'danoMultiplicavel', mode: 2, value: String(marca), priority: 0 }] : [])
+    ]
+  }),
+  espreitar: Object.freeze({
+    power: 'Espreitar', name: 'Espreitar (contra a presa)', img: 'icons/svg/eye.svg', targets: { skill: true },
+    description: 'Com a Marca da Presa: +1 em testes de perícia contra a criatura marcada, +1 por PM a mais gasto na marca; dobra com Inimigo de (JdA p. 51).',
+    changes: (v = 1) => [{ key: 'roll', mode: 2, value: String(Math.max(1, v)), priority: 0 }]
+  })
+});
+
+export const POWER_EFFECT_KINDS = Object.freeze(Object.keys(POWER_EFFECTS));
+
+/** Dados do ActiveEffect do Toolkit para um poder. */
+export function powerEffectData(kind, { origin = null, img = '', value, moduleId = 't20-toolkit' } = {}) {
+  const def = POWER_EFFECTS[kind];
+  if (!def) return null;
+  return {
+    name: def.name, img: img || def.img, type: 'base', disabled: true, transfer: false, origin, description: def.description,
+    changes: def.changes(value),
+    flags: { tormenta20: { ...ONUSE, ...def.targets }, [moduleId]: { poder: kind } }
   };
 }
+
+/** Efeito de uso do Primeiro Sangue que o Toolkit põe no personagem (o do suplemento não passa para a ficha). */
+export const primeiroSangueEffect = (origin, img) => powerEffectData('primeiro', { origin, img });
+
+/* ---------- Espreitar ---------- */
+
+/** Bônus do Espreitar: 1 + PM a mais gastos na marca, dobrado com Inimigo de. */
+export const espreitarBonus = ({ aumentos = 0, dobrado = false } = {}) => (1 + Math.max(0, Number(aumentos) || 0)) * (dobrado ? 2 : 1);

@@ -1,6 +1,6 @@
 /**
- * Automações de poderes (Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos,
- * Estudar o Adversário, Primeiro Sangue), auras, Combinações do Lutador e Baluarte.
+ * Automações de poderes (Marca da Presa, Inimigo de, Espreitar, Tiro de Abate, Ataque Furtivo, Sangue dos Inimigos,
+ * Sede Sanguinária, Sanguinário, Sequência de Golpes, Estudar o Adversário, Primeiro Sangue), auras, Combinações do Lutador e Baluarte.
  * Personagem: Bárbaro 3 com Sangue dos Inimigos, Marca da Presa e Espada Longa; os poderes de Heróis de Arton
  * entram como poderes simples com o mesmo nome (o suplemento pode não estar no mundo de teste).
  * Os alvos são passados direto às funções (o teste não depende de tokens no mapa).
@@ -113,6 +113,71 @@ export function poderesBatch(context) {
       await power.delete();
       await waitFor(() => !barbaro.effects.some(e => e.flags?.['t20-toolkit']?.poder === 'primeiro'), { what: 'o efeito sair' });
       await wait(50);
+    });
+
+    it('Sanguinário: o Toolkit põe o efeito de dano e os acúmulos param na Força', async () => {
+      await addItems(barbaro, [simplePower('Sanguinário')]);
+      const effect = await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'sanguinario'), { what: 'o efeito do Sanguinário' });
+      assert.isTrue(effect.flags.tormenta20.attack && effect.flags.tormenta20.spell);
+      assert.isTrue(R.decide('sanguinario', { state: A.readState(barbaro), str: 3 }).disable, 'sem acúmulo fica bloqueado');
+      for (let i = 0; i < 5; i++) await A.gainSanguinario(barbaro);
+      assert.equal(A.readState(barbaro).sanguinario, 3, 'Força 3');
+      assert.equal(R.decide('sanguinario', { state: A.readState(barbaro), str: 3 }).value, 3);
+      assert.isTrue(R.sanguinarioTriggers(10) && !R.sanguinarioTriggers(9));
+      await A.syncPowerEffect(barbaro.effects.get(effect.id), 3);
+      assert.equal(barbaro.effects.get(effect.id).changes[0].value, '3');
+    });
+
+    it('Sequência de Golpes: soma contra a mesma criatura no mesmo turno, até a Força', async () => {
+      await addItems(barbaro, [simplePower('Sequência de Golpes')]);
+      await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'sequencia'), { what: 'o efeito da Sequência de Golpes' });
+      let seq = null;
+      for (let i = 0; i < 4; i++) seq = R.nextSequencia(seq, { turnKey: 'c:1:0', target: 'tokA', str: 3 });
+      assert.equal(seq.n, 3);
+      assert.equal(R.decide('sequencia', { targets: [{ id: 'tokA' }], state: { sequencia: seq }, turnKey: 'c:1:0', str: 3 }).value, 3);
+      assert.isFalse(R.decide('sequencia', { targets: [{ id: 'tokB' }], state: { sequencia: seq }, turnKey: 'c:1:0', str: 3 }).check, 'outra criatura');
+      assert.isTrue(R.decide('sequencia', { targets: [{ id: 'tokA' }], state: { sequencia: seq }, turnKey: 'c:1:1', str: 3 }).disable, 'outro turno');
+      assert.equal(R.nextSequencia(seq, { turnKey: 'c:1:0', target: 'tokB', str: 3 }).n, 1);
+    });
+
+    it('Sede Sanguinária: recupera 10 PV e 2 PM sem passar do máximo', async () => {
+      const max = Number(barbaro.system.attributes.pv.max);
+      await barbaro.update({ 'system.attributes.pv.value': 1, 'system.attributes.pm.value': 0 });
+      const g = await A.sedeSanguinaria(barbaro);
+      assert.equal(barbaro.system.attributes.pv.value, Math.min(11, max));
+      assert.equal(g.pm, Math.min(2, Number(barbaro.system.attributes.pm.max)));
+      await barbaro.update({ 'system.attributes.pv.value': max });
+      assert.equal((await A.sedeSanguinaria(barbaro)).pv, 0, 'no máximo não cura');
+    });
+
+    it('Espreitar: lembra os PM a mais da marca e só vale contra a presa; o efeito do compêndio fica bloqueado', async () => {
+      await addItems(barbaro, [simplePower('Espreitar')]);
+      await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'espreitar'), { what: 'o efeito do Espreitar' });
+      const mine = barbaro.effects.find(e => e.flags['t20-toolkit']?.poder === 'espreitar');
+      assert.isTrue(mine.flags.tormenta20.skill);
+      const marca = barbaro.items.find(i => i.name === 'Marca da Presa');
+      const presa = { id: 'tokPresa', name: 'Presa', defesa: 15 };
+      const flags = { tormenta20: { onUseEffects: [{ description: 'Aumenta o Dano', qty: 2 }, { description: 'Marca da Presa Inimigo', qty: 1 }] } };
+      await A.afterUse(barbaro, { content: `<div data-item-id="${marca.id}"></div>`, rolls: [], flags }, { targets: [presa] });
+      const st = A.readState(barbaro);
+      assert.equal(st.marca.aumentos, 2);
+      assert.isTrue(st.marca.dobrado);
+      assert.equal(R.decide('espreitar', { targets: [presa], state: st }).value, 6, '(1 + 2) × 2');
+      assert.isFalse(R.decide('espreitar', { targets: [{ id: 'outro' }], state: st }).check);
+      assert.isTrue(R.decide('espreitar-sistema', {}).disable);
+    });
+
+    it('Tiro de Abate: efeito de +2 e margem, bloqueado com arma corpo a corpo', async () => {
+      await addItems(barbaro, [simplePower('Tiro de Abate')]);
+      const effect = await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'abate'), { what: 'o efeito do Tiro de Abate' });
+      assert.deepEqual(effect.changes.map(c => c.key), ['ataque', 'criticoM']);
+      assert.deepEqual(R.powerEffectData('abate', { value: '1d8' }).changes.map(c => c.key), ['ataque', 'criticoM', 'danoMultiplicavel']);
+      assert.isTrue(R.decide('abate', { ranged: true, roundKey: 'c:1', turnKey: 'c:1:0', state: { abate: 'c:1:0' } }).check);
+      const seen = await dialogField(espada, effect);
+      assert.isTrue(seen.found && seen.disabled, 'espada longa é corpo a corpo');
+      const power = barbaro.items.find(i => i.name === 'Tiro de Abate');
+      await power.delete();
+      await waitFor(() => !barbaro.effects.some(e => e.flags?.['t20-toolkit']?.poder === 'abate'), { what: 'o efeito sair' });
     });
   });
 
