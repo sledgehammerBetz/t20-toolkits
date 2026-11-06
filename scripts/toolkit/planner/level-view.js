@@ -16,6 +16,7 @@ import { RACE_POOLS, racePools } from './race-choices.js';
 import { CROSS_CLASS_SOURCES } from '../core/class-levels.js';
 import { viaSlots, viaPool, viaCtx, slotCtx, almaLivreOptions, almaLivreClass, sheetGrantSources } from './cross-class.js';
 import { powerChoice, powerChoiceOptions, isChoiceVariant } from './power-choices.js';
+import { scalingFor } from './scaling.js';
 
 const strip = html => plainText(html);
 const STATUS = { ok: ['✔', 'Cumpre'], missing: ['✘', 'Não cumpre'], review: ['?', 'Conferir'], none: ['', 'Sem pré-requisitos'] };
@@ -236,7 +237,9 @@ function renderGain(app, gain, row, entry, ctx) {
   if (gain.kind === 'ability') {
     const found = app.findAbility(row.cls, gain.item);
     const owned = app.ownsPower(gain.item);
-    return `<div class="t20tk-lv-gain" data-kind="ability">${found?.img ? `<img src="${escapeHtml(found.img)}" alt="">` : '<span class="t20tk-wz-noimg"><i class="fa-solid fa-diamond" inert></i></span>'}<span><small>Habilidade de classe</small><b>${escapeHtml(gain.item)}</b><em>${owned ? 'já está na ficha (melhora sozinha)' : found ? 'entra ao aplicar' : 'não está no compêndio'}</em></span></div>`;
+    const sc = owned ? scalingFor(app.actor, row.cls, row.classLevel).find(x => fold(x.item.name) === fold(gain.item)) : null;
+    const grow = sc ? (sc.patch.changed ? `na ficha: ${sc.step.from.at(-1)} → ${sc.step.to} ao aplicar` : `${sc.step.to}: o valor da ficha não bate, ajuste à mão`) : '';
+    return `<div class="t20tk-lv-gain" data-kind="ability">${found?.img ? `<img src="${escapeHtml(found.img)}" alt="">` : '<span class="t20tk-wz-noimg"><i class="fa-solid fa-diamond" inert></i></span>'}<span><small>Habilidade de classe</small><b>${escapeHtml(gain.item)}</b><em>${owned ? (grow || 'já está na ficha (melhora sozinha)') : found ? 'entra ao aplicar' : 'não está no compêndio'}</em></span></div>`;
   }
   if (gain.kind === 'spells') return `<div class="t20tk-lv-gain" data-kind="spells"><span class="t20tk-wz-noimg"><i class="fa-solid fa-star" inert></i></span><span><small>Magias</small><b>${escapeHtml(gain.label)}</b><em>escolha no Buscador depois de aplicar</em></span></div>`;
   if (gain.kind === 'note') return `<div class="t20tk-lv-gain" data-kind="note"><span class="t20tk-wz-noimg">!</span><span><small>Habilidade</small><b>${escapeHtml(gain.label)}</b><em>${app.ownsPower(gain.label) ? 'já está na ficha' : 'adicione pela ficha (não está no compêndio)'}</em></span></div>`;

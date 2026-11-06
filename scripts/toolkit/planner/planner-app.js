@@ -26,6 +26,7 @@ import { applyCreation, rollCreationAttributes, undoCreation, stepCreationAttrib
 import { renderWizard, bindWizard, WIZARD_ACTIONS } from './creation-wizard.js';
 import { renderLevelEditor, bindLevelEditor, LEVEL_ACTIONS, renderExtraPage, aumentoAttr, intSkillGain, missingChoices } from './level-view.js';
 import { powerChoice, powerChoiceLabel } from './power-choices.js';
+import { scalingFor, applyScaling, undoScaling } from './scaling.js';
 import { renderDoneLevel, RETRAIN_ACTIONS } from './retrain-view.js';
 import { renderRetroLevel, renderRetroPage, bindRetro, looseItems, unrecordedLevels, RETRO_ACTIONS } from './retro-view.js';
 
@@ -462,6 +463,10 @@ export class PlannerApp extends ApplicationV2 {
         created.push(...docs.map(d => d.id));
         summary.push(...docs.map(choiceName));
       }
+      // 2b) Habilidades que crescem com o nível (Ataque Furtivo +2d6, Fúria +3…): troca o valor no item que já existe.
+      const scaling = scalingFor(actor, row.cls, row.classLevel);
+      const scaled = await applyScaling(scaling);
+      for (const s of scaling) summary.push(s.patch.changed ? `${s.item.name}: ${s.step.from.at(-1)} → ${s.step.to}` : `${s.item.name}: ajuste à mão para ${s.step.to}`);
       // 3) Perícias novas pelo Aumento de Atributo (Inteligência)
       const labels = skillLabels();
       const newSkills = ig.picks.filter(k => !actorHasSkill(actor, k, labels));
@@ -470,13 +475,13 @@ export class PlannerApp extends ApplicationV2 {
       const trained = tr.trained;
       await actor.update({
         ...tr.update,
-        [`flags.${MODULE_ID}.history.${level}`]: { cls: row.cls, classLevel: row.classLevel, classId, classCreated, created, trained, customSkills: tr.created },
+        [`flags.${MODULE_ID}.history.${level}`]: { cls: row.cls, classLevel: row.classLevel, classId, classCreated, created, trained, customSkills: tr.created, scaled },
         [`flags.${MODULE_ID}.plan.levels.-=${level}`]: null
       });
       const createdDocs = created.map(id => actor.items.get(id)).filter(Boolean);
       await postCard(actor, {
         tool: 'planner', tone: 'success', title: `${level}º nível`, subtitle: `${actor.name} · ${row.cls} ${row.classLevel}`,
-        itemsTitle: 'Adicionado à ficha', items: [...createdDocs.map(d => ({ name: choiceName(d), img: d.img })), ...newSkills.map(k => ({ name: `Treinado em ${labels[k] ?? k}` }))],
+        itemsTitle: 'Adicionado à ficha', items: [...createdDocs.map(d => ({ name: choiceName(d), img: d.img })), ...scaling.map(s => ({ name: s.patch.changed ? `${s.item.name}: ${s.step.from.at(-1)} → ${s.step.to}` : `${s.item.name}: ${s.step.to} (ajuste à mão)`, img: s.item.img })), ...newSkills.map(k => ({ name: `Treinado em ${labels[k] ?? k}` }))],
         note: g.gains.some(x => x.kind === 'spells') ? 'Escolha as magias novas no Buscador.' : ''
       });
       this.selected = Math.min(level + 1, 20);
@@ -506,6 +511,7 @@ export class PlannerApp extends ApplicationV2 {
     const ids = (h.created ?? []).filter(id => actor.items.get(id));
     if (h.classCreated && actor.items.get(h.classId)) ids.push(h.classId);
     const cls = h.classCreated ? null : actor.items.get(h.classId);
+    await undoScaling(actor, h.scaled ?? []);
     await Promise.all([
       ids.length ? actor.deleteEmbeddedDocuments('Item', ids) : null,
       cls ? cls.update({ 'system.niveis': Math.max(1, (parseInt(cls.system.niveis) || 1) - 1) }) : null,

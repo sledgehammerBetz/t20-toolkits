@@ -24,6 +24,9 @@ import { gainsAt, classSkills, classInfo, evaluatePower } from './planner-rules.
 import { buildCasterProfiles } from '../core/caster-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
 import { viaFlag } from './cross-class.js';
+import { extraIssues, queueStartingGear, queueCreationSpells, leftoverCoins } from './creation-extras.js';
+import { startingMoney } from './starting-gear.js';
+import { formatTC } from '../core/wallet.js';
 import { minorGod, minorGodPm } from '../core/minor-gods.js';
 import { devotionCheck, mustBeDevout, grantedPowerCount } from '../core/gods.js';
 import { raceAbilityChoices, racePools, raceSkillSlots, raceAttrBonus, raceChoiceProblems } from './race-choices.js';
@@ -608,6 +611,7 @@ export function creationIssues(app, cr) {
     if (p.picks.race.length < p.want.race) push('skills', `${p.want.race - p.picks.race.length} perícia(s) da raça`);
     if (p.picks.int.length < p.want.int) push('skills', `${p.want.int - p.picks.int.length} perícia(s) de Inteligência`);
   }
+  extraIssues(idx, cr, age, push);
   if (rules.complications && cr.complication && !cr.complicationPower) push('complication', 'poder geral da complicação');
   const dv = devotionContext(app, cr);
   const required = mustBeDevout(dv.classes);
@@ -689,7 +693,8 @@ export async function applyCreation(app) {
     trained: Object.entries(actor.system?.pericias ?? {}).filter(([, s]) => s?.treinado).map(([k]) => k),
     origem: actor.system?.detalhes?.origem ?? '', divindade: actor.system?.detalhes?.divindade ?? '',
     conjuracao: actor.system?.attributes?.conjuracao ?? '',
-    tp: Number(actor.system?.dinheiro?.tp) || 0
+    tp: Number(actor.system?.dinheiro?.tp) || 0,
+    tc: Number(actor.system?.dinheiro?.tc) || 0
   };
   const created = [];
   // Os itens são juntados numa fila e criados de uma vez (uma ida ao servidor em vez de uma por item).
@@ -834,7 +839,20 @@ export async function applyCreation(app) {
       notes.push(...r.notes);
       money += r.money;
     }
-    if (money) update['system.dinheiro.tp'] = (Number(actor.system?.dinheiro?.tp) || 0) + money;
+    // 7b) Equipamento inicial (JdA p. 140): kit, armas, armadura, escudo e compras com o dinheiro inicial; a sobra vai para a ficha.
+    const gear = await queueStartingGear(actor, idx, cr, age, queueFrom, async () => {
+      const f = String(startingMoney(1));
+      const roll = await new Roll(f).evaluate();
+      await roll.toMessage?.({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'planner', title: 'Dinheiro inicial', result: `T$ ${f}` }) });
+      return roll.total;
+    });
+    const coins = leftoverCoins(gear.leftTC);
+    notes.push(...(gear.notes ?? []));
+    if (money || coins.tp) update['system.dinheiro.tp'] = (Number(actor.system?.dinheiro?.tp) || 0) + money + coins.tp;
+    if (coins.tc) update['system.dinheiro.tc'] = (Number(actor.system?.dinheiro?.tc) || 0) + coins.tc;
+    // 7c) Magias de 1º círculo escolhidas no assistente
+    const sp = queueCreationSpells(idx, cr, queueFrom, MODULE_ID);
+    if (sp.schools?.length && sp.profile) update[`flags.${MODULE_ID}.casting.schools.${sp.profile.id}`] = sp.schools;
     // Cria tudo de uma vez, na ordem em que entrou na fila.
     const datas = await Promise.all(queue);
     const names = new Set();
@@ -862,11 +880,12 @@ export async function applyCreation(app) {
     const raceName = race?.name ?? '';
     await postCard(actor, {
       tool: 'planner', tone: 'success', title: 'Personagem criado', subtitle: `${actor.name} · ${raceName} ${cls?.name ?? ''}`.trim(),
-      rows: [['Origem', origins.map(o => o.origin.name).join(' / ') || '—'], ['Divindade', god || '—'], ...minorGodRows(god, dvc.classes), ...(age.label ? [['Idade', age.label]] : [])],
+      rows: [['Origem', origins.map(o => o.origin.name).join(' / ') || '—'], ['Divindade', god || '—'], ...minorGodRows(god, dvc.classes), ...(age.label ? [['Idade', age.label]] : []), ...(gear.money !== undefined ? [['Dinheiro inicial', `T$ ${gear.money}${gear.spentTC ? ` (gasto ${formatTC(gear.spentTC)})` : ''}`]] : [])],
       itemsTitle: 'Adicionado à ficha', items: created.map(id => actor.items.get(id)).filter(Boolean).map(d => ({ name: d.name, img: d.img })),
       note: [raceNotes.length ? `Escolhas da raça: ${raceNotes.join('; ')}.` : '', age.levels ? `Começa com ${age.levels} nível(is) a mais: suba-os no Planejador.` : '', notes.length ? `Itens de origem para combinar com o mestre: ${notes.join('; ')}` : ''].filter(Boolean).join(' ')
     });
-    if (gainsAt(cls?.name ?? '', 1).gains.some(g => g.kind === 'spells')) game.t20Toolkit?.buscador?.open({ actor, closeWhenDone: true });
+    // Buscador só se ainda faltam magias (classe sem a etapa Magias, ou escolhas incompletas).
+    if (gainsAt(cls?.name ?? '', 1).gains.some(g => g.kind === 'spells') && (!sp.profile || sp.missing > 0)) game.t20Toolkit?.buscador?.open({ actor, closeWhenDone: true });
   } catch (error) {
     console.error('[T20 Toolkit] Criação:', error);
     ui.notifications.error(`Não foi possível criar o personagem: ${error.message}. O que já foi aplicado continua na ficha.`);
@@ -905,6 +924,7 @@ export async function undoCreation(actor, h, extra = {}) {
   upd['system.detalhes.divindade'] = h.prev?.divindade ?? '';
   upd['system.attributes.conjuracao'] = h.prev?.conjuracao ?? '';
   if (h.prev?.tp !== undefined) upd['system.dinheiro.tp'] = h.prev.tp;
+  if (h.prev?.tc !== undefined) upd['system.dinheiro.tc'] = h.prev.tc;
   upd[`flags.${MODULE_ID}.-=creationRules`] = null;
   upd[`flags.${MODULE_ID}.-=customOrigins`] = null;
   await Promise.all([ids.length ? actor.deleteEmbeddedDocuments('Item', ids) : null, actor.update({ ...upd, ...extra })]);
