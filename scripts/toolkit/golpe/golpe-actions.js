@@ -286,7 +286,7 @@ export async function applyHit(message) {
 }
 
 /** Reescreve o dado do Sequencial no efeito do golpe. */
-async function setSequencial(actor, itemId, hits) {
+export async function setSequencial(actor, itemId, hits) {
   const item = actor.items.get(itemId);
   const effect = golpeEffects(actor, itemId).find(e => flagOf(e).kind === 'main');
   if (!item || !effect) return;

@@ -285,6 +285,7 @@ export function apiEntries(base = {}) {
     ['regras.setup', b.setupRegras, 'Configuração guiada.', true],
     ['regras.get', b.getTableRules, 'get() → regras da mesa ativas.'],
     ['homebrew.open', opener('./homebrew/homebrew-app.js', 'openHomebrew'), 'Homebrew do mestre.', true],
+    ['automacoes.open', opener('./poderes/painel-app.js', 'openPainel'), 'Automações: contadores e efeitos temporários da ficha.'],
     ['theme.get', b.getToolkitTheme, 'Tema atual.'],
     ['theme.set', b.setToolkitTheme, "set('light'|'dark')."],
     ['report', b.openReport, 'Relatar problema da beta.'],

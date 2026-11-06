@@ -43,6 +43,7 @@ const openDominios = lazy('./dominios/dominios-app.js', 'openDominios');
 const openBases = lazy('./bases/bases-app.js', 'openBases');
 const openEncontros = lazy('./encontros/encontros-app.js', 'openEncontros');
 const openHomebrew = lazy('./homebrew/homebrew-app.js', 'openHomebrew');
+const openPainel = lazy('./poderes/painel-app.js', 'openPainel');
 const reloadCompendiums = () => Promise.all([
   import('./core/spells/spell-catalog.js').then(m => m.getSpellCatalog({ refresh: true })),
   import('./core/spell-index.js').then(m => m.refreshCompendiumIndex())
@@ -79,7 +80,8 @@ export function bindToolkitHub(root,{ actor=null, services={} }={}) {
     dominios:()=> openDominios({actor}),
     encontros:()=> openEncontros({actor}),
     regras:()=> openRegras({actor}),
-    homebrew:()=> openHomebrew({actor})
+    homebrew:()=> openHomebrew({actor}),
+    automacoes:()=> openPainel({actor})
   };
   const onError=(action,error)=>{
     console.error(`[T20 Toolkit] Falha ao abrir ${action}:`,error);
