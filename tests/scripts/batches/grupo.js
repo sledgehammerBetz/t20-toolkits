@@ -5,7 +5,7 @@
  * melhorias 8-5 (p. 332) com preço da Tabela 3-7 (p. 164), encantos com preço da Tabela 8-7 (p. 334).
  * Personagens: Ladina com Furtividade treinada e T$ 50; Guerreiro com Atletismo treinado, 3 TO e 5 Tochas.
  */
-import { tk, makeActor, itemData, cleanup, openApp, clickAndRender } from '../helpers.js';
+import { tk, makeActor, itemData, cleanup, openApp, clickAndRender, waitFor } from '../helpers.js';
 
 /** Dados de mentira: devolve os valores na ordem e reclama se acabarem. */
 function fakeDeps(values, { lookup = null, draw = null } = {}) {
@@ -140,6 +140,98 @@ export function grupoBatch(context) {
       for (const nd of R.NDS) {
         const r = await A.rollTreasure({ nd, kind: 'dobro' });
         assert.equal(r.rolls.length, 4);
+      }
+    });
+
+    it('livros: itens de outros livros só entram nas Tabelas 8-3 e 8-4 quando ligados, um número a mais cada', async () => {
+      assert.equal(R.extraSlot({ type: 'arma', system: { preco: 10 } }, 'HdA - Itens/Armas/Marciais'), 'arma');
+      assert.isNull(R.extraSlot({ type: 'arma', system: { preco: 10 } }, 'HdA - Itens Mágicos/Armas Específicas'), 'mágico entrou');
+      assert.isNull(R.extraSlot({ type: 'arma', system: { preco: 0 } }, 'HdA - Itens/Armas'), 'sem preço entrou');
+      assert.equal(R.extraSlot({ type: 'equipamento', system: { tipo: 'escudo', preco: 5 } }, 'HdA - Itens/Armaduras e Escudos'), 'armadura');
+      assert.isNull(R.extraSlot({ type: 'equipamento', system: { tipo: 'leve', preco: 5 } }, 'HdA - Itens/Vestuário'), 'Tonsura não é armadura');
+      assert.equal(R.extraSlot({ type: 'equipamento', system: { tipo: 'traje', preco: 5 } }, 'HdA - Itens/Vestuário'), 'diverso');
+      assert.equal(R.extraSlot({ type: 'equipamento', system: { tipo: 'esoterico', preco: 5 } }, 'Ameaças - Itens/Esotéricos'), 'esoterico');
+      assert.equal(R.extraSlot({ type: 'consumivel', system: { tipo: 'ammo', preco: 5 } }, 'HdA - Itens/Armas/Munições'), 'arma');
+      assert.isNull(R.extraSlot({ type: 'consumivel', system: { tipo: 'food', preco: 5 } }, 'DdA - Alimentação'), 'comida entrou');
+      assert.isNull(R.extraSlot({ type: 'equipamento', system: { tipo: 'acessorio', preco: 5 } }, 'DdA - Itens Litúrgicos/Acessórios'), 'litúrgico entrou');
+      const extras = { diverso: [{ name: 'Estetoscópio', uuid: 'U.estet', book: 'Heróis de Arton' }], arma: [], armadura: [], esoterico: [] };
+      assert.equal(R.extraDie(extras, 'diverso'), 101);
+      assert.equal(R.extraDie(null, 'arma'), 100);
+      assert.equal(R.extraPick('diverso', 1, extras).name, 'Ácido');
+      assert.equal(R.extraPick('diverso', 101, extras).uuid, 'U.estet');
+      const formulas = [];
+      const deps = { ...fakeDeps([101]), extras, lookup: async (name, o) => ({ uuid: o?.uuid ?? `X.${name}`, name, img: '', price: 30, type: 'tesouro' }) };
+      const roll = deps.roll;
+      deps.roll = async (f, label) => { formulas.push([f, label]); return roll(f); };
+      const [e] = await R.resolveItem('Diverso', deps);
+      assert.equal(e.uuid, 'U.estet');
+      assert.equal(e.book, 'Heróis de Arton');
+      assert.deepEqual(formulas, [['1d101', 'Item diverso (Tabela 8-3)']]);
+      const plain = await R.resolveItem('Diverso', fakeDeps([1]));
+      assert.equal(plain[0].name, 'Ácido');
+    });
+
+    it('livros: itens comuns do Suplementos de Arton, sem os mágicos; o mestre liga e desliga', async function () {
+      const L = await tk('grupo/tesouro-livros.js');
+      const saved = game.settings.get('t20-toolkit', 'tesouroLivros');
+      if (!game.packs.get('suplementos-de-arton.herois-de-arton')) this.skip();
+      try {
+        assert.deepEqual(L.getBooks(), L.normalizeBooks(saved));
+        await L.setBooks({ herois: true });
+        assert.isTrue(L.getBooks().herois);
+        const ex = await L.treasureExtras(L.getBooks(), { coreNames: R.tableItemNames() });
+        const names = slot => ex[slot].map(x => x.name);
+        assert.include(names('arma'), 'Adaga Oposta');
+        assert.notInclude(names('arma'), 'Espada do Guardião', 'arma mágica entrou');
+        assert.include(names('armadura'), 'Broquel');
+        assert.include(names('diverso'), 'Estetoscópio');
+        assert.notInclude(names('diverso'), 'Elixir da eternidade', 'acessório mágico entrou');
+        assert.isTrue(ex.arma.every(x => x.book === 'Heróis de Arton'));
+        for (const nd of ['1', '4', '9']) await A.rollTreasure({ nd, kind: 'dobro' });
+      } finally { await game.settings.set('t20-toolkit', 'tesouroLivros', saved ?? {}); }
+    });
+
+    it('passo a passo: cada dado espera alguém rolar, na ordem, com o nome da tabela; cancelar para tudo', async () => {
+      const P = await tk('grupo/tesouro-passo.js');
+      const before = new Set(game.messages.map(m => m.id));
+      try {
+        const st = new P.TreasureSteps({});
+        const running = A.rollTreasure({ nd: '1', kind: 'padrao', roll: st.roll, bonus: 0 });
+        let result = null;
+        running.then(r => { result = r; });
+        for (let guard = 0; !result && guard < 40; guard++) {
+          await waitFor(() => st.pending || result, { what: 'o próximo dado' });
+          if (st.pending) await st.rollHere();
+        }
+        st.close();
+        assert.ok(result, 'o tesouro não terminou');
+        assert.match(st.steps[0].label, /^Dinheiro \(Tabela 8-1, ND 1\)/);
+        const itens = st.steps.findIndex(x => /^Itens \(Tabela 8-1, ND 1\)/.test(x.label));
+        assert.isAbove(itens, 0, 'o dado dos Itens vem depois do Dinheiro (e das moedas, se saíram)');
+        assert.equal(result.rolls[0].d, st.steps[0].total);
+        assert.equal(st.steps[0].by, game.user.name);
+
+        const remote = new P.TreasureSteps({ userId: 'jogadorTeste0001' });
+        const r2 = remote.roll('1d100', 'Dinheiro');
+        const stepId = remote.pending.stepId;
+        remote.receive(stepId, { author: { id: 'outroJogador0001' }, rolls: [{ formula: '1d100', total: 7 }] });
+        assert.ok(remote.pending, 'aceitou a rolagem de outro jogador');
+        remote.receive(stepId, { author: { id: 'jogadorTeste0001' }, rolls: [{ formula: '1d20', total: 7 }] });
+        assert.ok(remote.pending, 'aceitou outra fórmula');
+        remote.receive(stepId, { author: { id: 'jogadorTeste0001' }, rolls: [{ formula: '1d100', total: 42 }] });
+        assert.equal(await r2, 42);
+        remote.close();
+
+        const c = new P.TreasureSteps({});
+        const r3 = A.rollTreasure({ nd: '2', roll: c.roll, bonus: 0 });
+        await waitFor(() => c.pending, { what: 'o primeiro dado' });
+        c.close({ cancel: true });
+        let err = null;
+        try { await r3; } catch (e) { err = e; }
+        assert.match(err?.message ?? '', /cancelado/);
+      } finally {
+        const mine = game.messages.filter(m => !before.has(m.id) && String(m.flavor ?? '').startsWith('Tesouro — ')).map(m => m.id);
+        if (mine.length) await ChatMessage.deleteDocuments(mine);
       }
     });
 
@@ -312,8 +404,17 @@ export function grupoBatch(context) {
         assert.ok(app.element.querySelector('.t20tk-gr-edge.is-pos'), 'seta do laço não apareceu');
         assert.ok(app.element.querySelector('[data-lacos-to]'), 'editor de laços não apareceu');
         await clickAndRender(app, '[data-action="view"][data-view="tesouro"]');
+        assert.ok(app.element.querySelector('[name="stepMode"]'), 'sem a escolha do passo a passo');
         await clickAndRender(app, '[data-action="rollTreasure"]', { timeout: 15000 });
         assert.ok(app.treasure, 'tesouro não rolou');
+        app.ui.stepMode = 'passo';
+        app.ui.stepUser = '';
+        await app.render();
+        assert.ok(app.element.querySelector('[name="stepUser"]'), 'sem a escolha de quem rola');
+        app.element.querySelector('[data-action="rollTreasure"]').click();
+        await waitFor(() => app.element.querySelector('[data-action="rollStep"]'), { what: 'o botão Rolar do passo a passo' });
+        await clickAndRender(app, '[data-action="cancelSteps"]');
+        await waitFor(() => !app.steps, { what: 'o fim do passo a passo' });
       } finally { await app.close(); }
     });
   });

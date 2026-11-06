@@ -17,6 +17,8 @@ import { postCard } from '../ui/chat.js';
 import { installTestRequests, requestTest as requestTestCore, rollRequestedTest, requestOf, sendPrompts, recordResult } from './teste-pedido.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { normalizeBonds, setBond } from './lacos-rules.js';
+import { registerTreasureBooksSetting } from './tesouro-livros.js';
+import { installTreasureSteps } from './tesouro-passo.js';
 import { rollTreasure as rollTreasureRules, finalEntries, treasureTotals, KINDS } from './tesouro-rules.js';
 
 export const SETTING = 'grupo';
@@ -33,6 +35,8 @@ export function registerGrupoSetting() {
   registerGmAction('grupo.stash', (payload, user) => stashOp(payload, user));
   registerGmAction('grupo.transfer', (payload, user) => transferOp(payload, user));
   installTestRequests();
+  registerTreasureBooksSetting();
+  installTreasureSteps();
 }
 
 export function normalizeGroup(raw = {}) {
@@ -323,7 +327,7 @@ export async function lookupItem(name, { uuid = null } = {}) {
 
 const tableCache = new Map();
 /** Sorteio numa tabela do compêndio de tesouro do sistema: { d, uuid?, name?, text? }. */
-export async function drawSystemTable(name, bonus = 0) {
+export async function drawSystemTable(name, bonus = 0, roll = null) {
   let table = tableCache.get(name);
   if (!table) {
     const pack = game.packs.get(TABLES_PACK);
@@ -335,8 +339,8 @@ export async function drawSystemTable(name, bonus = 0) {
   }
   const results = [...table.results];
   const max = Math.max(...results.map(r => r.range?.[1] ?? 0));
-  const roll = await new Roll(`1d${max}`).evaluate();
-  const d = Math.min(max, roll.total + (Number(bonus) || 0));
+  const total = roll ? await roll(`1d${max}`, name) : (await new Roll(`1d${max}`).evaluate()).total;
+  const d = Math.min(max, total + (Number(bonus) || 0));
   const hits = results.filter(r => d >= r.range[0] && d <= r.range[1]);
   const doc = hits.find(r => r.type === 'document' && r.documentUuid);
   if (doc) return { d, uuid: doc.documentUuid, name: doc.name };
@@ -344,28 +348,44 @@ export async function drawSystemTable(name, bonus = 0) {
   return { d, text: foundry.utils.getProperty(text ?? {}, 'description') || text?.name || text?.text || '' };
 }
 
-/** Dependências reais do tesouro: rolagens do Foundry, compêndios e tabelas do sistema. */
-export const treasureDeps = () => ({
-  roll: async f => (await new Roll(String(f)).evaluate()).total,
-  lookup: (name, o) => lookupItem(name, o),
-  draw: (table, bonus) => drawSystemTable(table, bonus)
-});
+/**
+ * Dependências reais do tesouro: rolagens do Foundry, compêndios e tabelas do sistema.
+ * `roll(formula, label)` troca quem rola (o passo a passo, tesouro-passo.js); `extras` = itens dos livros ligados.
+ */
+export const treasureDeps = ({ roll = null, extras = null } = {}) => {
+  const r = roll ?? (async f => (await new Roll(String(f)).evaluate()).total);
+  return {
+    roll: r,
+    lookup: (name, o) => lookupItem(name, o),
+    draw: (table, bonus) => drawSystemTable(table, bonus, roll),
+    ...(extras ? { extras } : {})
+  };
+};
 
 /**
  * Rola o tesouro. Sem `deps` (uso normal), soma o bônus da Sala do Tesouro de uma base onde algum membro mora
  * (Heróis de Arton, p. 249: +5% em todo d% de tesouro aleatório, no máximo 100). `bonus` força outro valor.
  */
-export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = null, homebrew = null }, deps = null) {
+export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = null, homebrew = null, roll = null, books = null }, deps = null) {
   const auto = !deps;
   if (homebrew === null) {
     try { homebrew = (await import('../homebrew/homebrew-actions.js')).treasuresForNd(nd); } catch (e) { console.warn('[T20 Toolkit] Homebrew:', e); homebrew = []; }
   }
-  deps ??= treasureDeps();
+  if (!deps) {
+    let extras = null;
+    try {
+      const { treasureExtras, getBooks } = await import('./tesouro-livros.js');
+      const { tableItemNames } = await import('./tesouro-rules.js');
+      const b = books ?? getBooks();
+      if (Object.values(b).some(Boolean)) extras = await treasureExtras(b, { coreNames: tableItemNames() });
+    } catch (e) { console.warn('[T20 Toolkit] Livros do tesouro:', e); }
+    deps = treasureDeps({ roll, extras });
+  }
   let b = Number(bonus) || 0;
   if (bonus === null && auto) {
     try { b = (await import('../bases/bases-actions.js')).groupTreasureBonus(); } catch (e) { console.warn('[T20 Toolkit] Bases:', e); b = 0; }
   }
-  const d = b ? { ...deps, roll: async f => { const v = await deps.roll(f); return f === '1d100' ? Math.min(100, v + b) : v; } } : deps;
+  const d = b ? { ...deps, roll: async (f, label) => { const v = await deps.roll(f, label); return f === '1d100' ? Math.min(100, v + b) : v; } } : deps;
   const result = await rollTreasureRules({ nd, kind, count, homebrew }, d);
   if (b) result.bonus = b;
   return result;

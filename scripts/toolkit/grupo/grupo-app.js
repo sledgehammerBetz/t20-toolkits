@@ -12,6 +12,9 @@ import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { NDS, KINDS, TESOURO_POR_CENA, treasureTotals } from './tesouro-rules.js';
 import { AXES, bondGraph, feelingLabels, bondTone } from './lacos-rules.js';
 import { ROLL_MODES } from './teste-rules.js';
+import { BOOKS } from './tesouro-rules.js';
+import { getBooks, setBooks, availableBooks } from './tesouro-livros.js';
+import { TreasureSteps } from './tesouro-passo.js';
 import {
   getGroup, setGroup, groupMembers, getStash, createStash, addMember, removeMember, playerCharacters, isMember,
   memberCard, skillTable, actorBonds, saveBond, groupLevel, stash, splitCoins, requestSplit, rollTreasure, postTreasure, deliverTreasure, entryLabel,
@@ -45,6 +48,8 @@ export class GrupoApp extends ApplicationV2 {
       take: GrupoApp.#onTake,
       rollTreasure: GrupoApp.#onRollTreasure,
       pickChoice: GrupoApp.#onPickChoice,
+      rollStep: GrupoApp.#onRollStep,
+      cancelSteps: GrupoApp.#onCancelSteps,
       deliver: GrupoApp.#onDeliver,
       rest: GrupoApp.#onRest,
       requestTest: GrupoApp.#onRequestTest,
@@ -59,7 +64,8 @@ export class GrupoApp extends ApplicationV2 {
   constructor({ actor = null, view = null, ...options } = {}) {
     super(options);
     this.actor = actor;
-    this.ui = { view: view ?? 'membros', coins: 0, nd: '1', kind: 'padrao', count: 1, testSkill: '', testCd: '', testWho: null, testSecret: false, testMode: 'publicroll', giveTo: '' };
+    this.ui = { view: view ?? 'membros', coins: 0, nd: '1', kind: 'padrao', count: 1, testSkill: '', testCd: '', testWho: null, testSecret: false, testMode: 'publicroll', giveTo: '', stepMode: 'auto', stepUser: '' };
+    this.steps = null;
     this.treasure = null;
     this.delivered = null;
     this._hooks = [];
@@ -230,10 +236,11 @@ export class GrupoApp extends ApplicationV2 {
         <label class="t20tk-pl-field">Tesouro da criatura <select name="kind">${kinds}</select></label>
         <label class="t20tk-pl-field">Criaturas <input type="number" name="count" min="1" max="20" step="1" value="${this.ui.count}"></label>
       </div>
-      <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="rollTreasure"><i class="fa-solid fa-dice-d20" inert></i> Rolar tesouro</button></div>
+      ${this.#renderStepOptions()}
+      <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="rollTreasure" ${this.steps ? 'disabled' : ''}><i class="fa-solid fa-dice-d20" inert></i> Rolar tesouro</button></div>
       <p class="t20tk-bz-note">Tabela 8-1 (JdA p. 328): uma rolagem na coluna Dinheiro e outra na coluna Itens por criatura. Metade divide o dinheiro; Dobro rola duas vezes em cada coluna.${lvl ? ` Tesouro médio por cena para um grupo de nível ${lvl}: ${formatTC((TESOURO_POR_CENA[Math.min(20, lvl)] ?? 0) * 10)} (Tabela 8-6).` : ''}</p>
-    </section>`;
-    if (!this.treasure) return form;
+    </section>${this.#renderBooks()}${this.#renderSteps()}`;
+    if (!this.treasure || this.steps) return form;
     const t = this.treasure;
     const totals = treasureTotals(t);
     const rolls = t.rolls.map((r, ri) => `<li class="t20tk-gr-roll"><p><b>${r.column === 'dinheiro' ? 'Dinheiro' : 'Itens'}</b> · d% ${r.d}: ${escapeHtml(r.text)}</p>${r.entries.length ? `<ul>${r.entries.map((e, ei) => e.kind === 'choice'
@@ -249,6 +256,52 @@ export class GrupoApp extends ApplicationV2 {
       <h3>Tesouro ND ${escapeHtml(t.nd)}</h3>
       <div class="t20tk-metrics">${metric('Moedas', formatTC(totals.coinsTC))}${metric('Riquezas', totals.riquezas ? formatTC(totals.riquezas * 10) : '—')}${metric('Itens', String(totals.items))}</div>
       <ol class="t20tk-gr-rolls">${rolls}</ol>${done}${buttons}
+    </section>`;
+  }
+
+  /** Modo da rolagem: tudo de uma vez ou passo a passo, e quem rola (só o mestre escolhe). */
+  #renderStepOptions() {
+    if (!game.user?.isGM) return '';
+    const users = [...game.users].filter(u => !u.isGM);
+    const who = [`<option value="">Mestre (nesta janela)</option>`, ...users.map(u => `<option value="${u.id}" ${this.ui.stepUser === u.id ? 'selected' : ''}>${escapeHtml(u.name)}${u.character ? ` (${escapeHtml(u.character.name)})` : ''}${u.active ? '' : ' — desconectado'}</option>`)].join('');
+    return `<div class="t20tk-loja-grid">
+      <label class="t20tk-pl-field">Como rolar <select name="stepMode">
+        <option value="auto" ${this.ui.stepMode === 'auto' ? 'selected' : ''}>Tudo de uma vez</option>
+        <option value="passo" ${this.ui.stepMode === 'passo' ? 'selected' : ''}>Passo a passo</option>
+      </select></label>
+      ${this.ui.stepMode === 'passo' ? `<label class="t20tk-pl-field">Quem rola <select name="stepUser">${who}</select></label>` : ''}
+    </div>`;
+  }
+
+  /** Mestre: livros cujos itens entram nas Tabelas 8-3 e 8-4. */
+  #renderBooks() {
+    if (!game.user?.isGM) return '';
+    const have = availableBooks();
+    if (!have.length) return '';
+    const on = getBooks();
+    return `<section class="t20tk-fab-section" data-grupo-books>
+      <h3>Livros no tesouro</h3>
+      <div class="t20tk-wz-chips">${have.map(b => `<label class="t20tk-check"><input type="checkbox" name="book" value="${b.id}" ${on[b.id] ? 'checked' : ''}> ${escapeHtml(b.label)}</label>`).join('')}</div>
+      <p class="t20tk-bz-note">Desligados, os itens diversos e os equipamentos saem só das Tabelas 8-3 e 8-4 do livro básico. Ligado, cada item comum do livro (sem os mágicos, litúrgicos, comidas e montaria) ganha um número a mais no dado da tabela, com a chance do item mais raro: os livros não trazem tabela de tesouro própria.</p>
+    </section>`;
+  }
+
+  /** Passo a passo em andamento: o que já saiu e o dado da vez. */
+  #renderSteps() {
+    const st = this.steps;
+    if (!st) return '';
+    const done = st.steps.map(x => `<li><b>${escapeHtml(x.label)}</b> · ${escapeHtml(x.formula)} → <b>${x.total}</b> <span class="t20tk-bz-note">(${escapeHtml(x.by)})</span></li>`).join('');
+    const p = st.pending;
+    const now = p ? `<div class="t20tk-gr-step-now">
+        <p>Agora: <b>${escapeHtml(p.label)}</b> (${escapeHtml(p.formula)})${st.user ? ` — esperando ${escapeHtml(st.rollerName)} rolar` : ''}</p>
+        <div class="t20tk-wz-chips">
+          <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="rollStep"><i class="fa-solid fa-dice-d20" inert></i> ${st.user ? 'Rolar no lugar' : 'Rolar'}</button>
+          <button type="button" class="t20tk-ui-button" data-action="cancelSteps"><i class="fa-solid fa-xmark" inert></i> Cancelar</button>
+        </div>
+      </div>` : '<p class="t20tk-bz-note">Montando o tesouro…</p>';
+    return `<section class="t20tk-fab-section t20tk-gr-steps" data-grupo-steps>
+      <h3>Passo a passo <span class="t20tk-count">${st.steps.length}</span></h3>
+      ${done ? `<ol class="t20tk-gr-rolls">${done}</ol>` : ''}${now}
     </section>`;
   }
 
@@ -270,6 +323,11 @@ export class GrupoApp extends ApplicationV2 {
       const t = ev.target;
       if (t.name === 'count') this.ui.count = Math.max(1, Math.min(20, Math.floor(Number(t.value) || 1)));
       else if (t.name) this.ui[t.name] = t.value;
+      if (t.name === 'stepMode') this.render();
+    });
+    el.querySelector('[data-grupo-books]')?.addEventListener('change', async ev => {
+      const t = ev.target;
+      if (t.name === 'book') await this.#run(() => setBooks({ [t.value]: t.checked }));
     });
     el.querySelector('[data-grupo-gmtools]')?.addEventListener('change', ev => {
       const t = ev.target;
@@ -307,6 +365,7 @@ export class GrupoApp extends ApplicationV2 {
   }
 
   _onClose(options) {
+    this.steps?.close({ cancel: true });
     for (const [hook, id] of this._hooks) Hooks.off(hook, id);
     this._hooks = [];
     super._onClose?.(options);
@@ -314,7 +373,10 @@ export class GrupoApp extends ApplicationV2 {
 
   async #run(fn) {
     try { return await fn(); }
-    catch (error) { console.error('[T20 Toolkit] Grupo:', error); ui.notifications.error(`Grupo: ${error.message}`); return null; }
+    catch (error) {
+      if (error?.cancelled) { ui.notifications.info(`Grupo: ${error.message}`); return null; }
+      console.error('[T20 Toolkit] Grupo:', error); ui.notifications.error(`Grupo: ${error.message}`); return null;
+    }
   }
 
   static #onView(event, target) { this.ui.view = target.dataset.view; this.render(); }
@@ -364,8 +426,17 @@ export class GrupoApp extends ApplicationV2 {
   }
 
   static async #onRollTreasure(event, target) {
+    if (this.steps) return;
     target.disabled = true;
-    const r = await this.#run(() => rollTreasure({ nd: this.ui.nd, kind: this.ui.kind, count: this.ui.count }));
+    const step = game.user?.isGM && this.ui.stepMode === 'passo';
+    if (step) {
+      this.treasure = null;
+      this.steps = new TreasureSteps({ userId: this.ui.stepUser || null, onChange: () => { if (this.rendered) this.render(); } });
+      this.render();
+    }
+    const steps = this.steps;
+    const r = await this.#run(() => rollTreasure({ nd: this.ui.nd, kind: this.ui.kind, count: this.ui.count, ...(step ? { roll: steps.roll } : {}) }));
+    if (step) { this.steps = null; steps.close(); }
     if (r) {
       this.treasure = r;
       this.delivered = null;
@@ -373,6 +444,13 @@ export class GrupoApp extends ApplicationV2 {
     }
     this.render();
   }
+
+  static async #onRollStep(event, target) {
+    target.disabled = true;
+    await this.#run(() => this.steps?.rollHere());
+  }
+
+  static #onCancelSteps() { this.steps?.close({ cancel: true }); }
 
   static #onPickChoice(event, target) {
     const e = this.treasure?.rolls?.[Number(target.dataset.roll)]?.entries?.[Number(target.dataset.entry)];
