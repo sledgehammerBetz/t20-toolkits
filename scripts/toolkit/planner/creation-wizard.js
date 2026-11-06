@@ -6,7 +6,7 @@
 import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, SPELL_SCHOOLS, plainText } from '../core/t20.js';
-import { ATTRS, ATTR_LABELS } from './creation-rules.js';
+import { ATTRS } from './creation-rules.js';
 import { ORIGINS, findOriginPower, regionsWithPowers, regionalPowersFor, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName, customBenefitDone } from './origins.js';
 import { ORIGIN_ITEMS } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, prerequisiteText, evaluatePower } from './planner-rules.js';
@@ -177,7 +177,7 @@ function stepRaceChoices(app, cr, rules, info) {
       switch (slot.kind) {
         case 'skill': return `<div class="t20tk-wz-row"><span>Perícia ${i + 1}</span><small class="t20tk-bz-meta">escolha na etapa Perícias (vaga "Raça")</small></div>`;
         case 'skillFrom': {
-          const opts = slot.from.flatMap(n => { const k = Object.entries(labels).filter(([key, l]) => fold(l).startsWith(fold(n))); return k.map(([key, l]) => ({ value: key, label: l })); });
+          const opts = slot.from.flatMap(n => { const k = Object.entries(labels).filter(([, l]) => fold(l).startsWith(fold(n))); return k.map(([key, l]) => ({ value: key, label: l })); });
           return `<div class="t20tk-wz-row"><span>Perícia</span>${chips('wzChoice', opts.map(o => opt(o.value, o.label)), p.value, base)}</div>`;
         }
         case 'skillOrPower': return `<div class="t20tk-wz-row"><span>Vaga ${i + 1}</span>${mode('Perícia', 'Poder geral')}${(p.mode ?? 'skill') === 'power' ? powerSel(slot.power) : '<small class="t20tk-bz-meta">perícia na etapa Perícias</small>'}</div>`;
@@ -362,7 +362,7 @@ function customOriginDetail(app, cr, rules, info, k, S, P) {
 
 /* ---------- etapa: Classe ---------- */
 
-function stepClass(app, cr, rules) {
+function stepClass(app, cr, _rules) {
   const idx = app.index;
   const sources = [...new Set(idx.classes.map(c => c.packLabel))];
   const casterOf = c => CASTER_CLASSES[c.key]?.tradition ?? CASTER_CLASSES[fold(classInfo(c.name)?.variantOf ?? '')]?.tradition ?? '';
