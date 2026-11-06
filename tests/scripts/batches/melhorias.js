@@ -92,6 +92,46 @@ export function melhoriasBatch(context) {
       await sword.update({ 'system.upgrades.melhoria1': '', 'system.enableAutoUpgrades': true });
     });
 
+    it('encantos de bônus fixo: regras (o maior bônus do item vale; Ameaçadora duplica a margem)', () => {
+      const w = M.enchantChanges('arma', ['formidable', 'magnificent', 'flaming', 'keen', 'bane'], { crit: 19 });
+      assert.deepEqual(w.use.map(c => [c.key, c.value]), [['ataque', '4'], ['dano', '4'], ['dano', '1d6[fogo]'], ['criticoM', '-2']]);
+      assert.isEmpty(w.actor);
+      const s = M.enchantChanges('escudo', ['defending', 'guardian', 'invulnerable', 'opaque']);
+      assert.deepEqual(s.actor.map(c => [c.key, c.value]).slice(0, 2), [['system.attributes.defesa.bonus', '4'], ['system.tracos.resistencias.dano.value', '2']]);
+      assert.equal(s.actor.filter(c => c.value === '10').length, 4, 'Opaco: RD 10 de ácido, eletricidade, fogo e frio');
+      assert.equal(M.enchantChanges('pesada', ['invulnerable']).actor[0].value, '5', 'Invulnerável: RD 5 em armadura');
+      assert.deepEqual(M.enchantChanges('arma', ['formidable', 'energy']).use.map(c => c.value), ['4', '2'], 'Energética: ataque +4; dano +2 da Formidável');
+      assert.deepEqual(M.materialChanges('arma', 'mithril').use.map(c => [c.key, c.value]), [['criticoM', '-1']], 'Mitral: margem +1 (p. 167)');
+      assert.equal(M.materialChanges('pesada', 'adamant').actor[0].value, '5', 'Adamante: RD 5 em armadura pesada (p. 166)');
+      assert.equal(M.materialChanges('escudo', 'everlasting-ice').actor[0].value, '5', 'Gelo eterno: redução de fogo 5 no escudo');
+      assert.equal(M.materialChanges('leve', 'red-matter').actor.length, 5, 'Matéria vermelha: −2 nas perícias de Carisma menos Intimidação');
+    });
+
+    it('encantos viram efeitos: na arma (uso) e na armadura (ficha); tirar apaga', async () => {
+      await sword.update({ 'system.enableAutoUpgrades': true, 'system.upgrades.encanto1': 'formidable', 'system.upgrades.encanto2': 'flaming' });
+      await waitFor(() => sword.effects.some(e => e.flags?.['t20-toolkit']?.encantos === 'uso'), { what: 'o efeito dos encantos na arma' });
+      const fx = sword.effects.find(e => e.flags['t20-toolkit'].encantos === 'uso');
+      assert.isTrue(fx.flags.tormenta20.onuse);
+      assert.deepEqual(fx.changes.map(c => [c.key, c.value]), [['ataque', '2'], ['dano', '2'], ['dano', '1d6[fogo]']]);
+      assert.isTrue(MA.enchantEffectsInSync(sword));
+      const src = await compendiumItem('Couro Batido', { type: 'equipamento' });
+      const [armor] = await addItems(smith, [game.items.fromCompendium(src)]);
+      await armor.update({ 'system.equipado': true });
+      const def0 = Number(smith.system.attributes.defesa.value);
+      await armor.update({ 'system.upgrades.encanto1': 'defending' });
+      await waitFor(() => smith.effects.some(e => e.flags?.['t20-toolkit']?.encantos === 'ficha' && e.origin === armor.uuid), { what: 'o efeito do Defensor na ficha' });
+      if (!armor.areEffectsSuppressed) await waitFor(() => Number(smith.system.attributes.defesa.value) === def0 + 2, { what: 'Defesa +2' });
+      await armor.update({ 'system.upgrades.melhoria1': 'specialmaterial', 'system.upgrades.material': 'adamant' });
+      await waitFor(() => smith.effects.find(e => e.flags?.['t20-toolkit']?.encantos === 'ficha')?.changes.length === 2, { what: 'Defensor e Adamante no mesmo efeito' });
+      await armor.update({ 'system.upgrades.encanto1': '', 'system.upgrades.melhoria1': '', 'system.upgrades.material': '' });
+      await waitFor(() => !smith.effects.some(e => e.flags?.['t20-toolkit']?.encantos === 'ficha'), { what: 'tirar o efeito da ficha' });
+      assert.equal(Number(smith.system.attributes.defesa.value), def0);
+      await sword.update({ 'system.enableAutoUpgrades': false });
+      await waitFor(() => !sword.effects.some(e => e.flags?.['t20-toolkit']?.encantos), { what: 'automação desligada tira o efeito' });
+      await sword.update({ 'system.enableAutoUpgrades': true, 'system.upgrades.encanto1': '', 'system.upgrades.encanto2': '' });
+      await MA.setBasePrice(sword, 15);
+    });
+
     it('melhoria e encanto do mestre: listas do sistema, efeito automático, Forja e preço', async () => {
       const H = await tk('homebrew/homebrew-actions.js');
       await game.settings.set('t20-toolkit', 'homebrew', {

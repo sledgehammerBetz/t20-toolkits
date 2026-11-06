@@ -150,3 +150,130 @@ export function applyItemHomebrew(T20, { melhorias = [], encantos = [] } = {}) {
   for (const e of encantos) add('encantos', e);
   return forge;
 }
+
+/* ---------- encantos de bônus fixo (fase b) ---------- */
+
+/**
+ * Encantos com bônus fixo, pelas chaves do sistema (CONFIG.T20.weaponEnchantments / armorEnchantments; texto das dicas
+ * do sistema 1.5.015, JdA p. 335–339). Na arma: ataque, dano e margem valem "no uso" da arma; dados de dano somam com
+ * o tipo. Na armadura e no escudo: bônus na ficha de quem veste. Bônus por encantos não se acumulam (JdA p. 334): vale o
+ * maior (Magnífica/Energética +4 com Formidável dá +4; Guardião +4 com Defensor dá +4). Bônus de melhorias e materiais somam.
+ * O que depende de escolha, alvo ou gasto de PM fica para os botões no chat (fase c) ou como lembrete.
+ */
+export const WEAPON_ENCHANT_FX = Object.freeze({
+  formidable: { ataque: 2, dano: 2 },
+  magnificent: { ataque: 4, dano: 4 },
+  energy: { ataque: 4 },
+  keen: { keen: true },
+  flaming: { dice: '1d6[fogo]' },
+  frost: { dice: '1d6[frio]' },
+  corrosive: { dice: '1d6[acido]' },
+  shock: { dice: '1d6[eletricidade]' },
+  sepulchral: { dice: '1d8[trevas]' },
+  merciful: { dice: '1d8' },
+  defending: { defesa: 2 }
+});
+const RD = (...types) => Object.fromEntries(types.map(t => [t, 10]));
+export const ARMOR_ENCHANT_FX = Object.freeze({
+  defending: { defesa: 2 },
+  guardian: { defesa: 4 },
+  acrobatic: { pericia: { acro: 5 } },
+  shadow: { pericia: { furt: 5 } },
+  protector: { resistencia: 2 },
+  invulnerable: { rd: { dano: 5 }, rdEscudo: { dano: 2 } },
+  blessed: { rd: RD('trevas') },
+  caustic: { rd: RD('acido') },
+  frost: { rd: RD('frio') },
+  incandescent: { rd: RD('fogo') },
+  lightning: { rd: RD('eletricidade') },
+  opaque: { rd: RD('acido', 'eletricidade', 'fogo', 'frio') }
+});
+
+/** Encantos da lista que têm efeito automático nesta categoria. */
+export function automatedEnchants(cat, enchants = []) {
+  const table = cat === 'arma' || cat === 'municao' ? WEAPON_ENCHANT_FX : ['leve', 'pesada', 'escudo'].includes(cat) ? ARMOR_ENCHANT_FX : {};
+  return enchants.filter(k => table[k]);
+}
+
+const maxOf = (list, k) => Math.max(0, ...list.map(fx => Number(fx[k]) || 0));
+const change = (key, value) => ({ key, value: String(value), mode: 2, priority: 0 });
+
+/**
+ * Mudanças dos encantos de um item: { use: [...] (no uso da arma), actor: [...] (em quem tem o item) }.
+ * @param {string} cat  categoria da Forja
+ * @param {string[]} enchants  chaves do sistema
+ * @param {{ crit?: number }} o  crit: margem de ameaça da arma (system.criticoM), para Ameaçadora
+ */
+export function enchantChanges(cat, enchants = [], { crit = 20 } = {}) {
+  const weapon = cat === 'arma' || cat === 'municao';
+  const table = weapon ? WEAPON_ENCHANT_FX : ARMOR_ENCHANT_FX;
+  const fx = automatedEnchants(cat, enchants).map(k => table[k]);
+  const use = [];
+  const actor = [];
+  if (weapon) {
+    const atk = maxOf(fx, 'ataque');
+    const dmg = maxOf(fx, 'dano');
+    if (atk) use.push(change('ataque', atk));
+    if (dmg) use.push(change('dano', dmg));
+    for (const f of fx) if (f.dice) use.push(change('dano', f.dice));
+    const range = 21 - (Number(crit) || 20);
+    if (fx.some(f => f.keen) && range > 0) use.push(change('criticoM', -range));
+  }
+  const def = maxOf(fx, 'defesa');
+  if (def) actor.push(change('system.attributes.defesa.bonus', def));
+  const res = maxOf(fx, 'resistencia');
+  if (res) actor.push(change('system.modificadores.pericias.resistencia', res));
+  const skills = {};
+  for (const f of fx) for (const [s, v] of Object.entries(f.pericia ?? {})) skills[s] = Math.max(skills[s] ?? 0, v);
+  for (const [s, v] of Object.entries(skills)) actor.push(change(`system.pericias.${s}.bonus`, v));
+  const rd = {};
+  for (const f of fx) for (const [t, v] of Object.entries((cat === 'escudo' && f.rdEscudo) || f.rd || {})) rd[t] = Math.max(rd[t] ?? 0, v);
+  for (const [t, v] of Object.entries(rd)) actor.push(change(`system.tracos.resistencias.${t}.value`, v));
+  return { use, actor };
+}
+
+/** Assinatura das mudanças (para não recriar o efeito à toa). */
+export const changesKey = list => JSON.stringify((list ?? []).map(c => [c.key, String(c.value)]));
+
+/* ---------- materiais especiais com bônus fixo (JdA p. 166–167) ---------- */
+
+const CHA_SKILLS = ['ades', 'atua', 'dipl', 'enga', 'joga'];
+/**
+ * Bônus fixos dos materiais (somam com os encantos: são melhoria, JdA p. 334). Aço-rubi, Madeira Tollon, a chance de
+ * falha da matéria vermelha, a penalidade de armadura do mitral e os efeitos de esotéricos ficam como lembrete.
+ * - Adamante: armadura leve e escudo RD 2, pesada RD 5.
+ * - Gelo eterno: arma +2 de dano de frio; armadura leve e escudo redução de fogo 5, pesada 10.
+ * - Matéria vermelha: arma +1d6 de dano; −2 nas perícias de Carisma, exceto Intimidação (qualquer item).
+ * - Mitral: arma com margem de ameaça +1.
+ */
+export function materialChanges(cat, material) {
+  const use = [];
+  const actor = [];
+  const weapon = cat === 'arma' || cat === 'municao';
+  const heavy = cat === 'pesada';
+  const armor = ['leve', 'pesada', 'escudo'].includes(cat);
+  switch (material) {
+    case 'adamant':
+      if (armor) actor.push(change('system.tracos.resistencias.dano.value', heavy ? 5 : 2));
+      break;
+    case 'everlasting-ice':
+      if (weapon) use.push(change('dano', '2[frio]'));
+      if (armor) actor.push(change('system.tracos.resistencias.fogo.value', heavy ? 10 : 5));
+      break;
+    case 'red-matter':
+      if (weapon) use.push(change('dano', '1d6'));
+      if (cat) for (const s of CHA_SKILLS) actor.push(change(`system.pericias.${s}.bonus`, -2));
+      break;
+    case 'mithril':
+      if (weapon) use.push(change('criticoM', -1));
+      break;
+    default:
+  }
+  return { use, actor };
+}
+
+/** Materiais com algum efeito automático na categoria. */
+export const automatedMaterial = (cat, material) => {
+  const r = materialChanges(cat, material);
+  return r.use.length + r.actor.length > 0;
+};
