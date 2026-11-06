@@ -6,7 +6,7 @@
  * Personagem: Mestra de Obras (Misticismo treinado). O setting `homebrew`, `grupo`, `negocios` e `dominios` voltam
  * ao que eram no fim.
  */
-import { tk, makeActor, cleanup, openApp, waitFor, wait } from '../helpers.js';
+import { tk, makeActor, classData, cleanup, openApp, waitFor, wait } from '../helpers.js';
 
 export function homebrewBatch(context) {
   const { describe, it, assert, before, after } = context;
@@ -31,7 +31,8 @@ export function homebrewBatch(context) {
       await game.settings.set('t20-toolkit', 'homebrew', {});
       await game.settings.set('t20-toolkit', 'negocios', {});
       await game.settings.set('t20-toolkit', 'dominios', {});
-      mestra = await makeActor('Mestra de Obras', { attrs: { int: 2, sab: 2 }, system: { pericias: { mist: { treinado: true } } } });
+      // Com classe: sem nível o sistema não calcula PV/PM e o +2 PM do cristal não aparece no máximo.
+      mestra = await makeActor('Mestra de Obras', { attrs: { int: 2, sab: 2 }, system: { pericias: { mist: { treinado: true } } }, items: [classData('Inventor', 1)] });
       await game.settings.set('t20-toolkit', 'grupo', { name: '[Teste] Grupo', members: [mestra.id] });
     });
     after(async () => {

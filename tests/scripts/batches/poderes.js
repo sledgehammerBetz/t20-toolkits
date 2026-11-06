@@ -1,6 +1,6 @@
 /**
- * Automações de poderes (Marca da Presa, Inimigo de, Ataque Furtivo, Sangue dos Inimigos,
- * Estudar o Adversário, Primeiro Sangue), auras, Combinações do Lutador e Baluarte.
+ * Automações de poderes (Marca da Presa, Inimigo de, Espreitar, Tiro de Abate, Ataque Furtivo, Sangue dos Inimigos,
+ * Sede Sanguinária, Sanguinário, Sequência de Golpes, Estudar o Adversário, Primeiro Sangue), auras, Combinações do Lutador e Baluarte.
  * Personagem: Bárbaro 3 com Sangue dos Inimigos, Marca da Presa e Espada Longa; os poderes de Heróis de Arton
  * entram como poderes simples com o mesmo nome (o suplemento pode não estar no mundo de teste).
  * Os alvos são passados direto às funções (o teste não depende de tokens no mapa).
@@ -113,6 +113,228 @@ export function poderesBatch(context) {
       await power.delete();
       await waitFor(() => !barbaro.effects.some(e => e.flags?.['t20-toolkit']?.poder === 'primeiro'), { what: 'o efeito sair' });
       await wait(50);
+    });
+
+    it('Sanguinário: o Toolkit põe o efeito de dano e os acúmulos param na Força', async () => {
+      await addItems(barbaro, [simplePower('Sanguinário')]);
+      const effect = await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'sanguinario'), { what: 'o efeito do Sanguinário' });
+      assert.isTrue(effect.flags.tormenta20.attack && effect.flags.tormenta20.spell);
+      assert.isTrue(R.decide('sanguinario', { state: A.readState(barbaro), str: 3 }).disable, 'sem acúmulo fica bloqueado');
+      for (let i = 0; i < 5; i++) await A.gainSanguinario(barbaro);
+      assert.equal(A.readState(barbaro).sanguinario, 3, 'Força 3');
+      assert.equal(R.decide('sanguinario', { state: A.readState(barbaro), str: 3 }).value, 3);
+      assert.isTrue(R.sanguinarioTriggers(10) && !R.sanguinarioTriggers(9));
+      await A.syncPowerEffect(barbaro.effects.get(effect.id), 3);
+      assert.equal(barbaro.effects.get(effect.id).changes[0].value, '3');
+    });
+
+    it('Sequência de Golpes: soma contra a mesma criatura no mesmo turno, até a Força', async () => {
+      await addItems(barbaro, [simplePower('Sequência de Golpes')]);
+      await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'sequencia'), { what: 'o efeito da Sequência de Golpes' });
+      let seq = null;
+      for (let i = 0; i < 4; i++) seq = R.nextSequencia(seq, { turnKey: 'c:1:0', target: 'tokA', str: 3 });
+      assert.equal(seq.n, 3);
+      assert.equal(R.decide('sequencia', { targets: [{ id: 'tokA' }], state: { sequencia: seq }, turnKey: 'c:1:0', str: 3 }).value, 3);
+      assert.isFalse(R.decide('sequencia', { targets: [{ id: 'tokB' }], state: { sequencia: seq }, turnKey: 'c:1:0', str: 3 }).check, 'outra criatura');
+      assert.isTrue(R.decide('sequencia', { targets: [{ id: 'tokA' }], state: { sequencia: seq }, turnKey: 'c:1:1', str: 3 }).disable, 'outro turno');
+      assert.equal(R.nextSequencia(seq, { turnKey: 'c:1:0', target: 'tokB', str: 3 }).n, 1);
+    });
+
+    it('Sede Sanguinária: recupera 10 PV e 2 PM sem passar do máximo', async () => {
+      const max = Number(barbaro.system.attributes.pv.max);
+      await barbaro.update({ 'system.attributes.pv.value': 1, 'system.attributes.pm.value': 0 });
+      const g = await A.sedeSanguinaria(barbaro);
+      assert.equal(barbaro.system.attributes.pv.value, Math.min(11, max));
+      assert.equal(g.pm, Math.min(2, Number(barbaro.system.attributes.pm.max)));
+      await barbaro.update({ 'system.attributes.pv.value': max });
+      assert.equal((await A.sedeSanguinaria(barbaro)).pv, 0, 'no máximo não cura');
+    });
+
+    it('Espreitar: lembra os PM a mais da marca e só vale contra a presa; o efeito do compêndio fica bloqueado', async () => {
+      await addItems(barbaro, [simplePower('Espreitar')]);
+      await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'espreitar'), { what: 'o efeito do Espreitar' });
+      const mine = barbaro.effects.find(e => e.flags['t20-toolkit']?.poder === 'espreitar');
+      assert.isTrue(mine.flags.tormenta20.skill);
+      const marca = barbaro.items.find(i => i.name === 'Marca da Presa');
+      const presa = { id: 'tokPresa', name: 'Presa', defesa: 15 };
+      const flags = { tormenta20: { onUseEffects: [{ description: 'Aumenta o Dano', qty: 2 }, { description: 'Marca da Presa Inimigo', qty: 1 }] } };
+      await A.afterUse(barbaro, { content: `<div data-item-id="${marca.id}"></div>`, rolls: [], flags }, { targets: [presa] });
+      const st = A.readState(barbaro);
+      assert.equal(st.marca.aumentos, 2);
+      assert.isTrue(st.marca.dobrado);
+      assert.equal(R.decide('espreitar', { targets: [presa], state: st }).value, 6, '(1 + 2) × 2');
+      assert.isFalse(R.decide('espreitar', { targets: [{ id: 'outro' }], state: st }).check);
+      assert.isTrue(R.decide('espreitar-sistema', {}).disable);
+    });
+
+    it('Tiro de Abate: efeito de +2 e margem, bloqueado com arma corpo a corpo', async () => {
+      await addItems(barbaro, [simplePower('Tiro de Abate')]);
+      const effect = await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'abate'), { what: 'o efeito do Tiro de Abate' });
+      assert.deepEqual(effect.changes.map(c => c.key), ['ataque', 'criticoM']);
+      assert.deepEqual(R.powerEffectData('abate', { value: '1d8' }).changes.map(c => c.key), ['ataque', 'criticoM', 'danoMultiplicavel']);
+      assert.isTrue(R.decide('abate', { ranged: true, roundKey: 'c:1', turnKey: 'c:1:0', state: { abate: 'c:1:0' } }).check);
+      const seen = await dialogField(espada, effect);
+      assert.isTrue(seen.found && seen.disabled, 'espada longa é corpo a corpo');
+      const power = barbaro.items.find(i => i.name === 'Tiro de Abate');
+      await power.delete();
+      await waitFor(() => !barbaro.effects.some(e => e.flags?.['t20-toolkit']?.poder === 'abate'), { what: 'o efeito sair' });
+    });
+  });
+
+  describe('Seta Infalível de Talude', function () {
+    this.timeout(30000);
+    let SR, S, mago, alvo, outro;
+    before(async () => {
+      SR = await tk('poderes/seta-rules.js');
+      S = await tk('poderes/seta.js');
+      mago = await makeActor('Mago das setas');
+      alvo = await makeActor('Alvo das setas');
+      outro = await makeActor('Outro alvo das setas');
+      for (const a of [alvo, outro]) await a.update({ 'system.attributes.pv.max': 40, 'system.attributes.pv.value': 40 });
+    });
+    after(cleanup);
+
+    it('regras: cada dado é uma seta (dado + 1) e o bônus vai em uma seta só', () => {
+      const roll = { total: 9, dice: [{ faces: 4, results: [{ result: 3, active: true }, { result: 1, active: true }] }] };
+      const r = SR.arrowsFrom(roll);
+      assert.deepEqual(r.arrows.map(a => a.value), [4, 2]);
+      assert.equal(r.extra, 3, '9 − (4 + 2): bônus de dano da magia');
+      assert.deepEqual(SR.defaultAssignment(3, 2), [0, 1, 0]);
+      assert.deepEqual(SR.damagePerTarget(r, [0, 1], 2), [7, 2]);
+      assert.deepEqual(SR.damagePerTarget(r, [1, 1], 2), [0, 9], 'concentradas num alvo');
+      assert.isTrue(SR.isSeta({ type: 'magia', name: 'Seta Infalível de Talude' }));
+      assert.isFalse(SR.isSeta({ type: 'poder', name: 'Seta Infalível' }));
+    });
+
+    it('cartão: distribui em rodízio e aplica o dano de essência em cada alvo', async () => {
+      const roll = await new Roll('2d4[essencia]+2').evaluate();
+      const data = S.setaData(roll, [{ uuid: alvo.uuid, name: alvo.name }, { uuid: outro.uuid, name: outro.name }]);
+      assert.equal(data.type, 'essencia');
+      assert.deepEqual(data.assign, [0, 1]);
+      const message = await S.postSetaCard(mago, data);
+      const [a, b] = data.arrows.map(x => x.value);
+      await S.applySeta(message);
+      assert.equal(alvo.system.attributes.pv.value, 40 - a);
+      assert.equal(outro.system.attributes.pv.value, 40 - b);
+      assert.isTrue(message.getFlag('t20-toolkit', 'seta').applied);
+      assert.deepEqual(await S.applySeta(message), [], 'não aplica duas vezes');
+    });
+  });
+
+  describe('Venenos de perda recorrente', function () {
+    this.timeout(30000);
+    let VR, V, vitima, imune;
+    const pv = a => Number(a.system.attributes.pv.value);
+    before(async () => {
+      VR = await tk('poderes/veneno-rules.js');
+      V = await tk('poderes/veneno.js');
+      vitima = await makeActor('Vítima do veneno');
+      imune = await makeActor('Imune ao veneno');
+      for (const a of [vitima, imune]) await a.update({ 'system.attributes.pv.max': 200, 'system.attributes.pv.value': 200 });
+      await imune.update({ 'system.tracos.ic.value': ['envenenado'] });
+    });
+    after(cleanup);
+
+    it('regras: catálogo do livro, imunidade e rodadas que se acumulam', () => {
+      assert.equal(VR.poisonByName('Peçonha Potente').formula, '2d12');
+      assert.equal(VR.poisonByName('Pó de Lich').rounds, 5);
+      assert.isNull(VR.poisonByName('Peçonha Comum'), 'perda instantânea fica com o sistema');
+      assert.isTrue(VR.isImmune(new Set(['veneno'])));
+      const t = VR.tick([{ id: 'a', rounds: 2 }, { id: 'b', rounds: 1 }]);
+      assert.equal(t.roll.length, 2);
+      assert.deepEqual(t.keep.map(v => [v.id, v.rounds]), [['a', 1]]);
+    });
+
+    it('falhou: perde na hora, fica envenenado e perde de novo no turno; curar encerra', async () => {
+      const before = pv(vitima);
+      const r = await V.applyPoison(vitima, 'Peçonha Concentrada', true);
+      assert.isAtLeast(r.lost, 1);
+      assert.equal(pv(vitima), before - r.lost);
+      assert.equal(r.rounds, 2);
+      await waitFor(() => vitima.statuses.has('envenenado'), { what: 'a condição envenenado' });
+      await V.applyPoison(vitima, 'Cicuta', true);
+      assert.equal(V.activePoisons(vitima).length, 2, 'venenos se acumulam');
+      const mid = pv(vitima);
+      const lines = await V.poisonTurn(vitima);
+      assert.equal(lines.length, 2);
+      assert.isBelow(pv(vitima), mid);
+      await V.poisonTurn(vitima);
+      assert.equal(V.activePoisons(vitima).length, 0);
+      await waitFor(() => !vitima.statuses.has('envenenado'), { what: 'a condição sair' });
+      await V.applyPoison(vitima, 'Cicuta', true);
+      await waitFor(() => vitima.statuses.has('envenenado'), { what: 'envenenado de novo' });
+      await vitima.toggleStatusEffect('envenenado', { active: false });
+      await waitFor(() => !V.activePoisons(vitima).length, { what: 'curar limpar os venenos' });
+    });
+
+    it('passou perde uma vez; imune não sofre nada', async () => {
+      const before = pv(vitima);
+      const r = await V.applyPoison(vitima, 'Névoa Tóxica', false);
+      assert.equal(pv(vitima), before - r.lost);
+      assert.equal(V.activePoisons(vitima).length, 0);
+      const i = await V.applyPoison(imune, 'Pó de Lich', true);
+      assert.isTrue(i.immune);
+      assert.equal(pv(imune), 200);
+    });
+  });
+
+  describe('Modelo de Aura', function () {
+    this.timeout(30000);
+    let MR, M, dono, perto, longe, inimigo, scene, tokDono, tokPerto, tokLonge, tokInimigo, effect;
+    const copies = actor => actor.effects.filter(e => e.flags?.['t20-toolkit']?.auraCopia);
+
+    before(async () => {
+      MR = await tk('poderes/aura-modelo-rules.js');
+      M = await tk('poderes/aura-modelo.js');
+      dono = await makeActor('Dono da aura');
+      perto = await makeActor('Aliado na aura');
+      longe = await makeActor('Aliado fora da aura');
+      inimigo = await makeActor('Inimigo na aura');
+      // Grade de 100 px = 1,5 m: 300 px = 4,5 m.
+      scene = await Scene.create({ name: '[Teste] Modelo de Aura', width: 3000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      const made = await scene.createEmbeddedDocuments('Token', [
+        { name: 'Dono', actorId: dono.id, actorLink: true, x: 0, y: 0, disposition: 1 },
+        { name: 'Perto', actorId: perto.id, actorLink: true, x: 300, y: 0, disposition: 1 },
+        { name: 'Longe', actorId: longe.id, actorLink: true, x: 1500, y: 0, disposition: 1 },
+        { name: 'Inimigo', actorId: inimigo.id, actorLink: true, x: 0, y: 300, disposition: -1 }
+      ]);
+      [tokDono, tokPerto, tokLonge, tokInimigo] = ['Dono', 'Perto', 'Longe', 'Inimigo'].map(n => made.find(t => t.name === n));
+      [effect] = await dono.createEmbeddedDocuments('ActiveEffect', [{ name: 'Estandarte', img: 'icons/svg/aura.svg', changes: [{ key: 'system.attributes.defesa.bonus', mode: 2, value: '2' }] }]);
+      await M.setAuraModel(effect, { radius: 9, who: 'aliados' });
+    });
+    after(async () => { await scene?.delete(); await cleanup(); });
+
+    it('regras: raio 0 não é aura; aliados, inimigos e todos', () => {
+      assert.isFalse(MR.modelConfig({ radius: 0 }).enabled);
+      assert.equal(MR.modelConfig({ radius: 9, who: 'x' }).who, 'aliados');
+      assert.isTrue(MR.affects('aliados', 1, 1) && !MR.affects('aliados', 1, -1));
+      assert.isTrue(MR.affects('inimigos', 1, -1) && !MR.affects('inimigos', 1, 0), 'neutro não é inimigo');
+      assert.isTrue(MR.affects('todos', 1, -1));
+      const plan = MR.planModels([{ token: 'a', disposition: 1, radius: 9, who: 'aliados', name: 'X' }, { token: 'b', disposition: 1, radius: 9, who: 'aliados', name: 'X' }],
+        [{ id: 'c', disposition: 1 }], () => 3);
+      assert.lengthOf(plan.get('c'), 1, 'mesma aura não acumula');
+    });
+
+    it('a cópia vai só para o aliado dentro do raio e acompanha a configuração', async () => {
+      await M.syncModels(scene);
+      assert.lengthOf(copies(perto), 1);
+      assert.equal(copies(perto)[0].changes[0].value, '2');
+      assert.lengthOf(copies(longe), 0);
+      assert.lengthOf(copies(inimigo), 0);
+      assert.lengthOf(copies(dono), 0, 'o dono já tem o próprio efeito');
+      await M.setAuraModel(dono.effects.get(effect.id), { radius: 9, who: 'inimigos' });
+      await M.syncModels(scene);
+      assert.lengthOf(copies(perto), 0);
+      assert.lengthOf(copies(inimigo), 1);
+    });
+
+    it('mudança no efeito recria a cópia; desligar tira', async () => {
+      await dono.effects.get(effect.id).update({ changes: [{ key: 'system.attributes.defesa.bonus', mode: 2, value: '3' }] });
+      await M.syncModels(scene);
+      assert.equal(copies(inimigo)[0].changes[0].value, '3');
+      await dono.effects.get(effect.id).update({ disabled: true });
+      await M.syncModels(scene);
+      assert.lengthOf(copies(inimigo), 0);
     });
   });
 

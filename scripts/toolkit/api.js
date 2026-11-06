@@ -103,10 +103,13 @@ const grupoSkills = async () => (await load(G)).groupSkills();
 const grupoAdd = async ref => (await load(G)).addMember(resolveActor(ref));
 const grupoRemove = async ref => (await load(G)).removeMember(resolveActor(ref).id);
 const grupoRest = async () => (await load(G)).restGroup();
-/** Teste de perícia com a rolagem do sistema e o veredito da CD no chat. */
-async function rollTest(ref, skill, { cd = null } = {}) {
+/**
+ * Teste de perícia com a rolagem do sistema e o veredito da CD no chat.
+ * Rola direto (como Shift + clique); `dialog: true` abre a janela de aprimoramentos do sistema antes.
+ */
+async function rollTest(ref, skill, { cd = null, dialog = false } = {}) {
   const actor = owned(resolveActor(ref));
-  return (await load(G)).rollRequestedTest(actor.id, skill, cd);
+  return (await load(G)).rollRequestedTest(actor.id, skill, cd, { shiftKey: !dialog });
 }
 /** Rola o tesouro e, se pedido, posta no chat e entrega (estoque do grupo ou a ficha de `actor`). */
 async function treasure({ post = false, deliver = false, actor = null, ...opts } = {}) {
@@ -259,7 +262,7 @@ export function apiEntries(base = {}) {
     ['grupo.add', grupoAdd, 'add(actor) põe no grupo.', true],
     ['grupo.remove', grupoRemove, 'remove(actor) tira do grupo.', true],
     ['grupo.rest', grupoRest, 'rest() abre o descanso do sistema com todo o grupo.', true],
-    ['grupo.rollTest', rollTest, "rollTest(actor, 'luta', { cd }) rola a perícia e posta o veredito."],
+    ['grupo.rollTest', rollTest, "rollTest(actor, 'luta', { cd, dialog }) rola a perícia direto (dialog: true abre a janela de aprimoramentos) e posta o veredito."],
     ['grupo.requestTest', requestTest, "requestTest({ skill: 'perc', cd, actors, secret }) pede o teste aos jogadores.", true],
     ['grupo.rollTreasure', treasure, 'rollTreasure({ nd, kind, count, post, deliver, actor }) rola a Tabela 8-1.'],
 
