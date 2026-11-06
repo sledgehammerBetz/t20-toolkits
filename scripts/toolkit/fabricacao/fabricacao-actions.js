@@ -25,11 +25,15 @@ const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 let catalog = null;
 
-/** Receitas de todos os compêndios de Item: comidas e alquímicos (sistema primeiro, depois módulos). */
+/**
+ * Receitas de todos os compêndios de Item: comidas e alquímicos (sistema primeiro, depois módulos).
+ * Refeito quando o índice comum muda (inclusive pelo "Recarregar compêndios" de outra janela).
+ */
 export async function getRecipeCatalog({ refresh = false } = {}) {
-  if (catalog && !refresh) return catalog;
+  const src = getCompendiumIndex({ refresh });
+  if (catalog?.src === src) return catalog.list;
   const out = [];
-  for (const { pack, entries } of await getCompendiumIndex({ refresh })) {
+  for (const { pack, entries } of await src) {
     const label = pack.metadata?.label ?? pack.collection;
     for (const e of entries) {
       const recipe = classifyRecipe(e);
@@ -42,11 +46,9 @@ export async function getRecipeCatalog({ refresh = false } = {}) {
     }
   }
   out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || (b.core - a.core));
-  catalog = Object.freeze(out);
-  return catalog;
+  catalog = { src, list: Object.freeze(out) };
+  return catalog.list;
 }
-
-export function invalidateRecipeCatalog() { catalog = null; }
 
 /* ---------- ficha ---------- */
 
