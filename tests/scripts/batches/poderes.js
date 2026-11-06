@@ -221,6 +221,63 @@ export function poderesBatch(context) {
     });
   });
 
+  describe('Venenos de perda recorrente', function () {
+    this.timeout(30000);
+    let VR, V, vitima, imune;
+    const pv = a => Number(a.system.attributes.pv.value);
+    before(async () => {
+      VR = await tk('poderes/veneno-rules.js');
+      V = await tk('poderes/veneno.js');
+      vitima = await makeActor('Vítima do veneno');
+      imune = await makeActor('Imune ao veneno');
+      for (const a of [vitima, imune]) await a.update({ 'system.attributes.pv.max': 200, 'system.attributes.pv.value': 200 });
+      await imune.update({ 'system.tracos.ic.value': ['envenenado'] });
+    });
+    after(cleanup);
+
+    it('regras: catálogo do livro, imunidade e rodadas que se acumulam', () => {
+      assert.equal(VR.poisonByName('Peçonha Potente').formula, '2d12');
+      assert.equal(VR.poisonByName('Pó de Lich').rounds, 5);
+      assert.isNull(VR.poisonByName('Peçonha Comum'), 'perda instantânea fica com o sistema');
+      assert.isTrue(VR.isImmune(new Set(['veneno'])));
+      const t = VR.tick([{ id: 'a', rounds: 2 }, { id: 'b', rounds: 1 }]);
+      assert.equal(t.roll.length, 2);
+      assert.deepEqual(t.keep.map(v => [v.id, v.rounds]), [['a', 1]]);
+    });
+
+    it('falhou: perde na hora, fica envenenado e perde de novo no turno; curar encerra', async () => {
+      const before = pv(vitima);
+      const r = await V.applyPoison(vitima, 'Peçonha Concentrada', true);
+      assert.isAtLeast(r.lost, 1);
+      assert.equal(pv(vitima), before - r.lost);
+      assert.equal(r.rounds, 2);
+      await waitFor(() => vitima.statuses.has('envenenado'), { what: 'a condição envenenado' });
+      await V.applyPoison(vitima, 'Cicuta', true);
+      assert.equal(V.activePoisons(vitima).length, 2, 'venenos se acumulam');
+      const mid = pv(vitima);
+      const lines = await V.poisonTurn(vitima);
+      assert.equal(lines.length, 2);
+      assert.isBelow(pv(vitima), mid);
+      await V.poisonTurn(vitima);
+      assert.equal(V.activePoisons(vitima).length, 0);
+      await waitFor(() => !vitima.statuses.has('envenenado'), { what: 'a condição sair' });
+      await V.applyPoison(vitima, 'Cicuta', true);
+      await waitFor(() => vitima.statuses.has('envenenado'), { what: 'envenenado de novo' });
+      await vitima.toggleStatusEffect('envenenado', { active: false });
+      await waitFor(() => !V.activePoisons(vitima).length, { what: 'curar limpar os venenos' });
+    });
+
+    it('passou perde uma vez; imune não sofre nada', async () => {
+      const before = pv(vitima);
+      const r = await V.applyPoison(vitima, 'Névoa Tóxica', false);
+      assert.equal(pv(vitima), before - r.lost);
+      assert.equal(V.activePoisons(vitima).length, 0);
+      const i = await V.applyPoison(imune, 'Pó de Lich', true);
+      assert.isTrue(i.immune);
+      assert.equal(pv(imune), 200);
+    });
+  });
+
   describe('Aura Sagrada', function () {
     this.timeout(30000);
     let AU, paladino, perto, longe, scene, tokP, tokPerto, tokLonge;
