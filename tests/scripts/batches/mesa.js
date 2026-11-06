@@ -53,8 +53,25 @@ export function mesaBatch(context) {
       // Depois do dano, o personagem curou 2: o Desfazer devolve só o dano, sobre o valor de agora.
       const now = R.poolSnapshot({ pv: { value: 29, temp: 0, min: -10, max: 40 }, pm: { value: 10, temp: 0, min: 0, max: 12 } });
       assert.deepEqual(R.undoUpdate(diff, now), { 'system.attributes.pv.value': 32, 'system.attributes.pv.temp': 5 });
+      // Refazer: aplica o dano de novo sobre o valor de agora.
+      assert.deepEqual(R.redoUpdate(diff, R.poolSnapshot({ pv: { value: 32, temp: 5, min: -10, max: 40 }, pm: { value: 10, temp: 0, min: 0, max: 12 } })),
+        { 'system.attributes.pv.value': 29, 'system.attributes.pv.temp': 0 });
       assert.isTrue(R.touchesPools({ 'system.attributes.pm.value': 3 }));
       assert.isFalse(R.touchesPools({ system: { attributes: { pv: { max: 50 } } } }));
+    });
+
+    it('regras: marca de rolagem alterada e área ajustável', () => {
+      const changed = R.changedRolls([
+        { kind: 'reroll', index: 0, from: 12, to: 18, damage: { title: 'Dano', index: 1, from: 7, to: 13 } },
+        { kind: 'insert', index: 0, from: 18, to: 20 },
+        { kind: 'reroll', from: 3, to: 4 }
+      ]);
+      assert.deepEqual([...changed.entries()], [[0, 12], [1, 7]], 'guarda o primeiro resultado de cada rolagem; linha sem índice fica de fora');
+      assert.equal(R.resizedArea({ t: 'circle', distance: 6 }, 1, 1.5), 7.5);
+      assert.equal(R.resizedArea({ t: 'circle', distance: 1.5 }, -1, 1.5), 1.5, 'nunca abaixo de um quadrado');
+      assert.closeTo(R.resizedArea({ t: 'rect', distance: 6 }, 1, 1.5), 6 + 1.5 * Math.SQRT2, 0.01);
+      assert.isTrue(T.normalizeRules({}).areaResize);
+      assert.isFalse(T.normalizeRules({ areaResize: false }).areaResize);
     });
 
     it('rerolar: troca a rolagem, mantém a margem de crítico e anota na mensagem', async () => {
@@ -63,11 +80,19 @@ export function mesaBatch(context) {
       const i = message.rolls.findIndex(r => r.options?.type === 'attack');
       assert.isAtLeast(i, 0);
       const margin = message.rolls[i].dice[0].options.critical;
+      const original = message.rolls[i].total;   // a mensagem é atualizada no lugar: guardar antes
       const out = await A.changeRoll(message, i, { show3d: false });
       const fresh = game.messages.get(message.id);
       assert.equal(fresh.rolls[i].dice[0].options.critical, margin);
       assert.equal(fresh.rolls[i].total, out.roll.total);
       assert.equal(fresh.flags['t20-toolkit'].mesa.history.at(-1).kind, 'reroll');
+      assert.equal(fresh.flags['t20-toolkit'].mesa.history.at(-1).index, i);
+      // Marca: a rolagem alterada mostra o resultado original riscado.
+      const html = await fresh.renderHTML();
+      const holder = () => html.querySelectorAll('.dice-roll')[i];
+      if (!holder()?.querySelector('.t20tk-mesa-old')) A.markChangedRolls(fresh, html);
+      assert.isTrue(holder().classList.contains('t20tk-mesa-changed'));
+      assert.equal(holder().querySelector('.t20tk-mesa-old')?.textContent, String(original));
     });
 
     it('inserir resultado: 19 vira crítico e o dano é rolado de novo com o dado dobrado', async () => {
@@ -98,6 +123,48 @@ export function mesaBatch(context) {
       assert.equal(pv(guerreiro), start);
       assert.ok(game.messages.get(card.id).flags['t20-toolkit'].mesa.undo.done);
       assert.isFalse(await A.undoMessage(game.messages.get(card.id)), 'não desfaz duas vezes');
+      // Refazer aplica o dano de novo, dentro dos limites da ficha (o ator de teste sem classe tem PV mínimo 0);
+      // depois, dá para desfazer outra vez.
+      assert.isTrue(await A.redoMessage(game.messages.get(card.id)));
+      const lo = Number(guerreiro.system.attributes.pv.min);
+      const redoneTo = Number.isFinite(lo) ? Math.max(lo, start - 7) : start - 7;
+      assert.equal(pv(guerreiro), redoneTo);
+      const redone = game.messages.get(card.id).flags['t20-toolkit'].mesa.undo;
+      assert.notOk(redone.done);
+      assert.equal(redone.redone, game.user.name);
+      assert.isFalse(await A.redoMessage(game.messages.get(card.id)), 'não refaz o que não foi desfeito');
+      const html = await game.messages.get(card.id).renderHTML();
+      assert.ok(html.querySelector('[data-t20tk-mesa="undo"]'), 'o cartão volta a ter Desfazer');
+      assert.isTrue(await A.undoMessage(game.messages.get(card.id)));
+      assert.equal(pv(guerreiro), start);
+      const html2 = await game.messages.get(card.id).renderHTML();
+      assert.ok(html2.querySelector('[data-t20tk-mesa="redo"]'), 'desfeito mostra Refazer');
+    });
+
+    it('área ajustável: Alt + roda muda o tamanho do molde em posicionamento', async function () {
+      const Cls = game.tormenta20?.canvas?.AbilityTemplate;
+      if (!Cls || !canvas?.ready || !canvas.scene) this.skip();
+      const preview = Cls.fromItem({ system: { area: 'esfera de 6m de raio', alcance: '' }, actor: null });
+      assert.ok(preview, 'molde do sistema');
+      await preview.draw();
+      canvas.templates.preview.addChild(preview);
+      try {
+        assert.equal(A.areaPreview(), preview);
+        const start = preview.document.distance;
+        const wheel = (deltaY, altKey) => canvas.app.view.dispatchEvent(new WheelEvent('wheel', { deltaY, altKey, bubbles: true, cancelable: true }));
+        wheel(-100, true);
+        assert.equal(preview.document.distance, start + canvas.dimensions.distance, 'Alt + roda para cima aumenta');
+        wheel(100, true);
+        wheel(100, true);
+        assert.equal(preview.document.distance, start - canvas.dimensions.distance);
+        await T.setTableRules({ areaResize: false });
+        wheel(-100, true);
+        assert.equal(preview.document.distance, start - canvas.dimensions.distance, 'desligado não muda');
+      } finally {
+        await T.setTableRules({ areaResize: true });
+        canvas.templates.preview.removeChild(preview);
+        preview.destroy({ children: true });
+      }
     });
 
     it('Desfazer desligado: nenhum cartão', async () => {
@@ -153,7 +220,8 @@ export function mesaBatch(context) {
         assert.ok(message, 'cartão da magia');
         assert.lengthOf(A.halfCostEffects(magia, message), 1);
         await waitFor(() => mago.system.attributes.pm.value === 17, { what: 'PM devolvidos (20 - 3)' });
-        assert.ok(game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.mesa?.halfCost === 3), 'aviso no chat');
+        // O aviso vem logo depois do PM: espera por ele também.
+        await waitFor(() => game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.mesa?.halfCost === 3), { what: 'o aviso no chat' });
       } finally {
         await game.settings.set('tormenta20', 'automaticManaSpend', auto);
       }

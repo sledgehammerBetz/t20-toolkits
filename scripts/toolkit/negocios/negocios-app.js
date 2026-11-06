@@ -14,7 +14,7 @@ import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
 import { worldBases } from '../bases/bases-actions.js';
 import {
   ATIVOS, CREATE_COST, CREATE_DC, MAX_LEVEL, PAGE, ativoOf, canTakeAsset, freeSlots, levelUpCost, incomeOf, businessBenefits,
-  beneficiaries, has
+  beneficiaries, has, logLines
 } from './negocios-rules.js';
 import {
   getBusinesses, businessOp, createBusiness, levelUpBusiness, collectBusinessIncome, gamble, whoOf, linkedBusiness
@@ -160,7 +160,17 @@ export class NegociosApp extends ApplicationV2 {
       <section class="t20tk-fab-section"><h3>Ativos</h3>${assets}</section>
       <section class="t20tk-fab-section"><h3>Quem tem acesso</h3>${access}</section>
       ${benefits}${money}${grow}
+      ${this.#renderLog(b)}
       ${gm ? '<div class="t20tk-wz-chips"><button type="button" class="t20tk-bz-link" data-action="removeBusiness">Fechar o negócio</button></div>' : ''}`;
+  }
+
+  /** Diário: o que entrou e saiu do negócio, níveis e ativos, mais novo primeiro. */
+  #renderLog(b) {
+    const lines = logLines(b, { lang: game.i18n?.lang || 'pt-BR' });
+    const body = lines.length
+      ? `<ul class="t20tk-ng-log">${lines.map(l => `<li><small>${escapeHtml([l.when, l.user].filter(Boolean).join(' · '))}</small> ${escapeHtml(l.text)}</li>`).join('')}</ul>`
+      : '<p class="t20tk-bz-empty">Nada anotado ainda. Rendimentos, apostas, níveis e ativos aparecem aqui.</p>';
+    return `<section class="t20tk-fab-section" data-negocio-log><h3>Diário <span class="t20tk-count">${lines.length}</span></h3>${body}</section>`;
   }
 
   #renderNew() {

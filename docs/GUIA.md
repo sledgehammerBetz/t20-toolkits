@@ -154,6 +154,8 @@ Compra e venda com o dinheiro da ficha, com troco. A aba **Magias** faz pergamin
 
 **Membros:** cartões com PV, PM, Defesa, bolsa e as melhores perícias. O mestre adiciona os personagens, abre o **Descanso do grupo** e usa **Pedir teste**: cada jogador recebe na tela uma janela para rolar.
 
+O mestre escolhe quanto cada jogador vê de **PV e PM dos colegas** (números, só a barra, só o estado como "Ferido", ou nada; a própria ficha aparece sempre inteira) e se a **entrega entre jogadores** é direta ou se quem recebe precisa aceitar. Com aceite, o item ou o dinheiro só sai da ficha quando quem recebe clica em **Aceitar** no chat; quem entregou pode cancelar antes.
+
 ![Grupo, membros](img/grupo-membros.webp)
 
 **Perícias:** o melhor do grupo em cada perícia (em negrito, as treinadas).
@@ -202,7 +204,11 @@ Pelas regras de Fim dos Tempos (p. 309–312). Dono, nível, ativos e rendimento
 
 ![Negócios](img/negocios.webp)
 
+**Diário:** cada negócio anota o que aconteceu, mais novo primeiro: abertura, níveis, ativos, rendimentos, apostas do Cassino e recrutas do Mercado Multinivelado.
+
 **Novo negócio:** nome, primeiro ativo, quem paga e o teste (T$ 1.000, Ofício ou Nobreza CD 20).
+
+**Teste na tela do jogador (Bases, Negócios e Domínios):** quando o mestre faz uma ação com teste pela ficha de um personagem cujo jogador está conectado, o teste vai para a tela desse jogador, com Rolar e "O mestre rola". Se ele não rolar em 3 minutos, o mestre rola. Usa a mesma chave "Teste na tela do jogador" das Regras da mesa.
 
 ![Negócios, novo negócio](img/negocios-novo-negocio.webp)
 
@@ -232,7 +238,9 @@ No diretório de atores, o menu de uma ameaça tem **Chefe Final…**: escolha a
 
 ## Regras da mesa
 
-Só o mestre. As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
+Só o mestre. Na seção Mesa: o cartão de dano tem **Desfazer** e, depois de desfeito, **Refazer**; a rolagem trocada pelo chat ganha o resultado original riscado; e, ao posicionar a área de uma magia, **Alt + roda do mouse** aumenta ou diminui o molde.
+
+As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
 
 ![Regras da mesa](img/regras-da-mesa.webp)
 

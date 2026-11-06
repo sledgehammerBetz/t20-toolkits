@@ -14,7 +14,7 @@ import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
 import { rollSkill } from '../bases/bases-actions.js';
 import {
   CREATE_COST, CREATE_DC, ativoOf, normalizeBusiness, canTakeAsset, freeSlots, levelUpCost, incomeOf, gambleOf,
-  recruitIncome, businessBenefits, beneficiaries, has
+  recruitIncome, businessBenefits, beneficiaries, has, withLog
 } from './negocios-rules.js';
 
 export const SETTING = 'negocios';
@@ -45,6 +45,14 @@ async function patchBusiness(id, fn) {
   await saveBusinesses(list);
   return list[i];
 }
+
+/** Uma linha no diário do negócio (dinheiro que entrou ou saiu, nível, ativos). */
+async function logBusiness(id, text, user) {
+  if (!text) return null;
+  return patchBusiness(id, x => withLog(x, text, { user: user?.name ?? '' }));
+}
+const tibText = v => formatTC(toTC(v));
+const ativoName = id => ativoOf(id)?.name ?? id;
 
 const memberIds = () => getGroup().members;
 /** Negócios que valem para o personagem (dono ou membro do grupo com acesso). */
@@ -131,7 +139,9 @@ const OPS = {
     const cost = free || viaBase ? 0 : CREATE_COST;
     const paidBy = cost ? await pay(payer, cost, user) : null;
     if (!success && !viaBase) return { ok: false, cost, paidBy };
-    const b = normalizeBusiness({ id: foundry.utils.randomID(), name: name || (viaBase ? game.actors.get(baseId).name : ''), ownerId, level: 1, assets: asset ? [asset] : [], baseId });
+    const opened = viaBase ? 'Aberto a partir da base Empreendimento' : cost ? `Aberto por ${tibText(cost)}${paidBy ? ` (${paidBy})` : ''}` : 'Aberto pelo mestre';
+    const b = normalizeBusiness(withLog({ id: foundry.utils.randomID(), name: name || (viaBase ? game.actors.get(baseId).name : ''), ownerId, level: 1, assets: asset ? [asset] : [], baseId },
+      `${opened}${asset ? `, com ${ativoName(asset)}` : ''}.`, { user: user?.name ?? '' }));
     await saveBusinesses([...getBusinesses(), b]);
     await syncBusinesses([ownerId]);
     return { ok: true, cost, paidBy, id: b.id };
@@ -146,8 +156,13 @@ const OPS = {
     if (!up) throw new Error('O negócio já está no nível 7.');
     if (asset && !canTakeAsset(b, asset, { level: up.level }).ok) throw new Error(canTakeAsset(b, asset, { level: up.level }).reason);
     const paidBy = free ? null : await pay(payer, up.cost, user);
-    if (!success) return { ok: false, cost: free ? 0 : up.cost, paidBy };
-    const next = await patchBusiness(id, x => ({ ...x, level: up.level, assets: asset ? [...x.assets, asset] : x.assets }));
+    const spent = free ? '' : ` (${tibText(up.cost)}${paidBy ? `, ${paidBy}` : ''})`;
+    if (!success) {
+      await logBusiness(id, `Tentou subir para o nível ${up.level} e falhou no teste${spent}.`, user);
+      return { ok: false, cost: free ? 0 : up.cost, paidBy };
+    }
+    const next = await patchBusiness(id, x => withLog({ ...x, level: up.level, assets: asset ? [...x.assets, asset] : x.assets },
+      `Subiu para o nível ${up.level}${spent}${asset ? `; ativo novo: ${ativoName(asset)}` : ''}.`, { user: user?.name ?? '' }));
     await syncBusinesses();
     return { ok: true, cost: free ? 0 : up.cost, paidBy, level: next.level };
   },
@@ -160,14 +175,14 @@ const OPS = {
     if (!freeSlots(b)) throw new Error('Sem vaga: suba o nível do negócio para ganhar outro ativo.');
     const check = canTakeAsset(b, asset);
     if (!check.ok) throw new Error(check.reason);
-    await patchBusiness(id, x => ({ ...x, assets: [...x.assets, asset] }));
+    await patchBusiness(id, x => withLog({ ...x, assets: [...x.assets, asset] }, `Ativo novo: ${ativoName(asset)}.`, { user: user?.name ?? '' }));
     await syncBusinesses();
     return { ok: true };
   },
 
   async removeAsset({ id, asset }, user) {
     if (!user.isGM) throw new Error('Só o mestre tira ativos.');
-    await patchBusiness(id, x => ({ ...x, assets: x.assets.filter(a => a !== asset) }));
+    await patchBusiness(id, x => withLog({ ...x, assets: x.assets.filter(a => a !== asset) }, `O mestre tirou o ativo ${ativoName(asset)}.`, { user: user?.name ?? '' }));
     await syncBusinesses();
     return { ok: true };
   },
@@ -215,6 +230,7 @@ const OPS = {
     mustOwn(b, user);
     const inc = incomeOf(b, test);
     const to = await receive(receiver ?? { kind: 'actor', id: b.ownerId }, inc.tibares, user);
+    await logBusiness(id, `Rendeu ${inc.amount.toLocaleString('pt-BR')} ${inc.currency}${inc.tested ? ` (teste ${test})` : ''} para ${to}.`, user);
     return { ok: true, ...inc, receivedBy: to };
   },
 
@@ -241,7 +257,10 @@ const OPS = {
       if (paid > 0) await pay(who, paid, user);
       debt += loss - paid;
     }
-    await patchBusiness(id, x => ({ ...x, gambleDebt: debt }));
+    const text = g.win
+      ? `Cassino (${die}): ganhou ${tibText(g.tibares)}${received < g.tibares ? `, ${tibText(g.tibares - received)} foram para a dívida` : ''}.`
+      : `Cassino (${die}): perdeu ${tibText(-g.tibares)}${paid ? `, pagou ${tibText(paid)}` : ''}${debt ? `; dívida ${tibText(debt)}` : ''}.`;
+    await patchBusiness(id, x => withLog({ ...x, gambleDebt: debt }, text, { user: user?.name ?? '' }));
     return { ok: true, ...g, paid, received, debt };
   },
 
@@ -253,6 +272,7 @@ const OPS = {
     mustOwn(b, user);
     const value = recruitIncome(b, npcs);
     const to = value ? await receive(receiver ?? { kind: 'actor', id: b.ownerId }, value, user) : null;
+    await logBusiness(id, `Mercado Multinivelado: ${npcs} recrutado(s), ${tibText(value)}${to ? ` para ${to}` : ''}.`, user);
     return { ok: true, tibares: value, receivedBy: to };
   },
 
@@ -274,7 +294,7 @@ export async function createBusiness({ actor, name, asset, payer, skill = 'nobr'
   if (!actor) throw new Error('Abra pela ficha do dono do negócio.');
   const skip = free || !!baseId;
   if (!skip && !canPay(payer, CREATE_COST)) throw new Error(`${walletOf(payer)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(CREATE_COST))}.`);
-  const test = skip ? { success: true } : await rollSkill(actor, { skill, dc: CREATE_DC, bonus, title: `Abrir ${name || 'negócio'}` });
+  const test = skip ? { success: true } : await rollSkill(actor, { tool: 'negocios', skill, dc: CREATE_DC, bonus, title: `Abrir ${name || 'negócio'}` });
   const res = await businessOp('create', { name, ownerId: actor.id, asset, success: test.success, payer, free, baseId });
   await postCard(actor, { tool: 'negocios', tone: res.ok ? 'success' : 'warning', title: res.ok ? `Negócio aberto: ${name || 'negócio'}` : 'O negócio não saiu do papel', subtitle: actor.name, rows: [['Nível', '1'], ['Ativo', ativoOf(asset)?.name ?? ''], ['Custo', paidNote(res)]], note: res.ok ? '' : 'Dá para tentar de novo com outro mês de trabalho e outros T$ 1.000.' });
   return res;
@@ -285,7 +305,7 @@ export async function levelUpBusiness({ actor, id, asset, payer, skill = 'nobr',
   const up = levelUpCost(b);
   if (!up) throw new Error('O negócio já está no nível 7.');
   if (!free && !canPay(payer, up.cost)) throw new Error(`${walletOf(payer)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(up.cost))}.`);
-  const test = free ? { success: true } : await rollSkill(actor, { skill, dc: up.dc, bonus, title: `${b.name}: nível ${up.level}` });
+  const test = free ? { success: true } : await rollSkill(actor, { tool: 'negocios', skill, dc: up.dc, bonus, title: `${b.name}: nível ${up.level}` });
   const res = await businessOp('levelUp', { id, asset, success: test.success, payer, free });
   await postCard(actor, { tool: 'negocios', tone: res.ok ? 'success' : 'warning', title: res.ok ? `${b.name}: nível ${up.level}` : `${b.name} não cresceu`, rows: [['Novo ativo', res.ok ? ativoOf(asset)?.name ?? '' : ''], ['Custo', paidNote(res)]] });
   return res;
@@ -295,7 +315,7 @@ export async function collectBusinessIncome({ actor, id, dedicate = false, skill
   const b = getBusiness(id);
   let test = null;
   if (dedicate) {
-    const r = await rollSkill(actor, { skill, dc: 0, bonus, title: `${b.name}: um mês dedicado` });
+    const r = await rollSkill(actor, { tool: 'negocios', skill, dc: 0, bonus, title: `${b.name}: um mês dedicado` });
     test = r.total;
   }
   const res = await businessOp('income', { id, test, receiver });

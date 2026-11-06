@@ -82,6 +82,38 @@ export function undoUpdate(diff, current) {
   return out;
 }
 
+/** Refazer: aplica de novo a diferença desfeita, sobre os valores de agora e nos mesmos limites. */
+export function redoUpdate(diff, current) {
+  const neg = {};
+  for (const k of POOLS) neg[k] = { value: -num(diff?.[k]?.value), temp: -num(diff?.[k]?.temp) };
+  return undoUpdate(neg, current);
+}
+
+/**
+ * Rolagens alteradas de uma mensagem: índice → resultado original (o `from` da primeira mudança).
+ * Linhas antigas, sem índice, ficam de fora (o cartão só mostra o histórico).
+ */
+export function changedRolls(history = []) {
+  const out = new Map();
+  const note = (index, from) => { if (Number.isInteger(index) && Number.isFinite(Number(from)) && !out.has(index)) out.set(index, Number(from)); };
+  for (const h of history ?? []) {
+    note(h?.index, h?.from);
+    if (h?.damage) note(h.damage.index, h.damage.from);
+  }
+  return out;
+}
+
+/**
+ * Área no posicionamento (Alt + roda): um quadrado a mais ou a menos por passo, nunca abaixo de um.
+ * Quadrado/cubo: o sistema guarda a diagonal (direção 45°), então o passo é a diagonal de um quadrado.
+ */
+export function resizedArea({ t, distance } = {}, sign = 1, gridDistance = 1.5) {
+  const unit = Number(gridDistance) > 0 ? Number(gridDistance) : 1.5;
+  const step = t === 'rect' ? unit * Math.SQRT2 : unit;
+  const next = num(distance) + Math.sign(sign) * step;
+  return Math.round(Math.max(step, next) * 1000) / 1000;
+}
+
 const signed = n => (n > 0 ? `+${n}` : `${n}`);
 
 /** Linhas do cartão: [['PV', '32 → 24 (−8)'], ['PV temporários', '5 → 0 (−5)']]. */

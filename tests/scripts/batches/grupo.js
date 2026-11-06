@@ -295,6 +295,54 @@ export function grupoBatch(context) {
       assert.match(error?.message ?? '', /não tem/);
     });
 
+    it('colegas e entrega: o que se vê de PV e PM, quando a entrega pede aceite', async () => {
+      const E = await tk('grupo/entrega-rules.js');
+      const pv = { value: 12, max: 30 };
+      assert.deepEqual(E.vitalsView('PV', pv, 'status', true), { show: 'full', pct: 40, text: '12/30' }, 'dono e mestre veem tudo');
+      assert.deepEqual(E.vitalsView('PV', pv, 'bars', false), { show: 'bar', pct: 40, text: '' });
+      assert.equal(E.vitalsView('PV', pv, 'status', false).text, 'Muito ferido');
+      assert.equal(E.vitalsView('PV', pv, 'none', false).show, 'none');
+      assert.equal(E.vitalsView('PV', pv, 'xyz', false).show, 'full', 'valor estranho vira Números');
+      assert.deepEqual(['PV', 'PV', 'PV', 'PV'].map((k, i) => E.vitalsWord(k, [{ value: 30, max: 30 }, { value: 20, max: 30 }, { value: 5, max: 30 }, { value: 0, max: 30 }][i])),
+        ['Ileso', 'Ferido', 'Muito ferido', 'Caído']);
+      assert.equal(E.vitalsWord('PM', { value: 0, max: 10 }), 'Sem PM');
+      assert.isFalse(E.needsAcceptance({ confirm: false, receivers: ['b'], giver: 'a' }));
+      assert.isTrue(E.needsAcceptance({ confirm: true, receivers: ['b'], giver: 'a' }));
+      assert.isFalse(E.needsAcceptance({ confirm: true, receivers: ['a'], giver: 'a' }), 'a ficha é do próprio jogador');
+      assert.isFalse(E.needsAcceptance({ confirm: true, receivers: ['b'], giver: 'a', stash: true }), 'estoque recebe direto');
+      assert.isFalse(E.needsAcceptance({ confirm: true, receivers: [], giver: 'a' }), 'ficha sem jogador recebe direto');
+      assert.isNull(E.normalizeOffer({ fromId: 'x', toId: 'y', by: 'u', tc: 0 }), 'sem item e sem dinheiro');
+      const offer = E.normalizeOffer({ fromId: 'x', toId: 'y', by: 'u', tc: 25 });
+      assert.deepEqual(E.offerRights(offer, { userId: 'u' }), { accept: false, decline: true }, 'quem entrega só cancela');
+      assert.deepEqual(E.offerRights(offer, { userId: 'v', ownsTarget: true }), { accept: true, decline: true });
+      assert.deepEqual(E.offerRights({ ...offer, state: 'accepted' }, { isGM: true }), { accept: false, decline: false });
+      assert.include(A.normalizeGroup({}), { vitals: 'all', confirmGive: false });
+      assert.include(A.normalizeGroup({ vitals: 'bars', confirmGive: 1 }), { vitals: 'bars', confirmGive: true });
+    });
+
+    it('entrega com aceite: nada sai da ficha até aceitar; recusar não mexe em nada', async () => {
+      const [l, g] = [A.memberCard(ladina).money, A.memberCard(guerreiro).money];
+      const out = await A.offerTransfer({ fromId: ladina.id, toId: guerreiro.id, tc: 10 });
+      assert.isTrue(out.pending);
+      const msg = await waitFor(() => game.messages.contents.findLast(m => A.offerOf(m)?.fromId === ladina.id && A.offerOf(m)?.state === 'pending'), { what: 'o cartão da oferta' });
+      assert.deepEqual([A.memberCard(ladina).money, A.memberCard(guerreiro).money], [l, g], 'ainda não mexeu');
+      const html = await msg.renderHTML();
+      assert.ok(html.querySelector('[data-t20tk-offer="accept"]'), 'mestre vê Aceitar');
+      await A.answerOffer(msg.id, true);
+      assert.deepEqual([A.memberCard(ladina).money, A.memberCard(guerreiro).money], [l - 10, g + 10]);
+      assert.equal(A.offerOf(game.messages.get(msg.id)).state, 'accepted');
+      let error = null;
+      try { await A.answerOffer(msg.id, true); } catch (e) { error = e; }
+      assert.match(error?.message ?? '', /já foi resolvida/);
+      const tocha = ladina.items.find(i => i.name === 'Tocha');
+      const qtd = tocha.system.qtd;
+      await A.offerTransfer({ fromId: ladina.id, toId: guerreiro.id, itemId: tocha.id, qty: 1 });
+      const msg2 = await waitFor(() => game.messages.contents.findLast(m => A.offerOf(m)?.itemId === tocha.id && A.offerOf(m)?.state === 'pending'), { what: 'a oferta do item' });
+      await A.answerOffer(msg2.id, false);
+      assert.equal(ladina.items.get(tocha.id).system.qtd, qtd, 'recusada: a tocha fica');
+      assert.equal(A.offerOf(game.messages.get(msg2.id)).state, 'declined');
+    });
+
     it('mestre: pedido de teste com um botão por personagem e descanso pelo sistema', async () => {
       const skills = A.groupSkills([ladina, guerreiro]);
       assert.ok(skills.some(sk => sk.key === 'furt'));

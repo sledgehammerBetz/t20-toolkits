@@ -3,7 +3,9 @@
  * os jogadores controlam), moedas e itens entre ficha e estoque, divisão do dinheiro e o tesouro por ND.
  *
  * Mestre: descanso do grupo inteiro (a janela de descanso do sistema, com os membros) e pedido de teste de perícia
- * (cartão no chat com um botão por personagem e a janela na tela de cada jogador, em teste-pedido.js). Transferência direta de itens e moedas entre dois membros.
+ * (cartão no chat com um botão por personagem e a janela na tela de cada jogador, em teste-pedido.js). Transferência de itens e moedas
+ * entre dois membros: direta, ou com aceite de quem recebe (cartão no chat com Aceitar e Recusar) se o mestre ligar.
+ * O mestre também escolhe quanto cada jogador vê de PV e PM dos colegas (`vitals`).
  *
  * Quem mexe no estoque é o próprio jogador (o estoque é dele também). Se o mestre tirou a permissão, ou quando a ação
  * mexe na ficha de outro jogador (dividir o dinheiro), o pedido vai para o mestre pelo socket (core/socket.js).
@@ -13,17 +15,18 @@ import { fold, actorClasses, actorLevel, escapeHtml } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
-import { postCard } from '../ui/chat.js';
+import { postCard, chatCard } from '../ui/chat.js';
 import { installTestRequests, requestTest as requestTestCore, rollRequestedTest, requestOf, sendPrompts, recordResult } from './teste-pedido.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { normalizeBonds, setBond } from './lacos-rules.js';
+import { normalizeVitals, needsAcceptance, normalizeOffer, offerRights } from './entrega-rules.js';
 import { registerTreasureBooksSetting } from './tesouro-livros.js';
 import { installTreasureSteps } from './tesouro-passo.js';
 import { rollTreasure as rollTreasureRules, finalEntries, treasureTotals, KINDS } from './tesouro-rules.js';
 
 export const SETTING = 'grupo';
 export const TABLES_PACK = 'tormenta20.tabelas-de-tesouro';
-const DEFAULT = Object.freeze({ name: 'Grupo', members: [], stashId: null });
+const DEFAULT = Object.freeze({ name: 'Grupo', members: [], stashId: null, vitals: 'all', confirmGive: false });
 
 export function registerGrupoSetting() {
   game.settings.register(MODULE_ID, SETTING, {
@@ -34,6 +37,8 @@ export function registerGrupoSetting() {
   registerGmAction('grupo.split', (payload, user) => splitCoins({ user }));
   registerGmAction('grupo.stash', (payload, user) => stashOp(payload, user));
   registerGmAction('grupo.transfer', (payload, user) => transferOp(payload, user));
+  registerGmAction('grupo.offer', (payload, user) => resolveOffer(payload, user));
+  Hooks.on('renderChatMessageHTML', (message, html) => { try { decorateOffer(message, html); } catch (error) { console.error('[T20 Toolkit] Grupo:', error); } });
   installTestRequests();
   registerTreasureBooksSetting();
   installTreasureSteps();
@@ -44,7 +49,9 @@ export function normalizeGroup(raw = {}) {
   return {
     name: String(g.name ?? DEFAULT.name).trim() || DEFAULT.name,
     members: [...new Set((Array.isArray(g.members) ? g.members : []).filter(id => typeof id === 'string' && id))],
-    stashId: typeof g.stashId === 'string' && g.stashId ? g.stashId : null
+    stashId: typeof g.stashId === 'string' && g.stashId ? g.stashId : null,
+    vitals: normalizeVitals(g.vitals),
+    confirmGive: !!g.confirmGive
   };
 }
 
@@ -259,10 +266,108 @@ async function transferOp({ fromId, toId, itemId = null, qty = null, tc = 0 }, u
   return { ok: true, tc: n };
 }
 
-/** Entrega direto se este usuário controla as duas fichas; senão o mestre executa. */
+/** Jogadores (não mestres) donos da ficha. */
+const playerOwners = actor => game.users.filter(u => !u.isGM && actor?.testUserPermission?.(u, 'OWNER'));
+
+/**
+ * Entrega direto se este usuário controla as duas fichas; senão o mestre executa. Com o aceite ligado no grupo e
+ * outro jogador dono do destino, vira uma oferta no chat (nada sai da ficha até alguém aceitar).
+ */
 export async function transfer(payload) {
   const from = game.actors.get(payload.fromId), to = game.actors.get(payload.toId);
+  const accept = needsAcceptance({
+    confirm: getGroup().confirmGive, receivers: playerOwners(to).map(u => u.id), giver: game.user.id,
+    stash: !!to?.getFlag?.(MODULE_ID, 'stash') || to?.id === getGroup().stashId
+  });
+  if (accept) return offerTransfer(payload);
   return from?.isOwner && to?.isOwner ? transferOp(payload, game.user) : gmCall('grupo.transfer', payload);
+}
+
+/* ---------- entrega com aceite ---------- */
+
+const OFFER = 'offer';
+export const offerOf = message => normalizeOffer(message?.flags?.[MODULE_ID]?.grupo?.[OFFER]);
+
+/** Cartão de oferta, só para quem entrega, quem recebe e os mestres. */
+export async function offerTransfer({ fromId, toId, itemId = null, qty = null, tc = 0 }) {
+  const from = game.actors.get(fromId), to = game.actors.get(toId);
+  if (!from || !to) throw new Error('Personagem não encontrado.');
+  if (from === to) throw new Error('Escolha outro personagem.');
+  if (!from.isOwner) throw new Error(`Sem permissão na ficha de ${from.name}.`);
+  let label;
+  if (itemId) {
+    const item = from.items.get(itemId);
+    if (!item) throw new Error('Item não encontrado.');
+    const have = Math.max(1, num(item.system?.qtd) || 1);
+    const n = qty === null ? have : Math.min(have, Math.max(1, Math.floor(num(qty))));
+    label = `${item.name} × ${n}`;
+    qty = n;
+  } else {
+    const n = Math.floor(Number(tc) || 0);
+    if (!(n > 0)) throw new Error('Informe quanto em T$.');
+    if (!payCoins(coinsOf(from), n)) throw new Error(`${from.name} não tem ${formatTC(n)}.`);
+    label = formatTC(n);
+    tc = n;
+  }
+  const offer = normalizeOffer({ fromId, toId, itemId, qty: itemId ? qty : null, tc: itemId ? 0 : tc, label, by: game.user.id, state: 'pending' });
+  const whisper = [...new Set([game.user.id, ...playerOwners(to).map(u => u.id), ...game.users.filter(u => u.isGM).map(u => u.id)])];
+  const html = '<div class="t20tk-mesa-undo" data-t20tk-offer></div>';
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor: from }),
+    content: chatCard({ tool: 'grupo', tone: 'info', title: 'Entrega para aceitar', subtitle: `${from.name} → ${to.name}`, rows: [['Oferta', label]], html }),
+    whisper,
+    flags: { [MODULE_ID]: { grupo: { [OFFER]: offer } } }
+  });
+  return { ok: true, pending: true, label };
+}
+
+/** Aceite ou recusa (o mestre executa: a entrega mexe nas duas fichas). */
+async function resolveOffer({ messageId, accept = false }, user = game.user) {
+  const message = game.messages.get(messageId);
+  const offer = offerOf(message);
+  if (!offer) throw new Error('Oferta não encontrada.');
+  if (offer.state !== 'pending') throw new Error('Esta oferta já foi resolvida.');
+  const to = game.actors.get(offer.toId);
+  const rights = offerRights(offer, { userId: user.id, isGM: user.isGM, ownsTarget: !!to?.testUserPermission?.(user, 'OWNER') });
+  if (accept ? !rights.accept : !rights.decline) throw new Error('Você não pode resolver esta oferta.');
+  if (accept) {
+    const giver = game.users.get(offer.by) ?? user;
+    await transferOp({ fromId: offer.fromId, toId: offer.toId, itemId: offer.itemId, qty: offer.qty, tc: offer.tc }, giver);
+  }
+  await message.update({ [`flags.${MODULE_ID}.grupo.${OFFER}.state`]: accept ? 'accepted' : 'declined', [`flags.${MODULE_ID}.grupo.${OFFER}.doneBy`]: user.name });
+  return { ok: true, state: accept ? 'accepted' : 'declined' };
+}
+
+/** Aceitar ou recusar uma oferta pelo cartão (ou por macro). */
+export const answerOffer = (messageId, accept) => gmCall('grupo.offer', { messageId, accept: !!accept });
+
+function decorateOffer(message, html) {
+  const offer = offerOf(message);
+  const box = offer && html?.querySelector?.('[data-t20tk-offer]');
+  if (!box) return;
+  const to = game.actors.get(offer.toId);
+  if (offer.state !== 'pending') {
+    const text = offer.state === 'accepted' ? `Aceita por ${offer.doneBy ?? '—'}` : `Recusada por ${offer.doneBy ?? '—'}`;
+    box.replaceChildren(Object.assign(document.createElement('span'), { className: 't20tk-mesa-done', textContent: text }));
+    return;
+  }
+  const rights = offerRights(offer, { userId: game.user.id, isGM: game.user.isGM, ownsTarget: !!to?.isOwner });
+  const button = (accept, label, icon) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: `<i class="fa-solid ${icon}" inert></i> ${label}` });
+    b.dataset.t20tkOffer = accept ? 'accept' : 'decline';
+    b.addEventListener('click', async ev => {
+      ev.preventDefault();
+      box.querySelectorAll('button').forEach(x => { x.disabled = true; });
+      try { await answerOffer(message.id, accept); }
+      catch (error) { ui.notifications.error(`Grupo: ${error.message}`); box.querySelectorAll('button').forEach(x => { x.disabled = false; }); }
+    });
+    return b;
+  };
+  const parts = [];
+  if (rights.decline) parts.push(button(false, game.user.id === offer.by && !rights.accept ? 'Cancelar' : 'Recusar', 'fa-xmark'));
+  if (rights.accept) parts.push(button(true, 'Aceitar', 'fa-check'));
+  if (!parts.length) parts.push(Object.assign(document.createElement('span'), { className: 't20tk-mesa-done', textContent: 'Esperando o aceite' }));
+  box.replaceChildren(...parts);
 }
 
 /* ---------- mestre: descanso e pedido de teste ---------- */

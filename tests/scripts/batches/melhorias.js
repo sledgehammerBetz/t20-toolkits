@@ -140,6 +140,8 @@ export function melhoriasBatch(context) {
       const caster = await makeActor('Espadachim flamejante', { attrs: { for: 3 }, items: [classData('Guerreiro', 3)] });
       await caster.update({ 'system.attributes.pm.value': 5 });
       const foe = await makeActor('Alvo de treino', { items: [classData('Guerreiro', 5)] });
+      // PV cheios: com PV 0, o mínimo da ficha corta o dano e a conta da metade não fecha.
+      await foe.update({ 'system.attributes.pv.value': Number(foe.system.attributes.pv.max) });
       const pv0 = Number(foe.system.attributes.pv.value);
       const data = {
         actorUuid: caster.uuid, itemName: 'Espada flamejante', crit: false, cd: 15, attack: 20, targets: [{ uuid: foe.uuid, name: foe.name }],

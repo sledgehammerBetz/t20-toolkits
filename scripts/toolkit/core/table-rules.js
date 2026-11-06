@@ -25,6 +25,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   damageUndo: true,             // cartão de dano, cura e mana com Desfazer
   usePreview: true,             // prévia do ataque e do dano na janela de uso
   rangeRuler: false,            // régua de medir conta a diagonal como 1,5 m
+  areaResize: true,             // Alt + roda muda o tamanho do molde de área ao posicionar
   halfCostFix: true,            // Alta Arcana e Artista Completo: devolve o PM que o sistema cobra a mais
   testPopup: true,              // teste pedido pelo mestre abre uma janela na tela do jogador
   // Janela de uso
@@ -80,6 +81,7 @@ export function normalizeRules(raw = {}) {
     damageUndo: !!(raw.damageUndo ?? d.damageUndo),
     usePreview: !!(raw.usePreview ?? d.usePreview),
     rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler),
+    areaResize: !!(raw.areaResize ?? d.areaResize),
     halfCostFix: !!(raw.halfCostFix ?? d.halfCostFix),
     testPopup: !!(raw.testPopup ?? d.testPopup),
     maneuver: !!(raw.maneuver ?? d.maneuver),

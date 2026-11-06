@@ -263,3 +263,5 @@
 .t20tk-mel-note { margin: 0.25rem 0; font-size: var(--font-size-12, 12px); opacity: 0.85; }
 .t20tk-mel-note button { width: auto; display: inline-block; height: 1.6rem; line-height: 1.4rem; padding: 0 0.5rem; margin-left: 0.3rem; }
 .t20tk-mel-warn { margin: 0.25rem 0; font-size: var(--font-size-12, 12px); color: var(--color-level-warning, #c77c00); }
+.t20tk-negocios .t20tk-ng-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 220px; overflow-y: auto; font-size: 12px; }
+.t20tk-negocios .t20tk-ng-log small { display: block; opacity: .7; font-size: 10px; }

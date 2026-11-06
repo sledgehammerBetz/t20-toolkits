@@ -2,7 +2,9 @@
  * Mesa: ganchos do chat, da ficha, da janela de uso e da régua.
  * - Rerolar e Inserir resultado no menu de contexto das mensagens com rolagem. Ao mudar o crítico de um ataque
  *   de arma, o dano da mesma mensagem é rolado de novo pelo próprio sistema (multiplicador, Lancinante etc.).
- * - Cartão de dano, cura e mana com Desfazer sempre que PV ou PM mudam por este cliente.
+ * - Rolagem alterada ganha uma marca com o resultado original riscado.
+ * - Cartão de dano, cura e mana com Desfazer e Refazer sempre que PV ou PM mudam por este cliente.
+ * - Área ajustável: Alt + roda do mouse muda o tamanho do molde de área enquanto ele é posicionado.
  * - Prévia do ataque e do dano na janela de uso (aprimoramentos e bônus já somados).
  * - Régua de alcance: diagonal vale 1,5 m (só a régua de medir; o movimento segue a regra da cena).
  * - Metade do custo (Alta Arcana, Artista Completo): devolve o PM que o sistema gasta a mais.
@@ -16,7 +18,7 @@ import {
   d20Status, D20_OPTION_KEYS, parseDieValues,
   poolSnapshot, touchesPools, poolDiff, hasDiff, undoUpdate, diffRows, diffTitle, diffTone,
   formatRange, cleanFormula, critLabel, stepSquares, pathSquares,
-  halfCostRefund, usedAsTruque, isHalfCostChange
+  halfCostRefund, usedAsTruque, isHalfCostChange, redoUpdate, changedRolls, resizedArea
 } from './mesa-rules.js';
 
 const rules = () => getTableRules();
@@ -137,7 +139,7 @@ export async function changeRoll(message, index, { values = null, show3d = true 
   const rolls = [...message.rolls];
   rolls[index] = roll;
   let content = await replaceRollHtml(message.content, index, roll, rolls.length);
-  const entry = { kind: values ? 'insert' : 'reroll', user: game.user.name, title: old.options?.title || '', from: old.total, to: roll.total };
+  const entry = { kind: values ? 'insert' : 'reroll', index, user: game.user.name, title: old.options?.title || '', from: old.total, to: roll.total };
 
   // Crítico mudou num ataque: refaz o dano da mesma mensagem.
   const before = d20Status(old), after = d20Status(roll);
@@ -148,7 +150,7 @@ export async function changeRoll(message, index, { values = null, show3d = true 
         const j = rolls.findIndex(r => r.options?.title === name && r.options?.type === 'damage');
         if (j < 0) continue;
         if (show3d) await game.dice3d?.showForRoll?.(dmg, game.user, true, message.whisper?.length ? message.whisper : null, message.blind);
-        entry.damage = { title: name, from: rolls[j].total, to: dmg.total };
+        entry.damage = { title: name, index: j, from: rolls[j].total, to: dmg.total };
         rolls[j] = dmg;
         content = await replaceRollHtml(content, j, dmg, rolls.length);
       }
@@ -174,7 +176,7 @@ export async function replaceRoll(message, index, roll, entry) {
   if (!rolls[index]) return null;
   rolls[index] = roll;
   const content = await replaceRollHtml(message.content, index, roll, rolls.length);
-  await saveRolls(message, rolls, content, entry, index === 0 ? roll.total : null);
+  await saveRolls(message, rolls, content, { ...entry, index }, index === 0 ? roll.total : null);
   return roll;
 }
 
@@ -211,6 +213,23 @@ function historyHtml(history) {
     return `<li><i class="fa-solid ${h.kind === 'insert' ? 'fa-dice-d20' : 'fa-rotate'}" inert></i> ${what} por ${escapeHtml(h.user)}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${h.from} → ${h.to}${crit}${dmg}</li>`;
   };
   return `<ul class="t20tk-mesa-history">${history.map(line).join('')}</ul>`;
+}
+
+/** Marca as rolagens alteradas: borda e o resultado original riscado ao lado do total. */
+export function markChangedRolls(message, html) {
+  const changed = changedRolls(message.flags?.[MODULE_ID]?.mesa?.history);
+  if (!changed.size) return 0;
+  const holders = html.querySelectorAll('.dice-roll');
+  if (holders.length !== message.rolls.length) return 0;
+  let n = 0;
+  for (const [i, from] of changed) {
+    const total = holders[i]?.querySelector('.dice-total');
+    if (!total || total.querySelector('.t20tk-mesa-old')) continue;
+    holders[i].classList.add('t20tk-mesa-changed');
+    total.insertAdjacentHTML('afterbegin', `<s class="t20tk-mesa-old" title="Resultado original">${from}</s> `);
+    n++;
+  }
+  return n;
 }
 
 /* ---------- dano, cura e mana com Desfazer ---------- */
@@ -259,7 +278,48 @@ export async function undoMessage(message) {
   return true;
 }
 
+/** Refaz o que foi desfeito: aplica a diferença de novo sobre os valores de agora. */
+export async function redoMessage(message) {
+  const undo = message.flags?.[MODULE_ID]?.mesa?.undo;
+  if (!undo?.done) return false;
+  const actor = await fromUuid(undo.actor);
+  if (!actor) { ui.notifications.warn('A ficha deste cartão não existe mais.'); return false; }
+  const update = redoUpdate(undo.diff, poolSnapshot(actor.system?.attributes));
+  if (Object.keys(update).length) await actor.update(update, { [UNDO_OPTION]: true });
+  await message.update({ [`flags.${MODULE_ID}.mesa.undo.done`]: null, [`flags.${MODULE_ID}.mesa.undo.redone`]: game.user.name });
+  return true;
+}
+
 const canUndo = message => game.user.isGM || message.isAuthor;
+
+const undoButton = kind => Object.assign(document.createElement('button'), {
+  type: 'button',
+  innerHTML: kind === 'redo' ? '<i class="fa-solid fa-rotate-right" inert></i> Refazer' : '<i class="fa-solid fa-rotate-left" inert></i> Desfazer'
+});
+
+/** Botão do cartão: Desfazer, ou "Desfeito por" com Refazer; quem não pode só vê a anotação. */
+function wireUndo(message, html, undo) {
+  const slot = html.querySelector('[data-t20tk-mesa="undo"]');
+  if (!slot) return;
+  const box = slot.parentElement;
+  const note = text => Object.assign(document.createElement('span'), { className: 't20tk-mesa-done', textContent: text });
+  const parts = [];
+  if (undo?.done) parts.push(note(`Desfeito por ${undo.done}`));
+  else if (undo?.redone) parts.push(note(`Refeito por ${undo.redone}`));
+  if (canUndo(message)) {
+    const kind = undo?.done ? 'redo' : 'undo';
+    const button = undoButton(kind);
+    button.dataset.t20tkMesa = kind;
+    button.addEventListener('click', async ev => {
+      ev.preventDefault();
+      button.disabled = true;
+      try { await (kind === 'redo' ? redoMessage(message) : undoMessage(message)); } catch (error) { log(error); button.disabled = false; }
+    });
+    parts.push(button);
+  }
+  slot.remove();
+  box.append(...parts);
+}
 
 /* ---------- prévia na janela de uso ---------- */
 
@@ -418,6 +478,37 @@ function installRuler() {
   };
 }
 
+/* ---------- área ajustável no posicionamento ---------- */
+
+/** Molde de área do sistema sendo posicionado agora (o que segue o mouse), se houver. */
+export function areaPreview() {
+  const Cls = game.tormenta20?.canvas?.AbilityTemplate;
+  if (!Cls || !canvas?.ready) return null;
+  return canvas.templates?.preview?.children?.find(c => c instanceof Cls) ?? null;
+}
+
+/** Um passo de tamanho no molde em posicionamento (sign > 0 aumenta). */
+export function resizeAreaPreview(preview, sign) {
+  if (!preview?.document) return null;
+  const distance = resizedArea(preview.document, sign, canvas.dimensions?.distance);
+  preview.document.updateSource({ distance });
+  preview.refresh();
+  return distance;
+}
+
+/**
+ * Alt + roda: o sistema gira o molde pela roda (onwheel do canvas). Aqui, na fase de captura da janela,
+ * a roda com Alt muda o tamanho e não chega ao giro nem ao zoom.
+ */
+function onAreaWheel(event) {
+  if (!event.altKey || event.target !== canvas?.app?.view || !rules().areaResize) return;
+  const preview = areaPreview();
+  if (!preview) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  try { resizeAreaPreview(preview, event.deltaY < 0 ? 1 : -1); } catch (error) { log(error); }
+}
+
 /* ---------- metade do custo ---------- */
 
 /** Efeitos de uso aplicados nesta mensagem que cortam o custo pela metade (os nomes vêm no cartão do sistema). */
@@ -473,6 +564,7 @@ export function installMesa() {
   if (installed) return;
   installed = true;
   installRuler();
+  window.addEventListener('wheel', onAreaWheel, { capture: true, passive: false });
   import('./janela.js').then(m => m.installJanela()).catch(log);
   Hooks.on('getChatMessageContextOptions', contextOptions);
   Hooks.on('preUpdateActor', (actor, change, options) => rememberBefore(actor, change, options));
@@ -484,15 +576,10 @@ export function installMesa() {
   Hooks.on('renderChatMessageHTML', (message, html) => {
     const mesa = message.flags?.[MODULE_ID]?.mesa;
     if (!mesa || !html?.querySelector) return;
-    if (mesa.history?.length) html.querySelector('.message-content')?.insertAdjacentHTML('beforeend', historyHtml(mesa.history));
-    const button = html.querySelector('[data-t20tk-mesa="undo"]');
-    if (!button) return;
-    if (mesa.undo?.done) { button.replaceWith(Object.assign(document.createElement('span'), { className: 't20tk-mesa-done', textContent: `Desfeito por ${mesa.undo.done}` })); return; }
-    if (!canUndo(message)) { button.remove(); return; }
-    button.addEventListener('click', async ev => {
-      ev.preventDefault();
-      button.disabled = true;
-      try { await undoMessage(message); } catch (error) { log(error); button.disabled = false; }
-    });
+    if (mesa.history?.length) {
+      try { markChangedRolls(message, html); } catch (error) { log(error); }
+      html.querySelector('.message-content')?.insertAdjacentHTML('beforeend', historyHtml(mesa.history));
+    }
+    if (mesa.undo) wireUndo(message, html, mesa.undo);
   });
 }

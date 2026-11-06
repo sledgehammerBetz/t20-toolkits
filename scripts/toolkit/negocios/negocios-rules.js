@@ -95,8 +95,34 @@ export function normalizeBusiness(raw = {}) {
     id: String(raw.id ?? ''), name: String(raw.name ?? '').trim() || 'Negócio', ownerId: raw.ownerId ?? null, level, assets,
     choices: raw.choices && typeof raw.choices === 'object' ? { ...raw.choices } : {},
     away: [...new Set((Array.isArray(raw.away) ? raw.away : []).filter(Boolean))],
-    baseId: raw.baseId ?? null, gambleDebt: Math.max(0, Number(raw.gambleDebt) || 0), notes: String(raw.notes ?? '')
+    baseId: raw.baseId ?? null, gambleDebt: Math.max(0, Number(raw.gambleDebt) || 0), notes: String(raw.notes ?? ''),
+    log: normalizeLog(raw.log)
   };
+}
+
+/* ---------- diário do negócio ---------- */
+
+/** Quantas linhas o diário guarda (as mais antigas saem). */
+export const LOG_MAX = 60;
+
+export function normalizeLog(raw) {
+  return (Array.isArray(raw) ? raw : [])
+    .filter(e => e && typeof e === 'object' && String(e.text ?? '').trim())
+    .map(e => ({ at: Number(e.at) || 0, user: String(e.user ?? ''), text: String(e.text).trim() }))
+    .slice(-LOG_MAX);
+}
+
+/** O negócio com uma linha a mais no diário (mais nova no fim). */
+export function withLog(b, text, { at = Date.now(), user = '' } = {}) {
+  return { ...b, log: normalizeLog([...(b?.log ?? []), { at, user, text }]) };
+}
+
+/** Linhas do diário para a tela: mais nova primeiro, com a data por extenso curto. */
+export function logLines(b, { lang = 'pt-BR' } = {}) {
+  return [...(b?.log ?? [])].reverse().map(e => ({
+    when: e.at ? new Date(e.at).toLocaleDateString(lang, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '',
+    user: e.user, text: e.text
+  }));
 }
 
 export const has = (b, id) => b.assets.includes(id);
