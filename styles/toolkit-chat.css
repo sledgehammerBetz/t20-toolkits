@@ -41,6 +41,9 @@
 /* Mesa: Desfazer, histórico de rerolagens e prévia na janela de uso. */
 .t20tk-mesa-undo { display: flex; justify-content: flex-end; padding: 0 10px 8px; }
 .t20tk-mesa-undo button { width: auto; flex: 0 0 auto; line-height: 22px; padding: 0 10px; font-size: 11px; }
+.t20tk-mesa-undo { gap: 8px; align-items: center; }
+.t20tk-mesa-changed { box-shadow: inset 3px 0 0 #A41D2C; }
+.t20tk-mesa-old { margin-right: 4px; font-weight: 400; opacity: .6; }
 .t20tk-mesa-done { font-size: 11px; font-style: italic; color: var(--c-soft); }
 .t20tk-mesa-history { list-style: none; margin: 4px 0 0; padding: 4px 6px; border-top: 1px dashed rgb(0 0 0 / .25); font-size: 11px; color: var(--color-dark-4, #444); }
 .t20tk-mesa-history li { margin: 1px 0; }
