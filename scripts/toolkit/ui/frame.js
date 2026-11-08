@@ -1,11 +1,11 @@
 /**
- * Moldura comum das janelas do Toolkit: barra de ferramentas à esquerda, título, personagem e botão de tema.
+ * Moldura comum das janelas do Toolkit: barra de ferramentas à esquerda, título, personagem, paleta (painel Aparência) e botão de tema.
  * As cores vêm de toolkit-theme.css sobre as variáveis do Foundry; o tema segue o do Foundry até o usuário
  * escolher outro no botão (ui/theme-controller.js).
  * Usada pelas janelas ApplicationV2 (toolFrame) e pelos DialogV2 das Engenhocas (frameParts).
  */
 import { escapeHtml } from '../core/t20.js';
-import { getToolkitTheme, themeButton, themeClasses, switchTheme } from './theme-controller.js';
+import { getToolkitTheme, themeButton, themeClasses, themeAttrs, paletteButton, switchTheme } from './theme-controller.js';
 
 export const TOOLS = Object.freeze([
   { id: 'hub', icon: 'fa-solid fa-house', label: 'Início' },
@@ -39,7 +39,7 @@ export function frameParts({ tool, actor = null, who = '', eyebrow = '', title =
     ? `<span class="t20tk-head-actor"><b>${escapeHtml(actor.name)}</b>${who ? `<span>${who}</span>` : ''}<button type="button" class="t20tk-bz-link" data-action="openSheet">Abrir ficha</button></span>`
     : '<span class="t20tk-head-actor"><b>Sem personagem</b><span>abra pela ficha (botão Toolkit)</span></span>';
   const heading = title ? `<div class="t20tk-titlebar-text">${eyebrow ? `<p class="t20tk-eyebrow">${escapeHtml(eyebrow)}</p>` : ''}<h2>${escapeHtml(title)}</h2>${subtitle ? `<p class="t20tk-subtitle">${subtitle}</p>` : ''}</div>` : '';
-  const titlebar = `<header class="t20tk-titlebar">${heading}${person}${themeButton(theme)}</header>`;
+  const titlebar = `<header class="t20tk-titlebar">${heading}${person}<span class="t20tk-head-tools">${paletteButton()}${themeButton(theme)}</span></header>`;
   return { theme, rail, titlebar };
 }
 
@@ -49,7 +49,7 @@ export function frameParts({ tool, actor = null, who = '', eyebrow = '', title =
  */
 export function toolFrame({ tool, extra = '', ...rest }, content = '') {
   const { theme, rail, titlebar } = frameParts({ tool, ...rest });
-  return `<div class="t20tk-shell t20tk-bz t20tk-frame ${themeClasses(theme)} ${extra}" data-theme="${theme}" data-tool="${tool}">
+  return `<div class="t20tk-shell t20tk-bz t20tk-frame ${themeClasses(theme)} ${extra}" ${themeAttrs(theme)} data-tool="${tool}">
     ${rail}
     <div class="t20tk-main">${titlebar}${content}</div>
   </div>`;

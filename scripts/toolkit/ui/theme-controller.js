@@ -1,12 +1,30 @@
 /**
  * Tema visual do Toolkit: preferência individual; não escreve em Actor/Item/world flags.
- * Por padrão segue o tema das janelas do Foundry (Configurar interface); o botão de tema
- * grava uma escolha só do Toolkit, que pode ser desfeita voltando a configuração para "Seguir o Foundry".
+ * Duas escolhas: o modo (claro/escuro; por padrão segue o tema das janelas do Foundry) e o preset de cores
+ * (coleção "T20 Paleta" do Figma; Rubro por padrão). Ambas pelo painel Aparência (ícone de paleta no título).
  */
 import { MODULE_ID } from '../../constants.js';
 
 export const TOOLKIT_THEME_SETTING = 'theme';
 export const TOOLKIT_THEMES = Object.freeze(['light', 'dark']);
+export const TOOLKIT_PRESET_SETTING = 'preset';
+export const DEFAULT_PRESET = 'rubro';
+
+/** Presets do Figma; amostra = destaque e fundo no claro, destaque e fundo no escuro. As cores ficam em toolkit-theme.css. */
+export const TOOLKIT_PRESETS = Object.freeze([
+  { id: 'rubro', label: 'Rubro', group: 'base', swatch: ['#a41d2c', '#efe6d8', '#ea7480', '#0b0a13'] },
+  { id: 'arcano', label: 'Arcano', group: 'base', swatch: ['#2f4fa8', '#efe6d8', '#8fa8f0', '#0b0a13'] },
+  { id: 'floresta', label: 'Floresta', group: 'base', swatch: ['#2e6b3a', '#efe6d8', '#8fcf9c', '#0b0a13'] },
+  { id: 'foundry', label: 'Foundry', group: 'base', swatch: ['#a9620f', '#efeef6', '#ee9b3a', '#0b0a13'] },
+  { id: 'valkaria', label: 'Libertação de Valkaria', group: 'aventura', swatch: ['#9a4a32', '#f4eee6', '#e38a6b', '#17151f'] },
+  { id: 'guerra', label: 'Guerra Artoniana', group: 'aventura', swatch: ['#937025', '#f5f3f0', '#d9b568', '#22201a'] },
+  { id: 'rubi', label: 'Coração de Rubi', group: 'aventura', swatch: ['#a27815', '#f7eeef', '#ebc367', '#240b0e'] },
+  { id: 'dragoes', label: 'Duelo de Dragões', group: 'aventura', swatch: ['#aa4f0e', '#eef3f7', '#f2873a', '#0d2130'] },
+  { id: 'fulgor', label: 'Fulgor dos Deuses', group: 'aventura', swatch: ['#aa800e', '#efeef7', '#f5c542', '#17142f'] },
+  { id: 'fim', label: 'Fim dos Tempos', group: 'aventura', swatch: ['#aa210e', '#f5f0f2', '#ff5038', '#181416'] }
+]);
+const PRESET_IDS = TOOLKIT_PRESETS.map(p => p.id);
+export const resolvePreset = id => PRESET_IDS.includes(id) ? id : DEFAULT_PRESET;
 
 export function registerToolkitThemeSetting({ gameRef = globalThis.game } = {}) {
   if (!gameRef?.settings?.register) return false;
@@ -17,6 +35,14 @@ export function registerToolkitThemeSetting({ gameRef = globalThis.game } = {}) 
     choices: { '': 'Seguir o Foundry', light: 'Claro', dark: 'Escuro' },
     default: '', requiresReload: false,
     onChange: value => paintTheme(resolveToolkitTheme(value))
+  });
+  gameRef.settings.register(MODULE_ID, TOOLKIT_PRESET_SETTING, {
+    name: 'Cores do T20 Toolkit',
+    hint: 'Preset de cores das janelas do Toolkit (painel Aparência, ícone de paleta no título). Escolha de cada usuário.',
+    scope: 'user', config: true, type: String,
+    choices: Object.fromEntries(TOOLKIT_PRESETS.map(p => [p.id, p.label])),
+    default: DEFAULT_PRESET, requiresReload: false,
+    onChange: () => paintTheme(getToolkitTheme())
   });
   return true;
 }
@@ -31,21 +57,44 @@ export function resolveToolkitTheme(choice, doc = globalThis.document) {
   return TOOLKIT_THEMES.includes(choice) ? choice : foundryTheme(doc);
 }
 
-export function getToolkitTheme({ gameRef = globalThis.game } = {}) {
+/** Escolha de modo do Toolkit: '' (seguir o Foundry), 'light' ou 'dark'. */
+export function getToolkitThemeChoice({ gameRef = globalThis.game } = {}) {
   let choice = '';
   try { choice = gameRef?.settings?.get?.(MODULE_ID, TOOLKIT_THEME_SETTING) ?? ''; } catch { /* configuração ainda não registrada */ }
-  return resolveToolkitTheme(choice);
+  return TOOLKIT_THEMES.includes(choice) ? choice : '';
 }
 
+export function getToolkitTheme({ gameRef = globalThis.game } = {}) {
+  return resolveToolkitTheme(getToolkitThemeChoice({ gameRef }));
+}
+
+/** Grava o modo: 'light', 'dark' ou '' / 'foundry' (seguir o Foundry). */
 export async function setToolkitTheme(theme, { gameRef = globalThis.game } = {}) {
-  if (!TOOLKIT_THEMES.includes(theme)) throw new RangeError('Tema desconhecido. Use light ou dark.');
+  if (theme === 'foundry') theme = '';
+  if (theme !== '' && !TOOLKIT_THEMES.includes(theme)) throw new RangeError("Tema desconhecido. Use light, dark ou 'foundry'.");
   if (!gameRef?.settings?.set) throw new Error('Configurações de usuário indisponíveis.');
   await gameRef.settings.set(MODULE_ID, TOOLKIT_THEME_SETTING, theme);
   return theme;
 }
 
+export function getToolkitPreset({ gameRef = globalThis.game } = {}) {
+  let id = DEFAULT_PRESET;
+  try { id = gameRef?.settings?.get?.(MODULE_ID, TOOLKIT_PRESET_SETTING) ?? DEFAULT_PRESET; } catch { /* ainda não registrada */ }
+  return resolvePreset(id);
+}
+
+export async function setToolkitPreset(id, { gameRef = globalThis.game } = {}) {
+  if (!PRESET_IDS.includes(id)) throw new RangeError(`Preset desconhecido. Use: ${PRESET_IDS.join(', ')}.`);
+  if (!gameRef?.settings?.set) throw new Error('Configurações de usuário indisponíveis.');
+  await gameRef.settings.set(MODULE_ID, TOOLKIT_PRESET_SETTING, id);
+  return id;
+}
+
 /** Classes que fazem o CSS do Foundry (variáveis, botões, campos) desenhar a janela no tema escolhido. */
 export const themeClasses = theme => `themed theme-${theme === 'light' ? 'light' : 'dark'}`;
+
+/** Atributos de tema e preset do elemento .t20tk-shell. */
+export const themeAttrs = (theme, preset = getToolkitPreset()) => `data-theme="${theme === 'light' ? 'light' : 'dark'}" data-preset="${resolvePreset(preset)}"`;
 
 const themeTitle = next => next === 'dark' ? 'Modo noturno' : 'Modo diurno';
 const themeIcon = next => next === 'dark' ? 'fa-solid fa-moon' : 'fa-solid fa-sun';
@@ -56,14 +105,19 @@ export function themeButton(theme, { action = 'data-action="theme"' } = {}) {
   return `<button type="button" class="t20tk-theme-btn" ${action} data-theme-value="${next}" data-tooltip="${themeTitle(next)}" aria-label="${themeTitle(next)}"><i class="${themeIcon(next)}" inert></i></button>`;
 }
 
-/** Aplica o tema em todas as janelas do Toolkit abertas, sem redesenhar nada. */
-export function paintTheme(theme, doc = globalThis.document) {
+/** Botão de paleta: abre o painel Aparência (mesma ação "theme" das janelas). */
+export const paletteButton = ({ action = 'data-action="theme"' } = {}) =>
+  `<button type="button" class="t20tk-palette-btn" ${action} data-theme-value="panel" data-tooltip="Aparência" aria-label="Aparência"><i class="fa-solid fa-palette" inert></i></button>`;
+
+/** Aplica tema e preset em todas as janelas do Toolkit abertas, sem redesenhar nada. */
+export function paintTheme(theme, doc = globalThis.document, preset = getToolkitPreset()) {
   if (!doc?.querySelectorAll) return;
   const next = theme === 'dark' ? 'light' : 'dark';
   for (const shell of doc.querySelectorAll('.t20tk-shell')) {
     shell.classList.remove('theme-light', 'theme-dark');
     shell.classList.add('themed', `theme-${theme}`);
     shell.dataset.theme = theme;
+    shell.dataset.preset = preset;
   }
   for (const btn of doc.querySelectorAll('.t20tk-theme-btn')) {
     btn.dataset.themeValue = next;
@@ -71,10 +125,20 @@ export function paintTheme(theme, doc = globalThis.document) {
     btn.setAttribute('aria-label', themeTitle(next));
     btn.innerHTML = `<i class="${themeIcon(next)}" inert></i>`;
   }
+  for (const el of doc.querySelectorAll('[data-t20-preset]')) el.setAttribute('aria-pressed', String(el.dataset.t20Preset === preset));
+  const mode = getToolkitThemeChoice() || 'foundry';
+  for (const el of doc.querySelectorAll('[data-t20-mode]')) el.setAttribute('aria-pressed', String(el.dataset.t20Mode === mode));
 }
 
-/** Troca o tema (preferência do usuário) e repinta todas as janelas abertas. */
+/** Troca o tema (preferência do usuário) e repinta as janelas abertas. "panel" abre o painel Aparência. */
 export async function switchTheme(theme) {
+  if (theme === 'panel') return openAppearance();
   await setToolkitTheme(theme);
-  paintTheme(theme);
+  paintTheme(getToolkitTheme());
+}
+
+/** Painel Aparência: preset de cores e modo, por usuário. */
+export async function openAppearance() {
+  const { openAppearancePanel } = await import('./appearance-app.js');
+  return openAppearancePanel();
 }
