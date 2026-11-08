@@ -1,6 +1,6 @@
 /* Fontes do T20 Toolkit: texto na fonte do Foundry (Signika), para as janelas não destoarem do resto da mesa;
- * títulos em Cinzel, como no Figma. Sem a Cinzel, os títulos caem para uma serifada. */
-@font-face { font-family: "T20 Cinzel"; src: local("Cinzel"), local("Cinzel Regular"), local("Cinzel-Regular"); font-weight: 400 900; font-display: swap; }
+ * títulos em Cinzel, como no Figma (fonts/Cinzel.ttf, licença SIL OFL em fonts/Cinzel-OFL.txt). */
+@font-face { font-family: "T20 Cinzel"; src: local("Cinzel"), url("../fonts/Cinzel.ttf") format("truetype"); font-weight: 400 900; font-display: swap; }
 .t20tk-shell, .t20tk-chat {
   font-variant-numeric: lining-nums; /* Georgia, o reserva da Cinzel, usa algarismos antigos ("T20" virava "Tao") */
   --t20-font-ui: var(--font-body, var(--font-primary, "Signika", sans-serif));

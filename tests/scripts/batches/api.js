@@ -62,6 +62,12 @@ export function apiBatch(context) {
       }
     });
 
+    it('Aparência: a Cinzel embutida carrega para os títulos', async () => {
+      const faces = await document.fonts.load('700 16px "T20 Cinzel"');
+      assert.isAbove(faces.length, 0, 'a fonte T20 Cinzel não carregou');
+      assert.isTrue(document.fonts.check('700 16px "T20 Cinzel"'));
+    });
+
     it('acha o personagem por ficha, id, UUID e nome', () => {
       for (const ref of [ana, ana.id, ana.uuid, ana.name]) assert.equal(api.actor(ref), ana);
       assert.throws(() => api.actor('[Teste] Ninguém'), /não encontrado/);
