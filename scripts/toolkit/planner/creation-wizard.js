@@ -27,6 +27,8 @@ import {
   devotionContext, renderAttributes, renderAge, renderOriginItems, craftChips, pickButton,
   skillLabels, skillAbl, sign
 } from './creation-view.js';
+import { stepGear, stepSpells, creationSpellProfile, cartLines, gearMoney, bumpBuy } from './creation-extras.js';
+import { startingMoney } from './starting-gear.js';
 
 const FLAG = `flags.${MODULE_ID}.plan.creation`;
 const set = (app, patch) => draftUpdate(app, Object.fromEntries(Object.entries(patch).map(([k, v]) => [`${FLAG}.${k}`, v])));
@@ -46,6 +48,8 @@ function steps(app, cr, rules, info) {
     { id: 'origin', label: slots.length > 1 ? 'Origens' : 'Origem', skip: !slots.length },
     { id: 'attributes', label: 'Atributos' },
     { id: 'skills', label: 'Perícias' },
+    creationSpellProfile(app.index, cr) ? { id: 'spells', label: 'Magias' } : null,
+    { id: 'gear', label: 'Equipamento' },
     rules.complications ? { id: 'complication', label: 'Complicação' } : null,
     { id: 'god', label: 'Divindade' },
     { id: 'summary', label: 'Resumo' }
@@ -562,6 +566,8 @@ function stepSummary(app, cr, rules, info, issues) {
     ${age.label ? row('Idade', age.label) : ''}
     ${row(slots.length > 1 ? 'Origens' : 'Origem', slots.map(k => originName(originSlot(cr, k))).filter(Boolean).join(' / ') || (slots.length ? '' : 'sem origem'))}
     ${row('Classe', cls?.name)}${row('Perícias', skills.join(', '))}${row('Poderes', powers.join(', '))}${row('Divindade', ALT_DEVOTIONS[cr.god]?.label ?? cr.god)}
+    ${creationSpellProfile(idx, cr) ? row('Magias', (cr.spells?.picks ?? []).map(u => (w.spells ?? []).find(x => x.uuid === u)?.name).filter(Boolean).join(', ') || 'escolher depois, no Buscador') : ''}
+    ${cr.seen?.gear ? row('Equipamento', [...Object.values(cr.gear?.slots ?? {}).map(u => idx.gear?.find(g => g.uuid === u)?.name), ...cartLines(idx, cr).map(l => `${l.name}${l.qty > 1 ? ` × ${l.qty}` : ''}`)].filter(Boolean).join(', ') + (gearMoney(cr, age) === null ? ' · T$ 4d6 rolados ao criar' : '')) : row('Equipamento', 'não escolhido (etapa Equipamento)')}
   </dl>
   ${issues.length ? `<div class="t20tk-wz-issues"><b>Ainda falta</b><ul>${issues.map(i => `<li><button type="button" class="t20tk-bz-link" data-action="wzStep" data-step="${i.step}">${escapeHtml(i.text)}</button></li>`).join('')}</ul></div>` : '<p class="t20tk-bz-note">Tudo pronto. Se a raça tiver atributos à escolha, o sistema pergunta ao criar.</p>'}</div>`;
 }
@@ -626,7 +632,13 @@ function renderPicker(app, cr) {
 
 /* ---------- moldura do assistente ---------- */
 
+/** Componentes do assistente para as etapas de creation-extras.js. */
+const extrasUi = Object.freeze({ card: o => card(o), split: (a, b) => split(a, b), oneFilter: (...a) => oneFilter(...a), fstate: (...a) => fstate(...a), q: k => wizardStateQ(k) });
+let currentWizardApp = null;
+const wizardStateQ = k => (currentWizardApp ? wizardState(currentWizardApp).q[k] ?? '' : '');
+
 export function renderWizard(app) {
+  currentWizardApp = app;
   const rules = getTableRules();
   const cr = readCreation(app.actor);
   const info = raceInfo(app.index, cr);
@@ -635,7 +647,7 @@ export function renderWizard(app) {
   if (!list.some(s => s.id === w.step)) w.step = 'race';
   const issues = creationIssues(app, cr);
   // Etapas opcionais (idade, complicação, divindade) só ficam ✔ depois de visitadas ou preenchidas.
-  const OPTIONAL = { age: () => cr.ageRule || cr.age, complication: () => cr.complication, god: () => cr.god };
+  const OPTIONAL = { age: () => cr.ageRule || cr.age, complication: () => cr.complication, god: () => cr.god, gear: () => false };
   const doneOf = id => !issues.some(i => i.step === id) && (!OPTIONAL[id] || !!cr.seen?.[id] || !!OPTIONAL[id]());
   const age = ageFor(cr, rules);
   const i = list.findIndex(s => s.id === w.step);
@@ -643,7 +655,7 @@ export function renderWizard(app) {
     const done = s.id !== 'summary' && doneOf(s.id);
     return `<li><button type="button" data-action="wzStep" data-step="${s.id}" aria-current="${s.id === w.step ? 'step' : 'false'}" data-done="${done}"><span class="t20tk-wz-dot">${done ? '✔' : n + 1}</span>${escapeHtml(s.label)}</button></li>`;
   }).join('');
-  const titles = { race: 'Raça', raceChoices: 'Escolhas da raça', age: 'Idade', attributes: 'Atributos', origin: 'Origem', class: 'Classe', skills: 'Perícias', complication: 'Complicação', god: 'Divindade', summary: 'Resumo' };
+  const titles = { race: 'Raça', raceChoices: 'Escolhas da raça', age: 'Idade', attributes: 'Atributos', origin: 'Origem', class: 'Classe', skills: 'Perícias', complication: 'Complicação', god: 'Divindade', spells: 'Magias', gear: 'Equipamento inicial', summary: 'Resumo' };
   if (w.pick && w.pick.step !== w.step) w.pick = null;
   const bodyOf = {
     race: () => stepRace(app, cr, rules, info),
@@ -653,6 +665,8 @@ export function renderWizard(app) {
     origin: () => stepOrigin(app, cr, rules, info),
     class: () => stepClass(app, cr, rules),
     skills: () => stepSkills(app, cr, rules, info),
+    spells: () => stepSpells(app, cr, w.spells, extrasUi),
+    gear: () => stepGear(app, cr, age, extrasUi),
     complication: () => stepComplication(app, cr),
     god: () => stepGod(app, cr, rules),
     summary: () => stepSummary(app, cr, rules, info, issues)
@@ -715,7 +729,7 @@ export const WIZARD_ACTIONS = {
     const leaving = w.step;
     w.step = target.dataset.step;
     if (leaving && leaving !== w.step && !readCreation(this.actor).seen?.[leaving]) await draftUpdate(this, { [`${FLAG}.seen.${leaving}`]: true });
-    if (w.step === 'raceChoices') await ensureSpells(this);
+    if (w.step === 'raceChoices' || w.step === 'spells') await ensureSpells(this);
     this.render();
     if (['attributes', 'skills', 'summary'].includes(w.step)) refreshAttrEffects(this);
   },
@@ -729,8 +743,12 @@ export const WIZARD_ACTIONS = {
       this.render();
       return refreshAttrEffects(this);
     }
+    if (kind === 'gearBuy') {
+      return patch(this, { 'gear.buy': bumpBuy(readCreation(this.actor), value, 1) });
+    }
+    if (kind === 'spellPick') return toggleSpellPick(this, value);
     if (kind === 'race') await patch(this, { race: value, '-=raceMap': null, '-=raceChoices': null, '-=racePool': null });
-    else if (kind === 'class') await patch(this, { cls: value, path: '', '-=classOneOf': null, classCraft: '', '-=skillPicks': null, complication: '', complicationPower: '' });
+    else if (kind === 'class') await patch(this, { cls: value, path: '', '-=classOneOf': null, classCraft: '', '-=skillPicks': null, complication: '', complicationPower: '', '-=spells': null, 'gear.slots': {} });
     else if (kind === 'god') await patch(this, { god: value, godPower: '', godPower2: '' });
     else if (kind === 'complication') {
       const changed = readCreation(this.actor).complication !== value;
@@ -869,8 +887,46 @@ export const WIZARD_ACTIONS = {
   async wzChoiceMode(event, target) {
     const { ability, slot, value } = target.dataset;
     await patch(this, { [`raceChoices.${ability}.${slot}`]: { mode: value, value: '' } });
+  },
+  /* Equipamento inicial */
+  async wzGearSlot(event, target) {
+    const { slot, value } = target.dataset;
+    const cur = readCreation(this.actor).gear?.slots?.[slot];
+    await patch(this, { [`gear.slots.${slot}`]: cur === value ? '' : value });
+  },
+  async wzGearBuy(event, target) {
+    const { value, delta } = target.dataset;
+    await patch(this, { 'gear.buy': bumpBuy(readCreation(this.actor), value, Number(delta)) });
+  },
+  async wzGearRoll() {
+    const formula = startingMoney(1);
+    const roll = await new Roll(String(formula)).evaluate();
+    await roll.toMessage?.({ speaker: ChatMessage.getSpeaker({ actor: this.actor }), flavor: 'Dinheiro inicial (T$ 4d6)' });
+    await patch(this, { 'gear.money': roll.total });
+  },
+  /* Magias */
+  async wzSpellPick(event, target) { await toggleSpellPick(this, target.dataset.value); },
+  async wzSpellSchool(event, target) {
+    const cur = new Set(readCreation(this.actor).spells?.schools ?? []);
+    const v = target.dataset.value;
+    cur.has(v) ? cur.delete(v) : cur.add(v);
+    // Trocar as escolas pode deixar magias fora da lista: as escolhidas ficam e a etapa avisa.
+    await patch(this, { 'spells.schools': [...cur] });
   }
 };
+
+async function toggleSpellPick(app, value) {
+  const cr = readCreation(app.actor);
+  const cur = [...(cr.spells?.picks ?? [])];
+  const i = cur.indexOf(value);
+  if (i >= 0) cur.splice(i, 1);
+  else {
+    const profile = creationSpellProfile(app.index, cr);
+    if (profile && cur.length >= profile.known) return ui.notifications.warn(`Já escolheu ${profile.known} magias. Tire uma para trocar.`);
+    cur.push(value);
+  }
+  await patch(app, { 'spells.picks': cur });
+}
 
 /** Campos de formulário do assistente (chamado no _onRender). */
 export function bindWizard(app, root) {

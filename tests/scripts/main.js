@@ -8,6 +8,7 @@ import { magiasBatch } from './batches/magias.js';
 import { grimorioBatch } from './batches/grimorio.js';
 import { engenhocasBatch } from './batches/engenhocas.js';
 import { planejadorBatch } from './batches/planejador.js';
+import { criacaoBatch } from './batches/criacao.js';
 import { fabricacaoBatch } from './batches/fabricacao.js';
 import { melhoriasBatch } from './batches/melhorias.js';
 import { golpeBatch } from './batches/golpe.js';
@@ -30,6 +31,7 @@ const BATCHES = [
   ['t20-toolkit.grimorio', 'T20 Toolkit: Grimório', grimorioBatch],
   ['t20-toolkit.engenhocas', 'T20 Toolkit: Engenhocas', engenhocasBatch],
   ['t20-toolkit.planejador', 'T20 Toolkit: Planejador', planejadorBatch],
+  ['t20-toolkit.criacao', 'T20 Toolkit: Criação e níveis', criacaoBatch],
   ['t20-toolkit.fabricacao', 'T20 Toolkit: Fabricação', fabricacaoBatch],
   ['t20-toolkit.melhorias', 'T20 Toolkit: Melhorias e encantos', melhoriasBatch],
   ['t20-toolkit.golpe', 'T20 Toolkit: Golpe Pessoal', golpeBatch],
