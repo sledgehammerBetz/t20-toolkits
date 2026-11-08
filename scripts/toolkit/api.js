@@ -289,7 +289,10 @@ export function apiEntries(base = {}) {
     ['homebrew.open', opener('./homebrew/homebrew-app.js', 'openHomebrew'), 'Homebrew do mestre.', true],
     ['automacoes.open', opener('./poderes/painel-app.js', 'openPainel'), 'Automações: contadores e efeitos temporários da ficha.'],
     ['theme.get', b.getToolkitTheme, 'Tema atual.'],
-    ['theme.set', b.setToolkitTheme, "set('light'|'dark')."],
+    ['theme.set', b.setToolkitTheme, "set('light'|'dark'|'foundry')."],
+    ['theme.preset', b.getToolkitPreset, 'preset() → preset de cores atual.'],
+    ['theme.setPreset', b.setToolkitPreset, "setPreset('rubro'|'arcano'|…) → troca o preset de cores (só seu)."],
+    ['theme.panel', b.openAppearance, 'Painel Aparência (cores e modo).'],
     ['report', b.openReport, 'Relatar problema da beta.'],
     ['diagnostics', b.diagnostics, 'diagnostics() → versões, módulos e erros recentes.'],
     ['errors', b.errorLog, 'errors() → erros recentes do Toolkit.']

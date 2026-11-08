@@ -1,34 +1,29 @@
 /* T20 Toolkit — tokens de cor e Hub.
- * A moldura põe na janela as classes de tema do Foundry (themed theme-light|theme-dark): o tema do Foundry por padrão,
- * ou o escolhido no botão de tema (ui/theme-controller.js). Assim texto, botões e campos vêm das variáveis do Foundry V13
- * e o resto usa light-dark(), que lê o color-scheme dessas classes. O vermelho T20 é a cor de destaque.
+ * Cores das coleções "T20 Tema" e "T20 Paleta" do Figma: 10 presets (Rubro, Arcano, Floresta, Foundry e as 6 aventuras),
+ * cada um com claro e escuro. Regra 60/30/10: fundo da janela (60), superfícies (30), destaque (10).
+ * A moldura põe na janela data-preset e as classes de tema do Foundry (themed theme-light|theme-dark), escolhidos no
+ * painel Aparência (ui/theme-controller.js); light-dark() lê o color-scheme dessas classes. Rubro é o padrão.
  * Exclusivamente sob .t20tk-shell e .t20tk-engenhocas-dialog. Sem regras de html, :root, .app, ActorSheet ou body.
  */
 .t20tk-shell, .t20tk-engenhocas-dialog {
   color-scheme: var(--color-scheme, light dark);
-  --t20-bg-canvas: light-dark(rgb(0 0 0 / .05), rgb(255 255 255 / .03));
-  --t20-bg-window: transparent;
-  --t20-bg-surface: light-dark(rgb(255 255 255 / .4), rgb(255 255 255 / .05));
-  --t20-bg-surface-alt: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .08));
-  --t20-bg-interactive: light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .1));
-  --t20-bg-selected: color-mix(in srgb, var(--t20-accent) 16%, transparent);
-  --t20-text-primary: var(--color-text-primary);
-  --t20-text-secondary: light-dark(var(--color-dark-4, #444), var(--color-light-5, #9f8475));
-  --t20-text-on-accent: light-dark(#FFFFFF, #1D1217);
-  --t20-border-subtle: light-dark(rgb(0 0 0 / .18), rgb(255 255 255 / .14));
-  --t20-border-strong: light-dark(rgb(0 0 0 / .4), rgb(255 255 255 / .32));
-  --t20-accent: light-dark(#A41D2C, #EA7480);
-  --t20-accent-hover: light-dark(#7E1725, #FF9DA6);
-  --t20-accent-soft: color-mix(in srgb, var(--t20-accent) 12%, transparent);
-  --t20-success: light-dark(#256344, #93D2B1);
-  --t20-warning: light-dark(#805311, #EAC177);
-  --t20-error: light-dark(#AA2B38, #FFA1A8);
+  --t20-bg-canvas: color-mix(in srgb, var(--t20-bg-surface-alt) 55%, transparent);
+  --t20-bg-interactive: color-mix(in srgb, var(--t20-text-primary) 10%, transparent);
+  --t20-accent-hover: color-mix(in srgb, var(--t20-accent) 78%, var(--t20-text-primary));
   --t20-focus-ring: var(--t20-accent);
 }
-/* Fundo da janela no tema da moldura, mesmo quando ele difere do tema do Foundry.
- * O pergaminho é o do Foundry (public/ui), com caminho relativo a modules/t20-toolkit/styles/. */
-.t20tk-shell.theme-light { --t20-bg-window: #efe6d8 url("../../../ui/parchment.jpg") repeat; }
-.t20tk-shell.theme-dark { --t20-bg-window: var(--color-cool-5, #0b0a13); }
+.t20tk-shell, .t20tk-engenhocas-dialog, .t20tk-shell[data-preset="rubro"] { --t20-bg-window: light-dark(#efe6d8, #0b0a13); --t20-bg-surface: light-dark(#f7f2ea, #17161f); --t20-bg-surface-alt: light-dark(#e2d8ca, #22212b); --t20-bg-selected: light-dark(#ebd2cf, #3a2329); --t20-text-primary: light-dark(#191813, #efe6d8); --t20-text-secondary: light-dark(#5a4e44, #9f8475); --t20-text-on-accent: light-dark(#ffffff, #1d1217); --t20-border-subtle: light-dark(#cbbfaf, #34333c); --t20-border-strong: light-dark(#8c7f70, #5c5a66); --t20-accent: light-dark(#a41d2c, #ea7480); --t20-accent-soft: light-dark(#f0dada, #33222a); --t20-success: light-dark(#256344, #93d2b1); --t20-warning: light-dark(#805311, #eac177); --t20-error: light-dark(#aa2b38, #ffa1a8); --t20-gold: light-dark(#9a7420, #e3c16f); }
+.t20tk-shell[data-preset="arcano"] { --t20-bg-window: light-dark(#efe6d8, #0b0a13); --t20-bg-surface: light-dark(#f7f2ea, #17161f); --t20-bg-surface-alt: light-dark(#e2d8ca, #22212b); --t20-bg-selected: light-dark(#d6ddf0, #262d45); --t20-text-primary: light-dark(#191813, #efe6d8); --t20-text-secondary: light-dark(#5a4e44, #9f8475); --t20-text-on-accent: light-dark(#ffffff, #1d1217); --t20-border-subtle: light-dark(#cbbfaf, #34333c); --t20-border-strong: light-dark(#8c7f70, #5c5a66); --t20-accent: light-dark(#2f4fa8, #8fa8f0); --t20-accent-soft: light-dark(#dce2f3, #222839); --t20-success: light-dark(#256344, #93d2b1); --t20-warning: light-dark(#805311, #eac177); --t20-error: light-dark(#aa2b38, #ffa1a8); --t20-gold: light-dark(#9a7420, #e3c16f); }
+.t20tk-shell[data-preset="floresta"] { --t20-bg-window: light-dark(#efe6d8, #0b0a13); --t20-bg-surface: light-dark(#f7f2ea, #17161f); --t20-bg-surface-alt: light-dark(#e2d8ca, #22212b); --t20-bg-selected: light-dark(#d3e4d7, #23382a); --t20-text-primary: light-dark(#191813, #efe6d8); --t20-text-secondary: light-dark(#5a4e44, #9f8475); --t20-text-on-accent: light-dark(#ffffff, #1d1217); --t20-border-subtle: light-dark(#cbbfaf, #34333c); --t20-border-strong: light-dark(#8c7f70, #5c5a66); --t20-accent: light-dark(#2e6b3a, #8fcf9c); --t20-accent-soft: light-dark(#dceadf, #1f2e24); --t20-success: light-dark(#256344, #93d2b1); --t20-warning: light-dark(#805311, #eac177); --t20-error: light-dark(#aa2b38, #ffa1a8); --t20-gold: light-dark(#9a7420, #e3c16f); }
+.t20tk-shell[data-preset="foundry"] { --t20-bg-window: light-dark(#efeef6, #0b0a13); --t20-bg-surface: light-dark(#e5dae7, #302831); --t20-bg-surface-alt: light-dark(#d7cad8, #3f373e); --t20-bg-selected: light-dark(#d9c2bc, #5a4133); --t20-text-primary: light-dark(#171528, #efe6d8); --t20-text-secondary: light-dark(#534f72, #98928d); --t20-text-on-accent: light-dark(#ffffff, #0b0a13); --t20-border-subtle: light-dark(#cac8da, #29272d); --t20-border-strong: light-dark(#7f7b9d, #4b484a); --t20-accent: light-dark(#a9620f, #ee9b3a); --t20-accent-soft: light-dark(#e4d8d1, #38271b); --t20-success: light-dark(#2e7d4f, #5cd69c); --t20-warning: light-dark(#a8611b, #f3a35b); --t20-error: light-dark(#b3263a, #f26d80); --t20-gold: light-dark(#8a6a12, #f6ba52); }
+.t20tk-shell[data-preset="valkaria"] { --t20-bg-window: light-dark(#f4eee6, #17151f); --t20-bg-surface: light-dark(#ddd8ea, #353049); --t20-bg-surface-alt: light-dark(#d0cbdc, #443f57); --t20-bg-selected: light-dark(#ceb9c2, #5b4450); --t20-text-primary: light-dark(#2b2236, #eee8f2); --t20-text-secondary: light-dark(#777079, #9c98a2); --t20-text-on-accent: light-dark(#ffffff, #17151f); --t20-border-subtle: light-dark(#dad3cf, #33303a); --t20-border-strong: light-dark(#bcb5b5, #53505a); --t20-accent: light-dark(#9a4a32, #e38a6b); --t20-accent-soft: light-dark(#e2cdc2, #402c2e); --t20-success: light-dark(#2e7d4f, #5cd69c); --t20-warning: light-dark(#a8611b, #f3a35b); --t20-error: light-dark(#b3263a, #f26d80); --t20-gold: light-dark(#8a6a12, #f2c66b); }
+.t20tk-shell[data-preset="guerra"] { --t20-bg-window: light-dark(#f5f3f0, #22201a); --t20-bg-surface: light-dark(#e7e5da, #48442f); --t20-bg-surface-alt: light-dark(#dbd8c7, #55513c); --t20-bg-selected: light-dark(#d6ceb6, #685d3c); --t20-text-primary: light-dark(#23211b, #ece6d3); --t20-text-secondary: light-dark(#6e6754, #9f9b8d); --t20-text-on-accent: light-dark(#ffffff, #22201a); --t20-border-subtle: light-dark(#d7d4cb, #3c3a32); --t20-border-strong: light-dark(#9c947d, #5b574e); --t20-accent: light-dark(#937025, #d9b568); --t20-accent-soft: light-dark(#e5ded0, #473e2a); --t20-success: light-dark(#2e7d4f, #5cd69c); --t20-warning: light-dark(#a8611b, #f3a35b); --t20-error: light-dark(#b3263a, #f26d80); --t20-gold: light-dark(#8a6a12, #ecc66a); }
+.t20tk-shell[data-preset="rubi"] { --t20-bg-window: light-dark(#f7eeef, #240b0e); --t20-bg-surface: light-dark(#ecd5d6, #5a1e22); --t20-bg-surface-alt: light-dark(#e0c2c4, #662e31); --t20-bg-selected: light-dark(#ddc2af, #7a4231); --t20-text-primary: light-dark(#2b1215, #f6e4df); --t20-text-secondary: light-dark(#724f54, #a69290); --t20-text-on-accent: light-dark(#ffffff, #240b0e); --t20-border-subtle: light-dark(#dac8ca, #3f2729); --t20-border-strong: light-dark(#9d7b7f, #5f4849); --t20-accent: light-dark(#a27815, #ebc367); --t20-accent-soft: light-dark(#e9dbcc, #4c3020); --t20-success: light-dark(#2e7d4f, #5cd69c); --t20-warning: light-dark(#a8611b, #f3a35b); --t20-error: light-dark(#b3263a, #f26d80); --t20-gold: light-dark(#8a6a12, #f5ce69); }
+.t20tk-shell[data-preset="dragoes"] { --t20-bg-window: light-dark(#eef3f7, #0d2130); --t20-bg-surface: light-dark(#d5e5ec, #1c4a60); --t20-bg-surface-alt: light-dark(#c2d6e0, #2c576c); --t20-bg-selected: light-dark(#ccc7c0, #4b5758); --t20-text-primary: light-dark(#12202b, #e4f1f7); --t20-text-secondary: light-dark(#4f6372, #92a2ab); --t20-text-on-accent: light-dark(#ffffff, #0d2130); --t20-border-subtle: light-dark(#c8d2da, #293c4a); --t20-border-strong: light-dark(#7b8f9d, #495b68); --t20-accent: light-dark(#aa4f0e, #f2873a); --t20-accent-soft: light-dark(#e3d9d2, #3b3532); --t20-success: light-dark(#2e7d4f, #5cd69c); --t20-warning: light-dark(#a8611b, #f3a35b); --t20-error: light-dark(#b3263a, #f26d80); --t20-gold: light-dark(#8a6a12, #f8b052); }
+.t20tk-shell[data-preset="fulgor"] { --t20-bg-window: light-dark(#efeef7, #17142f); --t20-bg-surface: light-dark(#dad5ec, #372a61); --t20-bg-surface-alt: light-dark(#c9c2e0, #45396d); --t20-bg-selected: light-dark(#d0c4c0, #614c5a); --t20-text-primary: light-dark(#15122b, #eceafb); --t20-text-secondary: light-dark(#534f72, #9b99ad); --t20-text-on-accent: light-dark(#ffffff, #17142f); --t20-border-subtle: light-dark(#cac8da, #33304a); --t20-border-strong: light-dark(#7f7b9d, #535068); --t20-accent: light-dark(#aa800e, #f5c542); --t20-accent-soft: light-dark(#e4dcd2, #433733); --t20-success: light-dark(#2e7d4f, #5cd69c); --t20-warning: light-dark(#a8611b, #f3a35b); --t20-error: light-dark(#b3263a, #f26d80); --t20-gold: light-dark(#8a6a12, #face56); }
+.t20tk-shell[data-preset="fim"] { --t20-bg-window: light-dark(#f5f0f2, #181416); --t20-bg-surface: light-dark(#e7dadd, #3a272b); --t20-bg-surface-alt: light-dark(#dac8cc, #49363a); --t20-bg-selected: light-dark(#dbb5b4, #65302e); --t20-text-primary: light-dark(#211c1f, #f2e6e3); --t20-text-secondary: light-dark(#6a5861, #9f9695); --t20-text-on-accent: light-dark(#ffffff, #181416); --t20-border-subtle: light-dark(#d5cdd1, #342f31); --t20-border-strong: light-dark(#97828c, #554f4f); --t20-accent: light-dark(#aa210e, #ff5038); --t20-accent-soft: light-dark(#e9cfce, #46201d); --t20-success: light-dark(#2e7d4f, #5cd69c); --t20-warning: light-dark(#a8611b, #f3a35b); --t20-error: light-dark(#b3263a, #f26d80); --t20-gold: light-dark(#8a6a12, #ff9452); }
+/* Pergaminho do Foundry no claro dos presets de base (o fundo deles já é a cor do pergaminho). */
+.t20tk-shell.theme-light:is(:not([data-preset]), [data-preset="rubro"], [data-preset="arcano"], [data-preset="floresta"]) { background-image: url("../../../ui/parchment.jpg"); background-repeat: repeat; }
 .t20tk-shell.t20tk-hub,.t20tk-shell.t20tk-hub *{box-sizing:border-box}
 .t20tk-shell.t20tk-hub{container-type:inline-size;display:flex;padding:0;overflow:auto;width:100%;min-width:0;max-height:min(82vh,900px);min-height:420px;line-height:1.43;background:var(--t20-bg-window);color:var(--t20-text-primary);font-family:var(--t20-font-ui)}
 .t20tk-shell.t20tk-hub :where(h2,h3,p){color:inherit}
@@ -88,3 +83,26 @@
 .t20tk-shell .t20tk-ui-button{width:auto;min-width:0;min-height:30px;height:auto;margin:0;font-family:var(--t20-font-ui);font-size:12px;font-weight:600;padding:5px 12px;line-height:1.2;white-space:nowrap}
 .t20tk-shell .t20tk-ui-button--primary{--button-background-color:var(--t20-accent);--button-border-color:var(--t20-accent);--button-text-color:var(--t20-text-on-accent);--button-hover-background-color:var(--t20-accent-hover);--button-hover-border-color:var(--t20-accent-hover);--button-hover-text-color:var(--t20-text-on-accent)}
 .t20tk-ui-notice{border-radius:8px}
+
+/* Paleta (painel Aparência) ao lado do botão de tema, na barra de título das janelas */
+.t20tk-head-tools { flex: 0 0 auto; display: flex; gap: 6px; margin-left: auto; }
+.t20tk-head-actor + .t20tk-head-tools { margin-left: 0; }
+.t20tk-shell .t20tk-palette-btn { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 30px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: var(--t20-radius, 8px); background: var(--t20-bg-interactive); color: var(--t20-accent); font-size: 14px; box-shadow: none; }
+.t20tk-shell .t20tk-palette-btn:hover { background: var(--t20-bg-selected); color: var(--t20-accent); }
+
+/* Painel Aparência */
+.t20tk-appearance-app .window-content { padding: 0; }
+.t20tk-shell.t20tk-appearance { box-sizing: border-box; padding: 14px 16px 16px; background-color: var(--t20-bg-window); color: var(--t20-text-primary); font-family: var(--t20-font-ui); font-size: 13px; }
+.t20tk-appearance * { box-sizing: border-box; }
+.t20tk-appearance h3 { margin: 14px 0 8px; padding: 0; border: 0; font-family: var(--t20-font-head); font-size: 14px; font-weight: 700; letter-spacing: .04em; color: var(--t20-accent); text-shadow: none; }
+.t20tk-ap-hint { margin: 0; font-size: 12px; color: var(--t20-text-secondary); }
+.t20tk-ap-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.t20tk-ap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.t20tk-appearance button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; height: auto; margin: 0; padding: 6px 10px; font-family: var(--t20-font-ui); font-size: 12px; line-height: 1.2; text-align: left; color: var(--t20-text-primary); background: var(--t20-bg-surface); border: 1px solid var(--t20-border-subtle); border-radius: 8px; box-shadow: none; text-shadow: none; cursor: pointer; }
+.t20tk-ap-modes button { justify-content: center; }
+.t20tk-appearance button:hover { border-color: var(--t20-border-strong); }
+.t20tk-appearance button[aria-pressed="true"] { background: var(--t20-bg-selected); border-color: var(--t20-accent); box-shadow: inset 3px 0 0 var(--t20-accent); font-weight: 700; }
+.t20tk-appearance button:focus-visible { outline: 3px solid var(--t20-focus-ring); outline-offset: 2px; }
+.t20tk-ap-swatch { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 9px); height: 22px; border-radius: 5px; overflow: hidden; border: 1px solid var(--t20-border-subtle); }
+.t20tk-ap-swatch i { display: block; }
+.t20tk-ap-name { min-width: 0; overflow-wrap: anywhere; }

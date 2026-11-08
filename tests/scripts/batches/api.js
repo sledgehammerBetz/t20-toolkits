@@ -3,7 +3,7 @@
  * teste de perícia, resumo de encontro e a ajuda gerada da mesma tabela.
  * Personagem: Comerciante com 1 TO, 5 T$ e 3 TC.
  */
-import { makeActor, cleanup } from '../helpers.js';
+import { makeActor, cleanup, waitFor } from '../helpers.js';
 
 export function apiBatch(context) {
   const { describe, it, assert, before, after } = context;
@@ -30,6 +30,36 @@ export function apiBatch(context) {
       }
       assert.isString(api.version);
       assert.isTrue(Object.isFrozen(api) && Object.isFrozen(api.carteira));
+    });
+
+    it('Aparência: preset e modo por usuário, aplicados na hora nas janelas abertas', async () => {
+      const oldPreset = api.theme.preset();
+      const oldMode = game.settings.get('t20-toolkit', 'theme');
+      const accent = el => getComputedStyle(el.querySelector('h3')).color; // os h3 do painel usam --t20-accent
+      let panel;
+      try {
+        assert.strictEqual(game.settings.settings.get('t20-toolkit.preset').scope, 'user');
+        assert.lengthOf(Object.keys(game.settings.settings.get('t20-toolkit.preset').choices), 10);
+        await rejects(api.theme.setPreset('neon'), /Preset desconhecido/);
+        await api.theme.setPreset('arcano');
+        await api.theme.set('light');
+        panel = await api.theme.panel();
+        await waitFor(() => panel.element?.querySelector('.t20tk-appearance'), { what: 'o painel Aparência' });
+        const shell = panel.element.querySelector('.t20tk-appearance');
+        assert.strictEqual(shell.dataset.preset, 'arcano');
+        assert.strictEqual(accent(shell), 'rgb(47, 79, 168)');
+        assert.lengthOf(shell.querySelectorAll('[data-t20-preset]'), 10);
+        shell.querySelector('[data-t20-preset="fim"]').click();
+        await waitFor(() => api.theme.preset() === 'fim' && shell.dataset.preset === 'fim', { what: 'o preset Fim dos Tempos' });
+        shell.querySelector('[data-t20-mode="dark"]').click();
+        await waitFor(() => shell.classList.contains('theme-dark'), { what: 'o modo escuro' });
+        assert.strictEqual(accent(shell), 'rgb(255, 80, 56)');
+        assert.strictEqual(shell.querySelector('[data-t20-mode="dark"]').getAttribute('aria-pressed'), 'true');
+      } finally {
+        await panel?.close();
+        await api.theme.setPreset(oldPreset);
+        await api.theme.set(oldMode);
+      }
     });
 
     it('acha o personagem por ficha, id, UUID e nome', () => {
