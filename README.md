@@ -19,7 +19,7 @@ Módulo para **Foundry VTT V13** com o sistema **Tormenta20 1.5.015**. Automatiz
 No Foundry: *Add-on Modules* → *Install Module* → cole no campo **Manifest URL**:
 
 ```
-https://raw.githubusercontent.com/sledgehammerBetz/t20-toolkit/main/module.json
+https://gitlab.com/express-sledgehammer-group/t20-toolkits/-/raw/main/module.json
 ```
 
 Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam pelo botão *Update* do Foundry.
