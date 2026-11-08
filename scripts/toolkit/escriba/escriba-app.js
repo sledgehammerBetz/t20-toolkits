@@ -14,6 +14,7 @@ import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-fil
 import { getSpellIndex } from '../core/spell-index.js';
 import { copyCost, checkRequirements, canCopy } from './escriba-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
 import { postCard } from '../ui/chat.js';
 
@@ -237,7 +238,7 @@ export async function openEscriba({ actor = null } = {}) {
   const id = `t20tk-escriba-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new EscribaApp({ actor });
-  await app.render({ force: true });
+  const app = new EscribaApp({ actor, ...hosted() });
+  await present(app);
   return app;
 }

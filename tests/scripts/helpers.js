@@ -93,10 +93,13 @@ export async function cleanup() {
   if (actors.length) await Actor.deleteDocuments([...ids]);
 }
 
+/** Miolo da janela: .window-content na janela própria; o próprio elemento quando mora na janela única. */
+const contentOf = app => app?.element?.querySelector('.window-content') ?? app?.element ?? null;
+
 /** Abre uma janela do Toolkit e espera ela aparecer no DOM. */
-export async function openApp(open, { selector = '.window-content' } = {}) {
+export async function openApp(open, { selector = null } = {}) {
   const app = await open();
-  await waitFor(() => app?.rendered && app.element?.querySelector(selector), { what: 'a janela abrir' });
+  await waitFor(() => app?.rendered && (selector ? app.element?.querySelector(selector) : contentOf(app)?.isConnected), { what: 'a janela abrir' });
   return app;
 }
 
@@ -104,9 +107,9 @@ export async function openApp(open, { selector = '.window-content' } = {}) {
 export async function clickAndRender(app, selector, { timeout = 8000 } = {}) {
   const el = app.element.querySelector(selector);
   if (!el) throw new Error(`Elemento não encontrado: ${selector}`);
-  const before = app.element.querySelector('.window-content')?.innerHTML;
+  const before = contentOf(app)?.innerHTML;
   el.click();
-  await waitFor(() => app.element.querySelector('.window-content')?.innerHTML !== before, { timeout, what: `a janela atualizar depois de ${selector}` }).catch(() => null);
+  await waitFor(() => contentOf(app)?.innerHTML !== before, { timeout, what: `a janela atualizar depois de ${selector}` }).catch(() => null);
   await wait(150);
   return app;
 }

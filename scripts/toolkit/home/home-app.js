@@ -9,6 +9,7 @@ import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
 import { openReport } from '../beta.js';
 import { escapeHtml, fold, actorClasses, actorSpells, arcanistPaths } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present, isHosted } from '../ui/shell-app.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { TOOLKIT_FEATURES } from '../features.js';
 import { buildCasterProfiles, learningCapacity, applySpellPowers } from '../core/caster-rules.js';
@@ -247,7 +248,8 @@ export class HomeApp extends ApplicationV2 {
   static async #onPickActor(event, target) {
     const actor = game.actors?.get(target.dataset.id);
     if (!actor) return;
-    await this.close();
+    // Na janela única, a troca já fecha esta; em janelas separadas, fecha antes de abrir a outra.
+    if (!isHosted(this)) await this.close();
     await openHome({ actor });
   }
 
@@ -261,7 +263,7 @@ export async function openHome({ actor = null } = {}) {
   const id = `t20tk-home-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new HomeApp({ actor });
-  await app.render({ force: true });
+  const app = new HomeApp({ actor, ...hosted() });
+  await present(app);
   return app;
 }

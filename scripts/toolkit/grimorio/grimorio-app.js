@@ -14,6 +14,7 @@ import { postCard } from '../ui/chat.js';
 import { SPELL_SCHOOLS, escapeHtml, actorSpells, actorClasses } from '../core/t20.js';
 import { magoSpells, memorizationLimit, dayKey, validateStudy } from './grimorio-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { readGrimorio, isMago } from './grimorio-state.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -239,7 +240,7 @@ export async function openGrimorio({ actor = null } = {}) {
   const id = `t20tk-grimorio-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new GrimorioApp({ actor });
-  await app.render({ force: true });
+  const app = new GrimorioApp({ actor, ...hosted() });
+  await present(app);
   return app;
 }

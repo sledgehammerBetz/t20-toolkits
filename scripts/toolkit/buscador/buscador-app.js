@@ -15,6 +15,7 @@ import { refreshCompendiumIndex } from '../core/spell-index.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 /** Rótulo traduzido de uma lista do CONFIG.T20 (ex.: timePeriods.inst → "Instantânea"). */
@@ -444,12 +445,12 @@ export async function openBuscador({ actor = null, focus = null, focusName = '',
     if (focus) { await existing.focusSpell(focus, focusName); return existing; }
     return reopen(existing);
   }
-  const app = new BuscadorApp({ actor, closeWhenDone });
+  const app = new BuscadorApp({ actor, closeWhenDone, ...hosted() });
   if (focus) {
-    await app.render({ force: true });
+    await present(app);
     await app.focusSpell(focus, focusName);
     return app;
   }
-  await app.render({ force: true });
+  await present(app);
   return app;
 }

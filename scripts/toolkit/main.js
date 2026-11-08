@@ -21,6 +21,7 @@ import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-mi
 
 import { renderToolkitHub } from './ui/hub-view.js';
 import { createApi } from './api.js';
+import { registerSingleWindowSetting } from './ui/shell-app.js';
 import { registerToolkitThemeSetting, getToolkitTheme, setToolkitTheme, getToolkitPreset, setToolkitPreset, openAppearance } from './ui/theme-controller.js';
 import { installErrorLog, registerBetaSettings, openReport, diagnostics, errorLog, betaWelcome } from './beta.js';
 
@@ -122,6 +123,7 @@ if (globalThis.Hooks?.once) {
   Hooks.once('init',()=>{
     registerBetaSettings();
     registerToolkitThemeSetting();
+    registerSingleWindowSetting();
     registerCastingGuardSetting();
     registerTableRulesSetting();
     registerSetupSetting();
