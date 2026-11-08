@@ -18,6 +18,7 @@ import { viaSlots, viaFlag, viaCtx, isAlmaLivrePick, almaLivre } from './cross-c
 import { devotionCheck, mustBeDevout } from '../core/gods.js';
 import { classInfo, gainsAt, buildTimeline, evaluatePower, excludedPower } from './planner-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
 import { getTableRules } from '../core/table-rules.js';
 import { skillLabels, actorHasSkill } from './creation-view.js';
@@ -537,7 +538,7 @@ export async function openPlanner({ actor = null } = {}) {
   const id = `t20tk-planner-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new PlannerApp({ actor });
-  await app.render({ force: true });
+  const app = new PlannerApp({ actor, ...hosted() });
+  await present(app);
   return app;
 }

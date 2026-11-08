@@ -4,6 +4,7 @@
  */
 import { escapeHtml, actorLevel } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { watchActor } from '../ui/live-refresh.js';
@@ -223,8 +224,8 @@ export async function openGolpe({ actor = null } = {}) {
   const id = `t20tk-golpe-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new GolpeApp({ actor });
-  await app.render({ force: true });
+  const app = new GolpeApp({ actor, ...hosted() });
+  await present(app);
   return app;
 }
 

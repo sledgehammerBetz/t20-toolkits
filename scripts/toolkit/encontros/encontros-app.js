@@ -8,6 +8,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { KINDS } from '../grupo/tesouro-rules.js';
 import { getGroup, groupMembers, groupLevel } from '../grupo/grupo-actions.js';
@@ -411,7 +412,7 @@ export async function openEncontros({ actor = null, view = null } = {}) {
     if (existing.rendered) { existing.render(); return reopen(existing); }
     return reopen(existing);
   }
-  const app = new EncontrosApp({ actor, view });
-  await app.render({ force: true });
+  const app = new EncontrosApp({ actor, view, ...hosted() });
+  await present(app);
   return app;
 }

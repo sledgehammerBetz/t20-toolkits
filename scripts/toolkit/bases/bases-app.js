@@ -7,6 +7,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { sheetSkills } from '../core/sheet-skills.js';
@@ -420,7 +421,7 @@ export async function openBases({ actor = null, view = null, baseId = null } = {
     if (existing.rendered) { existing.render(); return reopen(existing); }
     return reopen(existing);
   }
-  const app = new BasesApp({ actor, view, baseId });
-  await app.render({ force: true });
+  const app = new BasesApp({ actor, view, baseId, ...hosted() });
+  await present(app);
   return app;
 }

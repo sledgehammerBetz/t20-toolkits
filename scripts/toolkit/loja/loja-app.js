@@ -7,6 +7,7 @@ import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
 import { CATEGORIES, CATEGORY, buyUnitTC, settle, sellsSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
@@ -587,7 +588,7 @@ export async function openLoja({ actor = null, view = null } = {}) {
     if (view) existing.ui.view = view;
     return reopen(existing);
   }
-  const app = new LojaApp({ actor, view });
-  await app.render({ force: true });
+  const app = new LojaApp({ actor, view, ...hosted() });
+  await present(app);
   return app;
 }

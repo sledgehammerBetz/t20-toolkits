@@ -29,6 +29,8 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 - Botão **Toolkit** no topo da ficha do personagem, ou
 - Macro: `game.t20Toolkit.open()`
 
+Todas as ferramentas abrem na mesma janela: o menu lateral troca de ferramenta sem abrir outra janela. Quem preferir uma janela por ferramenta desliga **Janela única do T20 Toolkit** nas Configurações do módulo.
+
 ## Macros
 
 Tudo o que o Toolkit faz por macro está em `game.t20Toolkit`. Rode `game.t20Toolkit.help()` no console (F12) para a lista completa,

@@ -46,9 +46,12 @@ let shell = null;
 export const currentShell = () => shell;
 
 export async function showTool(app) {
+  // Janela fechando (animação): espera terminar e abre outra.
+  if (shell && !shell.rendered && shell.closing) await shell.closing;
   if (!shell) shell = new ToolkitShell();
-  if (!shell.rendered) await shell.render({ force: true });
-  return shell.show(app);
+  const host = shell;
+  if (!host.rendered) await host.render({ force: true });
+  return host.show(app);
 }
 
 /** Troca o conteúdo com transição; sem a API (ou com movimento reduzido), troca direto. */
@@ -75,6 +78,7 @@ export class ToolkitShell extends ApplicationV2 {
 
   current = null;
   actor = null;
+  closing = null;
   #queue = Promise.resolve();
 
   get title() { return this.current?.title || 'T20 Toolkit'; }
@@ -124,8 +128,13 @@ export class ToolkitShell extends ApplicationV2 {
     const onClose = app._onClose;
     app._onClose = function (options) {
       onClose?.call(this, options);
+      if (host.current !== this) return;
+      // Aberta só para uma escolha (Buscador vindo do Planejador): ao terminar, volta para quem chamou.
+      const back = this._t20Return;
+      if (back && host.rendered) { navigateTool({ actor: back.actor }, { dataset: { tool: back.tool } }); return; }
       // Fechada por conta própria (não pela troca): fecha a janela junto.
-      if (host.current === this) { host.current = null; if (host.rendered) host.close(); }
+      host.current = null;
+      if (host.rendered) host.close();
     };
   }
 
@@ -139,6 +148,7 @@ export class ToolkitShell extends ApplicationV2 {
     if (this.current === app && app.rendered && app.element?.isConnected) { this.bringToFront(); return app; }
     this.#adopt(app);
     const prev = this.current;
+    if (app.closeWhenDone && prev && toolOf(prev)) app._t20Return = { tool: toolOf(prev), actor: prev.actor ?? null };
     this.current = app;
     if (app.actor) this.actor = app.actor;
     try {
@@ -157,6 +167,11 @@ export class ToolkitShell extends ApplicationV2 {
     if (prev && prev !== app && prev.rendered) await prev.close();
     this.bringToFront();
     return app;
+  }
+
+  close(options) {
+    this.closing = super.close(options).finally(() => { this.closing = null; });
+    return this.closing;
   }
 
   _onClose(options) {
