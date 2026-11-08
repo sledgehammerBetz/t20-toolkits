@@ -135,13 +135,30 @@ export class BuscadorApp extends ApplicationV2 {
     return toolFrame({
       tool: 'buscador', actor: this.actor, who,
       eyebrow: 'Consulta', title: 'Buscador de Magias',
-      subtitle: this.actor ? 'Veja o que o personagem pode aprender e adicione à ficha.' : 'Explore o catálogo. Abra pela ficha para conferir a classe.'
+      subtitle: this.actor ? `Todas as magias dos compêndios. Mostra na hora o que ${escapeHtml(this.actor.name)} pode aprender.` : 'Explore o catálogo. Abra pela ficha para conferir a classe.',
+      ...this.#hero()
     }, `${this.#renderPickBanner()}${this.#renderProfiles()}
       ${this.#renderFilters()}
       <div class="t20tk-bz-body">
         <ol class="t20tk-bz-list" data-region="results">${this.#renderResults()}</ol>
         <aside class="t20tk-bz-detail" data-region="detail">${this.#renderDetail()}</aside>
       </div>`);
+  }
+
+  /** Etiquetas e números do herói (Figma "Buscador de Magias"). */
+  #hero() {
+    const rows = this.rows();
+    const stats = [{ ico: 'search', label: 'Magias', value: this.index.spells.length }];
+    if (!this.actor) return { stats };
+    const { profiles, capacity } = this.ctx;
+    stats.push({ ico: 'check', label: 'Aprendíveis', value: rows.filter(r => r.status === 'allowed').length });
+    if (capacity?.allowed) stats.push({ ico: 'plus', label: 'Escolhas', value: Math.max(0, capacity.remaining), tone: 'gold' });
+    const chips = [
+      ...profiles.map(p => ({ ico: p.tradition === 'arc' ? 'wand' : 'sun', text: `${p.label} ${p.level}` })),
+      profiles.length ? { ico: 'mana', text: `Até ${Math.max(...profiles.map(p => p.maxCircle))}º círculo` } : null,
+      { ico: 'book2', text: `${capacity?.current ?? 0} conhecidas` }
+    ].filter(Boolean);
+    return { chips, stats };
   }
 
   _replaceHTML(result, content) {

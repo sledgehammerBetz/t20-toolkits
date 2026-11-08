@@ -7,8 +7,9 @@
  * já sabe trazer de volta uma ferramenta hospedada. Opção "janelaUnica" desligada: janelas separadas, como antes.
  */
 import { MODULE_ID } from '../../constants.js';
-import { navigateTool, railHTML } from './frame.js';
-import { getToolkitTheme, themeClasses, themeAttrs } from './theme-controller.js';
+import { navigateTool, sideMenuHTML, toolInfo, toolName, ico } from './frame.js';
+import { getToolkitTheme, getToolkitPreset, themeClasses, themeAttrs, openAppearance } from './theme-controller.js';
+import { actorClasses } from '../core/t20.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 export const SINGLE_WINDOW_SETTING = 'janelaUnica';
@@ -48,7 +49,11 @@ export const currentShell = () => shell;
 export async function showTool(app) {
   // Janela fechando (animação): espera terminar e abre outra.
   if (shell && !shell.rendered && shell.closing) await shell.closing;
-  if (!shell) shell = new ToolkitShell();
+  if (!shell) {
+    // Tamanho do Figma (1440 × 900), sem passar da tela.
+    const w = Math.min(1440, (globalThis.innerWidth || 1440) - 60), h = Math.min(900, (globalThis.innerHeight || 900) - 60);
+    shell = new ToolkitShell({ position: { width: Math.max(900, w), height: Math.max(600, h) } });
+  }
   const host = shell;
   if (!host.rendered) await host.render({ force: true });
   return host.show(app);
@@ -73,7 +78,11 @@ export class ToolkitShell extends ApplicationV2 {
     classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-host-app'],
     tag: 'section',
     window: { title: 'T20 Toolkit', icon: 'fa-solid fa-dungeon', resizable: true },
-    position: { width: 1040, height: 760 }
+    position: { width: 1440, height: 900 },
+    actions: {
+      t20tkShellPalette: () => openAppearance(),
+      t20tkShellMinimize: function () { return this.minimized ? this.maximize() : this.minimize(); }
+    }
   };
 
   current = null;
@@ -81,13 +90,15 @@ export class ToolkitShell extends ApplicationV2 {
   closing = null;
   #queue = Promise.resolve();
 
-  get title() { return this.current?.title || 'T20 Toolkit'; }
+  get tool() { return toolOf(this.current); }
+  /** Barra de título do Figma: "T20 TOOLKIT · NOME DA FERRAMENTA". */
+  get title() { const t = toolInfo(this.tool); return t && t.id !== 'hub' ? `T20 Toolkit · ${toolName(t)}` : 'T20 Toolkit'; }
   get slot() { return this.element?.querySelector('.t20tk-host-slot') ?? null; }
 
   async _renderHTML() {
     const theme = getToolkitTheme();
-    return `<div class="t20tk-shell t20tk-bz t20tk-frame t20tk-host ${themeClasses(theme)}" ${themeAttrs(theme)}>
-      ${railHTML(toolOf(this.current))}<div class="t20tk-host-slot"></div></div>`;
+    return `<div class="t20tk-shell t20tk-bz t20tk-host ${themeClasses(theme)}" ${themeAttrs(theme)}>
+      <div class="t20tk-host-menu"></div><div class="t20tk-host-slot"></div></div>`;
   }
 
   /** Só o primeiro desenho monta a moldura; depois disso o miolo é das ferramentas. */
@@ -96,20 +107,38 @@ export class ToolkitShell extends ApplicationV2 {
   }
 
   _onFirstRender() {
-    this.element.querySelector('.t20tk-rail')?.addEventListener('click', event => {
-      const btn = event.target.closest('[data-tool]');
+    const el = this.element;
+    // Tokens de cor também na barra de título do Foundry (fora do miolo).
+    const theme = getToolkitTheme();
+    el.classList.add('t20tk-shell', ...themeClasses(theme).split(/\s+/).filter(Boolean));
+    el.dataset.theme = theme;
+    el.dataset.preset = getToolkitPreset();
+    const close = el.querySelector('.window-header [data-action="close"]');
+    close?.insertAdjacentHTML('beforebegin',
+      `<button type="button" class="header-control t20tk-head-btn" data-action="t20tkShellPalette" data-tooltip="Aparência" aria-label="Aparência">${ico('palette')}</button>`
+      + `<button type="button" class="header-control t20tk-head-btn" data-action="t20tkShellMinimize" data-tooltip="Minimizar" aria-label="Minimizar">${ico('minus')}</button>`);
+    if (close) { close.classList.remove('fa-solid', 'fa-xmark'); close.innerHTML = ico('x'); }
+    el.querySelector('.t20tk-host-menu')?.addEventListener('click', event => {
+      const btn = event.target.closest('button');
       if (!btn) return;
       event.preventDefault();
-      navigateTool({ actor: this.current?.actor ?? this.actor }, btn);
+      const actor = this.current?.actor ?? this.actor;
+      if (btn.dataset.shell === 'appearance') return openAppearance();
+      if (btn.dataset.shell === 'sheet') return actor?.sheet?.render(true);
+      if (btn.dataset.tool) return navigateTool({ actor }, btn);
     });
+    this.#mark();
   }
 
   #mark() {
-    const tool = toolOf(this.current);
-    for (const b of this.element?.querySelectorAll('.t20tk-rail [data-tool]') ?? []) {
-      if (b.dataset.tool === tool) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    }
+    const actor = this.current?.actor ?? this.actor ?? null;
+    const classes = actor ? actorClasses(actor).map(c => `${c.name} ${c.level}`).join(' / ') : '';
+    const role = globalThis.game?.user?.isGM ? 'Mestre' : 'Jogador';
+    const menu = this.element?.querySelector('.t20tk-host-menu');
+    if (menu) menu.innerHTML = sideMenuHTML(this.tool, { actor, who: [role, classes].filter(Boolean).join(' · ') });
     if (this.window?.title) this.window.title.textContent = this.title;
+    const icon = this.window?.icon;
+    if (icon) { icon.className = 'window-icon t20tk-ico'; icon.dataset.ico = toolInfo(this.tool)?.ico ?? 'home'; }
   }
 
   /** Prepara a ferramenta para morar aqui (uma vez por instância). */

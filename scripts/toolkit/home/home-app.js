@@ -8,7 +8,8 @@ import { watchActor } from '../ui/live-refresh.js';
 import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
 import { openReport } from '../beta.js';
 import { escapeHtml, fold, actorClasses, actorSpells, arcanistPaths } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico, toolInfo } from '../ui/frame.js';
+import { coinsOf, totalTC, formatTC } from '../core/wallet.js';
 import { hosted, present, isHosted } from '../ui/shell-app.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { TOOLKIT_FEATURES } from '../features.js';
@@ -20,8 +21,6 @@ import { engenhocaState, isEngenhoca, isInventorClass } from '../engenhocas/enge
 import { dayKey } from '../grimorio/grimorio-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const GLYPH = { leveler: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 'fa-book', escriba: 'fa-feather', usurpador: 'fa-hand-sparkles', engenhocas: 'fa-gears', fabricacao: 'fa-mortar-pestle', golpe: 'fa-hand-fist', automacoes: 'fa-sliders', loja: 'fa-store', grupo: 'fa-people-group', bases: 'fa-chess-rook', negocios: 'fa-shop', dominios: 'fa-chess-king', encontros: 'fa-dragon', homebrew: 'fa-flask', regras: 'fa-scale-balanced' };
-const glyph = id => `<i class="fa-solid ${GLYPH[id] ?? 'fa-circle-info'}" inert></i>`;
 const TOOL_OF = { leveler: 'planner' };
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -160,9 +159,35 @@ export class HomeApp extends ApplicationV2 {
 
   async _renderHTML() {
     const s = this.summary;
-    const frame = { tool: 'hub', extra: 't20tk-home', actor: this.actor, who: s ? `Nível ${s.level}` : '', eyebrow: 'Início', title: this.actor ? this.actor.name : 'Ferramentas de Arton', subtitle: this.actor ? 'O que o personagem tem e o que falta fazer.' : 'Escolha um personagem para ver o painel dele.' };
-    return toolFrame(frame, this.actor ? this.#renderActor(s) : this.#renderPicker());
+    const coins = this.actor ? totalTC(coinsOf(this.actor)) : 0;
+    const frame = {
+      tool: 'hub', extra: 't20tk-home', actor: this.actor, who: s ? `Nível ${s.level}` : '', eyebrow: 'Início',
+      title: this.actor ? this.actor.name : 'Ferramentas de Arton',
+      subtitle: this.actor ? escapeHtml([s.classes.map(c => `${c.name} ${c.level}`).join(' / ') || 'Sem classe', s.race, s.origin].filter(Boolean).join(' · ')) : 'Escolha um personagem para ver o painel dele.',
+      chips: s ? [
+        s.god ? { ico: 'sun', text: `Devoto de ${s.god}` } : null,
+        s.todo.length ? { ico: 'bell', text: `${s.todo.length} pendência${s.todo.length > 1 ? 's' : ''}` } : { ico: 'check', text: 'Nada pendente' }
+      ].filter(Boolean) : [],
+      stats: s ? [
+        { ico: 'heart', label: 'PV', value: `${s.pv.value}/${s.pv.max}` },
+        { ico: 'mana', label: 'PM', value: `${s.pm.value}/${s.pm.max}` },
+        { ico: 'coins', label: 'Tibares', value: formatTC(coins).replace(/^T\$\s*/, ''), tone: 'gold' },
+        { ico: 'up', label: 'Nível', value: s.level }
+      ] : []
+    };
+    const main = this.actor ? this.#renderActor(s) : this.#renderPicker();
+    return toolFrame(frame, `<div class="t20tk-home-body">
+      <div class="t20tk-home-main">${main}</div>
+      <aside class="t20tk-home-side">${this.#renderSide(s)}</aside>
+    </div>`);
   }
+
+  /** Título de seção do Figma: ícone dourado, Cinzel e um filete até a borda. */
+  #section(icon, title, count = '') {
+    return `<header class="t20tk-home-sec">${ico(icon)}<h3>${escapeHtml(title)}</h3><span class="t20tk-home-rule"></span>${count !== '' ? `<small>${count}</small>` : ''}</header>`;
+  }
+
+  #toolIco(id) { return toolInfo(TOOL_OF[id] ?? id)?.ico ?? 'home'; }
 
   #renderPicker() {
     const mine = [...(game.actors ?? [])].filter(a => a.type === 'character' && a.isOwner).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -170,57 +195,53 @@ export class HomeApp extends ApplicationV2 {
       const cls = actorClasses(a).map(c => `${c.name} ${c.level}`).join(' / ') || 'sem classe';
       return `<li><button type="button" class="t20tk-home-pick" data-action="pickActor" data-id="${a.id}"><img src="${escapeHtml(a.img)}" alt=""><span><b>${escapeHtml(a.name)}</b><small>${escapeHtml(cls)}</small></span></button></li>`;
     }).join('');
-    return `<div class="t20tk-home-body">
-      ${mine.length ? `<section class="t20tk-home-card"><header><b>Seus personagens</b><small>${mine.length}</small></header><ul class="t20tk-home-picks">${cards}</ul></section>` : '<p class="t20tk-bz-note">Você não tem personagens. Crie um na aba Atores e abra o Toolkit pela ficha.</p>'}
-      ${this.#renderTools(new Set())}
-      ${this.#renderBeta()}
-    </div>`;
+    return `${this.#section('users', 'Seus personagens', mine.length || '')}
+      ${mine.length ? `<ul class="t20tk-home-picks">${cards}</ul>` : '<p class="t20tk-bz-note">Você não tem personagens. Crie um na aba Atores e abra o Toolkit pela ficha.</p>'}
+      ${this.#renderTools(new Set())}`;
   }
 
   #renderActor(s) {
-    const bar = (label, v, max, tone, extra = '') => {
-      const pct = max > 0 ? Math.max(0, Math.min(100, Math.round((v / max) * 100))) : 0;
-      return `<div class="t20tk-home-bar" data-tone="${tone}"><span><small>${label}</small><b>${v}<i>/${max}</i>${extra}</b></span><div><i style="width:${pct}%"></i></div></div>`;
-    };
-    const facts = [s.race, s.origin ? `origem: ${s.origin}` : '', s.god ? `devoto de ${s.god}` : ''].filter(Boolean);
-    const hero = `<section class="t20tk-home-hero">
-      <img src="${escapeHtml(this.actor.img)}" alt="">
-      <div class="t20tk-home-id"><b>${escapeHtml(s.classes.map(c => `${c.name} ${c.level}`).join(' / ') || 'Sem classe')}</b>
-        <small>${facts.map(escapeHtml).join(' · ') || 'raça, origem e divindade na ficha'}</small>
-        <div class="t20tk-home-attrs">${Object.entries(s.attrs).map(([k, v]) => `<span><small>${k.toUpperCase()}</small><b>${v >= 0 ? '+' : ''}${v}</b></span>`).join('')}</div></div>
-      <div class="t20tk-home-bars">${bar('PV', s.pv.value, s.pv.max, 'pv', s.pv.temp ? ` <em>+${s.pv.temp}</em>` : '')}${bar('PM', s.pm.value, s.pm.max, 'pm')}</div>
-    </section>`;
     const toolName = id => TOOLKIT_FEATURES.find(f => f.id === id)?.title ?? id;
-    const task = t => `<li class="t20tk-home-task" data-tone="${t.tone ?? 'info'}"><span class="t20tk-home-glyph">${glyph(t.tool)}</span><span><small>${escapeHtml(toolName(t.tool))}</small><b>${escapeHtml(t.text)}</b></span>
-      ${t.action ? `<button type="button" class="t20tk-ui-button ${t.tone === 'warn' ? 't20tk-ui-button--primary' : ''}" data-action="openTool" data-tool="${t.tool}">${escapeHtml(t.action)} →</button>` : ''}</li>`;
-    const todo = s.todo.length
-      ? `<ul class="t20tk-home-tasks">${s.todo.map(task).join('')}</ul>`
+    const card = t => `<article class="t20tk-home-cont" data-tone="${t.tone ?? 'info'}">
+        <header><span class="t20tk-home-tile">${ico(this.#toolIco(t.tool))}</span><span class="t20tk-home-cont-name"><b>${escapeHtml(toolName(t.tool))}</b></span>${t.tone === 'warn' ? `<span class="t20tk-home-tag">${ico('alert')}Pendente</span>` : ''}</header>
+        <p>${escapeHtml(t.text)}</p>
+        ${t.action ? `<button type="button" class="t20tk-home-go" data-action="openTool" data-tool="${t.tool}">→ ${escapeHtml(t.action)}</button>` : ''}
+      </article>`;
+    const items = [...s.todo, ...s.info];
+    const cont = items.length
+      ? `<div class="t20tk-home-conts">${items.map(card).join('')}</div>`
       : '<p class="t20tk-home-clear">✔ Nada pendente. Bom jogo!</p>';
-    const info = s.info.length ? `<ul class="t20tk-home-tasks t20tk-home-info">${s.info.map(task).join('')}</ul>` : '';
-    return `<div class="t20tk-home-body">${hero}
-      <section class="t20tk-home-card"><header><b>Pendências</b><small>${s.todo.length || 'nenhuma'}</small></header>${todo}${info ? `<p class="t20tk-home-sub">Situação</p>${info}` : ''}</section>
-      ${this.#renderTools(s.relevant)}
-      ${this.#renderBeta()}
-    </div>`;
+    return `${this.#section('clock', 'Continuar', s.todo.length ? `${s.todo.length} pendente${s.todo.length > 1 ? 's' : ''}` : '')}${cont}
+      ${this.#renderTools(s.relevant)}`;
   }
 
   #renderTools(relevant) {
-    const tool = f => `<button type="button" class="t20tk-home-tool" data-action="openTool" data-tool="${f.id}" title="${escapeHtml(f.description)}"><span class="t20tk-home-glyph">${glyph(f.id)}</span><span><b>${escapeHtml(f.title)}</b><small>${escapeHtml(f.short ?? '')}</small></span></button>`;
-    const avail = TOOLKIT_FEATURES.filter(f => ['available', 'preview'].includes(f.status) && (!['regras', 'homebrew'].includes(f.id) || game.user?.isGM));
-    const mine = avail.filter(f => relevant.has(f.id));
-    const rest = avail.filter(f => !relevant.has(f.id));
-    return `<section class="t20tk-home-card"><header><b>${mine.length ? 'Ferramentas deste personagem' : 'Ferramentas'}</b></header>
-      <div class="t20tk-home-tools">${(mine.length ? mine : rest).map(tool).join('')}</div>
-      ${mine.length && rest.length ? `<details class="t20tk-home-more" data-key="home-more"><summary>Outras ferramentas (${rest.length})</summary><div class="t20tk-home-tools">${rest.map(tool).join('')}</div></details>` : ''}
-    </section>`;
+    const tool = f => `<button type="button" class="t20tk-home-tool" data-action="openTool" data-tool="${f.id}" title="${escapeHtml(f.description)}"><span class="t20tk-home-tile">${ico(this.#toolIco(f.id))}</span><span><b>${escapeHtml(f.title)}</b><small>${escapeHtml(f.short ?? '')}</small></span></button>`;
+    const avail = TOOLKIT_FEATURES.filter(f => ['available', 'preview'].includes(f.status) && (!['regras', 'homebrew', 'encontros'].includes(f.id) || game.user?.isGM));
+    const ordered = [...avail.filter(f => relevant.has(f.id)), ...avail.filter(f => !relevant.has(f.id))];
+    return `${this.#section('star', 'Todas as ferramentas', ordered.length)}
+      <div class="t20tk-home-tools">${ordered.map(tool).join('')}</div>`;
   }
 
-  #renderBeta() {
+  /** Painel à direita: o personagem e a beta (Figma "Início" > painel). */
+  #renderSide(s) {
+    const row = (icon, k, v) => `<li>${ico(icon)}<span>${escapeHtml(k)}</span><b>${escapeHtml(String(v))}</b></li>`;
+    const who = s ? `${this.#section('user', 'Personagem')}
+      <ul class="t20tk-home-rows">
+        ${row('swords', 'Classe', s.classes.map(c => `${c.name} ${c.level}`).join(' / ') || '—')}
+        ${row('users', 'Raça', s.race || '—')}
+        ${row('book2', 'Origem', s.origin || '—')}
+        ${row('sun', 'Divindade', s.god || '—')}
+      </ul>
+      <div class="t20tk-home-attrs">${Object.entries(s.attrs).map(([k, v]) => `<span><small>${k.toUpperCase()}</small><b>${v >= 0 ? '+' : ''}${v}</b></span>`).join('')}</div>
+      <button type="button" class="t20tk-home-go" data-action="openSheet">→ Abrir ficha</button>` : '';
     const url = (() => { try { return String(game.settings.get(MODULE_ID, 'feedbackUrl') || ''); } catch { return ''; } })();
-    const link = /^https?:\/\//i.test(url) ? `<a class="t20tk-ui-button" href="${escapeHtml(url)}" target="_blank" rel="noopener">Abrir canal da beta</a>` : '';
-    return `<section class="t20tk-home-card t20tk-home-beta"><header><b>Beta fechada</b><small>versão ${escapeHtml(MODULE_VERSION)}</small></header>
-      <p class="t20tk-bz-note">Achou um erro ou algo confuso? O relato já vem com as versões, os módulos ativos e os erros recentes do Toolkit — é só descrever o que aconteceu e colar no canal.</p>
-      <div class="t20tk-home-beta-actions"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="report">Relatar problema</button>${link}</div></section>`;
+    const link = /^https?:\/\//i.test(url) ? `<a class="t20tk-home-go" href="${escapeHtml(url)}" target="_blank" rel="noopener">→ Abrir canal da beta</a>` : '';
+    return `${who}<span class="t20tk-nav-fill"></span>
+      <div class="t20tk-home-beta">
+        <button type="button" class="t20tk-home-report" data-action="report">${ico('alert')}Relatar problema da beta</button>${link}
+        <ul class="t20tk-home-rows">${row('gear', 'Versão', MODULE_VERSION)}${row('book2', 'Tormenta20', game.system?.version ?? '?')}</ul>
+      </div>`;
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
