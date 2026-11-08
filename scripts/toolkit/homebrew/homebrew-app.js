@@ -8,6 +8,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { COMODOS, PORTES } from '../bases/bases-rules.js';
@@ -272,7 +273,7 @@ export async function openHomebrew({ actor = null, kind = null } = {}) {
     existing.render();
     return reopen(existing);
   }
-  const app = new HomebrewApp({ actor, kind: kind ?? 'comodos' });
-  await app.render({ force: true });
+  const app = new HomebrewApp({ actor, kind: kind ?? 'comodos', ...hosted() });
+  await present(app);
   return app;
 }

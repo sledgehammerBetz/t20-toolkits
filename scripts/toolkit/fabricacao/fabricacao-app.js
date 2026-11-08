@@ -10,6 +10,7 @@ import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC } from '../core/wallet.js';
 import { KINDS, CRAFT_SKILLS, craftTime, materialCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
@@ -412,7 +413,7 @@ export async function openFabricacao({ actor = null, view = null } = {}) {
     if (view) existing.ui.view = view;
     return reopen(existing);
   }
-  const app = new FabricacaoApp({ actor, view });
-  await app.render({ force: true });
+  const app = new FabricacaoApp({ actor, view, ...hosted() });
+  await present(app);
   return app;
 }

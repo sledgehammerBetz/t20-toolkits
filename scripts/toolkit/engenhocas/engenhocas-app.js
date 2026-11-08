@@ -13,6 +13,7 @@ import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { toolFrame, onNavigate, onTheme } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { metric, pill } from '../ui/components.js';
 import { APARATOS, APARATO_BY_ID, CRAFTABLE_TYPES, craftCheck, activationDC, aparatoBlocker, engenhocaState } from './engenhocas-rules.js';
 import { actorInventor, actorEngenhocas, craftEngenhoca, activateEngenhoca, repairEngenhoca, newDay, newScene, dismantleEngenhoca, installAparato, removeAparato, couplingArmors, automatoUsed, coupleEngenhoca, uncoupleEngenhoca, syncEngenhocas, activationSubstitutes, installGambiarra, removeGambiarra } from './engenhocas-actions.js';
@@ -496,5 +497,5 @@ export async function openEngenhocas({ actor = null, view = null } = {}) {
     existing.bringToFront?.();
     return existing;
   }
-  return new EngenhocasApp({ actor, view }).render({ force: true });
+  return present(new EngenhocasApp({ actor, view, ...hosted() }));
 }

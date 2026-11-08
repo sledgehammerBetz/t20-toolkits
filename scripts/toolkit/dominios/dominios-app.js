@@ -8,6 +8,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
@@ -537,7 +538,7 @@ export async function openDominios({ actor = null, id = null } = {}) {
     if (existing.rendered) existing.render();
     return reopen(existing);
   }
-  const app = new DominiosApp({ actor, id });
-  await app.render({ force: true });
+  const app = new DominiosApp({ actor, id, ...hosted() });
+  await present(app);
   return app;
 }

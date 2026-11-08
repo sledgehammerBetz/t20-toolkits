@@ -7,6 +7,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { watchActor } from '../ui/live-refresh.js';
 import { panelSections, editState, editPoisons } from './painel-rules.js';
 import { readState, writeState, syncSangue, sceneKey } from './poderes-actions.js';
@@ -127,7 +128,7 @@ export async function openPainel({ actor = null } = {}) {
   actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
   const existing = foundry.applications.instances.get(`t20tk-painel-${actor?.id ?? 'sem'}`);
   if (existing) { existing.render(); return reopen(existing); }
-  const app = new PainelApp({ actor });
-  await app.render({ force: true });
+  const app = new PainelApp({ actor, ...hosted() });
+  await present(app);
   return app;
 }
