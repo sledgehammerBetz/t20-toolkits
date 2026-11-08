@@ -5,6 +5,7 @@
  * Usada pelas janelas ApplicationV2 (toolFrame) e pelos DialogV2 das Engenhocas (frameParts).
  */
 import { escapeHtml } from '../core/t20.js';
+import { isHosted, showTool } from './shell-app.js';
 import { getToolkitTheme, themeButton, themeClasses, themeAttrs, paletteButton, switchTheme } from './theme-controller.js';
 
 export const TOOLS = Object.freeze([
@@ -28,13 +29,18 @@ export const TOOLS = Object.freeze([
   { id: 'regras', icon: 'fa-solid fa-scale-balanced', label: 'Regras da mesa', bottom: true }
 ]);
 
-/** Pedaços da moldura, em HTML. */
-export function frameParts({ tool, actor = null, who = '', eyebrow = '', title = '', subtitle = '' }) {
-  const theme = getToolkitTheme();
-  const rail = `<nav class="t20tk-rail" aria-label="Ferramentas do T20 Toolkit"><span class="t20tk-rail-brand">T20</span>${TOOLS.map((t, i) => {
+/** Menu lateral de ferramentas (a atual marcada). */
+export function railHTML(tool) {
+  return `<nav class="t20tk-rail" aria-label="Ferramentas do T20 Toolkit"><span class="t20tk-rail-brand">T20</span>${TOOLS.map((t, i) => {
     const name = t.title ?? t.label;
     return `${t.bottom && !TOOLS[i - 1]?.bottom ? '<span class="t20tk-rail-spacer"></span>' : ''}<button type="button" class="t20tk-rail-btn${t.bottom ? ' t20tk-rail-btn--gm' : ''}" data-action="t20nav" data-tool="${t.id}" data-tooltip="${escapeHtml(name)}" data-tooltip-direction="RIGHT" aria-label="${escapeHtml(name)}"${t.id === tool ? ' aria-current="page"' : ''}><i class="${t.icon}" inert></i></button>`;
   }).join('')}</nav>`;
+}
+
+/** Pedaços da moldura, em HTML. */
+export function frameParts({ tool, actor = null, who = '', eyebrow = '', title = '', subtitle = '' }) {
+  const theme = getToolkitTheme();
+  const rail = railHTML(tool);
   const person = actor === false ? '' : actor
     ? `<span class="t20tk-head-actor"><b>${escapeHtml(actor.name)}</b>${who ? `<span>${who}</span>` : ''}<button type="button" class="t20tk-bz-link" data-action="openSheet">Abrir ficha</button></span>`
     : '<span class="t20tk-head-actor"><b>Sem personagem</b><span>abra pela ficha (botão Toolkit)</span></span>';
@@ -77,6 +83,7 @@ export function onTheme(event, target) { return switchTheme(target.dataset.theme
 
 /** Traz para frente uma janela já aberta; se ela falhou ao desenhar, tenta desenhar de novo. */
 export async function reopen(app) {
+  if (isHosted(app)) return showTool(app);
   if (app.rendered && app.element) { app.bringToFront?.(); return app; }
   await app.render({ force: true });
   return app;

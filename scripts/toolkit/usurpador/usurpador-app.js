@@ -25,6 +25,7 @@ import {
 } from './usurpador-rules.js';
 import { today } from '../grimorio/grimorio-app.js';
 import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
 import { enrichDescription } from '../ui/enrich.js';
 
@@ -675,7 +676,7 @@ export async function openUsurpador({ actor = null } = {}) {
   const id = `t20tk-usurpador-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new UsurpadorApp({ actor });
-  await app.render({ force: true });
+  const app = new UsurpadorApp({ actor, ...hosted() });
+  await present(app);
   return app;
 }

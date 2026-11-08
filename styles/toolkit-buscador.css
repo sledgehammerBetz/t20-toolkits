@@ -507,3 +507,23 @@ li:has(> * .t20tk-sf-via), li:has(.t20tk-sf-via) { box-shadow: inset 3px 0 0 var
 .t20tk-ac-method { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .t20tk-ac-rollsel { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .t20tk-ac-rollsel select { width: auto; min-width: 12em; }
+
+/* ---------- janela única (ui/shell-app.js) ---------- */
+/* Menu lateral fixo da janela; a ferramenta hospedada desenha só barra de título + conteúdo. */
+.t20tk-shell.t20tk-host { height: 100%; }
+.t20tk-host-slot { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
+.t20tk-host-slot > .t20tk-app { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.t20tk-host-slot > .t20tk-app[hidden] { display: none; }
+.t20tk-host-slot > .t20tk-app > .t20tk-shell { flex: 1 1 auto; min-height: 0; }
+.t20tk-host-slot .t20tk-shell.t20tk-frame { grid-template-columns: minmax(0, 1fr); }
+.t20tk-host-slot .t20tk-rail { display: none; }
+/* Transição ao trocar de ferramenta (~0,25 s): só o miolo anima; o resto da tela fica parado. */
+html.t20tk-vt .t20tk-host-slot { view-transition-name: t20tk-conteudo; }
+html.t20tk-vt .t20tk-host-slot .t20tk-titlebar { view-transition-name: t20tk-titulo; }
+html.t20tk-vt::view-transition-old(root), html.t20tk-vt::view-transition-new(root) { animation: none; }
+html.t20tk-vt::view-transition-old(t20tk-conteudo) { animation: t20tk-vt-sai .12s ease-in both; }
+html.t20tk-vt::view-transition-new(t20tk-conteudo) { animation: t20tk-vt-entra .25s ease-out both; }
+html.t20tk-vt::view-transition-group(t20tk-conteudo), html.t20tk-vt::view-transition-group(t20tk-titulo) { animation-duration: .25s; }
+html.t20tk-vt::view-transition-old(t20tk-titulo), html.t20tk-vt::view-transition-new(t20tk-titulo) { animation-duration: .25s; }
+@keyframes t20tk-vt-sai { to { opacity: 0; } }
+@keyframes t20tk-vt-entra { from { opacity: 0; transform: translateY(6px); } }
