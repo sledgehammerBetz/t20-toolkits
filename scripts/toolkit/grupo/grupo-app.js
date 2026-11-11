@@ -5,7 +5,7 @@
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, formatCoins, coinsOf, totalTC, toTC } from '../core/wallet.js';
@@ -13,7 +13,7 @@ import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { NDS, KINDS, TESOURO_POR_CENA, treasureTotals } from './tesouro-rules.js';
 import { AXES, bondGraph, feelingLabels, bondTone } from './lacos-rules.js';
 import { ROLL_MODES } from './teste-rules.js';
-import { VITALS_MODES, vitalsView } from './entrega-rules.js';
+import { VITALS_MODES, vitalsView, normalizeVitals } from './entrega-rules.js';
 import { BOOKS } from './tesouro-rules.js';
 import { getBooks, setBooks, availableBooks } from './tesouro-livros.js';
 import { TreasureSteps } from './tesouro-passo.js';
@@ -24,7 +24,7 @@ import {
 } from './grupo-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const VIEWS = [['membros', 'Membros'], ['pericias', 'Perícias'], ['estoque', 'Estoque'], ['lacos', 'Laços'], ['tesouro', 'Tesouro']];
+const VIEWS = [['membros', 'Membros', 'users'], ['pericias', 'Perícias', 'target'], ['estoque', 'Estoque', 'backpack'], ['lacos', 'Laços', 'link'], ['tesouro', 'Tesouro', 'coins']];
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 /** Barra de PV ou PM conforme o que a mesa deixa ver dos colegas (o mestre e os donos veem tudo). */
 const bar = (label, v, mode = 'all', full = true) => {
@@ -33,6 +33,60 @@ const bar = (label, v, mode = 'all', full = true) => {
   if (view.show === 'word') return `<div class="t20tk-gr-bar is-word" data-kind="${label}"><span>${label}</span><b>${escapeHtml(view.text)}</b></div>`;
   return `<div class="t20tk-gr-bar" data-kind="${label}"><span>${label}</span>${view.text ? `<b>${view.text}</b>` : ''}<i style="width:${view.pct}%"></i></div>`;
 };
+
+const stashItems = s => [...(s?.items ?? [])].filter(i => PHYSICAL_TYPES.includes(i.type));
+
+/** Condições do personagem (efeitos de status ativos), com nome e ícone do Foundry. */
+function conditionsOf(actor) {
+  const list = globalThis.CONFIG?.statusEffects ?? [];
+  return [...(actor?.statuses ?? [])].map(id => {
+    const s = list.find(e => e.id === id);
+    const name = s?.name ? (game.i18n?.localize?.(s.name) ?? s.name) : id;
+    return { id, name, img: s?.img ?? s?.icon ?? '' };
+  });
+}
+
+/** Linha de valor do retrato (PV 38 /52). */
+const statRow = (label, kind, value, max = null) => `<span class="t20tk-gr-val" data-kind="${kind}"><small>${label}</small><b>${escapeHtml(String(value))}</b>${max != null ? `<i>/${escapeHtml(String(max))}</i>` : ''}</span>`;
+
+/**
+ * Retrato do Figma (Grupo › Membros): arte cobrindo o cartão, véus em cima e embaixo para o texto ler sobre a arte,
+ * nome e selo raça · classe no topo, valores e barra de PV embaixo, condições por último.
+ */
+function portraitHTML(actor, c, { self = false, mode = 'all', gm = false } = {}) {
+  const full = gm || c.owner;
+  const pv = vitalsView('PV', c.pv, mode, full), pm = vitalsView('PM', c.pm, mode, full);
+  const fallen = c.pv.max > 0 && c.pv.value <= 0;
+  const pct = c.pv.max > 0 ? c.pv.value / c.pv.max : 1;
+  const tone = pct <= 0.25 ? 'error' : pct <= 0.5 ? 'warning' : 'ok';
+  const badge = [c.race, c.classes].filter(Boolean).join(' · ') || 'sem classe';
+  const rows = [
+    pv.show === 'full' ? statRow('PV', 'pv', c.pv.value, c.pv.max) : pv.show === 'word' ? statRow('PV', 'pv', pv.text) : '',
+    pm.show === 'full' ? statRow('PM', 'pm', c.pm.value, c.pm.max) : pm.show === 'word' ? statRow('PM', 'pm', pm.text) : '',
+    statRow('DEF', 'def', c.defesa),
+    full ? statRow('T$', 'money', formatTC(c.money).replace(/^T\$\s*/, '')) : ''
+  ].join('');
+  const conds = conditionsOf(actor);
+  const shown = conds.slice(0, 4);
+  const more = conds.length - shown.length;
+  const condHTML = conds.length
+    ? `${shown.map(x => `<span class="t20tk-gr-cond" data-tooltip="${escapeHtml(x.name)}" aria-label="${escapeHtml(x.name)}">${x.img ? `<img src="${escapeHtml(x.img)}" alt="">` : ico('alert')}</span>`).join('')}${more > 0 ? `<span class="t20tk-gr-cond is-more" data-tooltip="${escapeHtml(conds.slice(4).map(x => x.name).join(', '))}">+${more}</span>` : ''}`
+    : '<small class="t20tk-gr-nocond">sem condições</small>';
+  const showBar = pv.show === 'full' || pv.show === 'bar';
+  const label = `${c.name}, ${badge}${pv.show === 'full' ? `, PV ${c.pv.value} de ${c.pv.max}` : pv.show === 'word' ? `, ${pv.text}` : ''}`;
+  const img = c.img && !c.img.includes('mystery-man')
+    ? `<img class="t20tk-gr-art" src="${escapeHtml(c.img)}" alt="">`
+    : `<span class="t20tk-gr-art t20tk-gr-initial" aria-hidden="true">${escapeHtml((c.name || '?').trim().charAt(0).toUpperCase())}</span>`;
+  return `<article class="t20tk-gr-card t20tk-gr-portrait-card${self ? ' is-self' : ''}${fallen ? ' is-fallen' : ''}" data-id="${c.id}">
+    <button type="button" class="t20tk-gr-portrait" data-action="openActor" data-id="${c.id}" aria-label="${escapeHtml(label)}" title="Abrir ficha · Shift+clique seleciona o token">${img}<span class="t20tk-gr-veil is-top"></span><span class="t20tk-gr-veil is-bottom"></span></button>
+    <header class="t20tk-gr-head"><h3 title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</h3><span class="t20tk-gr-badge" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span></header>
+    ${self ? `<span class="t20tk-gr-you">${ico('user')}VOCÊ</span>` : fallen ? '<span class="t20tk-gr-you is-fallen">CAÍDO</span>' : ''}
+    <div class="t20tk-gr-vals">${rows}</div>
+    ${showBar ? `<span class="t20tk-gr-hp" role="meter" aria-label="PV" aria-valuemin="0" aria-valuemax="${c.pv.max}" aria-valuenow="${Math.max(0, c.pv.value)}" data-tone="${tone}"><i style="width:${Math.max(0, Math.min(100, Math.round(pct * 100)))}%"></i></span>` : ''}
+    <div class="t20tk-gr-conds">${condHTML}</div>
+    ${gm ? `<button type="button" class="t20tk-gr-remove" data-action="removeMember" data-id="${c.id}" data-tooltip="Tirar do grupo" aria-label="Tirar ${escapeHtml(c.name)} do grupo">${ico('x')}</button>` : ''}
+  </article>`;
+}
 
 export class GrupoApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -47,6 +101,7 @@ export class GrupoApp extends ApplicationV2 {
       removeMember: GrupoApp.#onRemoveMember,
       createStash: GrupoApp.#onCreateStash,
       openActor: GrupoApp.#onOpenActor,
+      refresh: GrupoApp.#onRefresh,
       coins: GrupoApp.#onCoins,
       split: GrupoApp.#onSplit,
       store: GrupoApp.#onStore,
@@ -83,22 +138,33 @@ export class GrupoApp extends ApplicationV2 {
   async _renderHTML() {
     const group = getGroup();
     const members = groupMembers(group);
-    const tabs = `<div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'membros' ? ` <span class="t20tk-count">${members.length}</span>` : ''}</button>`).join('')}</div>`;
+    const vitalsLabel = VITALS_MODES.find(m => m.value === group.vitals)?.label ?? '';
+    const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label, icon]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}" aria-selected="${this.ui.view === id}">${ico(icon)}${label}${id === 'membros' ? ` <span class="t20tk-count">${members.length}</span>` : ''}</button>`).join('')}</div>
+      <span class="t20tk-gr-tabsfill"></span>${vitalsLabel ? `<span class="t20tk-gr-chip" title="O mestre muda isto em Configurar grupo">${ico('eye')}PV e PM dos colegas: ${escapeHtml(vitalsLabel.toLowerCase())}</span>` : ''}</div>`;
     const body = this.ui.view === 'pericias' ? this.#renderSkills(members)
       : this.ui.view === 'estoque' ? this.#renderStash(group, members)
         : this.ui.view === 'tesouro' ? this.#renderTreasure(members)
           : this.ui.view === 'lacos' ? this.#renderBonds(members)
           : this.#renderMembers(group, members);
+    // Herói do Figma: etiquetas (membros e mestre) e números (caixa comum, estoque, PV somados).
+    const s = getStash(group);
+    const gmUser = [...(game.users ?? [])].find(u => u.isGM && u.active) ?? [...(game.users ?? [])].find(u => u.isGM);
+    const seeAll = !!game.user?.isGM || normalizeVitals(group.vitals) === 'all';
+    const pv = members.reduce((acc, m) => { const p = m.system?.attributes?.pv ?? {}; acc.v += Number(p.value) || 0; acc.m += Number(p.max) || 0; return acc; }, { v: 0, m: 0 });
+    const stats = s ? [{ ico: 'coins', label: 'Comum', value: formatTC(totalTC(coinsOf(s))), tone: 'gold' }, { ico: 'package', label: 'Estoque', value: stashItems(s).length }] : [];
+    if (members.length && seeAll) stats.push({ ico: 'heart', label: 'PV do grupo', value: `${pv.v}/${pv.m}` });
     return toolFrame({
       tool: 'grupo', extra: 't20tk-eng t20tk-grupo', actor: this.actor, who: this.actor && !isMember(this.actor, group) ? 'fora do grupo' : '',
       eyebrow: 'Grupo', title: group.name,
-      subtitle: 'Quem está no grupo, o melhor de cada perícia, o estoque em comum, os laços entre os personagens e o tesouro dos combates.'
+      subtitle: 'Cartões dos personagens, o melhor do grupo em cada perícia, estoque comum e tesouro.',
+      chips: [{ ico: 'users', text: `${members.length} ${members.length === 1 ? 'personagem' : 'personagens'}` }, gmUser ? { ico: 'crown', text: `Mestre: ${gmUser.name}` } : null].filter(Boolean),
+      stats
     }, `${tabs}${body}`);
   }
 
   #renderMembers(group, members) {
     const gm = !!game.user?.isGM;
-    const gmBar = gm ? `<section class="t20tk-fab-section t20tk-gr-gm" data-grupo-settings>
+    const gmBar = gm ? `<details class="t20tk-gr-config"${members.length ? '' : ' open'}><summary>${ico('gear')}Configurar grupo e ações do mestre</summary><section class="t20tk-fab-section t20tk-gr-gm" data-grupo-settings>
       <div class="t20tk-loja-grid">
         <label class="t20tk-pl-field">Nome do grupo <input type="text" name="name" value="${escapeHtml(group.name)}"></label>
         <label class="t20tk-pl-field">PV e PM dos colegas <select name="vitals">${VITALS_MODES.map(m => `<option value="${m.value}" ${m.value === group.vitals ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
@@ -110,20 +176,21 @@ export class GrupoApp extends ApplicationV2 {
         ${getStash(group) ? '' : '<button type="button" class="t20tk-ui-button" data-action="createStash"><i class="fa-solid fa-box-archive" inert></i> Criar estoque</button>'}
       </div>
       <div class="t20tk-loja-drop" data-grupo-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste personagens para cá</div>
-    </section>${members.length ? this.#renderGmTools(members) : ''}` : '';
-    if (!members.length) return `${gmBar}<p class="t20tk-bz-empty">${gm ? 'Nenhum membro ainda. Adicione os personagens dos jogadores ou arraste fichas.' : 'O mestre ainda não montou o grupo.'}</p>`;
-    const cards = members.map(memberCard).map(c => `<article class="t20tk-gr-card${this.actor?.id === c.id ? ' is-self' : ''}">
-      <button type="button" class="t20tk-gr-portrait" data-action="openActor" data-id="${c.id}" aria-label="Abrir ficha de ${escapeHtml(c.name)}"><img src="${escapeHtml(c.img)}" alt=""></button>
-      <div class="t20tk-gr-body">
-        <h3>${escapeHtml(c.name)}</h3>
-        <p class="t20tk-gr-sub">${escapeHtml([c.race, c.classes].filter(Boolean).join(' · ') || 'sem classe')}${c.level ? ` · nível ${c.level}` : ''}</p>
-        ${bar('PV', c.pv, group.vitals, gm || c.owner)}${bar('PM', c.pm, group.vitals, gm || c.owner)}
-        <div class="t20tk-gr-stats"><span>Defesa <b>${c.defesa}</b></span><span>Bolsa <b>${escapeHtml(formatTC(c.money))}</b></span></div>
-        <ul class="t20tk-gr-top">${c.top.map(s => `<li${s.trained ? ' class="is-trained"' : ''}>${escapeHtml(s.label)} <b>${sign(s.value)}</b></li>`).join('')}</ul>
-        ${gm ? `<button type="button" class="t20tk-bz-link" data-action="removeMember" data-id="${c.id}">Tirar do grupo</button>` : ''}
-      </div>
-    </article>`).join('');
-    return `${gmBar}<div class="t20tk-gr-cards">${cards}</div>`;
+    </section>${members.length ? this.#renderGmTools(members) : ''}</details>` : '';
+    if (!members.length) return `<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">${gm ? 'Nenhum personagem no grupo. Adicione os personagens dos jogadores ou arraste fichas.' : 'O mestre ainda não montou o grupo.'}</p></div>${gmBar}`;
+    const cards = members.map(m => portraitHTML(m, memberCard(m), { self: this.actor?.id === m.id, mode: group.vitals, gm }));
+    const level = groupLevel(members);
+    const s = getStash(group);
+    const foot = `<footer class="t20tk-gr-foot">
+      <span class="t20tk-gr-foot-lead">Nível do grupo ${level} · ${members.length} ${members.length === 1 ? 'membro' : 'membros'}</span><span class="t20tk-gr-foot-fill"></span>
+      ${s ? `<span class="t20tk-gr-foot-kpi" data-tone="gold">${ico('coins')}<small>Caixa</small><b>${escapeHtml(formatTC(totalTC(coinsOf(s))))}</b></span>
+      <span class="t20tk-gr-foot-kpi">${ico('backpack')}<small>Estoque</small><b>${stashItems(s).length} itens</b></span>` : ''}
+      <span class="t20tk-gr-foot-fill"></span>
+      ${gm ? `<button type="button" class="t20tk-ui-button" data-action="rest">${ico('moon')}Descanso do grupo</button>` : ''}
+      <button type="button" class="t20tk-ui-button" data-action="refresh">${ico('refresh')}Atualizar</button>
+      ${gm ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="addPlayers">${ico('plus')}Adicionar membro</button>` : ''}
+    </footer>`;
+    return `<div class="t20tk-gr-portraits" data-grupo-drop-row>${cards.join('')}</div>${foot}${gmBar}`;
   }
 
   /** Mestre: descanso do grupo e pedido de teste de perícia. */
@@ -400,10 +467,18 @@ export class GrupoApp extends ApplicationV2 {
 
   static async #onRemoveMember(event, target) { await removeMember(target.dataset.id); }
   static async #onCreateStash() { await this.#run(() => createStash()); this.render(); }
+
   static #onOpenActor(event, target) {
     const a = game.actors.get(target.dataset.id);
+    // Shift+clique: seleciona o token na cena em vez de abrir a ficha.
+    if (event?.shiftKey) {
+      const t = a?.getActiveTokens?.()[0];
+      if (t && (t.isOwner || game.user?.isGM)) { t.control({ releaseOthers: true }); return; }
+    }
     if (a?.testUserPermission(game.user, 'LIMITED')) a.sheet?.render(true);
   }
+
+  static #onRefresh() { return this.render(); }
 
   static async #onCoins(event, target) {
     if (!this.actor) return;
