@@ -6,7 +6,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
@@ -89,16 +89,33 @@ export class BasesApp extends ApplicationV2 {
     const view = base ? this.ui.view : 'nova';
     const list = visibleBases();
     const picker = list.length > 1 ? `<label class="t20tk-pl-field t20tk-ba-pick">Base <select name="baseId">${list.map(b => opt(b.id, b.name, b.id === base?.id)).join('')}</select></label>` : '';
-    const tabs = `<div class="t20tk-es-tabs" role="tablist">${VIEWS.filter(([id]) => base || id === 'nova').map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${view === id}">${label}${id === 'comodos' && base ? ` <span class="t20tk-count">${stateOf(base).rooms.length}/${maxRooms(stateOf(base))}</span>` : ''}</button>`).join('')}${picker}</div>`;
+    const ICO = { geral: 'eye', comodos: 'home', mobilias: 'package', nova: 'plus' };
+    const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.filter(([id]) => base || id === 'nova').map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${view === id}">${ico(ICO[id])}${label}${id === 'comodos' && base ? ` <span class="t20tk-count">${stateOf(base).rooms.length}/${maxRooms(stateOf(base))}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span>${picker}</div>`;
     const body = view === 'nova' ? this.#renderNew()
       : view === 'comodos' ? this.#renderRooms(base)
         : view === 'mobilias' ? this.#renderFurniture(base)
           : this.#renderOverview(base);
-    return toolFrame({
+    // Figma "Bases": porte, segurança, manutenção e cômodos no herói; quem paga e o teste no painel.
+    const frame = {
       tool: 'bases', extra: 't20tk-eng t20tk-bases', actor: this.actor, who: base && this.actor ? (isResident(base, this.actor) ? 'residente' : 'não mora aqui') : '',
       eyebrow: 'Bases', title: base?.name ?? 'Nenhuma base ainda',
-      subtitle: `Um lar para o grupo: cômodos, mobílias, segurança e manutenção (${PAGE}).`
-    }, `${tabs}${body}`);
+      subtitle: `Base de grupo (${PAGE}): cômodos, mobílias, segurança e manutenção. Os benefícios entram na ficha de quem mora aqui.`
+    };
+    let side = '';
+    if (base) {
+      const state = stateOf(base);
+      const p = porteOf(state.porte);
+      const residents = residentIds(base).map(id => game.actors.get(id)).filter(Boolean);
+      frame.stats = [{ ico: 'home', label: 'Porte', value: p.label }, { ico: 'shield', label: 'Segurança', value: `+${security(state).total}` }, { ico: 'coins', label: 'Manutenção', value: tib(p.upkeep), tone: 'gold' }, { ico: 'package', label: 'Cômodos', value: `${state.rooms.length}/${p.rooms}` }];
+      frame.chips = [{ ico: 'users', text: `${residents.length} residente${residents.length === 1 ? '' : 's'}` }, tipoOf(state.tipo) ? { ico: 'star', text: tipoOf(state.tipo).label } : null].filter(Boolean);
+      const resHTML = residents.length ? `<ul class="t20tk-loja-slines">${residents.map(r => `<li class="t20tk-loja-sline"><span class="t20tk-gr-item-ico">${r.img ? `<img src="${escapeHtml(r.img)}" alt="">` : ico('user')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(r.name)}</b><small>nível ${r.system?.attributes?.nivel?.value ?? '—'}</small></span></li>`).join('')}</ul>` : '<p class="t20tk-bz-note">Ninguém mora aqui ainda.</p>';
+      side = `<h4 class="t20tk-gr-sidehead">${ico('users')}Residentes</h4>${resHTML}
+        <p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Benefícios viram efeitos na ficha enquanto o personagem mora na base.</p>
+        `;
+    }
+    return toolFrame(frame, side
+      ? `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${tabs}${body}</div><aside class="t20tk-gr-side">${side}</aside></div>`
+      : `${tabs}${body}`);
   }
 
   /** Quem paga, qual perícia testa, bônus e "sem custo" do mestre. */

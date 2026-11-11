@@ -7,7 +7,7 @@
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { KINDS } from '../grupo/tesouro-rules.js';
@@ -80,9 +80,21 @@ export class EncontrosApp extends ApplicationV2 {
       this.loading ??= threatIndex().then(list => { this.threats = list; this.loading = null; this.render(); });
       return frame('<p class="t20tk-bz-empty"><i class="fa-solid fa-spinner fa-spin" inert></i> Lendo as ameaças dos compêndios…</p>', '');
     }
-    const tabs = `<div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'salvos' ? ` <span class="t20tk-count">${getStore().saved.length}</span>` : ''}</button>`).join('')}</div>`;
-    const body = this.ui.view === 'salvos' ? this.#renderSaved() : `<div class="t20tk-en-cols">${this.#renderThreats()}${this.#renderEncounter()}</div>`;
-    return frame(`${tabs}${body}`, 'Monte combates pelo ND com as ameaças dos compêndios, transforme criaturas em Chefe Final ou Bando, coloque na cena e role o tesouro.');
+    const ICO = { montar: 'swords', salvos: 'save' };
+    const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${ico(ICO[id])}${label}${id === 'salvos' ? ` <span class="t20tk-count">${getStore().saved.length}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span></div>`;
+    const subtitle = 'Ameaças dos compêndios e do Bestiário de Arton, ND do encontro, Chefe Final e Bando.';
+    if (this.ui.view === 'salvos') return frame(`${tabs}${this.#renderSaved()}`, subtitle);
+    // Figma "Encontros": estrutura, o que está no encontro e a busca de ameaças à esquerda; Resumo e ações no painel.
+    const e = this.#renderEncounter();
+    const main = `${tabs}<section class="t20tk-en-encounter">${e.builder}
+        <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('swords')}No encontro<span class="t20tk-grim-n">${this.enc.entries.length} grupo${this.enc.entries.length === 1 ? '' : 's'}</span></h4>${e.entries}</section>
+      ${this.#renderThreats()}`;
+    const side = `<h4 class="t20tk-gr-sidehead">${ico('skull')}Resumo</h4>${e.head}<div class="t20tk-en-side-actions">${e.actions}</div>`;
+    return toolFrame({
+      tool: 'encontros', extra: 't20tk-eng t20tk-encontros', actor: false, eyebrow: 'Mestre', title: this.enc.name || 'Encontros', subtitle,
+      chips: [{ ico: 'users', text: `Grupo: ${this.enc.characters} × nível ${this.enc.level}` }],
+      stats: [{ ico: 'skull', label: 'ND', value: e.sum.nd ? ndLabel(e.sum.nd) : '—' }, { ico: 'star', label: 'XP', value: e.sum.xp.total ? e.sum.xp.total.toLocaleString('pt-BR') : '—', tone: 'gold' }, { ico: 'alert', label: 'Dificuldade', value: (s => s.charAt(0).toUpperCase() + s.slice(1))(String(e.diff.label).split(' (')[0]) }]
+    }, `<div class="t20tk-gr-split t20tk-en-cols"><div class="t20tk-gr-col">${main}</div><aside class="t20tk-gr-side t20tk-en-side">${side}</aside></div>`);
   }
 
   #renderThreats() {
@@ -200,7 +212,7 @@ export class EncontrosApp extends ApplicationV2 {
         <button type="button" class="t20tk-ui-button" data-action="clear"><i class="fa-solid fa-file" inert></i> Novo</button>
       </div>
     </div>`;
-    return `<section class="t20tk-fab-section t20tk-en-encounter">${head}${builder}${entries}${actions}</section>`;
+    return { head, builder, entries, actions, sum, diff };
   }
 
   #renderSaved() {

@@ -35,7 +35,7 @@ export function apiBatch(context) {
     it('Aparência: preset e modo por usuário, aplicados na hora nas janelas abertas', async () => {
       const oldPreset = api.theme.preset();
       const oldMode = game.settings.get('t20-toolkit', 'theme');
-      const accent = el => getComputedStyle(el.querySelector('h3')).color; // os h3 do painel usam --t20-accent
+      const accent = el => getComputedStyle(el.querySelector('[data-t20-preset][aria-pressed="true"]')).borderTopColor; // o preset escolhido tem borda --t20-accent
       let panel;
       try {
         assert.strictEqual(game.settings.settings.get('t20-toolkit.preset').scope, 'user');

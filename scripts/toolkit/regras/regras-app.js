@@ -5,7 +5,7 @@
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { getTableRules, setTableRules, ATTRIBUTE_METHODS } from '../core/table-rules.js';
 import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
@@ -179,7 +179,14 @@ export class RegrasApp extends ApplicationV2 {
       ${autoPolicy('grimorioGuard')}
       <p class="t20tk-bz-note">As mudanças valem na hora para todo o mundo. Personagens já criados não mudam. Passe o mouse na etiqueta de impacto para ver o porquê.</p>
     </div>`;
-    return toolFrame({ tool: 'regras', extra: 't20tk-rg', actor: false, eyebrow: 'Mestre', title: 'Regras da mesa', subtitle: 'Regras opcionais dos livros e homebrews da campanha.' }, body);
+    // Figma "Regras da mesa": as regras à esquerda; o painel explica o impacto e abre a Configuração guiada.
+    const side = `<h4 class="t20tk-gr-sidehead">${ico('sliders')}Como funciona</h4>
+      <p class="t20tk-bz-note">Cada regra mostra a página do livro e, nas ferramentas de jogo, o impacto no desempenho da mesa. A mudança vale na hora para todos.</p>
+      <ul class="t20tk-gr-kv"><li>${ico('zap')}<span>Impacto alto</span><b data-tone="error">automação em todo turno</b></li><li>${ico('alert')}<span>Impacto médio</span><b>em algumas cenas</b></li><li>${ico('check')}<span>Impacto baixo</span><b data-tone="ok">só quando usa</b></li></ul>
+      ${gm ? '' : `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('lock')}Só o mestre altera estas regras.</p>`}
+      <span class="t20tk-gr-tabsfill"></span>
+      ${gm ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline t20tk-gr-split-all" data-action="setupOpen">${ico('sliders')}Configuração guiada</button>` : ''}`;
+    return toolFrame({ tool: 'regras', extra: 't20tk-rg', actor: false, eyebrow: 'Mestre', title: 'Regras da mesa', subtitle: 'Escolhas do mestre para este mundo. Cada regra mostra o impacto na mesa.', chips: [{ ico: 'crown', text: 'Só o mestre' }] }, `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-rg-col">${body}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }

@@ -11,22 +11,25 @@ import {
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
 const MODES = [
-  { id: 'foundry', label: 'Seguir o Foundry', icon: 'fa-solid fa-circle-half-stroke' },
-  { id: 'light', label: 'Claro', icon: 'fa-solid fa-sun' },
-  { id: 'dark', label: 'Escuro', icon: 'fa-solid fa-moon' }
+  { id: 'light', label: 'Claro', ico: 'sun' },
+  { id: 'dark', label: 'Escuro', ico: 'moon' },
+  { id: 'foundry', label: 'Seguir o Foundry', ico: 'dice' }
 ];
+const icoHTML = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
 
+/** Figma "Sobreposição / Aparência": modo (claro, escuro, Foundry), os 10 presets em duas colunas e o aviso. */
 export function appearanceHTML({ preset = getToolkitPreset(), theme = getToolkitTheme(), mode = getToolkitThemeChoice() || 'foundry' } = {}) {
+  const dark = theme === 'dark';
   const swatch = p => `<button type="button" class="t20tk-ap-preset" data-action="preset" data-t20-preset="${p.id}" aria-pressed="${p.id === preset}" title="${escapeHtml(p.label)}">
-      <span class="t20tk-ap-swatch" aria-hidden="true">${p.swatch.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+      <span class="t20tk-ap-swatch" aria-hidden="true"><i style="background:${dark ? p.swatch[3] : p.swatch[1]}"></i><i style="background:${dark ? p.swatch[2] : p.swatch[0]}"></i></span>
       <span class="t20tk-ap-name">${escapeHtml(p.label)}</span></button>`;
-  const group = (g, title) => `<h3>${title}</h3><div class="t20tk-ap-grid">${TOOLKIT_PRESETS.filter(p => p.group === g).map(swatch).join('')}</div>`;
   return `<div class="t20tk-shell t20tk-appearance ${themeClasses(theme)}" ${themeAttrs(theme, preset)}>
-    <p class="t20tk-ap-hint">Só para você: não muda o que os outros jogadores veem.</p>
+    <h2 class="t20tk-ap-title">${icoHTML('palette')}Aparência</h2>
     <h3>Modo</h3>
-    <div class="t20tk-ap-modes" role="group" aria-label="Modo">${MODES.map(m => `<button type="button" data-action="mode" data-t20-mode="${m.id}" aria-pressed="${m.id === mode}"><i class="${m.icon}" inert></i> ${m.label}</button>`).join('')}</div>
-    ${group('base', 'Cores')}
-    ${group('aventura', 'Aventuras')}
+    <div class="t20tk-ap-modes" role="group" aria-label="Modo">${MODES.map(m => `<button type="button" data-action="mode" data-t20-mode="${m.id}" aria-pressed="${m.id === mode}">${icoHTML(m.ico)}${m.label}</button>`).join('')}</div>
+    <h3>Preset (regra 60 · 30 · 10)</h3>
+    <div class="t20tk-ap-grid">${TOOLKIT_PRESETS.map(swatch).join('')}</div>
+    <p class="t20tk-ap-hint">${icoHTML('eye')}Só para você: vale para todas as janelas do Toolkit e não muda o que os outros jogadores veem.</p>
   </div>`;
 }
 
