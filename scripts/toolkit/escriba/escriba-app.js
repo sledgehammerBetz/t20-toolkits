@@ -15,7 +15,6 @@ import { getSpellIndex } from '../core/spell-index.js';
 import { copyCost, checkRequirements, canCopy } from './escriba-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { cardHTML } from '../ui/components.js';
 import { postCard } from '../ui/chat.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -109,7 +108,7 @@ export class EscribaApp extends ApplicationV2 {
     const frame = { tool: 'escriba', extra: 't20tk-es', actor: this.actor, who: c?.arc ? `${escapeHtml(c.arc.label)} ${c.arc.level} · até ${c.maxCircle}º círculo` : 'sem Arcanista', eyebrow: 'Magias e estudo', title: 'Escriba Arcano', subtitle: 'Copie magias de pergaminhos e grimórios: 1 dia e T$ 250 por PM. Não gasta escolhas de nível.' };
     if (!this.actor) return toolFrame({ ...frame, who: '' }, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p></div>');
     const rows = this.#rows();
-    frame.stats = [{ ico: 'scroll', label: 'Fontes', value: rows.length }, { ico: 'book2', label: 'Copiadas', value: c.copied.length }, { ico: 'coins', label: 'Tibares', value: money(c.gold), tone: 'gold' }];
+    frame.stats = [{ ico: 'scroll', label: 'Pergaminhos', value: c.scrolls.length }, { ico: 'book2', label: 'Copiadas', value: c.copied.length }, { ico: 'coins', label: 'Tibares', value: money(c.gold), tone: 'gold' }];
     frame.chips = [c.arc ? { ico: 'wand', text: `${this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0]} · ${c.arc.label} ${c.arc.level}` } : null, { ico: 'coins', text: money(c.gold) }].filter(Boolean);
     // Figma: requisitos em etiquetas, fontes em linhas com os dias, o custo e Copiar.
     const req = c.req.items.map(i => `<span class="t20tk-es-reqchip" data-ok="${i.ok}" title="${escapeHtml(i.note ?? '')}">${ico(i.ok === true ? 'check' : i.ok === false ? 'x' : 'alert')}${escapeHtml(i.label)}</span>`).join('');
