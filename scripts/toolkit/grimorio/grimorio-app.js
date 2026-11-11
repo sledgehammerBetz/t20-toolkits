@@ -148,7 +148,7 @@ export class GrimorioApp extends ApplicationV2 {
       ${bar('clock', 'Minutos de estudo', c.studiedToday ? 60 : 0, 60)}
       <ul class="t20tk-gr-kv">${kv('clock', 'Duração', '1 hora')}${kv('book2', 'Conhece', `${c.known.length} arcanas`)}${kv('alert', 'Hoje', c.studiedToday ? 'já estudou' : 'pode estudar', c.studiedToday ? 'error' : 'ok')}</ul>
       <p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Trocar magias só no próximo estudo (uma vez por dia, no relógio do mundo). JdA p. 37.</p>
-      ${gm ? `<label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" name="advanceTime"> Avançar o relógio do mundo em 1 hora</label>` : ''}
+      ${gm ? `<label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" name="advanceTime" ${this.advanceTime ? 'checked' : ''}> Avançar o relógio do mundo em 1 hora</label>` : ''}
       <div class="t20tk-gr-pair">${gm && c.studiedToday ? `<button type="button" class="t20tk-ui-button" data-action="release">${ico('undo')}Liberar memorização</button>` : ''}<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="openBuscador">${ico('search')}Abrir no Buscador</button></div>
       <span class="t20tk-gr-tabsfill"></span>
       <button type="button" class="t20tk-ui-button t20tk-ui-button--primary t20tk-gr-split-all" data-action="study" ${locked || !this.actor.isOwner ? 'disabled' : ''}>${ico('book2')}Estudar e memorizar</button>`;
@@ -160,6 +160,8 @@ export class GrimorioApp extends ApplicationV2 {
   _onRender() {
     const root = this.element;
     root.querySelector('[data-grim-filters]')?.addEventListener('toggle', ev => { this.filtersOpen = ev.target.open; });
+    // A caixa do relógio fica guardada na janela: marcar magias redesenha o painel e não pode desmarcá-la.
+    root.querySelector('input[name="advanceTime"]')?.addEventListener('change', ev => { this.advanceTime = ev.target.checked; });
     // A escolha muda as cartas e as linhas: guarda a seleção e desenha de novo (sem recarregar a ficha).
     root.querySelectorAll('input[name="memorize"]').forEach(b => b.addEventListener('change', () => {
       this.pending = new Set([...root.querySelectorAll('input[name="memorize"]')].filter(x => x.checked).map(x => x.value));
@@ -212,7 +214,7 @@ export class GrimorioApp extends ApplicationV2 {
       if (!actor.getFlag('tormenta20', 'mago')) flagUpdate['flags.tormenta20.mago'] = true; // liga o sol de "preparada" na ficha
       await Promise.all([updates.length ? actor.updateEmbeddedDocuments('Item', updates) : null, actor.update(flagUpdate)]);
       this.pending = null;
-      const advance = this.element.querySelector('input[name="advanceTime"]')?.checked;
+      const advance = this.advanceTime ?? this.element.querySelector('input[name="advanceTime"]')?.checked;
       if (advance && game.user.isGM) await game.time.advance(3600);
       const memo = c.known.filter(s => chosen.has(s.id));
       await postCard(actor, {
