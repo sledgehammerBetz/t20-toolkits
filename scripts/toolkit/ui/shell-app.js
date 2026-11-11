@@ -81,6 +81,7 @@ export class ToolkitShell extends ApplicationV2 {
     position: { width: 1440, height: 900 },
     actions: {
       t20tkShellPalette: () => openAppearance(),
+      t20tkShellAlerts: function () { return navigateTool({ actor: this.current?.actor ?? this.actor }, { dataset: { tool: 'hub' } }); },
       t20tkShellMinimize: function () { return this.minimized ? this.maximize() : this.minimize(); }
     }
   };
@@ -92,7 +93,7 @@ export class ToolkitShell extends ApplicationV2 {
 
   get tool() { return toolOf(this.current); }
   /** Barra de título do Figma: "T20 TOOLKIT · NOME DA FERRAMENTA". */
-  get title() { const t = toolInfo(this.tool); return t && t.id !== 'hub' ? `T20 Toolkit · ${toolName(t)}` : 'T20 Toolkit'; }
+  get title() { const t = toolInfo(this.tool) ?? toolInfo('hub'); return `T20 Toolkit · ${toolName(t)}`; }
   get slot() { return this.element?.querySelector('.t20tk-host-slot') ?? null; }
 
   async _renderHTML() {
@@ -115,7 +116,8 @@ export class ToolkitShell extends ApplicationV2 {
     el.dataset.preset = getToolkitPreset();
     const close = el.querySelector('.window-header [data-action="close"]');
     close?.insertAdjacentHTML('beforebegin',
-      `<button type="button" class="header-control t20tk-head-btn" data-action="t20tkShellPalette" data-tooltip="Aparência" aria-label="Aparência">${ico('palette')}</button>`
+      `<button type="button" class="header-control t20tk-head-btn" data-action="t20tkShellAlerts" data-tooltip="Avisos e novidades (Início)" aria-label="Avisos e novidades">${ico('bell')}</button>`
+      + `<button type="button" class="header-control t20tk-head-btn" data-action="t20tkShellPalette" data-tooltip="Aparência" aria-label="Aparência">${ico('palette')}</button>`
       + `<button type="button" class="header-control t20tk-head-btn" data-action="t20tkShellMinimize" data-tooltip="Minimizar" aria-label="Minimizar">${ico('minus')}</button>`);
     if (close) { close.classList.remove('fa-solid', 'fa-xmark'); close.innerHTML = ico('x'); }
     el.querySelector('.t20tk-host-menu')?.addEventListener('click', event => {

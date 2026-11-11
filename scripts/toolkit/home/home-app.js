@@ -201,7 +201,7 @@ export class HomeApp extends ApplicationV2 {
   }
 
   #renderActor(s) {
-    const toolName = id => TOOLKIT_FEATURES.find(f => f.id === id)?.title ?? id;
+    const toolName = id => toolInfo(TOOL_OF[id] ?? id)?.label ?? TOOLKIT_FEATURES.find(f => f.id === id)?.title ?? id;
     const card = t => `<article class="t20tk-home-cont" data-tone="${t.tone ?? 'info'}">
         <header><span class="t20tk-home-tile">${ico(this.#toolIco(t.tool))}</span><span class="t20tk-home-cont-name"><b>${escapeHtml(toolName(t.tool))}</b></span>${t.tone === 'warn' ? `<span class="t20tk-home-tag">${ico('alert')}Pendente</span>` : ''}</header>
         <p>${escapeHtml(t.text)}</p>
@@ -216,7 +216,7 @@ export class HomeApp extends ApplicationV2 {
   }
 
   #renderTools(relevant) {
-    const tool = f => `<button type="button" class="t20tk-home-tool" data-action="openTool" data-tool="${f.id}" title="${escapeHtml(f.description)}"><span class="t20tk-home-tile">${ico(this.#toolIco(f.id))}</span><span><b>${escapeHtml(f.title)}</b><small>${escapeHtml(f.short ?? '')}</small></span></button>`;
+    const tool = f => `<button type="button" class="t20tk-home-tool" data-action="openTool" data-tool="${f.id}" title="${escapeHtml(f.description)}"><span class="t20tk-home-tile">${ico(this.#toolIco(f.id))}</span><span><b>${escapeHtml(toolInfo(TOOL_OF[f.id] ?? f.id)?.label ?? f.title)}</b><small>${escapeHtml(f.short ?? '')}</small></span></button>`;
     const avail = TOOLKIT_FEATURES.filter(f => ['available', 'preview'].includes(f.status) && (!['regras', 'homebrew', 'encontros'].includes(f.id) || game.user?.isGM));
     const ordered = [...avail.filter(f => relevant.has(f.id)), ...avail.filter(f => !relevant.has(f.id))];
     return `${this.#section('star', 'Todas as ferramentas', ordered.length)}
