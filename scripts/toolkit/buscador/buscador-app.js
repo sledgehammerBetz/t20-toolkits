@@ -14,7 +14,7 @@ import { readSchools, casterContext } from '../core/caster-context.js';
 import { refreshCompendiumIndex } from '../core/spell-index.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -25,7 +25,8 @@ function t20Label(map, key) {
   const text = typeof raw === 'string' ? raw : raw?.label;
   return text ? game.i18n.localize(text) : key;
 }
-const STATUS_LABEL = { allowed: 'Pode aprender', review: 'Conferir', blocked: 'Fora da regra', owned: 'Na ficha' };
+const STATUS_LABEL = { allowed: 'Pode aprender', review: 'Conferir', blocked: 'Fora da regra', owned: 'Já conhece' };
+const STATUS_ICO = { allowed: 'check', review: 'alert', blocked: 'lock', owned: 'book2' };
 
 export { readSchools, casterContext };
 
@@ -137,12 +138,10 @@ export class BuscadorApp extends ApplicationV2 {
       eyebrow: 'Consulta', title: 'Buscador de Magias',
       subtitle: this.actor ? `Todas as magias dos compêndios. Mostra na hora o que ${escapeHtml(this.actor.name)} pode aprender.` : 'Explore o catálogo. Abra pela ficha para conferir a classe.',
       ...this.#hero()
-    }, `${this.#renderPickBanner()}${this.#renderProfiles()}
-      ${this.#renderFilters()}
-      <div class="t20tk-bz-body">
-        <ol class="t20tk-bz-list" data-region="results">${this.#renderResults()}</ol>
-        <aside class="t20tk-bz-detail" data-region="detail">${this.#renderDetail()}</aside>
-      </div>`);
+    }, `<div class="t20tk-gr-split t20tk-bz-split"><div class="t20tk-gr-col">${this.#renderPickBanner()}${this.#renderProfiles()}
+        ${this.#renderFilters()}
+        <ol class="t20tk-gr-items t20tk-bz-rows" data-region="results">${this.#renderResults()}</ol>
+      </div><aside class="t20tk-gr-side t20tk-bz-detail" data-region="detail">${this.#renderDetail()}</aside></div>`);
   }
 
   /** Etiquetas e números do herói (Figma "Buscador de Magias"). */
@@ -283,56 +282,45 @@ export class BuscadorApp extends ApplicationV2 {
     const rows = this.filtered();
     if (!this.index.spells.length) return `<li class="t20tk-bz-empty">Nenhuma magia encontrada nos compêndios. Confira se o sistema Tormenta20 está ativo.</li>`;
     if (!rows.length) return `<li class="t20tk-bz-empty">Nenhuma magia com esses filtros.</li>`;
+    // Linha do Figma: ícone, nome com o estado (Pode aprender, Na ficha, Fora da regra), escola · círculo · PM · alcance e Aprender.
     return rows.map(({ spell, status, reasons, via }) => {
       const selected = this.filters.selected === spell.uuid;
       const canAdd = this.actor?.isOwner && status !== 'owned' && (status !== 'blocked' || game.user.isGM);
-      const addLabel = status === 'allowed' ? 'Adicionar' : 'Adicionar…';
-      const line1 = [SPELL_TYPES[spell.type] ?? spell.type, SPELL_SCHOOLS[spell.school] ?? spell.school, spell.cost ? `${spell.cost} PM` : '', t20Label('abilityActivationTypes', spell.execution)].filter(Boolean).join(' • ');
-      const line2 = [t20Label('distanceUnits', spell.range), spell.durationUnits ? t20Label('timePeriods', spell.durationUnits) : '', spell.resistance || 'Sem resistência'].filter(Boolean).join(' • ');
-      return `<li class="t20tk-bz-row t20tk-card ${selected ? 'is-selected' : ''}" data-status="${status}">
-        <button type="button" class="t20tk-bz-main" data-action="select" data-uuid="${spell.uuid}" aria-pressed="${selected}">
-          <img src="${escapeHtml(spell.img)}" alt="" loading="lazy">
-          <span class="t20tk-card-copy">
-            <span class="t20tk-bz-name">${escapeHtml(spell.name)}</span>
-            <span class="t20tk-card-meta">${escapeHtml(line1)}</span>
-            <span class="t20tk-card-sub">${escapeHtml(line2)}</span>
-            <span class="t20tk-card-source">${escapeHtml(spell.book || spell.packLabel)}</span>
-            ${viaTags(via)}
-          </span>
-        </button>
-        <span class="t20tk-card-side">
-          <span class="t20tk-pill">${spell.circle ?? '?'}º</span>
-          <span class="t20tk-bz-status" title="${escapeHtml(reasons.join(' '))}">${STATUS_LABEL[status]}</span>
-          ${canAdd ? `<button type="button" class="t20tk-ui-button ${status === 'allowed' ? 't20tk-ui-button--primary' : ''}" data-action="add" data-uuid="${spell.uuid}">${addLabel}</button>` : ''}
-        </span>
+      const meta = [SPELL_SCHOOLS[spell.school] ?? spell.school, spell.circle ? `${spell.circle}º` : '', spell.cost ? `${spell.cost} PM` : '', t20Label('distanceUnits', spell.range)].filter(Boolean).join(' · ');
+      const badge = this.actor ? `<span class="t20tk-bz-badge" data-status="${status}" title="${escapeHtml(reasons.join(' '))}">${ico(STATUS_ICO[status])}${STATUS_LABEL[status]}</span>` : '';
+      return `<li class="t20tk-gr-item t20tk-bz-row${selected ? ' is-lead is-selected' : ''}" data-status="${status}" data-action="select" data-uuid="${spell.uuid}" aria-selected="${selected}">
+        <span class="t20tk-gr-item-ico">${spell.img && !/mystery/.test(spell.img) ? `<img src="${escapeHtml(spell.img)}" alt="" loading="lazy">` : ico('wand')}</span>
+        <span class="t20tk-gr-item-text"><b>${escapeHtml(spell.name)}${badge}</b><small title="${escapeHtml(spell.book || spell.packLabel)}">${ico(spell.type === 'div' ? 'sun' : 'wand')}${escapeHtml(meta)}</small>${viaTags(via)}</span>
+        <span class="t20tk-gr-item-act">${canAdd ? `<button type="button" class="t20tk-ui-button${status === 'allowed' && selected ? ' t20tk-ui-button--primary' : ''}" data-action="add" data-uuid="${spell.uuid}">${ico('plus')}${status === 'allowed' ? 'Aprender' : 'Aprender…'}</button>` : ''}</span>
       </li>`;
     }).join('');
   }
 
   #renderDetail() {
     const uuid = this.filters.selected;
-    if (!uuid) return `<p class="t20tk-bz-empty">Escolha uma magia na lista para ver a descrição e os aprimoramentos.</p>`;
+    if (!uuid) return `<h4 class="t20tk-gr-sidehead">${ico('wand')}Magia</h4><p class="t20tk-bz-note">Escolha uma magia na lista para ver a descrição e os aprimoramentos.</p>`;
     const d = this.details.get(uuid);
-    if (!d) return `<p class="t20tk-bz-empty">Carregando…</p>`;
+    if (!d) return `<h4 class="t20tk-gr-sidehead">${ico('wand')}Magia</h4><p class="t20tk-bz-note">Carregando…</p>`;
     if (d.error) return `<p class="t20tk-bz-warn">${escapeHtml(d.error)}</p>`;
     const row = this.row(uuid);
     const reasons = row?.reasons?.length ? `<ul class="t20tk-bz-reasons">${row.reasons.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>` : '';
     const s = d.system;
-    const metric = (k, v) => `<div class="t20tk-metric"><span>${k}</span><strong>${escapeHtml(v || '—')}</strong></div>`;
+    const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${escapeHtml(v || '—')}</b></li>`;
     const duration = s.duracao?.special || [s.duracao?.value, t20Label('timePeriods', s.duracao?.units)].filter(Boolean).join(' ');
-    const more = [['Alvo', s.alvo], ['Área', s.area], ['Efeito', s.efeito], ['Fonte', s.source || d.pack]].map(([k, v]) => metric(k, v)).join('');
+    const tag = (icon, text) => text ? `<span class="t20tk-bz-tag">${ico(icon)}${escapeHtml(text)}</span>` : '';
     const enh = d.enhancements.length
-      ? `<div class="t20tk-enh">${d.enhancements.map(e => `<div class="t20tk-enh-row"><span class="t20tk-enh-cost">${e.cost ? `+${escapeHtml(e.cost)} PM` : 'Especial'}</span><div>${escapeHtml(e.text)}</div></div>`).join('')}</div>`
-      : '<p class="t20tk-bz-note">Sem aprimoramentos cadastrados.</p>';
-    return `<div class="t20tk-detail-head"><img src="${escapeHtml(d.img ?? row?.spell?.img ?? '')}" alt=""><div>
-        <p class="t20tk-eyebrow">Detalhes da magia</p><h3>${escapeHtml(d.name)}</h3>
-        <div class="t20tk-pills"><span class="t20tk-pill">${Number(s.circulo)}º círculo</span>${s.ativacao?.custo ? `<span class="t20tk-pill">${escapeHtml(s.ativacao.custo)} PM</span>` : ''}<span class="t20tk-pill">${escapeHtml(SPELL_TYPES[s.tipo] ?? s.tipo)}</span><span class="t20tk-pill">${escapeHtml(SPELL_SCHOOLS[s.escola] ?? s.escola)}</span></div>
-      </div></div>
+      ? `<h4 class="t20tk-gr-sidehead">${ico('up')}Aprimoramentos</h4><ul class="t20tk-bz-enh">${d.enhancements.map(e => `<li><b>${e.cost ? `+${escapeHtml(e.cost)} PM` : 'Especial'}</b><span>${escapeHtml(e.text)}</span></li>`).join('')}</ul>`
+      : '';
+    const more = [['target', 'Alvo', s.alvo], ['map', 'Área', s.area], ['zap', 'Efeito', s.efeito], ['clock', 'Duração', duration], ['book2', 'Fonte', s.source || d.pack]].filter(([, , v]) => v).map(([i, k, v]) => kv(i, k, v)).join('');
+    const canAdd = this.actor?.isOwner && row && row.status !== 'owned' && (row.status !== 'blocked' || game.user.isGM);
+    return `<h4 class="t20tk-gr-sidehead">${ico('heart')}${escapeHtml(d.name)}</h4>
+      <div class="t20tk-bz-tags">${tag(s.tipo === 'div' ? 'sun' : 'wand', SPELL_TYPES[s.tipo] ?? s.tipo)}${tag('star', `${Number(s.circulo)}º círculo`)}${tag('book2', SPELL_SCHOOLS[s.escola] ?? s.escola)}</div>
       ${reasons}
-      <div class="t20tk-metrics">${metric('Execução', t20Label('abilityActivationTypes', s.ativacao?.execucao))}${metric('Alcance', t20Label('distanceUnits', s.alcance))}${metric('Duração', duration)}${metric('Resistência', s.resistencia?.txt || 'Sem resistência')}</div>
-      <details class="t20tk-disclosure" open><summary>Descrição da magia</summary><div class="t20tk-disclosure-body t20tk-bz-description">${d.html}</div></details>
-      <details class="t20tk-disclosure"><summary>Aprimoramentos <span class="t20tk-count">${d.enhancements.length}</span></summary><div class="t20tk-disclosure-body">${enh}</div></details>
-      <details class="t20tk-disclosure"><summary>Mais características</summary><div class="t20tk-disclosure-body"><div class="t20tk-metrics">${more}</div></div></details>`;
+      <div class="t20tk-bz-description">${d.html}</div>
+      <ul class="t20tk-gr-kv">${kv('clock', 'Execução', t20Label('abilityActivationTypes', s.ativacao?.execucao))}${kv('target', 'Alcance', t20Label('distanceUnits', s.alcance))}${kv('shield', 'Resistência', s.resistencia?.txt || '—')}${kv('mana', 'Custo', s.ativacao?.custo ? `${s.ativacao.custo} PM` : '—', 'gold')}${more}</ul>
+      ${enh}
+      <span class="t20tk-gr-tabsfill"></span>
+      ${canAdd ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary t20tk-gr-split-all" data-action="add" data-uuid="${uuid}">${ico('plus')}Adicionar à ficha de ${escapeHtml(this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0])}</button>` : ''}`;
   }
 
   async #loadDetail(uuid) {
