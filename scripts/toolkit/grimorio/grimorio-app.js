@@ -226,6 +226,7 @@ export class GrimorioApp extends ApplicationV2 {
       });
       ui.notifications.info(`${memo.length} magia(s) memorizada(s).`);
     } catch (error) {
+      this.advanceTime = advance; // o estudo falhou: a escolha do relógio volta
       console.error('[T20 Toolkit] Falha ao registrar o estudo:', error);
       ui.notifications.error(`Não foi possível registrar o estudo: ${error.message}`);
     }
