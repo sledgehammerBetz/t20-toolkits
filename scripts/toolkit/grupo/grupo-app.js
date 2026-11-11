@@ -34,6 +34,8 @@ const HEROES = {
 };
 /** Ícone da perícia pelo atributo-chave (Figma: halter, pena, livro, olho, coroa). */
 const ABL_ICO = { for: 'str', con: 'str', des: 'dex', int: 'int', sab: 'eye', car: 'crown' };
+/** Ícone de cada sentimento (Figma): estrela e menos, escudo e alerta, coração e caveira. */
+const FEEL_ICO = { respeito: { pos: 'star', neg: 'minus' }, confianca: { pos: 'shield', neg: 'alert' }, afeto: { pos: 'heart', neg: 'skull' } };
 const SKILL_FILTERS = [['todas', 'Todas'], ['treinadas', 'Só treinadas'], ['oficios', 'Ofícios']];
 const joinNames = n => (n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '');
 const isOficio = r => /^of[ií]cio/i.test(r.label);
@@ -116,6 +118,12 @@ export class GrupoApp extends ApplicationV2 {
       refresh: GrupoApp.#onRefresh,
       skillFilter: GrupoApp.#onSkillFilter,
       stashFilter: GrupoApp.#onStashFilter,
+      pickBond: GrupoApp.#onPickBond,
+      bondZoom: GrupoApp.#onBondZoom,
+      bondNpcs: GrupoApp.#onBondNpcs,
+      editBond: GrupoApp.#onEditBond,
+      removeBond: GrupoApp.#onRemoveBond,
+      newBond: GrupoApp.#onNewBond,
       skillSort: GrupoApp.#onSkillSort,
       rowTest: GrupoApp.#onRowTest,
       coins: GrupoApp.#onCoins,
@@ -179,6 +187,7 @@ export class GrupoApp extends ApplicationV2 {
     const hero = HEROES[this.ui.view] ?? { title: group.name, subtitle: 'Cartões dos personagens, o melhor do grupo em cada perícia, estoque comum e tesouro.' };
     const heroStats = this.ui.view === 'pericias'
       ? [{ ico: 'users', label: 'Membros', value: members.length }, { ico: 'target', label: 'Perícias', value: members.length ? skillTable(members).length : 0 }]
+      : typeof out === 'object' && out.stats ? out.stats
       : this.ui.view === 'estoque' && s
         ? [{ ico: 'backpack', label: 'Itens', value: stashItems(s).length }, { ico: 'coins', label: 'Caixa', value: formatTC(totalTC(coinsOf(s))), tone: 'gold' }]
         : stats;
@@ -245,31 +254,94 @@ export class GrupoApp extends ApplicationV2 {
   }
 
   #renderBonds(members) {
-    if (members.length < 2) return '<p class="t20tk-bz-empty">Laços precisam de pelo menos dois membros no grupo.</p>';
-    const data = members.map(m => ({ id: m.id, name: m.name, img: m.img, bonds: actorBonds(m).filter(b => members.some(x => x.id === b.to)) }));
-    const g = bondGraph(data);
-    const name = id => members.find(m => m.id === id)?.name ?? '';
-    const tip = e => `${name(e.from)} → ${name(e.to)}: ${[e.labels.join(', '), e.note].filter(Boolean).join(' — ') || 'laço'}`;
-    const svg = `<svg class="t20tk-gr-graph" viewBox="0 0 ${g.size} ${g.size}" role="img" aria-label="Laços do grupo">
-      <defs>${['pos', 'neg', 'mix', 'none'].map(t => `<marker id="t20tk-arrow-${t}" class="is-${t}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>`).join('')}
-      ${g.nodes.map(n => `<clipPath id="t20tk-clip-${n.id}"><circle cx="${n.x}" cy="${n.y}" r="${g.r}"/></clipPath>`).join('')}</defs>
-      ${g.edges.map(e => `<line class="t20tk-gr-edge is-${e.tone}" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" marker-end="url(#t20tk-arrow-${e.tone})"><title>${escapeHtml(tip(e))}</title></line>`).join('')}
-      ${g.nodes.map(n => `<g class="t20tk-gr-node${this.actor?.id === n.id ? ' is-self' : ''}"><title>${escapeHtml(n.name)}</title><circle cx="${n.x}" cy="${n.y}" r="${g.r + 2}"/><image href="${escapeHtml(n.img)}" x="${n.x - g.r}" y="${n.y - g.r}" width="${g.r * 2}" height="${g.r * 2}" clip-path="url(#t20tk-clip-${n.id})" preserveAspectRatio="xMidYMin slice"/><text x="${n.x}" y="${n.y + g.r + 14}">${escapeHtml(n.name.split(' ')[0])}</text></g>`).join('')}
+    if (members.length < 2) return '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Laços precisam de dois personagens ou NPCs: com um membro só, ainda não há com quem criar laço.</p></div>';
+    const memberIds = new Set(members.map(m => m.id));
+    const withNpcs = this.ui.bondNpcs !== false;
+    // Aliados: NPCs e facções (fichas de fora do grupo) que algum membro tem como laço.
+    const extraIds = withNpcs ? [...new Set(members.flatMap(m => actorBonds(m).map(b => b.to)))].filter(id => !memberIds.has(id) && game.actors.get(id)) : [];
+    const extras = extraIds.map(id => { const a = game.actors.get(id); return { id, name: a.name, img: a.img }; });
+    const known = new Set([...memberIds, ...extraIds]);
+    const data = members.map(m => ({ id: m.id, name: m.name, img: m.img, bonds: actorBonds(m).filter(b => known.has(b.to)) }));
+    const g = bondGraph(data, { size: 600, nodeR: 28, extraR: 20, extras });
+    const actorName = id => (game.actors.get(id)?.name ?? '').replace(/^\[[^\]]*\]\s*/, '');
+    const short = id => actorName(id).split(' ')[0];
+    const key = e => `${e.from}:${e.to}`;
+    if (this.ui.bond && !g.edges.some(e => key(e) === this.ui.bond)) this.ui.bond = null;
+    const feel = (e, a) => ({ a, side: e.feelings?.[a.id] });
+    const vb = this.ui.bondView ?? [0, 0, g.size, g.size];
+    const edgeSVG = e => {
+      const fs = AXES.map(a => feel(e, a)).filter(f => f.side);
+      const mx = (e.x1 + e.x2) / 2, my = (e.y1 + e.y2) / 2;
+      const dx = e.x2 - e.x1, dy = e.y2 - e.y1, len = Math.hypot(dx, dy) || 1;
+      const icons = fs.map((f, i) => {
+        const t = (i - (fs.length - 1) / 2) * 20;
+        const x = mx + (dx / len) * t, y = my + (dy / len) * t;
+        return `<g class="t20tk-gr-feel is-${f.side}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8"/><foreignObject x="${(x - 5).toFixed(1)}" y="${(y - 5).toFixed(1)}" width="10" height="10">${ico(FEEL_ICO[f.a.id][f.side])}</foreignObject></g>`;
+      }).join('');
+      const sel = key(e) === this.ui.bond;
+      return `<g class="t20tk-gr-link${sel ? ' is-selected' : ''}" data-action="pickBond" data-bond="${key(e)}" tabindex="0" role="button" aria-label="${escapeHtml(`${actorName(e.from)} para ${actorName(e.to)}: ${e.labels.join(', ') || 'laço'}`)}">
+        <line class="t20tk-gr-hit" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}"/>
+        <line class="t20tk-gr-edge is-${e.tone}" x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}"/>${icons}</g>`;
+    };
+    const nodeSVG = n => {
+      const label = (n.extra ? actorName(n.id) : short(n.id)) || n.name;
+      const w = Math.max(40, label.length * 7 + 14);
+      const art = n.img && !n.img.includes('mystery-man');
+      return `<g class="t20tk-gr-node${n.extra ? ' is-extra' : ''}${this.actor?.id === n.id ? ' is-self' : ''}" data-id="${n.id}"><title>${escapeHtml(n.name)}</title>
+        <circle class="t20tk-gr-ring" cx="${n.x}" cy="${n.y}" r="${n.r + 2}"/>
+        ${art ? `<image href="${escapeHtml(n.img)}" x="${n.x - n.r}" y="${n.y - n.r}" width="${n.r * 2}" height="${n.r * 2}" clip-path="url(#t20tk-clip-${n.id})" preserveAspectRatio="xMidYMin slice"/>` : `<foreignObject x="${n.x - 9}" y="${n.y - 9}" width="18" height="18">${ico(n.extra ? 'users' : 'user')}</foreignObject>`}
+        <rect class="t20tk-gr-tag" x="${n.x - w / 2}" y="${n.y + n.r + 6}" width="${w}" height="16" rx="3"/><text x="${n.x}" y="${n.y + n.r + 17.5}">${escapeHtml(label)}</text></g>`;
+    };
+    const svg = `<svg class="t20tk-gr-graph" viewBox="${vb.join(' ')}" data-size="${g.size}" role="img" aria-label="Laços do grupo">
+      <defs>${g.nodes.map(n => `<clipPath id="t20tk-clip-${n.id}"><circle cx="${n.x}" cy="${n.y}" r="${n.r}"/></clipPath>`).join('')}</defs>
+      ${g.edges.map(edgeSVG).join('')}${g.nodes.map(nodeSVG).join('')}
     </svg>`;
-    const legend = '<p class="t20tk-bz-note t20tk-gr-legend"><span class="is-pos">positivo</span> <span class="is-neg">negativo</span> <span class="is-mix">misto</span> · Laços são só narrativos: não dão bônus em testes. Passe o mouse numa seta para ler o laço.</p>';
-    const list = data.filter(m => m.bonds.length).map(m => `<li><b>${escapeHtml(m.name)}</b><ul>${m.bonds.map(b => `<li class="is-${bondTone(b)}">${escapeHtml(name(b.to))}: ${escapeHtml(feelingLabels(b).join(', ') || '—')}${b.note ? ` <em>${escapeHtml(b.note)}</em>` : ''}</li>`).join('')}</ul></li>`).join('');
+    const graph = `<div class="t20tk-gr-graph-wrap" data-lacos-graph>${svg}
+      <p class="t20tk-gr-graph-hint">Arraste para mover · roda do mouse para aproximar · clique numa linha para ver o laço</p>
+      <span class="t20tk-gr-zoom"><button type="button" data-action="bondZoom" data-zoom="in" aria-label="Aproximar">${ico('plus')}</button><button type="button" data-action="bondZoom" data-zoom="out" aria-label="Afastar">${ico('minus')}</button><button type="button" data-action="bondZoom" data-zoom="reset" aria-label="Voltar ao tamanho original">${ico('refresh')}</button></span></div>`;
+    // Editor dos laços de quem abriu a janela (membro dono da ficha).
     const me = this.actor;
     let editor = '';
-    if (me?.isOwner && members.some(m => m.id === me.id)) {
+    if (me?.isOwner && memberIds.has(me.id)) {
       const mine = actorBonds(me);
-      editor = `<section class="t20tk-fab-section" data-lacos-editor><h3>Laços de ${escapeHtml(me.name)}</h3>
-        <ol class="t20tk-gr-bond-edit">${members.filter(m => m.id !== me.id).map(m => {
+      const targets = [...members.filter(m => m.id !== me.id), ...extraIds.map(id => game.actors.get(id)).filter(a => mine.some(b => b.to === a.id))];
+      if (this.ui.bondExtra && !targets.some(t => t.id === this.ui.bondExtra) && game.actors.get(this.ui.bondExtra)) targets.push(game.actors.get(this.ui.bondExtra));
+      const npcs = [...(game.actors ?? [])].filter(a => !memberIds.has(a.id) && !targets.some(t => t.id === a.id) && a.id !== me.id && a.testUserPermission?.(game.user, 'LIMITED')).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+      editor = `<details class="t20tk-gr-config t20tk-gr-bond-editor" data-lacos-editor${this.ui.bondEdit ? ' open' : ''}><summary>${ico('link')}Laços de ${escapeHtml(me.name)}</summary>
+        <ol class="t20tk-gr-bond-edit">${targets.map(m => {
           const b = mine.find(x => x.to === m.id) ?? { feelings: {}, note: '' };
           const sel = a => `<label class="t20tk-pl-field">${a.pos} / ${a.neg}<select name="${a.id}"><option value="">—</option><option value="pos" ${b.feelings[a.id] === 'pos' ? 'selected' : ''}>${a.pos}</option><option value="neg" ${b.feelings[a.id] === 'neg' ? 'selected' : ''}>${a.neg}</option></select></label>`;
-          return `<li data-lacos-to="${m.id}"><span class="t20tk-gr-bond-who"><img src="${escapeHtml(m.img)}" alt=""> ${escapeHtml(m.name)}</span>${AXES.map(sel).join('')}<label class="t20tk-pl-field t20tk-gr-bond-note">Nota <input type="text" name="note" maxlength="300" value="${escapeHtml(b.note)}" placeholder="Por quê?"></label></li>`;
-        }).join('')}</ol></section>`;
+          return `<li data-lacos-to="${m.id}"${this.ui.bondEdit === m.id ? ' class="is-focus"' : ''}><span class="t20tk-gr-bond-who"><img src="${escapeHtml(m.img)}" alt=""> ${escapeHtml(m.name)}</span>${AXES.map(sel).join('')}<label class="t20tk-pl-field t20tk-gr-bond-note">Nota <input type="text" name="note" maxlength="300" value="${escapeHtml(b.note)}" placeholder="Por quê?"></label></li>`;
+        }).join('')}</ol>
+        ${npcs.length ? `<label class="t20tk-pl-field t20tk-gr-bond-npc">Laço com NPC ou facção <select name="bondExtra"><option value="">Escolha uma ficha…</option>${npcs.map(a => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join('')}</select></label>` : ''}
+      </details>`;
     }
-    return `<section class="t20tk-fab-section t20tk-gr-bonds"><div class="t20tk-gr-graph-wrap">${svg}</div>${legend}${list ? `<ul class="t20tk-gr-bond-list">${list}</ul>` : '<p class="t20tk-bz-empty">Nenhum laço ainda.</p>'}</section>${editor}`;
+    // Painel: o laço escolhido, a legenda e Novo laço.
+    const picked = g.edges.find(e => key(e) === this.ui.bond);
+    const chips = e => AXES.map(a => feel(e, a)).filter(f => f.side).map(f => `<span class="t20tk-gr-fchip is-${f.side}">${ico(FEEL_ICO[f.a.id][f.side])}${escapeHtml(f.a[f.side])}</span>`).join('');
+    const av = id => { const a = game.actors.get(id); return a?.img ? `<img class="t20tk-gr-bav" src="${escapeHtml(a.img)}" alt="">` : `<span class="t20tk-gr-bav">${ico('user')}</span>`; };
+    const TONE = { pos: 'positivo', neg: 'negativo', mix: 'misto', none: 'sem sentimento' };
+    let detail = '<p class="t20tk-bz-note">Clique numa linha do gráfico para ver o laço.</p>';
+    if (picked) {
+      const back = g.edges.find(e => e.from === picked.to && e.to === picked.from);
+      const owner = game.actors.get(picked.from)?.isOwner;
+      detail = `<div class="t20tk-gr-bhead">${av(picked.from)}${ico('right', 't20tk-gr-barrow')}${av(picked.to)}<span><b>${escapeHtml(short(picked.from))} → ${escapeHtml(short(picked.to))}</b><small data-tone="${picked.tone}">${TONE[picked.tone]}</small></span></div>
+        <div class="t20tk-gr-fchips">${chips(picked) || '<span class="t20tk-bz-note">Sem sentimento marcado.</span>'}</div>
+        ${picked.note ? `<blockquote class="t20tk-gr-bnote">“${escapeHtml(picked.note)}”</blockquote>` : ''}
+        <p class="t20tk-gr-back">${back ? `De volta: ${escapeHtml(short(back.from))} → ${escapeHtml(short(back.to))} ${chips(back)}` : `De volta: ${escapeHtml(short(picked.to))} ainda não tem laço com ${escapeHtml(short(picked.from))}.`}</p>
+        ${owner ? `<div class="t20tk-gr-pair"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="editBond" data-to="${picked.to}" data-from="${picked.from}">${ico('sliders')}Editar laço</button><button type="button" class="t20tk-ui-button" data-action="removeBond" data-to="${picked.to}" data-from="${picked.from}">${ico('trash')}Remover</button></div>` : ''}`;
+    }
+    const legendPair = a => `<li><span class="t20tk-gr-fchip is-pos">${ico(FEEL_ICO[a.id].pos)}${a.pos}</span>ou<span class="t20tk-gr-fchip is-neg">${ico(FEEL_ICO[a.id].neg)}${a.neg}</span></li>`;
+    const canNew = !!(me?.isOwner && memberIds.has(me.id));
+    const side = `<h4 class="t20tk-gr-sidehead">${ico('link')}Laço</h4>${detail}
+      <h4 class="t20tk-gr-sidehead">${ico('eye')}Legenda</h4>
+      <ul class="t20tk-gr-tones"><li class="is-pos">Positivo</li><li class="is-neg">Negativo</li><li class="is-mix">Misto</li></ul>
+      <ul class="t20tk-gr-pairs">${AXES.map(legendPair).join('')}</ul>
+      <p class="t20tk-gr-callout">${ico('book2')}Laços são narrativos: não dão bônus em testes.</p>
+      <span class="t20tk-gr-tabsfill"></span>
+      ${canNew ? `<button type="button" class="t20tk-ui-button t20tk-gr-new" data-action="newBond">${ico('plus')}Novo laço</button>` : ''}`;
+    const toggles = `<span class="t20tk-gr-filters">${[[false, 'Só o grupo', ''], [true, 'Com NPCs e facções', 'check']].map(([v, label, icon]) => `<button type="button" class="t20tk-gr-filter" data-action="bondNpcs" data-npcs="${v}" aria-pressed="${withNpcs === v}">${icon ? ico(icon) : ''}${label}</button>`).join('')}</span>`;
+    return { main: `${graph}${editor}`, side, chips: toggles, stats: [{ ico: 'link', label: 'Laços', value: g.edges.length }, { ico: 'heart', label: 'Aliados', value: extras.length }] };
   }
 
   /** Busca e filtros da aba Perícias, à direita das abas (Figma). */
@@ -367,83 +439,75 @@ export class GrupoApp extends ApplicationV2 {
     return { main: `${listHTML}${mineHTML}`, side, chips };
   }
 
+  /**
+   * Tesouro (Figma): etapas ND → Rolar → Repartir, o resultado em linhas e um painel com a rolagem, os livros,
+   * o destino, a divisão e Entregar.
+   */
   #renderTreasure(members) {
     const lvl = groupLevel(members);
-    const kinds = KINDS.map(k => `<option value="${k.id}" ${this.ui.kind === k.id ? 'selected' : ''}>${k.label}</option>`).join('');
-    const nds = NDS.map(n => `<option value="${n}" ${this.ui.nd === n ? 'selected' : ''}>ND ${n}</option>`).join('');
-    const form = `<section class="t20tk-fab-section t20tk-gr-treasure-form" data-grupo-treasure>
-      <div class="t20tk-loja-grid">
-        <label class="t20tk-pl-field">Nível de desafio <select name="nd">${nds}</select></label>
-        <label class="t20tk-pl-field">Tesouro da criatura <select name="kind">${kinds}</select></label>
-        <label class="t20tk-pl-field">Criaturas <input type="number" name="count" min="1" max="20" step="1" value="${this.ui.count}"></label>
-      </div>
-      ${this.#renderStepOptions()}
-      <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="rollTreasure" ${this.steps ? 'disabled' : ''}><i class="fa-solid fa-dice-d20" inert></i> Rolar tesouro</button></div>
-      <p class="t20tk-bz-note">Tabela 8-1 (JdA p. 328): uma rolagem na coluna Dinheiro e outra na coluna Itens por criatura. Metade divide o dinheiro; Dobro rola duas vezes em cada coluna.${lvl ? ` Tesouro médio por cena para um grupo de nível ${lvl}: ${formatTC((TESOURO_POR_CENA[Math.min(20, lvl)] ?? 0) * 10)} (Tabela 8-6).` : ''}</p>
-    </section>${this.#renderBooks()}${this.#renderSteps()}`;
-    if (!this.treasure || this.steps) return form;
-    const t = this.treasure;
-    const totals = treasureTotals(t);
-    const rolls = t.rolls.map((r, ri) => `<li class="t20tk-gr-roll"><p><b>${r.column === 'dinheiro' ? 'Dinheiro' : 'Itens'}</b> · d% ${r.d}: ${escapeHtml(r.text)}</p>${r.entries.length ? `<ul>${r.entries.map((e, ei) => e.kind === 'choice'
-      ? `<li>Escolha um (2D): ${e.options.map((o, oi) => `<button type="button" class="t20tk-chip ${e.pick === oi ? 'is-on' : ''}" data-action="pickChoice" data-roll="${ri}" data-entry="${ei}" data-pick="${oi}" ${this.delivered ? 'disabled' : ''}>${escapeHtml(entryLabel(o))}</button>`).join(' ')}</li>`
-      : `<li${e.kind === 'text' ? ' class="is-text"' : ''}>${escapeHtml(entryLabel(e))}</li>`).join('')}</ul>` : ''}</li>`).join('');
+    const gm = !!game.user?.isGM;
+    const t = this.steps ? null : this.treasure;
+    const totals = t ? treasureTotals(t) : null;
+    const stage = this.delivered ? 3 : t ? 2 : this.steps ? 1 : 0;
+    const step = (i, label, icon) => `<span class="t20tk-gr-stage${stage > i ? ' is-done' : stage === i ? ' is-now' : ''}"><i>${stage > i ? ico('check') : ico(icon)}</i>${label}</span>`;
+    const stepper = `<div class="t20tk-gr-stages">${step(0, `ND ${escapeHtml(this.ui.nd)}`, 'skull')}<span class="t20tk-gr-stage-line"></span>${step(1, 'Rolar', 'dice')}<span class="t20tk-gr-stage-line"></span>${step(2, 'Repartir', 'users')}</div>`;
+    // Resultado: uma linha por entrada (dinheiro, riqueza, item, escolha 2D, texto).
     const stashName = getStash()?.name;
-    const done = this.delivered ? `<p class="t20tk-bz-note">Entregue a ${escapeHtml(this.delivered.target)}.${this.delivered.texts.length ? ` Sem item no compêndio (anote à mão): ${escapeHtml(this.delivered.texts.join(', '))}.` : ''}</p>` : '';
-    const buttons = this.delivered ? '' : `<div class="t20tk-wz-chips t20tk-loja-actions">
-      ${stashName ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="deliver" data-to="stash"><i class="fa-solid fa-box-archive" inert></i> Guardar no estoque</button>` : '<span class="t20tk-bz-note">Sem estoque: entregue a um personagem.</span>'}
-      ${this.actor?.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="deliver" data-to="actor"><i class="fa-solid fa-hand-holding" inert></i> Dar a ${escapeHtml(this.actor.name)}</button>` : ''}
-    </div>`;
-    return `${form}<section class="t20tk-fab-section">
-      <h3>Tesouro ND ${escapeHtml(t.nd)}</h3>
-      <div class="t20tk-metrics">${metric('Moedas', formatTC(totals.coinsTC))}${metric('Riquezas', totals.riquezas ? formatTC(totals.riquezas * 10) : '—')}${metric('Itens', String(totals.items))}</div>
-      <ol class="t20tk-gr-rolls">${rolls}</ol>${done}${buttons}
-    </section>`;
-  }
-
-  /** Modo da rolagem: tudo de uma vez ou passo a passo, e quem rola (só o mestre escolhe). */
-  #renderStepOptions() {
-    if (!game.user?.isGM) return '';
-    const users = [...game.users].filter(u => !u.isGM);
-    const who = [`<option value="">Mestre (nesta janela)</option>`, ...users.map(u => `<option value="${u.id}" ${this.ui.stepUser === u.id ? 'selected' : ''}>${escapeHtml(u.name)}${u.character ? ` (${escapeHtml(u.character.name)})` : ''}${u.active ? '' : ' — desconectado'}</option>`)].join('');
-    return `<div class="t20tk-loja-grid">
-      <label class="t20tk-pl-field">Como rolar <select name="stepMode">
-        <option value="auto" ${this.ui.stepMode === 'auto' ? 'selected' : ''}>Tudo de uma vez</option>
-        <option value="passo" ${this.ui.stepMode === 'passo' ? 'selected' : ''}>Passo a passo</option>
-      </select></label>
-      ${this.ui.stepMode === 'passo' ? `<label class="t20tk-pl-field">Quem rola <select name="stepUser">${who}</select></label>` : ''}
-    </div>`;
-  }
-
-  /** Mestre: livros cujos itens entram nas Tabelas 8-3 e 8-4. */
-  #renderBooks() {
-    if (!game.user?.isGM) return '';
-    const have = availableBooks();
-    if (!have.length) return '';
-    const on = getBooks();
-    return `<section class="t20tk-fab-section" data-grupo-books>
-      <h3>Livros no tesouro</h3>
-      <div class="t20tk-wz-chips">${have.map(b => `<label class="t20tk-check"><input type="checkbox" name="book" value="${b.id}" ${on[b.id] ? 'checked' : ''}> ${escapeHtml(b.label)}</label>`).join('')}</div>
-      <p class="t20tk-bz-note">Desligados, os itens diversos e os equipamentos saem só das Tabelas 8-3 e 8-4 do livro básico. Ligado, cada item comum do livro (sem os mágicos, litúrgicos, comidas e montaria) ganha um número a mais no dado da tabela, com a chance do item mais raro: os livros não trazem tabela de tesouro própria.</p>
-    </section>`;
+    const rowIco = e => ({ coins: 'coins', riqueza: 'star', item: 'wand', proprio: 'package', choice: 'dice', text: 'scroll' }[e.kind] ?? 'package');
+    const value = e => (e.kind === 'coins' ? formatTC(e.tc) : e.kind === 'riqueza' ? formatTC(e.value * 10) : e.kind === 'proprio' && e.value ? formatTC(e.value * 10) : '');
+    const title = e => (e.kind === 'coins' ? 'Dinheiro' : e.kind === 'riqueza' ? `Riqueza ${e.tier === 'media' ? 'média' : e.tier}` : e.kind === 'choice' ? 'Escolha um (2D)' : entryLabel(e));
+    const rows = t ? t.rolls.flatMap((r, ri) => {
+      const meta = `${ico('dice')}${r.column === 'dinheiro' ? 'Dinheiro' : 'Itens'} · d% ${r.d}: ${escapeHtml(r.text)}`;
+      if (!r.entries.length) return [`<li class="t20tk-gr-item is-text"><span class="t20tk-gr-item-ico">${ico('minus')}</span><span class="t20tk-gr-item-text"><b>Nada</b><small>${meta}</small></span></li>`];
+      return r.entries.map((e, ei) => {
+        const pick = e.kind === 'choice' ? `<span class="t20tk-gr-picks">${e.options.map((o, oi) => `<button type="button" class="t20tk-gr-filter" data-action="pickChoice" data-roll="${ri}" data-entry="${ei}" data-pick="${oi}" aria-pressed="${e.pick === oi}" ${this.delivered ? 'disabled' : ''}>${escapeHtml(entryLabel(o))}</button>`).join('')}</span>` : '';
+        const v = value(e);
+        return `<li class="t20tk-gr-item${e.kind === 'coins' ? ' is-lead' : ''}${e.kind === 'text' ? ' is-text' : ''}"><span class="t20tk-gr-item-ico">${ico(rowIco(e))}</span>
+          <span class="t20tk-gr-item-text"><b>${escapeHtml(title(e))}</b><small>${e.kind === 'coins' ? `${ico('dice')}${escapeHtml(entryLabel(e))}` : meta}</small>${pick}</span>
+          ${v ? `<span class="t20tk-gr-price">${ico('coins')}${escapeHtml(v)}</span>` : ''}</li>`;
+      });
+    }) : [];
+    const result = t ? `<ol class="t20tk-gr-items">${rows.join('')}</ol>
+      ${this.delivered ? `<p class="t20tk-gr-done">${ico('checkc')}Entregue a ${escapeHtml(this.delivered.target)}.${this.delivered.texts.length ? ` Sem item no compêndio (anote à mão): ${escapeHtml(this.delivered.texts.join(', '))}.` : ''}</p>` : ''}`
+      : this.steps ? '' : `<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Escolha o ND e o tipo no painel e role o tesouro. Tabela 8-1 (JdA p. 328): uma rolagem na coluna Dinheiro e outra na coluna Itens por criatura.${lvl ? ` Tesouro médio por cena para um grupo de nível ${lvl}: ${formatTC((TESOURO_POR_CENA[Math.min(20, lvl)] ?? 0) * 10)} (Tabela 8-6).` : ''}</p></div>`;
+    // Painel.
+    const radio = (name, v, label, on) => `<label class="t20tk-gr-radio"><input type="radio" name="${name}" value="${escapeHtml(v)}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
+    const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${v}</b></li>`;
+    const users = gm ? [...game.users].filter(u => !u.isGM) : [];
+    const roll = `<h4 class="t20tk-gr-sidehead">${ico('dice')}Rolagem</h4>
+      <ul class="t20tk-gr-kv">
+        <li>${ico('skull')}<span>ND</span><select name="nd">${NDS.map(n => `<option value="${n}" ${this.ui.nd === n ? 'selected' : ''}>${n}</option>`).join('')}</select></li>
+        <li>${ico('target')}<span>Tipo</span><select name="kind">${KINDS.map(k => `<option value="${k.id}" ${this.ui.kind === k.id ? 'selected' : ''}>${k.label}</option>`).join('')}</select></li>
+        <li>${ico('users')}<span>Criaturas</span><input type="number" name="count" min="1" max="20" step="1" value="${this.ui.count}"></li>
+      </ul>
+      ${gm ? `<p class="t20tk-gr-sublabel">Como rolar</p><div class="t20tk-gr-radios">${radio('stepMode', 'auto', 'Tudo de uma vez', this.ui.stepMode !== 'passo')}${radio('stepMode', 'passo', 'Passo a passo', this.ui.stepMode === 'passo')}</div>
+      ${this.ui.stepMode === 'passo' ? `<p class="t20tk-gr-sublabel">Quem rola</p><div class="t20tk-gr-radios">${radio('stepUser', '', 'Mestre', !this.ui.stepUser)}${users.map(u => radio('stepUser', u.id, `${escapeHtml(u.character?.name?.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0] ?? u.name)}${u.active ? '' : ' (fora)'}`, this.ui.stepUser === u.id)).join('')}</div>` : ''}` : ''}
+      <button type="button" class="t20tk-ui-button" data-action="rollTreasure" ${this.steps ? 'disabled' : ''}>${ico('dice')}${t ? 'Rolar de novo' : 'Rolar tesouro'}</button>`;
+    const have = gm ? availableBooks() : [];
+    const on = gm ? getBooks() : {};
+    const books = have.length ? `<div data-grupo-books><h4 class="t20tk-gr-sidehead">${ico('book2')}Livros no tesouro</h4>
+      <div class="t20tk-gr-radios">${have.map(b => `<label class="t20tk-gr-radio" title="Ligado, cada item comum do livro ganha um número a mais no dado das Tabelas 8-3 e 8-4."><input type="checkbox" name="book" value="${b.id}" ${on[b.id] ? 'checked' : ''}><span>${escapeHtml(b.label)}</span></label>`).join('')}</div></div>` : '';
+    const dest = this.ui.dest === 'actor' && this.actor?.isOwner ? 'actor' : stashName ? 'stash' : 'actor';
+    const destHTML = `<h4 class="t20tk-gr-sidehead">${ico('package')}Destino</h4><div class="t20tk-gr-radios">${stashName ? radio('dest', 'stash', 'Estoque do grupo', dest === 'stash') : ''}${this.actor?.isOwner ? radio('dest', 'actor', escapeHtml(this.actor.name.replace(/^\[[^\]]*\]\s*/, '')), dest === 'actor') : ''}</div>`;
+    const division = totals ? `<h4 class="t20tk-gr-sidehead">${ico('coins')}Divisão</h4><ul class="t20tk-gr-kv">${kv('users', 'Por membro', members.length ? escapeHtml(formatTC(Math.floor(totals.coinsTC / members.length))) : '—', 'gold')}${kv('star', 'Riquezas', totals.riquezas ? escapeHtml(formatTC(totals.riquezas * 10)) : '—')}${kv('wand', 'Itens', `${totals.items} a entregar`)}</ul>` : '';
+    const canDeliver = t && !this.delivered && (dest === 'stash' ? !!stashName : !!this.actor?.isOwner);
+    const side = `<div class="t20tk-gr-sidebox" data-grupo-treasure>${roll}</div>${books}${t ? `<div data-grupo-treasure>${destHTML}</div>` : ''}${division}
+      <span class="t20tk-gr-tabsfill"></span>
+      ${t && !this.delivered ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary t20tk-gr-split-all" data-action="deliver" data-to="${dest}" ${canDeliver ? '' : 'disabled'}>${ico('check')}${dest === 'stash' ? 'Guardar no estoque' : `Dar a ${escapeHtml(this.actor?.name ?? '')}`}</button>` : ''}
+      ${this.steps ? `<button type="button" class="t20tk-ui-button t20tk-gr-cancel" data-action="cancelSteps">${ico('x')}Cancelar passo a passo</button>` : ''}`;
+    return { main: `${stepper}${this.#renderSteps()}${result}`, side, stats: [{ ico: 'skull', label: 'ND', value: this.ui.nd }, ...(totals ? [{ ico: 'coins', label: 'Rolado', value: formatTC(totals.coinsTC + totals.riquezas * 10), tone: 'gold' }] : [])] };
   }
 
   /** Passo a passo em andamento: o que já saiu e o dado da vez. */
   #renderSteps() {
     const st = this.steps;
     if (!st) return '';
-    const done = st.steps.map(x => `<li><b>${escapeHtml(x.label)}</b> · ${escapeHtml(x.formula)} → <b>${x.total}</b> <span class="t20tk-bz-note">(${escapeHtml(x.by)})</span></li>`).join('');
+    const done = st.steps.map(x => `<li class="t20tk-gr-item"><span class="t20tk-gr-item-ico">${ico('check')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(x.label)}</b><small>${ico('dice')}${escapeHtml(x.formula)} · ${escapeHtml(x.by)}</small></span><span class="t20tk-gr-price">${x.total}</span></li>`).join('');
     const p = st.pending;
-    const now = p ? `<div class="t20tk-gr-step-now">
-        <p>Agora: <b>${escapeHtml(p.label)}</b> (${escapeHtml(p.formula)})${st.user ? ` — esperando ${escapeHtml(st.rollerName)} rolar` : ''}</p>
-        <div class="t20tk-wz-chips">
-          <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="rollStep"><i class="fa-solid fa-dice-d20" inert></i> ${st.user ? 'Rolar no lugar' : 'Rolar'}</button>
-          <button type="button" class="t20tk-ui-button" data-action="cancelSteps"><i class="fa-solid fa-xmark" inert></i> Cancelar</button>
-        </div>
-      </div>` : '<p class="t20tk-bz-note">Montando o tesouro…</p>';
-    return `<section class="t20tk-fab-section t20tk-gr-steps" data-grupo-steps>
-      <h3>Passo a passo <span class="t20tk-count">${st.steps.length}</span></h3>
-      ${done ? `<ol class="t20tk-gr-rolls">${done}</ol>` : ''}${now}
-    </section>`;
+    const now = p ? `<li class="t20tk-gr-item is-lead"><span class="t20tk-gr-item-ico">${ico('dice')}</span><span class="t20tk-gr-item-text"><b>Agora: ${escapeHtml(p.label)}</b><small>${escapeHtml(p.formula)}${st.user ? ` · esperando ${escapeHtml(st.rollerName)} rolar` : ''}</small></span>
+        <span class="t20tk-gr-item-act"><button type="button" class="t20tk-ui-button" data-action="rollStep">${ico('dice')}${st.user ? 'Rolar no lugar' : 'Rolar'}</button></span></li>`
+      : `<li class="t20tk-gr-item"><span class="t20tk-gr-item-text"><small>Montando o tesouro…</small></span></li>`;
+    return `<section class="t20tk-gr-steps" data-grupo-steps><h4 class="t20tk-gr-sectitle">${ico('dice')}Passo a passo <span class="t20tk-count">${st.steps.length}</span></h4><ol class="t20tk-gr-items">${done}${now}</ol></section>`;
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
@@ -458,6 +522,23 @@ export class GrupoApp extends ApplicationV2 {
     };
     search?.addEventListener('input', ev => { this.ui.skillSearch = ev.target.value; applySearch(); });
     applySearch();
+    // Laços: roda do mouse aproxima, arrastar move; Enter numa linha abre o laço.
+    const svg = el.querySelector('[data-lacos-graph] svg');
+    if (svg) {
+      const toSvg = ev => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+      svg.addEventListener('wheel', ev => { ev.preventDefault(); const p = toSvg(ev); this.#zoomBonds(svg, ev.deltaY < 0 ? 0.88 : 1.14, p.x, p.y); }, { passive: false });
+      let drag = null;
+      svg.addEventListener('pointerdown', ev => { if (ev.target.closest('.t20tk-gr-link')) return; drag = { x: ev.clientX, y: ev.clientY, view: [...(this.ui.bondView ?? [0, 0, Number(svg.dataset.size), Number(svg.dataset.size)])] }; svg.setPointerCapture(ev.pointerId); });
+      svg.addEventListener('pointermove', ev => {
+        if (!drag) return;
+        const k = drag.view[2] / (svg.clientWidth || 1);
+        this.ui.bondView = [drag.view[0] - (ev.clientX - drag.x) * k, drag.view[1] - (ev.clientY - drag.y) * k, drag.view[2], drag.view[3]];
+        svg.setAttribute('viewBox', this.ui.bondView.join(' '));
+      });
+      svg.addEventListener('pointerup', () => { drag = null; });
+      svg.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.closest('.t20tk-gr-link')) ev.target.closest('.t20tk-gr-link').dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    }
+    el.querySelector('select[name="bondExtra"]')?.addEventListener('change', ev => { if (ev.target.value) { this.ui.bondExtra = ev.target.value; this.ui.bondEdit = ev.target.value; this.render(); } });
     el.querySelector('[data-lacos-editor]')?.addEventListener('change', async ev => {
       const row = ev.target.closest('[data-lacos-to]');
       if (!row || !this.actor) return;
@@ -470,12 +551,12 @@ export class GrupoApp extends ApplicationV2 {
       else if (ev.target.name === 'vitals') await setGroup({ vitals: ev.target.value });
       else if (ev.target.name === 'confirmGive') await setGroup({ confirmGive: ev.target.value === 'true' });
     });
-    el.querySelector('[data-grupo-treasure]')?.addEventListener('change', ev => {
+    el.querySelectorAll('[data-grupo-treasure]').forEach(box => box.addEventListener('change', ev => {
       const t = ev.target;
       if (t.name === 'count') this.ui.count = Math.max(1, Math.min(20, Math.floor(Number(t.value) || 1)));
       else if (t.name) this.ui[t.name] = t.value;
-      if (t.name === 'stepMode') this.render();
-    });
+      if (['stepMode', 'stepUser', 'dest', 'nd'].includes(t.name)) this.render();
+    }));
     el.querySelector('[data-grupo-books]')?.addEventListener('change', async ev => {
       const t = ev.target;
       if (t.name === 'book') await this.#run(() => setBooks({ [t.value]: t.checked }));
@@ -556,6 +637,46 @@ export class GrupoApp extends ApplicationV2 {
 
   static #onSkillFilter(event, target) { this.ui.skillFilter = target.dataset.filter; this.render(); }
   static #onStashFilter(event, target) { this.ui.stashFilter = target.dataset.filter; this.render(); }
+
+  /* Laços */
+  static #onPickBond(event, target) { this.ui.bond = this.ui.bond === target.dataset.bond ? null : target.dataset.bond; this.render(); }
+  static #onBondNpcs(event, target) { this.ui.bondNpcs = target.dataset.npcs === 'true'; this.ui.bondView = null; this.render(); }
+  static #onBondZoom(event, target) {
+    const svg = this.element.querySelector('[data-lacos-graph] svg');
+    if (!svg) return;
+    if (target.dataset.zoom === 'reset') { this.ui.bondView = null; return this.render(); }
+    this.#zoomBonds(svg, target.dataset.zoom === 'in' ? 0.8 : 1.25);
+  }
+  static #onEditBond(event, target) {
+    if (this.actor?.id !== target.dataset.from) {
+      const a = game.actors.get(target.dataset.from);
+      if (a?.isOwner) this.actor = a;
+    }
+    this.ui.bondEdit = target.dataset.to;
+    this.ui.bondExtra = target.dataset.to;
+    this.render().then(() => this.element?.querySelector(`[data-lacos-to="${target.dataset.to}"]`)?.scrollIntoView({ block: 'center' }));
+  }
+  static async #onRemoveBond(event, target) {
+    const a = game.actors.get(target.dataset.from);
+    const empty = Object.fromEntries(AXES.map(x => [x.id, '']));
+    await this.#run(() => saveBond(a, target.dataset.to, { feelings: empty, note: '' }));
+    this.ui.bond = null;
+    this.render();
+  }
+  static #onNewBond() {
+    this.ui.bondEdit = this.ui.bondEdit || true;
+    this.render().then(() => this.element?.querySelector('[data-lacos-editor]')?.scrollIntoView({ block: 'start' }));
+  }
+
+  /** Aproxima (f < 1) ou afasta (f > 1) o gráfico em torno de um ponto (centro, ou o mouse). */
+  #zoomBonds(svg, f, cx = null, cy = null) {
+    const size = Number(svg.dataset.size) || 600;
+    const [x, y, w, h] = (this.ui.bondView ?? [0, 0, size, size]).map(Number);
+    const nw = Math.min(size * 2, Math.max(size / 4, w * f)), nh = nw * (h / w);
+    const px = cx ?? x + w / 2, py = cy ?? y + h / 2;
+    this.ui.bondView = [px - (px - x) * (nw / w), py - (py - y) * (nh / h), nw, nh].map(v => Math.round(v * 10) / 10);
+    svg.setAttribute('viewBox', this.ui.bondView.join(' '));
+  }
 
   static #onSkillSort(event, target) {
     const by = target.dataset.by;
