@@ -17,7 +17,7 @@ import { crossClassExtra } from '../core/caster-context.js';
 import { viaSlots, viaFlag, viaCtx, isAlmaLivrePick, almaLivre } from './cross-class.js';
 import { devotionCheck, mustBeDevout } from '../core/gods.js';
 import { classInfo, gainsAt, buildTimeline, evaluatePower, excludedPower } from './planner-rules.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -180,11 +180,56 @@ export class PlannerApp extends ApplicationV2 {
     const who = this.actor ? `Nível ${c.current}${c.classes.length ? ' · ' + c.classes.map(x => `${escapeHtml(x.name)} ${x.level}`).join(' / ') : ''}` : '';
     const frame = { tool: 'planner', extra: 't20tk-pl', actor: this.actor, who, eyebrow: 'Personagem', title: 'Planejador', subtitle: c?.current ? 'Planeje os próximos níveis e aplique um por vez.' : 'Crie o personagem do zero e planeje os próximos níveis.' };
     if (!this.actor) return toolFrame(frame, '');
+    // Herói do Figma: retrato no anel, nome, etiquetas (raça, origem, devoção, classes, plano) e PV, PM, Defesa e níveis.
+    const a = this.actor;
+    const sys = a.system ?? {};
+    const race = a.items.find(i => i.type === 'race')?.name;
+    const origin = a.items.find(i => i.type === 'origem' || i.type === 'origin')?.name;
+    const god = sys.detalhes?.divindade;
+    const planned = Object.keys(c.plan ?? {}).filter(k => Number(k) > c.current).length;
+    const top = Math.max(c.current, ...Object.keys(c.plan ?? {}).map(Number).filter(n => n > 0));
+    frame.title = a.name.replace(/^\[[^\]]*\]\s*/, '');
+    frame.eyebrow = 'Planejador';
+    frame.portrait = a.img && !a.img.includes('mystery-man') ? a.img : '';
+    frame.chips = [race ? { ico: 'user', text: race } : null, origin ? { ico: 'star', text: origin } : null, god ? { ico: 'sun', text: `Devoto de ${god}` } : null,
+      ...c.classes.map(x => ({ ico: 'swords', text: `${x.name} ${x.level}` })), top > c.current ? { ico: 'up', text: `Plano até o ${top}` } : null].filter(Boolean);
+    frame.stats = [
+      { ico: 'heart', label: 'PV', value: Number(sys.attributes?.pv?.max) || 0 },
+      { ico: 'mana', label: 'PM', value: Number(sys.attributes?.pm?.max) || 0 },
+      { ico: 'shield', label: 'Defesa', value: Number(sys.attributes?.defesa?.value) || 0 },
+      { ico: 'scroll', label: 'Níveis', value: `${c.current + planned}/20`, tone: 'gold' }
+    ];
     if (this.#creating()) return toolFrame({ ...frame, extra: 't20tk-pl t20tk-pl--wz' }, renderWizard(this));
-    return toolFrame({ ...frame, extra: 't20tk-pl t20tk-pl--wz' }, `<div class="t20tk-wz">
-      <nav class="t20tk-wz-nav" aria-label="Níveis"><p class="t20tk-wz-navtitle">Níveis</p><ol class="t20tk-lv-nav">${this.#renderLevelNav()}</ol>${this.#renderRetroNav()}${this.#renderExtraNav()}</nav>
+    const nav = this.#renderLevelNav();
+    return toolFrame({ ...frame, extra: 't20tk-pl t20tk-pl--wz' }, `<div class="t20tk-wz t20tk-pl3">
+      <nav class="t20tk-wz-nav" aria-label="Jornada"><p class="t20tk-wz-navtitle">${ico('map')}Jornada</p><ol class="t20tk-lv-nav">${nav}</ol>${this.#renderRetroNav()}${this.#renderExtraNav()}</nav>
       <section class="t20tk-wz-main"><div class="t20tk-wz-body t20tk-pl-editor">${this.#renderEditor()}</div></section>
+      <aside class="t20tk-gr-side t20tk-pl-side">${this.#renderSide(nav)}</aside>
     </div>`);
+  }
+
+  /** Painel Prévia (Figma): PV, PM e Defesa, atributos e avisos dos níveis que ainda pedem escolha. */
+  #renderSide(nav) {
+    const sys = this.actor.system ?? {};
+    const bar = (icon, label, v, max, tone) => `<div class="t20tk-grim-bar t20tk-pl-bar" data-tone="${tone}"><span>${ico(icon)}<b>${label}</b><b>${v}${max ? ` / ${max}` : ''}</b></span><i><em style="width:${max ? Math.min(100, Math.round((v / max) * 100)) : 100}%"></em></i></div>`;
+    const pv = sys.attributes?.pv ?? {}, pm = sys.attributes?.pm ?? {};
+    const ATTR = [['for', 'FOR', 'str'], ['des', 'DES', 'dex'], ['con', 'CON', 'heart'], ['int', 'INT', 'int'], ['sab', 'SAB', 'eye'], ['car', 'CAR', 'crown']];
+    const attrs = ATTR.map(([k, l, i]) => {
+      const v = Number(sys.atributos?.[k]?.value ?? sys.atributos?.[k]?.mod ?? 0) || 0;
+      return `<span class="t20tk-pl-attr">${ico(i)}<b>${v >= 0 ? '+' : ''}${v}</b><small>${l}</small></span>`;
+    }).join('');
+    const missing = [...nav.matchAll(/data-level="(\d+)"[^>]*data-state="missing"/g)].map(m => Number(m[1]));
+    const avisos = missing.length
+      ? missing.slice(0, 6).map(n => `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Nível ${n}: ainda falta escolha ou registro.</p>`).join('')
+      : `<p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Nenhuma escolha pendente no plano.</p>`;
+    return `<h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('star')}Prévia</h4>
+      ${bar('heart', 'PV', Number(pv.value) || 0, Number(pv.max) || 0, 'pv')}
+      ${bar('mana', 'PM', Number(pm.value) || 0, Number(pm.max) || 0, 'pm')}
+      ${bar('shield', 'Defesa', Number(sys.attributes?.defesa?.value) || 0, 0, 'def')}
+      <h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('dice')}Atributos</h4>
+      <div class="t20tk-pl-attrs">${attrs}</div>
+      <h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('alert')}Avisos</h4>
+      ${avisos}`;
   }
 
   #creating() { return this.selected === 1 && this.ctxData.current === 0; }

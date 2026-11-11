@@ -318,3 +318,26 @@
 /* Origem dos poderes na ficha do sistema */
 .t20tk-origin-tag { flex: 0 0 auto; margin-left: 6px; padding: 0 5px; border-radius: 8px; font-size: 10px; line-height: 16px; white-space: nowrap;
   border: 1px solid var(--color-border-light-tertiary, #999); color: var(--color-text-dark-secondary, #555); background: rgba(127, 127, 127, .12); align-self: center; }
+
+/* Planejador no desenho do Figma: Jornada | conteúdo | Prévia (330). */
+.t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3 { grid-template-columns: 210px minmax(0, 1fr) 330px; border-top: 0; }
+@container (max-width: 1099px) { .t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3 { grid-template-columns: 180px minmax(0, 1fr); } .t20tk-pl3 .t20tk-pl-side { display: none; } }
+.t20tk-pl3 .t20tk-wz-nav { padding: 18px 0 12px; background: var(--t20-bg-window); }
+.t20tk-pl3 .t20tk-wz-navtitle { display: flex; align-items: center; gap: 8px; padding: 0 16px 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--t20-text-secondary); }
+.t20tk-pl3 .t20tk-wz-navtitle .t20tk-ico { width: 13px; height: 13px; }
+.t20tk-pl3 .t20tk-lv-nav li { position: relative; }
+.t20tk-pl3 .t20tk-lv-nav li + li::before { content: ""; position: absolute; left: 30px; top: -9px; width: 2px; height: 14px; background: var(--t20-border-subtle); }
+.t20tk-pl3 .t20tk-lv-nav button[data-state="done"] .t20tk-wz-dot, .t20tk-pl3 .t20tk-lv-nav button[data-state="ok"] .t20tk-wz-dot { background: var(--t20-accent); color: var(--t20-bg-window); }
+.t20tk-pl3 .t20tk-lv-nav button[aria-current="step"] .t20tk-wz-dot { background: var(--t20-bg-window); border: 2px solid var(--t20-accent); color: var(--t20-accent); }
+.t20tk-pl3 .t20tk-lv-nav button[data-state="missing"] .t20tk-wz-dot { border: 2px solid var(--t20-warning); background: none; color: var(--t20-warning); }
+.t20tk-pl3 .t20tk-wz-main { background: var(--t20-bg-window); }
+.t20tk-pl3 .t20tk-wz-body.t20tk-pl-editor { padding: 22px 28px 16px; }
+.t20tk-pl3 .t20tk-pl-head::before { content: "◆"; font-size: 8px; color: var(--t20-accent); }
+.t20tk-pl-bar[data-tone="pv"] em { background: var(--t20-error); }
+.t20tk-pl-bar[data-tone="pm"] em { background: var(--t20-accent); }
+.t20tk-pl-bar[data-tone="def"] em { background: var(--t20-text-secondary); }
+.t20tk-pl-attrs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.t20tk-pl-attr { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px solid var(--t20-border-subtle); border-radius: 8px; background: var(--t20-bg-window); }
+.t20tk-pl-attr .t20tk-ico { width: 13px; height: 13px; color: var(--t20-accent); }
+.t20tk-pl-attr b { font-size: 16px; }
+.t20tk-pl-attr small { font-size: 9px; font-weight: 600; letter-spacing: .06em; color: var(--t20-text-secondary); }

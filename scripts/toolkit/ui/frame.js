@@ -66,14 +66,15 @@ const chipsHTML = chips => chips?.length ? `<span class="t20tk-hero-chips">${chi
 const statsHTML = stats => stats?.length ? `<span class="t20tk-hero-stats">${stats.map(st => `<span class="t20tk-hero-stat"${st.tone ? ` data-tone="${st.tone}"` : ''}>${st.ico ? ico(st.ico) : ''}<small>${escapeHtml(st.label)}</small><b>${escapeHtml(String(st.value))}</b></span>`).join('')}</span>` : '';
 
 /** Pedaços da moldura, em HTML. */
-export function frameParts({ tool, actor = null, who = '', eyebrow = '', title = '', subtitle = '', chips = [], stats = [] }) {
+export function frameParts({ tool, actor = null, who = '', eyebrow = '', title = '', subtitle = '', chips = [], stats = [], portrait = '' }) {
   const theme = getToolkitTheme();
   const rail = railHTML(tool);
   const person = actor === false ? '' : actor
     ? `<span class="t20tk-head-actor"><b>${escapeHtml(actor.name)}</b>${who ? `<span>${who}</span>` : ''}<button type="button" class="t20tk-bz-link" data-action="openSheet">Abrir ficha</button></span>`
     : '<span class="t20tk-head-actor"><b>Sem personagem</b><span>abra pela ficha (botão Toolkit)</span></span>';
   const heading = title ? `<div class="t20tk-titlebar-text">${eyebrow ? `<p class="t20tk-eyebrow">${escapeHtml(eyebrow)}</p>` : ''}<h2>${escapeHtml(title)}</h2>${subtitle ? `<p class="t20tk-subtitle">${subtitle}</p>` : ''}${chipsHTML(chips)}</div>` : '';
-  const hero = `<span class="t20tk-hero-ico">${ico(toolInfo(tool)?.ico ?? 'home')}</span>`;
+  // Planejador (Figma): retrato do personagem num anel no lugar do ícone da ferramenta.
+  const hero = portrait ? `<span class="t20tk-hero-portrait"><img src="${escapeHtml(portrait)}" alt=""></span>` : `<span class="t20tk-hero-ico">${ico(toolInfo(tool)?.ico ?? 'home')}</span>`;
   const titlebar = `<header class="t20tk-titlebar">${hero}${heading}${statsHTML(stats)}${person}<span class="t20tk-head-tools">${paletteButton()}${themeButton(theme)}</span></header>`;
   return { theme, rail, titlebar };
 }

@@ -709,3 +709,5 @@ html.t20tk-vt::view-transition-old(t20tk-titulo), html.t20tk-vt::view-transition
 .t20tk-shell.t20tk-bz .t20tk-metric span { font-size: 10px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; }
 .t20tk-shell.t20tk-bz .t20tk-metric strong { font-size: 16px; }
 .t20tk-shell .t20tk-hero-stat b { white-space: nowrap; }
+.t20tk-shell .t20tk-hero-portrait { flex: 0 0 76px; width: 76px; height: 76px; padding: 4px; border: 3px solid var(--t20-accent); border-radius: 999px; background: var(--t20-bg-window); box-shadow: 0 0 18px color-mix(in srgb, var(--t20-accent) 55%, transparent); }
+.t20tk-shell .t20tk-hero-portrait img { width: 100%; height: 100%; border: 0; border-radius: 999px; object-fit: cover; object-position: top; }
