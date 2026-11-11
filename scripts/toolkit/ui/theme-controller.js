@@ -15,13 +15,13 @@ export const TOOLKIT_PRESETS = Object.freeze([
   { id: 'rubro', label: 'Rubro', group: 'base', swatch: ['#a41d2c', '#efe6d8', '#ea7480', '#0b0a13'] },
   { id: 'arcano', label: 'Arcano', group: 'base', swatch: ['#2f4fa8', '#efe6d8', '#8fa8f0', '#0b0a13'] },
   { id: 'floresta', label: 'Floresta', group: 'base', swatch: ['#2e6b3a', '#efe6d8', '#8fcf9c', '#0b0a13'] },
-  { id: 'foundry', label: 'Foundry', group: 'base', swatch: ['#a9620f', '#efeef6', '#ee9b3a', '#0b0a13'] },
-  { id: 'valkaria', label: 'Libertação de Valkaria', group: 'aventura', swatch: ['#9a4a32', '#f4eee6', '#e38a6b', '#17151f'] },
-  { id: 'guerra', label: 'Guerra Artoniana', group: 'aventura', swatch: ['#937025', '#f5f3f0', '#d9b568', '#22201a'] },
-  { id: 'rubi', label: 'Coração de Rubi', group: 'aventura', swatch: ['#a27815', '#f7eeef', '#ebc367', '#240b0e'] },
-  { id: 'dragoes', label: 'Duelo de Dragões', group: 'aventura', swatch: ['#aa4f0e', '#eef3f7', '#f2873a', '#0d2130'] },
-  { id: 'fulgor', label: 'Fulgor dos Deuses', group: 'aventura', swatch: ['#aa800e', '#efeef7', '#f5c542', '#17142f'] },
-  { id: 'fim', label: 'Fim dos Tempos', group: 'aventura', swatch: ['#aa210e', '#f5f0f2', '#ff5038', '#181416'] }
+  { id: 'foundry', label: 'Foundry', group: 'base', swatch: ['#8d520d', '#efeef6', '#ee9b3a', '#0b0a13'] },
+  { id: 'valkaria', label: 'Libertação de Valkaria', group: 'aventura', swatch: ['#8e442e', '#f4eee6', '#e38a6b', '#17151f'] },
+  { id: 'guerra', label: 'Guerra Artoniana', group: 'aventura', swatch: ['#7b5d1f', '#f5f3f0', '#d9b568', '#22201a'] },
+  { id: 'rubi', label: 'Coração de Rubi', group: 'aventura', swatch: ['#795a10', '#f7eeef', '#ebc367', '#240b0e'] },
+  { id: 'dragoes', label: 'Duelo de Dragões', group: 'aventura', swatch: ['#9c480d', '#eef3f7', '#f59e60', '#0d2130'] },
+  { id: 'fulgor', label: 'Fulgor dos Deuses', group: 'aventura', swatch: ['#76590a', '#efeef7', '#f5c542', '#17142f'] },
+  { id: 'fim', label: 'Fim dos Tempos', group: 'aventura', swatch: ['#aa210e', '#f5f0f2', '#ff5d47', '#181416'] }
 ]);
 const PRESET_IDS = TOOLKIT_PRESETS.map(p => p.id);
 export const resolvePreset = id => PRESET_IDS.includes(id) ? id : DEFAULT_PRESET;

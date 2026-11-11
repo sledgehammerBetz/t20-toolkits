@@ -53,7 +53,7 @@ export function apiBatch(context) {
         await waitFor(() => api.theme.preset() === 'fim' && shell.dataset.preset === 'fim', { what: 'o preset Fim dos Tempos' });
         shell.querySelector('[data-t20-mode="dark"]').click();
         await waitFor(() => shell.classList.contains('theme-dark'), { what: 'o modo escuro' });
-        assert.strictEqual(accent(shell), 'rgb(255, 80, 56)');
+        assert.strictEqual(accent(shell), 'rgb(255, 93, 71)');
         assert.strictEqual(shell.querySelector('[data-t20-mode="dark"]').getAttribute('aria-pressed'), 'true');
       } finally {
         await panel?.close();
