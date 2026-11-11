@@ -114,7 +114,7 @@ export class FabricacaoApp extends ApplicationV2 {
     return `<h4 class="t20tk-gr-sidehead">${ico('flask')}Ofício</h4>
       <ul class="t20tk-gr-kv">${kv('flame', 'Ofício (cozinheiro)', skill('cozi'))}${kv('flask', 'Ofício (alquimista)', skill('alqu'))}${kv('scroll', 'Ofício (escriba)', skill('escr'))}${kv('hammer', 'Instrumentos', tools.length ? tools.join(', ') : 'nenhum')}${kv('coins', 'Dinheiro', formatTC(info.money), 'gold')}${kv('mana', 'PM', String(info.pm))}</ul>
       ${perks.map(p => `<p class="t20tk-gr-callout">${ico('star')}${escapeHtml(p)}</p>`).join('')}
-      <p class="t20tk-bz-note">Na linha de cada receita: Preparar faz o teste de Ofício e paga a matéria-prima (um terço do preço); Lista junta várias para fazer de uma vez.</p>`;
+      <p class="t20tk-bz-note">Na linha de cada receita: Fabricar… faz o teste de Ofício e paga a matéria-prima (um terço do preço); Lista junta várias para fazer de uma vez.</p>`;
   }
 
   #renderRecipes(info) {
