@@ -295,8 +295,9 @@ export function encontrosBatch(context) {
       app.enc.level = 5;
       await app.render();
       await wait(200);
-      const metric = [...app.element.querySelectorAll('.t20tk-metric')].find(m => m.textContent.includes('ND do encontro'));
-      assert.equal(metric.querySelector('strong').textContent.trim(), '7', 'quatro ND 2 formam ND 6; o ogro (ND 5) soma +1');
+      // O ND do encontro fica no herói (Figma); o painel mostra dificuldade e XP por personagem.
+      const metric = [...app.element.querySelectorAll('.t20tk-hero-stat')].find(m => m.querySelector('small')?.textContent.trim() === 'ND');
+      assert.equal(metric.querySelector('b').textContent.trim(), '7', 'quatro ND 2 formam ND 6; o ogro (ND 5) soma +1');
       app.element.querySelector('[data-action="toggleChefe"][data-idx="0"]').click();
       await wait(200);
       assert.ok(app.element.querySelector('[data-en-chefe] select[name="arena"]'));
