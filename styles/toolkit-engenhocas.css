@@ -630,5 +630,12 @@
 .t20tk-frame .t20tk-gr-side { overflow-x: hidden; }
 .t20tk-frame .t20tk-gr-side :is(label, p, .t20tk-bz-check) { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .t20tk-frame .t20tk-gr-side :is(input[type="text"], select) { max-width: 100%; }
+/* Automações (Figma): seções e linhas com Encerrar ou Corrigir. */
+.t20tk-frame .t20tk-painel-row input[type="number"] { width: 64px; height: 26px; margin: 0; text-align: right; }
+.t20tk-frame .t20tk-painel-val { color: var(--t20-text-primary); }
+.t20tk-frame .t20tk-painel-help { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 10px; color: var(--t20-text-secondary); }
+.t20tk-frame .t20tk-painel-help li { display: flex; gap: 8px; }
+.t20tk-frame .t20tk-painel-help .t20tk-ico { flex: 0 0 11px; width: 11px; height: 11px; margin-top: 2px; color: var(--t20-accent); }
+.t20tk-frame .t20tk-painel-help b { display: block; color: var(--t20-text-primary); font-size: 11px; }
 .t20tk-frame [hidden] { display: none !important; }
 .t20tk-frame .t20tk-golpe-card:has(.t20tk-grim-box:focus-visible) { outline: 2px solid var(--t20-accent); outline-offset: 2px; }

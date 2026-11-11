@@ -9,7 +9,7 @@
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC } from '../core/wallet.js';
@@ -81,31 +81,40 @@ export class FabricacaoApp extends ApplicationV2 {
 
   async _renderHTML() {
     const info = this.actor ? crafterInfo(this.actor) : null;
-    const tabs = `<div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'lista' && this.plan.length ? ` <span class="t20tk-count">${this.plan.length}</span>` : ''}${id === 'refeicoes' && this.actor ? ` <span class="t20tk-count">${activeFood(this.actor).filter(e => e.flags?.[MODULE_ID]?.food?.day).length}</span>` : ''}</button>`).join('')}
-      ${this.ui.view === 'refeicoes' && this.actor ? '<span class="t20tk-eng-tools"><button type="button" class="t20tk-ui-button" data-action="newDay" title="Encerra as refeições do dia"><i class="fa-solid fa-sun" inert></i> Novo dia</button></span>' : ''}</div>`;
+    const ICO = { receitas: 'flask', magicos: 'scroll', forja: 'hammer', lista: 'checkc', refeicoes: 'flame' };
+    const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${ico(ICO[id] ?? 'flask')}${label}${id === 'lista' && this.plan.length ? ` <span class="t20tk-count">${this.plan.length}</span>` : ''}${id === 'refeicoes' && this.actor ? ` <span class="t20tk-count">${activeFood(this.actor).filter(e => e.flags?.[MODULE_ID]?.food?.day).length}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span>
+      ${this.ui.view === 'refeicoes' && this.actor ? `<button type="button" class="t20tk-ui-button t20tk-eng-new" data-action="newDay" title="Encerra as refeições do dia">${ico('sun')}Novo dia</button>` : ''}</div>`;
     const body = this.ui.view === 'lista' ? this.#renderPlan(info) : this.ui.view === 'refeicoes' ? this.#renderMeals() : this.ui.view === 'magicos' ? this.#renderMagic(info) : this.ui.view === 'forja' ? this.#renderForge() : this.#renderRecipes(info);
-    return toolFrame({
+    const frame = {
       tool: 'fabricacao', extra: 't20tk-eng t20tk-fab', actor: this.actor, who: '',
       eyebrow: 'Ofício', title: 'Fabricação',
-      subtitle: 'Comidas, alquimia, poções, pergaminhos e forja de itens superiores e encantados: teste de Ofício e matéria-prima (um terço do preço).'
-    }, `${this.#renderStatus(info)}${tabs}${body}`);
+      subtitle: 'Teste de Ofício, matéria-prima e tempo. O item vai para a ficha quando der certo.'
+    };
+    if (info) {
+      const fed = activeFood(this.actor).some(e => e.flags?.[MODULE_ID]?.food?.day);
+      frame.stats = [{ ico: 'flask', label: 'Receitas', value: (this.recipes ?? []).length }, { ico: 'clock', label: 'Na lista', value: this.plan.length }, { ico: 'star', label: 'Refeição', value: fed ? 'Ativa' : '—' }];
+      const best = ['cozi', 'alqu', 'escr'].map(k => [k, info.skills[k]]).filter(([, s]) => s).sort((a, b) => b[1].value - a[1].value)[0];
+      frame.chips = [{ ico: 'user', text: this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0] }, best ? { ico: 'flask', text: `${CRAFT_SKILLS[best[0]].label ?? 'Ofício'} ${sign(best[1].value)}` } : null, { ico: 'coins', text: formatTC(info.money) }].filter(Boolean);
+    }
+    // Sem ficha, cada aba já diz para abrir pela ficha: sem painel, para o aviso não se repetir.
+    if (!info) return toolFrame(frame, `${tabs}${body}`);
+    return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${tabs}${body}</div><aside class="t20tk-gr-side">${this.#renderStatus(info)}</aside></div>`);
   }
 
+  /** Painel Ofício (Figma): perícias de Ofício, instrumentos, dinheiro, PM e os poderes que mudam a fabricação. */
   #renderStatus(info) {
-    if (!info) return '<p class="t20tk-eng-status t20tk-bz-note">Abra pela ficha (botão Toolkit) para fabricar e comer.</p>';
+    if (!info) return `<h4 class="t20tk-gr-sidehead">${ico('flask')}Ofício</h4><p class="t20tk-bz-note">Abra pela ficha (botão Toolkit) para fabricar e comer.</p>`;
     const skill = k => {
       const s = info.skills[k];
       return s ? `${sign(s.value)}${s.trained ? '' : ' (não treinado)'}` : '—';
     };
     const tools = ['cozi', 'alqu', 'escr'].filter(k => info.tools[k]).map(k => CRAFT_SKILLS[k].short);
-    return `<section class="t20tk-eng-status"><div class="t20tk-metrics">
-      ${metric('Ofício (cozinheiro)', skill('cozi'))}
-      ${metric('Ofício (alquimista)', skill('alqu'))}
-      ${this.ui.view === 'magicos' ? metric('Ofício (escriba)', skill('escr')) : ''}
-      ${metric('Instrumentos', tools.length ? tools.join(', ') : 'nenhum')}
-      ${metric('Dinheiro', formatTC(info.money))}
-      ${metric('PM', String(info.pm))}
-    </div>${info.mestreCuca || info.instavel || info.sintese ? `<p class="t20tk-bz-note">${[info.mestreCuca ? 'Mestre Cuca: +1 nos bônus numéricos das comidas que você faz.' : '', info.instavel ? 'Catalisador Instável: preparados e poções na hora, por 3 PM.' : '', info.sintese ? 'Síntese Rápida: o dobro de doses de alquímicos e poções.' : ''].filter(Boolean).join(' ')}</p>` : ''}</section>`;
+    const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${escapeHtml(v)}</b></li>`;
+    const perks = [info.mestreCuca ? 'Mestre Cuca: +1 nos bônus numéricos das comidas que você faz.' : '', info.instavel ? 'Catalisador Instável: preparados e poções na hora, por 3 PM.' : '', info.sintese ? 'Síntese Rápida: o dobro de doses de alquímicos e poções.' : ''].filter(Boolean);
+    return `<h4 class="t20tk-gr-sidehead">${ico('flask')}Ofício</h4>
+      <ul class="t20tk-gr-kv">${kv('flame', 'Ofício (cozinheiro)', skill('cozi'))}${kv('flask', 'Ofício (alquimista)', skill('alqu'))}${kv('scroll', 'Ofício (escriba)', skill('escr'))}${kv('hammer', 'Instrumentos', tools.length ? tools.join(', ') : 'nenhum')}${kv('coins', 'Dinheiro', formatTC(info.money), 'gold')}${kv('mana', 'PM', String(info.pm))}</ul>
+      ${perks.map(p => `<p class="t20tk-gr-callout">${ico('star')}${escapeHtml(p)}</p>`).join('')}
+      <p class="t20tk-bz-note">Na linha de cada receita: Fabricar… faz o teste de Ofício e paga a matéria-prima (um terço do preço); Lista junta várias para fazer de uma vez.</p>`;
   }
 
   #renderRecipes(info) {

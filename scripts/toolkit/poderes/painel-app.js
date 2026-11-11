@@ -6,7 +6,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { watchActor } from '../ui/live-refresh.js';
 import { panelSections, editState, editPoisons } from './painel-rules.js';
@@ -80,17 +80,26 @@ export class PainelApp extends ApplicationV2 {
     const actor = this.actor;
     const can = !!actor?.isOwner;
     const sections = actor ? sectionsFor(actor) : [];
-    const row = r => `<li class="t20tk-painel-row"><span><b>${escapeHtml(r.label)}</b></span>
-      ${r.number ? `<input type="number" min="0" step="1" value="${escapeHtml(r.value)}" data-painel-key="${escapeHtml(r.key)}" ${can ? '' : 'disabled'}>` : `<span>${escapeHtml(r.value)}</span>`}
-      ${r.clear && can ? `<button type="button" class="t20tk-ui-button" data-action="clear" data-key="${escapeHtml(r.key)}">${escapeHtml(r.clear)}</button>` : ''}</li>`;
-    const body = !actor ? '<p class="t20tk-bz-empty">Abra pela ficha do personagem (botão Toolkit).</p>'
-      : sections.length ? sections.map(s => `<section class="t20tk-fab-section" data-painel="${s.id}"><h3>${escapeHtml(s.title)}</h3>
-          <p class="t20tk-bz-note">${escapeHtml(s.help)}</p><ul class="t20tk-painel-list">${s.rows.map(row).join('')}</ul></section>`).join('')
-        : '<p class="t20tk-bz-empty">Nenhum contador nem efeito temporário das automações nesta ficha agora.</p>';
+    // Figma "Automações": seções com título em Cinzel, efeitos em linhas com o valor e Encerrar ou Corrigir.
+    const row = r => `<li class="t20tk-gr-item t20tk-painel-row"><span class="t20tk-gr-item-ico">${ico(r.number ? 'refresh' : 'zap')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(r.label)}</b></span>
+      ${r.number ? `<input type="number" min="0" step="1" value="${escapeHtml(r.value)}" data-painel-key="${escapeHtml(r.key)}" ${can ? '' : 'disabled'} aria-label="${escapeHtml(r.label)}">` : `<span class="t20tk-gr-price t20tk-painel-val">${escapeHtml(r.value)}</span>`}
+      <span class="t20tk-gr-item-act">${r.clear && can ? `<button type="button" class="t20tk-ui-button" data-action="clear" data-key="${escapeHtml(r.key)}">${ico('x')}${escapeHtml(r.clear)}</button>` : ''}</span></li>`;
+    const total = sections.reduce((s, x) => s + x.rows.length, 0);
+    const body = !actor ? '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha do personagem (botão Toolkit).</p></div>'
+      : sections.length ? sections.map(s => `<section data-painel="${s.id}"><h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('zap')}${escapeHtml(s.title)}</h4>
+          <ol class="t20tk-gr-items t20tk-painel-list">${s.rows.map(row).join('')}</ol></section>`).join('')
+        : '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Nenhum contador nem efeito temporário das automações nesta ficha agora.</p></div>';
+    const helps = sections.map(s => `<li>${ico('check')}<span><b>${escapeHtml(s.title)}</b>${escapeHtml(s.help)}</span></li>`).join('');
+    const side = `<h4 class="t20tk-gr-sidehead">${ico('zap')}Como funciona</h4>
+      ${helps ? `<ul class="t20tk-painel-help">${helps}</ul>` : ''}
+      <p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Os efeitos somem sozinhos no turno certo.</p>
+      <p class="t20tk-gr-callout">${ico('refresh')}Corrigir: troque o número no campo da linha.</p>`;
     return toolFrame({
       tool: 'automacoes', extra: 't20tk-eng t20tk-painel', actor, eyebrow: 'Mesa', title: 'Automações',
-      subtitle: 'Contadores das automações e efeitos temporários do Toolkit nesta ficha: confira, corrija ou encerre.'
-    }, body);
+      subtitle: 'Contadores e efeitos temporários do Toolkit. Somem sozinhos no turno certo; corrija se precisar.',
+      chips: actor ? [{ ico: 'user', text: actor.name.replace(/^\[[^\]]*\]\s*/, '') }, { ico: 'zap', text: `${total} efeito${total === 1 ? '' : 's'} ativo${total === 1 ? '' : 's'}` }] : [],
+      stats: actor ? [{ ico: 'zap', label: 'Ativos', value: total }, { ico: 'checkc', label: 'Grupos', value: sections.length }] : []
+    }, `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-grim-col">${body}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
 
   _replaceHTML(result, content) { content.innerHTML = result; }
