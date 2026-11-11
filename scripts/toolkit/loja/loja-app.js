@@ -6,9 +6,8 @@
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
 import { CATEGORIES, CATEGORY, buyUnitTC, settle, sellsSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
 import { upgradesFor, MATERIALS, materialPrice, CATEGORIES as FORGE_CATS, forgeQuote } from '../fabricacao/forja-rules.js';
@@ -21,6 +20,7 @@ const VIEWS = [['vitrine', 'Vitrine'], ['magias', 'Magias'], ['aprimorar', 'Apri
 const emptyCart = () => ({ buy: {}, sell: {}, spell: {}, forge: {}, upgrade: {} });
 const MAX_ROWS = 300;
 /** Ícones do Figma por aba e por categoria. */
+/* Os ícones (ico) são máscaras SVG: as regras .t20tk-ico[data-ico=…] de todos os nomes abaixo estão em styles/toolkit-icons.css. */
 const VIEW_ICO = { vitrine: 'store', magias: 'wand', aprimorar: 'star', vender: 'coins', balcao: 'users', mestre: 'crown' };
 const CAT_ICO = { '': 'checkc', armas: 'swords', protecao: 'shield', aventura: 'backpack', vestuario: 'user', esoterico: 'wand', alimentacao: 'flame', alquimia: 'flask', municao: 'target', pocoes: 'flask', magicos: 'star', diversos: 'package' };
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -46,7 +46,6 @@ export class LojaApp extends ApplicationV2 {
       spellAug: LojaApp.#onSpellAug,
       addSpellPicked: LojaApp.#onAddSpellPicked,
       addForge: LojaApp.#onAddForge,
-      addUpgrade: LojaApp.#onAddUpgrade,
       circle: LojaApp.#onCircle,
       removeLine: LojaApp.#onRemoveLine,
       clearCart: LojaApp.#onClearCart,
@@ -241,11 +240,14 @@ export class LojaApp extends ApplicationV2 {
     const kind = this.ui.spellKind ?? '';
     const chip = (action, key, v, label, icon, on) => `<button type="button" class="t20tk-gr-filter" data-action="${action}" data-${key}="${v}" aria-pressed="${on}">${icon ? ico(icon) : ''}${escapeHtml(label)}</button>`;
     const filters = `<div class="t20tk-loja-filters">${chip('spellKind', 'kind', '', 'Todas', 'checkc', !kind)}${chip('spellKind', 'kind', 'pergaminho', 'Pergaminho', 'scroll', kind === 'pergaminho')}${chip('spellKind', 'kind', 'pocao', 'Poção', 'flask', kind === 'pocao')}
-      ${circles.map(c => chip('circle', 'value', c, `${c}º círculo`, 'star', this.ui.circle === c)).join('')}<span class="t20tk-gr-tabsfill"></span><span class="t20tk-loja-count" data-loja-count>${this.spellRows().length} magias</span></div>`;
+      ${circles.map(c => chip('circle', 'value', c, `${c}º círculo`, 'star', this.ui.circle === c)).join('')}<span class="t20tk-gr-tabsfill"></span><span class="t20tk-loja-count" data-loja-count>${this.#spellCount()} magias</span></div>`;
     const main = `${filters}<ol class="t20tk-gr-items" data-region="results">${this.#renderSpellRows(info)}</ol>
       <p class="t20tk-loja-line-note">${ico('alert')}Preço do livro: T$ 30 × PM². Na poção os aprimoramentos somam no PM; poção só de magia com alvo ou área.</p>`;
     return { hero, main, side: this.#renderSpellSide(info), right: this.#purseChip(info) };
   }
+
+  /** Magias que aparecem na lista (busca, círculo e forma). */
+  #spellCount() { return this.spellRows().filter(s => this.#spellOffers(s).length).length; }
 
   /** A forma mostrada na linha: a do filtro, ou a primeira que a magia permite. */
   #spellOffers(s) {
@@ -266,7 +268,7 @@ export class LojaApp extends ApplicationV2 {
       const picked = this.ui.spellPick?.uuid === s.uuid;
       const label = o.spell.kind === 'pocao' ? o.kindLabel : 'Pergaminho';
       const btn = canBuy ? `<button type="button" class="t20tk-ui-button${picked ? ' t20tk-ui-button--primary' : ''}" data-action="addSpell" data-uuid="${escapeHtml(s.uuid)}" data-kind="${o.spell.kind}" ${afford ? '' : 'disabled'} title="${o.spell.kind === 'pocao' && o.augments.length ? 'Escolha os aprimoramentos ao pôr no balcão' : ''}">${ico('plus')}Pôr no balcão</button>` : '';
-      return `<li class="t20tk-gr-item t20tk-loja-spell${picked ? ' is-lead' : ''}" data-action="pickSpell" data-uuid="${escapeHtml(s.uuid)}" data-kind="${o.spell.kind}">
+      return `<li class="t20tk-gr-item t20tk-loja-spell${picked ? ' is-lead' : ''}" tabindex="0" role="button" aria-pressed="${picked}" data-action="pickSpell" data-uuid="${escapeHtml(s.uuid)}" data-kind="${o.spell.kind}">
         <span class="t20tk-gr-item-ico">${s.img && !/mystery/.test(s.img) ? `<img src="${escapeHtml(s.img)}" alt="">` : ico('wand')}</span>
         <span class="t20tk-gr-item-text"><b>${escapeHtml(s.name)} <span class="t20tk-gr-qty t20tk-loja-circle">${ico('star')}${s.circle ?? 1}º</span></b><small>${ico(o.spell.kind === 'pocao' ? 'flask' : 'scroll')}${escapeHtml(label)}${s.type ? ` · ${escapeHtml(s.type)}` : ''}${s.book || s.packLabel ? ` · ${escapeHtml(s.book || s.packLabel)}` : ''}</small></span>
         <span class="t20tk-gr-price">${ico('coins')}${escapeHtml(formatTC(unit))}${o.spell.kind === 'pocao' && o.augments.length ? '+' : ''}</span><span class="t20tk-gr-item-act">${btn}</span></li>`;
@@ -343,9 +345,8 @@ export class LojaApp extends ApplicationV2 {
     const mats = Object.entries(MATERIALS).filter(([k]) => materialPrice(k, cat) !== null);
     const matRow = mats.length && pick.upgrades.includes('specialmaterial') && !r.state.material ? `<li class="t20tk-gr-item"><span class="t20tk-gr-item-ico">${ico('package')}</span><span class="t20tk-gr-item-text"><b>Material especial</b><small>Escolha o material da melhoria</small></span>
       <select class="t20tk-loja-mat" name="upMaterial"><option value="">—</option>${mats.map(([k, m]) => `<option value="${k}" ${pick.material === k ? 'selected' : ''}>${escapeHtml(m.label)} (+T$ ${materialPrice(k, cat).toLocaleString('pt-BR')})</option>`).join('')}</select></li>` : '';
-    const short = r.item.name.split(' ')[0].toLowerCase();
     const main = `<ol class="t20tk-loja-grid-cards">${cards}</ol>
-      <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('hammer')}Melhorias para ${escapeHtml(short === r.item.name.toLowerCase() ? `o item` : `a ${short}`)}</h4>
+      <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('hammer')}Melhorias para: ${escapeHtml(r.item.name)}</h4>
       <ol class="t20tk-gr-items">${ups.map(u => row('upgrades', u)).join('')}${matRow}${enchants.map(e => row('enchants', e, ` <span class="t20tk-gr-qty t20tk-loja-circle">${ico('wand')}Encanto</span>`)).join('')}</ol>
       <p class="t20tk-loja-line-note">${ico('alert')}Você paga a diferença entre o preço novo e o antigo (JdA p. 164–167 e 334). Melhorias que o item já tem ficam.</p>`;
     const fresh = { upgrades: pick.upgrades.filter(k => !r.state.upgrades.includes(k)), enchants: pick.enchants.filter(k => !r.state.enchants.includes(k)), material: r.state.material ? '' : pick.material };
@@ -555,6 +556,7 @@ export class LojaApp extends ApplicationV2 {
 
   _onRender() {
     const el = this.element;
+    bindRoleButtons(this);
     const input = el.querySelector('[data-loja-query]');
     let timer = null;
     input?.addEventListener('input', ev => {
@@ -566,7 +568,7 @@ export class LojaApp extends ApplicationV2 {
         const list = el.querySelector('[data-region="results"]');
         if (list) list.innerHTML = gmView ? this.#renderCatalogRows() : spellView ? this.#renderSpellRows() : this.#renderGoods();
         const count = el.querySelector('[data-loja-count]');
-        if (count) count.textContent = spellView ? `${this.spellRows().length} magias` : `${this.rows(gmView ? this.catalog : this.goods).length} itens`;
+        if (count) count.textContent = spellView ? `${this.#spellCount()} magias` : `${this.rows(gmView ? this.catalog : this.goods).length} itens`;
       }, 150);
     });
     for (const q of el.querySelectorAll('[data-loja-qty]')) q.addEventListener('change', ev => {
@@ -615,7 +617,8 @@ export class LojaApp extends ApplicationV2 {
   }
 
   static #onView(event, target) { this.ui.view = target.dataset.view; this.ui.category = ''; this.ui.query = ''; this.ui.circle = 0; this.render(); }
-  static #onCircle(event, target) { this.ui.circle = Number(target.dataset.value) || 0; this.render(); }
+  // Clicar de novo no círculo escolhido volta para todos.
+  static #onCircle(event, target) { const v = Number(target.dataset.value) || 0; this.ui.circle = this.ui.circle === v ? 0 : v; this.render(); }
 
   static async #onAddForge(event, target) {
     const entry = this.goods.find(g => g.uuid === target.dataset.uuid);
@@ -632,29 +635,6 @@ export class LojaApp extends ApplicationV2 {
     });
     if (!pick) return;
     if (!await addForgeToCart(this.cart, entry, pick, this.shop)) ui.notifications.warn('A loja não faz este item assim.');
-    this.render();
-  }
-
-  static async #onAddUpgrade(event, target) {
-    const id = target.dataset.id;
-    const r = this.forgeables?.find(x => x.item.id === id);
-    if (!r) return;
-    const label = k => enchantLabel(r.cat, k);
-    const add = p => ({ upgrades: p.upgrades.filter(k => !r.state.upgrades.includes(k)), material: r.state.material ? '' : p.material, enchants: p.enchants.filter(k => !r.state.enchants.includes(k)) });
-    const pick = await this.#pickForge({
-      title: `Aprimorar ${r.item.name}`, cat: r.cat, before: r.state,
-      quote: p => {
-        const a = add(p);
-        if (!a.upgrades.length && !a.enchants.length && !a.material) return null;
-        const q = forgeQuote({ basePrice: r.basePrice, cat: r.cat, before: r.state, after: p });
-        return { text: `Preço novo T$ ${q.price.toLocaleString('pt-BR')} (antes T$ ${q.oldPrice.toLocaleString('pt-BR')}): você paga <b>${escapeHtml(formatTC(buyUnitTC(Math.max(0, q.price - q.oldPrice), this.shop)))}</b>` };
-      },
-      problems: p => shopForgeProblems(this.shop, r.cat, p, { label })
-    });
-    if (!pick) return;
-    for (const [k, m] of Object.entries(this.cart.upgrade)) if (m.itemId === id) { delete this.cart.upgrade[k]; delete this.cart.buy[k]; }
-    const done = await addUpgradeToCart(this.actor, this.cart, id, add(pick), this.shop);
-    if (done.problems) ui.notifications.warn(done.problems[0]);
     this.render();
   }
 
@@ -679,10 +659,11 @@ export class LojaApp extends ApplicationV2 {
   static #onToggleUpgrade(event, target) {
     const r = this.forgeables?.find(x => x.item.id === this.ui.upItem);
     if (!r) return;
-    const pick = normalizePick(this.ui.upPick?.itemId === r.item.id ? this.ui.upPick : r.state);
-    const list = pick[target.dataset.kind];
-    const i = list.indexOf(target.dataset.key);
-    if (i >= 0) list.splice(i, 1); else list.push(target.dataset.key);
+    // Cópias explícitas: a escolha nova nunca mexe no estado salvo do item (r.state) nem na anterior.
+    const base = this.ui.upPick?.itemId === r.item.id ? this.ui.upPick : r.state;
+    const pick = { upgrades: [...(base.upgrades ?? [])], enchants: [...(base.enchants ?? [])], material: base.material ?? '' };
+    const kind = target.dataset.kind, key = target.dataset.key;
+    pick[kind] = pick[kind].includes(key) ? pick[kind].filter(k => k !== key) : [...pick[kind], key];
     if (!pick.upgrades.includes('specialmaterial') && !r.state.material) pick.material = '';
     this.ui.upPick = { ...pick, itemId: r.item.id };
     this.render();

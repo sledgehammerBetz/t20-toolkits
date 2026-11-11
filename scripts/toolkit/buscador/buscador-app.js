@@ -14,7 +14,7 @@ import { readSchools, casterContext } from '../core/caster-context.js';
 import { refreshCompendiumIndex } from '../core/spell-index.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -166,6 +166,7 @@ export class BuscadorApp extends ApplicationV2 {
 
   _onRender() {
     const root = this.element;
+    bindRoleButtons(this);
     root.querySelector('[data-region="profile"]')?.addEventListener('toggle', ev => { this.filters.profileOpen = ev.target.open; });
     bindSpellFilterPanel(root, this.filters, kind => (kind === 'query' ? this.#updateResults() : this.render({ filtersOnly: true })));
     for (const el of root.querySelectorAll('[data-filter]')) {
@@ -288,7 +289,7 @@ export class BuscadorApp extends ApplicationV2 {
       const canAdd = this.actor?.isOwner && status !== 'owned' && (status !== 'blocked' || game.user.isGM);
       const meta = [SPELL_SCHOOLS[spell.school] ?? spell.school, spell.circle ? `${spell.circle}º` : '', spell.cost ? `${spell.cost} PM` : '', t20Label('distanceUnits', spell.range)].filter(Boolean).join(' · ');
       const badge = this.actor ? `<span class="t20tk-bz-badge" data-status="${status}" title="${escapeHtml(reasons.join(' '))}">${ico(STATUS_ICO[status])}${STATUS_LABEL[status]}</span>` : '';
-      return `<li class="t20tk-gr-item t20tk-bz-row${selected ? ' is-lead is-selected' : ''}" data-status="${status}" data-action="select" data-uuid="${spell.uuid}" aria-selected="${selected}">
+      return `<li class="t20tk-gr-item t20tk-bz-row${selected ? ' is-lead is-selected' : ''}" data-status="${status}" data-action="select" data-uuid="${spell.uuid}" tabindex="0" role="button" aria-pressed="${selected}">
         <span class="t20tk-gr-item-ico">${spell.img && !/mystery/.test(spell.img) ? `<img src="${escapeHtml(spell.img)}" alt="" loading="lazy">` : ico('wand')}</span>
         <span class="t20tk-gr-item-text"><b>${escapeHtml(spell.name)}${badge}</b><small title="${escapeHtml(spell.book || spell.packLabel)}">${ico(spell.type === 'div' ? 'sun' : 'wand')}${escapeHtml(meta)}</small>${viaTags(via)}</span>
         <span class="t20tk-gr-item-act">${canAdd ? `<button type="button" class="t20tk-ui-button${status === 'allowed' && selected ? ' t20tk-ui-button--primary' : ''}" data-action="add" data-uuid="${spell.uuid}">${ico('plus')}${status === 'allowed' ? 'Aprender' : 'Aprender…'}</button>` : ''}</span>
@@ -352,7 +353,12 @@ export class BuscadorApp extends ApplicationV2 {
   static async #onSelect(event, target) {
     const uuid = target.dataset.uuid;
     this.filters.selected = uuid;
-    this.element.querySelectorAll('.t20tk-bz-row').forEach(r => r.classList.toggle('is-selected', r.querySelector('[data-uuid]')?.dataset.uuid === uuid));
+    this.element.querySelectorAll('.t20tk-bz-row').forEach(r => {
+      const on = r.dataset.uuid === uuid;
+      r.classList.toggle('is-selected', on);
+      r.classList.toggle('is-lead', on);
+      r.setAttribute('aria-pressed', String(on));
+    });
     const detail = this.element.querySelector('[data-region="detail"]');
     detail.innerHTML = this.#renderDetail();
     await this.#loadDetail(uuid);
