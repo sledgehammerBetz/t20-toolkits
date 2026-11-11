@@ -6,7 +6,7 @@
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
 import { CATEGORIES, CATEGORY, buyUnitTC, settle, sellsSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
@@ -556,15 +556,7 @@ export class LojaApp extends ApplicationV2 {
 
   _onRender() {
     const el = this.element;
-    // Cartas e linhas que agem como botão (role="button" com data-action): Enter e Espaço também escolhem.
-    if (!this._kbBound) el.addEventListener('keydown', ev => {
-      if (ev.key !== 'Enter' && ev.key !== ' ') return;
-      const t = ev.target.closest?.('[role="button"][data-action]');
-      if (!t || t !== ev.target) return;
-      ev.preventDefault();
-      t.click();
-    });
-    this._kbBound = true;
+    bindRoleButtons(this);
     const input = el.querySelector('[data-loja-query]');
     let timer = null;
     input?.addEventListener('input', ev => {

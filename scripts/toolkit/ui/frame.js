@@ -117,3 +117,20 @@ export async function reopen(app) {
   await app.render({ force: true });
   return app;
 }
+
+/**
+ * Linhas e cartas que agem como botão (role="button" com data-action): Enter e Espaço disparam o clique,
+ * como num <button>. Liga uma vez por elemento da janela (reabrir cria outro elemento).
+ */
+export function bindRoleButtons(app) {
+  const el = app?.element;
+  if (!el || app._t20RoleButtons === el) return;
+  app._t20RoleButtons = el; // por elemento: reabrir a janela cria outro e liga de novo
+  el.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const t = ev.target.closest?.('[role="button"][data-action]');
+    if (!t || t !== ev.target) return;
+    ev.preventDefault();
+    t.click();
+  });
+}
