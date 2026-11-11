@@ -64,13 +64,19 @@ export function bondTone(bond) {
  * Gráfico de rede: membros num círculo e uma seta para cada laço.
  * `members`: [{ id, name, img, bonds }]. Devolve { size, r, nodes: [{ id, name, img, x, y }], edges: [{ from, to, x1, y1, x2, y2, tone, labels, note, mutual }] }.
  */
-export function bondGraph(members, { size = 420, nodeR = 32 } = {}) {
+export function bondGraph(members, { size = 420, nodeR = 32, extras = [], extraR = 18 } = {}) {
   const n = members.length;
   const c = size / 2;
-  const ring = n <= 1 ? 0 : c - nodeR - 14;
+  // Com aliados (NPCs e facções), os membros vão para um anel interno e os aliados para o de fora.
+  const outer = c - extraR - 26;
+  const ring = n <= 1 ? 0 : extras.length ? Math.round(outer * 0.58) : c - nodeR - 14;
   const nodes = members.map((m, i) => {
     const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, n);
-    return { id: m.id, name: m.name, img: m.img, x: Math.round(c + ring * Math.cos(a)), y: Math.round(c + ring * Math.sin(a)) };
+    return { id: m.id, name: m.name, img: m.img, r: nodeR, x: Math.round(c + ring * Math.cos(a)), y: Math.round(c + ring * Math.sin(a)) };
+  });
+  extras.forEach((m, i) => {
+    const a = -Math.PI / 2 + Math.PI / Math.max(2, extras.length) + (2 * Math.PI * i) / extras.length;
+    nodes.push({ id: m.id, name: m.name, img: m.img, r: extraR, extra: true, x: Math.round(c + outer * Math.cos(a)), y: Math.round(c + outer * Math.sin(a)) });
   });
   const at = new Map(nodes.map(p => [p.id, p]));
   const has = (from, to) => members.find(m => m.id === from)?.bonds?.some(b => b.to === to);
@@ -88,8 +94,9 @@ export function bondGraph(members, { size = 420, nodeR = 32 } = {}) {
       const ox = -uy * off, oy = ux * off;
       edges.push({
         from: m.id, to: b.to, tone: bondTone(b), labels: feelingLabels(b), note: b.note, mutual,
-        x1: Math.round(p.x + ux * (nodeR + 2) + ox), y1: Math.round(p.y + uy * (nodeR + 2) + oy),
-        x2: Math.round(q.x - ux * (nodeR + 8) + ox), y2: Math.round(q.y - uy * (nodeR + 8) + oy)
+        feelings: { ...b.feelings },
+        x1: Math.round(p.x + ux * (p.r + 2) + ox), y1: Math.round(p.y + uy * (p.r + 2) + oy),
+        x2: Math.round(q.x - ux * (q.r + 8) + ox), y2: Math.round(q.y - uy * (q.r + 8) + oy)
       });
     }
   }
