@@ -20,6 +20,7 @@ const VIEWS = [['vitrine', 'Vitrine'], ['magias', 'Magias'], ['aprimorar', 'Apri
 const emptyCart = () => ({ buy: {}, sell: {}, spell: {}, forge: {}, upgrade: {} });
 const MAX_ROWS = 300;
 /** Ícones do Figma por aba e por categoria. */
+/* Os ícones (ico) são máscaras SVG: as regras .t20tk-ico[data-ico=…] de todos os nomes abaixo estão em styles/toolkit-icons.css. */
 const VIEW_ICO = { vitrine: 'store', magias: 'wand', aprimorar: 'star', vender: 'coins', balcao: 'users', mestre: 'crown' };
 const CAT_ICO = { '': 'checkc', armas: 'swords', protecao: 'shield', aventura: 'backpack', vestuario: 'user', esoterico: 'wand', alimentacao: 'flame', alquimia: 'flask', municao: 'target', pocoes: 'flask', magicos: 'star', diversos: 'package' };
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -344,9 +345,8 @@ export class LojaApp extends ApplicationV2 {
     const mats = Object.entries(MATERIALS).filter(([k]) => materialPrice(k, cat) !== null);
     const matRow = mats.length && pick.upgrades.includes('specialmaterial') && !r.state.material ? `<li class="t20tk-gr-item"><span class="t20tk-gr-item-ico">${ico('package')}</span><span class="t20tk-gr-item-text"><b>Material especial</b><small>Escolha o material da melhoria</small></span>
       <select class="t20tk-loja-mat" name="upMaterial"><option value="">—</option>${mats.map(([k, m]) => `<option value="${k}" ${pick.material === k ? 'selected' : ''}>${escapeHtml(m.label)} (+T$ ${materialPrice(k, cat).toLocaleString('pt-BR')})</option>`).join('')}</select></li>` : '';
-    const short = r.item.name.split(' ')[0].toLowerCase();
     const main = `<ol class="t20tk-loja-grid-cards">${cards}</ol>
-      <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('hammer')}Melhorias para ${escapeHtml(short === r.item.name.toLowerCase() ? `o item` : `a ${short}`)}</h4>
+      <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('hammer')}Melhorias para: ${escapeHtml(r.item.name)}</h4>
       <ol class="t20tk-gr-items">${ups.map(u => row('upgrades', u)).join('')}${matRow}${enchants.map(e => row('enchants', e, ` <span class="t20tk-gr-qty t20tk-loja-circle">${ico('wand')}Encanto</span>`)).join('')}</ol>
       <p class="t20tk-loja-line-note">${ico('alert')}Você paga a diferença entre o preço novo e o antigo (JdA p. 164–167 e 334). Melhorias que o item já tem ficam.</p>`;
     const fresh = { upgrades: pick.upgrades.filter(k => !r.state.upgrades.includes(k)), enchants: pick.enchants.filter(k => !r.state.enchants.includes(k)), material: r.state.material ? '' : pick.material };
@@ -667,10 +667,11 @@ export class LojaApp extends ApplicationV2 {
   static #onToggleUpgrade(event, target) {
     const r = this.forgeables?.find(x => x.item.id === this.ui.upItem);
     if (!r) return;
-    const pick = normalizePick(this.ui.upPick?.itemId === r.item.id ? this.ui.upPick : r.state);
-    const list = pick[target.dataset.kind];
-    const i = list.indexOf(target.dataset.key);
-    if (i >= 0) list.splice(i, 1); else list.push(target.dataset.key);
+    // Cópias explícitas: a escolha nova nunca mexe no estado salvo do item (r.state) nem na anterior.
+    const base = this.ui.upPick?.itemId === r.item.id ? this.ui.upPick : r.state;
+    const pick = { upgrades: [...(base.upgrades ?? [])], enchants: [...(base.enchants ?? [])], material: base.material ?? '' };
+    const kind = target.dataset.kind, key = target.dataset.key;
+    pick[kind] = pick[kind].includes(key) ? pick[kind].filter(k => k !== key) : [...pick[kind], key];
     if (!pick.upgrades.includes('specialmaterial') && !r.state.material) pick.material = '';
     this.ui.upPick = { ...pick, itemId: r.item.id };
     this.render();
