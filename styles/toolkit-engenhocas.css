@@ -652,6 +652,7 @@
 .t20tk-frame.t20tk-rg .t20tk-eyebrow + .t20tk-policy, .t20tk-frame.t20tk-rg .t20tk-regras > .t20tk-policy:first-child { border-radius: 8px 8px 0 0; }
 .t20tk-frame.t20tk-rg .t20tk-policy:has(+ .t20tk-eyebrow), .t20tk-frame.t20tk-rg .t20tk-policy:last-child { border-radius: 0 0 8px 8px; }
 .t20tk-frame.t20tk-rg .t20tk-eyebrow + .t20tk-policy:has(+ .t20tk-eyebrow) { border-radius: 8px; }
+.t20tk-frame.t20tk-rg .t20tk-eyebrow + .t20tk-policy:last-child { border-radius: 8px; }
 .t20tk-frame.t20tk-rg .t20tk-policy:hover { background: var(--t20-bg-selected); }
 .t20tk-frame.t20tk-rg .t20tk-policy > header { grid-column: 1; justify-content: flex-start; gap: 6px 8px; }
 .t20tk-frame.t20tk-rg .t20tk-policy h4 { margin: 0; font-size: 12px; font-weight: 700; }
