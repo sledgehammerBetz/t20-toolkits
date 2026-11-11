@@ -12,7 +12,7 @@ import { SPELL_TYPES, SPELL_SCHOOLS, escapeHtml, fold } from '../core/t20.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
-import { toolFrame, onNavigate, onTheme } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { metric, pill } from '../ui/components.js';
 import { APARATOS, APARATO_BY_ID, CRAFTABLE_TYPES, craftCheck, activationDC, aparatoBlocker, engenhocaState } from './engenhocas-rules.js';
@@ -118,13 +118,24 @@ export class EngenhocasApp extends ApplicationV2 {
   #html() {
     const inv = this.inv();
     const who = inv ? (inv.level ? `Inventor ${inv.level}` : 'sem nível de inventor') : '';
-    const seg = `<div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${label}${id === 'bancada' && this.actor ? ` <span class="t20tk-count">${this.items().length}</span>` : ''}</button>`).join('')}${this.ui.view === 'bancada' && this.actor ? '<span class="t20tk-eng-tools"><button type="button" class="t20tk-ui-button" data-action="newDay" title="Zera as ativações do dia e a refrigeração"><i class="fa-solid fa-sun" inert></i> Novo dia</button><button type="button" class="t20tk-ui-button" data-action="newScene" title="Libera os Supressores de Segurança">Nova cena</button></span>' : ''}</div>`;
-    const body = this.ui.view === 'oficina' ? this.#renderOficina() : this.ui.view === 'aparatos' ? this.#renderAparatos() : this.#renderBancada();
-    return toolFrame({
-      tool: 'engenhocas', extra: 't20tk-eng', actor: this.actor, who,
-      eyebrow: 'Mecânicas especiais', title: 'Engenhocas',
-      subtitle: 'Fabrique, ative e mantenha as invenções do inventor (Engenhoqueiro, JdA p. 70).'
-    }, `${this.#renderStatus(inv)}${seg}${body}`);
+    const ICO = { bancada: 'gear', oficina: 'hammer', aparatos: 'package' };
+    const seg = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${ico(ICO[id])}${label}${id === 'bancada' && this.actor ? ` <span class="t20tk-count">${this.items().length}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span>${this.ui.view !== 'oficina' && this.actor ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline t20tk-eng-new" data-action="view" data-view="oficina">${ico('plus')}Nova engenhoca</button>` : ''}</div>`;
+    const tools = this.ui.view === 'bancada' && this.actor ? `<div class="t20tk-eng-toolrow"><button type="button" class="t20tk-ui-button" data-action="newDay" title="Zera as ativações do dia e a refrigeração">${ico('sun')}Novo dia</button><button type="button" class="t20tk-ui-button" data-action="newScene" title="Libera os Supressores de Segurança">${ico('refresh')}Nova cena</button></div>` : '';
+    const out = this.ui.view === 'oficina' ? this.#renderOficina() : this.ui.view === 'aparatos' ? this.#renderAparatosSplit() : this.#renderBancada();
+    const view = typeof out === 'object' ? out : { main: out, side: '' };
+    // Herói do Figma: engenhocas, enguiçadas e PM; o resto do resumo (poderes, avisos) vai para o topo do conteúdo.
+    const frame = { tool: 'engenhocas', extra: 't20tk-eng', actor: this.actor, who, eyebrow: 'Mecânicas especiais', title: 'Engenhocas', subtitle: 'Bancada (ativar e consertar), Oficina (fabricar) e Aparatos, numa janela só.' };
+    if (this.actor && inv) {
+      const items = this.items();
+      const pm = this.actor.system?.attributes?.pm ?? {};
+      frame.stats = [{ ico: 'gear', label: 'Engenhocas', value: `${limitCount(items)}/${inv.limit}` }, { ico: 'alert', label: 'Enguiçadas', value: items.filter(i => engenhocaState(i).jammed).length }, { ico: 'mana', label: 'PM', value: `${pm.value ?? 0}/${pm.max ?? 0}` }];
+      const enge = Number(this.actor.system?.pericias?.enge?.value) || 0;
+      frame.chips = [{ ico: 'user', text: `${this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0]}${inv.level ? ` · Inventor ${inv.level}` : ''}` }, { ico: 'hammer', text: `Ofício (engenhoqueiro) ${enge >= 0 ? '+' : ''}${enge}` }, inv.maxCircle ? { ico: 'star', text: `até ${inv.maxCircle}º círculo` } : null].filter(Boolean);
+    }
+    const main = `${seg}${this.#renderStatus(inv)}${tools}${view.main}`;
+    return toolFrame(frame, view.side
+      ? `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${main}</div><aside class="t20tk-gr-side t20tk-eng-side" data-region="detail">${view.side}</aside></div>`
+      : main);
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
@@ -169,21 +180,11 @@ export class EngenhocasApp extends ApplicationV2 {
     if (!inv.level) warns.push('A ficha não tem nível de inventor.');
     if (!inv.engenhoqueiro) warns.push('Falta o poder Engenhoqueiro.');
     if (!inv.skillTrained && !activationSubstitutes(this.actor).length) warns.push('Ofício (engenhoqueiro) não está treinado.');
-    const n = limitCount(this.items());
-    const pm = this.actor.system?.attributes?.pm ?? {};
     const powers = [['chutes', 'Chutes e Palavrões'], ['potente', 'Invenção Potente'], ['maestria', 'Maestria em Perícia'], ['manutencao', 'Manutenção Eficiente'], ['personalizado', 'Aparato Personalizado'], ['mecanizada', 'Armadura Mecanizada'], ['avancada', 'Armadura Avançada'], ['automatoEng', 'Autômato Engenhocado'], ['calibrar', 'Forçar a Calibragem'], ['rapida', 'Ativação Rápida'], ['goblinoide', 'Engenhocaria Goblinoide']].filter(([k]) => inv[k]).map(([, l]) => l)
     for (const sub of activationSubstitutes(this.actor)) if (!powers.includes(sub.source)) powers.push(`${sub.source} (usa ${sub.label} para fabricar e ativar)`);
-    return `<section class="t20tk-eng-status">
-      <div class="t20tk-metrics">
-        ${metric('Círculo máximo', inv.maxCircle ? `${inv.maxCircle}º` : '—')}
-        ${metric('Engenhocas', `${n} de ${inv.limit}`)}
-        ${metric('Ofício (eng.)', `${Number(this.actor.system?.pericias?.enge?.value) >= 0 ? '+' : ''}${Number(this.actor.system?.pericias?.enge?.value) || 0}`)}
-        ${metric('PM', `${pm.value ?? 0}/${pm.max ?? 0}`)}
-        ${metric('Dinheiro', `T$ ${Number(this.actor.system?.dinheiro?.tp) || 0}`)}
-      </div>
-      ${powers.length ? `<p class="t20tk-bz-note">Poderes considerados: ${powers.map(p => `<b>${escapeHtml(p)}</b>`).join(', ')}.</p>` : ''}
-      ${warns.map(w => `<p class="t20tk-bz-warn">${escapeHtml(w)}</p>`).join('')}
-    </section>`;
+    // Números no herói; aqui só os poderes considerados e os avisos, numa linha cada.
+    return `${powers.length ? `<p class="t20tk-loja-line-note t20tk-eng-powers">${ico('star')}Poderes considerados: ${powers.map(p => escapeHtml(p)).join(', ')}.</p>` : ''}
+      ${warns.map(w => `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}${escapeHtml(w)}</p>`).join('')}`;
   }
 
   /* ----- Bancada ----- */
@@ -195,30 +196,25 @@ export class EngenhocasApp extends ApplicationV2 {
     if (!items.length) return `<p class="t20tk-bz-empty">Nenhuma engenhoca na ficha. Fabrique uma na <button type="button" class="t20tk-bz-link" data-action="view" data-view="oficina">Oficina</button>.</p>`;
     const selected = this.ui.item && items.find(i => i.id === this.ui.item) ? this.ui.item : items[0].id;
     this.ui.item = selected;
+    // Cartas do Figma: ícone, nome, forma, estado (Pronta ou Enguiçada), CD, ativações e Ativar ou Consertar.
     const rows = items.map(item => {
       const st = engenhocaState(item);
       const dc = activationDC(st, { personalizado: inv.personalizado }).dc;
       const isSel = item.id === selected;
-      const state = st.jammed ? '<span class="t20tk-bz-status" data-tone="error">Enguiçada</span>' : '<span class="t20tk-bz-status" data-tone="ok">Pronta</span>';
+      const state = st.jammed ? `<span class="t20tk-bz-badge" data-status="blocked">${ico('alert')}Enguiçada</span>` : `<span class="t20tk-bz-badge" data-status="allowed">${ico('check')}Pronta</span>`;
       const btn = st.jammed
-        ? `<button type="button" class="t20tk-ui-button" data-action="repair" data-id="${item.id}">Consertar</button>`
-        : `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="activate" data-id="${item.id}">Ativar</button>`;
-      return `<li class="t20tk-bz-row t20tk-card ${isSel ? 'is-selected' : ''}" data-status="${st.jammed ? 'blocked' : 'allowed'}">
-        <button type="button" class="t20tk-bz-main" data-action="select" data-id="${item.id}" aria-pressed="${isSel}">
-          <img src="${escapeHtml(item.img)}" alt="" loading="lazy">
-          <span class="t20tk-card-copy">
-            <span class="t20tk-bz-name">${escapeHtml(item.name)}</span>
-            <span class="t20tk-card-meta">${escapeHtml(st.spellName)} · ${escapeHtml(this.#formLabel(st))}</span>
-            <span class="t20tk-card-sub">Próxima CD ${dc}${st.usesToday ? ` · ${st.usesToday} ativação(ões) hoje` : ''}${st.aparatos.length ? ` · ${st.aparatos.map(a => APARATO_BY_ID.get(a)?.label).join(', ')}` : ''}</span>
-          </span>
+        ? `<button type="button" class="t20tk-loja-add" data-action="repair" data-id="${item.id}">${ico('hammer')}Consertar</button>`
+        : `<button type="button" class="t20tk-loja-add" data-action="activate" data-id="${item.id}">${ico('zap')}Ativar</button>`;
+      return `<li class="t20tk-loja-card t20tk-bz-row t20tk-card${isSel ? ' is-in is-selected' : ''}" data-status="${st.jammed ? 'blocked' : 'allowed'}">
+        <button type="button" class="t20tk-loja-card-top t20tk-eng-pick" data-action="select" data-id="${item.id}" aria-pressed="${isSel}">
+          <span class="t20tk-loja-tile">${item.img && !/item-bag|mystery/.test(item.img) ? `<img src="${escapeHtml(item.img)}" alt="" loading="lazy">` : ico('gear')}</span>
+          <span class="t20tk-gr-item-text"><b>${escapeHtml(item.name)}</b><small>${escapeHtml(this.#formLabel(st))}</small></span>${state}
         </button>
-        <span class="t20tk-card-side"><span class="t20tk-pill">${st.circle}º</span>${state}${btn}</span>
+        <span class="t20tk-golpe-text">${escapeHtml(st.spellName)}${st.aparatos.length ? ` · ${escapeHtml(st.aparatos.map(a => APARATO_BY_ID.get(a)?.label).join(', '))}` : ''}</span>
+        <span class="t20tk-loja-card-foot"><span class="t20tk-golpe-chips"><span class="t20tk-gr-qty t20tk-loja-circle">${ico('dice')}CD ${dc}</span><span class="t20tk-gr-qty t20tk-loja-circle">${ico('star')}${st.circle}º</span>${st.usesToday ? `<span class="t20tk-gr-qty t20tk-loja-circle">${ico('clock')}${st.usesToday} hoje</span>` : ''}</span>${btn}</span>
       </li>`;
     }).join('');
-    return `<div class="t20tk-bz-body">
-      <ol class="t20tk-bz-list" data-region="bench">${rows}</ol>
-      <aside class="t20tk-bz-detail" data-region="detail">${this.#renderItemDetail(items.find(i => i.id === selected), inv)}</aside>
-    </div>`;
+    return { main: `<p class="t20tk-loja-label">Bancada</p><ol class="t20tk-loja-grid-cards t20tk-eng-cards" data-region="bench">${rows}</ol>`, side: this.#renderItemDetail(items.find(i => i.id === selected), inv) };
   }
 
   #renderItemDetail(item, inv) {
@@ -311,10 +307,7 @@ export class EngenhocasApp extends ApplicationV2 {
     const extra = `<label class="t20tk-bz-check"><input type="checkbox" data-ui="hideMade" ${this.ui.hideMade ? 'checked' : ''}> Ocultar já fabricadas</label>`;
     const filters = spellFilterPanel(this.sf, this.sfOptions, { count: `${this.spells().length} magias`, maxCircle: inv?.maxCircle ?? 0, extra, packs: this.index.packs })
       + (this.filterError ? `<p class="t20tk-bz-warn t20tk-sf-error">${escapeHtml(this.filterError)}</p>` : '');
-    return `${filters}<div class="t20tk-bz-body">
-      <ol class="t20tk-bz-list" data-region="results">${this.#renderSpellRows()}</ol>
-      <aside class="t20tk-bz-detail" data-region="detail">${this.#renderCraftDetail()}</aside>
-    </div>`;
+    return { main: `<div class="t20tk-es-filters">${filters}</div><ol class="t20tk-bz-list" data-region="results">${this.#renderSpellRows()}</ol>`, side: this.#renderCraftDetail() };
   }
 
   #renderSpellRows() {
@@ -410,10 +403,13 @@ export class EngenhocasApp extends ApplicationV2 {
       </li>`;
     }).join('');
     return `<p class="t20tk-bz-note t20tk-eng-intro">Aparatos (Heróis de Arton, p. 235): até dois por engenhoca. Um aparato soma +2 na CD de ativação; dois somam +5${this.inv()?.personalizado ? ' (Aparato Personalizado: o primeiro não conta)' : ''}. Os marcados como automático entram sozinhos na ativação; os outros ficam anotados para a mesa.</p>
-      <div class="t20tk-bz-body">
-        <ol class="t20tk-bz-list">${cards}</ol>
-        <aside class="t20tk-bz-detail" data-region="detail">${this.#renderInstall(items)}</aside>
-      </div>`;
+      <ol class="t20tk-bz-list">${cards}</ol>`;
+  }
+
+  /** Aparatos em linhas e o painel de instalação (Figma). */
+  #renderAparatosSplit() {
+    const html = this.#renderAparatos();
+    return { main: html, side: this.#renderInstall(this.items()) };
   }
 
   #renderInstall(items) {

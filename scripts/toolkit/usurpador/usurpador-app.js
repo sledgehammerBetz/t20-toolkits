@@ -24,7 +24,7 @@ import {
   TEST_SKILL, castCost, effectCost, skillSubstitutes, textBonuses, testParts, fixedBonus, testFormula, chanceOf
 } from './usurpador-rules.js';
 import { today } from '../grimorio/grimorio-app.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
 import { enrichDescription } from '../ui/enrich.js';
@@ -227,27 +227,30 @@ export class UsurpadorApp extends ApplicationV2 {
     const frame = { tool: 'usurpador', extra: 't20tk-us', actor: this.actor, who: c?.profile ? `Usurpador ${c.profile.level} · até ${c.profile.maxCircle}º círculo` : (this.actor ? 'sem a classe Usurpador' : ''), eyebrow: 'Mecânicas especiais', title: 'Usurpador', subtitle: 'Lance magias divinas com Enganação e capture poderes concedidos.' };
     if (!this.actor) return toolFrame(frame, '');
     const setup = this.#testSetup();
-    const warn = c.profile ? '' : `<p class="t20tk-bz-warn">A ficha não tem a classe <b>Usurpador</b> (Heróis de Arton). ${game.user.isGM ? 'Como mestre, você ainda pode usar esta janela.' : ''}</p>`;
-    const summary = `<section class="t20tk-bz-profiles"><div class="t20tk-bz-profile">
-      <div class="t20tk-bz-profile-head"><strong>Usurpador</strong> <span>Heróis de Arton p. 40</span></div>
-      <div class="t20tk-bz-facts">
-        <span>${escapeHtml(setup.skill.label)} <b>${sign(setup.skill.value)}</b></span>
-        <span>Penalidade de armadura <b>${c.armorPenalty}</b> <small>(só em Usurpar)</small></span>
-        <span>PM <b>${c.pm}</b></span>
-        ${c.profile && c.profile.level >= 20 ? '<span><b>Roubo Divino</b> ativo</span>' : ''}
-        ${c.borrowed.length ? `<span>${c.borrowed.length} magia(s) usurpada(s) na ficha <button type="button" class="t20tk-bz-link" data-action="cleanup">remover</button></span>` : ''}
-      </div>${warn}</div></section>`;
-    const tabs = `<nav class="t20tk-es-tabs">
-      <button type="button" data-action="switchView" data-view="usurpar" aria-pressed="${this.view.tab === 'usurpar'}">Usurpar</button>
-      <button type="button" data-action="switchView" data-view="capturado" aria-pressed="${this.view.tab === 'capturado'}">Poder Capturado</button>
-    </nav>`;
+    const warn = c.profile ? '' : `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}A ficha não tem a classe Usurpador (Heróis de Arton). ${game.user.isGM ? 'Como mestre, você ainda pode usar esta janela.' : ''}</p>`;
+    // Figma: herói com usurpadas e PM; painel Usurpar com o teste, a penalidade, o símbolo sagrado e as usurpadas.
+    frame.subtitle = 'Usurpe magias divinas com Enganação, Poder Capturado e Roubo Divino (Heróis de Arton).';
+    frame.chips = [c.profile ? { ico: 'user', text: `${this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0]} · Usurpador ${c.profile.level}` } : null, { ico: 'eye', text: `${setup.skill.label} ${sign(setup.skill.value)}` }].filter(Boolean);
+    frame.stats = [{ ico: 'sun', label: 'Usurpadas', value: c.borrowed.length }, { ico: 'mana', label: 'PM', value: c.pm }];
+    const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${v}</b></li>`;
+    const side = `<h4 class="t20tk-gr-sidehead">${ico('sun')}Usurpar</h4>
+      <ul class="t20tk-gr-kv">${kv('dice', 'Teste', `${escapeHtml(setup.skill.label)} ${sign(setup.skill.value)}`)}${kv('shield', 'Penalidade de armadura', `${c.armorPenalty} (só em Usurpar)`)}${kv('mana', 'PM', String(c.pm), 'gold')}${c.profile ? kv('star', 'Até o círculo', `${c.profile.maxCircle}º`) : ''}${c.profile && c.profile.level >= 20 ? kv('zap', 'Roubo Divino', 'ativo', 'ok') : ''}</ul>
+      <label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" name="holySymbol" ${this.view.holySymbol ? 'checked' : ''}> Símbolo sagrado visível (−5 na Enganação)</label>
+      ${warn}
+      ${c.borrowed.length ? `<h4 class="t20tk-gr-sidehead">${ico('book2')}Magias usurpadas</h4><ul class="t20tk-gr-kv">${c.borrowed.map(b => kv('sun', escapeHtml(b.name), 'na ficha')).join('')}</ul><button type="button" class="t20tk-ui-button" data-action="cleanup">${ico('trash')}Remover da ficha</button>` : ''}
+      <p class="t20tk-gr-callout">${ico('star')}Poder Capturado: capture o poder concedido de um deus com um teste; se falhar, perde 3 PM (Heróis de Arton p. 40). Use Remover da ficha quando as usurpadas não valerem mais.</p>`;
+    const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">
+      <button type="button" role="tab" data-action="switchView" data-view="usurpar" aria-pressed="${this.view.tab === 'usurpar'}">${ico('sun')}Usurpar</button>
+      <button type="button" role="tab" data-action="switchView" data-view="capturado" aria-pressed="${this.view.tab === 'capturado'}">${ico('star')}Poder Capturado</button>
+    </div><span class="t20tk-gr-tabsfill"></span></div>`;
     let body;
     if (this.cast) body = this.#renderCast();
     else if (this.view.tab === 'usurpar') {
-      body = `${spellFilterPanel(this.sf, this.sfOptions, { maxCircle: c.profile?.maxCircle ?? 0, packs: this.catalog.packs, placeholder: 'Buscar magia divina…', extra: `<label class="t20tk-bz-check"><input type="checkbox" name="holySymbol" ${this.view.holySymbol ? 'checked' : ''}> Símbolo sagrado visível (−5)</label>` })}
+      body = `<div class="t20tk-es-filters">${spellFilterPanel(this.sf, this.sfOptions, { maxCircle: c.profile?.maxCircle ?? 0, packs: this.catalog.packs, placeholder: 'Buscar magia divina…' })}</div>
+        <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('sun')}Magias divinas</h4>
         <ol class="t20tk-bz-list t20tk-es-list" data-region="results">${this.#renderSpells()}</ol>`;
     } else body = this.#renderCapture();
-    return toolFrame(frame, `${summary}${tabs}${body}`);
+    return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-us-col">${tabs}${body}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
 
   #renderSpells() {
@@ -403,7 +406,9 @@ export class UsurpadorApp extends ApplicationV2 {
     bindSpellFilterPanel(root, this.sf, kind => (kind === 'query' ? (root.querySelector('[data-region="results"]').innerHTML = this.#renderSpells()) : this.render()));
     root.querySelector('[name="holySymbol"]')?.addEventListener('change', ev => {
       this.view.holySymbol = ev.target.checked;
-      root.querySelector('[data-region="results"]').innerHTML = this.#renderSpells();
+      // A caixa fica no painel em todas as abas: atualiza a lista se ela está na tela; senão redesenha (CD e chance da conjuração).
+      const list = root.querySelector('[data-region="results"]');
+      if (list && !this.cast) list.innerHTML = this.#renderSpells(); else this.render();
     });
     let timer = null;
     root.querySelector('[name="godq"]')?.addEventListener('input', ev => {

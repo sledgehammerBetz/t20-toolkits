@@ -53,7 +53,7 @@
 .t20tk-golpe .t20tk-golpe-weapons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .t20tk-golpe .t20tk-golpe-weapons > span:first-child { font-weight: 700; }
 .t20tk-golpe .t20tk-golpe-check { display: inline-flex; align-items: center; gap: 6px; }
-.t20tk-golpe .t20tk-golpe-effects { list-style: none; margin: 0 var(--t20-pad) 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.t20tk-golpe .t20tk-golpe-effects:not(.t20tk-loja-grid-cards) { list-style: none; margin: 0 var(--t20-pad) 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .t20tk-golpe .t20tk-golpe-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius-s); background: var(--t20-bg-surface); }
 .t20tk-golpe .t20tk-golpe-row.is-on { border-color: var(--t20-accent); background: var(--t20-accent-soft); }
 .t20tk-golpe .t20tk-golpe-ctl { flex: 0 0 92px; display: flex; justify-content: center; padding-top: 2px; }
@@ -586,4 +586,49 @@
 .t20tk-frame .t20tk-es-filters { margin: 0 28px 12px; }
 .t20tk-frame .t20tk-es-note { margin: 0 28px 8px; }
 .t20tk-frame .t20tk-gr-item.is-off { opacity: .6; }
+.t20tk-frame .t20tk-gr-col > .t20tk-gr-callout { margin: 0 28px 12px; }
+/* Conteúdo antigo dentro da coluna do painel: mesma margem de 28 do Figma. */
+.t20tk-shell.t20tk-bz .t20tk-gr-col > :is(.t20tk-bz-list, .t20tk-fab-section, .t20tk-bz-profiles, .t20tk-bz-filters, .t20tk-wz-chips, .t20tk-bz-note, .t20tk-bz-warn, .t20tk-metrics, .t20tk-loja-grid) { margin-left: 28px; margin-right: 28px; }
+.t20tk-shell.t20tk-bz .t20tk-gr-col > :is(.t20tk-bz-list, .t20tk-fab-section) { margin-bottom: 16px; }
+.t20tk-shell.t20tk-bz .t20tk-gr-col > p.t20tk-bz-empty, .t20tk-shell.t20tk-bz .t20tk-gr-col > .t20tk-gr-empty { margin: 0 28px 16px; }
+/* Golpe Pessoal (Figma): armas como abas, efeitos em cartas e painel Seu golpe. */
+.t20tk-shell.t20tk-bz .t20tk-golpe-weapons { margin: 0; }
+.t20tk-frame .t20tk-golpe-wtab { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 6px; color: var(--t20-text-secondary); font-size: 12px; font-weight: 600; cursor: pointer; }
+.t20tk-frame .t20tk-golpe-wtab input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.t20tk-frame .t20tk-golpe-wtab .t20tk-ico { width: 12px; height: 12px; }
+.t20tk-frame .t20tk-golpe-wtab.is-on { background: var(--t20-accent); color: var(--t20-text-on-accent); box-shadow: 0 2px 8px 0 color-mix(in srgb, var(--t20-accent) 55%, transparent); }
+.t20tk-frame .t20tk-golpe-wtab:has(input:focus-visible) { outline: 2px solid var(--t20-accent); outline-offset: 2px; }
+.t20tk-frame .t20tk-golpe-book { border-color: var(--t20-accent); color: var(--t20-accent); }
+.t20tk-frame .t20tk-golpe-cards { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.t20tk-frame .t20tk-golpe-card { cursor: pointer; min-height: 120px; }
+.t20tk-frame .t20tk-golpe-card.is-limit .t20tk-loja-tile { color: var(--t20-warning); }
+.t20tk-frame .t20tk-golpe-text { font-size: 10px; line-height: 1.45; color: var(--t20-text-secondary); }
+.t20tk-frame .t20tk-golpe-text em { font-style: normal; color: var(--t20-success); }
+.t20tk-frame .t20tk-golpe-pick { display: inline-flex; align-items: center; gap: 4px; color: var(--t20-accent); font-size: 10px; font-weight: 700; }
+.t20tk-frame .t20tk-golpe-pick .t20tk-ico { width: 11px; height: 11px; }
+.t20tk-frame .t20tk-golpe-step { display: inline-flex; align-items: center; gap: 6px; }
+.t20tk-shell.t20tk-frame .t20tk-golpe-step button { display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 6px; background: var(--t20-bg-surface-alt); color: var(--t20-accent); box-shadow: none; }
+.t20tk-frame .t20tk-golpe-step .t20tk-ico { width: 11px; height: 11px; }
+.t20tk-frame .t20tk-golpe-extra select { width: 100%; height: 24px; margin: 0; font-size: 11px; }
+.t20tk-frame .t20tk-golpe-mine { gap: 8px; }
+.t20tk-shell.t20tk-frame .t20tk-golpe-nameinput { width: 100%; height: 22px; margin: 0; padding: 0 4px; border: 0; border-bottom: 1px solid var(--t20-border-subtle); border-radius: 0; background: none; color: var(--t20-text-primary); font-family: var(--t20-font-head); font-size: 13px; font-weight: 700; box-shadow: none; }
+.t20tk-frame .t20tk-golpe-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.t20tk-frame .t20tk-golpe-ok { border-left: 3px solid var(--t20-success); color: var(--t20-text-primary); }
+.t20tk-frame .t20tk-golpe-ok .t20tk-ico { color: var(--t20-success); }
+/* Engenhocas (Figma): abas com Nova engenhoca, ações da bancada, engenhocas em cartas e o painel da escolhida. */
+.t20tk-frame .t20tk-eng-toolrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 28px 14px; }
+.t20tk-shell.t20tk-frame .t20tk-eng-toolrow .t20tk-ui-button, .t20tk-shell.t20tk-frame .t20tk-eng-new { display: inline-flex; align-items: center; gap: 8px; height: 29px; min-height: 0; margin: 0; padding: 0 12px; border: 1px solid var(--t20-border-strong); border-radius: 6px; background: var(--t20-bg-surface); color: var(--t20-text-primary); font-size: 12px; font-weight: 700; box-shadow: none; }
+.t20tk-shell.t20tk-frame .t20tk-eng-new { border-color: var(--t20-accent); background: none; }
+.t20tk-frame :is(.t20tk-eng-toolrow, .t20tk-eng-new) .t20tk-ico { width: 13px; height: 13px; }
+.t20tk-frame .t20tk-eng-powers { margin-top: 0; }
+.t20tk-shell.t20tk-frame .t20tk-eng-pick { width: 100%; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; box-shadow: none; cursor: pointer; }
+.t20tk-frame .t20tk-eng-cards .t20tk-loja-card { min-height: 112px; }
+.t20tk-frame .t20tk-eng-side .t20tk-detail-head h3 { margin: 0; font-family: var(--t20-font-head); font-size: 13px; text-transform: uppercase; color: var(--t20-accent); }
+.t20tk-frame .t20tk-eng-side .t20tk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.t20tk-frame .t20tk-gr-col > .t20tk-loja-label { margin-top: 0; }
+.t20tk-frame .t20tk-gr-col > .t20tk-es-filters + .t20tk-bz-list { margin-top: 0; }
+.t20tk-frame .t20tk-gr-side { overflow-x: hidden; }
+.t20tk-frame .t20tk-gr-side :is(label, p, .t20tk-bz-check) { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.t20tk-frame .t20tk-gr-side :is(input[type="text"], select) { max-width: 100%; }
 .t20tk-frame [hidden] { display: none !important; }
+.t20tk-frame .t20tk-golpe-card:has(.t20tk-grim-box:focus-visible) { outline: 2px solid var(--t20-accent); outline-offset: 2px; }
