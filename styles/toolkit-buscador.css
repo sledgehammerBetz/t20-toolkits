@@ -542,6 +542,30 @@ li:has(> * .t20tk-sf-via), li:has(.t20tk-sf-via) { box-shadow: inset 3px 0 0 var
 .t20tk-ico[data-ico="wand"] { -webkit-mask-image: url("../icons/wand.svg"); mask-image: url("../icons/wand.svg"); }
 .t20tk-ico[data-ico="x"] { -webkit-mask-image: url("../icons/x.svg"); mask-image: url("../icons/x.svg"); }
 .t20tk-ico[data-ico="zap"] { -webkit-mask-image: url("../icons/zap.svg"); mask-image: url("../icons/zap.svg"); }
+/* Ícones do Figma acrescentados na fase 2 (estilo Lucide, icons/*.svg): mesma máscara dos de cima. */
+.t20tk-ico[data-ico="shield"] { -webkit-mask-image: url("../icons/shield.svg"); mask-image: url("../icons/shield.svg"); }
+.t20tk-ico[data-ico="backpack"] { -webkit-mask-image: url("../icons/backpack.svg"); mask-image: url("../icons/backpack.svg"); }
+.t20tk-ico[data-ico="left"] { -webkit-mask-image: url("../icons/left.svg"); mask-image: url("../icons/left.svg"); }
+.t20tk-ico[data-ico="right"] { -webkit-mask-image: url("../icons/right.svg"); mask-image: url("../icons/right.svg"); }
+.t20tk-ico[data-ico="save"] { -webkit-mask-image: url("../icons/save.svg"); mask-image: url("../icons/save.svg"); }
+.t20tk-ico[data-ico="export"] { -webkit-mask-image: url("../icons/export.svg"); mask-image: url("../icons/export.svg"); }
+.t20tk-ico[data-ico="filter"] { -webkit-mask-image: url("../icons/filter.svg"); mask-image: url("../icons/filter.svg"); }
+.t20tk-ico[data-ico="checkc"] { -webkit-mask-image: url("../icons/checkc.svg"); mask-image: url("../icons/checkc.svg"); }
+.t20tk-ico[data-ico="undo"] { -webkit-mask-image: url("../icons/undo.svg"); mask-image: url("../icons/undo.svg"); }
+.t20tk-ico[data-ico="str"] { -webkit-mask-image: url("../icons/str.svg"); mask-image: url("../icons/str.svg"); }
+.t20tk-ico[data-ico="dex"] { -webkit-mask-image: url("../icons/dex.svg"); mask-image: url("../icons/dex.svg"); }
+.t20tk-ico[data-ico="int"] { -webkit-mask-image: url("../icons/int.svg"); mask-image: url("../icons/int.svg"); }
+.t20tk-ico[data-ico="eye"] { -webkit-mask-image: url("../icons/eye.svg"); mask-image: url("../icons/eye.svg"); }
+.t20tk-ico[data-ico="crown"] { -webkit-mask-image: url("../icons/crown.svg"); mask-image: url("../icons/crown.svg"); }
+.t20tk-ico[data-ico="link"] { -webkit-mask-image: url("../icons/link.svg"); mask-image: url("../icons/link.svg"); }
+.t20tk-ico[data-ico="map"] { -webkit-mask-image: url("../icons/map.svg"); mask-image: url("../icons/map.svg"); }
+.t20tk-ico[data-ico="dice"] { -webkit-mask-image: url("../icons/dice.svg"); mask-image: url("../icons/dice.svg"); }
+.t20tk-ico[data-ico="trash"] { -webkit-mask-image: url("../icons/trash.svg"); mask-image: url("../icons/trash.svg"); }
+.t20tk-ico[data-ico="moon"] { -webkit-mask-image: url("../icons/moon.svg"); mask-image: url("../icons/moon.svg"); }
+.t20tk-ico[data-ico="target"] { -webkit-mask-image: url("../icons/target.svg"); mask-image: url("../icons/target.svg"); }
+.t20tk-ico[data-ico="flame"] { -webkit-mask-image: url("../icons/flame.svg"); mask-image: url("../icons/flame.svg"); }
+.t20tk-ico[data-ico="package"] { -webkit-mask-image: url("../icons/package.svg"); mask-image: url("../icons/package.svg"); }
+.t20tk-ico[data-ico="refresh"] { -webkit-mask-image: url("../icons/refresh.svg"); mask-image: url("../icons/refresh.svg"); }
 
 /* ---------- janela única (ui/shell-app.js), Figma "Janela / ..." ---------- */
 /* Barra de título: superfície alternativa, filete de destaque, "T20 TOOLKIT · FERRAMENTA" em Cinzel. */
