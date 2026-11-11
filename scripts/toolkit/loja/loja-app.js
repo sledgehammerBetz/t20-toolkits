@@ -20,7 +20,7 @@ const VIEWS = [['vitrine', 'Vitrine'], ['magias', 'Magias'], ['aprimorar', 'Apri
 const emptyCart = () => ({ buy: {}, sell: {}, spell: {}, forge: {}, upgrade: {} });
 const MAX_ROWS = 300;
 /** Ícones do Figma por aba e por categoria. */
-/* Os ícones (ico) são máscaras SVG: as regras .t20tk-ico[data-ico=…] de todos os nomes abaixo estão em styles/toolkit-icons.css. */
+/* Os ícones (ico) são máscaras SVG: as regras .t20tk-ico[data-ico=…] de todos os nomes abaixo estão em styles/toolkit-buscador.css. */
 const VIEW_ICO = { vitrine: 'store', magias: 'wand', aprimorar: 'star', vender: 'coins', balcao: 'users', mestre: 'crown' };
 const CAT_ICO = { '': 'checkc', armas: 'swords', protecao: 'shield', aventura: 'backpack', vestuario: 'user', esoterico: 'wand', alimentacao: 'flame', alquimia: 'flask', municao: 'target', pocoes: 'flask', magicos: 'star', diversos: 'package' };
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
