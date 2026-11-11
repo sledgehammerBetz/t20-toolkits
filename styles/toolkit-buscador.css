@@ -708,3 +708,4 @@ html.t20tk-vt::view-transition-old(t20tk-titulo), html.t20tk-vt::view-transition
 .t20tk-shell.t20tk-bz .t20tk-metric { align-items: center; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--t20-bg-surface); text-align: center; }
 .t20tk-shell.t20tk-bz .t20tk-metric span { font-size: 10px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; }
 .t20tk-shell.t20tk-bz .t20tk-metric strong { font-size: 16px; }
+.t20tk-shell .t20tk-hero-stat b { white-space: nowrap; }
