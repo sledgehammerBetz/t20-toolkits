@@ -180,12 +180,9 @@ export class EngenhocasApp extends ApplicationV2 {
     if (!inv.level) warns.push('A ficha não tem nível de inventor.');
     if (!inv.engenhoqueiro) warns.push('Falta o poder Engenhoqueiro.');
     if (!inv.skillTrained && !activationSubstitutes(this.actor).length) warns.push('Ofício (engenhoqueiro) não está treinado.');
-    const n = limitCount(this.items());
-    const pm = this.actor.system?.attributes?.pm ?? {};
     const powers = [['chutes', 'Chutes e Palavrões'], ['potente', 'Invenção Potente'], ['maestria', 'Maestria em Perícia'], ['manutencao', 'Manutenção Eficiente'], ['personalizado', 'Aparato Personalizado'], ['mecanizada', 'Armadura Mecanizada'], ['avancada', 'Armadura Avançada'], ['automatoEng', 'Autômato Engenhocado'], ['calibrar', 'Forçar a Calibragem'], ['rapida', 'Ativação Rápida'], ['goblinoide', 'Engenhocaria Goblinoide']].filter(([k]) => inv[k]).map(([, l]) => l)
     for (const sub of activationSubstitutes(this.actor)) if (!powers.includes(sub.source)) powers.push(`${sub.source} (usa ${sub.label} para fabricar e ativar)`);
     // Números no herói; aqui só os poderes considerados e os avisos, numa linha cada.
-    void n; void pm;
     return `${powers.length ? `<p class="t20tk-loja-line-note t20tk-eng-powers">${ico('star')}Poderes considerados: ${powers.map(p => escapeHtml(p)).join(', ')}.</p>` : ''}
       ${warns.map(w => `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}${escapeHtml(w)}</p>`).join('')}`;
   }
