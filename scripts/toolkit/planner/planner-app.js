@@ -201,11 +201,34 @@ export class PlannerApp extends ApplicationV2 {
     ];
     if (this.#creating()) return toolFrame({ ...frame, extra: 't20tk-pl t20tk-pl--wz' }, renderWizard(this));
     const nav = this.#renderLevelNav();
+    // Figma: os botões do rodapé de cada página (Aplicar, Registrar, Desfazer…) vão para o fim do painel Prévia.
+    let editor = this.#renderEditor();
+    let actions = '';
+    editor = editor.replace(/<footer class="t20tk-wz-foot t20tk-lv-foot">([\s\S]*?)<\/footer>/, (m, inner) => { actions = inner; return ''; });
     return toolFrame({ ...frame, extra: 't20tk-pl t20tk-pl--wz' }, `<div class="t20tk-wz t20tk-pl3">
       <nav class="t20tk-wz-nav" aria-label="Jornada"><p class="t20tk-wz-navtitle">${ico('map')}Jornada</p><ol class="t20tk-lv-nav">${nav}</ol>${this.#renderRetroNav()}${this.#renderExtraNav()}</nav>
-      <section class="t20tk-wz-main"><div class="t20tk-wz-body t20tk-pl-editor">${this.#renderEditor()}</div></section>
-      <aside class="t20tk-gr-side t20tk-pl-side">${this.#renderSide(nav)}</aside>
+      <section class="t20tk-wz-main">${this.#renderTabs()}<div class="t20tk-wz-body t20tk-pl-editor">${editor}</div></section>
+      <aside class="t20tk-gr-side t20tk-pl-side">${this.#renderSide(nav)}${actions ? `<span class="t20tk-gr-tabsfill"></span><div class="t20tk-pl-actions">${actions}</div>` : ''}</aside>
     </div>`);
+  }
+
+  /** Abas do Figma (Subir de nível, Criar personagem, Retreino, Registro retroativo) e as setas de nível. */
+  #renderTabs() {
+    const c = this.ctxData;
+    const sel = this.selected;
+    const row = c.timeline.find(r => r.level === sel);
+    const active = this.page === 'retro' || (row?.done && !c.history[sel]) ? 'retro' : this.page === 'extra' ? 'extra' : row?.done ? 'retreino' : 'subir';
+    const next = Math.min(20, c.current + 1);
+    const hasRetro = !!(looseItems(this).length || unrecordedLevels(c).length);
+    const tab = (id, label, icon, attrs, off = false) => `<button type="button" role="tab" ${attrs} aria-pressed="${active === id}" ${off ? 'disabled' : ''}>${ico(icon)}${label}</button>`;
+    const prev = sel > 1 ? `<button type="button" class="t20tk-ui-button t20tk-eng-new" data-action="pickLevel" data-level="${sel - 1}">${ico('left')}Nível ${sel - 1}</button>` : '';
+    const after = sel < 20 ? `<button type="button" class="t20tk-ui-button t20tk-eng-new" data-action="pickLevel" data-level="${sel + 1}">${ico('right')}Nível ${sel + 1}</button>` : '';
+    return `<div class="t20tk-gr-tabsrow t20tk-pl-tabs"><div class="t20tk-es-tabs" role="tablist">
+        ${tab('subir', 'Subir de nível', 'up', `data-action="pickLevel" data-level="${next}"`, c.current >= 20)}
+        ${tab('criar', 'Criar personagem', 'user', 'data-action="pickLevel" data-level="1"', c.current > 0)}
+        ${tab('retreino', 'Retreino', 'refresh', `data-action="pickLevel" data-level="${Math.max(1, c.current)}"`, c.current < 1)}
+        ${tab('retro', 'Registro retroativo', 'clock', 'data-action="rtrPage"', !hasRetro)}
+      </div><span class="t20tk-gr-tabsfill"></span>${this.page ? '' : `${prev}${after}`}</div>`;
   }
 
   /** Painel Prévia (Figma): PV, PM e Defesa, atributos e avisos dos níveis que ainda pedem escolha. */
@@ -220,7 +243,8 @@ export class PlannerApp extends ApplicationV2 {
     }).join('');
     const missing = [...nav.matchAll(/data-level="(\d+)"[^>]*data-state="missing"/g)].map(m => Number(m[1]));
     const avisos = missing.length
-      ? missing.slice(0, 6).map(n => `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Nível ${n}: ainda falta escolha ou registro.</p>`).join('')
+      ? missing.slice(0, 3).map(n => `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Nível ${n}: ainda falta escolha ou registro.</p>`).join('')
+      + (missing.length > 3 ? `<p class="t20tk-bz-note">e mais ${missing.length - 3} nível(is) na Jornada.</p>` : '')
       : `<p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Nenhuma escolha pendente no plano.</p>`;
     return `<h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('star')}Prévia</h4>
       ${bar('heart', 'PV', Number(pv.value) || 0, Number(pv.max) || 0, 'pv')}

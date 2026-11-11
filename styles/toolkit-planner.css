@@ -321,7 +321,7 @@
 
 /* Planejador no desenho do Figma: Jornada | conteúdo | Prévia (330). */
 .t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3 { grid-template-columns: 210px minmax(0, 1fr) 330px; border-top: 0; }
-@container (max-width: 1099px) { .t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3 { grid-template-columns: 180px minmax(0, 1fr); } .t20tk-pl3 .t20tk-pl-side { display: none; } }
+@container (max-width: 1099px) { .t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3 { grid-template-columns: 170px minmax(0, 1fr) 260px; } }
 .t20tk-pl3 .t20tk-wz-nav { padding: 18px 0 12px; background: var(--t20-bg-window); }
 .t20tk-pl3 .t20tk-wz-navtitle { display: flex; align-items: center; gap: 8px; padding: 0 16px 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--t20-text-secondary); }
 .t20tk-pl3 .t20tk-wz-navtitle .t20tk-ico { width: 13px; height: 13px; }
@@ -341,3 +341,12 @@
 .t20tk-pl-attr .t20tk-ico { width: 13px; height: 13px; color: var(--t20-accent); }
 .t20tk-pl-attr b { font-size: 16px; }
 .t20tk-pl-attr small { font-size: 9px; font-weight: 600; letter-spacing: .06em; color: var(--t20-text-secondary); }
+.t20tk-pl3 .t20tk-wz-main > .t20tk-pl-tabs { margin: 22px 28px 0; }
+.t20tk-pl3 .t20tk-pl-tabs .t20tk-es-tabs { margin: 0; }
+.t20tk-pl3 .t20tk-lv-title { font-family: var(--t20-font-head); font-size: 24px; text-transform: none; }
+.t20tk-pl-actions { display: flex; flex-direction: column; gap: 8px; }
+.t20tk-pl-actions > span { display: flex; flex-direction: column; gap: 8px; }
+.t20tk-shell .t20tk-pl-actions .t20tk-ui-button { width: 100%; height: 32px; min-height: 0; margin: 0; }
+.t20tk-shell .t20tk-pl-actions .t20tk-ui-button--primary { height: 40px; border: 0; background: var(--t20-accent); color: var(--t20-bg-window); font-size: 13px; font-weight: 700; }
+.t20tk-pl-actions .t20tk-bz-note { margin: 0; font-size: 10px; }
+.t20tk-pl-side .t20tk-pl-actions { position: sticky; bottom: -18px; margin: 0 -18px -18px; padding: 12px 18px 18px; background: var(--t20-bg-surface); border-top: 1px solid var(--t20-border-subtle); }

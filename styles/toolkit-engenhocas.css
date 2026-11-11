@@ -641,3 +641,23 @@
 .t20tk-frame .t20tk-ng-main > :is(.t20tk-fab-section, .t20tk-wz-chips, .t20tk-bz-note, .t20tk-bz-warn, .t20tk-metrics, .t20tk-loja-grid) { margin-left: 28px; margin-right: 28px; }
 .t20tk-frame .t20tk-rg-col { padding: 22px 28px 16px; }
 .t20tk-shell .t20tk-frame .t20tk-gr-side .t20tk-ui-button--outline.t20tk-gr-split-all { border: 1px solid var(--t20-border-strong); background: var(--t20-bg-surface); color: var(--t20-text-primary); }
+/* Regras da mesa (Figma): cada regra numa linha (título, fonte e texto à esquerda; opções compactas à direita). */
+.t20tk-frame.t20tk-rg .t20tk-regras { display: flex; flex-direction: column; gap: 0; }
+.t20tk-frame.t20tk-rg .t20tk-regras > .t20tk-eyebrow { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; color: var(--t20-accent); font-family: var(--t20-font-head); font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.t20tk-frame.t20tk-rg .t20tk-regras > .t20tk-eyebrow::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--t20-accent); opacity: .7; }
+.t20tk-frame.t20tk-rg .t20tk-policy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 10px 14px; border: 1px solid var(--t20-border-subtle); border-radius: 0; background: var(--t20-bg-surface); }
+.t20tk-frame.t20tk-rg .t20tk-policy + .t20tk-policy { border-top: 0; }
+.t20tk-frame.t20tk-rg .t20tk-eyebrow + .t20tk-policy, .t20tk-frame.t20tk-rg .t20tk-regras > .t20tk-policy:first-child { border-radius: 8px 8px 0 0; }
+.t20tk-frame.t20tk-rg .t20tk-policy:has(+ .t20tk-eyebrow), .t20tk-frame.t20tk-rg .t20tk-policy:last-child { border-radius: 0 0 8px 8px; }
+.t20tk-frame.t20tk-rg .t20tk-eyebrow + .t20tk-policy:has(+ .t20tk-eyebrow) { border-radius: 8px; }
+.t20tk-frame.t20tk-rg .t20tk-policy:hover { background: var(--t20-bg-selected); }
+.t20tk-frame.t20tk-rg .t20tk-policy > header { grid-column: 1; justify-content: flex-start; gap: 6px 8px; }
+.t20tk-frame.t20tk-rg .t20tk-policy h4 { margin: 0; font-size: 12px; font-weight: 700; }
+.t20tk-frame.t20tk-rg .t20tk-policy-src { font-size: 9px; font-style: normal; }
+.t20tk-frame.t20tk-rg .t20tk-policy > .t20tk-bz-note { grid-column: 1; font-size: 10px; }
+.t20tk-frame.t20tk-rg .t20tk-policy > :is(.t20tk-policy-opts, .t20tk-chips) { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; max-width: 360px; padding: 3px; border-radius: 8px; background: var(--t20-bg-surface-alt); }
+.t20tk-bz.t20tk-rg .t20tk-policy-opts button, .t20tk-bz.t20tk-rg .t20tk-policy .t20tk-chips .t20tk-chip { width: auto; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font-size: 11px; font-weight: 600; }
+.t20tk-bz.t20tk-rg .t20tk-policy-opts button[aria-pressed="true"], .t20tk-bz.t20tk-rg .t20tk-policy .t20tk-chips .t20tk-chip.is-on { background: var(--t20-accent); color: var(--t20-bg-window); }
+.t20tk-bz.t20tk-rg .t20tk-policy-opts button[aria-pressed="true"][data-tone] { color: var(--t20-bg-window); }
+.t20tk-frame.t20tk-rg .t20tk-impact { font-size: 9px; }
+.t20tk-shell .t20tk-frame.t20tk-rg .t20tk-policy h4 { font-family: var(--t20-font-ui); text-transform: none; letter-spacing: 0; color: var(--t20-text-primary); }
