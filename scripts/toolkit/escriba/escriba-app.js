@@ -13,7 +13,7 @@ import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { getSpellIndex } from '../core/spell-index.js';
 import { copyCost, checkRequirements, canCopy } from './escriba-rules.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
 import { postCard } from '../ui/chat.js';
@@ -106,24 +106,31 @@ export class EscribaApp extends ApplicationV2 {
 
   async _renderHTML() {
     const c = this.ctxData;
-    const frame = { tool: 'escriba', extra: 't20tk-es', actor: this.actor, who: c?.arc ? `${escapeHtml(c.arc.label)} ${c.arc.level} · até ${c.maxCircle}º círculo` : 'sem Arcanista', eyebrow: 'Magias e estudo', title: 'Escriba Arcano', subtitle: 'Copie magias de pergaminhos e grimórios para a ficha.' };
-    if (!this.actor) return toolFrame({ ...frame, who: '' }, '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p>');
-    const req = c.req.items.map(i => `<li data-ok="${i.ok}">${i.ok === true ? '✔' : i.ok === false ? '✘' : '?'} ${escapeHtml(i.label)}${i.note && i.ok !== true ? ` <small>${escapeHtml(i.note)}</small>` : ''}</li>`).join('');
+    const frame = { tool: 'escriba', extra: 't20tk-es', actor: this.actor, who: c?.arc ? `${escapeHtml(c.arc.label)} ${c.arc.level} · até ${c.maxCircle}º círculo` : 'sem Arcanista', eyebrow: 'Magias e estudo', title: 'Escriba Arcano', subtitle: 'Copie magias de pergaminhos e grimórios: 1 dia e T$ 250 por PM. Não gasta escolhas de nível.' };
+    if (!this.actor) return toolFrame({ ...frame, who: '' }, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p></div>');
+    const rows = this.#rows();
+    frame.stats = [{ ico: 'scroll', label: 'Fontes', value: rows.length }, { ico: 'book2', label: 'Copiadas', value: c.copied.length }, { ico: 'coins', label: 'Tibares', value: money(c.gold), tone: 'gold' }];
+    frame.chips = [c.arc ? { ico: 'wand', text: `${this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0]} · ${c.arc.label} ${c.arc.level}` } : null, { ico: 'coins', text: money(c.gold) }].filter(Boolean);
+    // Figma: requisitos em etiquetas, fontes em linhas com os dias, o custo e Copiar.
+    const req = c.req.items.map(i => `<span class="t20tk-es-reqchip" data-ok="${i.ok}" title="${escapeHtml(i.note ?? '')}">${ico(i.ok === true ? 'check' : i.ok === false ? 'x' : 'alert')}${escapeHtml(i.label)}</span>`).join('');
     const reqNote = c.req.status === 'blocked'
-      ? `<p class="t20tk-bz-warn">Faltam pré-requisitos. ${game.user.isGM ? 'Como mestre, você ainda pode copiar.' : 'Fale com o mestre.'}</p>` : '';
-    return toolFrame(frame, `
-      <section class="t20tk-bz-profiles"><div class="t20tk-bz-profile">
-        <div class="t20tk-bz-profile-head"><strong>Escriba Arcano</strong> <span>JdA p. 38</span></div>
-        <p class="t20tk-bz-note">Copie magias de pergaminhos e grimórios de outros magos: <b>1 dia de trabalho e T$ 250 por PM</b> da magia. Magias copiadas não ocupam as escolhas de nível.</p>
-        <ul class="t20tk-es-req">${req}</ul>${reqNote}
-        <div class="t20tk-bz-facts"><span>Dinheiro: <b>${money(c.gold)}</b></span><span>Já copiadas: <b>${c.copied.length}</b></span></div>
-      </div></section>
-      <nav class="t20tk-es-tabs">
-        <button type="button" data-action="switchView" data-view="scrolls" aria-pressed="${this.view.tab === 'scrolls'}">Pergaminhos no inventário (${c.scrolls.length})</button>
-        <button type="button" data-action="switchView" data-view="grimoire" aria-pressed="${this.view.tab === 'grimoire'}">Grimório de outro mago</button>
-      </nav>
-      ${this.view.tab === 'grimoire' ? spellFilterPanel(this.sf, this.sfOptions, { count: `${this.#rows().length} magias`, packs: this.catalog.packs }) : ''}
-      <ol class="t20tk-bz-list t20tk-es-list" data-region="results">${this.#renderRows()}</ol>`);
+      ? `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Faltam pré-requisitos. ${game.user.isGM ? 'Como mestre, você ainda pode copiar.' : 'Fale com o mestre.'}</p>` : '';
+    const tabs = `<div class="t20tk-gr-tabsrow">${this.view.tab === 'grimoire' ? '' : ''}<div class="t20tk-es-tabs" role="tablist">
+        <button type="button" role="tab" data-action="switchView" data-view="scrolls" aria-pressed="${this.view.tab === 'scrolls'}">${ico('scroll')}Pergaminhos <span class="t20tk-count">${c.scrolls.length}</span></button>
+        <button type="button" role="tab" data-action="switchView" data-view="grimoire" aria-pressed="${this.view.tab === 'grimoire'}">${ico('book2')}Grimórios</button>
+      </div><span class="t20tk-gr-tabsfill"></span></div>`;
+    const main = `${tabs}
+      <div class="t20tk-es-reqbox"><p class="t20tk-loja-label">Requisitos</p><div class="t20tk-es-reqchips">${req}</div></div>${reqNote}
+      ${this.view.tab === 'grimoire' ? `<div class="t20tk-es-filters">${spellFilterPanel(this.sf, this.sfOptions, { count: `${rows.length} magias`, packs: this.catalog.packs })}</div>` : ''}
+      <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('package')}Fontes disponíveis</h4>
+      <ol class="t20tk-gr-items t20tk-es-list" data-region="results">${this.#renderRows()}</ol>
+      <p class="t20tk-gr-callout t20tk-loja-alert t20tk-es-note">${ico('alert')}A cópia gasta o pergaminho de origem.</p>
+      <p class="t20tk-gr-callout t20tk-es-note">${ico('star')}Grimórios não são gastos.</p>`;
+    const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${v}</b></li>`;
+    const side = `<h4 class="t20tk-gr-sidehead">${ico('scroll')}Cópia</h4>
+      <ul class="t20tk-gr-kv">${kv('clock', 'Tempo', '1 dia por PM')}${kv('coins', 'Custo', 'T$ 250 por PM', 'gold')}${kv('star', 'Até o círculo', `${c.maxCircle ?? '—'}º`)}${kv('book2', 'Já copiadas', String(c.copied.length))}${kv('coins', 'Seu dinheiro', money(c.gold), 'gold')}</ul>
+      <p class="t20tk-bz-note">Copiar abre a confirmação com dias e custo; a cópia é feita e paga na hora. O mestre pode avançar os dias no relógio do mundo. Magias copiadas não ocupam as escolhas de nível (JdA p. 38).</p>`;
+    return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
 
   /** Linhas da aba atual. A contagem e a lista pedem o mesmo resultado: fica guardado até a ficha, a aba ou um filtro mudar. */
@@ -143,17 +150,17 @@ export class EscribaApp extends ApplicationV2 {
     const rows = this.#rows();
     if (!rows.length) return `<li class="t20tk-bz-empty">${this.view.tab === 'scrolls' ? 'Nenhum pergaminho no inventário. Pergaminhos são consumíveis do tipo "pergaminho".' : 'Nenhuma magia encontrada.'}</li>`;
     return rows.map(({ spell, label, scroll, via }) => {
-      if (!spell) return `<li class="t20tk-bz-row" data-status="review"><span class="t20tk-bz-main" style="grid-template-columns: minmax(0,1fr)"><span class="t20tk-bz-name">${escapeHtml(label)}</span><span class="t20tk-bz-meta">Não encontrei a magia deste pergaminho nos compêndios.</span></span><span></span><span></span></li>`;
+      if (!spell) return `<li class="t20tk-gr-item" data-status="review"><span class="t20tk-gr-item-ico">${ico('alert')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(label)}</b><small>Não encontrei a magia deste pergaminho nos compêndios.</small></span></li>`;
       const can = canCopy(spell, c);
       const cost = copyCost(spell.circle);
-      const status = can.ok ? 'allowed' : 'blocked';
-      const canClick = this.actor.isOwner && (can.ok || (game.user.isGM && !c.ownedKeys.has(spell.key)));
-      return cardHTML({
-        img: spell.img, status, nameHtml: `${escapeHtml(spell.name)}${scroll ? ' <small>(pergaminho)</small>' : ''}`,
-        metaHtml: `${escapeHtml(SPELL_TYPES[spell.type] ?? '')} • ${escapeHtml(SPELL_SCHOOLS[spell.school] ?? '')}${cost ? ` • <b>${cost.days} dia${cost.days > 1 ? 's' : ''}</b> • <b>${money(cost.tibares)}</b>` : ''}`,
-        sub: can.ok ? '' : can.reason, source: spell.book || spell.packLabel, metaExtra: viaTags(via),
-        side: `<span class="t20tk-pill">${spell.circle}º</span><span class="t20tk-bz-status">${can.ok ? 'Pode copiar' : 'Fora da regra'}</span>${canClick ? `<button type="button" class="t20tk-ui-button ${can.ok ? 't20tk-ui-button--primary' : ''}" data-action="copy" data-uuid="${spell.uuid}" ${scroll ? `data-scroll="${scroll.id}"` : ''}>Copiar…</button>` : ''}`
-      });
+      const owned = c.ownedKeys.has(spell.key);
+      const canClick = this.actor.isOwner && (can.ok || (game.user.isGM && !owned));
+      const badge = owned ? `<span class="t20tk-bz-badge" data-status="owned">${ico('check')}Já conhece</span>` : cost ? `<span class="t20tk-gr-qty t20tk-loja-circle">${ico('mana')}${cost.pm} PM</span>` : '';
+      return `<li class="t20tk-gr-item${owned ? ' is-off' : ''}" data-status="${can.ok ? 'allowed' : 'blocked'}">
+        <span class="t20tk-gr-item-ico">${ico(scroll ? 'scroll' : 'book2')}</span>
+        <span class="t20tk-gr-item-text"><b>${escapeHtml(scroll ? label : spell.name)}${scroll && label !== spell.name ? ` <small>· ${escapeHtml(spell.name)}</small>` : ''} ${badge}</b><small>${ico('clock')}${cost ? `${cost.days} dia${cost.days > 1 ? 's' : ''}` : '—'} · ${escapeHtml(SPELL_SCHOOLS[spell.school] ?? '')} · ${spell.circle}º${can.ok ? '' : ` · ${escapeHtml(can.reason)}`}</small>${viaTags(via)}</span>
+        ${cost ? `<span class="t20tk-gr-price">${ico('coins')}${escapeHtml(money(cost.tibares))}</span>` : ''}
+        <span class="t20tk-gr-item-act">${canClick ? `<button type="button" class="t20tk-ui-button" data-action="copy" data-uuid="${spell.uuid}" ${scroll ? `data-scroll="${scroll.id}"` : ''}>${ico('scroll')}Copiar</button>` : ''}</span></li>`;
     }).join('');
   }
 
