@@ -4,7 +4,7 @@
  * Estoque (moedas e itens em comum) e Tesouro (Tabela 8-1 por ND, entregue no estoque ou numa ficha).
  */
 import { replaceKeepingPlace } from '../ui/render.js';
-import { escapeHtml } from '../core/t20.js';
+import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
@@ -25,7 +25,19 @@ import {
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['membros', 'Membros', 'users'], ['pericias', 'Perícias', 'target'], ['estoque', 'Estoque', 'backpack'], ['lacos', 'Laços', 'link'], ['tesouro', 'Tesouro', 'coins']];
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+/** Herói de cada aba (Figma); Membros usa o nome do grupo. */
+const HEROES = {
+  pericias: { title: 'Perícias do grupo', subtitle: 'Quem tem o melhor bônus em cada perícia, para escolher quem rola.' },
+  estoque: { title: 'Estoque do grupo', subtitle: 'Itens e dinheiro em comum; quem pega fica registrado.' },
+  lacos: { title: 'Laços', subtitle: 'Relações entre os membros, com o que cada um sente pelo outro.' },
+  tesouro: { title: 'Tesouro', subtitle: 'Role o tesouro pelo ND (Tabela 8-1) e reparta entre o grupo.' }
+};
+/** Ícone da perícia pelo atributo-chave (Figma: halter, pena, livro, olho, coroa). */
+const ABL_ICO = { for: 'str', con: 'str', des: 'dex', int: 'int', sab: 'eye', car: 'crown' };
+const SKILL_FILTERS = [['todas', 'Todas'], ['treinadas', 'Só treinadas'], ['oficios', 'Ofícios']];
+const joinNames = n => (n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '');
+const isOficio = r => /^of[ií]cio/i.test(r.label);
+const sign = n =>(n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 /** Barra de PV ou PM conforme o que a mesa deixa ver dos colegas (o mestre e os donos veem tudo). */
 const bar = (label, v, mode = 'all', full = true) => {
   const view = vitalsView(label, v, mode, full);
@@ -102,6 +114,9 @@ export class GrupoApp extends ApplicationV2 {
       createStash: GrupoApp.#onCreateStash,
       openActor: GrupoApp.#onOpenActor,
       refresh: GrupoApp.#onRefresh,
+      skillFilter: GrupoApp.#onSkillFilter,
+      skillSort: GrupoApp.#onSkillSort,
+      rowTest: GrupoApp.#onRowTest,
       coins: GrupoApp.#onCoins,
       split: GrupoApp.#onSplit,
       store: GrupoApp.#onStore,
@@ -140,7 +155,7 @@ export class GrupoApp extends ApplicationV2 {
     const members = groupMembers(group);
     const vitalsLabel = VITALS_MODES.find(m => m.value === group.vitals)?.label ?? '';
     const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label, icon]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}" aria-selected="${this.ui.view === id}">${ico(icon)}${label}${id === 'membros' ? ` <span class="t20tk-count">${members.length}</span>` : ''}</button>`).join('')}</div>
-      <span class="t20tk-gr-tabsfill"></span>${vitalsLabel ? `<span class="t20tk-gr-chip" title="O mestre muda isto em Configurar grupo">${ico('eye')}PV e PM dos colegas: ${escapeHtml(vitalsLabel.toLowerCase())}</span>` : ''}</div>`;
+      <span class="t20tk-gr-tabsfill"></span>${this.ui.view === 'pericias' ? this.#skillTools() : vitalsLabel ? `<span class="t20tk-gr-chip" title="O mestre muda isto em Configurar grupo">${ico('eye')}PV e PM dos colegas: ${escapeHtml(vitalsLabel.toLowerCase())}</span>` : ''}</div>`;
     const body = this.ui.view === 'pericias' ? this.#renderSkills(members)
       : this.ui.view === 'estoque' ? this.#renderStash(group, members)
         : this.ui.view === 'tesouro' ? this.#renderTreasure(members)
@@ -153,12 +168,16 @@ export class GrupoApp extends ApplicationV2 {
     const pv = members.reduce((acc, m) => { const p = m.system?.attributes?.pv ?? {}; acc.v += Number(p.value) || 0; acc.m += Number(p.max) || 0; return acc; }, { v: 0, m: 0 });
     const stats = s ? [{ ico: 'coins', label: 'Comum', value: formatTC(totalTC(coinsOf(s))), tone: 'gold' }, { ico: 'package', label: 'Estoque', value: stashItems(s).length }] : [];
     if (members.length && seeAll) stats.push({ ico: 'heart', label: 'PV do grupo', value: `${pv.v}/${pv.m}` });
+    const hero = HEROES[this.ui.view] ?? { title: group.name, subtitle: 'Cartões dos personagens, o melhor do grupo em cada perícia, estoque comum e tesouro.' };
+    const heroStats = this.ui.view === 'pericias'
+      ? [{ ico: 'users', label: 'Membros', value: members.length }, { ico: 'target', label: 'Perícias', value: members.length ? skillTable(members).length : 0 }]
+      : stats;
     return toolFrame({
       tool: 'grupo', extra: 't20tk-eng t20tk-grupo', actor: this.actor, who: this.actor && !isMember(this.actor, group) ? 'fora do grupo' : '',
-      eyebrow: 'Grupo', title: group.name,
-      subtitle: 'Cartões dos personagens, o melhor do grupo em cada perícia, estoque comum e tesouro.',
-      chips: [{ ico: 'users', text: `${members.length} ${members.length === 1 ? 'personagem' : 'personagens'}` }, gmUser ? { ico: 'crown', text: `Mestre: ${gmUser.name}` } : null].filter(Boolean),
-      stats
+      eyebrow: 'Grupo', title: hero.title,
+      subtitle: hero.subtitle,
+      stats: heroStats,
+      chips: HEROES[this.ui.view] ? [] : [{ ico: 'users', text: `${members.length} ${members.length === 1 ? 'personagem' : 'personagens'}` }, gmUser ? { ico: 'crown', text: `Mestre: ${gmUser.name}` } : null].filter(Boolean)
     }, `${tabs}${body}`);
   }
 
@@ -243,18 +262,47 @@ export class GrupoApp extends ApplicationV2 {
     return `<section class="t20tk-fab-section t20tk-gr-bonds"><div class="t20tk-gr-graph-wrap">${svg}</div>${legend}${list ? `<ul class="t20tk-gr-bond-list">${list}</ul>` : '<p class="t20tk-bz-empty">Nenhum laço ainda.</p>'}</section>${editor}`;
   }
 
+  /** Busca e filtros da aba Perícias, à direita das abas (Figma). */
+  #skillTools() {
+    const f = this.ui.skillFilter ?? 'todas';
+    return `<label class="t20tk-gr-search">${ico('search')}<input type="search" name="skillSearch" placeholder="Buscar perícia…" value="${escapeHtml(this.ui.skillSearch ?? '')}" aria-label="Buscar perícia"></label>
+      ${SKILL_FILTERS.map(([id, label]) => `<button type="button" class="t20tk-gr-filter" data-action="skillFilter" data-filter="${id}" aria-pressed="${f === id}">${label}</button>`).join('')}`;
+  }
+
   #renderSkills(members) {
-    if (!members.length) return '<p class="t20tk-bz-empty">Nenhum membro no grupo.</p>';
-    const rows = skillTable(members);
-    const head = members.map(m => `<th scope="col" title="${escapeHtml(m.name)}">${escapeHtml(m.name.split(' ')[0])}</th>`).join('');
-    const name = id => members.find(m => m.id === id)?.name ?? '';
-    const body = rows.map(r => `<tr><th scope="row">${escapeHtml(r.label)}</th><td class="t20tk-gr-best">${r.best ? `${escapeHtml(name(r.best.id).split(' ')[0])} <b>${sign(r.best.value)}</b>` : '—'}</td>${members.map(m => {
-      const v = r.values.find(x => x.id === m.id);
-      if (!v) return '<td>—</td>';
-      return `<td class="${v.value === r.best?.value ? 'is-best' : ''}${v.trained ? ' is-trained' : ''}">${sign(v.value)}</td>`;
-    }).join('')}</tr>`).join('');
-    return `<p class="t20tk-bz-note">Destaque: o maior bônus do grupo em cada perícia. Em negrito: treinada.</p>
-      <div class="t20tk-gr-table-wrap"><table class="t20tk-gr-table"><thead><tr><th scope="col">Perícia</th><th scope="col">Melhor</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+    if (!members.length) return '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Nenhum personagem no grupo.</p></div>';
+    const cfg = globalThis.CONFIG?.T20?.pericias ?? {};
+    const gm = !!game.user?.isGM;
+    const filter = this.ui.skillFilter ?? 'todas';
+    const sort = this.ui.skillSort ?? { by: 'label', dir: 1 };
+    let rows = skillTable(members);
+    if (filter === 'treinadas') rows = rows.filter(r => r.values.some(v => v.trained));
+    const valueOf = (r, id) => r.values.find(x => x.id === id)?.value ?? -Infinity;
+    const cmp = sort.by === 'label' ? (a, b) => a.label.localeCompare(b.label, 'pt-BR')
+      : sort.by === 'best' ? (a, b) => (a.best?.value ?? -99) - (b.best?.value ?? -99) || a.label.localeCompare(b.label, 'pt-BR')
+        : (a, b) => valueOf(a, sort.by) - valueOf(b, sort.by) || a.label.localeCompare(b.label, 'pt-BR');
+    rows = [...rows].sort((a, b) => sort.dir * cmp(a, b));
+    const name = id => (members.find(m => m.id === id)?.name ?? '').replace(/^\[[^\]]*\]\s*/, '').split(' ')[0];
+    const arrow = by => (sort.by === by ? ico('up', sort.dir > 0 ? 't20tk-gr-sort' : 't20tk-gr-sort is-desc') : '');
+    const th = (by, label, extra = '') => `<th scope="col"${sort.by === by ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" class="t20tk-gr-th" data-action="skillSort" data-by="${by}">${extra}${label}${arrow(by)}</button></th>`;
+    const head = members.map(m => th(m.id, escapeHtml(name(m.id)), `<img class="t20tk-gr-av" src="${escapeHtml(m.img)}" alt="">`)).join('');
+    const row = r => {
+      const meta = cfg[r.key] ?? {};
+      const ties = r.best ? r.values.filter(v => v.value === r.best.value) : [];
+      const best = r.best ? `${escapeHtml(joinNames(ties.map(v => name(v.id))))} <b>${sign(r.best.value)}</b>` : '—';
+      const cells = members.map(m => {
+        const v = r.values.find(x => x.id === m.id);
+        if (!v || (meta.trainedOnly && !v.trained)) return '<td class="is-none">—</td>';
+        return `<td class="${v.value === r.best?.value ? 'is-best' : ''}${v.trained ? ' is-trained' : ''}">${sign(v.value)}</td>`;
+      }).join('');
+      const label = r.label;
+      return `<tr data-skill="${escapeHtml(r.key)}" data-label="${escapeHtml(fold(label))}"><th scope="row">${ico(ABL_ICO[meta.abl] ?? 'target')}${escapeHtml(label)}</th><td class="t20tk-gr-best">${best}</td>${cells}<td class="t20tk-gr-rowact">${gm ? `<button type="button" class="t20tk-gr-ask" data-action="rowTest" data-skill="${escapeHtml(r.key)}">${ico('dice')}Pedir teste</button>` : ''}</td></tr>`;
+    };
+    const main = rows.filter(r => !isOficio(r)), crafts = rows.filter(isOficio);
+    const span = members.length + 3;
+    const body = `${filter === 'oficios' ? '' : main.map(row).join('')}${crafts.length ? `<tr class="t20tk-gr-sect"><th colspan="${span}">${ico('minus')}Ofícios (${crafts.length})</th></tr>${crafts.map(row).join('')}` : ''}`;
+    return `<div class="t20tk-gr-legend-row"><span class="t20tk-gr-key is-best"></span>Maior bônus do grupo (empates também)<b>+8</b>treinada<span>+3</span>sem treino<span>—</span>não pode usar<span class="t20tk-gr-tabsfill"></span><small>Clique no cabeçalho para ordenar${gm ? ' · passe o mouse numa linha para pedir o teste' : ''}</small></div>
+      <div class="t20tk-gr-table-wrap"><table class="t20tk-gr-table"><thead><tr>${th('label', 'Perícia')}${th('best', 'Melhor')}${head}<th scope="col" class="t20tk-gr-rowact"></th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
   #renderStash(group, members) {
@@ -384,6 +432,14 @@ export class GrupoApp extends ApplicationV2 {
 
   _onRender() {
     const el = this.element;
+    // Busca de perícia: só esconde linhas, sem redesenhar (mantém o foco no campo).
+    const search = el.querySelector('input[name="skillSearch"]');
+    const applySearch = () => {
+      const q = fold(this.ui.skillSearch ?? '').trim();
+      el.querySelectorAll('.t20tk-gr-table tbody tr[data-label]').forEach(tr => { tr.hidden = !!q && !tr.dataset.label.includes(q); });
+    };
+    search?.addEventListener('input', ev => { this.ui.skillSearch = ev.target.value; applySearch(); });
+    applySearch();
     el.querySelector('[data-lacos-editor]')?.addEventListener('change', async ev => {
       const row = ev.target.closest('[data-lacos-to]');
       if (!row || !this.actor) return;
@@ -479,6 +535,22 @@ export class GrupoApp extends ApplicationV2 {
   }
 
   static #onRefresh() { return this.render(); }
+
+  static #onSkillFilter(event, target) { this.ui.skillFilter = target.dataset.filter; this.render(); }
+
+  static #onSkillSort(event, target) {
+    const by = target.dataset.by;
+    const cur = this.ui.skillSort ?? { by: 'label', dir: 1 };
+    // Perícia começa em A→Z; números começam do maior.
+    this.ui.skillSort = cur.by === by ? { by, dir: -cur.dir } : { by, dir: by === 'label' ? 1 : -1 };
+    this.render();
+  }
+
+  /** "Pedir teste" na linha: usa a perícia da linha e o resto do pedido (CD, quem vê, quem rola) das ações do mestre. */
+  static async #onRowTest(event, target) {
+    this.ui.testSkill = target.dataset.skill;
+    return GrupoApp.#onRequestTest.call(this);
+  }
 
   static async #onCoins(event, target) {
     if (!this.actor) return;

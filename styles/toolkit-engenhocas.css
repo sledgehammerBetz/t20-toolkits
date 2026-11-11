@@ -141,13 +141,41 @@
 .t20tk-grupo .t20tk-gr-config[open] > summary { margin-bottom: 10px; }
 .t20tk-grupo .t20tk-gr-empty { margin: 0 28px 16px; }
 @media (prefers-reduced-motion: reduce) { .t20tk-grupo .t20tk-gr-card, .t20tk-grupo .t20tk-gr-hp i { transition: none; } }
-.t20tk-grupo .t20tk-gr-table-wrap { margin: 0 var(--t20-pad) 12px; overflow-x: auto; }
-.t20tk-grupo .t20tk-gr-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.t20tk-grupo .t20tk-gr-table th, .t20tk-grupo .t20tk-gr-table td { padding: 4px 8px; border-bottom: 1px solid var(--t20-border-subtle); text-align: center; white-space: nowrap; }
-.t20tk-grupo .t20tk-gr-table th[scope="row"] { text-align: left; }
-.t20tk-grupo .t20tk-gr-table td.is-trained { font-weight: 700; }
-.t20tk-grupo .t20tk-gr-table td.is-best { background: var(--t20-accent-soft); color: var(--t20-accent); }
-.t20tk-grupo .t20tk-gr-table td.t20tk-gr-best { text-align: left; }
+/* Grupo › Perícias (Figma): busca e filtros ao lado das abas, legenda e tabela listrada com o melhor de cada perícia. */
+.t20tk-gr-search { display: inline-flex; align-items: center; gap: 6px; width: 135px; height: 24px; padding: 0 8px; border: 1px solid var(--t20-border-subtle); border-radius: 6px; background: var(--t20-bg-surface); color: var(--t20-text-secondary); }
+.t20tk-gr-search .t20tk-ico { width: 12px; height: 12px; }
+.t20tk-shell .t20tk-gr-search input { flex: 1 1 auto; min-width: 0; height: 22px; margin: 0; padding: 0; border: 0; background: none; color: var(--t20-text-primary); font-size: 11px; box-shadow: none; }
+.t20tk-shell .t20tk-gr-filter { width: auto; height: auto; min-height: 0; margin: 0; padding: 3px 8px; border: 1px solid var(--t20-border-subtle); border-radius: 999px; background: var(--t20-bg-surface); color: var(--t20-text-secondary); font-size: 10px; font-weight: 600; line-height: 12px; box-shadow: none; }
+.t20tk-shell .t20tk-gr-filter[aria-pressed="true"] { border-color: var(--t20-accent); background: var(--t20-accent); color: var(--t20-bg-window); }
+.t20tk-grupo .t20tk-gr-legend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 28px 12px; font-size: 10px; color: var(--t20-text-secondary); }
+.t20tk-grupo .t20tk-gr-legend-row b { margin-left: 10px; color: var(--t20-text-primary); }
+.t20tk-grupo .t20tk-gr-legend-row > span:not(.t20tk-gr-key):not(.t20tk-gr-tabsfill) { margin-left: 10px; color: var(--t20-text-secondary); font-weight: 700; }
+.t20tk-grupo .t20tk-gr-key.is-best { width: 12px; height: 12px; border: 1px solid var(--t20-accent); border-radius: 3px; background: var(--t20-accent-soft); }
+.t20tk-grupo .t20tk-gr-table-wrap { margin: 0 28px 16px; overflow: auto; border: 1px solid var(--t20-border-subtle); border-radius: 10px; background: var(--t20-bg-surface); }
+.t20tk-grupo .t20tk-gr-table { width: 100%; margin: 0; border: 0; border-collapse: collapse; background: none; font-size: 11px; }
+.t20tk-grupo .t20tk-gr-table thead th { position: sticky; top: 0; z-index: 1; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--t20-border-subtle); background: var(--t20-bg-surface); font-weight: 700; text-align: center; }
+.t20tk-grupo .t20tk-gr-table thead th:nth-child(-n+2) { text-align: left; }
+.t20tk-shell .t20tk-grupo .t20tk-gr-th { display: inline-flex; align-items: center; gap: 6px; width: auto; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--t20-text-primary); font-size: 11px; font-weight: 700; box-shadow: none; cursor: pointer; }
+.t20tk-grupo .t20tk-gr-sort { width: 11px; height: 11px; color: var(--t20-accent); }
+.t20tk-grupo .t20tk-gr-sort.is-desc { transform: rotate(180deg); }
+.t20tk-grupo .t20tk-gr-av { width: 20px; height: 20px; border: 1px solid var(--t20-accent); border-radius: 999px; object-fit: cover; object-position: top; }
+.t20tk-grupo .t20tk-gr-table tbody tr { height: 23px; background: var(--t20-bg-surface); }
+.t20tk-grupo .t20tk-gr-table tbody tr:nth-child(even) { background: var(--t20-bg-window); }
+.t20tk-grupo .t20tk-gr-table th, .t20tk-grupo .t20tk-gr-table td { padding: 0 12px; border: 0; text-align: center; white-space: nowrap; color: var(--t20-text-secondary); }
+.t20tk-grupo .t20tk-gr-table tbody th[scope="row"] { display: flex; align-items: center; gap: 8px; height: 23px; text-align: left; font-weight: 700; color: var(--t20-text-primary); }
+.t20tk-grupo .t20tk-gr-table tbody th[scope="row"] .t20tk-ico { width: 12px; height: 12px; color: var(--t20-text-secondary); }
+.t20tk-grupo .t20tk-gr-table td.t20tk-gr-best { text-align: left; color: var(--t20-text-secondary); }
+.t20tk-grupo .t20tk-gr-table td.t20tk-gr-best b { margin-left: 4px; color: var(--t20-accent); }
+.t20tk-grupo .t20tk-gr-table td.is-trained { font-weight: 700; color: var(--t20-text-primary); }
+.t20tk-grupo .t20tk-gr-table td.is-best { background: var(--t20-accent-soft); color: var(--t20-accent); font-weight: 700; }
+.t20tk-grupo .t20tk-gr-table td.is-none { color: var(--t20-text-secondary); opacity: .7; }
+.t20tk-grupo .t20tk-gr-table .t20tk-gr-rowact { width: 110px; padding: 0 10px; text-align: right; }
+.t20tk-shell .t20tk-grupo .t20tk-gr-ask { display: none; align-items: center; gap: 6px; width: auto; height: 20px; min-height: 0; margin: 0 0 0 auto; padding: 0 8px; border: 0; border-radius: 4px; background: var(--t20-accent); color: var(--t20-bg-window); font-size: 11px; font-weight: 700; box-shadow: none; }
+.t20tk-shell .t20tk-grupo .t20tk-gr-ask .t20tk-ico { width: 11px; height: 11px; }
+.t20tk-shell .t20tk-grupo .t20tk-gr-table tbody tr:is(:hover, :focus-within) .t20tk-gr-ask { display: inline-flex; }
+.t20tk-grupo .t20tk-gr-table tbody tr[data-skill]:hover { background: color-mix(in srgb, var(--t20-accent) 22%, var(--t20-bg-surface)); box-shadow: inset 3px 0 0 var(--t20-accent); }
+.t20tk-grupo .t20tk-gr-table tr.t20tk-gr-sect th { display: table-cell; height: 23px; padding: 0 12px; background: var(--t20-bg-surface-alt); color: var(--t20-accent); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-align: left; text-transform: uppercase; }
+.t20tk-grupo .t20tk-gr-table tr.t20tk-gr-sect .t20tk-ico { width: 10px; height: 10px; margin-right: 6px; }
 .t20tk-grupo .t20tk-gr-coins .t20tk-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 8px; }
 .t20tk-grupo .t20tk-gr-coins .t20tk-pl-field { display: flex; align-items: center; gap: 6px; }
 .t20tk-grupo .t20tk-gr-coins input[name="coins"] { width: 90px; }
