@@ -89,7 +89,7 @@ export class GrimorioApp extends ApplicationV2 {
     const name = this.actor ? this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0] : '';
     return toolFrame({
       tool: 'grimorio', extra: 't20tk-gr', actor: this.actor, who, eyebrow: 'Magias e estudo',
-      title: this.actor ? `Grimório de ${escapeHtml(name)}` : 'Grimório',
+      title: this.actor ? `Grimório de ${name}` : 'Grimório', // toolFrame escapa o título
       subtitle: 'Memorização do Mago: estude 1 hora e prepare metade das magias que conhece.', stats, chips
     }, this.actor ? this.#renderBody() : '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) de um Arcanista Mago.</p></div>');
   }
@@ -131,7 +131,7 @@ export class GrimorioApp extends ApplicationV2 {
     const stage = c.studiedToday ? 2 : on.length ? 1 : 0;
     const step = (i, label, icon) => `<span class="t20tk-gr-stage${stage > i ? ' is-done' : stage === i ? ' is-now' : ''}"><i>${stage > i ? ico('check') : ico(icon)}</i>${label}</span>`;
     const stepper = `<div class="t20tk-gr-stages">${step(0, 'Escolher magias', 'star')}<span class="t20tk-gr-stage-line"></span>${step(1, 'Estudar 1 hora', 'clock')}<span class="t20tk-gr-stage-line"></span>${step(2, 'Pronto', 'check')}</div>`;
-    const panel = c.known.length ? `<details class="t20tk-gr-config t20tk-grim-filters" data-grim-filters ${this.filtersOpen ? 'open' : ''}><summary>${ico('filter')}Filtrar as conhecidas</summary>${spellFilterPanel(this.sf, this.sfOptions, { count: `${res.results.length} de ${c.known.length} magias` })}${res.error ? `<p class="t20tk-bz-warn t20tk-sf-error">${escapeHtml(res.error)}</p>` : ''}</details>` : '';
+    const panel = c.known.length ? `<details class="t20tk-gr-config t20tk-grim-filters" data-grim-filters ${this.filtersOpen ? 'open' : ''}><summary>${ico('filter')}Filtrar as conhecidas não memorizadas</summary>${spellFilterPanel(this.sf, this.sfOptions, { count: `${off.filter(s => shown.has(s.id)).length} de ${off.length} não memorizadas` })}${res.error ? `<p class="t20tk-bz-warn t20tk-sf-error">${escapeHtml(res.error)}</p>` : ''}</details>` : '';
     const other = c.other.length ? `<p class="t20tk-loja-line-note">${ico('alert')}Não entram na memorização: ${c.other.map(s => escapeHtml(s.name)).join(', ')} (magias divinas, de raça, de poderes ou de outra classe).</p>` : '';
     const main = `${stepper}${notes.join('')}
       <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('star')}Memorizadas<span class="t20tk-grim-n" data-region="counter">${on.length} de ${c.limit}</span></h4>
