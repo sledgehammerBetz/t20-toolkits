@@ -73,10 +73,10 @@
 .t20tk-frame .t20tk-loja-line .t20tk-card-side { display: flex; align-items: center; gap: 6px; }
 .t20tk-frame .t20tk-loja-qty { width: 64px; height: 30px; text-align: center; }
 .t20tk-frame .t20tk-loja-actions { justify-content: flex-end; margin-top: 8px; }
-.t20tk-frame .t20tk-loja-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 12px; margin-bottom: 8px; }
-.t20tk-frame .t20tk-loja-grid .t20tk-pl-field { display: flex; flex-direction: column; gap: 4px; }
-.t20tk-frame .t20tk-loja-drop { margin: 0 0 8px; padding: 12px; border: 2px dashed var(--t20-border-subtle); border-radius: var(--t20-radius); color: var(--t20-text-secondary, inherit); text-align: center; }
-.t20tk-frame .t20tk-loja-drop.is-over { border-color: var(--t20-accent); color: var(--t20-accent); }
+.t20tk-loja .t20tk-loja-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 12px; margin-bottom: 8px; }
+.t20tk-loja .t20tk-loja-grid .t20tk-pl-field { display: flex; flex-direction: column; gap: 4px; }
+.t20tk-loja .t20tk-loja-drop { margin: 0 0 8px; padding: 12px; border: 2px dashed var(--t20-border-subtle); border-radius: var(--t20-radius); color: var(--t20-text-secondary, inherit); text-align: center; }
+.t20tk-loja .t20tk-loja-drop.is-over { border-color: var(--t20-accent); color: var(--t20-accent); }
 @media (max-width: 720px) { .t20tk-frame .t20tk-loja-counter .t20tk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Grupo */
@@ -482,7 +482,7 @@
 .t20tk-frame .t20tk-gr-kv b[data-tone="ok"] { color: var(--t20-success); }
 .t20tk-frame .t20tk-gr-kv b[data-tone="error"] { color: var(--t20-error); }
 .t20tk-shell.t20tk-frame .t20tk-gr-side .t20tk-ui-button--outline { border-color: var(--t20-accent); background: none; color: var(--t20-text-primary); }
-.t20tk-loja .t20tk-gr-split .t20tk-gr-col > :is(.t20tk-bz-filters, .t20tk-bz-list, .t20tk-fab-section, .t20tk-bz-note, .t20tk-bz-empty, .t20tk-wz-chips) { margin-left: 28px; margin-right: 28px; }
+.t20tk-frame .t20tk-gr-split .t20tk-gr-col > :is(.t20tk-bz-filters, .t20tk-bz-list, .t20tk-fab-section, .t20tk-bz-note, .t20tk-bz-warn, .t20tk-bz-empty, .t20tk-wz-chips) { margin-left: 28px; margin-right: 28px; }
 .t20tk-frame .t20tk-loja-sect { margin: 4px 28px 8px; }
 .t20tk-loja .t20tk-gr-item .t20tk-loja-qty { width: 48px; height: 26px; margin: 0; }
 .t20tk-loja .t20tk-gr-price.is-gain { color: var(--t20-success); }
@@ -514,8 +514,8 @@
 .t20tk-frame .t20tk-loja-toggle span { padding: 2px 8px; border-radius: 999px; background: var(--t20-bg-surface-alt); color: var(--t20-text-secondary); font-size: 10px; font-weight: 700; }
 .t20tk-frame .t20tk-loja-toggle input:checked + span { background: var(--t20-accent); color: var(--t20-bg-window); }
 .t20tk-frame .t20tk-loja-toggle input:disabled + span { opacity: .5; }
-.t20tk-frame .t20tk-loja-drop { display: flex; align-items: center; gap: 8px; margin: 0 28px 10px; padding: 10px 12px; border: 1px dashed var(--t20-border-strong); border-radius: 8px; font-size: 11px; color: var(--t20-text-secondary); }
-.t20tk-frame .t20tk-loja-drop.is-over { border-color: var(--t20-accent); color: var(--t20-accent); }
+.t20tk-loja .t20tk-loja-drop { display: flex; align-items: center; gap: 8px; margin: 0 28px 10px; padding: 10px 12px; border: 1px dashed var(--t20-border-strong); border-radius: 8px; font-size: 11px; color: var(--t20-text-secondary); }
+.t20tk-loja .t20tk-loja-drop.is-over { border-color: var(--t20-accent); color: var(--t20-accent); }
 /* Buscador de Magias (Figma): lista à esquerda e painel da magia à direita. */
 .t20tk-shell.t20tk-bz .t20tk-gr-side.t20tk-bz-detail { margin: 0; border: 0; border-left: 1px solid var(--t20-border-subtle); border-radius: 0; padding: 22px 18px 18px; background: var(--t20-bg-surface); }
 .t20tk-frame .t20tk-bz-split .t20tk-gr-col { padding-top: 22px; }
