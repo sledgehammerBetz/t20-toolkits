@@ -216,6 +216,7 @@ export class GrimorioApp extends ApplicationV2 {
       this.pending = null;
       const advance = this.advanceTime ?? this.element.querySelector('input[name="advanceTime"]')?.checked;
       if (advance && game.user.isGM) await game.time.advance(3600);
+      this.advanceTime = false; // vale para um estudo só
       const memo = c.known.filter(s => chosen.has(s.id));
       await postCard(actor, {
         tool: 'grimorio', tone: 'success', title: 'Estudo do grimório', subtitle: `${actor.name} · 1 hora`,
