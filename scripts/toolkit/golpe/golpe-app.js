@@ -5,7 +5,7 @@
 import { escapeHtml, actorLevel } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { cardHTML, metric } from '../ui/components.js';
+import { cardHTML } from '../ui/components.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { watchActor } from '../ui/live-refresh.js';
 import { EFFECTS, EFFECT, ELEMENTS, normalizeBuild, emptyBuild, golpeCost, golpeSummary, golpeProblems, spellCost } from './golpe-rules.js';
