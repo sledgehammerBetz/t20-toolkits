@@ -40,13 +40,6 @@ const SKILL_FILTERS = [['todas', 'Todas'], ['treinadas', 'Só treinadas'], ['ofi
 const joinNames = n => (n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '');
 const isOficio = r => /^of[ií]cio/i.test(r.label);
 const sign = n =>(n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
-/** Barra de PV ou PM conforme o que a mesa deixa ver dos colegas (o mestre e os donos veem tudo). */
-const bar = (label, v, mode = 'all', full = true) => {
-  const view = vitalsView(label, v, mode, full);
-  if (view.show === 'none') return '';
-  if (view.show === 'word') return `<div class="t20tk-gr-bar is-word" data-kind="${label}"><span>${label}</span><b>${escapeHtml(view.text)}</b></div>`;
-  return `<div class="t20tk-gr-bar" data-kind="${label}"><span>${label}</span>${view.text ? `<b>${view.text}</b>` : ''}<i style="width:${view.pct}%"></i></div>`;
-};
 
 const stashItems = s => [...(s?.items ?? [])].filter(i => PHYSICAL_TYPES.includes(i.type));
 
@@ -70,8 +63,9 @@ const statRow = (label, kind, value, max = null) => `<span class="t20tk-gr-val" 
 function portraitHTML(actor, c, { self = false, mode = 'all', gm = false } = {}) {
   const full = gm || c.owner;
   const pv = vitalsView('PV', c.pv, mode, full), pm = vitalsView('PM', c.pm, mode, full);
-  const fallen = c.pv.max > 0 && c.pv.value <= 0;
-  const pct = c.pv.max > 0 ? c.pv.value / c.pv.max : 1;
+  // Caído e a barra só com o que a mesa deixa ver: sem PV visível, nada denuncia o PV do colega.
+  const fallen = pv.show !== 'none' && c.pv.max > 0 && c.pv.value <= 0;
+  const pct = pv.show === 'full' ? (c.pv.max > 0 ? c.pv.value / c.pv.max : 1) : (pv.pct ?? 100) / 100;
   const tone = pct <= 0.25 ? 'error' : pct <= 0.5 ? 'warning' : 'ok';
   const badge = [c.race, c.classes].filter(Boolean).join(' · ') || 'sem classe';
   const rows = [
@@ -96,7 +90,7 @@ function portraitHTML(actor, c, { self = false, mode = 'all', gm = false } = {})
     <header class="t20tk-gr-head"><h3 title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</h3><span class="t20tk-gr-badge" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span></header>
     ${self ? `<span class="t20tk-gr-you">${ico('user')}VOCÊ</span>` : fallen ? '<span class="t20tk-gr-you is-fallen">CAÍDO</span>' : ''}
     <div class="t20tk-gr-vals">${rows}</div>
-    ${showBar ? `<span class="t20tk-gr-hp" role="meter" aria-label="PV" aria-valuemin="0" aria-valuemax="${c.pv.max}" aria-valuenow="${Math.max(0, c.pv.value)}" data-tone="${tone}"><i style="width:${Math.max(0, Math.min(100, Math.round(pct * 100)))}%"></i></span>` : ''}
+    ${showBar ? `<span class="t20tk-gr-hp" role="meter" aria-label="PV" aria-valuemin="0" ${pv.show === 'full' ? `aria-valuemax="${c.pv.max}" aria-valuenow="${Math.max(0, c.pv.value)}"` : `aria-valuemax="100" aria-valuenow="${Math.max(0, Math.min(100, Math.round(pct * 100)))}" aria-valuetext="${Math.max(0, Math.min(100, Math.round(pct * 100)))}%"`} data-tone="${tone}"><i style="width:${Math.max(0, Math.min(100, Math.round(pct * 100)))}%"></i></span>` : ''}
     <div class="t20tk-gr-conds">${condHTML}</div>
     ${gm ? `<button type="button" class="t20tk-gr-remove" data-action="removeMember" data-id="${c.id}" data-tooltip="Tirar do grupo" aria-label="Tirar ${escapeHtml(c.name)} do grupo">${ico('x')}</button>` : ''}
   </article>`;
@@ -226,7 +220,7 @@ export class GrupoApp extends ApplicationV2 {
       <span class="t20tk-gr-foot-fill"></span>
       ${gm ? `<button type="button" class="t20tk-ui-button" data-action="rest">${ico('moon')}Descanso do grupo</button>` : ''}
       <button type="button" class="t20tk-ui-button" data-action="refresh">${ico('refresh')}Atualizar</button>
-      ${gm ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="addPlayers">${ico('plus')}Adicionar membro</button>` : ''}
+      ${gm ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="addPlayers" title="Põe no grupo o personagem de cada jogador. Para outra ficha, arraste-a para a linha de retratos.">${ico('plus')}Adicionar personagens dos jogadores</button>` : ''}
     </footer>`;
     return `<div class="t20tk-gr-portraits" data-grupo-drop-row>${cards.join('')}</div>${foot}${gmBar}`;
   }
@@ -258,7 +252,9 @@ export class GrupoApp extends ApplicationV2 {
     const memberIds = new Set(members.map(m => m.id));
     const withNpcs = this.ui.bondNpcs !== false;
     // Aliados: NPCs e facções (fichas de fora do grupo) que algum membro tem como laço.
-    const extraIds = withNpcs ? [...new Set(members.flatMap(m => actorBonds(m).map(b => b.to)))].filter(id => !memberIds.has(id) && game.actors.get(id)) : [];
+    // Jogador só vê aliados que pode ver no diretório (vilão secreto fica de fora).
+    const visible = id => { const a = game.actors.get(id); return !!a && (game.user?.isGM || a.testUserPermission?.(game.user, 'LIMITED')); };
+    const extraIds = withNpcs ? [...new Set(members.flatMap(m => actorBonds(m).map(b => b.to)))].filter(id => !memberIds.has(id) && visible(id)) : [];
     const extras = extraIds.map(id => { const a = game.actors.get(id); return { id, name: a.name, img: a.img }; });
     const known = new Set([...memberIds, ...extraIds]);
     const data = members.map(m => ({ id: m.id, name: m.name, img: m.img, bonds: actorBonds(m).filter(b => known.has(b.to)) }));
@@ -378,7 +374,7 @@ export class GrupoApp extends ApplicationV2 {
         return `<td class="${v.value === r.best?.value ? 'is-best' : ''}${v.trained ? ' is-trained' : ''}">${sign(v.value)}</td>`;
       }).join('');
       const label = r.label;
-      return `<tr data-skill="${escapeHtml(r.key)}" data-label="${escapeHtml(fold(label))}"><th scope="row">${ico(ABL_ICO[meta.abl] ?? 'target')}${escapeHtml(label)}</th><td class="t20tk-gr-best">${best}</td>${cells}<td class="t20tk-gr-rowact">${gm ? `<button type="button" class="t20tk-gr-ask" data-action="rowTest" data-skill="${escapeHtml(r.key)}">${ico('dice')}Pedir teste</button>` : ''}</td></tr>`;
+      return `<tr data-skill="${escapeHtml(r.key)}" data-label="${escapeHtml(fold(label))}"><th scope="row">${ico(ABL_ICO[meta.abl] ?? 'target')}${escapeHtml(label)}</th><td class="t20tk-gr-best">${best}</td>${cells}<td class="t20tk-gr-rowact">${gm ? `<button type="button" class="t20tk-gr-ask" data-action="rowTest" data-skill="${escapeHtml(r.key)}" title="Pede a todos os membros, sem CD e com a rolagem à vista. Para CD secreta, use as ações do mestre em Membros.">${ico('dice')}Pedir teste</button>` : ''}</td></tr>`;
     };
     const main = rows.filter(r => !isOficio(r)), crafts = rows.filter(isOficio);
     const span = members.length + 3;
@@ -419,9 +415,9 @@ export class GrupoApp extends ApplicationV2 {
     if (!others.some(m => m.id === this.ui.giveTo)) this.ui.giveTo = others[0]?.id ?? '';
     const mine = canUse ? [...a.items].filter(i => PHYSICAL_TYPES.includes(i.type)).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR')) : [];
     const mineHTML = canUse ? `<section class="t20tk-gr-mine" data-grupo-give><h4 class="t20tk-gr-sectitle">${ico('user')}Com ${escapeHtml(a.name)} <span class="t20tk-count">${mine.length}</span></h4>
-      ${mine.length ? `<ol class="t20tk-gr-items">${mine.filter(pass).map(it => row(it,
+      ${mine.some(pass) ? `<ol class="t20tk-gr-items">${mine.filter(pass).map(it => row(it,
         `${qtyInput(it, 'store')}<button type="button" class="t20tk-ui-button" data-action="store" data-id="${it.id}">${ico('package')}Guardar</button>${others.length ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="give" data-id="${it.id}" title="Entregar a quem está escolhido no painel">${ico('right')}Dar a…</button>` : ''}`,
-        `${ico('user')}${it.system?.equipado ? 'Equipado' : 'Na ficha'}`)).join('')}</ol>` : '<p class="t20tk-bz-empty">Nada para guardar.</p>'}</section>` : '';
+        `${ico('user')}${it.system?.equipado ? 'Equipado' : 'Na ficha'}`)).join('')}</ol>` : `<p class="t20tk-bz-empty">${mine.length ? 'Nada com esse filtro.' : 'Nada para guardar.'}</p>`}</section>` : '';
     const chips = `<span class="t20tk-gr-filters">${[['tudo', 'Tudo', 'checkc'], ['consumiveis', 'Consumíveis', 'flask'], ['armas', 'Armas', 'swords']].map(([id, label, icon]) => `<button type="button" class="t20tk-gr-filter" data-action="stashFilter" data-filter="${id}" aria-pressed="${filter === id}">${ico(icon)}${label}</button>`).join('')}</span>`;
     const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${v}</b></li>`;
     const side = `<h4 class="t20tk-gr-sidehead">${ico('coins')}Caixa do grupo</h4>
@@ -531,7 +527,8 @@ export class GrupoApp extends ApplicationV2 {
       svg.addEventListener('pointerdown', ev => { if (ev.target.closest('.t20tk-gr-link')) return; drag = { x: ev.clientX, y: ev.clientY, view: [...(this.ui.bondView ?? [0, 0, Number(svg.dataset.size), Number(svg.dataset.size)])] }; svg.setPointerCapture(ev.pointerId); });
       svg.addEventListener('pointermove', ev => {
         if (!drag) return;
-        const k = drag.view[2] / (svg.clientWidth || 1);
+        // viewBox com 'meet': a escala é a do lado que limita (largura ou altura).
+        const k = Math.max(drag.view[2] / (svg.clientWidth || 1), drag.view[3] / (svg.clientHeight || 1));
         this.ui.bondView = [drag.view[0] - (ev.clientX - drag.x) * k, drag.view[1] - (ev.clientY - drag.y) * k, drag.view[2], drag.view[3]];
         svg.setAttribute('viewBox', this.ui.bondView.join(' '));
       });
@@ -571,17 +568,19 @@ export class GrupoApp extends ApplicationV2 {
     });
     el.querySelector('select[name="giveTo"]')?.addEventListener('change', ev => { this.ui.giveTo = ev.target.value; });
     el.querySelector('input[name="coins"]')?.addEventListener('change', ev => { this.ui.coins = Math.max(0, Number(ev.target.value) || 0); });
-    const drop = el.querySelector('[data-grupo-drop]');
-    drop?.addEventListener('dragover', ev => { ev.preventDefault(); drop.classList.add('is-over'); });
-    drop?.addEventListener('dragleave', () => drop.classList.remove('is-over'));
-    drop?.addEventListener('drop', async ev => {
-      ev.preventDefault();
-      drop.classList.remove('is-over');
-      const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(ev);
-      if (data?.type !== 'Actor' || !data.uuid) return;
-      const actor = await fromUuid(data.uuid);
-      try { await addMember(actor); } catch (e) { ui.notifications.warn(e.message); }
-    });
+    // Arrastar ficha de personagem: na área da configuração ou direto na linha de retratos (só o mestre).
+    if (game.user?.isGM) for (const drop of el.querySelectorAll('[data-grupo-drop], [data-grupo-drop-row]')) {
+      drop.addEventListener('dragover', ev => { ev.preventDefault(); drop.classList.add('is-over'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+      drop.addEventListener('drop', async ev => {
+        ev.preventDefault();
+        drop.classList.remove('is-over');
+        const data = foundry.applications.ux.TextEditor.implementation.getDragEventData(ev);
+        if (data?.type !== 'Actor' || !data.uuid) return;
+        const actor = await fromUuid(data.uuid);
+        try { await addMember(actor); } catch (e) { ui.notifications.warn(e.message); }
+      });
+    }
   }
 
   _onFirstRender() {
@@ -686,10 +685,10 @@ export class GrupoApp extends ApplicationV2 {
     this.render();
   }
 
-  /** "Pedir teste" na linha: usa a perícia da linha e o resto do pedido (CD, quem vê, quem rola) das ações do mestre. */
+  /** "Pedir teste" na linha: pedido simples, sem CD, para todos os membros e com a rolagem à vista. CD secreta e quem rola ficam nas ações do mestre (Membros). */
   static async #onRowTest(event, target) {
-    this.ui.testSkill = target.dataset.skill;
-    return GrupoApp.#onRequestTest.call(this);
+    const ids = groupMembers().map(m => m.id);
+    await this.#run(() => requestTest({ skill: target.dataset.skill, cd: '', actorIds: ids, secret: false, rollMode: 'publicroll' }));
   }
 
   static async #onCoins(event, target) {
