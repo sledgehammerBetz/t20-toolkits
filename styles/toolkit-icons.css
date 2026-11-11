@@ -98,7 +98,8 @@
 :is(.t20tk-shell, .t20tk-chat) i.fa-khanda { -webkit-mask-image: url("../icons/swords.svg"); mask-image: url("../icons/swords.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-circle { -webkit-mask-image: url("../icons/target.svg"); mask-image: url("../icons/target.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-hand-holding-dollar { -webkit-mask-image: url("../icons/coins.svg"); mask-image: url("../icons/coins.svg"); }
-/* Ícones do Figma usados direto (ico('nome')) que não estão em toolkit-buscador.css. */
+/* Ícones do Figma usados direto (ico('nome')) que não estão em toolkit-buscador.css. Com os de lá, cobrem todos os nomes
+ * usados nas janelas (Loja: crown, checkc, shield, backpack, flame, target, package, dice, refresh, trash, eye, undo, export…). */
 .t20tk-ico[data-ico="shield"] { -webkit-mask-image: url("../icons/shield.svg"); mask-image: url("../icons/shield.svg"); }
 .t20tk-ico[data-ico="backpack"] { -webkit-mask-image: url("../icons/backpack.svg"); mask-image: url("../icons/backpack.svg"); }
 .t20tk-ico[data-ico="left"] { -webkit-mask-image: url("../icons/left.svg"); mask-image: url("../icons/left.svg"); }
