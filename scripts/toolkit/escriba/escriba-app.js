@@ -115,7 +115,7 @@ export class EscribaApp extends ApplicationV2 {
     const req = c.req.items.map(i => `<span class="t20tk-es-reqchip" data-ok="${i.ok}" title="${escapeHtml(i.note ?? '')}">${ico(i.ok === true ? 'check' : i.ok === false ? 'x' : 'alert')}${escapeHtml(i.label)}</span>`).join('');
     const reqNote = c.req.status === 'blocked'
       ? `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Faltam pré-requisitos. ${game.user.isGM ? 'Como mestre, você ainda pode copiar.' : 'Fale com o mestre.'}</p>` : '';
-    const tabs = `<div class="t20tk-gr-tabsrow">${this.view.tab === 'grimoire' ? '' : ''}<div class="t20tk-es-tabs" role="tablist">
+    const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">
         <button type="button" role="tab" data-action="switchView" data-view="scrolls" aria-pressed="${this.view.tab === 'scrolls'}">${ico('scroll')}Pergaminhos <span class="t20tk-count">${c.scrolls.length}</span></button>
         <button type="button" role="tab" data-action="switchView" data-view="grimoire" aria-pressed="${this.view.tab === 'grimoire'}">${ico('book2')}Grimórios</button>
       </div><span class="t20tk-gr-tabsfill"></span></div>`;
@@ -124,12 +124,12 @@ export class EscribaApp extends ApplicationV2 {
       ${this.view.tab === 'grimoire' ? `<div class="t20tk-es-filters">${spellFilterPanel(this.sf, this.sfOptions, { count: `${rows.length} magias`, packs: this.catalog.packs })}</div>` : ''}
       <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('package')}Fontes disponíveis</h4>
       <ol class="t20tk-gr-items t20tk-es-list" data-region="results">${this.#renderRows()}</ol>
-      <p class="t20tk-gr-callout t20tk-loja-alert t20tk-es-note">${ico('alert')}A cópia gasta o pergaminho de origem.</p>
-      <p class="t20tk-gr-callout t20tk-es-note">${ico('star')}Grimórios não são gastos.</p>`;
+      <p class="t20tk-gr-callout t20tk-es-note">${ico('scroll')}O pergaminho e o grimório de origem ficam na ficha depois da cópia; se a mesa considerar que o pergaminho se gasta, apague-o à mão.</p>
+      `;
     const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${v}</b></li>`;
     const side = `<h4 class="t20tk-gr-sidehead">${ico('scroll')}Cópia</h4>
-      <ul class="t20tk-gr-kv">${kv('clock', 'Tempo', '1 dia por PM')}${kv('coins', 'Custo', 'T$ 250 por PM', 'gold')}${kv('star', 'Até o círculo', `${c.maxCircle ?? '—'}º`)}${kv('book2', 'Já copiadas', String(c.copied.length))}${kv('coins', 'Seu dinheiro', money(c.gold), 'gold')}</ul>
-      <p class="t20tk-bz-note">Copiar abre a confirmação com dias e custo; a cópia é feita e paga na hora. O mestre pode avançar os dias no relógio do mundo. Magias copiadas não ocupam as escolhas de nível (JdA p. 38).</p>`;
+      <ul class="t20tk-gr-kv">${kv('clock', 'Tempo', '1 dia por PM')}${kv('coins', 'Custo', 'T$ 250 por PM', 'gold')}${kv('star', 'Até o círculo', `${c.maxCircle ? `${c.maxCircle}º` : '—'}`)}${kv('book2', 'Já copiadas', String(c.copied.length))}${kv('coins', 'Seu dinheiro', money(c.gold), 'gold')}</ul>
+      <p class="t20tk-bz-note">Copiar abre a confirmação com dias e custo; a magia entra na ficha na hora e você escolhe se desconta o dinheiro. O mestre pode avançar os dias no relógio do mundo. Magias copiadas não ocupam as escolhas de nível (JdA p. 38).</p>`;
     return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
 

@@ -136,7 +136,8 @@ export class GolpeApp extends ApplicationV2 {
         ? `<li class="t20tk-loja-card t20tk-golpe-card${n ? ' is-in' : ''}${e.cost < 0 ? ' is-limit' : ''}">${body}</li>`
         : `<li class="t20tk-loja-card t20tk-golpe-card${n ? ' is-in' : ''}${e.cost < 0 ? ' is-limit' : ''}"><label class="t20tk-grim-label"><input type="checkbox" class="t20tk-grim-box" data-golpe-effect="${e.id}" ${n ? 'checked' : ''} aria-label="${escapeHtml(e.label)}">${body}</label></li>`;
     };
-    const plus = EFFECTS.filter(e => e.cost >= 0), minus = EFFECTS.filter(e => e.cost < 0);
+    // Conjurador (e.spell) custa conforme a magia: fica entre os efeitos, nunca nas limitações.
+    const plus = EFFECTS.filter(e => e.spell || e.cost >= 0), minus = EFFECTS.filter(e => !e.spell && e.cost < 0);
     const tomo = hasTomo(this.actor) ? `<label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" data-golpe-tomo ${b.tomo ? 'checked' : ''}> Tomo da Técnica Definitiva: até 2 PM de efeitos sem custo (só um golpe)</label>` : '';
     const main = `<div class="t20tk-gr-tabsrow">${weaponTabs}<span class="t20tk-gr-tabsfill"></span>${books}</div>
       ${missing.length ? `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Arma que não está mais na ficha (ou foi renomeada): ${escapeHtml(missing.join(', '))}. O golpe só aparece em armas com esse nome.</p>` : ''}

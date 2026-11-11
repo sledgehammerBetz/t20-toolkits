@@ -204,11 +204,12 @@ export class PlannerApp extends ApplicationV2 {
     // Figma: os botões do rodapé de cada página (Aplicar, Registrar, Desfazer…) vão para o fim do painel Prévia.
     let editor = this.#renderEditor();
     let actions = '';
-    editor = editor.replace(/<footer class="t20tk-wz-foot t20tk-lv-foot">([\s\S]*?)<\/footer>/, (m, inner) => { actions = inner; return ''; });
+    // Qualquer <footer> com a classe t20tk-lv-foot, com outras classes ou atributos em qualquer ordem.
+    editor = editor.replace(/<footer\b[^>]*\bt20tk-lv-foot\b[^>]*>([\s\S]*?)<\/footer>/, (m, inner) => { actions = inner; return ''; });
     return toolFrame({ ...frame, extra: 't20tk-pl t20tk-pl--wz' }, `<div class="t20tk-wz t20tk-pl3">
       <nav class="t20tk-wz-nav" aria-label="Jornada"><p class="t20tk-wz-navtitle">${ico('map')}Jornada</p><ol class="t20tk-lv-nav">${nav}</ol>${this.#renderRetroNav()}${this.#renderExtraNav()}</nav>
       <section class="t20tk-wz-main">${this.#renderTabs()}<div class="t20tk-wz-body t20tk-pl-editor">${editor}</div></section>
-      <aside class="t20tk-gr-side t20tk-pl-side">${this.#renderSide(nav)}${actions ? `<span class="t20tk-gr-tabsfill"></span><div class="t20tk-pl-actions">${actions}</div>` : ''}</aside>
+      <aside class="t20tk-gr-side t20tk-pl-side">${this.#renderSide()}${actions ? `<span class="t20tk-gr-tabsfill"></span><div class="t20tk-pl-actions">${actions}</div>` : ''}</aside>
     </div>`);
   }
 
@@ -232,7 +233,7 @@ export class PlannerApp extends ApplicationV2 {
   }
 
   /** Painel Prévia (Figma): PV, PM e Defesa, atributos e avisos dos níveis que ainda pedem escolha. */
-  #renderSide(nav) {
+  #renderSide() {
     const sys = this.actor.system ?? {};
     const bar = (icon, label, v, max, tone) => `<div class="t20tk-grim-bar t20tk-pl-bar" data-tone="${tone}"><span>${ico(icon)}<b>${label}</b><b>${v}${max ? ` / ${max}` : ''}</b></span><i><em style="width:${max ? Math.min(100, Math.round((v / max) * 100)) : 100}%"></em></i></div>`;
     const pv = sys.attributes?.pv ?? {}, pm = sys.attributes?.pm ?? {};
@@ -241,7 +242,7 @@ export class PlannerApp extends ApplicationV2 {
       const v = Number(sys.atributos?.[k]?.value ?? sys.atributos?.[k]?.mod ?? 0) || 0;
       return `<span class="t20tk-pl-attr">${ico(i)}<b>${v >= 0 ? '+' : ''}${v}</b><small>${l}</small></span>`;
     }).join('');
-    const missing = [...nav.matchAll(/data-level="(\d+)"[^>]*data-state="missing"/g)].map(m => Number(m[1]));
+    const missing = this._navMissing ?? [];
     const avisos = missing.length
       ? missing.slice(0, 3).map(n => `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Nível ${n}: ainda falta escolha ou registro.</p>`).join('')
       + (missing.length > 3 ? `<p class="t20tk-bz-note">e mais ${missing.length - 3} nível(is) na Jornada.</p>` : '')
@@ -262,6 +263,7 @@ export class PlannerApp extends ApplicationV2 {
   #renderLevelNav() {
     const c = this.ctxData;
     const KIND = { power: 'Poder', path: 'Caminho', ability: 'Habilidade', spells: 'Magias', note: 'Nota' };
+    this._navMissing = []; // níveis que pedem escolha ou registro (para os avisos da Prévia)
     return c.timeline.map(r => {
       const sel = r.level === this.selected && !this.page;
       const hist = c.history[r.level];
@@ -281,6 +283,7 @@ export class PlannerApp extends ApplicationV2 {
           || missingChoices(this, r.level, [...g.gains, ...viaSlots(this, r.level, r, c.plan[r.level])]).length > 0;
         status = missing ? 'missing' : 'ok';
       } else { title = 'Sem classe'; sub = r.level === c.current + 1 ? 'próximo nível' : 'sem plano'; status = r.level === c.current + 1 ? 'next' : 'empty'; }
+      if (status === 'missing') this._navMissing.push(r.level);
       return `<li><button type="button" data-action="pickLevel" data-level="${r.level}" aria-current="${sel ? 'step' : 'false'}" data-state="${status}">
         <span class="t20tk-wz-dot">${String(r.level).padStart(2, '0')}</span><span class="t20tk-lv-copy"><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></span><i class="t20tk-lv-status" data-state="${status}"></i></button></li>`;
     }).join('');
