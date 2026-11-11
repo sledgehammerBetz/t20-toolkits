@@ -3,9 +3,9 @@
 #   powershell -ExecutionPolicy Bypass -File tests\instancia-teste.ps1              # monta e abre
 #   powershell -ExecutionPolicy Bypass -File tests\instancia-teste.ps1 -Atualizar   # recopia sistema e Suplementos de Arton
 param(
-  [string]$Jogo = 'D:\Users\MIGUEL\AppData\Local\FoundryVTT',
-  [string]$Teste = 'D:\Users\MIGUEL\AppData\Local\FoundryVTT-Testes',
-  [string]$Exe = 'D:\Program Files\Foundry Virtual Tabletop\Foundry Virtual Tabletop.exe',
+  [string]$Jogo = 'D:\FoundryVTT',
+  [string]$Teste = 'D:\FoundryVTT-Testes',
+  [string]$Exe = 'C:\Program Files\Foundry Virtual Tabletop\Foundry Virtual Tabletop.exe',
   [int]$Porta = 30001,
   [switch]$Atualizar
 )
@@ -44,7 +44,7 @@ $world = "$data\worlds\t20-testes\world.json"
 if (-not (Test-Path $world)) {
   @{ id = 't20-testes'; title = 'T20 Toolkit — Testes automáticos'; description = 'Mundo só para a bateria de testes do T20 Toolkit (Quench). Pode ser apagado e recriado.'
      system = 'tormenta20'; coreVersion = '13.351'; compatibility = @{ minimum = '13'; verified = '13.351' }; version = '1.0.0' } |
-    ConvertTo-Json | Set-Content -Encoding utf8 $world
+    ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText($world, $_, (New-Object Text.UTF8Encoding $false)) }  # sem BOM: o Foundry recusa world.json com BOM
 }
 
 try { $status = Invoke-RestMethod "http://localhost:$Porta/api/status" -TimeoutSec 2 } catch { $status = $null }
