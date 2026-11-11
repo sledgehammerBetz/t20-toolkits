@@ -96,7 +96,7 @@ export class FabricacaoApp extends ApplicationV2 {
       const best = ['cozi', 'alqu', 'escr'].map(k => [k, info.skills[k]]).filter(([, s]) => s).sort((a, b) => b[1].value - a[1].value)[0];
       frame.chips = [{ ico: 'user', text: this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0] }, best ? { ico: 'flask', text: `${CRAFT_SKILLS[best[0]].label ?? 'Ofício'} ${sign(best[1].value)}` } : null, { ico: 'coins', text: formatTC(info.money) }].filter(Boolean);
     }
-    return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${tabs}${info ? '' : '<p class="t20tk-bz-note">Abra pela ficha (botão Toolkit) para fabricar e comer.</p>'}${body}</div><aside class="t20tk-gr-side">${this.#renderStatus(info)}</aside></div>`);
+    return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${tabs}${body}</div><aside class="t20tk-gr-side">${this.#renderStatus(info)}</aside></div>`);
   }
 
   /** Painel Ofício (Figma): perícias de Ofício, instrumentos, dinheiro, PM e os poderes que mudam a fabricação. */

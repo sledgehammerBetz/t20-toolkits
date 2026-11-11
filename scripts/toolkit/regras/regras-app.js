@@ -123,10 +123,6 @@ export class RegrasApp extends ApplicationV2 {
       ? `<button type="button" class="t20tk-chip is-on" aria-pressed="true" title="${escapeHtml(tip)} Regra do livro: sempre disponível." disabled>${escapeHtml(label)} (sempre)</button>`
       : `<button type="button" class="t20tk-chip ${rules.ages[id] ? 'is-on' : ''}" data-action="toggleAge" data-age="${id}" aria-pressed="${!!rules.ages[id]}" title="${escapeHtml(tip)}" ${gm ? '' : 'disabled'}>${escapeHtml(label)}</button>`).join('');
     const body = `<div class="t20tk-regras">
-      ${gm ? '' : '<p class="t20tk-bz-warn">Só o mestre altera estas regras. Você vê o que vale na mesa.</p>'}
-      ${gm ? `<section class="t20tk-policy t20tk-setup-cta"><header><h4>Configuração guiada</h4></header>
-        <p class="t20tk-bz-note">Escolha o estilo de criação de personagem e o perfil de desempenho em quatro passos. Cada ferramenta de jogo mostra o impacto que tem no desempenho.</p>
-        <div class="t20tk-policy-opts"><button type="button" data-action="setupOpen"><i class="fa-solid fa-wand-magic-sparkles"></i> Abrir configuração guiada</button></div></section>` : ''}
       <p class="t20tk-eyebrow">Atributos</p>
       <section class="t20tk-policy"><header><h4>Métodos permitidos</h4><span class="t20tk-policy-src">JdA · Heróis de Arton p. 280</span></header>
         <p class="t20tk-bz-note">Os jogadores escolhem entre os métodos marcados. Valkaria (7d6 distribuídos) ainda não está no Planejador.</p>

@@ -237,8 +237,8 @@ export class UsurpadorApp extends ApplicationV2 {
       <ul class="t20tk-gr-kv">${kv('dice', 'Teste', `${escapeHtml(setup.skill.label)} ${sign(setup.skill.value)}`)}${kv('shield', 'Penalidade de armadura', `${c.armorPenalty} (só em Usurpar)`)}${kv('mana', 'PM', String(c.pm), 'gold')}${c.profile ? kv('star', 'Até o círculo', `${c.profile.maxCircle}º`) : ''}${c.profile && c.profile.level >= 20 ? kv('zap', 'Roubo Divino', 'ativo', 'ok') : ''}</ul>
       <label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" name="holySymbol" ${this.view.holySymbol ? 'checked' : ''}> Símbolo sagrado visível (−5 na Enganação)</label>
       ${warn}
-      ${c.borrowed.length ? `<h4 class="t20tk-gr-sidehead">${ico('book2')}Magias usurpadas</h4><ul class="t20tk-gr-kv">${c.borrowed.map(b => kv('sun', escapeHtml(b.name), 'até o descanso')).join('')}</ul><button type="button" class="t20tk-ui-button" data-action="cleanup">${ico('trash')}Remover da ficha</button>` : ''}
-      <p class="t20tk-gr-callout">${ico('star')}Poder Capturado: a magia usurpada custa −1 PM. Heróis de Arton p. 40.</p>`;
+      ${c.borrowed.length ? `<h4 class="t20tk-gr-sidehead">${ico('book2')}Magias usurpadas</h4><ul class="t20tk-gr-kv">${c.borrowed.map(b => kv('sun', escapeHtml(b.name), 'na ficha')).join('')}</ul><button type="button" class="t20tk-ui-button" data-action="cleanup">${ico('trash')}Remover da ficha</button>` : ''}
+      <p class="t20tk-gr-callout">${ico('star')}Poder Capturado: capture o poder concedido de um deus com um teste; se falhar, perde 3 PM (Heróis de Arton p. 40). Use Remover da ficha quando as usurpadas não valerem mais.</p>`;
     const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">
       <button type="button" role="tab" data-action="switchView" data-view="usurpar" aria-pressed="${this.view.tab === 'usurpar'}">${ico('sun')}Usurpar</button>
       <button type="button" role="tab" data-action="switchView" data-view="capturado" aria-pressed="${this.view.tab === 'capturado'}">${ico('star')}Poder Capturado</button>
@@ -406,7 +406,9 @@ export class UsurpadorApp extends ApplicationV2 {
     bindSpellFilterPanel(root, this.sf, kind => (kind === 'query' ? (root.querySelector('[data-region="results"]').innerHTML = this.#renderSpells()) : this.render()));
     root.querySelector('[name="holySymbol"]')?.addEventListener('change', ev => {
       this.view.holySymbol = ev.target.checked;
-      root.querySelector('[data-region="results"]').innerHTML = this.#renderSpells();
+      // A caixa fica no painel em todas as abas: atualiza a lista se ela está na tela; senão redesenha (CD e chance da conjuração).
+      const list = root.querySelector('[data-region="results"]');
+      if (list && !this.cast) list.innerHTML = this.#renderSpells(); else this.render();
     });
     let timer = null;
     root.querySelector('[name="godq"]')?.addEventListener('input', ev => {

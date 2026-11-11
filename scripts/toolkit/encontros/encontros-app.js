@@ -93,7 +93,7 @@ export class EncontrosApp extends ApplicationV2 {
     return toolFrame({
       tool: 'encontros', extra: 't20tk-eng t20tk-encontros', actor: false, eyebrow: 'Mestre', title: this.enc.name || 'Encontros', subtitle,
       chips: [{ ico: 'users', text: `Grupo: ${this.enc.characters} × nível ${this.enc.level}` }],
-      stats: [{ ico: 'skull', label: 'ND', value: e.sum.nd ? ndLabel(e.sum.nd) : '—' }, { ico: 'star', label: 'XP', value: e.sum.xp.total ? e.sum.xp.total.toLocaleString('pt-BR') : '—', tone: 'gold' }, { ico: 'alert', label: 'Dificuldade', value: (s => s.charAt(0).toUpperCase() + s.slice(1))(String(e.diff.label).split(' (')[0]) }]
+      stats: [{ ico: 'skull', label: 'ND', value: e.sum.nd ? ndLabel(e.sum.nd) : '—' }, { ico: 'star', label: 'XP', value: e.sum.xp.total ? e.sum.xp.total.toLocaleString('pt-BR') : '—', tone: 'gold' }, { ico: 'alert', label: 'Dificuldade', value: (s => s.charAt(0).toUpperCase() + s.slice(1))(String(e.diff.label).split(' (')[0]), tone: e.diff.tone }]
     }, `<div class="t20tk-gr-split t20tk-en-cols"><div class="t20tk-gr-col">${main}</div><aside class="t20tk-gr-side t20tk-en-side">${side}</aside></div>`);
   }
 
@@ -176,9 +176,7 @@ export class EncontrosApp extends ApplicationV2 {
       <label class="t20tk-pl-field">Personagens <input type="number" name="characters" min="1" max="12" step="1" value="${enc.characters}"></label>
     </div>
     <div class="t20tk-metrics t20tk-en-metrics">
-      ${metric('ND do encontro', sum.nd ? ndLabel(sum.nd) : '—')}
       <div class="t20tk-metric t20tk-en-diff is-${diff.tone}"><span>Dificuldade</span><strong>${escapeHtml(diff.label)}</strong></div>
-      ${metric('XP total', sum.xp.total ? sum.xp.total.toLocaleString('pt-BR') : '—')}
       ${metric('XP por personagem', sum.xp.each ? sum.xp.each.toLocaleString('pt-BR') : '—')}
     </div>
     <p class="t20tk-bz-note">ND igual ao nível do grupo é o combate equilibrado para quatro personagens; o grupo aguenta um ou dois desses antes de descansar (JdA p. 282).${enc.characters !== 4 ? ` Com ${enc.characters} personagens, ajuste o ND ${enc.characters < 4 ? 'para baixo' : 'para cima'}.` : ''} ${conta}</p>`;
