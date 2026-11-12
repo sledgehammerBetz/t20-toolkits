@@ -6,7 +6,7 @@
  */
 import { fold, spellCircle } from './t20.js';
 import { readPack, writePack } from './pack-cache.js';
-import { isDistinctionPack, distinctionHints, distinctionPackTipo } from './distinctions.js';
+import { isDistinctionPack, isOfficialPack, distinctionHints, distinctionPackTipo } from './distinctions.js';
 
 const SPELL_FIELDS = [
   'system.circulo', 'system.tipo', 'system.escola', 'system.source',
@@ -170,14 +170,14 @@ export async function getPlannerIndex({ refresh = false, gameRef = globalThis.ga
         const comp = tipo === 'geral' && subtipo.match(/^complicacao(?: d[aeo] (.+))?$/);
         if (comp) { tipo = 'complicacao'; subtipo = comp[1] ?? ''; }
         const rec = { uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, tipo, subtipo, description: e.system?.description?.value ?? '' };
-        if (tipo === 'geral' && isDistinctionPack(pack)) loose.push(rec);
+        if (tipo === 'geral' && isDistinctionPack(pack)) loose.push({ rec, official: isOfficialPack(pack) });
         else powers.push(Object.freeze(rec));
       }
     }
   }
   // Poderes gerais dos compêndios de distinção: poder da distinção ou opção de outro poder (distinctions.js).
   const hints = distinctionHints(powers);
-  for (const rec of loose) powers.push(Object.freeze({ ...rec, ...distinctionPackTipo(rec, hints) }));
+  for (const { rec, official } of loose) powers.push(Object.freeze({ ...rec, ...distinctionPackTipo(rec, hints, { official }) }));
   powers.push(...worldGrantedPowers(gameRef, new Set(powers.filter(p => p.tipo === 'concedido').map(p => p.key))));
   powers.push(...worldPowers('distincao', gameRef, new Set(powers.filter(p => p.tipo === 'distincao').map(p => p.key))));
   powers.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));

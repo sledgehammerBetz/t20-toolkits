@@ -285,6 +285,9 @@ export function planejadorBatch(context) {
       assert.deepEqual(D.distinctionPackTipo({ key: 'arremesso de rochas', subtipo: 'gigante furioso' }, hints), { tipo: 'distincao', subtipo: 'gigante furioso' });
       assert.deepEqual(D.distinctionPackTipo({ key: 'jogo perigoso', subtipo: '' }, hints), { tipo: 'distincao', subtipo: 'carteador' });
       assert.equal(D.distinctionPackTipo({ key: 'inovacao: tambor (arma)', subtipo: 'inovacao' }, hints).tipo, 'opcao');
+      assert.equal(D.distinctionPackTipo({ key: 'golpe da mesa', subtipo: '' }, hints, { official: false }).tipo, 'geral', 'homebrew não reconhecido continua geral');
+      assert.isTrue(D.isOfficialPack({ collection: 'suplementos-de-arton.distincoes' }));
+      assert.isFalse(D.isOfficialPack({ collection: 'world.distincoes-da-mesa' }));
       assert.isTrue(D.isDistinctionPack({ collection: 'tormenta20.poderes-distincao' }));
       assert.isTrue(D.isDistinctionPack({ collection: 'world.minhas-coisas', metadata: { label: 'Distinções da Mesa' } }));
       assert.isFalse(D.isDistinctionPack({ collection: 'tormenta20.poderes' }));

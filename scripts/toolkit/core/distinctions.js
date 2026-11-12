@@ -40,10 +40,14 @@ export function distinctionHints(powers) {
 /**
  * Tipo de um poder geral de compêndio de distinção: { tipo: 'distincao', subtipo } quando é poder da distinção
  * (o subtipo é de uma distinção com marca, ou outro poder de distinção o pede como pré-requisito);
- * senão { tipo: 'opcao' }, uma opção de outro poder, que sai das listas de poderes gerais.
+ * senão, nos compêndios do sistema e do Suplementos de Arton ({ official: true }), { tipo: 'opcao' }: opção de outro poder,
+ * que sai das listas de poderes gerais. Em compêndio homebrew o poder não reconhecido continua geral.
  */
-export function distinctionPackTipo(p, hints) {
+export function distinctionPackTipo(p, hints, { official = true } = {}) {
   if (p.subtipo && hints.marked.has(p.subtipo)) return { tipo: 'distincao', subtipo: p.subtipo };
   if (hints.required.has(p.key)) return { tipo: 'distincao', subtipo: p.subtipo || hints.required.get(p.key) || '' };
-  return { tipo: 'opcao', subtipo: p.subtipo };
+  return { tipo: official ? 'opcao' : 'geral', subtipo: p.subtipo };
 }
+
+/** Compêndio do sistema ou do Suplementos de Arton, onde os poderes gerais não reconhecidos são opções de outro poder. */
+export const isOfficialPack = pack => /^(tormenta20|suplementos-de-arton)\./.test(pack?.collection ?? '');
