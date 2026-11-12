@@ -444,6 +444,18 @@ export function outcomePatch(st, { success, supressor = false, sceneId = null, r
 /** Novo dia: zera usos e a refrigeração (não conserta engenhocas enguiçadas). */
 export const NEW_DAY_PATCH = Object.freeze({ usesToday: 0, refrigerationUsedToday: false, dayKey: null });
 
+/** Restaurar uma engenhoca só: zera as ativações de hoje e a refrigeração e conserta (o Novo dia vale para todas). */
+export const RESET_PATCH = Object.freeze({ usesToday: 0, jammed: false, refrigerationUsedToday: false, lastResult: 'reset' });
+
+/** A engenhoca tem algo para restaurar? */
+export const needsReset = st => !!(st.usesToday || st.jammed || st.refrigerationUsedToday);
+
+/** Estado do dia antes do teste, para desfazer a quebra depois (a rolagem foi refeita). */
+export const undoSnapshot = st => ({ usesToday: st.usesToday, jammed: st.jammed, refrigerationUsedToday: st.refrigerationUsedToday, supressorScene: st.supressorScene ?? null });
+
+/** Volta ao estado de antes do teste. */
+export const undoPatch = before => ({ usesToday: Math.max(0, Math.trunc(Number(before?.usesToday) || 0)), jammed: !!before?.jammed, refrigerationUsedToday: !!before?.refrigerationUsedToday, supressorScene: before?.supressorScene ?? null, lastResult: 'undone' });
+
 /* ---------- personagem ---------- */
 
 const has = (names, wanted) => names.has(fold(wanted));

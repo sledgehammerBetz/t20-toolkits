@@ -16,7 +16,7 @@ import { sheetSkills, sheetPowers } from '../core/sheet-skills.js';
 import { skillSubstitutes, textBonuses, testParts, fixedBonus, allFixed, testFormula, chanceOf, canChooseZero } from '../core/skill-test.js';
 import {
   FLAG_SCOPE, FLAG_KEY, SKILL_KEY, APARATO_BY_ID, ENGENHOCA_ITEM_TYPE, COUPLE_PRICE, isEngenhoca, engenhocaState, engenhocaFlags, inventorContext,
-  activationDC, activationExtras, activationCost, resistanceBonus, outcomePatch, NEW_DAY_PATCH, aparatoBlocker, buildEngenhocaItem, craftCheck,
+  activationDC, activationExtras, activationCost, resistanceBonus, outcomePatch, NEW_DAY_PATCH, RESET_PATCH, undoSnapshot, undoPatch, aparatoBlocker, buildEngenhocaItem, craftCheck,
   splitApplied, powerEffectKey, armorUpgradeCount, armorCapacity, coupleBlocker, actorEngenhocas,
   engenhocaExecution, effectReminders, makerBlocker, limitCount,
   GAMBIARRA_BY_ID, GAMBIARRA_PRICE, gambiarraBlocker, gambiarraEffect, autoFailMax, stepRange, stepFormulaDice, automatoBlocker
@@ -423,10 +423,12 @@ export async function activateEngenhoca(item) {
   let r = await rollActivation(actor, item, test, dc.dc, choice.take, item.name, undefined, autoFail);
   if (cost.total) await actor.spendMana(cost.total, 0, false);
 
+  let spent = cost.total;
   if (!r.success && inv.chutes && pmNow(actor) >= 1) {
     const again = await DialogV2().confirm({ window: { title: 'Chutes e Palavrões' }, content: `<p>Falhou (${r.total} contra CD ${dc.dc}). Pagar 1 PM para repetir o teste (1× por rodada)?</p>`, rejectClose: false });
     if (again) {
       await actor.spendMana(1, 0, false);
+      spent += 1;
       r = await rollActivation(actor, item, test, dc.dc, 'roll', `${item.name} — de novo (Chutes e Palavrões)`, undefined, autoFail);
     }
   }
@@ -436,14 +438,17 @@ export async function activateEngenhoca(item) {
   if (!success && st.aparatos.includes('supressor-seguranca') && !st.supressorScene) {
     supressor = !!(await DialogV2().confirm({ window: { title: 'Supressor de Segurança' }, content: '<p>Usar o Supressor de Segurança (1× por cena)? A falha não enguiça a engenhoca nem aumenta a próxima CD.</p>', rejectClose: false }));
   }
+  const before = undoSnapshot(st);
   await patchFlags(item, { ...outcomePatch(st, { success, supressor, sceneId: 'cena', refrigeration: choice.refrigeration }), ...(viaAutomato && roundKey ? { automatoRound: roundKey } : {}) });
 
   if (!success) {
     const explode = inv.goblinoide && (r.total <= dc.dc - 5 || r.natural === 1 || r.autoFailed);
     await postCard(actor, {
       tool: 'engenhocas', tone: 'error', title: supressor ? 'Falhou, mas o Supressor segurou' : 'A engenhoca enguiçou', subtitle: item.name,
-      rows: [['Teste', `${r.total} contra CD ${dc.dc}`], ['PM gastos', String(cost.total)]],
-      note: supressor ? 'A engenhoca continua funcionando e a próxima CD não aumenta.' : `Consertar leva 1 hora de trabalho.${explode ? ` Engenhocaria Goblinoide: a engenhoca explode! ${2 * st.circle}d6 de impacto em você e em todos a até 3m (Reflexos reduz à metade).` : ''}`
+      rows: [['Teste', `${r.total} contra CD ${dc.dc}`], ['PM gastos', String(spent)]],
+      note: supressor ? 'A engenhoca continua funcionando e a próxima CD não aumenta.' : `Consertar leva 1 hora de trabalho.${explode ? ` Engenhocaria Goblinoide: a engenhoca explode! ${2 * st.circle}d6 de impacto em você e em todos a até 3m (Reflexos reduz à metade).` : ''}`,
+      html: UNDO_SLOT,
+      flags: { [MODULE_ID]: { engenhoca: { undo: { item: item.uuid, before, pm: spent } } } }
     });
     return { success: false };
   }
@@ -536,6 +541,35 @@ export async function syncEngenhocas(actor) {
 export async function repairEngenhoca(item) {
   await patchFlags(item, { jammed: false, lastResult: 'repaired' });
   await postCard(item.actor, { tool: 'engenhocas', tone: 'success', title: 'Engenhoca consertada', subtitle: item.name, note: '1 hora de trabalho.' });
+}
+
+/** Restaura só esta engenhoca: ativações de hoje, refrigeração e conserto (o Novo dia vale para todas). */
+export async function resetEngenhoca(item) {
+  await patchFlags(item, RESET_PATCH);
+  await postCard(item.actor, { tool: 'engenhocas', tone: 'success', title: 'Engenhoca restaurada', subtitle: item.name, note: 'Ativações de hoje zeradas e engenhoca consertada: a CD de ativação voltou ao normal.' });
+}
+
+const UNDO_SLOT = '<div class="t20tk-mesa-undo"><button type="button" data-t20tk-eng="undo"><i class="fa-solid fa-rotate-left" inert></i> Desfazer quebra</button></div>';
+
+/**
+ * Desfaz a falha do cartão (a rolagem foi refeita ou o mestre voltou atrás): a engenhoca volta ao estado
+ * de antes do teste e os PM gastos voltam. Depois é só ativar de novo.
+ */
+export async function undoActivationFailure(message) {
+  const undo = message?.flags?.[MODULE_ID]?.engenhoca?.undo;
+  if (!undo || undo.done) return false;
+  const item = await fromUuid(undo.item);
+  if (!item) { ui.notifications.warn('A engenhoca não está mais na ficha.'); return false; }
+  await patchFlags(item, undoPatch(undo.before));
+  const actor = item.actor;
+  const pm = Math.max(0, Number(undo.pm) || 0);
+  if (pm && actor) {
+    const cur = Number(actor.system?.attributes?.pm?.value) || 0;
+    const max = Number(actor.system?.attributes?.pm?.max) || cur + pm;
+    await actor.update({ 'system.attributes.pm.value': Math.min(max, cur + pm) });
+  }
+  await message.update({ [`flags.${MODULE_ID}.engenhoca.undo.done`]: game.user.name });
+  return true;
 }
 
 export async function newDay(actor) {
