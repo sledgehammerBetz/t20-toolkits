@@ -6,6 +6,7 @@
  */
 import { fold, spellCircle } from './t20.js';
 import { readPack, writePack } from './pack-cache.js';
+import { isDistinctionPack, distinctionHints, distinctionPackTipo } from './distinctions.js';
 
 const SPELL_FIELDS = [
   'system.circulo', 'system.tipo', 'system.escola', 'system.source',
@@ -121,13 +122,18 @@ export async function getGrantedPowerIndex({ refresh = false, gameRef = globalTh
  * Os que têm o mesmo nome de um poder de compêndio (cópias importadas) ficam de fora.
  */
 export function worldGrantedPowers(gameRef = globalThis.game, skipKeys = new Set()) {
+  return worldPowers('concedido', gameRef, skipKeys);
+}
+
+/** Poderes de um tipo ("concedido", "distincao") criados no mundo; os com nome de poder de compêndio ficam de fora. */
+export function worldPowers(tipo, gameRef = globalThis.game, skipKeys = new Set()) {
   const out = [];
   for (const item of gameRef?.items ?? []) {
-    if (item.type !== 'poder' || item.system?.tipo !== 'concedido') continue;
+    if (item.type !== 'poder' || item.system?.tipo !== tipo) continue;
     const key = fold(item.name);
     if (skipKeys.has(key)) continue;
     skipKeys.add(key);
-    out.push(Object.freeze({ uuid: item.uuid, name: item.name, key, img: item.img, packLabel: 'Itens do mundo', world: true, tipo: 'concedido', subtipo: fold(item.system?.subtipo ?? ''), description: item.system?.description?.value ?? '' }));
+    out.push(Object.freeze({ uuid: item.uuid, name: item.name, key, img: item.img, packLabel: 'Itens do mundo', world: true, tipo, subtipo: fold(item.system?.subtipo ?? ''), description: item.system?.description?.value ?? '' }));
   }
   return out;
 }
@@ -149,6 +155,7 @@ export async function getPlannerIndex({ refresh = false, gameRef = globalThis.ga
   const classes = [];
   const races = [];
   const gear = [];
+  const loose = [];
   for (const { pack, entries: index } of await getCompendiumIndex({ refresh, gameRef })) {
     const label = pack.metadata?.label ?? pack.collection;
     for (const e of index) {
@@ -162,11 +169,17 @@ export async function getPlannerIndex({ refresh = false, gameRef = globalThis.ga
         // Suplementos de Arton grava algumas complicações (Maneta, Falastrão...) como poder geral com subtipo "Complicação [do <classe>]".
         const comp = tipo === 'geral' && subtipo.match(/^complicacao(?: d[aeo] (.+))?$/);
         if (comp) { tipo = 'complicacao'; subtipo = comp[1] ?? ''; }
-        powers.push(Object.freeze({ uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, tipo, subtipo, description: e.system?.description?.value ?? '' }));
+        const rec = { uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, tipo, subtipo, description: e.system?.description?.value ?? '' };
+        if (tipo === 'geral' && isDistinctionPack(pack)) loose.push(rec);
+        else powers.push(Object.freeze(rec));
       }
     }
   }
+  // Poderes gerais dos compêndios de distinção: poder da distinção ou opção de outro poder (distinctions.js).
+  const hints = distinctionHints(powers);
+  for (const rec of loose) powers.push(Object.freeze({ ...rec, ...distinctionPackTipo(rec, hints) }));
   powers.push(...worldGrantedPowers(gameRef, new Set(powers.filter(p => p.tipo === 'concedido').map(p => p.key))));
+  powers.push(...worldPowers('distincao', gameRef, new Set(powers.filter(p => p.tipo === 'distincao').map(p => p.key))));
   powers.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   classes.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   races.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
