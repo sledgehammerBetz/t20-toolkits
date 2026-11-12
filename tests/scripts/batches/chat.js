@@ -34,6 +34,18 @@ export function chatBatch(context) {
       assert.equal(document.body.style.getPropertyValue('--t20tk-chat-accent'), '#a41d2c');
     });
 
+    it('cartões do Toolkit mantêm o tom de sucesso, aviso e erro', async () => {
+      const { chatCard } = await tk('ui/chat.js');
+      const box = document.createElement('div');
+      box.innerHTML = chatCard({ tool: 'mesa', title: 'X', tone: 'success' }) + chatCard({ tool: 'mesa', title: 'Y' });
+      document.body.append(box);
+      try {
+        const [ok, info] = box.querySelectorAll('.t20tk-chat header');
+        assert.notEqual(getComputedStyle(ok).borderBottomColor, getComputedStyle(info).borderBottomColor, 'sucesso não vira a cor do preset');
+        assert.equal(getComputedStyle(info).borderBottomColor, 'rgb(164, 29, 44)', 'info segue o preset (Rubro)');
+      } finally { box.remove(); }
+    });
+
     it('cartão de ataque do sistema: total em quadro e botões de dano visíveis', async () => {
       const actor = await makeActor('Chat', { attrs: { for: 2 }, items: [itemData('Espada Longa', { type: 'arma' })] });
       const before = new Set(game.messages.keys());
@@ -46,7 +58,8 @@ export function chatBatch(context) {
         const total = card.querySelector('.dice-total');
         assert.equal(getComputedStyle(total).borderTopStyle, 'solid', 'total num quadro');
         const btn = card.querySelector('.dice-btn');
-        if (btn) assert.equal(getComputedStyle(btn).visibility, 'visible', 'botões de dano sempre à mostra');
+        assert.ok(btn, 'cartão com botões de dano');
+        assert.equal(getComputedStyle(btn).visibility, 'visible', 'botões de dano sempre à mostra');
         assert.equal(getComputedStyle(card.querySelector('.card-header img')).borderTopLeftRadius, '50%');
         S.paintChatSkin({ enabled: false });
         assert.notEqual(getComputedStyle(card.querySelector('.card-header img')).borderTopLeftRadius, '50%', 'desligado volta ao sistema');

@@ -73,7 +73,7 @@
  * vem do preset (--t20tk-chat-accent, modo claro: o pergaminho do chat é sempre claro).
  * ========================================================================== */
 body.t20tk-chat-skin { --t20tk-chat-ink: #191813; --t20tk-chat-soft: #5a4e44; --t20tk-chat-line: rgb(25 24 19 / .2); --t20tk-chat-alt: rgb(25 24 19 / .06); }
-body.t20tk-chat-skin .t20tk-chat { --c-accent: var(--t20tk-chat-accent, #a41d2c); --c-tone: var(--c-accent); }
+body.t20tk-chat-skin .t20tk-chat { --c-accent: var(--t20tk-chat-accent, #a41d2c); }
 body.t20tk-chat-skin .t20tk-chat header { box-shadow: none; border-bottom: 2px solid var(--c-tone); }
 body.t20tk-chat-skin .t20tk-chat-icon { flex-basis: 36px; width: 36px; height: 36px; border-radius: 50%; background: var(--c-accent); color: #fff; }
 body.t20tk-chat-skin .t20tk-chat header strong { font-variant: small-caps; font-size: 15px; }
