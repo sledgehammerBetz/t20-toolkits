@@ -30,6 +30,7 @@ export function decorateSheet(app, html) {
   if (actor?.documentName !== 'Actor' || actor.type !== 'character') return;
   const root = html instanceof HTMLElement ? html : html?.[0] ?? app?.element?.[0] ?? app?.element;
   if (!root?.querySelectorAll) return;
+  if (root.matches?.('.t20tk-ficha') || root.querySelector('.t20tk-ficha')) return; // a ficha modular já mostra o nível
   const history = actor.getFlag?.(MODULE_ID, 'history') ?? {};
   for (const li of root.querySelectorAll('li.item[data-item-id]')) {
     if (li.querySelector('.t20tk-origin-tag')) continue;

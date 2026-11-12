@@ -1,0 +1,191 @@
+/**
+ * Ficha modular (Figma, página "Ficha"): layout em abas e seções, poderes agrupados por nível, tipo, ação ou pastas,
+ * favoritos, painel Personalizar e a ficha aberta de verdade num Guerreiro 5.
+ */
+import { tk, makeActor, classData, cleanup, waitFor, wait } from '../helpers.js';
+
+const SHEET = 't20-toolkit.T20ToolkitFicha';
+const power = (name, { tipo = 'classe', execucao = '', custo = 0, level = 0, pasta = '' } = {}) => ({
+  name, type: 'poder',
+  system: { tipo, ativacao: { execucao, custo }, description: { value: `<p>${name} faz algo. Segunda frase.</p>` } },
+  flags: { 't20-toolkit': { ...(level ? { plannerLevel: level } : {}), ...(pasta ? { pasta } : {}) } }
+});
+
+export function fichaBatch(context) {
+  const { describe, it, assert, before, after } = context;
+
+  describe('Ficha modular: regras', function () {
+    let R;
+    before(async () => { R = await tk('ficha/ficha-rules.js'); });
+
+    it('layout do Figma: Resumo, Poderes, Magias, Inventário, Diário e Efeitos; Proficiências no Inventário', () => {
+      const tabs = R.layoutTabs(R.DEFAULT_LAYOUT);
+      assert.deepEqual(tabs.map(t => t.id), ['resumo', 'poderes', 'magias', 'inventario', 'diario', 'efeitos']);
+      assert.deepEqual(tabs[0].sections, ['atributos', 'pericias', 'favoritos']);
+      assert.deepEqual(tabs.find(t => t.id === 'inventario').sections, ['inventario', 'proficiencias']);
+    });
+
+    it('layout salvo incompleto ou estragado é completado e corrigido', () => {
+      const l = R.normalizeLayout({ blocks: [{ id: 'diario', mode: 'secao', host: 'nao-existe' }, { id: 'xyz' }, { id: 'diario' }], grouping: 'zzz', density: 'compacta' });
+      assert.equal(l.blocks[0].id, 'diario');
+      assert.equal(l.blocks[0].host, 'resumo', 'aba inexistente volta para o Resumo');
+      assert.equal(l.blocks.length, R.FICHA_BLOCKS.length, 'blocos que faltam entram e repetidos saem');
+      assert.equal(l.grouping, 'acao');
+      assert.equal(l.density, 'compacta');
+    });
+
+    it('virar seção devolve ao Resumo o que estava dentro; mover reordena', () => {
+      let l = R.setBlockMode(R.DEFAULT_LAYOUT, 'inventario', 'secao');
+      assert.equal(l.blocks.find(b => b.id === 'proficiencias').host, 'resumo');
+      assert.notInclude(R.layoutTabs(l).map(t => t.id), 'inventario');
+      l = R.setBlockMode(l, 'pericias', 'aba');
+      assert.include(R.layoutTabs(l).map(t => t.id), 'pericias');
+      l = R.setBlockHost(l, 'atributos', 'pericias');
+      assert.include(R.layoutTabs(l).find(t => t.id === 'pericias').sections, 'atributos');
+      l = R.moveBlock(l, 'efeitos', 'atributos');
+      assert.equal(l.blocks[0].id, 'efeitos');
+    });
+
+    it('poderes agrupados por ação (Passivo por último), tipo, nível e pastas', () => {
+      const ps = [power('A', { execucao: 'action', level: 5 }), power('B', { execucao: 'free', level: 1 }), power('C', { tipo: 'geral' }), power('D', { execucao: 'reaction', pasta: 'Combate' })]
+        .map(p => ({ ...p, _id: p.name }));
+      const acao = R.groupPowers(ps, 'acao');
+      assert.deepEqual(acao.map(g => g.label), ['Ação padrão', 'Livre', 'Reação', 'Passivo']);
+      const tipo = R.groupPowers(ps, 'tipo');
+      assert.deepEqual(tipo.map(g => g.id), ['classe', 'geral']);
+      const nivel = R.groupPowers(ps, 'nivel', { level: p => p.flags['t20-toolkit'].plannerLevel ?? 0 });
+      assert.deepEqual(nivel.map(g => g.label), ['1º nível', '5º nível', 'Sem nível registrado']);
+      const pastas = R.groupPowers(ps, 'pastas', { folder: p => R.powerFolder(p, 't20-toolkit'), folders: ['Vazia'] });
+      assert.deepEqual(pastas.map(g => g.label), ['Combate', 'Vazia', R.NO_FOLDER]);
+      assert.equal(pastas.find(g => g.id === 'Vazia').items.length, 0, 'pasta criada à mão aparece vazia');
+    });
+
+    it('descrição curta, barra e cor', () => {
+      assert.equal(R.shortDescription('<p>+4 no ataque. Outra coisa.</p>'), '+4 no ataque.');
+      assert.equal(R.barPct(38, 52), 73);
+      assert.equal(R.barPct(60, 52), 100);
+      assert.equal(R.barPct(5, 0), 0);
+      assert.equal(R.validAccent('#A41D2C'), '#a41d2c');
+      assert.isNull(R.validAccent('red'));
+    });
+  });
+
+  describe('Ficha modular: ficha aberta', function () {
+    this.timeout(40000);
+    let actor, sheet, prefs;
+    const root = () => sheet.element?.[0]?.querySelector('.t20tk-ficha');
+    const rerender = async (fn) => {
+      const before = root();
+      await fn();
+      await waitFor(() => root() && root() !== before, { what: 'a ficha redesenhar' });
+      await wait(100);
+    };
+
+    before(async () => {
+      prefs = foundry.utils.deepClone(game.settings.get('t20-toolkit', 'fichaPrefs'));
+      await game.settings.set('t20-toolkit', 'fichaPrefs', {});
+      actor = await makeActor('Ficha modular', {
+        attrs: { for: 4, con: 3 },
+        items: [classData('Guerreiro', 5),
+          power('Golpe de Teste', { execucao: 'action', custo: 2, level: 5 }),
+          power('Ímpeto de Teste', { execucao: 'free', custo: 1, level: 3 }),
+          power('Vitalidade de Teste', { tipo: 'geral', level: 1 })]
+      });
+      await actor.setFlag('core', 'sheetClass', SHEET);
+      sheet = actor.sheet;
+      await sheet._render(true);
+      await waitFor(() => root(), { what: 'a ficha modular abrir' });
+    });
+    after(async () => {
+      await sheet?.close({ animate: false });
+      await game.settings.set('t20-toolkit', 'fichaPrefs', prefs ?? {});
+      await cleanup();
+    });
+
+    it('fica registrada como ficha a mais, sem virar padrão', () => {
+      const entry = CONFIG.Actor.sheetClasses.character[SHEET];
+      assert.ok(entry, 'ficha registrada');
+      assert.isFalse(!!entry.default);
+      assert.equal(sheet.constructor.name, 'T20ToolkitFicha');
+    });
+
+    it('cabeçalho: nome, PV/PM, Defesa, Desloc. e Nível', () => {
+      const r = root();
+      assert.include(r.querySelector('.t20tk-fc-name').textContent, 'Ficha modular');
+      assert.include(r.querySelector('.t20tk-fc-sub').textContent, 'Guerreiro 5');
+      assert.ok(r.querySelector('input[name="system.attributes.pv.value"]'), 'PV editável');
+      assert.equal(r.querySelectorAll('.t20tk-fc-stat').length, 3);
+      assert.equal(r.querySelector('.t20tk-fc-stat:last-child b').textContent.trim(), '5');
+    });
+
+    it('abas do layout padrão e Resumo com atributos e perícias treinadas', () => {
+      const r = root();
+      assert.deepEqual([...r.querySelectorAll('.t20tk-fc-tab')].map(a => a.dataset.tab), ['resumo', 'poderes', 'magias', 'inventario', 'diario', 'efeitos']);
+      assert.equal(r.querySelectorAll('[data-tab="resumo"] .t20tk-fc-attr').length, 6);
+      assert.equal(r.querySelector('[data-fc="attr"][data-key="for"] b').textContent, '+4');
+      assert.ok(r.querySelector('[data-tab="inventario"] [data-fc-block="proficiencias"]'), 'Proficiências dentro do Inventário');
+    });
+
+    it('Poderes por ação: Usar só nos ativos, custo em PM e nível do Planejador', () => {
+      const r = root();
+      const groups = [...r.querySelectorAll('[data-fc-block="poderes"] .t20tk-fc-group')].map(g => g.dataset.fcGroup);
+      assert.deepEqual(groups, ['action', 'free', 'passive']);
+      const golpe = [...r.querySelectorAll('.t20tk-fc-row')].find(li => li.textContent.includes('Golpe de Teste'));
+      assert.ok(golpe.querySelector('[data-fc="use"]'));
+      assert.include(golpe.textContent, '2 PM');
+      assert.include(golpe.textContent, 'Nv 5');
+      const vit = [...r.querySelectorAll('.t20tk-fc-row')].find(li => li.textContent.includes('Vitalidade de Teste'));
+      assert.isNull(vit.querySelector('[data-fc="use"]'), 'passivo sem Usar');
+    });
+
+    it('trocar o agrupamento grava o layout do usuário e redesenha', async () => {
+      await rerender(() => root().querySelector('[data-fc="group"][data-value="tipo"]').click());
+      assert.equal(game.settings.get('t20-toolkit', 'fichaPrefs').atores[actor.id].grouping, 'tipo');
+      assert.deepEqual([...root().querySelectorAll('[data-fc-block="poderes"] .t20tk-fc-group')].map(g => g.dataset.fcGroup), ['classe', 'geral']);
+    });
+
+    it('favoritar põe o poder no Resumo', async () => {
+      const row = [...root().querySelectorAll('[data-fc-block="poderes"] .t20tk-fc-row')].find(li => li.textContent.includes('Golpe de Teste'));
+      await rerender(() => row.querySelector('[data-fc="fav"]').click());
+      assert.isTrue(actor.items.getName('Golpe de Teste').getFlag('tormenta20', 'favorito'));
+      assert.include(root().querySelector('[data-fc-block="favoritos"]').textContent, 'Golpe de Teste');
+    });
+
+    it('pastas: poder com pasta e pasta vazia aparecem', async () => {
+      await actor.items.getName('Ímpeto de Teste').setFlag('t20-toolkit', 'pasta', 'Combate');
+      const l = game.settings.get('t20-toolkit', 'fichaPrefs').atores[actor.id];
+      const P = await tk('ficha/ficha-sheet.js');
+      await rerender(() => P.saveFichaLayout(actor.id, { ...l, grouping: 'pastas', folders: ['Vazia'] }).then(() => sheet.render()));
+      const groups = [...root().querySelectorAll('[data-fc-folder]')].map(g => g.dataset.fcFolder);
+      assert.includeMembers(groups, ['Combate', 'Vazia', 'Sem pasta']);
+    });
+
+    it('Personalizar: Perícias como aba própria e densidade compacta', async () => {
+      root().querySelector('[data-fc="panel-close"]'); // painel existe
+      sheet._fcTogglePanel(true);
+      assert.isFalse(root().querySelector('.t20tk-fc-panel').hidden);
+      await rerender(() => root().querySelector('[data-fc-lblock="pericias"] [data-fc="block-mode"][data-value="aba"]').click());
+      assert.ok(root().querySelector('.t20tk-fc-tab[data-tab="pericias"]'));
+      assert.isFalse(root().querySelector('.t20tk-fc-panel').hidden, 'painel continua aberto depois de redesenhar');
+      await rerender(() => root().querySelector('[data-fc="density"][data-value="compacta"]').click());
+      assert.isTrue(root().classList.contains('is-compacta'));
+      await rerender(() => root().querySelector('[data-fc="layout-reset"]').click());
+      assert.isNull(root().querySelector('.t20tk-fc-tab[data-tab="pericias"]'));
+    });
+
+    it('modo de edição mostra os campos do sistema e volta', async () => {
+      await rerender(() => root().querySelector('[data-fc="edit"]').click());
+      assert.ok(root().querySelector('.t20tk-fc-editheader input[name="name"]'), 'nome editável');
+      assert.ok(root().querySelector('input[name="system.atributos.for.base"]'), 'atributo base editável');
+      await rerender(() => root().querySelector('[data-fc="edit"]').click());
+      assert.isNull(root().querySelector('.t20tk-fc-editheader'));
+    });
+
+    it('PV digitado no cabeçalho vai para a ficha', async () => {
+      const input = root().querySelector('input[name="system.attributes.pv.value"]');
+      input.value = '7';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await waitFor(() => actor.system.attributes.pv.value === 7, { what: 'o PV salvar' });
+    });
+  });
+}

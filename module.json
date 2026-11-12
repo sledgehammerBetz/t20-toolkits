@@ -36,7 +36,8 @@
     "styles/toolkit-buscador.css",
     "styles/toolkit-chat.css",
     "styles/toolkit-planner.css",
-    "styles/toolkit-icons.css"
+    "styles/toolkit-icons.css",
+    "styles/toolkit-ficha.css"
   ],
   "manifest": "https://gitlab.com/express-sledgehammer-group/t20-toolkits/-/raw/main/module.json",
   "download": "https://gitlab.com/express-sledgehammer-group/t20-toolkits/-/raw/main/releases/t20-toolkit-0.14.0-beta.1.zip",

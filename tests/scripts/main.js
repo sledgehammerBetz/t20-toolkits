@@ -23,6 +23,7 @@ import { dominiosBatch } from './batches/dominios.js';
 import { homebrewBatch } from './batches/homebrew.js';
 import { setupBatch } from './batches/setup.js';
 import { apiBatch } from './batches/api.js';
+import { fichaBatch } from './batches/ficha.js';
 import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
@@ -45,7 +46,8 @@ const BATCHES = [
   ['t20-toolkit.dominios', 'T20 Toolkit: Domínios', dominiosBatch],
   ['t20-toolkit.homebrew', 'T20 Toolkit: Homebrew do mestre', homebrewBatch],
   ['t20-toolkit.setup', 'T20 Toolkit: Configuração guiada', setupBatch],
-  ['t20-toolkit.api', 'T20 Toolkit: API para macros', apiBatch]
+  ['t20-toolkit.api', 'T20 Toolkit: API para macros', apiBatch],
+  ['t20-toolkit.ficha', 'T20 Toolkit: Ficha modular', fichaBatch]
 ];
 
 Hooks.on('quenchReady', quench => {

@@ -113,7 +113,7 @@ export const paletteButton = ({ action = 'data-action="theme"' } = {}) =>
 export function paintTheme(theme, doc = globalThis.document, preset = getToolkitPreset()) {
   if (!doc?.querySelectorAll) return;
   const next = theme === 'dark' ? 'light' : 'dark';
-  for (const shell of doc.querySelectorAll('.t20tk-shell')) {
+  for (const shell of doc.querySelectorAll('.t20tk-shell, .t20tk-ficha')) {
     shell.classList.remove('theme-light', 'theme-dark');
     shell.classList.add('themed', `theme-${theme}`);
     shell.dataset.theme = theme;
