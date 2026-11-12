@@ -12,7 +12,7 @@ import { ORIGIN_ITEMS } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, prerequisiteText, evaluatePower } from './planner-rules.js';
 import { GENERAL_CATS, catOf } from './level-view.js';
 import { devotionCheck, mustBeDevout, DEVOTEES, ALT_DEVOTIONS, altDevotionsFor, grantedPowerCount } from '../core/gods.js';
-import { GRANTED_POWERS, POWER_ALIASES } from '../usurpador/usurpador-rules.js';
+import { MAJOR_GODS, grantedPowersOf } from '../core/granted-powers.js';
 import { getTableRules, allowedAgeRules, remapRacial, racialModifiers } from '../core/table-rules.js';
 import { powerGroupFilter, spellSlotFilter, siblingValues, poolGroup, poolRepeats } from './race-choices.js';
 import { toggleSkill } from './skill-plan.js';
@@ -512,7 +512,7 @@ function stepGod(app, cr, rules) {
   // Deuses menores só aparecem com o compêndio do Guia de Deuses Menores (o poder concedido precisa existir).
   const minorPower = g => idx.powers.find(p => p.tipo === 'concedido' && p.key === fold(g.power));
   const minors = MINOR_GODS.filter(minorPower).map(g => g.name);
-  const gods = [...altDevotionsFor(dv.classes), ...Object.keys(GRANTED_POWERS), ...minors].filter(g => matches(app, 'god', minorGod(g) ? minorGodLabel(minorGod(g)) : g, '')
+  const gods = [...altDevotionsFor(dv.classes), ...MAJOR_GODS, ...minors].filter(g => matches(app, 'god', minorGod(g) ? minorGodLabel(minorGod(g)) : g, '')
     && (!fg.kind || (fg.kind === 'minor') === !!minorGod(g))
     && (!fg.only || devotionCheck({ god: g, race: dv.race, classes: dv.classes, rules }).level !== 'block'));
   const list = `<ul class="t20tk-wz-list">${gods.map(g => {
@@ -528,12 +528,12 @@ function stepGod(app, cr, rules) {
   if (cr.god) {
     const r = devotionCheck({ god: cr.god, race: dv.race, classes: dv.classes, rules });
     const mg = minorGod(cr.god);
-    const opts = mg ? [minorPower(mg)].filter(Boolean) : (GRANTED_POWERS[cr.god] ?? []).map(n => idx.powers.find(p => p.key === fold(POWER_ALIASES[n] ?? n))).filter(Boolean);
+    const opts = mg ? [minorPower(mg)].filter(Boolean) : grantedPowersOf(cr.god, idx.powers, { book: false }).map(p => p.found);
     const want = grantedPowerCount(cr.god, dv.classes);
     const divine = mustBeDevout(dv.classes) || dv.classes.some(c => fold(c.name) === 'frade');
     const minorNote = mg ? `<p class="t20tk-bz-note"><b>Deus menor, status ${mg.status}</b> (Guia de Deuses Menores p. 3): um único poder concedido.${divine ? ` Como classe divina, em vez do segundo poder você recebe +${minorGodPm(mg, 1)} PM no 1º nível (1 + status, limitado pelo nível: até +${1 + mg.status}); o Toolkit anota no chat, some na ficha. Magias divinas só até o círculo que o deus oferece: confira com o mestre.` : ''}</p>` : '';
     const picked = [cr.godPower, cr.godPower2].filter(Boolean);
-    const powersHtml = want ? `<p class="t20tk-eyebrow">${want > 1 ? `Poderes concedidos (escolha ${want})` : 'Poder concedido'}</p><ul class="t20tk-wz-tiles">${opts.map(p => `<li><button type="button" class="t20tk-wz-tile ${picked.includes(p.uuid) ? 'is-on' : ''}" data-action="wzGodPower" data-value="${p.uuid}"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(strip(p.description).slice(0, 120))}…</small></button></li>`).join('')}</ul>
+    const powersHtml = want ? `<p class="t20tk-eyebrow">${want > 1 ? `Poderes concedidos (escolha ${want})` : 'Poder concedido'}</p><ul class="t20tk-wz-tiles">${opts.map(p => `<li><button type="button" class="t20tk-wz-tile ${picked.includes(p.uuid) ? 'is-on' : ''}" data-action="wzGodPower" data-value="${p.uuid}"><b>${escapeHtml(p.name)}</b>${p.uuid.startsWith('Compendium.tormenta20.') ? '' : `<em>${escapeHtml(p.packLabel ?? '')}</em>`}<small>${escapeHtml(strip(p.description).slice(0, 120))}…</small></button></li>`).join('')}</ul>
       <p class="t20tk-bz-note">Ao se tornar devoto você segue as Obrigações & Restrições do deus.${want > 1 ? ' Como devoto de classe, você recebe dois poderes concedidos em vez de um.' : ''}</p>` : '';
     detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(ALT_DEVOTIONS[cr.god]?.label ?? (mg ? minorGodLabel(mg) : cr.god))}</h4>${r.reason ? `<p class="${r.level === 'ok' ? 't20tk-bz-note' : 't20tk-bz-warn'}">${escapeHtml(r.reason)}</p>` : ''}
       ${minorNote}${powersHtml}</div>`;

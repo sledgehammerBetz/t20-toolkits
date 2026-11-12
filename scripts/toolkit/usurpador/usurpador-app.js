@@ -19,8 +19,9 @@ import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { getSpellIndex, getGrantedPowerIndex } from '../core/spell-index.js';
+import { MAJOR_GODS, grantedPowersOf } from '../core/granted-powers.js';
 import {
-  GRANTED_POWERS, POWER_ALIASES, usurpDC, captureDC, CAPTURE_FAIL_PM, divineTheft, divineTheftEffect, repertoireSlots,
+  usurpDC, captureDC, CAPTURE_FAIL_PM, divineTheft, divineTheftEffect, repertoireSlots,
   TEST_SKILL, castCost, effectCost, skillSubstitutes, textBonuses, testParts, fixedBonus, testFormula, chanceOf
 } from './usurpador-rules.js';
 import { today } from '../grimorio/grimorio-app.js';
@@ -204,12 +205,8 @@ export class UsurpadorApp extends ApplicationV2 {
 
   /** Poderes do deus: nome do livro → item do compêndio (com apelidos). */
   powersOf(god) {
-    const byKey = this.powerByKey;
     const ownedKeys = new Set([...(this.actor?.items ?? [])].filter(i => i.type === 'poder').map(i => fold(i.name)));
-    return (GRANTED_POWERS[god] ?? []).map(name => {
-      const found = byKey.get(fold(POWER_ALIASES[name] ?? name)) ?? byKey.get(fold(name)) ?? null;
-      return { god, name, found, owned: ownedKeys.has(fold(found?.name ?? name)) };
-    });
+    return grantedPowersOf(god, this.powers).map(({ name, found }) => ({ god, name, found, owned: ownedKeys.has(fold(found?.name ?? name)) }));
   }
 
   async #description(uuid, html, relativeTo) {
@@ -360,11 +357,11 @@ export class UsurpadorApp extends ApplicationV2 {
       : c.capture?.power ? `<p class="t20tk-bz-warn">O poder capturado de ontem (${escapeHtml(c.capture.power)}) expirou. <button type="button" class="t20tk-bz-link" data-action="endCapture">remover da ficha</button></p>` : '';
     const q = fold(this.view.godQuery);
     const godMatch = g => !q || fold(g).includes(q) || this.powersOf(g).some(p => fold(p.found?.name ?? p.name).includes(q));
-    const gods = Object.keys(GRANTED_POWERS).filter(godMatch);
+    const gods = MAJOR_GODS.filter(godMatch);
     const chips = `<div class="t20tk-wz-chips">${gods.map(g => `<button type="button" class="t20tk-chip ${this.view.god === g ? 'is-on' : ''}" data-action="pickGod" data-value="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join('') || '<span class="t20tk-bz-note">Nenhum deus ou poder com esse nome.</span>'}</div>`;
     let list = [];
     if (this.view.god) list = this.powersOf(this.view.god);
-    else if (q) list = Object.keys(GRANTED_POWERS).flatMap(g => this.powersOf(g)).filter(p => fold(p.found?.name ?? p.name).includes(q) || fold(p.god).includes(q));
+    else if (q) list = MAJOR_GODS.flatMap(g => this.powersOf(g)).filter(p => fold(p.found?.name ?? p.name).includes(q) || fold(p.god).includes(q));
     const setup = this.#testSetup();
     const dc = captureDC(c.usesToday);
     const slots = repertoireSlots(lvl);
