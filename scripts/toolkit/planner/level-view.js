@@ -290,7 +290,7 @@ function renderBrowser(app, row) {
   const c = app.ctxData;
   const entry = c.plan[app.selected] ?? {};
   const q = fold(f.q);
-  let title, filters, list, count;
+  let title, filters, list, count, hidden = 0;
   if (b.kind === 'class') {
     const known = new Set(BASE_CLASSES.map(fold));
     const caster = x => CASTER_CLASSES[x.key]?.tradition ?? CASTER_CLASSES[fold(classInfo(x.name)?.variantOf ?? '')]?.tradition ?? '';
@@ -325,12 +325,14 @@ function renderBrowser(app, row) {
       const o = app.powerOptions(row.cls, gain.powerClass);
       pool = [...o.cls.map(p => ({ p, g: 'classe' })), ...o.general.map(p => ({ p, g: 'geral' })), ...o.distinction.map(p => ({ p, g: 'distincao' })), ...talents.options.map(p => ({ p, g: 'raca' })), ...alma.options.map(p => ({ p, g: 'alma' }))].filter(x => !f.group || x.g === f.group).map(x => x.p);
     }
-    const rows = pool.filter(p => (!q || p.key.includes(q) || fold(p.description).includes(q))
+    const found = pool.filter(p => (!q || p.key.includes(q) || fold(p.description).includes(q))
       && (!f.cat || p.tipo !== 'geral' || catOf(p) === f.cat)
       && (!f.hideOwned || aumentoAttr(p.name) || isRepeatable(p.description) || !app.ownsPower(p.name))
       && !(fold(p.name) === 'aumento de atributo' && pool.some(x => aumentoAttr(x.name)))
-      && !isChoiceVariant(p, pool)
-      && (!f.eligible || evaluatePower(p, ctxOf(p)).status !== 'missing'));
+      && !isChoiceVariant(p, pool));
+    // "Só os que cumpro": quantos ficaram de fora, para quem procura um poder pelo nome saber que ele existe.
+    const rows = f.eligible ? found.filter(p => evaluatePower(p, ctxOf(p)).status !== 'missing') : found;
+    hidden = found.length - rows.length;
     title = b.kind === 'extra' ? (xvia ? `Poder de outra classe (${xvia.name})` : 'Ganho fora da progressão') : `${gain.label} — ${row.cls} ${row.classLevel}º`;
     const groups = b.kind === 'extra' || via ? '' : chipRow('Grupo', 'group', [['', 'Todos'], ['classe', `De ${gain.powerClass || row.cls}`], ['geral', 'Gerais'], ...(getTableRules().distinctions ? [['distincao', 'Distinções']] : []), ...(talents.options.length ? [['raca', talents.label]] : []), ...(alma.options.length ? [['alma', `Alma Livre (${alma.cls})`]] : [])], f.group);
     const talentNote = talents.options.length && !via ? `<p class="t20tk-bz-note">${escapeHtml(talents.label)}: uma vez por patamar, um deles pode entrar no lugar de um poder de classe.</p>` : '';
@@ -360,7 +362,7 @@ function renderBrowser(app, row) {
         ${filters}
         <button type="button" class="t20tk-bz-link t20tk-wz-clear" data-action="lvFilterClear">Limpar filtros</button>
       </aside>
-      <div class="t20tk-wz-results"><header class="t20tk-wz-listhead"><span>${count} resultado(s)</span></header><ul class="t20tk-wz-list">${list || '<li class="t20tk-bz-empty">Nada com esses filtros. Tente desligar "Só os que cumpro".</li>'}</ul></div>
+      <div class="t20tk-wz-results"><header class="t20tk-wz-listhead"><span>${count} resultado(s)${hidden ? ` · ${hidden} oculto(s) por pré-requisitos` : ''}</span></header><ul class="t20tk-wz-list">${list || '<li class="t20tk-bz-empty">Nada com esses filtros. Tente desligar "Só os que cumpro".</li>'}</ul></div>
     </div></div>`;
 }
 
