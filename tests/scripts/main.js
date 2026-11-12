@@ -54,7 +54,6 @@ Hooks.on('quenchReady', quench => {
 
 /** Roda pelo console e devolve { passes, failures, pending, falhas: [{ teste, erro }] }. */
 async function run(keys = BATCHES.map(b => b[0])) {
-  // O relatório do Quench precisa da janela de resultados aberta.
   const abas = await sameUserClients();
   if (abas > 1) {
     const erro = `${abas} abas logadas como ${game.user.name} neste mundo: cada uma repete os efeitos criados e os testes falham. `
@@ -62,10 +61,14 @@ async function run(keys = BATCHES.map(b => b[0])) {
     ui.notifications.error(`T20 Toolkit — Testes: ${erro}`);
     return { passes: 0, failures: 1, pending: 0, falhas: [{ teste: 'ambiente', erro }] };
   }
+  // O relatório do Quench precisa da janela de resultados aberta.
   if (!quench.app.rendered) await quench.app.render(true);
   const runner = await quench.runBatches(keys, { updateSnapshots: false });
+  // Ganchos (before/after) que falham não aparecem entre os testes: guarda pelo evento.
+  const ganchos = [];
+  runner.on('fail', (t, err) => { if (t.type === 'hook') ganchos.push({ teste: t.fullTitle(), erro: err?.message }); });
   await new Promise(resolve => { runner.once('end', resolve); });
-  const falhas = [];
+  const falhas = [...ganchos];
   runner.suite.eachTest?.(t => { if (t.state === 'failed') falhas.push({ teste: t.fullTitle(), erro: t.err?.message }); });
   const { passes, failures, pending } = runner.stats ?? {};
   return { passes, failures, pending, falhas };

@@ -182,7 +182,7 @@ export function criacaoBatch(context) {
       await addItems(actor, [itemData('Ataque Furtivo', { pack: 'tormenta20.poderes', patch: { 'flags.t20-toolkit.plannerLevel': 2 } })]);
       await actor.update({ 'flags.t20-toolkit.history.2': { cls: 'Ladino', classLevel: 2 } });
     });
-    after(async () => { await sheet?.close(); await cleanup(); });
+    after(async () => { await sheet?.close({ animate: false }); await cleanup(); });
 
     it('regra: texto e dica com nível, classe e fonte', async () => {
       const { originTag } = await tk('planner/origin-tags.js');
