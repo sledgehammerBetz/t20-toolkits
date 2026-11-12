@@ -56,6 +56,7 @@ export class AppearanceApp extends ApplicationV2 {
 
   static async #onMode(event, target) {
     await setToolkitTheme(target.dataset.t20Mode);
+    this.render(); // as amostras mudam de cor com o modo
     paintTheme(getToolkitTheme());
   }
 }
