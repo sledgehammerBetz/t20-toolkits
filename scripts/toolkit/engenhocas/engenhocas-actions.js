@@ -16,7 +16,7 @@ import { sheetSkills, sheetPowers } from '../core/sheet-skills.js';
 import { skillSubstitutes, textBonuses, testParts, fixedBonus, allFixed, testFormula, chanceOf, canChooseZero } from '../core/skill-test.js';
 import {
   FLAG_SCOPE, FLAG_KEY, SKILL_KEY, APARATO_BY_ID, ENGENHOCA_ITEM_TYPE, COUPLE_PRICE, isEngenhoca, engenhocaState, engenhocaFlags, inventorContext,
-  activationDC, activationExtras, activationCost, resistanceBonus, outcomePatch, NEW_DAY_PATCH, RESET_PATCH, undoSnapshot, undoPatch, aparatoBlocker, buildEngenhocaItem, craftCheck,
+  activationDC, activationExtras, activationCost, resistanceBonus, outcomePatch, NEW_DAY_PATCH, RESET_PATCH, undoSnapshot, undoPatch, undoBlocker, aparatoBlocker, buildEngenhocaItem, craftCheck,
   splitApplied, powerEffectKey, armorUpgradeCount, armorCapacity, coupleBlocker, actorEngenhocas,
   engenhocaExecution, effectReminders, makerBlocker, limitCount,
   GAMBIARRA_BY_ID, GAMBIARRA_PRICE, gambiarraBlocker, gambiarraEffect, autoFailMax, stepRange, stepFormulaDice, automatoBlocker
@@ -448,7 +448,7 @@ export async function activateEngenhoca(item) {
       rows: [['Teste', `${r.total} contra CD ${dc.dc}`], ['PM gastos', String(spent)]],
       note: supressor ? 'A engenhoca continua funcionando e a próxima CD não aumenta.' : `Consertar leva 1 hora de trabalho.${explode ? ` Engenhocaria Goblinoide: a engenhoca explode! ${2 * st.circle}d6 de impacto em você e em todos a até 3m (Reflexos reduz à metade).` : ''}`,
       html: UNDO_SLOT,
-      flags: { [MODULE_ID]: { engenhoca: { undo: { item: item.uuid, before, pm: spent } } } }
+      flags: { [MODULE_ID]: { engenhoca: { undo: { item: item.uuid, before, after: undoSnapshot(engenhocaState(item)), pm: spent } } } }
     });
     return { success: false };
   }
@@ -560,17 +560,31 @@ export async function undoActivationFailure(message) {
   if (!undo || undo.done) return false;
   const item = await fromUuid(undo.item);
   if (!item) { ui.notifications.warn('A engenhoca não está mais na ficha.'); return false; }
-  await patchFlags(item, undoPatch(undo.before));
-  const actor = item.actor;
-  const pm = Math.max(0, Number(undo.pm) || 0);
-  if (pm && actor) {
-    const cur = Number(actor.system?.attributes?.pm?.value) || 0;
-    const max = Number(actor.system?.attributes?.pm?.max) || cur + pm;
-    await actor.update({ 'system.attributes.pm.value': Math.min(max, cur + pm) });
-  }
-  await message.update({ [`flags.${MODULE_ID}.engenhoca.undo.done`]: game.user.name });
-  return true;
+  const why = undoBlocker(engenhocaState(item), undo.after);
+  if (why) { ui.notifications.warn(why); return false; }
+  // Marca o cartão antes: dois cliques não devolvem os PM duas vezes; se algo falhar, desmarca.
+  const doneKey = `flags.${MODULE_ID}.engenhoca.undo.done`;
+  if (undoClaims.has(message.id)) return false;
+  undoClaims.add(message.id);
+  try {
+    await message.update({ [doneKey]: game.user.name });
+    try {
+      await patchFlags(item, undoPatch(undo.before));
+      const actor = item.actor;
+      const pm = Math.max(0, Number(undo.pm) || 0);
+      if (pm && actor) {
+        const cur = Number(actor.system?.attributes?.pm?.value) || 0;
+        const max = Number(actor.system?.attributes?.pm?.max) || cur + pm;
+        await actor.update({ 'system.attributes.pm.value': Math.min(max, cur + pm) });
+      }
+    } catch (error) {
+      await message.update({ [doneKey]: null }).catch(() => null);
+      throw error;
+    }
+    return true;
+  } finally { undoClaims.delete(message.id); }
 }
+const undoClaims = new Set();
 
 export async function newDay(actor) {
   const updates = actorEngenhocas(actor).map(item => ({ _id: item.id, ...flagsUpdate(NEW_DAY_PATCH) }));

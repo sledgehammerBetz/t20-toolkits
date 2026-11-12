@@ -450,11 +450,22 @@ export const RESET_PATCH = Object.freeze({ usesToday: 0, jammed: false, refriger
 /** A engenhoca tem algo para restaurar? */
 export const needsReset = st => !!(st.usesToday || st.jammed || st.refrigerationUsedToday);
 
-/** Estado do dia antes do teste, para desfazer a quebra depois (a rolagem foi refeita). */
-export const undoSnapshot = st => ({ usesToday: st.usesToday, jammed: st.jammed, refrigerationUsedToday: st.refrigerationUsedToday, supressorScene: st.supressorScene ?? null });
+/** Estado do dia antes do teste (e logo depois), para desfazer a quebra depois (a rolagem foi refeita). */
+export const undoSnapshot = st => ({ usesToday: st.usesToday, jammed: st.jammed, refrigerationUsedToday: st.refrigerationUsedToday, supressorScene: st.supressorScene ?? null, automatoRound: st.automatoRound ?? null });
 
-/** Volta ao estado de antes do teste. */
-export const undoPatch = before => ({ usesToday: Math.max(0, Math.trunc(Number(before?.usesToday) || 0)), jammed: !!before?.jammed, refrigerationUsedToday: !!before?.refrigerationUsedToday, supressorScene: before?.supressorScene ?? null, lastResult: 'undone' });
+/** Volta ao estado de antes do teste (`automatoRound` volta a null quando não havia). */
+export const undoPatch = before => ({ usesToday: Math.max(0, Math.trunc(Number(before?.usesToday) || 0)), jammed: !!before?.jammed, refrigerationUsedToday: !!before?.refrigerationUsedToday, supressorScene: before?.supressorScene ?? null, automatoRound: before?.automatoRound ?? null, lastResult: 'undone' });
+
+/**
+ * Pode desfazer? Só se a engenhoca ainda está como a falha deixou (`after`); senão uma ativação,
+ * conserto ou novo dia posterior seria apagado. Devolve o motivo do bloqueio ou ''.
+ */
+export function undoBlocker(current, after) {
+  if (!after) return '';
+  const now = undoSnapshot(current);
+  const changed = Object.keys(now).some(k => (now[k] ?? null) !== (after[k] ?? null));
+  return changed ? 'A engenhoca mudou depois desta falha (outra ativação, conserto ou novo dia): não dá para desfazer.' : '';
+}
 
 /* ---------- personagem ---------- */
 
