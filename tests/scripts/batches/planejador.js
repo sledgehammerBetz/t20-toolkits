@@ -257,4 +257,57 @@ export function planejadorBatch(context) {
       assert.isBelow(tiles.indexOf('Liberdade Divina'), tiles.indexOf('Convicção Ambiciosa'), 'os do livro vêm primeiro');
     });
   });
+
+  describe('Planejador: poderes de distinção dos compêndios e do mundo', function () {
+    this.timeout(60000);
+    let SI, D, item;
+    const WORLD = 'Golpe de Teste do Toolkit';
+    const find = (powers, name) => powers.filter(p => p.name === name);
+    before(async () => {
+      SI = await tk('core/spell-index.js');
+      D = await tk('core/distinctions.js');
+      item = await Item.create({ name: WORLD, type: 'poder', system: { tipo: 'distincao', subtipo: 'Gigante Furioso', description: { value: '<p>Poder de teste.</p>' } } });
+    });
+    after(async () => { await item?.delete(); await cleanup(); });
+
+    it('Fúria dos Gigantes (Gigante Furioso) é distinção, do sistema e do Suplementos', async () => {
+      const { powers } = await SI.getPlannerIndex();
+      const furia = find(powers, 'Fúria dos Gigantes');
+      assert.isAtLeast(furia.length, 1);
+      assert.isTrue(furia.every(p => p.tipo === 'distincao' && p.subtipo === 'gigante furioso'));
+    });
+
+    it('poderes gravados como gerais nos compêndios de distinção viram distinção pela marca ou pelo pré-requisito', () => {
+      const hints = D.distinctionHints([
+        { tipo: 'distincao', subtipo: 'gigante furioso', key: 'desprezar os pequenos (marca)', description: '' },
+        { tipo: 'distincao', subtipo: 'carteador', key: 'resultado destinado', description: '<p>Pré-requisitos: Jogo Perigoso, 17º nível de personagem</p>' }
+      ]);
+      assert.deepEqual(D.distinctionPackTipo({ key: 'arremesso de rochas', subtipo: 'gigante furioso' }, hints), { tipo: 'distincao', subtipo: 'gigante furioso' });
+      assert.deepEqual(D.distinctionPackTipo({ key: 'jogo perigoso', subtipo: '' }, hints), { tipo: 'distincao', subtipo: 'carteador' });
+      assert.equal(D.distinctionPackTipo({ key: 'inovacao: tambor (arma)', subtipo: 'inovacao' }, hints).tipo, 'opcao');
+      assert.equal(D.distinctionPackTipo({ key: 'golpe da mesa', subtipo: '' }, hints, { official: false }).tipo, 'geral', 'homebrew não reconhecido continua geral');
+      assert.isTrue(D.isOfficialPack({ collection: 'suplementos-de-arton.distincoes' }));
+      assert.isFalse(D.isOfficialPack({ collection: 'world.distincoes-da-mesa' }));
+      assert.isTrue(D.isDistinctionPack({ collection: 'tormenta20.poderes-distincao' }));
+      assert.isTrue(D.isDistinctionPack({ collection: 'world.minhas-coisas', metadata: { label: 'Distinções da Mesa' } }));
+      assert.isFalse(D.isDistinctionPack({ collection: 'tormenta20.poderes' }));
+    });
+
+    it('Suplementos de Arton: Arremesso de Rochas, Infantaria Arcana e Jogo Perigoso entram; inovações e implantes saem dos gerais', async function () {
+      const { powers } = await SI.getPlannerIndex();
+      if (!game.packs.get('suplementos-de-arton.distincoes')) this.skip();
+      const sup = name => find(powers, name).filter(p => p.uuid.includes('suplementos-de-arton.distincoes'));
+      for (const [name, sub] of [['Arremesso de Rochas', 'gigante furioso'], ['Infantaria Arcana', 'mago de batalha de wynlla'], ['Jogo Perigoso', 'carteador']]) {
+        assert.deepInclude(sup(name).map(p => ({ tipo: p.tipo, subtipo: p.subtipo })), { tipo: 'distincao', subtipo: sub }, name);
+      }
+      const general = powers.filter(p => p.tipo === 'geral').map(p => p.name);
+      assert.notInclude(general, 'Inovação: Tambor (Arma)');
+      assert.notInclude(general, 'Implante: Garras');
+    });
+
+    it('poder de distinção criado no mundo entra na lista', async () => {
+      const { powers } = await SI.getPlannerIndex();
+      assert.deepInclude(find(powers, WORLD).map(p => ({ tipo: p.tipo, subtipo: p.subtipo, world: p.world })), { tipo: 'distincao', subtipo: 'gigante furioso', world: true });
+    });
+  });
 }

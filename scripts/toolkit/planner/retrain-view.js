@@ -110,12 +110,13 @@ function renderRetrainBrowser(app) {
   const ctx = retrainContext(app, old);
   const groupOf = p => (p.tipo === 'classe' ? 'classe' : p.tipo);
   const pool = poolFor(app, old);
-  const rows = pool.filter(p => fold(p.name) !== fold(old.name)
+  const found = pool.filter(p => fold(p.name) !== fold(old.name)
     && (!f.group || groupOf(p) === f.group)
     && (!q || p.key.includes(q) || fold(p.description).includes(q))
     && (!f.cat || p.tipo !== 'geral' || catOf(p) === f.cat)
-    && (!f.hideOwned || isRepeatable(p.description) || !app.ownsPower(p.name))
-    && (!f.eligible || evaluatePower(p, ctx).status !== 'missing'));
+    && (!f.hideOwned || isRepeatable(p.description) || !app.ownsPower(p.name)));
+  const rows = f.eligible ? found.filter(p => evaluatePower(p, ctx).status !== 'missing') : found;
+  const hidden = found.length - rows.length;
   const groups = ['classe', 'geral', 'distincao'].includes(old.system?.tipo)
     ? chipRow('Grupo', 'group', [['', 'Todos'], ['classe', 'De classe'], ['geral', 'Gerais'], ...(getTableRules().distinctions ? [['distincao', 'Distinções']] : [])], f.group) : '';
   const filters = `${groups}${chipRow('Categoria (poderes gerais)', 'cat', [['', 'Todas'], ...GENERAL_CATS], f.cat)}${toggleRow('Só os que cumpro (pré-requisitos)', 'eligible', f.eligible)}${toggleRow('Ocultar os que já tenho', 'hideOwned', f.hideOwned)}`;
@@ -129,7 +130,7 @@ function renderRetrainBrowser(app) {
         ${filters}
         <button type="button" class="t20tk-bz-link t20tk-wz-clear" data-action="lvFilterClear">Limpar filtros</button>
       </aside>
-      <div class="t20tk-wz-results"><header class="t20tk-wz-listhead"><span>${rows.length} resultado(s)</span></header><ul class="t20tk-wz-list">${list || '<li class="t20tk-bz-empty">Nada com esses filtros. Tente desligar "Só os que cumpro".</li>'}</ul></div>
+      <div class="t20tk-wz-results"><header class="t20tk-wz-listhead"><span>${rows.length} resultado(s)${hidden ? ` · ${hidden} oculto(s) por pré-requisitos` : ''}</span></header><ul class="t20tk-wz-list">${list || '<li class="t20tk-bz-empty">Nada com esses filtros. Tente desligar "Só os que cumpro".</li>'}</ul></div>
     </div></div>`;
 }
 
