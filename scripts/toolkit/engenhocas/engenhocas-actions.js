@@ -568,18 +568,23 @@ export async function undoActivationFailure(message) {
   undoClaims.add(message.id);
   try {
     await message.update({ [doneKey]: game.user.name });
-    try {
-      await patchFlags(item, undoPatch(undo.before));
-      const actor = item.actor;
-      const pm = Math.max(0, Number(undo.pm) || 0);
-      if (pm && actor) {
+    // Só desmarca o cartão se a engenhoca não voltou: aí dá para tentar de novo.
+    try { await patchFlags(item, undoPatch(undo.before)); } catch (error) {
+      await message.update({ [doneKey]: null }).catch(() => null);
+      throw error;
+    }
+    // A engenhoca já voltou: se a devolução dos PM falhar, o cartão fica desfeito e avisa quanto devolver à mão.
+    const actor = item.actor;
+    const pm = Math.max(0, Number(undo.pm) || 0);
+    if (pm && actor) {
+      try {
         const cur = Number(actor.system?.attributes?.pm?.value) || 0;
         const max = Number(actor.system?.attributes?.pm?.max) || cur + pm;
         await actor.update({ 'system.attributes.pm.value': Math.min(max, cur + pm) });
+      } catch (error) {
+        console.error('[T20 Toolkit] Engenhocas:', error);
+        ui.notifications.warn(`Quebra desfeita, mas não consegui devolver os PM: devolva ${pm} PM a ${actor.name} na ficha.`);
       }
-    } catch (error) {
-      await message.update({ [doneKey]: null }).catch(() => null);
-      throw error;
     }
     return true;
   } finally { undoClaims.delete(message.id); }
