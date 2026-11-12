@@ -168,7 +168,7 @@ export class LojaApp extends ApplicationV2 {
     if (!lines.length) return `${head}<p class="t20tk-bz-note">O balcão está vazio. Adicione itens da vitrine ou da aba Vender.</p>`;
     const row = l => `<li class="t20tk-loja-sline${l.side === 'sell' ? ' is-sell' : ''}">
       <span class="t20tk-gr-item-ico">${l.img ? `<img src="${escapeHtml(l.img)}" alt="">` : ico(l.side === 'sell' ? 'refresh' : 'package')}</span>
-      <span class="t20tk-gr-item-text"><b>${l.side === 'sell' ? 'Vender: ' : ''}${escapeHtml(l.name)}</b><small>${l.pct ? escapeHtml(lineAdjText(l)) : `×${l.qty}`}</small></span>
+      <span class="t20tk-gr-item-text"><b>${l.side === 'sell' ? 'Vender: ' : ''}${escapeHtml(l.name)}</b><small>×${l.qty}${l.pct ? ` · ${escapeHtml(lineAdjText(l))}` : ''}</small></span>
       <span class="t20tk-gr-price${l.side === 'sell' ? ' is-gain' : ''}">${l.side === 'sell' ? '+ ' : ico('coins')}${escapeHtml(formatTC(l.total))}</span></li>`;
     const net = sum.net;
     const after = info.money - net;

@@ -147,6 +147,26 @@ export function lojaBatch(context) {
     });
 
 
+    it('venda em base pequena: mostra o % nominal e mantém o motivo; vitrine sabe o que é arma de fogo', async () => {
+      const perks = R.traderPerks(['Negociação']);
+      const small = R.settle([{ side: 'sell', unitTC: 15, qty: 1 }], { barganha: 0, perks }).lines[0];
+      assert.include(small, { total: 16, pct: 10, why: 'Negociação' });
+      const tiny = R.settle([{ side: 'sell', unitTC: 5, qty: 1 }], { barganha: 0, perks }).lines[0];
+      assert.include(tiny, { total: 5, pct: 10, why: 'Negociação' }, 'o floor não apaga o motivo');
+      const goods = await A.getShopCatalog();
+      const gun = goods.find(r => r.core && r.proficiencia === 'fogo');
+      const doc = await fromUuid(gun.uuid);
+      const st = A.toStock(doc);
+      assert.equal(st.proficiencia, 'fogo');
+      assert.isTrue(R.buyTags(A.stockEntry(R.normalizeStock([st])[0])).firearm);
+      const old = { ...st }; delete old.proficiencia;
+      await A.setShop({ mode: 'vitrine', stock: [old] });
+      const shown = await A.shopGoods();
+      assert.isTrue(R.buyTags(shown.find(e => e.uuid === gun.uuid)).firearm, 'vitrine antiga: lê do catálogo');
+      await A.setShop({ mode: 'catalogo', stock: [] });
+    });
+
+
     it('Negociante Nato: 60% com 20, +10% a cada 10, até 100%; não soma com barganha', () => {
       assert.deepEqual([19, 20, 29, 30, 45, 70].map(R.natoPct), [0, 60, 60, 70, 80, 100]);
       const perks = R.traderPerks(['Negociante Nato', 'Negociação'], { nato: 70 });

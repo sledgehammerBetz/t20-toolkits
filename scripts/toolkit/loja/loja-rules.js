@@ -87,7 +87,7 @@ export function normalizeStock(stock) {
     seen.add(e.uuid);
     out.push({
       uuid: e.uuid, name: String(e.name ?? ''), img: String(e.img ?? ''), price: Math.max(0, n(e.price)),
-      type: String(e.type ?? ''), tipo: String(e.tipo ?? ''), pack: String(e.pack ?? ''), data: e.data && typeof e.data === 'object' ? e.data : null
+      type: String(e.type ?? ''), tipo: String(e.tipo ?? ''), proficiencia: String(e.proficiencia ?? ''), pack: String(e.pack ?? ''), data: e.data && typeof e.data === 'object' ? e.data : null
     });
   }
   return out;
@@ -242,15 +242,17 @@ export function settle(lines = [], { barganha = 0, perks = {}, buyAdj = 0, sellA
     const qty = Math.max(0, Math.floor(n(l.qty)));
     const base = Math.max(0, Math.floor(n(l.unitTC))) * qty;
     if (l.side === 'sell') {
-      const opts = [[barganha, 'barganha'], [n(perks.sellBonus), perks.sellSource || 'Negociação']].filter(([p]) => p > 0)
-        .map(([p, why]) => ({ total: Math.floor(base * (100 + p) / 100), why }));
-      if (n(perks.nato) > 0 && n(l.listTC) > 0) opts.push({ total: Math.floor(n(l.listTC) * qty * n(perks.nato) / 100), why: `Negociante Nato (${perks.nato}%)` });
-      if (l.plain && n(perks.bazar)) opts.push({ total: Math.floor(base * (100 + n(perks.bazar)) / 100), why: 'Bazar' });
-      if (i === emporioAt) opts.push({ total: Math.floor(base * 110 / 100), why: 'Empório' });
-      const best = opts.filter(o => o.total > base).sort((a, b) => b.total - a.total)[0];
-      const chosen = best?.total ?? base;
-      const total = Math.max(0, Math.floor(chosen + base * sAdj / 100));
-      return { ...l, qty, base, pct: base ? Math.round((total - base) * 100 / base) : 0, why: [best?.why, sAdj ? 'ajuste' : ''].filter(Boolean).join(' + '), total };
+      // Cada opção leva o % nominal (o que o poder diz); só o Negociante Nato, que é % do preço do livro, tem o % calculado.
+      const opts = [[n(barganha), 'barganha'], [n(perks.sellBonus), perks.sellSource || 'Negociação'], [l.plain ? n(perks.bazar) : 0, 'Bazar'], [i === emporioAt ? 10 : 0, 'Empório']]
+        .filter(([p]) => p > 0).map(([p, why]) => ({ p, why, total: Math.floor(base * (100 + p) / 100) }));
+      if (n(perks.nato) > 0 && n(l.listTC) > 0) {
+        const natoTotal = Math.floor(n(l.listTC) * qty * n(perks.nato) / 100);
+        if (natoTotal > base) opts.push({ p: base ? Math.round((natoTotal - base) * 100 / base) : 0, why: `Negociante Nato (${perks.nato}%)`, total: natoTotal, nato: true });
+      }
+      const best = opts.sort((a, b) => b.total - a.total || b.p - a.p)[0];
+      const pct = (best?.p ?? 0) + sAdj;
+      const total = Math.max(0, best?.nato ? Math.floor(best.total + base * sAdj / 100) : Math.floor(base * (100 + pct) / 100));
+      return { ...l, qty, base, pct, why: [best?.why, sAdj ? 'ajuste' : ''].filter(Boolean).join(' + '), total };
     }
     const pr = n(perks.principado);
     const opts = [[n(barganha) + pr, [barganha > 0 ? 'barganha' : '', pr ? 'Membro do Principado' : ''].filter(Boolean).join(' + ')]];

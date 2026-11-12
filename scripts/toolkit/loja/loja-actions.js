@@ -74,13 +74,18 @@ function catalogEntry(e, { kind = '', label = '', core = false } = {}) {
 
 /** Item de vitrine (configuração) → entrada de catálogo. */
 export const stockEntry = s => ({
-  ...catalogEntry({ uuid: s.uuid, name: s.name, img: s.img, type: s.type, system: { preco: s.price, tipo: s.tipo, qtd: s.data?.system?.qtd } }, { kind: s.pack, label: s.data ? 'Mundo' : '' }),
+  ...catalogEntry({ uuid: s.uuid, name: s.name, img: s.img, type: s.type, system: { preco: s.price, tipo: s.tipo, proficiencia: s.proficiencia || s.data?.system?.proficiencia || '', qtd: s.data?.system?.qtd } }, { kind: s.pack, label: s.data ? 'Mundo' : '' }),
   data: s.data ?? null
 });
 
 /** O que a loja tem à venda agora (catálogo inteiro ou vitrine), já sem as categorias que ela não vende. */
 export async function shopGoods(shop = getShop()) {
-  const list = shop.mode === 'vitrine' ? shop.stock.map(stockEntry) : await getShopCatalog();
+  let list;
+  if (shop.mode === 'vitrine') {
+    // Vitrines salvas antes de guardar a proficiência: lê do catálogo (Fornecedor de Smokestone precisa saber se é arma de fogo).
+    const cat = shop.stock.some(s => s.type === 'arma' && !s.proficiencia && !s.data) ? new Map((await getShopCatalog()).map(e => [e.uuid, e.proficiencia])) : null;
+    list = shop.stock.map(s => stockEntry(cat && !s.proficiencia ? { ...s, proficiencia: cat.get(s.uuid) ?? '' } : s));
+  } else list = await getShopCatalog();
   return list.filter(e => shopSells(shop, e.category));
 }
 
@@ -89,7 +94,7 @@ export function toStock(doc) {
   const world = !doc.pack;
   const kind = doc.pack ? packKind(doc.pack, doc.compendium?.metadata?.label ?? '') : '';
   const data = world ? (() => { const d = doc.toObject(); delete d._id; delete d.folder; delete d.ownership; d.flags ??= {}; return d; })() : null;
-  return { uuid: doc.uuid, name: doc.name, img: doc.img, price: Number(doc.system?.preco) || 0, type: doc.type, tipo: doc.system?.tipo ?? '', pack: kind, data };
+  return { uuid: doc.uuid, name: doc.name, img: doc.img, price: Number(doc.system?.preco) || 0, type: doc.type, tipo: doc.system?.tipo ?? '', proficiencia: doc.system?.proficiencia ?? '', pack: kind, data };
 }
 
 /* ---------- magias ---------- */
