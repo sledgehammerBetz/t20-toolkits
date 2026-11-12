@@ -64,11 +64,15 @@ async function run(keys = BATCHES.map(b => b[0])) {
   // O relatório do Quench precisa da janela de resultados aberta.
   if (!quench.app.rendered) await quench.app.render(true);
   const runner = await quench.runBatches(keys, { updateSnapshots: false });
-  // Ganchos (before/after) que falham não aparecem entre os testes: guarda pelo evento.
-  const ganchos = [];
-  runner.on('fail', (t, err) => { if (t.type === 'hook') ganchos.push({ teste: t.fullTitle(), erro: err?.message }); });
   await new Promise(resolve => { runner.once('end', resolve); });
-  const falhas = [...ganchos];
+  // Ganchos (before/after) que falham não aparecem entre os testes: lidos da árvore depois do fim.
+  const falhas = [];
+  const hooks = suite => [suite._beforeAll, suite._beforeEach, suite._afterEach, suite._afterAll].flat().filter(Boolean);
+  const walk = suite => {
+    for (const h of hooks(suite)) if (h.state === 'failed') falhas.push({ teste: h.fullTitle(), erro: h.err?.message });
+    for (const s of suite.suites ?? []) walk(s);
+  };
+  walk(runner.suite);
   runner.suite.eachTest?.(t => { if (t.state === 'failed') falhas.push({ teste: t.fullTitle(), erro: t.err?.message }); });
   const { passes, failures, pending } = runner.stats ?? {};
   return { passes, failures, pending, falhas };

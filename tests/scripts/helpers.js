@@ -93,7 +93,13 @@ export async function sameUserClients() {
       effects: [{ name: 'Contagem de abas', transfer: true, changes: [], flags: { tormenta20: { onuse: false } } }]
     }]);
     await waitFor(() => actor.effects.size >= 1, { what: 'o efeito transferido' });
-    await wait(1500);
+    // Aba em segundo plano demora: espera a contagem ficar parada por 3 s (no máximo 10 s).
+    const end = Date.now() + 10000;
+    let size = actor.effects.size, still = Date.now();
+    while (Date.now() < end && Date.now() - still < 3000) {
+      await wait(250);
+      if (actor.effects.size !== size) { size = actor.effects.size; still = Date.now(); }
+    }
     return actor.effects.size;
   } finally {
     await actor.delete();
