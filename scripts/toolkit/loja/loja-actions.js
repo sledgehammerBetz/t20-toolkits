@@ -11,7 +11,7 @@ import { coinsOf, totalTC, toTC, formatTC, formatCoins, settlePay, settleReceive
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORY, PHYSICAL_TYPES, normalizeShop, packKind, classifyItem, shopSells, buyUnitTC, sellUnitTC,
-  barganhaResult, traderPerks, buyTags, natoPct, settle, coinDelta, sellUnits, OFFENDED_SECONDS, sellsSpells, catalogSpell, spellOffer,
+  barganhaResult, traderPerks, buyTags, natoPct, settle, lineAdjText, coinDelta, sellUnits, OFFENDED_SECONDS, sellsSpells, catalogSpell, spellOffer,
   forgeOffer, upgradeQuote, upgradeKey, shopForgeProblems, pickLabel, hasPick
 } from './loja-rules.js';
 import { forgeCategory, currentUpgrades, upgradeFields } from '../fabricacao/forja-rules.js';
@@ -374,7 +374,7 @@ export async function checkout(actor, cart, { barganha = 0, shop = getShop(), go
   const lines = cartLines(actor, cart, goods, shop);
   if (!lines.length) { ui.notifications.info('O balcão está vazio.'); return null; }
   const perks = traderInfo(actor, deal, shop).perks;
-  const result = settle(lines, { barganha, perks });
+  const result = settle(lines, { barganha, perks, buyAdj: deal.buyAdj, sellAdj: deal.sellAdj });
   const before = coinsOf(actor);
   let after, paid = null, change = null;
   if (result.net > 0) {
@@ -422,7 +422,7 @@ export async function checkout(actor, cart, { barganha = 0, shop = getShop(), go
   const delta = paid ? { paid, got: change } : coinDelta(before, after);
   const coinsText = c => (c.to || c.tp || c.tc ? formatCoins(c) : 'nenhum');
   const fmt = l => `${l.qty > 1 || l.pack > 1 ? `${l.qty * (l.side === 'buy' ? Math.max(1, l.entry?.qty ?? 1) : l.pack)}× ` : ''}${l.name}`;
-  const note = l => `${formatTC(l.total)}${l.pct ? ` (${l.side === 'sell' ? '+' : '−'}${l.pct}% ${l.why})` : ''}${l.used ? ' · usado, não revende' : ''}`;
+  const note = l => `${formatTC(l.total)}${l.pct ? ` (${lineAdjText(l)})` : ''}${l.used ? ' · usado, não revende' : ''}`;
   await postCard(actor, {
     tool: 'loja', tone: 'success', title: result.net > 0 ? 'Compra feita' : result.buy ? 'Troca feita' : 'Venda feita', subtitle: `${actor.name} · ${shop.name}`,
     rows: [

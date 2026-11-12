@@ -102,6 +102,21 @@ export function lojaBatch(context) {
       assert.equal(solo.lines[0].total, 80, 'sem barganha, Smokestone dá 20%');
     });
 
+    it('ajuste manual e barra de porcentagens: soma por cima de barganha e poderes', () => {
+      const perks = R.traderPerks(['Negociação'], { origin: 'Membro do Principado', principadoActive: true });
+      const lines = [{ side: 'buy', unitTC: 100, qty: 1, mundane: true }, { side: 'sell', unitTC: 100, qty: 1 }];
+      const r = R.settle(lines, { barganha: 10, perks, buyAdj: -5, sellAdj: 10 });
+      assert.deepEqual(r.lines.map(l => l.total), [75, 120], 'compra: barganha 10 + Principado 10 + ajuste 5; venda: barganha (empata com Negociação) 10 + ajuste 10');
+      assert.deepEqual(r.lines.map(R.lineAdjText), ['−25% barganha + Membro do Principado + ajuste', '+20% barganha + ajuste']);
+      assert.equal(R.settle([lines[0]], { buyAdj: 20 }).lines[0].total, 120, 'ajuste positivo encarece');
+      assert.equal(R.lineAdjText(R.settle([lines[0]], { buyAdj: 20 }).lines[0]), '+20% ajuste');
+      const shop = R.normalizeShop({ price: 100, sell: 50 });
+      const rates = R.shopRates(shop, { barganha: 10, perks, buyAdj: -5, sellAdj: 10 });
+      assert.include(rates, { buy: 75, sell: 60 });
+      assert.include(R.shopRates(shop, { perks: { nato: 70 } }), { buy: 100, sell: 70 });
+    });
+
+
     it('Negociante Nato: 60% com 20, +10% a cada 10, até 100%; não soma com barganha', () => {
       assert.deepEqual([19, 20, 29, 30, 45, 70].map(R.natoPct), [0, 60, 60, 70, 80, 100]);
       const perks = R.traderPerks(['Negociante Nato', 'Negociação'], { nato: 70 });

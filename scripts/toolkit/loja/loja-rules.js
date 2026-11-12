@@ -219,9 +219,12 @@ export function buyTags(entry = {}) {
  * mundanos, poções e pergaminhos), Fornecedor de Smokestone (armas de fogo e munição), Quebra-galho (metade, item usado)
  * e Autoridade Eclesiástica (metade em alquímicos e poções, e pergaminhos no templo de Wynna). Venda: vale o melhor entre
  * barganha, Negociação/Comerciante (+10%) e Negociante Nato (% do preço do livro).
+ * `buyAdj` / `sellAdj`: ajuste manual (fatores de fora do sistema), em % do preço, somado no fim: compra −10 = 10% mais
+ * barato; venda +10 = recebe 10% a mais (sobre o que a loja paga).
  * Devolve { lines: [{ ...line, base, total, pct, why, used }], buy, sell, net } (net > 0 = o personagem paga).
  */
-export function settle(lines = [], { barganha = 0, perks = {} } = {}) {
+export function settle(lines = [], { barganha = 0, perks = {}, buyAdj = 0, sellAdj = 0 } = {}) {
+  const bAdj = n(buyAdj), sAdj = n(sellAdj);
   const out = lines.map(l => {
     const qty = Math.max(0, Math.floor(n(l.qty)));
     const base = Math.max(0, Math.floor(n(l.unitTC))) * qty;
@@ -230,8 +233,9 @@ export function settle(lines = [], { barganha = 0, perks = {} } = {}) {
         .map(([p, why]) => ({ total: Math.floor(base * (100 + p) / 100), why }));
       if (n(perks.nato) > 0 && n(l.listTC) > 0) opts.push({ total: Math.floor(n(l.listTC) * qty * n(perks.nato) / 100), why: `Negociante Nato (${perks.nato}%)` });
       const best = opts.filter(o => o.total > base).sort((a, b) => b.total - a.total)[0];
-      if (!best) return { ...l, qty, base, pct: 0, why: '', total: base };
-      return { ...l, qty, base, pct: base ? Math.round((best.total - base) * 100 / base) : 0, why: best.why, total: best.total };
+      const chosen = best?.total ?? base;
+      const total = Math.max(0, Math.floor(chosen + base * sAdj / 100));
+      return { ...l, qty, base, pct: base ? Math.round((total - base) * 100 / base) : 0, why: [best?.why, sAdj ? 'ajuste' : ''].filter(Boolean).join(' + '), total };
     }
     const pr = n(perks.principado);
     const opts = [[n(barganha) + pr, [barganha > 0 ? 'barganha' : '', pr ? 'Membro do Principado' : ''].filter(Boolean).join(' + ')]];
@@ -240,7 +244,8 @@ export function settle(lines = [], { barganha = 0, perks = {} } = {}) {
     if (perks.autoridade && (l.alchemy || l.potion || (perks.autoridadeScrolls && l.scroll))) opts.push([50, 'Autoridade Eclesiástica']);
     if (l.used && perks.quebraGalho) opts.push([50, 'Quebra-galho']); // por último: no empate, melhor o item que se revende
     const [pct, why] = opts.filter(([p]) => p > 0).sort((a, b) => b[0] - a[0])[0] ?? [0, ''];
-    return { ...l, qty, base, pct, why, used: why === 'Quebra-galho', total: Math.ceil(base * (100 - pct) / 100) };
+    const finalPct = pct - bAdj;
+    return { ...l, qty, base, pct: finalPct, why: [why, bAdj ? 'ajuste' : ''].filter(Boolean).join(' + '), used: why === 'Quebra-galho', total: Math.max(0, Math.ceil(base * (100 - finalPct) / 100)) };
   });
   const buy = out.filter(l => l.side !== 'sell').reduce((s, l) => s + l.total, 0);
   const sell = out.filter(l => l.side === 'sell').reduce((s, l) => s + l.total, 0);
@@ -370,3 +375,26 @@ export function upgradeQuote({ cat, before, add, basePrice }) {
 
 /** Uma semana em segundos (negociante ofendido). */
 export const OFFENDED_SECONDS = 7 * 86400;
+
+/**
+ * Porcentagens finais do preço do livro, para a barra do balcão: { buy, sell, buyParts, sellParts }.
+ * Compra: preço da loja × (100 − barganha − Principado + ajuste). Venda: o melhor entre a taxa da loja com barganha ou
+ * Negociação e o Negociante Nato, mais o ajuste. Descontos de categoria (Contatos, Smokestone, Quebra-galho, Autoridade)
+ * aparecem em cada linha, não aqui.
+ */
+export function shopRates(shop = DEFAULT_SHOP, { barganha = 0, perks = {}, buyAdj = 0, sellAdj = 0 } = {}) {
+  const r1 = v => Math.round(Math.max(0, v) * 10) / 10;
+  const price = clampPct(shop.price, 0, 1000, 100), sellPct = clampPct(shop.sell, 0, 100, 50);
+  const general = n(barganha) + n(perks.principado);
+  const sellBest = Math.max(n(barganha), n(perks.sellBonus));
+  const sellBase = Math.max(sellPct * (100 + sellBest) / 100, n(perks.nato));
+  return {
+    buy: r1(price * (100 - general + n(buyAdj)) / 100),
+    sell: r1(sellBase + sellPct * n(sellAdj) / 100),
+    buyParts: [`loja ${price}%`, n(barganha) ? `barganha −${n(barganha)}%` : '', n(perks.principado) ? `Principado −${n(perks.principado)}%` : '', n(buyAdj) ? `ajuste ${n(buyAdj) > 0 ? '+' : '−'}${Math.abs(n(buyAdj))}%` : ''].filter(Boolean),
+    sellParts: [`loja ${sellPct}%`, sellBase > sellPct ? (n(perks.nato) >= sellPct * (100 + sellBest) / 100 ? `Negociante Nato ${n(perks.nato)}%` : `${n(barganha) >= n(perks.sellBonus) ? 'barganha' : perks.sellSource || 'Negociação'} +${sellBest}%`) : '', n(sellAdj) ? `ajuste ${n(sellAdj) > 0 ? '+' : '−'}${Math.abs(n(sellAdj))}%` : ''].filter(Boolean)
+  };
+}
+
+/** Texto do ajuste de uma linha do balcão: "−20% barganha", "+10% Negociação"; na compra, % positivo é desconto. */
+export const lineAdjText = l => (l.pct ? `${(l.side === 'sell') === (l.pct > 0) ? '+' : '−'}${Math.abs(l.pct)}% ${l.why}` : '');

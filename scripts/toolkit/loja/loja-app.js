@@ -9,7 +9,7 @@ import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
-import { CATEGORIES, CATEGORY, buyUnitTC, settle, sellsSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
+import { CATEGORIES, CATEGORY, buyUnitTC, settle, shopRates, lineAdjText, sellsSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
 import { upgradesFor, MATERIALS, materialPrice, CATEGORIES as FORGE_CATS, forgeQuote } from '../fabricacao/forja-rules.js';
 import { enchantsFor, enchantLabel } from '../fabricacao/forja-actions.js';
 import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, rollPerkTest, checkout, forgive, toStock,
@@ -66,7 +66,7 @@ export class LojaApp extends ApplicationV2 {
     this.actor = actor;
     this.ui = { view: view ?? 'vitrine', category: '', query: '', circle: 0 };
     this.cart = emptyCart();
-    this.deal = { barganha: null, contacts: false, smokestone: false, principado: false, quebraGalho: false, nato: 0, natoTotal: null, extra: 0 };
+    this.deal = { barganha: null, contacts: false, smokestone: false, principado: false, quebraGalho: false, nato: 0, natoTotal: null, extra: 0, buyAdj: 0, sellAdj: 0 };
     this.goods = null;
     this._hooks = [];
   }
@@ -100,8 +100,11 @@ export class LojaApp extends ApplicationV2 {
   /** O que o jogador marcou no balcão, no formato de `traderInfo`. */
   dealOpts() {
     const d = this.deal;
-    return { contactsActive: d.contacts, smokestoneActive: d.smokestone, principadoActive: d.principado, quebraGalho: d.quebraGalho, nato: d.nato };
+    return { contactsActive: d.contacts, smokestoneActive: d.smokestone, principadoActive: d.principado, quebraGalho: d.quebraGalho, nato: d.nato, ...this.adj() };
   }
+
+  /** Ajuste manual de compra e venda (fatores de fora do sistema), em % do preço. */
+  adj() { return { buyAdj: Number(this.deal.buyAdj) || 0, sellAdj: Number(this.deal.sellAdj) || 0 }; }
 
   /** Novo negócio: a barganha e o bônus extra zeram; o que vale na comunidade (Contatos, Principado...) fica. */
   resetDeal() { this.deal = { ...this.deal, barganha: null, extra: 0 }; }
@@ -128,7 +131,7 @@ export class LojaApp extends ApplicationV2 {
     // Herói do Figma: quem compra, a bolsa e o estado da loja; números: itens, balcão e barganha.
     const lines = info ? cartLines(this.actor, this.cart, this.allGoods, this.shop) : [];
     const pct = this.deal.barganha?.pct ?? 0;
-    const sum = lines.length ? settle(lines, { barganha: pct, perks: info.perks }) : null;
+    const sum = lines.length ? settle(lines, { barganha: pct, perks: info.perks, ...this.adj() }) : null;
     const chips = [
       this.actor ? { ico: 'user', text: this.actor.name.replace(/^\[[^\]]*\]\s*/, '') } : null,
       info ? { ico: 'coins', text: formatTC(info.money) } : null,
@@ -165,7 +168,7 @@ export class LojaApp extends ApplicationV2 {
     if (!lines.length) return `${head}<p class="t20tk-bz-note">O balcão está vazio. Adicione itens da vitrine ou da aba Vender.</p>`;
     const row = l => `<li class="t20tk-loja-sline${l.side === 'sell' ? ' is-sell' : ''}">
       <span class="t20tk-gr-item-ico">${l.img ? `<img src="${escapeHtml(l.img)}" alt="">` : ico(l.side === 'sell' ? 'refresh' : 'package')}</span>
-      <span class="t20tk-gr-item-text"><b>${l.side === 'sell' ? 'Vender: ' : ''}${escapeHtml(l.name)}</b><small>${l.pct ? `${l.side === 'sell' ? '+' : '−'}${l.pct}% ${escapeHtml(l.why)}` : `×${l.qty}`}</small></span>
+      <span class="t20tk-gr-item-text"><b>${l.side === 'sell' ? 'Vender: ' : ''}${escapeHtml(l.name)}</b><small>${l.pct ? escapeHtml(lineAdjText(l)) : `×${l.qty}`}</small></span>
       <span class="t20tk-gr-price${l.side === 'sell' ? ' is-gain' : ''}">${l.side === 'sell' ? '+ ' : ico('coins')}${escapeHtml(formatTC(l.total))}</span></li>`;
     const net = sum.net;
     const after = info.money - net;
@@ -197,6 +200,25 @@ export class LojaApp extends ApplicationV2 {
     if (p.hasNato) out.push(`<p class="t20tk-loja-line-note">${ico('star')}Negociante Nato: ${d.natoTotal === null ? `vende por 60% ou mais nesta comunidade se passar. ${test('nato')}` : d.nato ? `Diplomacia ${d.natoTotal}, vende por ${d.nato}% do preço (não soma com barganha).` : `Diplomacia ${d.natoTotal}, sem efeito nesta comunidade.`} ${d.natoTotal === null ? '' : test('nato', 'testar em outra comunidade')}</p>`);
     if (p.hasAutoridade) out.push(`<p class="t20tk-loja-line-note">${ico('star')}Autoridade Eclesiástica: ${p.autoridade ? `templo de ${escapeHtml(this.shop.temple)}, metade do preço em alquímicos e poções${p.autoridadeScrolls ? ' e pergaminhos' : ''}.` : 'vale só em loja de templo da sua divindade (o mestre marca na aba Mestre).'}</p>`);
     return out.join('');
+  }
+
+  /**
+   * Barra de porcentagens: quanto do preço do livro o personagem paga e recebe agora, de onde vem cada parte e o ajuste
+   * manual (fatores de fora do sistema), que soma por cima de tudo.
+   */
+  #renderRates(info, { buy = true, sell = true } = {}) {
+    const a = this.adj();
+    const r = shopRates(this.shop, { barganha: this.deal.barganha?.pct ?? 0, perks: info.perks, ...a });
+    const fmt = v => String(v).replace('.', ',');
+    const row = (name, label, value, final, parts, hint) => `<div class="t20tk-loja-rate">
+      <div class="t20tk-loja-rate-head"><span>${label}</span><b>${fmt(final)}% do livro</b></div>
+      <div class="t20tk-loja-rate-bar" role="img" aria-label="${label}: ${fmt(final)}% do preço do livro"><span style="width:${Math.min(100, final)}%"></span></div>
+      <small>${escapeHtml(parts.join(' · '))}</small>
+      <label class="t20tk-loja-rate-adj" title="${hint}">Ajuste <input type="range" name="${name}" min="-50" max="50" step="5" value="${Math.max(-50, Math.min(50, value))}" data-loja-sync="${name}"><input type="number" name="${name}" min="-100" max="100" step="1" value="${value}" aria-label="Ajuste de ${label.toLowerCase()} (%)">%</label></div>`;
+    return `<div class="t20tk-loja-counter t20tk-gr-sidebox t20tk-loja-rates"><h4 class="t20tk-gr-sidehead">${ico('sliders')}Porcentagens</h4>
+      ${buy ? row('buyAdj', 'Compra', a.buyAdj, r.buy, r.buyParts, 'Negativo baixa o preço de compra; positivo encarece.') : ''}
+      ${sell ? row('sellAdj', 'Venda', a.sellAdj, r.sell, r.sellParts, 'Positivo aumenta o que a loja paga; negativo diminui.') : ''}
+      <p class="t20tk-loja-line-note">Descontos de categoria (Contatos, Smokestone, Quebra-galho, Autoridade) aparecem em cada item.</p></div>`;
   }
 
   #renderStatus(info) {
@@ -464,7 +486,7 @@ export class LojaApp extends ApplicationV2 {
     if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para vender.</p></div>', side: '' };
     const mine = sellable(this.actor, this.shop);
     const sellLines = cartLines(this.actor, this.cart, this.allGoods, this.shop).filter(l => l.side === 'sell');
-    const toGet = sellLines.length ? settle(sellLines, { barganha: this.deal.barganha?.pct ?? 0, perks: info.perks }).sell : 0;
+    const toGet = sellLines.length ? settle(sellLines, { barganha: this.deal.barganha?.pct ?? 0, perks: info.perks, ...this.adj() }).sell : 0;
     hero.stats = [{ ico: 'package', label: 'Na bolsa', value: mine.reduce((s, r) => s + r.units, 0) }, { ico: 'coins', label: 'A receber', value: formatTC(toGet), tone: 'gold' }];
     const rows = mine.map(r => {
       const inCart = this.cart.sell[r.item.id] ?? 0;
@@ -481,6 +503,7 @@ export class LojaApp extends ApplicationV2 {
     const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${v}</b></li>`;
     const side = `<h4 class="t20tk-gr-sidehead">${ico('coins')}Venda</h4>
       <ul class="t20tk-gr-kv">${kv('coins', 'Taxa da loja', `${this.shop.sell}%`)}${kv('users', 'Quem compra', escapeHtml(this.shop.name))}${info.perks.sellBonus ? kv('star', escapeHtml(info.perks.sellSource), '+10%', 'ok') : ''}${info.perks.nato ? kv('star', 'Negociante Nato', `${info.perks.nato}%`, 'ok') : ''}${kv('backpack', 'No balcão', `${sellLines.reduce((s, l) => s + l.qty, 0)} para vender`)}</ul>
+      ${this.#renderRates(info, { buy: false })}
       <span class="t20tk-gr-tabsfill"></span>
       <button type="button" class="t20tk-ui-button t20tk-ui-button--primary t20tk-gr-split-all" data-action="view" data-view="balcao">${ico('coins')}Ir ao balcão</button>`;
     return { hero, main, side, right: this.#purseChip(info) };
@@ -494,14 +517,14 @@ export class LojaApp extends ApplicationV2 {
     if (!lines.length) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">O balcão está vazio. Escolha itens na Vitrine, em Magias ou em Vender.</p></div>', side: '', right: this.#purseChip(info) };
     const deal = this.deal;
     const pct = deal.barganha?.pct ?? 0;
-    const r = settle(lines, { barganha: pct, perks: info.perks });
+    const r = settle(lines, { barganha: pct, perks: info.perks, ...this.adj() });
     hero.stats = [{ ico: 'coins', label: 'Total', value: `${r.net > 0 ? '− ' : '+ '}${formatTC(Math.abs(r.net))}`, tone: 'gold' }, { ico: 'dice', label: 'Barganha', value: pct ? `−${pct}%` : '—' }];
     const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${v}</b></li>`;
     const stage = deal.barganha || !this.shop.barganha ? 2 : 1;
     const step = (i, label, icon) => `<span class="t20tk-gr-stage${stage > i ? ' is-done' : stage === i ? ' is-now' : ''}"><i>${stage > i ? ico('check') : ico(icon)}</i>${label}</span>`;
     const stepper = `<div class="t20tk-gr-stages">${step(0, 'Escolher', 'store')}<span class="t20tk-gr-stage-line"></span>${step(1, 'Barganhar', 'dice')}<span class="t20tk-gr-stage-line"></span>${step(2, 'Pagar', 'coins')}</div>`;
     const lineRow = l => `<li class="t20tk-gr-item t20tk-loja-line"><span class="t20tk-gr-item-ico">${l.img ? `<img src="${escapeHtml(l.img)}" alt="">` : ico(l.side === 'sell' ? 'star' : 'package')}</span>
-      <span class="t20tk-gr-item-text"><b>${escapeHtml(l.name)}${l.qty > 1 ? ` × ${l.qty}` : ''}</b><small>${escapeHtml(formatTC(l.unitTC))} cada${l.pack > 1 ? ` (pacote de ${l.pack})` : ''}${l.pct ? ` · ${l.side === 'sell' ? '+' : '−'}${l.pct}% ${escapeHtml(l.why)}` : ''}</small></span>
+      <span class="t20tk-gr-item-text"><b>${escapeHtml(l.name)}${l.qty > 1 ? ` × ${l.qty}` : ''}</b><small>${escapeHtml(formatTC(l.unitTC))} cada${l.pack > 1 ? ` (pacote de ${l.pack})` : ''}${l.pct ? ` · ${escapeHtml(lineAdjText(l))}` : ''}</small></span>
       <input type="number" class="t20tk-loja-qty" min="0" ${l.max ? `max="${l.max}"` : ''} step="1" value="${l.qty}" data-loja-qty="${l.side}" data-key="${escapeHtml(l.side === 'sell' ? l.id : l.uuid)}" aria-label="Quantidade">
       <span class="t20tk-gr-price${l.side === 'sell' ? ' is-gain' : ''}">${ico('coins')}${l.side === 'sell' ? '+ ' : ''}${escapeHtml(formatTC(l.total))}</span>
       <span class="t20tk-gr-item-act"><button type="button" class="t20tk-ui-button" data-action="removeLine" data-side="${l.side}" data-key="${escapeHtml(l.side === 'sell' ? l.id : l.uuid)}">${ico('trash')}Tirar</button></span></li>`;
@@ -521,6 +544,7 @@ export class LojaApp extends ApplicationV2 {
         : `<ul class="t20tk-gr-kv">${kv('dice', 'Diplomacia', sign(info.dipl.value + (Number(deal.extra) || 0)))}${kv('target', 'Vontade da loja', sign(this.shop.will))}<li>${ico('plus')}<span>Bônus extra</span><input type="number" name="extra" value="${Number(deal.extra) || 0}" step="1"></li></ul>
           <button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="barganha">${ico('dice')}Barganhar</button>`;
     const side = `<div class="t20tk-loja-counter t20tk-gr-sidebox"><h4 class="t20tk-gr-sidehead">${ico('dice')}Barganha</h4>${bargain}</div>
+      ${this.#renderRates(info, { buy: buying.length > 0, sell: selling.length > 0 })}
       <h4 class="t20tk-gr-sidehead">${ico('coins')}Troco</h4>
       <ul class="t20tk-gr-kv">${kv('coins', 'Bolsa', `${escapeHtml(formatTC(info.money))} → ${escapeHtml(formatTC(Math.max(0, info.money - net)))}`, short ? 'error' : 'gold')}${kv('backpack', 'Moedas', escapeHtml(formatCoins(info.coins)))}</ul>
       ${short ? `<p class="t20tk-bz-warn">Faltam ${escapeHtml(formatTC(net - info.money))}.</p>` : ''}
@@ -605,11 +629,13 @@ export class LojaApp extends ApplicationV2 {
       if (v) this.cart[side][t.dataset.key] = Math.min(v, max); else delete this.cart[side][t.dataset.key];
       this.render();
     });
+    el.querySelectorAll('[data-loja-sync]').forEach(r => r.addEventListener('input', () => { const num = r.parentElement.querySelector('input[type="number"]'); if (num) num.value = r.value; }));
     el.querySelector('select[name="upMaterial"]')?.addEventListener('change', ev => { if (this.ui.upPick) { this.ui.upPick = { ...this.ui.upPick, material: ev.target.value }; this.render(); } });
     el.querySelectorAll('.t20tk-loja-counter').forEach(box => box.addEventListener('change', ev => {
       const t = ev.target;
       if (['contacts', 'smokestone', 'principado', 'quebraGalho'].includes(t.name)) { this.deal[t.name] = t.checked; this.render(); }
       else if (t.name === 'extra') { this.deal.extra = Number(t.value) || 0; this.render(); }
+      else if (['buyAdj', 'sellAdj'].includes(t.name)) { this.deal[t.name] = Math.max(-100, Math.min(100, Math.round(Number(t.value) || 0))); this.render(); }
     }));
     el.querySelector('[data-loja-settings]')?.addEventListener('change', async ev => {
       const t = ev.target;
