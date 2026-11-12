@@ -716,10 +716,6 @@
 .t20tk-shell.t20tk-mx .t20tk-gr-side .t20tk-ng-side .t20tk-wz-chips .t20tk-ui-button { width: 100%; justify-content: center; }
 .t20tk-shell.t20tk-mx .t20tk-gr-sidehead .t20tk-grim-n { margin-left: 4px; color: var(--t20-text-secondary); font-size: 11px; }
 .t20tk-shell.t20tk-mx .t20tk-loja-drop { margin-top: 10px; }
-@media (max-width: 760px) {
-  .t20tk-shell.t20tk-mx .t20tk-gr-split { grid-template-columns: minmax(0, 1fr); }
-  .t20tk-shell.t20tk-mx .t20tk-gr-side { border-left: 0; border-top: 1px solid var(--t20-border-subtle); }
-}
 .t20tk-shell.t20tk-mx .t20tk-fab-section .t20tk-metric { background: var(--t20-bg-surface-alt); }
 .t20tk-shell.t20tk-mx .t20tk-fab-section .t20tk-loja-grid > .t20tk-bz-note { margin: 0; align-self: center; }
 .t20tk-shell.t20tk-mx .t20tk-fab-section .t20tk-bz-empty { padding: 10px 12px; border: 1px dashed var(--t20-border-subtle); border-radius: var(--t20-radius); text-align: left; }
