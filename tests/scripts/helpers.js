@@ -80,6 +80,32 @@ export async function addItems(actor, items) {
   return created;
 }
 
+/**
+ * Quantas abas estão logadas como este usuário. Cada uma roda os ganchos de "quem fez a mudança" (a transferência
+ * antiga de efeitos do Foundry e os do Toolkit), então efeitos saem duplicados e os testes falham sem bug no código.
+ * Conta as cópias de um efeito transferido num personagem descartável.
+ */
+export async function sameUserClients() {
+  const actor = await Actor.create({ name: '[Teste] Contagem de abas', type: 'character', folder: (await testFolder()).id });
+  try {
+    await actor.createEmbeddedDocuments('Item', [{
+      name: 'Contagem de abas', type: 'poder',
+      effects: [{ name: 'Contagem de abas', transfer: true, changes: [], flags: { tormenta20: { onuse: false } } }]
+    }]);
+    await waitFor(() => actor.effects.size >= 1, { what: 'o efeito transferido' });
+    // Aba em segundo plano demora: espera a contagem ficar parada por 3 s (no máximo 10 s).
+    const end = Date.now() + 10000;
+    let size = actor.effects.size, still = Date.now();
+    while (Date.now() < end && Date.now() - still < 3000) {
+      await wait(250);
+      if (actor.effects.size !== size) { size = actor.effects.size; still = Date.now(); }
+    }
+    return actor.effects.size;
+  } finally {
+    await actor.delete();
+  }
+}
+
 /** Apaga os personagens de teste, as mensagens que eles geraram e as janelas abertas por eles. */
 export async function cleanup() {
   const folder = game.folders.find(f => f.type === 'Actor' && f.name === FOLDER_NAME);

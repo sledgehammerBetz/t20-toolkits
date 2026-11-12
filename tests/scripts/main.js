@@ -23,7 +23,7 @@ import { dominiosBatch } from './batches/dominios.js';
 import { homebrewBatch } from './batches/homebrew.js';
 import { setupBatch } from './batches/setup.js';
 import { apiBatch } from './batches/api.js';
-import { cleanup } from './helpers.js';
+import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
   ['t20-toolkit.buscador', 'T20 Toolkit: Buscador de Magias', buscadorBatch],
@@ -54,11 +54,25 @@ Hooks.on('quenchReady', quench => {
 
 /** Roda pelo console e devolve { passes, failures, pending, falhas: [{ teste, erro }] }. */
 async function run(keys = BATCHES.map(b => b[0])) {
+  const abas = await sameUserClients();
+  if (abas > 1) {
+    const erro = `${abas} abas logadas como ${game.user.name} neste mundo: cada uma repete os efeitos criados e os testes falham. `
+      + 'Feche as outras abas (ou reinicie a instância de teste) e rode de novo.';
+    ui.notifications.error(`T20 Toolkit — Testes: ${erro}`);
+    return { passes: 0, failures: 1, pending: 0, falhas: [{ teste: 'ambiente', erro }] };
+  }
   // O relatório do Quench precisa da janela de resultados aberta.
   if (!quench.app.rendered) await quench.app.render(true);
   const runner = await quench.runBatches(keys, { updateSnapshots: false });
   await new Promise(resolve => { runner.once('end', resolve); });
+  // Ganchos (before/after) que falham não aparecem entre os testes: lidos da árvore depois do fim.
   const falhas = [];
+  const hooks = suite => [suite._beforeAll, suite._beforeEach, suite._afterEach, suite._afterAll].flat().filter(Boolean);
+  const walk = suite => {
+    for (const h of hooks(suite)) if (h.state === 'failed') falhas.push({ teste: h.fullTitle(), erro: h.err?.message });
+    for (const s of suite.suites ?? []) walk(s);
+  };
+  walk(runner.suite);
   runner.suite.eachTest?.(t => { if (t.state === 'failed') falhas.push({ teste: t.fullTitle(), erro: t.err?.message }); });
   const { passes, failures, pending } = runner.stats ?? {};
   return { passes, failures, pending, falhas };
