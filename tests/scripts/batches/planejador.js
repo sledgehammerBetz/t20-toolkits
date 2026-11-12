@@ -194,4 +194,67 @@ export function planejadorBatch(context) {
       assert.include(d.system.description.value, 'Pré-requisito');
     });
   });
+
+  describe('Planejador: poderes concedidos dos compêndios e do mundo', function () {
+    this.timeout(60000);
+    let GP, SI, app, actor, item;
+    const WORLD = 'Brinde de Teste do Toolkit';
+    before(async () => {
+      GP = await tk('core/granted-powers.js');
+      SI = await tk('core/spell-index.js');
+      item = await Item.create({ name: WORLD, type: 'poder', system: { tipo: 'concedido', subtipo: 'Valkaria', description: { value: '<p>Poder de teste.</p>' } } });
+    });
+    after(async () => { await app?.close(); await item?.delete(); await cleanup(); });
+
+    it('domínios do sistema reproduzem a tabela do livro', async () => {
+      const { powers } = await SI.getPlannerIndex();
+      const core = powers.filter(p => p.tipo === 'concedido' && p.uuid.startsWith('Compendium.tormenta20.'));
+      const wrong = [];
+      for (const god of GP.MAJOR_GODS) {
+        const book = GP.grantedPowersOf(god, core).filter(p => p.book);
+        if (book.some(p => !p.found)) wrong.push(`${god}: falta ${book.filter(p => !p.found).map(p => p.name).join(', ')}`);
+        const extra = GP.grantedPowersOf(god, core).filter(p => !p.book);
+        if (extra.length) wrong.push(`${god}: sobra ${extra.map(p => p.name).join(', ')}`);
+      }
+      assert.deepEqual(wrong, []);
+    });
+
+    it('subtipo com deus ou domínio: "Goblinóides e Monstros", "Tanna-toh", "Honra"', () => {
+      assert.deepEqual(GP.powerGods('Goblinóides e Monstros'), ['Thwor', 'Megalokk']);
+      assert.deepEqual(GP.powerGods('Kallyadranoch, Megalokk, Thwor'), ['Kallyadranoch', 'Megalokk', 'Thwor']);
+      assert.deepEqual(GP.powerGods('Tanna-toh'), ['Tanna-Toh']);
+      assert.deepEqual(GP.powerGods('Honra'), ['Lin-Wu']);
+      assert.deepEqual(GP.powerGods('Mauziell, a Deusa das Avós'), []);
+    });
+
+    it('Deuses de Arton entram na lista de cada deus, sem repetir', async () => {
+      const { powers } = await SI.getPlannerIndex();
+      const names = god => GP.grantedPowersOf(god, powers, { book: false }).map(p => p.name);
+      assert.include(names('Allihanna'), 'Espírito Animal');
+      assert.lengthOf(names('Allihanna').filter(n => n === 'O Sol Que Nos Aquece'), 1);
+      assert.include(names('Azgher'), 'O Sol Que Nos Aquece');
+      assert.include(names('Lin-Wu'), 'Exaltar Honra');
+      assert.include(names('Valkaria'), 'Convicção Ambiciosa');
+      assert.includeMembers(names('Thwor'), ['Terror Profundo', 'Ushultt', 'Tropas Goblinóides']);
+      assert.include(names('Azgher'), 'Inimigo das Trevas');
+    });
+
+    it('poder criado no mundo entra na lista do deus (índice e Usurpador)', async () => {
+      const { powers } = await SI.getPlannerIndex();
+      assert.include(GP.grantedPowersOf('Valkaria', powers).map(p => p.name), WORLD);
+      assert.include(GP.grantedPowersOf('Valkaria', await SI.getGrantedPowerIndex()).map(p => p.name), WORLD);
+      assert.notInclude(GP.grantedPowersOf('Khalmyr', powers).map(p => p.name), WORLD);
+    });
+
+    it('etapa Divindade mostra os poderes de Arton e do mundo', async () => {
+      actor = await makeActor('Devoto de Valkaria');
+      app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
+      await clickAndRender(app, '[data-action=wzStep][data-step=god]');
+      await clickAndRender(app, '[data-action=wzSelect][data-kind=god][data-value="Valkaria"]');
+      await waitFor(() => app.element.querySelector('[data-action=wzGodPower]'), { what: 'os poderes de Valkaria' });
+      const tiles = [...app.element.querySelectorAll('[data-action=wzGodPower] b')].map(b => b.textContent);
+      assert.includeMembers(tiles, ['Almejar o Impossível', 'Armas da Ambição', 'Coragem Total', 'Liberdade Divina', 'Convicção Ambiciosa', WORLD]);
+      assert.isBelow(tiles.indexOf('Liberdade Divina'), tiles.indexOf('Convicção Ambiciosa'), 'os do livro vêm primeiro');
+    });
+  });
 }

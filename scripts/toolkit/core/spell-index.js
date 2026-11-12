@@ -108,12 +108,37 @@ export async function getGrantedPowerIndex({ refresh = false, gameRef = globalTh
   for (const { pack, entries: index } of await getCompendiumIndex({ refresh, gameRef })) {
     for (const e of index) {
       if (e.type !== 'poder' || e.system?.tipo !== 'concedido') continue;
-      out.push(Object.freeze({ uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`, name: e.name, key: fold(e.name), img: e.img, description: e.system?.description?.value ?? '', packLabel: pack.metadata?.label ?? pack.collection }));
+      out.push(Object.freeze({ uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`, name: e.name, key: fold(e.name), img: e.img, tipo: 'concedido', subtipo: fold(e.system?.subtipo ?? ''), description: e.system?.description?.value ?? '', packLabel: pack.metadata?.label ?? pack.collection }));
     }
   }
+  out.push(...worldGrantedPowers(gameRef, new Set(out.map(p => p.key))));
   powerCache = Object.freeze(out);
   return powerCache;
 }
+
+/**
+ * Poderes concedidos criados no mundo (aba Itens), fora dos compêndios: entram nas listas dos deuses pelo subtipo.
+ * Os que têm o mesmo nome de um poder de compêndio (cópias importadas) ficam de fora.
+ */
+export function worldGrantedPowers(gameRef = globalThis.game, skipKeys = new Set()) {
+  const out = [];
+  for (const item of gameRef?.items ?? []) {
+    if (item.type !== 'poder' || item.system?.tipo !== 'concedido') continue;
+    const key = fold(item.name);
+    if (skipKeys.has(key)) continue;
+    skipKeys.add(key);
+    out.push(Object.freeze({ uuid: item.uuid, name: item.name, key, img: item.img, packLabel: 'Itens do mundo', world: true, tipo: 'concedido', subtipo: fold(item.system?.subtipo ?? ''), description: item.system?.description?.value ?? '' }));
+  }
+  return out;
+}
+
+/** Poder criado, mudado ou apagado na aba Itens: as listas dos deuses são montadas de novo na próxima vez. */
+function dropWorldPowers(item) {
+  if (item?.type !== 'poder' || item.parent) return;
+  powerCache = null;
+  plannerCache = null;
+}
+if (globalThis.Hooks?.on) for (const h of ['createItem', 'updateItem', 'deleteItem']) globalThis.Hooks.on(h, dropWorldPowers);
 
 let plannerCache = null;
 
@@ -141,6 +166,7 @@ export async function getPlannerIndex({ refresh = false, gameRef = globalThis.ga
       }
     }
   }
+  powers.push(...worldGrantedPowers(gameRef, new Set(powers.filter(p => p.tipo === 'concedido').map(p => p.key))));
   powers.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   classes.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   races.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));

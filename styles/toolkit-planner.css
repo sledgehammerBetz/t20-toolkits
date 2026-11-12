@@ -107,6 +107,7 @@
 .t20tk-bz .t20tk-wz-tile:disabled, .t20tk-wz-tile.is-off { opacity: .5; }
 .t20tk-wz-tile b { font-size: 12px; }
 .t20tk-wz-tile small { font-size: 10px; line-height: 1.35; font-weight: 400; color: var(--t20-text-secondary); }
+.t20tk-wz-tile em { font-size: 9px; font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--t20-text-muted, var(--t20-text-secondary)); }
 
 /* perícias (grade do Leveler) */
 .t20tk-wz-counters { display: flex; flex-wrap: wrap; gap: 8px; }

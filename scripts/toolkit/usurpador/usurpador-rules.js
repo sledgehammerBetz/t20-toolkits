@@ -37,7 +37,8 @@ export const GRANTED_POWERS = Object.freeze({
 /** Nomes no livro que estão diferentes no compêndio do sistema 1.5.015. */
 export const POWER_ALIASES = Object.freeze({
   'Tradição de Lin-Wu': 'Tradição de Samurai',
-  'Tropas Duyshidakk': 'Tropas Goblinóides'
+  'Tropas Duyshidakk': 'Tropas Goblinóides',
+  'Inimigo de Tenebra': 'Inimigo das Trevas'
 });
 
 export function usurpDC(spellCost, extraPM = 0) {
