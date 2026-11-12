@@ -79,6 +79,104 @@ export function lojaBatch(context) {
       assert.equal(barg.net, 40);
     });
 
+    it('poderes de compra: Principado soma com barganha; Smokestone, Quebra-galho e Autoridade valem o melhor', () => {
+      const R0 = R.traderPerks(['Fornecedor de Smokestone', 'Quebra-galho', 'Autoridade Eclesiástica'], { smokestoneActive: true, quebraGalho: true, origin: 'Membro do Principado', principadoActive: true, god: 'Wynna', temple: 'wynna' });
+      assert.include(R0, { smokestone: 20, principado: 10, quebraGalho: true, autoridade: true, autoridadeScrolls: true });
+      assert.isFalse(R.traderPerks(['Autoridade Eclesiástica'], { god: 'Lena', temple: 'Wynna' }).autoridade);
+      const tag = e => R.buyTags(e);
+      assert.include(tag({ type: 'arma', proficiencia: 'fogo', category: 'armas', name: 'Pistola' }), { firearm: true, used: true });
+      assert.include(tag({ type: 'consumivel', category: 'municao', name: 'Balas' }), { firearm: true });
+      assert.include(tag({ type: 'consumivel', category: 'municao', name: 'Flechas' }), { firearm: false });
+      assert.include(tag({ category: 'armas', name: 'Espada longa', forge: {} }), { used: false });
+      assert.include(tag({ category: 'pocoes', tipo: 'scroll', name: 'Pergaminho' }), { scroll: true, potion: false, used: false });
+      const lines = [
+        { side: 'buy', unitTC: 100, qty: 1, ...tag({ type: 'arma', proficiencia: 'fogo', category: 'armas', name: 'Pistola', forge: {} }) },
+        { side: 'buy', unitTC: 100, qty: 1, ...tag({ category: 'aventura', name: 'Corda' }) },
+        { side: 'buy', unitTC: 100, qty: 1, ...tag({ category: 'alquimia', name: 'Bomba' }) },
+        { side: 'buy', unitTC: 100, qty: 1, mundane: false, ...tag({ category: 'magicos', name: 'Anel' }) }
+      ];
+      const r = R.settle(lines, { barganha: 20, perks: R0 });
+      assert.deepEqual(r.lines.map(l => l.total), [70, 50, 50, 70], 'Pistola superior: barganha+Principado 30% > Smokestone 20%; Corda usada; Bomba no templo; Anel 30%');
+      assert.deepEqual(r.lines.map(l => !!l.used), [false, true, false, false]);
+      const solo = R.settle(lines.slice(0, 1), { barganha: 0, perks: { ...R0, principado: 0 } });
+      assert.equal(solo.lines[0].total, 80, 'sem barganha, Smokestone dá 20%');
+    });
+
+    it('ajuste manual e barra de porcentagens: soma por cima de barganha e poderes', () => {
+      const perks = R.traderPerks(['Negociação'], { origin: 'Membro do Principado', principadoActive: true });
+      const lines = [{ side: 'buy', unitTC: 100, qty: 1, mundane: true }, { side: 'sell', unitTC: 100, qty: 1 }];
+      const r = R.settle(lines, { barganha: 10, perks, buyAdj: -5, sellAdj: 10 });
+      assert.deepEqual(r.lines.map(l => l.total), [75, 120], 'compra: barganha 10 + Principado 10 + ajuste 5; venda: barganha (empata com Negociação) 10 + ajuste 10');
+      assert.deepEqual(r.lines.map(R.lineAdjText), ['−25% barganha + Membro do Principado + ajuste', '+20% barganha + ajuste']);
+      assert.equal(R.settle([lines[0]], { buyAdj: 20 }).lines[0].total, 120, 'ajuste positivo encarece');
+      assert.equal(R.lineAdjText(R.settle([lines[0]], { buyAdj: 20 }).lines[0]), '+20% ajuste');
+      const shop = R.normalizeShop({ price: 100, sell: 50 });
+      const rates = R.shopRates(shop, { barganha: 10, perks, buyAdj: -5, sellAdj: 10 });
+      assert.include(rates, { buy: 75, sell: 60 });
+      assert.include(R.shopRates(shop, { perks: { nato: 70 } }), { buy: 100, sell: 70 });
+    });
+
+
+    it('Bazar, Forjaria e Empório: lidos de negócios e domínios, valem o melhor (Empório no superior mais caro)', async () => {
+      const savedBiz = game.settings.get('t20-toolkit', 'negocios'), savedDom = game.settings.get('t20-toolkit', 'dominios');
+      try {
+        const dono = await makeActor('Dono de Bazar', {});
+        await game.settings.set('t20-toolkit', 'negocios', { list: [{ id: 'tk-n1', name: 'Mercearia', ownerId: dono.id, level: 2, assets: ['bazar', 'forjaria'] }] });
+        await game.settings.set('t20-toolkit', 'dominios', { list: [{ id: 'tk-d1', name: 'Vila', regentId: dono.id, level: 1, buildings: ['bazar', 'emporio'] }] });
+        const st = A.priceStructures(dono);
+        assert.include(st, { bazar: true, forjaria: true, emporio: true });
+        const perks = A.traderInfo(dono, { emporioActive: true }).perks;
+        assert.include(perks, { bazar: 10, forjaria: 20, emporio: true });
+        const tag = e => R.buyTags(e);
+        const lines = [
+          { side: 'buy', unitTC: 100, qty: 1, ...tag({ category: 'aventura', name: 'Corda' }) },
+          { side: 'buy', unitTC: 1000, qty: 1, ...tag({ category: 'armas', name: 'Espada', forge: { pick: { enchants: [] } } }) },
+          { side: 'buy', unitTC: 400, qty: 1, ...tag({ category: 'armas', name: 'Adaga', forge: { pick: { enchants: [] } } }) },
+          { side: 'sell', unitTC: 100, qty: 1, plain: true }
+        ];
+        const r = R.settle(lines, { barganha: 0, perks });
+        assert.deepEqual(r.lines.map(l => l.total), [90, 800, 320, 110]);
+        assert.deepEqual(r.lines.map(l => l.why), ['Bazar', 'Forjaria', 'Forjaria', 'Bazar']);
+        const noForja = R.settle(lines, { barganha: 0, perks: { ...perks, forjaria: 0 } });
+        assert.deepEqual(noForja.lines.map(l => l.why), ['Bazar', 'Empório', '', 'Bazar'], 'Empório só no superior mais caro');
+        assert.equal(R.settle(lines, { barganha: 20, perks }).lines[0].why, 'barganha', 'barganha 20% vence o Bazar');
+      } finally {
+        await game.settings.set('t20-toolkit', 'negocios', savedBiz ?? {});
+        await game.settings.set('t20-toolkit', 'dominios', savedDom ?? {});
+      }
+    });
+
+
+    it('venda em base pequena: mostra o % nominal e mantém o motivo; vitrine sabe o que é arma de fogo', async () => {
+      const perks = R.traderPerks(['Negociação']);
+      const small = R.settle([{ side: 'sell', unitTC: 15, qty: 1 }], { barganha: 0, perks }).lines[0];
+      assert.include(small, { total: 16, pct: 10, why: 'Negociação' });
+      const tiny = R.settle([{ side: 'sell', unitTC: 5, qty: 1 }], { barganha: 0, perks }).lines[0];
+      assert.include(tiny, { total: 5, pct: 10, why: 'Negociação' }, 'o floor não apaga o motivo');
+      const goods = await A.getShopCatalog();
+      const gun = goods.find(r => r.core && r.proficiencia === 'fogo');
+      const doc = await fromUuid(gun.uuid);
+      const st = A.toStock(doc);
+      assert.equal(st.proficiencia, 'fogo');
+      assert.isTrue(R.buyTags(A.stockEntry(R.normalizeStock([st])[0])).firearm);
+      const old = { ...st }; delete old.proficiencia;
+      await A.setShop({ mode: 'vitrine', stock: [old] });
+      const shown = await A.shopGoods();
+      assert.isTrue(R.buyTags(shown.find(e => e.uuid === gun.uuid)).firearm, 'vitrine antiga: lê do catálogo');
+      await A.setShop({ mode: 'catalogo', stock: [] });
+    });
+
+
+    it('Negociante Nato: 60% com 20, +10% a cada 10, até 100%; não soma com barganha', () => {
+      assert.deepEqual([19, 20, 29, 30, 45, 70].map(R.natoPct), [0, 60, 60, 70, 80, 100]);
+      const perks = R.traderPerks(['Negociante Nato', 'Negociação'], { nato: 70 });
+      const line = { side: 'sell', unitTC: 50, listTC: 100, qty: 2 };
+      assert.equal(R.settle([line], { barganha: 0, perks }).lines[0].total, 140);
+      assert.equal(R.settle([line], { barganha: 20, perks: { ...perks, nato: 60 } }).lines[0].total, 120, 'barganha 20% sobre 50% = 60%, empata com Nato 60%');
+      assert.equal(R.settle([line], { barganha: 0, perks: { ...perks, nato: 0 } }).lines[0].total, 110);
+    });
+
+
     it('compra com troco: 1 TO paga as Flechas (T$ 1) e volta 9 T$', async () => {
       const shop = R.normalizeShop({ price: 100, sell: 50 });
       const goods = await A.getShopCatalog();
@@ -117,6 +215,23 @@ export function lojaBatch(context) {
       assert.equal(stack[0].system.qtd, 40);
       assert.equal(A.sellable(mercador, shop).find(r => r.item.id === stack[0].id).units, 2);
     });
+
+    it('Quebra-galho: Corda usada pela metade, não empilha com a nova e não aparece em Vender', async () => {
+      const pivete = await makeActor('Pivete', { system: { dinheiro: { to: 10, tp: 0, tc: 0 } }, items: [itemData('Quebra-galho')] });
+      const shop = R.normalizeShop({});
+      const goods = await A.getShopCatalog();
+      const item = goods.find(r => r.core && r.category === 'aventura' && r.qty === 1 && r.price >= 1 && r.price <= 10);
+      const done = await A.checkout(pivete, { buy: { [item.uuid]: 1 }, sell: {} }, { shop, goods, quebraGalho: true });
+      assert.equal(done.result.buy, Math.ceil(R.buyUnitTC(item.price, shop) / 2));
+      assert.equal(done.result.lines[0].why, 'Quebra-galho');
+      const bought = pivete.items.find(i => i.name === item.name);
+      assert.isTrue(bought.flags['t20-toolkit'].bought.used);
+      assert.notOk(A.sellable(pivete, shop).some(r => r.item.id === bought.id));
+      const full = await A.checkout(pivete, { buy: { [item.uuid]: 1 }, sell: {} }, { shop, goods });
+      assert.equal(full.result.buy, R.buyUnitTC(item.price, shop), 'sem marcar, preço cheio');
+      assert.ok(A.sellable(pivete, shop).some(r => r.item.name === item.name), 'o item novo se revende');
+    });
+
 
     it('sem dinheiro, nada muda', async () => {
       const shop = R.normalizeShop({ price: 1000 });

@@ -7,8 +7,23 @@
  *   fica ofendido e não trata com você por pelo menos uma semana. Alguns comerciantes não podem baixar preços.
  * - Negociação (origem Mercador, JdA p. 93) e Comerciante (Inventor, JdA p. 69): vende itens 10% mais caro, não
  *   cumulativo com barganha.
+ * - Negociante Nato (Burguês, Heróis de Arton p. 27): Diplomacia CD 20 na comunidade; vende por 60% do preço (em vez de
+ *   50%), +10% a cada 10 pontos acima da CD, até 100%. Não se acumula com barganha.
  * - Contatos no Submundo (Ladino, JdA p. 73): itens mundanos, poções e pergaminhos com 20% de desconto, não cumulativo
  *   com barganha e outros descontos.
+ * - Fornecedor de Smokestone (Pistoleiro, Heróis de Arton): armas de fogo e munições com 20% de desconto, não cumulativo
+ *   com barganha e outros descontos.
+ * - Membro do Principado (origem regional, Atlas de Arton): Diplomacia CD 20 na cidade; 10% de desconto em todos os
+ *   itens, cumulativo com barganha (soma: barganha 20% + 10% = 30%).
+ * - Quebra-galho (origem Pivete, JdA p. 93): em cidades ou metrópoles, itens mundanos não superiores pela metade do
+ *   preço; não podem ser matérias-primas nem revendidos (o item comprado assim não aparece em Vender).
+ * - Autoridade Eclesiástica (Clérigo, JdA p. 56): metade do preço em itens alquímicos e poções no templo da sua
+ *   divindade (o mestre marca o deus do templo na loja); no templo de Wynna também pergaminhos (Deuses de Arton).
+ * - Bazar (Negócio ou construção de Domínio): itens mundanos (não superiores, não mágicos) com o preço 10% a seu favor,
+ *   comprando ou vendendo. Forjaria (Negócio): 20% de desconto em itens superiores. Empório (Domínio): uma vez por
+ *   aventura, um item superior com o preço 10% a seu favor (o jogador marca no balcão; vale para o mais caro).
+ * Quebra-galho e Autoridade não dizem se somam com barganha: como os outros, valem como alternativa (o melhor).
+ * Bazar, Forjaria e Empório também não dizem: idem.
  * - Venda: o mestre define a fração do preço que a loja paga (padrão metade).
  * - Magias como pergaminho ou poção (JdA cap. 8): preço T$ 30 × PM² (o custo da magia; na poção, mais os
  *   aprimoramentos escolhidos). Poção só de magia com alvo ou área (Granada se tiver área, Óleo se o alvo for objeto).
@@ -52,7 +67,8 @@ export const DEFAULT_SHOP = Object.freeze({
   potions: true,           // vende poções e pergaminhos
   spells: true,            // faz pergaminhos e poções de qualquer magia (aba Magias)
   spellCircle: 5,          // círculo máximo dessas magias
-  superior: true           // vende e aprimora itens superiores (encantos só se também vender itens mágicos)
+  superior: true,          // vende e aprimora itens superiores (encantos só se também vender itens mágicos)
+  temple: ''               // deus do templo (Autoridade Eclesiástica); vazio = não é templo
 });
 
 const n = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -71,7 +87,7 @@ export function normalizeStock(stock) {
     seen.add(e.uuid);
     out.push({
       uuid: e.uuid, name: String(e.name ?? ''), img: String(e.img ?? ''), price: Math.max(0, n(e.price)),
-      type: String(e.type ?? ''), tipo: String(e.tipo ?? ''), pack: String(e.pack ?? ''), data: e.data && typeof e.data === 'object' ? e.data : null
+      type: String(e.type ?? ''), tipo: String(e.tipo ?? ''), proficiencia: String(e.proficiencia ?? ''), pack: String(e.pack ?? ''), data: e.data && typeof e.data === 'object' ? e.data : null
     });
   }
   return out;
@@ -92,7 +108,8 @@ export function normalizeShop(raw = {}) {
     potions: s.potions !== false,
     spells: s.spells !== false,
     spellCircle: clampPct(s.spellCircle, 1, 5, DEFAULT_SHOP.spellCircle),
-    superior: s.superior !== false
+    superior: s.superior !== false,
+    temple: String(s.temple ?? '').trim().slice(0, 60)
   };
 }
 
@@ -146,40 +163,109 @@ export function barganhaResult({ total, bonus = 0, willTotal, willBonus = 0 }) {
   return { pct, offended: margin <= -5, margin, won };
 }
 
-/** Ajustes do personagem: { sellBonus: 10 se Negociação/Comerciante, contacts: 20 se Contatos no Submundo ativo }. */
-export function traderPerks(powerNames = [], { contactsActive = false } = {}) {
-  const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  const names = powerNames.map(fold);
-  const sellers = ['negociacao', 'comerciante'].filter(k => names.includes(k));
-  const contacts = names.includes('contatos no submundo');
+/** Nome sem acento, minúsculo. */
+const foldName = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+/** Negociante Nato (burguês): passou na Diplomacia CD 20 → vende por 60%, +10% a cada 10 pontos acima, até 100%. 0 = falhou. */
+export const natoPct = total => (n(total) >= 20 ? Math.min(100, 60 + 10 * Math.floor((n(total) - 20) / 10)) : 0);
+
+/**
+ * Ajustes do personagem. `powerNames`: nomes dos poderes da ficha; `origin`: texto da origem; `god`: divindade.
+ * Ativos na comunidade (o jogador marca no balcão): `contactsActive`, `smokestoneActive`, `principadoActive`,
+ * `quebraGalho` (comprando usados); `nato`: % do Negociante Nato (0 = sem teste); `temple`: deus do templo da loja.
+ */
+export function traderPerks(powerNames = [], { contactsActive = false, smokestoneActive = false, principadoActive = false, quebraGalho = false, nato = 0, origin = '', god = '', temple = '', structures = {}, emporioActive = false } = {}) {
+  const names = powerNames.map(foldName);
+  const has = k => names.includes(k);
+  const sellers = ['negociacao', 'comerciante'].filter(has);
+  const hasPrincipado = has('membro do principado') || /principado/.test(foldName(origin));
+  const hasAutoridade = has('autoridade eclesiastica');
+  const atTemple = !!temple && !!god && foldName(temple) === foldName(god);
   return {
     sellBonus: sellers.length ? 10 : 0,
     sellSource: sellers.length ? (sellers[0] === 'negociacao' ? 'Negociação' : 'Comerciante') : '',
-    contacts: contacts && contactsActive ? 20 : 0,
-    hasContacts: contacts
+    contacts: has('contatos no submundo') && contactsActive ? 20 : 0,
+    hasContacts: has('contatos no submundo'),
+    smokestone: has('fornecedor de smokestone') && smokestoneActive ? 20 : 0,
+    hasSmokestone: has('fornecedor de smokestone'),
+    principado: hasPrincipado && principadoActive ? 10 : 0,
+    hasPrincipado,
+    quebraGalho: has('quebra-galho') && !!quebraGalho,
+    hasQuebraGalho: has('quebra-galho'),
+    nato: has('negociante nato') ? Math.min(100, Math.max(0, n(nato))) : 0,
+    hasNato: has('negociante nato'),
+    hasAutoridade,
+    autoridade: hasAutoridade && atTemple,
+    autoridadeScrolls: hasAutoridade && atTemple && foldName(temple) === 'wynna',
+    bazar: structures.bazar ? 10 : 0,
+    forjaria: structures.forjaria ? 20 : 0,
+    hasEmporio: !!structures.emporio,
+    emporio: !!structures.emporio && !!emporioActive
   };
 }
 
 /**
- * Acerto do balcão.
- * `lines`: [{ side: 'buy'|'sell', unitTC, qty, mundane }] (unitTC já com o % da loja).
- * `barganha`: % ganho na barganha (0, 10 ou 20); `perks`: de `traderPerks`.
- * Compra: desconto = o maior entre barganha e Contatos (este só em itens mundanos). Venda: acréscimo = o maior entre
- * barganha e Negociação/Comerciante.
- * Devolve { lines: [{ ...line, base, total, pct, why }], buy, sell, net } (net > 0 = o personagem paga).
+ * Marcas de uma entrada da vitrine para os poderes de compra: { firearm, used, alchemy, potion, scroll }.
+ * firearm: arma de fogo ou munição de arma de fogo (Fornecedor de Smokestone). used: item mundano não superior que não é
+ * matéria-prima (Quebra-galho). alchemy/potion/scroll: Autoridade Eclesiástica.
  */
-export function settle(lines = [], { barganha = 0, perks = {} } = {}) {
-  const out = lines.map(l => {
+export function buyTags(entry = {}) {
+  const name = foldName(entry.name);
+  const firearm = (entry.type === 'arma' && entry.proficiencia === 'fogo') || (entry.category === 'municao' && /bala|polvora|cartucho/.test(name));
+  const special = !!(entry.forge || entry.upgrade || entry.spell);
+  const used = !special && !['magicos', 'pocoes', 'aprimorar'].includes(entry.category) && !/materia-prima|materias-primas/.test(name);
+  const scroll = entry.category === 'pocoes' && entry.tipo === 'scroll';
+  const plain = !special && !['magicos', 'pocoes', 'aprimorar'].includes(entry.category);
+  const superior = (!!entry.forge && !entry.forge.pick?.enchants?.length) || (!!entry.upgrade && !entry.upgrade.after?.enchants?.length);
+  return { firearm: !!firearm, used, plain, superior, alchemy: entry.category === 'alquimia', potion: entry.category === 'pocoes' && !scroll, scroll };
+}
+
+/**
+ * Acerto do balcão.
+ * `lines`: [{ side: 'buy'|'sell', unitTC, qty, mundane, firearm, used, alchemy, potion, scroll, listTC }] (unitTC já com
+ * o % da loja; listTC = preço do livro em TC, para o Negociante Nato). `barganha`: % ganho (0, 10 ou 20); `perks`: de
+ * `traderPerks`.
+ * Compra: vale o maior desconto entre barganha (+ Membro do Principado, que soma com ela), Contatos no Submundo (itens
+ * mundanos, poções e pergaminhos), Fornecedor de Smokestone (armas de fogo e munição), Quebra-galho (metade, item usado)
+ * e Autoridade Eclesiástica (metade em alquímicos e poções, e pergaminhos no templo de Wynna), Bazar (mundanos, 10%),
+ * Forjaria (superiores, 20%) e Empório (o superior mais caro, 10%). Venda: vale o melhor entre
+ * barganha, Negociação/Comerciante (+10%), Negociante Nato (% do preço do livro), Bazar e Empório.
+ * `buyAdj` / `sellAdj`: ajuste manual (fatores de fora do sistema), em % do preço, somado no fim: compra −10 = 10% mais
+ * barato; venda +10 = recebe 10% a mais (sobre o que a loja paga).
+ * Devolve { lines: [{ ...line, base, total, pct, why, used }], buy, sell, net } (net > 0 = o personagem paga).
+ */
+export function settle(lines = [], { barganha = 0, perks = {}, buyAdj = 0, sellAdj = 0 } = {}) {
+  const bAdj = n(buyAdj), sAdj = n(sellAdj);
+  // Empório: uma vez por aventura, o item superior mais caro do balcão (compra ou venda).
+  const emporioAt = perks.emporio ? lines.reduce((best, l, i) => (l.superior && n(l.unitTC) * n(l.qty) > (best < 0 ? -1 : n(lines[best].unitTC) * n(lines[best].qty)) ? i : best), -1) : -1;
+  const out = lines.map((l, i) => {
     const qty = Math.max(0, Math.floor(n(l.qty)));
     const base = Math.max(0, Math.floor(n(l.unitTC))) * qty;
     if (l.side === 'sell') {
-      const opts = [[barganha, 'barganha'], [n(perks.sellBonus), perks.sellSource || 'Negociação']].filter(([p]) => p > 0).sort((a, b) => b[0] - a[0]);
-      const [pct, why] = opts[0] ?? [0, ''];
-      return { ...l, qty, base, pct, why, total: Math.floor(base * (100 + pct) / 100) };
+      // Cada opção leva o % nominal (o que o poder diz); só o Negociante Nato, que é % do preço do livro, tem o % calculado.
+      const opts = [[n(barganha), 'barganha'], [n(perks.sellBonus), perks.sellSource || 'Negociação'], [l.plain ? n(perks.bazar) : 0, 'Bazar'], [i === emporioAt ? 10 : 0, 'Empório']]
+        .filter(([p]) => p > 0).map(([p, why]) => ({ p, why, total: Math.floor(base * (100 + p) / 100) }));
+      if (n(perks.nato) > 0 && n(l.listTC) > 0) {
+        const natoTotal = Math.floor(n(l.listTC) * qty * n(perks.nato) / 100);
+        if (natoTotal > base) opts.push({ p: base ? Math.round((natoTotal - base) * 100 / base) : 0, why: `Negociante Nato (${perks.nato}%)`, total: natoTotal, nato: true });
+      }
+      const best = opts.sort((a, b) => b.total - a.total || b.p - a.p)[0];
+      const pct = (best?.p ?? 0) + sAdj;
+      const total = Math.max(0, best?.nato ? Math.floor(best.total + base * sAdj / 100) : Math.floor(base * (100 + pct) / 100));
+      return { ...l, qty, base, pct, why: [best?.why, sAdj ? 'ajuste' : ''].filter(Boolean).join(' + '), total };
     }
-    const opts = [[barganha, 'barganha'], [l.mundane !== false ? n(perks.contacts) : 0, 'Contatos no Submundo']].filter(([p]) => p > 0).sort((a, b) => b[0] - a[0]);
-    const [pct, why] = opts[0] ?? [0, ''];
-    return { ...l, qty, base, pct, why, total: Math.ceil(base * (100 - pct) / 100) };
+    const pr = n(perks.principado);
+    const opts = [[n(barganha) + pr, [barganha > 0 ? 'barganha' : '', pr ? 'Membro do Principado' : ''].filter(Boolean).join(' + ')]];
+    if (l.mundane !== false) opts.push([n(perks.contacts), 'Contatos no Submundo']);
+    if (l.firearm) opts.push([n(perks.smokestone), 'Fornecedor de Smokestone']);
+    if (l.plain && n(perks.bazar)) opts.push([n(perks.bazar), 'Bazar']);
+    if (l.superior && n(perks.forjaria)) opts.push([n(perks.forjaria), 'Forjaria']);
+    if (i === emporioAt) opts.push([10, 'Empório']);
+    if (perks.autoridade && (l.alchemy || l.potion || (perks.autoridadeScrolls && l.scroll))) opts.push([50, 'Autoridade Eclesiástica']);
+    if (l.used && perks.quebraGalho) opts.push([50, 'Quebra-galho']); // por último: no empate, melhor o item que se revende
+    const [pct, why] = opts.filter(([p]) => p > 0).sort((a, b) => b[0] - a[0])[0] ?? [0, ''];
+    const finalPct = pct - bAdj;
+    return { ...l, qty, base, pct: finalPct, why: [why, bAdj ? 'ajuste' : ''].filter(Boolean).join(' + '), used: why === 'Quebra-galho', total: Math.max(0, Math.ceil(base * (100 - finalPct) / 100)) };
   });
   const buy = out.filter(l => l.side !== 'sell').reduce((s, l) => s + l.total, 0);
   const sell = out.filter(l => l.side === 'sell').reduce((s, l) => s + l.total, 0);
@@ -309,3 +395,26 @@ export function upgradeQuote({ cat, before, add, basePrice }) {
 
 /** Uma semana em segundos (negociante ofendido). */
 export const OFFENDED_SECONDS = 7 * 86400;
+
+/**
+ * Porcentagens finais do preço do livro, para a barra do balcão: { buy, sell, buyParts, sellParts }.
+ * Compra: preço da loja × (100 − barganha − Principado + ajuste). Venda: o melhor entre a taxa da loja com barganha ou
+ * Negociação e o Negociante Nato, mais o ajuste. Descontos de categoria (Contatos, Smokestone, Quebra-galho, Autoridade)
+ * aparecem em cada linha, não aqui.
+ */
+export function shopRates(shop = DEFAULT_SHOP, { barganha = 0, perks = {}, buyAdj = 0, sellAdj = 0 } = {}) {
+  const r1 = v => Math.round(Math.max(0, v) * 10) / 10;
+  const price = clampPct(shop.price, 0, 1000, 100), sellPct = clampPct(shop.sell, 0, 100, 50);
+  const general = n(barganha) + n(perks.principado);
+  const sellBest = Math.max(n(barganha), n(perks.sellBonus));
+  const sellBase = Math.max(sellPct * (100 + sellBest) / 100, n(perks.nato));
+  return {
+    buy: r1(price * (100 - general + n(buyAdj)) / 100),
+    sell: r1(sellBase + sellPct * n(sellAdj) / 100),
+    buyParts: [`loja ${price}%`, n(barganha) ? `barganha −${n(barganha)}%` : '', n(perks.principado) ? `Principado −${n(perks.principado)}%` : '', n(buyAdj) ? `ajuste ${n(buyAdj) > 0 ? '+' : '−'}${Math.abs(n(buyAdj))}%` : ''].filter(Boolean),
+    sellParts: [`loja ${sellPct}%`, sellBase > sellPct ? (n(perks.nato) >= sellPct * (100 + sellBest) / 100 ? `Negociante Nato ${n(perks.nato)}%` : `${n(barganha) >= n(perks.sellBonus) ? 'barganha' : perks.sellSource || 'Negociação'} +${sellBest}%`) : '', n(sellAdj) ? `ajuste ${n(sellAdj) > 0 ? '+' : '−'}${Math.abs(n(sellAdj))}%` : ''].filter(Boolean)
+  };
+}
+
+/** Texto do ajuste de uma linha do balcão: "−20% barganha", "+10% Negociação"; na compra, % positivo é desconto. */
+export const lineAdjText = l => (l.pct ? `${(l.side === 'sell') === (l.pct > 0) ? '+' : '−'}${Math.abs(l.pct)}% ${l.why}` : '');

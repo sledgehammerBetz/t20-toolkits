@@ -666,3 +666,15 @@
 .t20tk-shell.t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy h4 { font-family: var(--t20-font-ui); text-transform: none; letter-spacing: 0; color: var(--t20-text-primary); }
 .t20tk-frame [hidden] { display: none !important; }
 .t20tk-frame .t20tk-golpe-card:has(.t20tk-grim-box:focus-visible) { outline: 2px solid var(--t20-accent); outline-offset: 2px; }
+
+/* Loja: barra de porcentagens de compra e venda, com ajuste manual. */
+.t20tk-frame .t20tk-loja-rates { display: flex; flex-direction: column; gap: 10px; }
+.t20tk-frame .t20tk-loja-rate { display: flex; flex-direction: column; gap: 4px; }
+.t20tk-frame .t20tk-loja-rate-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; color: var(--t20-text-secondary); }
+.t20tk-frame .t20tk-loja-rate-head b { color: var(--t20-gold); font-size: 13px; }
+.t20tk-frame .t20tk-loja-rate-bar { height: 6px; border-radius: 999px; background: var(--t20-bg-surface-alt); overflow: hidden; }
+.t20tk-frame .t20tk-loja-rate-bar span { display: block; height: 100%; border-radius: inherit; background: var(--t20-gold); }
+.t20tk-frame .t20tk-loja-rate small { color: var(--t20-text-secondary); font-size: 11px; }
+.t20tk-frame .t20tk-loja-rate-adj { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--t20-text-secondary); }
+.t20tk-frame .t20tk-loja-rate-adj input[type="range"] { flex: 1; min-width: 0; accent-color: var(--t20-gold); }
+.t20tk-frame .t20tk-loja-rate-adj input[type="number"] { width: 52px; }

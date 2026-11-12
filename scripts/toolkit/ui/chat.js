@@ -37,7 +37,7 @@ export function chatFlavor({ tool = 'hub', title = '', result = '', tone = 'info
 }
 
 /** Posta o cartão. `whisper: 'gm'` manda só para os mestres. */
-export async function postCard(actor, { whisper = null, ...opts } = {}) {
+export async function postCard(actor, { whisper = null, flags = null, ...opts } = {}) {
   const to = whisper === 'gm' ? (globalThis.game?.users?.filter?.(u => u.isGM) ?? []).map(u => u.id) : null;
-  return globalThis.ChatMessage?.create?.({ speaker: globalThis.ChatMessage.getSpeaker({ actor }), content: chatCard(opts), ...(to ? { whisper: to } : {}) });
+  return globalThis.ChatMessage?.create?.({ speaker: globalThis.ChatMessage.getSpeaker({ actor }), content: chatCard(opts), ...(flags ? { flags } : {}), ...(to ? { whisper: to } : {}) });
 }

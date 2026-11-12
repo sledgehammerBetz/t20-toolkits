@@ -8,7 +8,7 @@ import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { cardHTML, metric } from '../ui/components.js';
+import { cardHTML, metric, sectionHead } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
@@ -97,7 +97,7 @@ export class BasesApp extends ApplicationV2 {
           : this.#renderOverview(base);
     // Figma "Bases": porte, segurança, manutenção e cômodos no herói; quem paga e o teste no painel.
     const frame = {
-      tool: 'bases', extra: 't20tk-eng t20tk-bases', actor: this.actor, who: base && this.actor ? (isResident(base, this.actor) ? 'residente' : 'não mora aqui') : '',
+      tool: 'bases', extra: 't20tk-eng t20tk-bases t20tk-mx', actor: this.actor, who: base && this.actor ? (isResident(base, this.actor) ? 'residente' : 'não mora aqui') : '',
       eyebrow: 'Bases', title: base?.name ?? 'Nenhuma base ainda',
       subtitle: `Base de grupo (${PAGE}): cômodos, mobílias, segurança e manutenção. Os benefícios entram na ficha de quem mora aqui.`
     };
@@ -113,6 +113,7 @@ export class BasesApp extends ApplicationV2 {
         <p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Benefícios viram efeitos na ficha enquanto o personagem mora na base.</p>
         `;
     }
+    else side = this.#renderNewSide();
     return toolFrame(frame, side
       ? `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${tabs}${body}</div><aside class="t20tk-gr-side">${side}</aside></div>`
       : `${tabs}${body}`);
@@ -134,7 +135,7 @@ export class BasesApp extends ApplicationV2 {
     const gm = game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo e sem teste (mestre)</label>` : '';
     const note = test && !a ? '<p class="t20tk-bz-note">Abra pela ficha de quem faz o teste (botão Toolkit na ficha).</p>'
       : test && this.ui.skill !== 'nobr' ? '<p class="t20tk-bz-note">Outra perícia no lugar de Nobreza só com a aprovação do mestre.</p>' : '';
-    return `<section class="t20tk-fab-section t20tk-ba-work" data-bases-work>
+    return `<section class="t20tk-fab-section t20tk-ba-work" data-bases-work>${sectionHead('coins', test ? 'Pagamento e teste' : 'Pagamento')}
       <div class="t20tk-loja-grid">
         <label class="t20tk-pl-field">Quem paga <select name="payer">${payers.length ? payers.map(([v, l]) => opt(v, l, v === this.ui.payer)).join('') : '<option value="">ninguém disponível</option>'}</select></label>
         ${skillSel}
@@ -168,7 +169,7 @@ export class BasesApp extends ApplicationV2 {
     let benefits = '';
     if (who) {
       const b = residentBenefits(state, who.id);
-      benefits = `<section class="t20tk-fab-section"><h3>Benefícios de ${escapeHtml(who.name)}</h3>
+      benefits = `<section class="t20tk-fab-section">${sectionHead('star', `Benefícios de ${who.name}`)}
         ${b.sources.length ? `<ul class="t20tk-ba-list">${b.sources.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul><p class="t20tk-bz-note">Já estão na ficha, no efeito "Estruturas" (com negócios e outras bases, cada bônus vale o maior, sem somar).</p>` : '<p class="t20tk-bz-empty">Nada que mexa na ficha.</p>'}
         ${b.reminders.length ? `<h4>Lembretes</h4><ul class="t20tk-ba-list is-reminders">${b.reminders.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul>` : ''}
         <p class="t20tk-bz-note">Benefícios da base não se acumulam com os de outras estruturas (dádivas, domínios, negócios).</p></section>`;
@@ -176,7 +177,7 @@ export class BasesApp extends ApplicationV2 {
     const up = upgradeCost(state);
     const rf = reformCost(state);
     const actions = manage ? `${this.#renderWork()}
-      <section class="t20tk-fab-section t20tk-ba-actions"><h3>Entre aventuras</h3>
+      <section class="t20tk-fab-section t20tk-ba-actions">${sectionHead('clock', 'Entre aventuras')}
         <div class="t20tk-ba-action">${up ? `<p><b>Ampliar para ${escapeHtml(up.label)}</b>: ${tib(up.cost)}, CD ${up.dc}, até ${porteOf(up.porte).rooms} cômodos.</p><button type="button" class="t20tk-ui-button" data-action="upgrade"><i class="fa-solid fa-up-right-and-down-left-from-center" inert></i> Ampliar</button>` : '<p>A base já é suprema.</p>'}</div>
         <div class="t20tk-ba-action"><p><b>Reformar</b> (troca o tipo, a critério do mestre): ${tib(rf.cost)}, CD ${rf.dc}.</p>
           <label class="t20tk-pl-field">Novo tipo <select name="reformTo">${TIPOS.filter(x => x.id !== t?.id).map(x => opt(x.id, `${x.label} — ${x.short}`, x.id === this.ui.reformTo)).join('')}</select></label>
@@ -189,8 +190,8 @@ export class BasesApp extends ApplicationV2 {
           <label class="t20tk-bz-check"><input type="checkbox" name="pay" ${this.ui.pay ? 'checked' : ''}> Pagar a manutenção</label>
           <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="adventure"><i class="fa-solid fa-flag-checkered" inert></i> Começar aventura</button></div>` : ''}
       </section>` : '';
-    return `<section class="t20tk-fab-section">${metrics}${secList}${invader}</section>
-      <section class="t20tk-fab-section"><h3>Residentes <span class="t20tk-count">${residents.length}</span></h3>${resList}${join}</section>
+    return `<section class="t20tk-fab-section">${sectionHead('shield', 'Situação')}${metrics}${secList}${invader}</section>
+      <section class="t20tk-fab-section">${sectionHead('users', 'Residentes', residents.length)}${resList}${join}</section>
       ${benefits}${actions}`;
   }
 
@@ -224,9 +225,9 @@ export class BasesApp extends ApplicationV2 {
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="build" data-id="${c.id}" ${check.ok ? '' : 'disabled'}><i class="fa-solid fa-trowel-bricks" inert></i> Construir</button>` : ''
       });
     }).join('')}</ol>`;
-    return `<section class="t20tk-fab-section"><h3>Construídos <span class="t20tk-count">${state.rooms.length}/${maxRooms(state)}</span></h3>${built}</section>
+    return `<section class="t20tk-fab-section">${sectionHead('home', 'Construídos', `${state.rooms.length}/${maxRooms(state)}`)}${built}</section>
       ${manage ? this.#renderWork() : ''}
-      <section class="t20tk-fab-section"><h3>Construir um cômodo</h3><p class="t20tk-bz-note">Cada cômodo: ação entre aventuras, ${tib(BUILD_COST)} e teste com CD ${roomDC(state.porte)} (20 + cômodos que a base pode ter). O dinheiro é gasto mesmo se falhar.${full ? ' A base está cheia: amplie o porte para construir mais.' : ''}</p>${catalog}</section>`;
+      <section class="t20tk-fab-section">${sectionHead('hammer', 'Construir um cômodo')}<p class="t20tk-bz-note">Cada cômodo: ação entre aventuras, ${tib(BUILD_COST)} e teste com CD ${roomDC(state.porte)} (20 + cômodos que a base pode ter). O dinheiro é gasto mesmo se falhar.${full ? ' A base está cheia: amplie o porte para construir mais.' : ''}</p>${catalog}</section>`;
   }
 
   #renderFurniture(base) {
@@ -254,9 +255,9 @@ export class BasesApp extends ApplicationV2 {
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="buy" data-id="${m.id}"><i class="fa-solid fa-cart-shopping" inert></i> Comprar</button>` : ''
       });
     }).join('')}</ol>`;
-    return `<section class="t20tk-fab-section"><h3>Na base <span class="t20tk-count">${state.furniture.length}</span></h3>${owned}</section>
+    return `<section class="t20tk-fab-section">${sectionHead('package', 'Na base', state.furniture.length)}${owned}</section>
       ${manage ? this.#renderWork({ test: false }) : ''}
-      <section class="t20tk-fab-section"><h3>Comprar mobília</h3><p class="t20tk-bz-note">Mobílias são itens comuns: compradas, fabricadas (equipamento de aventura) ou achadas como tesouro. Uma por cômodo (a sala de estar aceita três); o efeito depende do cômodo. Achou ou fabricou? O mestre marca "sem custo".</p>${catalog}</section>`;
+      <section class="t20tk-fab-section">${sectionHead('store', 'Comprar mobília')}<p class="t20tk-bz-note">Mobílias são itens comuns: compradas, fabricadas (equipamento de aventura) ou achadas como tesouro. Uma por cômodo (a sala de estar aceita três); o efeito depende do cômodo. Achou ou fabricou? O mestre marca "sem custo".</p>${catalog}</section>`;
   }
 
   #renderNew() {
@@ -268,7 +269,7 @@ export class BasesApp extends ApplicationV2 {
     const cost = this.ui.mode === 'construir' ? BUILD_COST : this.ui.mode === 'comprar' ? porte.cost * BUY_FACTOR : 0;
     const table = `<table class="t20tk-gr-table t20tk-ba-table"><thead><tr><th>Porte</th><th>Custo</th><th>Manutenção</th><th>Cômodos</th><th>Exemplos</th></tr></thead><tbody>${PORTES.map(p => `<tr><th scope="row">${p.label}</th><td>${tib(p.cost)}</td><td>${tib(p.upkeep)}</td><td>${p.rooms}</td><td>${escapeHtml(p.examples)}</td></tr>`).join('')}</tbody></table>`;
     const canAct = gm || (a?.isOwner && a.type === 'character');
-    return `<section class="t20tk-fab-section" data-bases-new>
+    return `<section class="t20tk-fab-section" data-bases-new>${sectionHead('castle', 'Nova base')}
       <div class="t20tk-loja-grid">
         <label class="t20tk-pl-field">Nome <input type="text" name="name" value="${escapeHtml(this.ui.name)}" placeholder="Ex.: Torre do Vigia"></label>
         <label class="t20tk-pl-field">Tipo <select name="tipo">${TIPOS.map(t => opt(t.id, `${t.label} — ${t.short}`, t.id === this.ui.tipo)).join('')}</select></label>
@@ -279,7 +280,25 @@ export class BasesApp extends ApplicationV2 {
     </section>
     ${this.ui.mode === 'receber' ? '' : this.#renderWork({ test: this.ui.mode === 'construir' })}
     <div class="t20tk-wz-chips t20tk-loja-actions"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="create" ${canAct ? '' : 'disabled'}><i class="fa-solid fa-chess-rook" inert></i> ${this.ui.mode === 'construir' ? 'Construir' : this.ui.mode === 'comprar' ? 'Comprar' : 'Criar'} a base</button></div>
-    <section class="t20tk-fab-section"><h3>Tabela 3-6: características de bases</h3>${table}</section>`;
+    <section class="t20tk-fab-section">${sectionHead('scroll', 'Tabela 3-6: características de bases')}<div class="t20tk-mx-table">${table}</div></section>`;
+  }
+
+  /** Coluna lateral de quem ainda não tem base: o que a escolha atual custa e pede. */
+  #renderNewSide() {
+    const porte = porteOf(this.ui.mode === 'construir' ? 'min' : this.ui.porte);
+    const cost = this.ui.mode === 'construir' ? BUILD_COST : this.ui.mode === 'comprar' ? porte.cost * BUY_FACTOR : 0;
+    const t = tipoOf(this.ui.tipo);
+    const kv = [
+      ['coins', 'Custo', cost ? tib(cost) : 'nenhum', 'gold'],
+      ['dice', 'Teste', this.ui.mode === 'construir' ? `Nobreza CD ${BUILD_DC}` : 'nenhum'],
+      ['home', 'Porte', porte.label],
+      ['clock', 'Manutenção', `${tib(porte.upkeep)} por aventura`],
+      ['package', 'Cômodos', String(porte.rooms)]
+    ];
+    return `<h4 class="t20tk-gr-sidehead">${ico('castle')}Resumo</h4>
+      <ul class="t20tk-gr-kv">${kv.map(([i, l, v, tone]) => `<li>${ico(i)}<span>${l}</span><b${tone ? ` data-tone="${tone}"` : ''}>${escapeHtml(v)}</b></li>`).join('')}</ul>
+      ${t ? `<p class="t20tk-gr-callout">${ico('star')}${escapeHtml(t.label)}: ${escapeHtml(t.short)}</p>` : ''}
+      <p class="t20tk-bz-note">Construir faz uma base mínima; para começar maior, compre pronta (${BUY_FACTOR} × o custo da tabela) ou amplie depois.</p>`;
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
