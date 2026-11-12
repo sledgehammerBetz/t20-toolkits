@@ -19,7 +19,11 @@
  *   preço; não podem ser matérias-primas nem revendidos (o item comprado assim não aparece em Vender).
  * - Autoridade Eclesiástica (Clérigo, JdA p. 56): metade do preço em itens alquímicos e poções no templo da sua
  *   divindade (o mestre marca o deus do templo na loja); no templo de Wynna também pergaminhos (Deuses de Arton).
+ * - Bazar (Negócio ou construção de Domínio): itens mundanos (não superiores, não mágicos) com o preço 10% a seu favor,
+ *   comprando ou vendendo. Forjaria (Negócio): 20% de desconto em itens superiores. Empório (Domínio): uma vez por
+ *   aventura, um item superior com o preço 10% a seu favor (o jogador marca no balcão; vale para o mais caro).
  * Quebra-galho e Autoridade não dizem se somam com barganha: como os outros, valem como alternativa (o melhor).
+ * Bazar, Forjaria e Empório também não dizem: idem.
  * - Venda: o mestre define a fração do preço que a loja paga (padrão metade).
  * - Magias como pergaminho ou poção (JdA cap. 8): preço T$ 30 × PM² (o custo da magia; na poção, mais os
  *   aprimoramentos escolhidos). Poção só de magia com alvo ou área (Granada se tiver área, Óleo se o alvo for objeto).
@@ -170,7 +174,7 @@ export const natoPct = total => (n(total) >= 20 ? Math.min(100, 60 + 10 * Math.f
  * Ativos na comunidade (o jogador marca no balcão): `contactsActive`, `smokestoneActive`, `principadoActive`,
  * `quebraGalho` (comprando usados); `nato`: % do Negociante Nato (0 = sem teste); `temple`: deus do templo da loja.
  */
-export function traderPerks(powerNames = [], { contactsActive = false, smokestoneActive = false, principadoActive = false, quebraGalho = false, nato = 0, origin = '', god = '', temple = '' } = {}) {
+export function traderPerks(powerNames = [], { contactsActive = false, smokestoneActive = false, principadoActive = false, quebraGalho = false, nato = 0, origin = '', god = '', temple = '', structures = {}, emporioActive = false } = {}) {
   const names = powerNames.map(foldName);
   const has = k => names.includes(k);
   const sellers = ['negociacao', 'comerciante'].filter(has);
@@ -192,7 +196,11 @@ export function traderPerks(powerNames = [], { contactsActive = false, smokeston
     hasNato: has('negociante nato'),
     hasAutoridade,
     autoridade: hasAutoridade && atTemple,
-    autoridadeScrolls: hasAutoridade && atTemple && foldName(temple) === 'wynna'
+    autoridadeScrolls: hasAutoridade && atTemple && foldName(temple) === 'wynna',
+    bazar: structures.bazar ? 10 : 0,
+    forjaria: structures.forjaria ? 20 : 0,
+    hasEmporio: !!structures.emporio,
+    emporio: !!structures.emporio && !!emporioActive
   };
 }
 
@@ -207,7 +215,9 @@ export function buyTags(entry = {}) {
   const special = !!(entry.forge || entry.upgrade || entry.spell);
   const used = !special && !['magicos', 'pocoes', 'aprimorar'].includes(entry.category) && !/materia-prima|materias-primas/.test(name);
   const scroll = entry.category === 'pocoes' && entry.tipo === 'scroll';
-  return { firearm: !!firearm, used, alchemy: entry.category === 'alquimia', potion: entry.category === 'pocoes' && !scroll, scroll };
+  const plain = !special && !['magicos', 'pocoes', 'aprimorar'].includes(entry.category);
+  const superior = (!!entry.forge && !entry.forge.pick?.enchants?.length) || (!!entry.upgrade && !entry.upgrade.after?.enchants?.length);
+  return { firearm: !!firearm, used, plain, superior, alchemy: entry.category === 'alquimia', potion: entry.category === 'pocoes' && !scroll, scroll };
 }
 
 /**
@@ -217,21 +227,26 @@ export function buyTags(entry = {}) {
  * `traderPerks`.
  * Compra: vale o maior desconto entre barganha (+ Membro do Principado, que soma com ela), Contatos no Submundo (itens
  * mundanos, poções e pergaminhos), Fornecedor de Smokestone (armas de fogo e munição), Quebra-galho (metade, item usado)
- * e Autoridade Eclesiástica (metade em alquímicos e poções, e pergaminhos no templo de Wynna). Venda: vale o melhor entre
- * barganha, Negociação/Comerciante (+10%) e Negociante Nato (% do preço do livro).
+ * e Autoridade Eclesiástica (metade em alquímicos e poções, e pergaminhos no templo de Wynna), Bazar (mundanos, 10%),
+ * Forjaria (superiores, 20%) e Empório (o superior mais caro, 10%). Venda: vale o melhor entre
+ * barganha, Negociação/Comerciante (+10%), Negociante Nato (% do preço do livro), Bazar e Empório.
  * `buyAdj` / `sellAdj`: ajuste manual (fatores de fora do sistema), em % do preço, somado no fim: compra −10 = 10% mais
  * barato; venda +10 = recebe 10% a mais (sobre o que a loja paga).
  * Devolve { lines: [{ ...line, base, total, pct, why, used }], buy, sell, net } (net > 0 = o personagem paga).
  */
 export function settle(lines = [], { barganha = 0, perks = {}, buyAdj = 0, sellAdj = 0 } = {}) {
   const bAdj = n(buyAdj), sAdj = n(sellAdj);
-  const out = lines.map(l => {
+  // Empório: uma vez por aventura, o item superior mais caro do balcão (compra ou venda).
+  const emporioAt = perks.emporio ? lines.reduce((best, l, i) => (l.superior && n(l.unitTC) * n(l.qty) > (best < 0 ? -1 : n(lines[best].unitTC) * n(lines[best].qty)) ? i : best), -1) : -1;
+  const out = lines.map((l, i) => {
     const qty = Math.max(0, Math.floor(n(l.qty)));
     const base = Math.max(0, Math.floor(n(l.unitTC))) * qty;
     if (l.side === 'sell') {
       const opts = [[barganha, 'barganha'], [n(perks.sellBonus), perks.sellSource || 'Negociação']].filter(([p]) => p > 0)
         .map(([p, why]) => ({ total: Math.floor(base * (100 + p) / 100), why }));
       if (n(perks.nato) > 0 && n(l.listTC) > 0) opts.push({ total: Math.floor(n(l.listTC) * qty * n(perks.nato) / 100), why: `Negociante Nato (${perks.nato}%)` });
+      if (l.plain && n(perks.bazar)) opts.push({ total: Math.floor(base * (100 + n(perks.bazar)) / 100), why: 'Bazar' });
+      if (i === emporioAt) opts.push({ total: Math.floor(base * 110 / 100), why: 'Empório' });
       const best = opts.filter(o => o.total > base).sort((a, b) => b.total - a.total)[0];
       const chosen = best?.total ?? base;
       const total = Math.max(0, Math.floor(chosen + base * sAdj / 100));
@@ -241,6 +256,9 @@ export function settle(lines = [], { barganha = 0, perks = {}, buyAdj = 0, sellA
     const opts = [[n(barganha) + pr, [barganha > 0 ? 'barganha' : '', pr ? 'Membro do Principado' : ''].filter(Boolean).join(' + ')]];
     if (l.mundane !== false) opts.push([n(perks.contacts), 'Contatos no Submundo']);
     if (l.firearm) opts.push([n(perks.smokestone), 'Fornecedor de Smokestone']);
+    if (l.plain && n(perks.bazar)) opts.push([n(perks.bazar), 'Bazar']);
+    if (l.superior && n(perks.forjaria)) opts.push([n(perks.forjaria), 'Forjaria']);
+    if (i === emporioAt) opts.push([10, 'Empório']);
     if (perks.autoridade && (l.alchemy || l.potion || (perks.autoridadeScrolls && l.scroll))) opts.push([50, 'Autoridade Eclesiástica']);
     if (l.used && perks.quebraGalho) opts.push([50, 'Quebra-galho']); // por último: no empate, melhor o item que se revende
     const [pct, why] = opts.filter(([p]) => p > 0).sort((a, b) => b[0] - a[0])[0] ?? [0, ''];

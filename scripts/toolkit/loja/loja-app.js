@@ -66,7 +66,7 @@ export class LojaApp extends ApplicationV2 {
     this.actor = actor;
     this.ui = { view: view ?? 'vitrine', category: '', query: '', circle: 0 };
     this.cart = emptyCart();
-    this.deal = { barganha: null, contacts: false, smokestone: false, principado: false, quebraGalho: false, nato: 0, natoTotal: null, extra: 0, buyAdj: 0, sellAdj: 0 };
+    this.deal = { barganha: null, contacts: false, smokestone: false, principado: false, quebraGalho: false, nato: 0, natoTotal: null, emporio: false, extra: 0, buyAdj: 0, sellAdj: 0 };
     this.goods = null;
     this._hooks = [];
   }
@@ -100,7 +100,7 @@ export class LojaApp extends ApplicationV2 {
   /** O que o jogador marcou no balcão, no formato de `traderInfo`. */
   dealOpts() {
     const d = this.deal;
-    return { contactsActive: d.contacts, smokestoneActive: d.smokestone, principadoActive: d.principado, quebraGalho: d.quebraGalho, nato: d.nato, ...this.adj() };
+    return { contactsActive: d.contacts, smokestoneActive: d.smokestone, principadoActive: d.principado, quebraGalho: d.quebraGalho, nato: d.nato, emporioActive: d.emporio, ...this.adj() };
   }
 
   /** Ajuste manual de compra e venda (fatores de fora do sistema), em % do preço. */
@@ -199,6 +199,11 @@ export class LojaApp extends ApplicationV2 {
     if (p.hasQuebraGalho) out.push(check('quebraGalho', d.quebraGalho, 'Quebra-galho: comprar usados em cidade ou metrópole (metade do preço em itens mundanos não superiores; não podem ser revendidos)'));
     if (p.hasNato) out.push(`<p class="t20tk-loja-line-note">${ico('star')}Negociante Nato: ${d.natoTotal === null ? `vende por 60% ou mais nesta comunidade se passar. ${test('nato')}` : d.nato ? `Diplomacia ${d.natoTotal}, vende por ${d.nato}% do preço (não soma com barganha).` : `Diplomacia ${d.natoTotal}, sem efeito nesta comunidade.`} ${d.natoTotal === null ? '' : test('nato', 'testar em outra comunidade')}</p>`);
     if (p.hasAutoridade) out.push(`<p class="t20tk-loja-line-note">${ico('star')}Autoridade Eclesiástica: ${p.autoridade ? `templo de ${escapeHtml(this.shop.temple)}, metade do preço em alquímicos e poções${p.autoridadeScrolls ? ' e pergaminhos' : ''}.` : 'vale só em loja de templo da sua divindade (o mestre marca na aba Mestre).'}</p>`);
+    const st = info.structures ?? { sources: [] };
+    if (st.bazar) out.push(`<p class="t20tk-loja-line-note">${ico('store')}Bazar: itens mundanos (não superiores, não mágicos) com o preço 10% a seu favor, comprando ou vendendo; não soma com barganha.</p>`);
+    if (st.forjaria) out.push(`<p class="t20tk-loja-line-note">${ico('hammer')}Forjaria: 20% de desconto em itens superiores; não soma com barganha.</p>`);
+    if (p.hasEmporio) out.push(check('emporio', d.emporio, 'Empório: usar nesta compra (uma vez por aventura; 10% a seu favor no item superior mais caro do balcão)'));
+    if (st.sources.length) out.push(`<p class="t20tk-loja-line-note">${ico('castle')}De negócios e domínios: ${escapeHtml(st.sources.join(', '))}.</p>`);
     return out.join('');
   }
 
@@ -218,7 +223,7 @@ export class LojaApp extends ApplicationV2 {
     return `<div class="t20tk-loja-counter t20tk-gr-sidebox t20tk-loja-rates"><h4 class="t20tk-gr-sidehead">${ico('sliders')}Porcentagens</h4>
       ${buy ? row('buyAdj', 'Compra', a.buyAdj, r.buy, r.buyParts, 'Negativo baixa o preço de compra; positivo encarece.') : ''}
       ${sell ? row('sellAdj', 'Venda', a.sellAdj, r.sell, r.sellParts, 'Positivo aumenta o que a loja paga; negativo diminui.') : ''}
-      <p class="t20tk-loja-line-note">Descontos de categoria (Contatos, Smokestone, Quebra-galho, Autoridade) aparecem em cada item.</p></div>`;
+      <p class="t20tk-loja-line-note">Descontos de categoria (Contatos, Smokestone, Quebra-galho, Autoridade, Bazar, Forjaria, Empório) aparecem em cada item.</p></div>`;
   }
 
   #renderStatus(info) {
@@ -633,7 +638,7 @@ export class LojaApp extends ApplicationV2 {
     el.querySelector('select[name="upMaterial"]')?.addEventListener('change', ev => { if (this.ui.upPick) { this.ui.upPick = { ...this.ui.upPick, material: ev.target.value }; this.render(); } });
     el.querySelectorAll('.t20tk-loja-counter').forEach(box => box.addEventListener('change', ev => {
       const t = ev.target;
-      if (['contacts', 'smokestone', 'principado', 'quebraGalho'].includes(t.name)) { this.deal[t.name] = t.checked; this.render(); }
+      if (['contacts', 'smokestone', 'principado', 'quebraGalho', 'emporio'].includes(t.name)) { this.deal[t.name] = t.checked; this.render(); }
       else if (t.name === 'extra') { this.deal.extra = Number(t.value) || 0; this.render(); }
       else if (['buyAdj', 'sellAdj'].includes(t.name)) { this.deal[t.name] = Math.max(-100, Math.min(100, Math.round(Number(t.value) || 0))); this.render(); }
     }));
@@ -798,6 +803,7 @@ export class LojaApp extends ApplicationV2 {
       if (done) {
         this.cart = emptyCart();
         this.resetDeal();
+        if (done.result.lines.some(l => l.why?.includes('Empório'))) this.deal.emporio = false;
       }
     } catch (error) {
       console.error('[T20 Toolkit] Loja:', error);

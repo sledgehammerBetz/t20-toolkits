@@ -117,6 +117,36 @@ export function lojaBatch(context) {
     });
 
 
+    it('Bazar, Forjaria e Empório: lidos de negócios e domínios, valem o melhor (Empório no superior mais caro)', async () => {
+      const savedBiz = game.settings.get('t20-toolkit', 'negocios'), savedDom = game.settings.get('t20-toolkit', 'dominios');
+      try {
+        const dono = await makeActor('Dono de Bazar', {});
+        await game.settings.set('t20-toolkit', 'negocios', { list: [{ id: 'tk-n1', name: 'Mercearia', ownerId: dono.id, level: 2, assets: ['bazar', 'forjaria'] }] });
+        await game.settings.set('t20-toolkit', 'dominios', { list: [{ id: 'tk-d1', name: 'Vila', regentId: dono.id, level: 1, buildings: ['bazar', 'emporio'] }] });
+        const st = A.priceStructures(dono);
+        assert.include(st, { bazar: true, forjaria: true, emporio: true });
+        const perks = A.traderInfo(dono, { emporioActive: true }).perks;
+        assert.include(perks, { bazar: 10, forjaria: 20, emporio: true });
+        const tag = e => R.buyTags(e);
+        const lines = [
+          { side: 'buy', unitTC: 100, qty: 1, ...tag({ category: 'aventura', name: 'Corda' }) },
+          { side: 'buy', unitTC: 1000, qty: 1, ...tag({ category: 'armas', name: 'Espada', forge: { pick: { enchants: [] } } }) },
+          { side: 'buy', unitTC: 400, qty: 1, ...tag({ category: 'armas', name: 'Adaga', forge: { pick: { enchants: [] } } }) },
+          { side: 'sell', unitTC: 100, qty: 1, plain: true }
+        ];
+        const r = R.settle(lines, { barganha: 0, perks });
+        assert.deepEqual(r.lines.map(l => l.total), [90, 800, 320, 110]);
+        assert.deepEqual(r.lines.map(l => l.why), ['Bazar', 'Forjaria', 'Forjaria', 'Bazar']);
+        const noForja = R.settle(lines, { barganha: 0, perks: { ...perks, forjaria: 0 } });
+        assert.deepEqual(noForja.lines.map(l => l.why), ['Bazar', 'Empório', '', 'Bazar'], 'Empório só no superior mais caro');
+        assert.equal(R.settle(lines, { barganha: 20, perks }).lines[0].why, 'barganha', 'barganha 20% vence o Bazar');
+      } finally {
+        await game.settings.set('t20-toolkit', 'negocios', savedBiz ?? {});
+        await game.settings.set('t20-toolkit', 'dominios', savedDom ?? {});
+      }
+    });
+
+
     it('Negociante Nato: 60% com 20, +10% a cada 10, até 100%; não soma com barganha', () => {
       assert.deepEqual([19, 20, 29, 30, 45, 70].map(R.natoPct), [0, 60, 60, 70, 80, 100]);
       const perks = R.traderPerks(['Negociante Nato', 'Negociação'], { nato: 70 });

@@ -16,6 +16,9 @@ import {
 } from './loja-rules.js';
 import { forgeCategory, currentUpgrades, upgradeFields } from '../fabricacao/forja-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
+import { businessesFor } from '../negocios/negocios-actions.js';
+import { activeAssets } from '../negocios/negocios-rules.js';
+import { getDomains, beneficiaryOf } from '../dominios/dominios-actions.js';
 
 export const SETTING = 'loja';
 
@@ -218,6 +221,28 @@ export async function extraGoods(actor, cart, goods, shop = getShop()) {
 /* ---------- ficha ---------- */
 
 /**
+ * Construções que mexem em preço e valem para o personagem: { bazar, forjaria, emporio, sources: [nomes] }.
+ * Negócios: ativos do negócio que o personagem aproveita (dono ou grupo). Domínios: construção cujo beneficiário é ele
+ * (indicado ou, sem indicação, o regente).
+ */
+export function priceStructures(actor) {
+  const out = { bazar: false, forjaria: false, emporio: false, sources: [] };
+  if (!actor) return out;
+  try {
+    for (const b of businessesFor(actor)) {
+      const ids = activeAssets(b).map(a => a.id);
+      for (const k of ['bazar', 'forjaria']) if (ids.includes(k)) { out[k] = true; out.sources.push(`${k === 'bazar' ? 'Bazar' : 'Forjaria'} (negócio ${b.name})`); }
+    }
+    for (const d of getDomains()) {
+      for (const k of ['bazar', 'emporio']) {
+        if (d.buildings?.includes(k) && beneficiaryOf(d, k) === actor.id) { out[k] = true; out.sources.push(`${k === 'bazar' ? 'Bazar' : 'Empório'} (domínio ${d.name})`); }
+      }
+    }
+  } catch (err) { console.warn('[T20 Toolkit] Loja: não consegui ler negócios e domínios.', err); }
+  return out;
+}
+
+/**
  * O que a janela precisa da ficha. `deal`: o que o jogador marcou no balcão ({ contactsActive, smokestoneActive,
  * principadoActive, quebraGalho, nato }); o templo vem da loja.
  */
@@ -225,9 +250,10 @@ export function traderInfo(actor, deal = {}, shop = getShop()) {
   const dipl = sheetSkills(actor).find(s => s.key === 'dipl') ?? { key: 'dipl', label: 'Diplomacia', value: 0 };
   const det = actor?.system?.detalhes ?? {};
   const origin = [det.origem, ...[...(actor?.items ?? [])].filter(i => i.type === 'origem').map(i => i.name)].filter(Boolean).join(' ');
-  const perks = traderPerks(actorPowers(actor).map(p => p.name), { ...deal, origin, god: det.divindade ?? '', temple: shop?.temple ?? '' });
+  const structures = priceStructures(actor);
+  const perks = traderPerks(actorPowers(actor).map(p => p.name), { ...deal, origin, god: det.divindade ?? '', temple: shop?.temple ?? '', structures });
   const coins = coinsOf(actor);
-  return { coins, money: totalTC(coins), dipl, perks, offended: offendedUntil(actor) };
+  return { coins, money: totalTC(coins), dipl, perks, structures, offended: offendedUntil(actor) };
 }
 
 /** Até quando o negociante está ofendido com o personagem (segundos do mundo), ou 0. */
@@ -302,7 +328,12 @@ export function cartLines(actor, cart, goods, shop = getShop()) {
   const mine = sellable(actor, shop);
   for (const [id, qty] of Object.entries(cart.sell ?? {})) {
     const s = mine.find(x => x.item.id === id);
-    if (s && qty > 0) lines.push({ side: 'sell', id, name: s.item.name, img: s.item.img, qty: Math.min(qty, s.units), unitTC: s.unitTC, listTC: toTC(s.price), pack: s.pack, max: s.units });
+    if (!s || !(qty > 0)) continue;
+    const st = currentUpgrades(s.item);
+    const special = st.upgrades.length > 0 || st.enchants.length > 0 || !!st.material;
+    const plain = !special && !['magicos', 'pocoes'].includes(s.category);
+    const superior = (st.upgrades.length > 0 || !!st.material) && !st.enchants.length && s.category !== 'magicos';
+    lines.push({ side: 'sell', id, name: s.item.name, img: s.item.img, qty: Math.min(qty, s.units), unitTC: s.unitTC, listTC: toTC(s.price), plain, superior, pack: s.pack, max: s.units });
   }
   return lines;
 }
