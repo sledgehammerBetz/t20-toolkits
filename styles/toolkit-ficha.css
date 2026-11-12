@@ -19,6 +19,7 @@
 .t20tk-ficha :where(button) { font-family: var(--t20-font-ui); box-shadow: none; text-shadow: none; line-height: 1.2; cursor: pointer; }
 .t20tk-ficha :is(button, input, select, a, [tabindex]):focus-visible { outline: 2px solid var(--t20-focus-ring); outline-offset: 2px; }
 .t20tk-ficha .t20tk-fc-spacer { flex: 1; }
+.t20tk-ficha [hidden] { display: none !important; } /* filtro de poderes e painel: o display das regras abaixo não pode vencer o hidden */
 
 /* Cabeçalho */
 .t20tk-fc-header { display: flex; align-items: center; gap: 16px; padding: 16px var(--fc-pad); background: var(--t20-bg-surface); border-bottom: 1px solid var(--t20-border-subtle); flex-wrap: wrap; }

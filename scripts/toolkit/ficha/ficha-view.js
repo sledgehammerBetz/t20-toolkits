@@ -9,6 +9,12 @@ import {
   powerCost, shortDescription, barPct, ACTION_GROUPS, NO_FOLDER
 } from './ficha-rules.js';
 
+/** HTML do texto do item (já enriquecido pelo sistema no getData) limpo pelo Foundry: tira scripts e eventos (onerror…). */
+export const safeHtml = html => {
+  const clean = globalThis.foundry?.utils?.cleanHTML;
+  return typeof clean === "function" ? clean(String(html ?? "")) : escapeHtml(html);
+};
+
 const ico = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
 const sign = n => { const v = Number(n) || 0; return v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : '0'; };
 const ATTR_ABBR = { for: 'FOR', des: 'DES', con: 'CON', int: 'INT', sab: 'SAB', car: 'CAR' };
@@ -98,7 +104,7 @@ export function rowHTML(item, ctx = {}) {
       <a class="t20tk-fc-row-name" data-fc="summary">${escapeHtml(item.name)}</a>
       ${desc ? `<p class="t20tk-fc-row-desc">${escapeHtml(shortDescription(desc))}</p>` : ''}
       <div class="t20tk-fc-chips">${chips.join('')}</div>
-      <div class="t20tk-fc-row-full" hidden>${desc}</div>
+      <div class="t20tk-fc-row-full" hidden>${safeHtml(desc)}</div>
     </div>
     ${prep}
     ${owner && usable ? '<button type="button" class="t20tk-fc-use" data-fc="use">Usar</button>' : '<span class="t20tk-fc-use-gap"></span>'}
@@ -185,7 +191,7 @@ const legacy = (html, cls = '') => `<div class="t20tk-fc-legacy ${cls}">${html}<
 export function blockHTML(id, data, ctx, asTab) {
   switch (id) {
     case 'atributos': return sectionWrap(id, atributosHTML(data, ctx));
-    case 'pericias': return sectionWrap(id, periciasHTML(data, ctx, asTab), { extra: ctx.editMode ? '' : '' });
+    case 'pericias': return sectionWrap(id, periciasHTML(data, ctx, asTab));
     case 'favoritos': return sectionWrap(id, favoritosHTML(data, ctx));
     case 'poderes': return sectionWrap(id, poderesHTML(data, ctx), { title: !asTab });
     case 'magias': return sectionWrap(id, magiasHTML(data, ctx), { title: !asTab });

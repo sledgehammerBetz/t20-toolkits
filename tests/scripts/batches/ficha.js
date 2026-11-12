@@ -138,6 +138,27 @@ export function fichaBatch(context) {
       assert.isNull(vit.querySelector('[data-fc="use"]'), 'passivo sem Usar');
     });
 
+    it('filtro esconde de verdade as linhas que não batem', () => {
+      const r = root();
+      const input = r.querySelector('[data-fc="filter"]');
+      input.value = 'golpe';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      const rows = [...r.querySelectorAll('[data-fc-block="poderes"] .t20tk-fc-row')];
+      const shown = rows.filter(li => getComputedStyle(li).display !== 'none').map(li => li.querySelector('.t20tk-fc-row-name').textContent);
+      assert.deepEqual(shown, ['Golpe de Teste']);
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      assert.equal(rows.filter(li => getComputedStyle(li).display !== 'none').length, 3);
+    });
+
+    it('texto do poder entra limpo (sem scripts nem eventos)', async () => {
+      const V = await tk('ficha/ficha-view.js');
+      const html = V.safeHtml('<p>Ok <img src="x" onerror="alert(1)"><script>alert(2)</script></p>');
+      assert.notInclude(html, 'onerror');
+      assert.notInclude(html, '<script');
+      assert.include(html, 'Ok');
+    });
+
     it('trocar o agrupamento grava o layout do usuário e redesenha', async () => {
       await rerender(() => root().querySelector('[data-fc="group"][data-value="tipo"]').click());
       assert.equal(game.settings.get('t20-toolkit', 'fichaPrefs').atores[actor.id].grouping, 'tipo');
