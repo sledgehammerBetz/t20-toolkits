@@ -17,6 +17,7 @@ import { registerDominiosSetting } from './dominios/dominios-actions.js';
 import { registerHomebrewSetting, applyHomebrew } from './homebrew/homebrew-actions.js';
 import { installSocket } from './core/socket.js';
 import { registerOriginTagSetting, installOriginTags } from './planner/origin-tags.js';
+import { registerFichaSettings, registerFichaSheet } from './ficha/ficha-sheet.js';
 import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-migration.js';
 
 import { renderToolkitHub } from './ui/hub-view.js';
@@ -137,6 +138,7 @@ if (globalThis.Hooks?.once) {
     registerDominiosSetting();
     registerHomebrewSetting();
     registerOriginTagSetting();
+    registerFichaSettings();
     game.settings.registerMenu?.(MODULE_ID, 'tableRulesMenu', { name: 'Regras da mesa', label: 'Abrir Regras da mesa', hint: 'Regras opcionais dos livros e homebrews (atributos, raças e devoções abertas, complicações, idade, origens, distinções) e ferramentas de Mesa (rerolar, Desfazer dano, prévia, régua de alcance).', icon: 'fa-solid fa-scale-balanced', type: RegrasApp, restricted: true });
     globalThis.game.t20Toolkit=createApi({
       features:TOOLKIT_FEATURES, openToolkitHub, casterContext, reloadCompendiums, readGrimorio,
@@ -164,6 +166,7 @@ if (globalThis.Hooks?.once) {
     import('./core/money-monitor.js').then(m=>m.installMoneyMonitor()).catch(error=>console.error('[T20 Toolkit] Monitor de dinheiro:',error));
     import('./encontros/encontros-actions.js').then(m=>m.installEncontros()).catch(error=>console.error('[T20 Toolkit] Encontros:',error));
     installOriginTags();
+    try { registerFichaSheet(); } catch(error) { console.error('[T20 Toolkit] Ficha modular:',error); }
   });
   Hooks.once('ready',async()=>{
     installSocket();
