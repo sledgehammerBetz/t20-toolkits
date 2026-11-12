@@ -112,6 +112,8 @@ export const paletteButton = ({ action = 'data-action="theme"' } = {}) =>
 /** Aplica tema e preset em todas as janelas do Toolkit abertas, sem redesenhar nada. */
 export function paintTheme(theme, doc = globalThis.document, preset = getToolkitPreset()) {
   if (!doc?.querySelectorAll) return;
+  // Cor de destaque do chat (pergaminho sempre claro): a do modo claro do preset.
+  doc.body?.style?.setProperty?.('--t20tk-chat-accent', (TOOLKIT_PRESETS.find(p => p.id === preset) ?? TOOLKIT_PRESETS[0]).swatch[0]);
   const next = theme === 'dark' ? 'light' : 'dark';
   for (const shell of doc.querySelectorAll('.t20tk-shell, .t20tk-ficha')) {
     shell.classList.remove('theme-light', 'theme-dark');

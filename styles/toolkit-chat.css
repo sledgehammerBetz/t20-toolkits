@@ -66,3 +66,74 @@
 .t20tk-test-status[data-state="fail"] { color: light-dark(#AA2B38, #FFA1A8); }
 .t20tk-test-status[data-state="pending"] { font-weight: 400; font-style: italic; }
 .t20tk-chat .t20tk-test-remind { display: block; width: calc(100% - 20px); margin: 0 10px 8px; }
+
+/* ==========================================================================
+ * Visual do Figma (página "Chat") — ligado por body.t20tk-chat-skin (configuração "Visual do Toolkit no chat",
+ * ui/chat-skin.js). Cartões de item do Tormenta20 (ataque, magia, poder) e cartões do Toolkit. A cor de destaque
+ * vem do preset (--t20tk-chat-accent, modo claro: o pergaminho do chat é sempre claro).
+ * ========================================================================== */
+body.t20tk-chat-skin { --t20tk-chat-ink: #191813; --t20tk-chat-soft: #5a4e44; --t20tk-chat-line: rgb(25 24 19 / .2); --t20tk-chat-alt: rgb(25 24 19 / .06); }
+body.t20tk-chat-skin .t20tk-chat { --c-accent: var(--t20tk-chat-accent, #a41d2c); --c-tone: var(--c-accent); }
+body.t20tk-chat-skin .t20tk-chat header { box-shadow: none; border-bottom: 2px solid var(--c-tone); }
+body.t20tk-chat-skin .t20tk-chat-icon { flex-basis: 36px; width: 36px; height: 36px; border-radius: 50%; background: var(--c-accent); color: #fff; }
+body.t20tk-chat-skin .t20tk-chat header strong { font-variant: small-caps; font-size: 15px; }
+
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card {
+  margin: 2px 0; border: 1px solid var(--t20tk-chat-line); border-radius: 8px; overflow: hidden;
+  background: rgb(255 255 255 / .35); color: var(--t20tk-chat-ink); font-family: var(--font-body, "Signika", sans-serif); font-size: 12px;
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .card-header {
+  display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 10px; border: 0;
+  border-bottom: 2px solid var(--t20tk-chat-accent, #a41d2c); background: var(--t20tk-chat-alt);
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .card-header img {
+  flex: 0 0 36px; width: 36px; height: 36px; border: 2px solid var(--t20tk-chat-accent, #a41d2c); border-radius: 50%; object-fit: cover; background: #fff;
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .card-header h3 {
+  flex: 1; min-width: 0; margin: 0; border: 0; font-family: "T20 Cinzel", "Cinzel", Georgia, serif; font-variant: small-caps;
+  font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--t20tk-chat-ink);
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .card-header .chat-spend-mana {
+  flex: 0 0 auto; width: auto; line-height: 22px; padding: 0 9px; border: 1px solid var(--t20tk-chat-accent, #a41d2c); border-radius: 11px;
+  background: var(--t20tk-chat-accent, #a41d2c); color: #fff; font-size: 11px; font-weight: 700;
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .card-item-header { padding: 6px 10px 0; color: var(--t20tk-chat-soft); }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .card-item-header h4 { margin: 0; border: 0; font-size: 11px; font-weight: 700; color: var(--t20tk-chat-accent, #a41d2c); }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .card-content { padding: 6px 10px; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .row {
+  margin: 0; padding: 8px 10px 0; border-top: 1px solid var(--t20tk-chat-line);
+  font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--t20tk-chat-soft);
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .row:first-of-type { border-top: 0; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 10px 8px; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-roll { flex: 1 1 100%; margin: 0; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-result {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; margin: 0; padding: 0; border: 0; background: none;
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-formula {
+  grid-column: 1; grid-row: 1; margin: 0; padding: 0; border: 0; background: none; text-align: left; font-size: 12px; color: var(--t20tk-chat-ink);
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-tooltip { grid-column: 1 / -1; grid-row: 2; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-total {
+  grid-column: 2; grid-row: 1; display: grid; place-items: center; min-width: 54px; height: 44px; margin: 0; padding: 0 8px;
+  border: 1px solid var(--t20tk-chat-ink); border-radius: 6px; background: rgb(255 255 255 / .6); box-shadow: none;
+  font-family: "Courier New", monospace; font-size: 22px; font-weight: 700; line-height: 1; color: var(--t20tk-chat-ink);
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-total.critical { color: #256344; border-color: #256344; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-total.fumble { color: #aa2b38; border-color: #aa2b38; }
+/* Botões de dano do sistema (Aplicar, 2x, ½, Curar) numa linha só, como no Figma. */
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-btn { position: static; display: flex; gap: 6px; margin: 0; padding: 0; visibility: visible; opacity: 1; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-btn.left { flex: 0 0 auto; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card > .roll .dice-btn.right { flex: 1 1 auto; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card :is(.apply-dmg, .chat-apply-ae, .chat-place-template) {
+  flex: 1 1 auto; width: auto; min-width: 34px; height: 28px; margin: 0; padding: 0 10px; border: 1px solid var(--t20tk-chat-ink); border-radius: 6px;
+  background: rgb(255 255 255 / .55); color: var(--t20tk-chat-ink); font-size: 12px; font-weight: 700; line-height: 26px; box-shadow: none;
+}
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .apply-dmg[data-mod="1"] { background: var(--t20tk-chat-accent, #a41d2c); border-color: var(--t20tk-chat-accent, #a41d2c); color: #fff; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card :is(.apply-dmg, .chat-apply-ae, .chat-place-template):hover { border-color: var(--t20tk-chat-accent, #a41d2c); color: var(--t20tk-chat-accent, #a41d2c); }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .apply-dmg[data-mod="1"]:hover { color: #fff; filter: brightness(1.1); }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card :is(.card-item-effects, .card-item-template) { gap: 6px; padding: 8px 10px; border-top: 1px solid var(--t20tk-chat-line); }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .chat-apply-ae img { width: 18px; height: 18px; border: 0; vertical-align: middle; }
+body.t20tk-chat-skin .chat-message .tormenta20.chat-card .card-upgrades { padding: 6px 10px; border-top: 1px dashed var(--t20tk-chat-line); }
+/* Desfazer da Mesa no mesmo padrão (botão vazado em destaque). */
+body.t20tk-chat-skin .t20tk-mesa-undo button { height: 28px; border: 1px solid var(--t20tk-chat-accent, #a41d2c); border-radius: 6px; background: rgb(255 255 255 / .55); color: var(--t20tk-chat-accent, #a41d2c); font-weight: 700; }

@@ -23,6 +23,7 @@ import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-mi
 import { renderToolkitHub } from './ui/hub-view.js';
 import { createApi } from './api.js';
 import { registerSingleWindowSetting } from './ui/shell-app.js';
+import { registerChatSkinSetting, paintChatSkin } from './ui/chat-skin.js';
 import { registerToolkitThemeSetting, getToolkitTheme, setToolkitTheme, getToolkitPreset, setToolkitPreset, openAppearance } from './ui/theme-controller.js';
 import { installErrorLog, registerBetaSettings, openReport, diagnostics, errorLog, betaWelcome } from './beta.js';
 
@@ -125,6 +126,7 @@ if (globalThis.Hooks?.once) {
     registerBetaSettings();
     registerToolkitThemeSetting();
     registerSingleWindowSetting();
+    registerChatSkinSetting();
     registerCastingGuardSetting();
     registerTableRulesSetting();
     registerSetupSetting();
@@ -170,6 +172,7 @@ if (globalThis.Hooks?.once) {
   });
   Hooks.once('ready',async()=>{
     installSocket();
+    try { paintChatSkin(); } catch(error) { console.warn('[T20 Toolkit] Visual do chat:',error); }
     try { applyHomebrew(); } catch(error) { console.warn('[T20 Toolkit] Homebrew:',error); }
     try {
       const m=await migrateLegacyWorldSettings();
