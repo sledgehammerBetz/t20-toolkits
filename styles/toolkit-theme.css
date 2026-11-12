@@ -106,3 +106,15 @@
 .t20tk-ap-swatch { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 9px); height: 22px; border-radius: 5px; overflow: hidden; border: 1px solid var(--t20-border-subtle); }
 .t20tk-ap-swatch i { display: block; }
 .t20tk-ap-name { min-width: 0; overflow-wrap: anywhere; }
+/* Aparência (Figma "Sobreposição / Aparência"). */
+.t20tk-shell.t20tk-appearance { padding: 20px 22px 22px; border-radius: 0; }
+.t20tk-appearance .t20tk-ap-title { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; padding: 0; border: 0; font-family: var(--t20-font-head); font-size: 24px; font-weight: 700; color: var(--t20-text-primary); text-shadow: none; }
+.t20tk-appearance .t20tk-ap-title .t20tk-ico { width: 20px; height: 20px; color: var(--t20-gold, var(--t20-accent)); }
+.t20tk-appearance h3 { font-family: var(--t20-font-ui); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--t20-text-secondary); }
+.t20tk-appearance .t20tk-ap-modes button { justify-content: center; min-height: 38px; font-weight: 700; }
+.t20tk-appearance .t20tk-ap-modes .t20tk-ico, .t20tk-appearance .t20tk-ap-hint .t20tk-ico { width: 14px; height: 14px; }
+.t20tk-appearance .t20tk-ap-grid { gap: 10px; }
+.t20tk-appearance .t20tk-ap-grid button { min-height: 44px; gap: 14px; font-weight: 700; }
+.t20tk-appearance .t20tk-ap-swatch { grid-template-columns: 18px 10px; height: 26px; border-radius: 4px; }
+.t20tk-appearance .t20tk-ap-hint { display: flex; align-items: flex-start; gap: 8px; margin: 16px 0 0; padding: 10px 12px; border-radius: 6px; background: var(--t20-bg-surface-alt); font-size: 11px; line-height: 1.45; }
+.t20tk-appearance .t20tk-ap-grid button { justify-content: flex-start; }

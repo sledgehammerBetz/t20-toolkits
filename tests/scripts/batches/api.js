@@ -35,7 +35,7 @@ export function apiBatch(context) {
     it('Aparência: preset e modo por usuário, aplicados na hora nas janelas abertas', async () => {
       const oldPreset = api.theme.preset();
       const oldMode = game.settings.get('t20-toolkit', 'theme');
-      const accent = el => getComputedStyle(el.querySelector('h3')).color; // os h3 do painel usam --t20-accent
+      const accent = el => getComputedStyle(el.querySelector('[data-t20-preset][aria-pressed="true"]')).borderTopColor; // o preset escolhido tem borda --t20-accent
       let panel;
       try {
         assert.strictEqual(game.settings.settings.get('t20-toolkit.preset').scope, 'user');
@@ -45,14 +45,17 @@ export function apiBatch(context) {
         await api.theme.set('light');
         panel = await api.theme.panel();
         await waitFor(() => panel.element?.querySelector('.t20tk-appearance'), { what: 'o painel Aparência' });
-        const shell = panel.element.querySelector('.t20tk-appearance');
+        let shell = panel.element.querySelector('.t20tk-appearance');
         assert.strictEqual(shell.dataset.preset, 'arcano');
         assert.strictEqual(accent(shell), 'rgb(47, 79, 168)');
         assert.lengthOf(shell.querySelectorAll('[data-t20-preset]'), 10);
         shell.querySelector('[data-t20-preset="fim"]').click();
         await waitFor(() => api.theme.preset() === 'fim' && shell.dataset.preset === 'fim', { what: 'o preset Fim dos Tempos' });
         shell.querySelector('[data-t20-mode="dark"]').click();
-        await waitFor(() => shell.classList.contains('theme-dark'), { what: 'o modo escuro' });
+        // Trocar o modo redesenha o painel (as amostras mudam de cor): pega o elemento novo.
+        const cur = () => panel.element.querySelector(".t20tk-appearance");
+        await waitFor(() => cur()?.classList.contains("theme-dark") && cur().querySelector("[data-t20-mode=\"dark\"]")?.getAttribute("aria-pressed") === "true", { what: "o modo escuro" });
+        shell = cur();
         assert.strictEqual(accent(shell), 'rgb(255, 93, 71)');
         assert.strictEqual(shell.querySelector('[data-t20-mode="dark"]').getAttribute('aria-pressed'), 'true');
       } finally {

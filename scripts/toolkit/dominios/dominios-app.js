@@ -7,7 +7,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
@@ -95,7 +95,7 @@ export class DominiosApp extends ApplicationV2 {
     const d = this.ui.creating ? null : this.domain;
     if (d) this.ui.id = d.id;
     const name = id => game.actors.get(id)?.name ?? '—';
-    const side = `<section class="t20tk-fab-section t20tk-ng-side"><h3>Domínios <span class="t20tk-count">${list.length}</span></h3>
+    const side = `<section class="t20tk-ng-side"><h4 class="t20tk-gr-sidehead">${ico('castle')}Domínios<span class="t20tk-grim-n">${list.length}</span></h4>
       ${list.length ? `<ol class="t20tk-bz-list">${list.map(x => cardHTML({ name: x.name, meta: `${x.mystic ? 'místico, ' : ''}nível ${x.level} • ${name(x.regentId)}`, sub: `${terrenoOf(x.terrain).name} • ${x.treasury} LO`, action: 'pick', uuid: x.id, selected: d?.id === x.id })).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhum domínio ainda.</p>'}
       <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="newDomain"><i class="fa-solid fa-plus" inert></i> Novo domínio</button></div></section>`;
     const main = d ? this.#renderDomain(d) : this.#renderNew();
@@ -103,7 +103,7 @@ export class DominiosApp extends ApplicationV2 {
       tool: 'dominios', extra: 't20tk-eng t20tk-negocios t20tk-dominios', actor: this.actor,
       eyebrow: 'Domínios', title: d?.name ?? 'Novo domínio',
       subtitle: `Terras, corte, construções e tropas de um regente, turno a turno (${PAGE}).`
-    }, `<div class="t20tk-ng-cols">${side}<div class="t20tk-ng-main">${main}</div></div>`);
+    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main"><div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist"><button type="button" role="tab" data-action="pick" data-uuid="${escapeHtml(this.ui.id ?? '')}" aria-pressed="${!this.ui.creating && !!list.length}" ${list.length ? '' : 'disabled'}>${ico('castle')}Domínio</button><button type="button" role="tab" data-action="newDomain" aria-pressed="${!!this.ui.creating || !list.length}">${ico('plus')}Novo ${'Domínio'.toLowerCase()}</button></div><span class="t20tk-gr-tabsfill"></span></div>${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
 
   #wallets() {

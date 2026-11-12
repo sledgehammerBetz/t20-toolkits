@@ -210,12 +210,14 @@ export class GrimorioApp extends ApplicationV2 {
     // Lê e zera a caixa do relógio antes de mexer na ficha: a atualização redesenha a janela já desmarcada.
     const advance = this.advanceTime ?? this.element.querySelector('input[name="advanceTime"]')?.checked;
     this.advanceTime = false;
+    let saved = false;
     try {
       const flagUpdate = {
         [`flags.${MODULE_ID}.grimorio`]: { lastStudyDay: c.day, lastStudyTime: game.time.worldTime, memorized: selectedIds }
       };
       if (!actor.getFlag('tormenta20', 'mago')) flagUpdate['flags.tormenta20.mago'] = true; // liga o sol de "preparada" na ficha
       await Promise.all([updates.length ? actor.updateEmbeddedDocuments('Item', updates) : null, actor.update(flagUpdate)]);
+      saved = true;
       this.pending = null;
       if (advance && game.user.isGM) await game.time.advance(3600);
       const memo = c.known.filter(s => chosen.has(s.id));
@@ -226,7 +228,7 @@ export class GrimorioApp extends ApplicationV2 {
       });
       ui.notifications.info(`${memo.length} magia(s) memorizada(s).`);
     } catch (error) {
-      this.advanceTime = advance; // o estudo falhou: a escolha do relógio volta
+      if (!saved) this.advanceTime = advance; // só volta se o estudo não foi gravado (o relógio ainda não andou)
       console.error('[T20 Toolkit] Falha ao registrar o estudo:', error);
       ui.notifications.error(`Não foi possível registrar o estudo: ${error.message}`);
     }

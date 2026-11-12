@@ -7,7 +7,7 @@
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
 import { formatTC, toTC } from '../core/wallet.js';
@@ -23,6 +23,8 @@ const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? cl
 const opt = (value, label, selected) => `<option value="${escapeHtml(value)}" ${selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
 const tib = v => formatTC(toTC(v));
 const nameOf = (list, id) => list.find(x => x.id === id)?.name ?? id;
+/** Ícone de cada aba do Homebrew (Figma). */
+const HB_ICO = { comodos: "home", mobilias: "package", construcoes: "castle", ativos: "briefcase", tesouros: "coins", melhorias: "hammer", encantos: "wand" };
 
 const HELP = {
   comodos: 'Entram na lista "Construir um cômodo" das Bases, com o custo, o teste (Nobreza CD 20 + cômodos) e os pré-requisitos que você definir. Os bônus valem para os residentes.',
@@ -72,9 +74,9 @@ export class HomebrewApp extends ApplicationV2 {
     const list = hb[kind];
     if (this.ui.id && !this.ui.draft) this.ui.draft = structuredClone(list.find(e => e.id === this.ui.id) ?? null);
     if (!this.ui.draft) { this.ui.draft = blank(kind); this.ui.id = null; }
-    const tabs = `<div class="t20tk-es-tabs" role="tablist">${KINDS.map(k => `<button type="button" role="tab" data-action="view" data-view="${k}" aria-pressed="${k === kind}">${KIND_LABELS[k]} <span class="t20tk-count">${hb[k].length}</span></button>`).join('')}
-      ${gm ? `<span class="t20tk-eng-tools"><button type="button" class="t20tk-ui-button" data-action="exportFile"><i class="fa-solid fa-file-export" inert></i> Exportar</button><button type="button" class="t20tk-ui-button" data-action="importFile"><i class="fa-solid fa-file-import" inert></i> Importar</button></span>` : ''}</div>`;
-    const side = `<section class="t20tk-fab-section t20tk-ng-side"><h3>${KIND_LABELS[kind]} do mestre <span class="t20tk-count">${list.length}</span></h3>
+    const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${KINDS.map(k => `<button type="button" role="tab" data-action="view" data-view="${k}" aria-pressed="${k === kind}">${ico(HB_ICO[k] ?? "hammer")}${KIND_LABELS[k]} <span class="t20tk-count">${hb[k].length}</span></button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span>
+      ${gm ? `<button type="button" class="t20tk-ui-button t20tk-eng-new" data-action="exportFile">${ico("export")}Exportar</button><button type="button" class="t20tk-ui-button t20tk-eng-new" data-action="importFile">${ico("save")}Importar</button>` : ''}</div>`;
+    const side = `<section class="t20tk-ng-side"><h4 class="t20tk-gr-sidehead">${ico("hammer")}${KIND_LABELS[kind]} do mestre<span class="t20tk-grim-n">${list.length}</span></h4>
       ${list.length ? `<ol class="t20tk-bz-list">${list.map(e => cardHTML({ name: e.name, meta: summary(kind, e), sub: e.reminder || '', action: 'edit', uuid: e.id, selected: e.id === this.ui.id })).join('')}</ol>` : '<p class="t20tk-bz-empty">Nada criado ainda.</p>'}
       ${gm ? '<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="newEntry"><i class="fa-solid fa-plus" inert></i> Novo</button></div>' : ''}</section>`;
     const main = `<section class="t20tk-fab-section"><h3>${this.ui.id ? `Editar ${escapeHtml(this.ui.draft.name)}` : 'Novo'}</h3>
@@ -84,7 +86,7 @@ export class HomebrewApp extends ApplicationV2 {
     return toolFrame({
       tool: 'homebrew', extra: 't20tk-eng t20tk-homebrew', actor: false, eyebrow: 'Mestre', title: 'Homebrew do mestre',
       subtitle: 'Cômodos, mobílias, construções, ativos, tesouros, melhorias e encantos próprios da campanha, nos catálogos das ferramentas.'
-    }, `${tabs}<div class="t20tk-ng-cols">${side}<div class="t20tk-ng-main">${main}</div></div>`);
+    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main">${tabs}${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
 
   #fields(kind, d, gm) {
