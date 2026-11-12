@@ -22,6 +22,8 @@ A pasta `tests/` não entra no pacote publicado (`.gitattributes` com `export-ig
    await game.t20ToolkitTests.run(['t20-toolkit.engenhocas']) // uma bateria
    ```
 
+`run()` confere antes se só uma aba está logada como Gamemaster: abas a mais (inclusive esquecidas em segundo plano) repetem os efeitos criados pelos ganchos e derrubam testes de Melhorias e Mesa sem bug no código.
+
 O módulo `t20-toolkit` da instância de teste é uma ligação para este repositório: o teste roda o código do checkout atual
 (troque de branch e recarregue o mundo para testar uma PR).
 

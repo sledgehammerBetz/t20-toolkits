@@ -23,7 +23,7 @@ import { dominiosBatch } from './batches/dominios.js';
 import { homebrewBatch } from './batches/homebrew.js';
 import { setupBatch } from './batches/setup.js';
 import { apiBatch } from './batches/api.js';
-import { cleanup } from './helpers.js';
+import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
   ['t20-toolkit.buscador', 'T20 Toolkit: Buscador de Magias', buscadorBatch],
@@ -55,6 +55,13 @@ Hooks.on('quenchReady', quench => {
 /** Roda pelo console e devolve { passes, failures, pending, falhas: [{ teste, erro }] }. */
 async function run(keys = BATCHES.map(b => b[0])) {
   // O relatório do Quench precisa da janela de resultados aberta.
+  const abas = await sameUserClients();
+  if (abas > 1) {
+    const erro = `${abas} abas logadas como ${game.user.name} neste mundo: cada uma repete os efeitos criados e os testes falham. `
+      + 'Feche as outras abas (ou reinicie a instância de teste) e rode de novo.';
+    ui.notifications.error(`T20 Toolkit — Testes: ${erro}`);
+    return { passes: 0, failures: 1, pending: 0, falhas: [{ teste: 'ambiente', erro }] };
+  }
   if (!quench.app.rendered) await quench.app.render(true);
   const runner = await quench.runBatches(keys, { updateSnapshots: false });
   await new Promise(resolve => { runner.once('end', resolve); });
