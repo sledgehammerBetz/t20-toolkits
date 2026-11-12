@@ -22,7 +22,7 @@ No Foundry: *Add-on Modules* → *Install Module* → cole no campo **Manifest U
 https://gitlab.com/express-sledgehammer-group/t20-toolkits/-/raw/main/module.json
 ```
 
-Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam pelo botão *Update* do Foundry.
+Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam pelo botão *Update* do Foundry (quem instalou até a 0.13.0 pelo endereço antigo do GitHub precisa reinstalar por este endereço uma vez).
 
 ## Como abrir
 
