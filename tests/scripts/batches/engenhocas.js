@@ -71,6 +71,39 @@ export function engenhocasBatch(context) {
       assert.equal(R.activationDC(st, { upgradePM: 2 }).dc, 18);
     });
 
+    it('Restaurar uma engenhoca só: zera as ativações de hoje e conserta', async () => {
+      assert.isFalse(R.needsReset(R.engenhocaState(eng)));
+      await eng.update({ [`flags.${R.FLAG_SCOPE}.${R.FLAG_KEY}.usesToday`]: 2, [`flags.${R.FLAG_SCOPE}.${R.FLAG_KEY}.jammed`]: true });
+      assert.isTrue(R.needsReset(R.engenhocaState(eng)));
+      await A.resetEngenhoca(eng);
+      const st = R.engenhocaState(eng);
+      assert.equal(st.usesToday, 0);
+      assert.isFalse(st.jammed);
+      assert.equal(R.activationDC(st).dc, 16);
+    });
+
+    it('Desfazer quebra: volta ao estado de antes do teste e devolve os PM', async () => {
+      const before = R.undoSnapshot(R.engenhocaState(eng));
+      assert.deepEqual(R.undoPatch(before), { usesToday: 0, jammed: false, refrigerationUsedToday: false, supressorScene: null, automatoRound: null, lastResult: 'undone' });
+      await eng.update({ [`flags.${R.FLAG_SCOPE}.${R.FLAG_KEY}.usesToday`]: 1, [`flags.${R.FLAG_SCOPE}.${R.FLAG_KEY}.jammed`]: true, [`flags.${R.FLAG_SCOPE}.${R.FLAG_KEY}.automatoRound`]: 'c:1' });
+      const after = R.undoSnapshot(R.engenhocaState(eng));
+      assert.match(R.undoBlocker({ ...R.engenhocaState(eng), usesToday: 2 }, after), /mudou depois/, 'ativação posterior bloqueia o desfazer');
+      const max = Number(inventor.system.attributes.pm.max) || 0;
+      await inventor.update({ 'system.attributes.pm.value': 0 });
+      const { MODULE_ID } = await tk('../constants.js');
+      const msg = await ChatMessage.create({ content: 'teste', flags: { [MODULE_ID]: { engenhoca: { undo: { item: eng.uuid, before, after, pm: 1 } } } } });
+      try {
+        assert.isTrue(await A.undoActivationFailure(msg));
+        const st = R.engenhocaState(eng);
+        assert.equal(st.usesToday, 0);
+        assert.isFalse(st.jammed);
+        assert.isNull(st.automatoRound, 'Autômato liberado na rodada');
+        assert.equal(Number(inventor.system.attributes.pm.value), Math.min(max, 1));
+        assert.ok(msg.flags[MODULE_ID].engenhoca.undo.done, 'cartão marcado como desfeito');
+        assert.isFalse(await A.undoActivationFailure(msg), 'não desfaz duas vezes');
+      } finally { await msg.delete(); }
+    });
+
     it('Engenhosidade soma a Inteligência no teste (resolve @int com os dados da ficha)', () => {
       const inv = A.actorInventor(inventor);
       const st = R.engenhocaState(eng);

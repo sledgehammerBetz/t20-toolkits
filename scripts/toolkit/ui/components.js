@@ -23,6 +23,10 @@ export function cardHTML({ img = '', name = '', nameHtml = '', meta = '', metaHt
   </li>`;
 }
 
+/** Título de seção em cartão (Figma, fase 2): ícone, texto e contador opcional. `text` é cru. */
+export const sectionHead = (icon, text, count = null) =>
+  `<h3 class="t20tk-mx-head"><i class="t20tk-ico" data-ico="${icon}" aria-hidden="true"></i>${escapeHtml(text)}${count !== null && count !== '' ? ` <span class="t20tk-count">${escapeHtml(String(count))}</span>` : ''}</h3>`;
+
 export const pill = text => `<span class="t20tk-pill">${escapeHtml(text)}</span>`;
 export const metric = (label, value) => `<div class="t20tk-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value || '—')}</strong></div>`;
 export const disclosure = (title, body, { open = false, count = null } = {}) =>

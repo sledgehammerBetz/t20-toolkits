@@ -9,7 +9,7 @@ import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { cardHTML, metric } from '../ui/components.js';
+import { cardHTML, metric, sectionHead } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
 import { whoOf } from '../negocios/negocios-actions.js';
@@ -100,8 +100,9 @@ export class DominiosApp extends ApplicationV2 {
       <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="newDomain"><i class="fa-solid fa-plus" inert></i> Novo domínio</button></div></section>`;
     const main = d ? this.#renderDomain(d) : this.#renderNew();
     return toolFrame({
-      tool: 'dominios', extra: 't20tk-eng t20tk-negocios t20tk-dominios', actor: this.actor,
+      tool: 'dominios', extra: 't20tk-eng t20tk-negocios t20tk-dominios t20tk-mx', actor: this.actor,
       eyebrow: 'Domínios', title: d?.name ?? 'Novo domínio',
+      stats: d ? [{ ico: 'up', label: 'Nível', value: String(d.level) }, { ico: 'coins', label: 'Tesouro', value: `${d.treasury} LO`, tone: 'gold' }, { ico: 'swords', label: 'Poder', value: String(armyPower(d)) }, { ico: 'home', label: 'Construções', value: `${d.buildings.length}/${maxBuildings(d)}` }] : [],
       subtitle: `Terras, corte, construções e tropas de um regente, turno a turno (${PAGE}).`
     }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main"><div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist"><button type="button" role="tab" data-action="pick" data-uuid="${escapeHtml(this.ui.id ?? '')}" aria-pressed="${!this.ui.creating && !!list.length}" ${list.length ? '' : 'disabled'}>${ico('castle')}Domínio</button><button type="button" role="tab" data-action="newDomain" aria-pressed="${!!this.ui.creating || !list.length}">${ico('plus')}Novo ${'Domínio'.toLowerCase()}</button></div><span class="t20tk-gr-tabsfill"></span></div>${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
@@ -146,7 +147,7 @@ export class DominiosApp extends ApplicationV2 {
       ${metric('Construções', `${d.buildings.length} / ${maxBuildings(d)}`)}${metric('Ações de domínio', `${signed(mod.total)} nos testes`)}
     </div>
     ${mod.parts.length ? `<p class="t20tk-bz-note">Modificador das ações: ${mod.parts.map(p => `${escapeHtml(p.name)} ${signed(p.value)}`).join(', ')}.</p>` : ''}`;
-    const header = `<section class="t20tk-fab-section">${metrics}
+    const header = `<section class="t20tk-fab-section">${sectionHead('castle', 'Resumo')}${metrics}
       ${mine ? `<label class="t20tk-pl-field">Nome <input type="text" name="rename" value="${escapeHtml(d.name)}"></label>` : ''}</section>`;
     if (!mine) return `${header}${this.#renderBuildings(d, false)}`;
     return `${header}${this.#renderTurn(d)}${this.#renderEvents(d)}${this.#renderBuildings(d, true)}${this.#renderCourt(d)}${this.#renderUnits(d)}${this.#renderBenefits(d)}${gm ? this.#renderGm(d) : ''}`;
@@ -177,7 +178,7 @@ export class DominiosApp extends ApplicationV2 {
       d.corte !== 'inexistente' ? this.#actionButton(d, { act: 'courtDown', label: 'Diminuir corte', skill: 'nobr', dc: 20, disabled: !left }) : '',
       has(d, 'caravancara') ? this.#actionButton(d, { act: 'caravan', label: 'Caravana', skill: null, dc: 0, cost: 'até 1d4 LO por nível', note: 'O retorno vem na próxima etapa de impostos.', disabled: !left || !!d.caravan, fields: `<label class="t20tk-pl-field">Dados (até ${d.level}) <input type="number" name="caravanDice" min="1" max="${d.level}" step="1" value="${this.ui.caravanDice}"></label>` }) : ''
     ].join('');
-    return `<section class="t20tk-fab-section t20tk-dm-turn"><h3>Turno de domínio ${tn.n} <span class="t20tk-count">${left} / ${actionsPerTurn(d)} ações</span></h3>
+    return `<section class="t20tk-fab-section t20tk-dm-turn">${sectionHead('clock', `Turno de domínio ${tn.n}`, `${left} / ${actionsPerTurn(d)} ações`)}
       ${r ? '' : '<p class="t20tk-bz-note">Abra pela ficha do regente para rolar os testes.</p>'}
       <div class="t20tk-loja-grid"><label class="t20tk-pl-field">Bônus extra nos testes <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label>
       ${game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo, sem teste e sem gastar ação (mestre)</label>` : ''}</div>
@@ -206,7 +207,7 @@ export class DominiosApp extends ApplicationV2 {
       side = skills.map(s => `<button type="button" class="t20tk-ui-button" data-action="resolve" data-key="${e.key}" data-skill="${s}">${SKILL_NAMES[s]} CD ${eventDC(d.level)}</button>`).join('');
       return cardHTML({ name: ev.name, meta: ev.ongoing ? 'Até ser resolvido' : 'Neste turno', sub: ev.text, side: `${side}${gm ? `<button type="button" class="t20tk-bz-link" data-action="dismiss" data-key="${e.key}">Tirar</button>` : ''}` });
     }).join('');
-    return `<section class="t20tk-fab-section"><h3>Eventos em aberto</h3>
+    return `<section class="t20tk-fab-section">${sectionHead('alert', 'Eventos em aberto', d.events.length)}
       <label class="t20tk-pl-field">Poder de quem ajuda (iniciante 1, veterano 2, campeão 5, lenda 10) <input type="number" name="helpers" min="0" step="1" value="${this.ui.helpers}"></label>
       <ol class="t20tk-bz-list">${items}</ol>
       <p class="t20tk-bz-note">Batalha simplificada: teste oposto de Guerra; quem tem mais Poder soma a diferença e o regente soma a Fortificação.</p></section>`;
@@ -223,7 +224,7 @@ export class DominiosApp extends ApplicationV2 {
       else if (beneficiaryOf(d, c.id) !== d.regentId) side += `<small>para ${escapeHtml(game.actors.get(beneficiaryOf(d, c.id))?.name ?? '—')}</small>`;
       return cardHTML({ name: c.name, meta: c.short, sub: c.reminder ?? '', side });
     }).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhuma construção ainda.</p>';
-    if (!mine) return `<section class="t20tk-fab-section"><h3>Construções</h3>${owned}</section>`;
+    if (!mine) return `<section class="t20tk-fab-section">${sectionHead('home', 'Construções', d.buildings.length)}${owned}</section>`;
     const left = actionsLeft(d);
     const groups = Object.entries(GRUPOS).filter(([k]) => !d.mystic || ['mist', 'reli'].includes(k));
     const filter = this.ui.filter;
@@ -237,9 +238,9 @@ export class DominiosApp extends ApplicationV2 {
           side: `<button type="button" class="t20tk-ui-button" data-action="build" data-building="${c.id}" ${check.ok && (afford || this.ui.free) && (left || this.ui.free) ? '' : 'disabled'}>Construir</button>` });
       }).join('')}</ol>`;
     }).join('');
-    return `<section class="t20tk-fab-section"><h3>Construções <span class="t20tk-count">${d.buildings.length} / ${maxBuildings(d)}</span></h3>${owned}
+    return `<section class="t20tk-fab-section">${sectionHead('home', 'Construções', `${d.buildings.length} / ${maxBuildings(d)}`)}${owned}
       ${gm ? '<p class="t20tk-bz-note">Regra opcional "Domínios e o Grupo": escolha quem recebe cada construção (cada uma vale para um personagem só).</p>' : ''}</section>
-      <section class="t20tk-fab-section"><h3>Construir</h3>
+      <section class="t20tk-fab-section">${sectionHead('hammer', 'Construir')}
       <label class="t20tk-pl-field">Mostrar <select name="filter">${opt('all', 'Todas', filter === 'all')}${opt('ok', 'Só as disponíveis', filter === 'ok')}${groups.map(([k, l]) => opt(k, l, filter === k)).join('')}</select></label>
       ${catalog || '<p class="t20tk-bz-empty">Nada a mostrar.</p>'}</section>`;
   }
@@ -248,7 +249,7 @@ export class DominiosApp extends ApplicationV2 {
     const c = corteOf(d.corte);
     const slots = c.advisors - d.advisors.length;
     const list = d.advisors.length ? `<ul class="t20tk-ba-list">${d.advisors.map(a => `<li><b>${escapeHtml(conselheiroOf(a).name)}</b>: treinado em ${SKILL_NAMES[conselheiroOf(a).skill]} nas ações de domínio</li>`).join('')}</ul>` : '';
-    return `<section class="t20tk-fab-section"><h3>Corte ${escapeHtml(c.name.toLowerCase())}</h3>
+    return `<section class="t20tk-fab-section">${sectionHead('crown', `Corte ${c.name.toLowerCase()}`)}
       <p class="t20tk-bz-note">${CORTES.map(x => `${x.name}: ${x.upkeep} LO${x.mod ? `, ${x.mod} nas ações` : ''}${x.advisors ? `, ${x.advisors} conselheiro${x.advisors > 1 ? 's' : ''}` : ''}${x.actions ? ', +1 ação' : ''}`).join(' • ')}.</p>
       ${list}
       ${slots > 0 ? `<div class="t20tk-loja-grid"><label class="t20tk-pl-field">Novo conselheiro <select name="advisor">${opt('', '— escolha —', !this.ui.advisor)}${CONSELHEIROS.filter(x => !d.advisors.includes(x.id)).map(x => opt(x.id, `${x.name} (${SKILL_NAMES[x.skill]})`, x.id === this.ui.advisor)).join('')}</select></label><button type="button" class="t20tk-ui-button" data-action="addAdvisor">Chamar (${slots} vaga${slots > 1 ? 's' : ''})</button></div>` : ''}
@@ -261,8 +262,8 @@ export class DominiosApp extends ApplicationV2 {
     const can = UNIDADES.filter(u => u.building && has(d, u.building));
     if (!can.some(u => u.id === this.ui.unit)) this.ui.unit = can[0]?.id ?? '';
     const check = this.ui.unit ? canRecruit(d, this.ui.unit, this.ui.unitCount) : null;
-    return `<section class="t20tk-fab-section"><h3>Unidades militares <span class="t20tk-count">Poder ${armyPower(d)}</span></h3>
-      <table class="t20tk-dm-units"><thead><tr><th>Tropa</th><th>Tem</th><th>Construção</th><th>Custo</th><th>Manut.</th><th>Poder</th><th>Desl.</th><th>Def.</th><th>Dano</th></tr></thead><tbody>${rows}</tbody></table>
+    return `<section class="t20tk-fab-section">${sectionHead('swords', 'Unidades militares', `Poder ${armyPower(d)}`)}
+      <div class="t20tk-mx-table"><table class="t20tk-dm-units"><thead><tr><th>Tropa</th><th>Tem</th><th>Construção</th><th>Custo</th><th>Manut.</th><th>Poder</th><th>Desl.</th><th>Def.</th><th>Dano</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="t20tk-bz-note">Em aventuras, cada unidade é um capanga de 10 membros, usada numa cena; leve até ${d.level} (nível do domínio). Não contam no limite de parceiros.</p>
       ${can.length ? `<div class="t20tk-loja-grid"><label class="t20tk-pl-field">Recrutar <select name="unit">${can.map(u => opt(u.id, `${u.name} (${u.cost} LO)`, u.id === this.ui.unit)).join('')}</select></label>
         <label class="t20tk-pl-field">Quantas (até ${d.level}) <input type="number" name="unitCount" min="1" max="${d.level}" step="1" value="${this.ui.unitCount}"></label>
@@ -281,13 +282,13 @@ export class DominiosApp extends ApplicationV2 {
         ${ben.reminders.length ? `<ul class="t20tk-ba-list is-reminders">${ben.reminders.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul>` : ''}`;
     }).join('');
     if (!blocks) return '';
-    return `<section class="t20tk-fab-section"><h3>Benefícios</h3>${blocks}
+    return `<section class="t20tk-fab-section">${sectionHead('star', 'Benefícios')}${blocks}
       <p class="t20tk-bz-note">Os números já estão na ficha, no efeito "Estruturas" (com bases e negócios, cada bônus vale o maior, sem somar). Os lembretes são à mão.</p></section>`;
   }
 
   #renderGm(d) {
     const domains = getDomains().filter(x => !x.mystic && x.id !== d.id);
-    return `<section class="t20tk-fab-section t20tk-dm-gm"><h3>Mestre</h3>
+    return `<section class="t20tk-fab-section t20tk-dm-gm">${sectionHead('gear', 'Mestre')}
       <p class="t20tk-bz-note">Para domínios conquistados, eventos jogados como aventura ou correções.</p>
       <div class="t20tk-loja-grid">
         <label class="t20tk-pl-field">Nível <input type="number" name="gm-level" min="0" max="${MAX_LEVEL}" step="1" value="${d.level}"></label>
@@ -313,7 +314,7 @@ export class DominiosApp extends ApplicationV2 {
     const can = !!a && (gm || a.isOwner) && a.type === 'character';
     const domains = getDomains().filter(x => !x.mystic);
     const t = terrenoOf(this.ui.terrain);
-    return `<section class="t20tk-fab-section">
+    return `<section class="t20tk-fab-section">${sectionHead('castle', 'Novo domínio')}
       <p class="t20tk-bz-note">Primeiro, terras virgens (conquistadas numa aventura). Depois, uma ação de domínio, ${formatTC(toTC(CREATE_COST))} e Nobreza CD ${CREATE_DC}: domínio de nível 1, corte inexistente, popularidade tolerada, sem tesouro nem construções. O dinheiro é gasto mesmo se falhar. ${a ? `Regente: ${escapeHtml(a.name)}.` : 'Abra pela ficha do regente.'}</p>
       <div class="t20tk-loja-grid">
         <label class="t20tk-pl-field">Nome <input type="text" name="name" value="${escapeHtml(this.ui.name)}" placeholder="Ex.: Baronato de Pedravale"></label>
