@@ -15,8 +15,8 @@ import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-fil
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { metric, pill } from '../ui/components.js';
-import { APARATOS, APARATO_BY_ID, CRAFTABLE_TYPES, craftCheck, activationDC, aparatoBlocker, engenhocaState } from './engenhocas-rules.js';
-import { actorInventor, actorEngenhocas, craftEngenhoca, activateEngenhoca, repairEngenhoca, newDay, newScene, dismantleEngenhoca, installAparato, removeAparato, couplingArmors, automatoUsed, coupleEngenhoca, uncoupleEngenhoca, syncEngenhocas, activationSubstitutes, installGambiarra, removeGambiarra } from './engenhocas-actions.js';
+import { APARATOS, APARATO_BY_ID, CRAFTABLE_TYPES, craftCheck, activationDC, aparatoBlocker, engenhocaState, needsReset } from './engenhocas-rules.js';
+import { actorInventor, actorEngenhocas, craftEngenhoca, activateEngenhoca, repairEngenhoca, resetEngenhoca, newDay, newScene, dismantleEngenhoca, installAparato, removeAparato, couplingArmors, automatoUsed, coupleEngenhoca, uncoupleEngenhoca, syncEngenhocas, activationSubstitutes, installGambiarra, removeGambiarra } from './engenhocas-actions.js';
 import { GAMBIARRAS, GAMBIARRA_BY_ID, GAMBIARRA_PRICE, gambiarraBlocker, autoFailMax } from './engenhocas-rules.js';
 import { COUPLE_PRICE, coupleBlocker, engenhocaExecution, effectReminders, engenhocaFlags, limitCount, craftTime } from './engenhocas-rules.js';
 
@@ -43,6 +43,7 @@ export class EngenhocasApp extends ApplicationV2 {
       craft: EngenhocasApp.#onCraft,
       activate: EngenhocasApp.#onActivate,
       repair: EngenhocasApp.#onRepair,
+      reset: EngenhocasApp.#onReset,
       dismantle: EngenhocasApp.#onDismantle,
       newDay: EngenhocasApp.#onNewDay,
       newScene: EngenhocasApp.#onNewScene,
@@ -237,6 +238,7 @@ export class EngenhocasApp extends ApplicationV2 {
       <p class="t20tk-bz-note">CD = ${dc.parts.map(([k, v]) => `${k.toLowerCase()} ${v}`).join(' + ')}. Aprimoramentos somam +1 por PM (limite ${inv.int} PM).</p>
       <div class="t20tk-eng-actions">
         ${st.jammed ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="repair" data-id="${item.id}">Consertar</button>` : `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="activate" data-id="${item.id}">Ativar</button>`}
+        ${needsReset(st) ? `<button type="button" class="t20tk-ui-button" data-action="reset" data-id="${item.id}" title="Zera as ativações de hoje e conserta só esta engenhoca">Restaurar</button>` : ''}
         <button type="button" class="t20tk-ui-button" data-action="openItem" data-id="${item.id}">Abrir item</button>
         <button type="button" class="t20tk-ui-button" data-action="dismantle" data-id="${item.id}">Desmontar</button>
       </div>
@@ -459,6 +461,7 @@ export class EngenhocasApp extends ApplicationV2 {
   #item(target) { return this.actor?.items.get(target.dataset.id); }
   static async #onActivate(event, target) { const i = this.#item(target); if (i) await activateEngenhoca(i); }
   static async #onRepair(event, target) { const i = this.#item(target); if (i) await repairEngenhoca(i); }
+  static async #onReset(event, target) { const i = this.#item(target); if (i) await resetEngenhoca(i); }
   static async #onDismantle(event, target) { const i = this.#item(target); if (i && await dismantleEngenhoca(i)) { this.ui.item = null; this.render(); } }
   static async #onNewDay() { if (this.actor) await newDay(this.actor); }
   static async #onNewScene() { if (this.actor) await newScene(this.actor); }

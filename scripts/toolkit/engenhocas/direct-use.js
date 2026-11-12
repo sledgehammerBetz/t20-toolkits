@@ -49,4 +49,25 @@ export function installDirectUse() {
     };
   }
   installed = true;
+  Hooks.on('renderChatMessageHTML', (message, html) => { try { wireUndo(message, html); } catch (error) { console.error('[T20 Toolkit] Engenhocas:', error); } });
+}
+
+/** Cartão de falha da ativação: botão Desfazer quebra (mestre ou quem ativou); depois, "Desfeito por". */
+function wireUndo(message, html) {
+  const undo = message?.flags?.[MODULE_ID]?.engenhoca?.undo;
+  const button = html?.querySelector?.('[data-t20tk-eng="undo"]');
+  if (!undo || !button) return;
+  if (undo.done) {
+    button.replaceWith(Object.assign(document.createElement('span'), { className: 't20tk-mesa-done', textContent: `Quebra desfeita por ${undo.done}` }));
+    return;
+  }
+  if (!game.user.isGM && !message.isAuthor) { button.remove(); return; }
+  button.addEventListener('click', async ev => {
+    ev.preventDefault();
+    button.disabled = true;
+    try {
+      const { undoActivationFailure } = await import('./engenhocas-actions.js');
+      if (!await undoActivationFailure(message)) button.disabled = false;
+    } catch (error) { console.error('[T20 Toolkit] Engenhocas:', error); button.disabled = false; }
+  });
 }
