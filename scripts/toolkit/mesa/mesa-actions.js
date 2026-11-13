@@ -203,14 +203,16 @@ function contextOptions(_app, options) {
 }
 
 function historyHtml(history) {
+  // Os valores vêm das flags da mensagem, que o autor pode gravar: entram escapados como o resto.
+  const t = v => escapeHtml(v);
   const line = h => {
     if (h.kind === 'take') {
-      return `<li><i class="fa-solid fa-hand" inert></i> Escolheu ${h.value}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${h.to}${h.value === 0 ? ', só o bônus' : ''}${Number.isFinite(h.die) ? ` (o d20 rolado tinha dado ${h.die})` : ''}.</li>`;
+      return `<li><i class="fa-solid fa-hand" inert></i> Escolheu ${t(h.value)}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${t(h.to)}${h.value === 0 ? ', só o bônus' : ''}${Number.isFinite(h.die) ? ` (o d20 rolado tinha dado ${h.die})` : ''}.</li>`;
     }
     const what = h.kind === 'insert' ? 'Resultado inserido' : 'Rerolado';
     const crit = h.critical === true ? ' · agora é crítico' : h.critical === false ? ' · deixou de ser crítico' : '';
-    const dmg = h.damage ? ` · ${escapeHtml(h.damage.title)}: ${h.damage.from} → ${h.damage.to}` : '';
-    return `<li><i class="fa-solid ${h.kind === 'insert' ? 'fa-dice-d20' : 'fa-rotate'}" inert></i> ${what} por ${escapeHtml(h.user)}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${h.from} → ${h.to}${crit}${dmg}</li>`;
+    const dmg = h.damage ? ` · ${escapeHtml(h.damage.title)}: ${t(h.damage.from)} → ${t(h.damage.to)}` : '';
+    return `<li><i class="fa-solid ${h.kind === 'insert' ? 'fa-dice-d20' : 'fa-rotate'}" inert></i> ${what} por ${escapeHtml(h.user)}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${t(h.from)} → ${t(h.to)}${crit}${dmg}</li>`;
   };
   return `<ul class="t20tk-mesa-history">${history.map(line).join('')}</ul>`;
 }

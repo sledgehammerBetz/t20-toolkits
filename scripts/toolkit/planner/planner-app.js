@@ -147,7 +147,6 @@ export class PlannerApp extends ApplicationV2 {
     };
   }
 
-  /** Poderes que podem ocupar "Poder de <classe>": da classe + gerais. */
   /** Poderes que podem ocupar "Poder de <classe>": da classe indicada na tabela + gerais. */
   powerOptions(cls, powerClass) {
     const key = fold(powerClass || cls);
@@ -317,13 +316,6 @@ export class PlannerApp extends ApplicationV2 {
   }
 
   devotionNoteHtml(clsName) { return this.#devotionNote(clsName); }
-
-  /** Velho/ancião (Idades Variadas): Aumento de Atributo não pode ir para atributos físicos. */
-  #physicalNote(power) {
-    if (!power || !/^aumento de atributo/i.test(power.name)) return '';
-    return this.actor?.getFlag?.(MODULE_ID, 'creationRules')?.noPhysicalIncrease
-      ? '<p class="t20tk-bz-warn">Pela idade do personagem, o Aumento de Atributo não pode ir para Força, Destreza ou Constituição.</p>' : '';
-  }
 
   /* ---------- ganhos fora da progressão (regra da mesa) ---------- */
 
