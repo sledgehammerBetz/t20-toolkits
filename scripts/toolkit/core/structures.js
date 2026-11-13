@@ -8,6 +8,7 @@
  * Só o mestre (ou quem controla a ficha) grava.
  */
 import { MODULE_ID } from '../../constants.js';
+import { escapeHtml } from './t20.js';
 
 const F = MODULE_ID;
 const providers = new Map();
@@ -57,7 +58,7 @@ const isStructureEffect = e => !!e.flags?.[F]?.estruturas || !!e.flags?.[F]?.bas
 export function structureEffectData(actor, structures = actorStructures(actor)) {
   const { changes } = combineStructures(structures);
   if (!changes.length) return null;
-  const list = structures.map(s => `<li><strong>${s.name}</strong>: ${(s.sources ?? []).map(x => `${x.name} (${x.text})`).join('; ') || '—'}</li>`).join('');
+  const list = structures.map(s => `<li><strong>${escapeHtml(s.name)}</strong>: ${(s.sources ?? []).map(x => `${escapeHtml(x.name)} (${escapeHtml(x.text)})`).join('; ') || '—'}</li>`).join('');
   return {
     name: 'Estruturas', img: 'icons/svg/castle.svg', disabled: false, transfer: false, changes,
     description: `<p>Benefícios de bases, negócios e domínios. Dentro de uma estrutura eles somam; entre estruturas diferentes vale o maior.</p><ul>${list}</ul>`,

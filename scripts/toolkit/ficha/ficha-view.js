@@ -45,15 +45,17 @@ function bar(label, key, res = {}, editable) {
 
 const stat = (value, label) => `<div class="t20tk-fc-stat"><b>${escapeHtml(value)}</b><span>${label}</span></div>`;
 
-export function headerHTML(data, { editable = false, editMode = false } = {}) {
+export function headerHTML(data, { editable = false } = {}) {
   const a = data.actor ?? {};
   const sys = data.system ?? {};
   const at = sys.attributes ?? {};
   const isDefault = !a.img || /mystery-man|icons\/svg/.test(a.img);
   const initial = escapeHtml(String(a.name ?? '?').trim().charAt(0).toUpperCase() || '?');
+  // Sem data-edit="img" aqui: o Foundry lê todo [data-edit] ao salvar e o primeiro vence, então a inicial
+  // viraria o caminho da imagem e o envio inteiro seria recusado. O retrato se troca no cabeçalho do sistema (modo Editar).
   const avatar = isDefault
-    ? `<span class="t20tk-fc-avatar is-initial"${editMode ? ' data-edit="img"' : ''}>${initial}</span>`
-    : `<img class="t20tk-fc-avatar" src="${escapeHtml(a.img)}" alt=""${editMode ? ' data-edit="img"' : ''}>`;
+    ? `<span class="t20tk-fc-avatar is-initial">${initial}</span>`
+    : `<img class="t20tk-fc-avatar" src="${escapeHtml(a.img)}" alt="">`;
   const walk = data.movement?.walk ?? (at.movement?.walk?.value ? `${at.movement.walk.value}${at.movement.unit ?? 'm'}` : '—');
   return `<header class="t20tk-fc-header">
     ${avatar}
@@ -138,7 +140,7 @@ function atributosHTML(data, ctx) {
 function skillRows(skills, onlyTrained) {
   return skills.filter(s => s.exibir !== false && (!onlyTrained || s.treinado)).map(s =>
     `<li class="t20tk-fc-skill${s.treinado ? ' is-trained' : ''}" data-fc="skill" data-key="${escapeHtml(s.key)}" role="button" tabindex="0">
-      <span class="t20tk-fc-dot" aria-label="${s.treinado ? 'Treinada' : 'Não treinada'}"></span><span class="t20tk-fc-skill-name">${s.label}</span><b>${sign(s.value)}</b>
+      <span class="t20tk-fc-dot" aria-label="${s.treinado ? 'Treinada' : 'Não treinada'}"></span><span class="t20tk-fc-skill-name">${escapeHtml(s.label)}</span><b>${sign(s.value)}</b>
     </li>`).join('');
 }
 
@@ -263,7 +265,7 @@ export function fichaHTML(data, ctx) {
   const editHeader = ctx.editMode ? `<div class="t20tk-fc-legacy t20tk-fc-editheader">${ctx.partial('tormenta20.sheet-header-tabbed')}</div>` : '';
   const themeCls = ctx.theme === 'light' ? 'theme-light' : 'theme-dark';
   return `<form class="t20tk-ficha themed ${themeCls} is-${ctx.layout.density}${ctx.editMode ? ' is-editing' : ''}" data-theme="${ctx.theme}" data-preset="${ctx.preset}" autocomplete="off">
-    ${headerHTML(data, { editable: ctx.editable && !ctx.editMode, editMode: ctx.editMode })}
+    ${headerHTML(data, { editable: ctx.editable && !ctx.editMode })}
     ${editHeader}
     <nav class="t20tk-fc-tabs" data-group="primary">${nav}<span class="t20tk-fc-spacer"></span>${editBtn}</nav>
     <section class="t20tk-fc-body">${panes}</section>
