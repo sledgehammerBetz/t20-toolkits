@@ -179,7 +179,7 @@ export class PlannerApp extends ApplicationV2 {
     const c = this.ctxData;
     const who = this.actor ? `Nível ${c.current}${c.classes.length ? ' · ' + c.classes.map(x => `${escapeHtml(x.name)} ${x.level}`).join(' / ') : ''}` : '';
     const frame = { tool: 'planner', extra: 't20tk-pl', actor: this.actor, who, eyebrow: 'Personagem', title: 'Planejador', subtitle: c?.current ? 'Planeje os próximos níveis e aplique um por vez.' : 'Crie o personagem do zero e planeje os próximos níveis.' };
-    if (!this.actor) return toolFrame(frame, '');
+    if (!this.actor) return toolFrame(frame, '<p class="t20tk-bz-empty">Abra pela ficha do personagem (botão Toolkit na ficha) para criar e planejar os níveis.</p>');
     // Herói do Figma: retrato no anel, nome, etiquetas (raça, origem, devoção, classes, plano) e PV, PM, Defesa e níveis.
     const a = this.actor;
     const sys = a.system ?? {};

@@ -533,7 +533,7 @@ html.t20tk-vt::view-transition-old(t20tk-titulo), html.t20tk-vt::view-transition
 .t20tk-hero-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: var(--t20-bg-surface-alt); color: var(--t20-text-secondary); font-size: 10px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .t20tk-hero-chip .t20tk-ico { width: 10px; height: 10px; }
 .t20tk-hero-stats { display: flex; gap: 10px; flex: 0 0 auto; }
-.t20tk-hero-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 104px; padding: 10px 12px; border: 1px solid var(--t20-border-subtle); border-radius: 10px; background: var(--t20-bg-window); }
+.t20tk-hero-stat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 104px; padding: 10px 12px; border: 1px solid var(--t20-border-subtle); border-radius: 10px; background: var(--t20-bg-window); }
 .t20tk-hero-stat .t20tk-ico { width: 18px; height: 18px; color: var(--t20-gold, var(--t20-accent)); }
 .t20tk-hero-stat small { font-size: 10px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: var(--t20-text-secondary); }
 .t20tk-hero-stat b { font-size: 20px; font-weight: 700; line-height: 1.2; color: var(--t20-text-primary); }
