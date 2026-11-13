@@ -424,5 +424,11 @@ export function planTimeText({ days = 0, rest = 0 } = {}) {
   return parts.length ? `${parts.join(' e ')} de trabalho` : 'sem tempo';
 }
 
+/**
+ * Tempo da lista no relógio do mundo, em segundos: cada dia de trabalho ocupa um dia inteiro (como ao fabricar
+ * um item só) e as horas que sobram contam como horas.
+ */
+export const planSeconds = ({ days = 0, rest = 0 } = {}) => days * DAY_SECONDS + rest * 3600;
+
 /** Escolher 10 quando já basta; senão rolar. */
 export const planTake = (dc, bonus) => (10 + (Number(bonus) || 0) >= (Number(dc) || 0) ? 'ten' : 'roll');

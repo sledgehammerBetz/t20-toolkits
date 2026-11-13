@@ -207,6 +207,22 @@ export function fabricacaoBatch(context) {
       await waitFor(() => Number(smith.system.attributes.pm.max) === max, { what: 'o PM voltar' });
     });
 
+    it('forja: Gênio Inovador faz a quinta melhoria, guardada no item mesmo sem campo no sistema', async () => {
+      const rights = F.forgeRights({ powers: [{ name: 'Fabricar Item Superior' }, { name: 'Gênio Inovador' }], inventorLevel: 17 });
+      assert.equal(F.upgradeLimit(rights, 'arma'), 5);
+      const smith = game.actors.find(a => a.name.endsWith('Ferreiro'));
+      const src = await compendiumItem('Espada Longa', { type: 'arma' });
+      const [sword] = await addItems(smith, [game.items.fromCompendium(src)]);
+      const none = { upgrades: [], material: '', enchants: [] };
+      const five = { ...none, upgrades: ['accurate', 'pungent', 'cruel', 'atrocious', 'balanced'] };
+      assert.isEmpty(F.forgeProblems('arma', five, { upgradeMax: 5 }));
+      await Fo.applyForge(sword, { before: none, after: five, price: 18015, basePrice: 15, actorName: smith.name });
+      assert.equal(sword.system.upgrades.melhoria4, 'atrocious');
+      assert.deepEqual(F.currentUpgrades(sword).upgrades, five.upgrades, 'a quinta vem da marca do Toolkit');
+      assert.equal(Fo.baseItemPrice(sword), 15);
+      await sword.delete();
+    });
+
     it('a aba Forja abre sem erro', async () => {
       const smith = game.actors.find(a => a.name.endsWith('Ferreiro'));
       const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: smith, view: 'forja' }));
@@ -219,6 +235,7 @@ export function fabricacaoBatch(context) {
       const t = R.planTotals([{ cost: 100, hours: 8, chance: 100 }, { cost: 50, hours: 1, chance: 50 }, { cost: 0, hours: 8, chance: 25 }]);
       assert.deepInclude(t, { cost: 150, hours: 17, days: 2, rest: 1, expected: 1.8 });
       assert.equal(R.planTimeText(t), '2 dias e 1 hora de trabalho');
+      assert.equal(R.planSeconds(t), 2 * 86400 + 3600, 'dois dias inteiros e uma hora no relógio do mundo');
       assert.equal(R.planTimeText({ days: 0, rest: 0 }), 'sem tempo');
       assert.equal(R.planHours({ kind: 'prato' }), 1);
       assert.equal(R.planHours({ kind: 'preparado' }), 8);

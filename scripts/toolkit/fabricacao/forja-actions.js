@@ -1,7 +1,8 @@
 /**
  * Forja — ações na ficha: itens superiores (melhorias) e encantados (encantos), novos (do compêndio) ou da ficha.
  * Regras em forja-rules.js. Grava em `system.upgrades` (melhoria1–4, material, encanto1–3), como a aba de melhorias
- * do sistema, e cria os efeitos automáticos do sistema (CONFIG.T20.upgrades) quando o item os usa.
+ * do sistema, e cria os efeitos automáticos do sistema (CONFIG.T20.upgrades) quando o item os usa. A quinta melhoria
+ * do Gênio Inovador não tem campo no sistema e fica em `flags.t20-toolkit.forged.extra`.
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, actorPowers, actorClasses } from '../core/t20.js';
@@ -12,7 +13,7 @@ import { coinsOf, totalTC, formatTC, pay } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORIES, FORGE_SKILLS, MATERIALS, ENCHANT_TIER, forgeCategory, baseDC, upgradesFor, materialPrice, forgeRights,
-  upgradeLimit, enchantLimit, quarterUpgrades, currentUpgrades, forgeProblems, forgeQuote, ruined, upgradeFields, added
+  upgradeLimit, enchantLimit, quarterUpgrades, currentUpgrades, forgeProblems, forgeQuote, ruined, upgradeFields, extraUpgrades, added
 } from './forja-rules.js';
 
 const DialogV2 = () => foundry.applications.api.DialogV2;
@@ -306,7 +307,7 @@ export async function applyForge(item, { before, after, price, basePrice, actorN
     'system.upgrades': upgradeFields(after),
     'system.preco': price,
     [`flags.${MODULE_ID}.basePrice`]: basePrice,
-    [`flags.${MODULE_ID}.forged`]: { ...prev, basePrice, by: prev.by || actorName, makerId: prev.makerId || makerId, upgrades: after.upgrades.length, enchants: after.enchants.length }
+    [`flags.${MODULE_ID}.forged`]: { ...prev, basePrice, by: prev.by || actorName, makerId: prev.makerId || makerId, upgrades: after.upgrades.length, enchants: after.enchants.length, extra: extraUpgrades(after) }
   });
   await addUpgradeEffects(item, added(before, after));
   return item;
