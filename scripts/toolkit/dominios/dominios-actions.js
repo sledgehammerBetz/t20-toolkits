@@ -12,7 +12,7 @@ import { actorLevel } from '../core/t20.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { registerStructureProvider, syncStructures, sumChanges } from '../core/structures.js';
-import { postCard, chatFlavor } from '../ui/chat.js';
+import { postCard } from '../ui/chat.js';
 import { rollAsOwner } from '../core/remote-roll.js';
 import { pay, receive, canPay, walletOf, whoOf } from '../negocios/negocios-actions.js';
 import {

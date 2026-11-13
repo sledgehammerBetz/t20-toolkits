@@ -15,7 +15,7 @@ import { MODULE_ID } from '../../constants.js';
 import { actorLevel } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
-import { chatFlavor, postCard } from '../ui/chat.js';
+import { postCard } from '../ui/chat.js';
 import { rollAsOwner, installRemoteRolls } from '../core/remote-roll.js';
 import { registerStructureProvider, syncStructures } from '../core/structures.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
