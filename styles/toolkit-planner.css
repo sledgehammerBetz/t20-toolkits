@@ -110,11 +110,6 @@
 .t20tk-wz-tile em { font-size: 9px; font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--t20-text-muted, var(--t20-text-secondary)); }
 
 /* perícias (grade do Leveler) */
-.t20tk-wz-counters { display: flex; flex-wrap: wrap; gap: 8px; }
-.t20tk-wz-count { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--t20-bg-interactive); }
-.t20tk-wz-count small { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--t20-text-secondary); }
-.t20tk-wz-count b { font-size: 14px; color: var(--t20-accent); }
-.t20tk-wz-count.is-done b { color: var(--t20-success); }
 .t20tk-wz-skills { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
 .t20tk-bz .t20tk-wz-skill { display: flex; align-items: flex-start; justify-content: space-between; flex-direction: row; gap: 8px; width: 100%; min-height: 44px; height: auto; margin: 0; padding: 8px 10px; border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface); color: var(--t20-text-primary); text-align: left; }
 .t20tk-bz .t20tk-wz-skill:hover:not(:disabled) { border-color: var(--t20-border-strong); background: var(--t20-bg-surface); }
@@ -189,7 +184,6 @@
 .t20tk-lv-bhead h3 { font-family: var(--t20-font-head); font-size: 18px; }
 .t20tk-lv-browser .t20tk-wz-split { flex: 1 1 auto; min-height: 420px; }
 .t20tk-lv-toggle { padding: 8px 12px; border-radius: var(--t20-radius-l); background: var(--t20-bg-surface-alt); }
-.t20tk-extra-form .t20tk-wz-row input[type="text"] { width: 100%; }
 
 /* ---------- perícias da criação: vagas no topo e grupos ---------- */
 .t20tk-sk { display: flex; flex-direction: column; gap: 12px; }

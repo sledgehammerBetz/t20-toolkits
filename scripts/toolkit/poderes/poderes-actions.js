@@ -124,7 +124,6 @@ export async function ensurePowerEffects(actor) {
   if (add.length) await actor.createEmbeddedDocuments('ActiveEffect', add);
   if (remove.length) await actor.deleteEmbeddedDocuments('ActiveEffect', remove);
 }
-export const ensurePrimeiroSangue = ensurePowerEffects;
 
 /** Põe o valor atual nas mudanças do efeito do Toolkit (antes de rolar). */
 export async function syncPowerEffect(effect, value) {

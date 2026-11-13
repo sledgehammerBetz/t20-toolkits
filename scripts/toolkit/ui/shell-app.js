@@ -44,7 +44,6 @@ export async function present(app) {
 }
 
 let shell = null;
-export const currentShell = () => shell;
 
 export async function showTool(app) {
   // Janela fechando (animação): espera terminar e abre outra.

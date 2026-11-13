@@ -17,7 +17,6 @@ import {
 import { ITEM_TARGETS, ID_PREFIX } from '../homebrew/homebrew-rules.js';
 
 export const BOOK = 'JdA p. 164–167 e 334';
-export const UPGRADE_SLOTS = Object.freeze(['melhoria1', 'melhoria2', 'melhoria3', 'melhoria4', 'material', 'encanto1', 'encanto2', 'encanto3']);
 
 /* ---------- preço ---------- */
 

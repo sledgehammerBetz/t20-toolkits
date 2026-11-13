@@ -257,9 +257,6 @@ export function powerEffectData(kind, { origin = null, img = '', value, moduleId
   };
 }
 
-/** Efeito de uso do Primeiro Sangue que o Toolkit põe no personagem (o do suplemento não passa para a ficha). */
-export const primeiroSangueEffect = (origin, img) => powerEffectData('primeiro', { origin, img });
-
 /* ---------- Espreitar ---------- */
 
 /** Bônus do Espreitar: 1 + PM a mais gastos na marca, dobrado com Inimigo de. */
