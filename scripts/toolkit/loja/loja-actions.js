@@ -12,7 +12,7 @@ import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORY, PHYSICAL_TYPES, normalizeShop, packKind, classifyItem, shopSells, buyUnitTC, sellUnitTC,
   barganhaResult, traderPerks, buyTags, natoPct, settle, lineAdjText, coinDelta, sellUnits, OFFENDED_SECONDS, sellsSpells, catalogSpell, spellOffer,
-  forgeOffer, upgradeQuote, upgradeKey, shopForgeProblems, pickLabel, hasPick
+  forgeOffer, upgradeQuote, upgradeKey, shopForgeProblems, pickLabel
 } from './loja-rules.js';
 import { forgeCategory, currentUpgrades, upgradeFields } from '../fabricacao/forja-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';

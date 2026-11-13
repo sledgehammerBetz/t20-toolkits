@@ -7,14 +7,12 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, formatCoins, coinsOf, totalTC, toTC } from '../core/wallet.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { NDS, KINDS, TESOURO_POR_CENA, treasureTotals } from './tesouro-rules.js';
-import { AXES, bondGraph, feelingLabels, bondTone } from './lacos-rules.js';
+import { AXES, bondGraph } from './lacos-rules.js';
 import { ROLL_MODES } from './teste-rules.js';
 import { VITALS_MODES, vitalsView, normalizeVitals } from './entrega-rules.js';
-import { BOOKS } from './tesouro-rules.js';
 import { getBooks, setBooks, availableBooks } from './tesouro-livros.js';
 import { TreasureSteps } from './tesouro-passo.js';
 import {
