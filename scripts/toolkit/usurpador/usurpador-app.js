@@ -222,7 +222,7 @@ export class UsurpadorApp extends ApplicationV2 {
   async _renderHTML() {
     const c = this.ctxData;
     const frame = { tool: 'usurpador', extra: 't20tk-us', actor: this.actor, who: c?.profile ? `Usurpador ${c.profile.level} · até ${c.profile.maxCircle}º círculo` : (this.actor ? 'sem a classe Usurpador' : ''), eyebrow: 'Mecânicas especiais', title: 'Usurpador', subtitle: 'Lance magias divinas com Enganação e capture poderes concedidos.' };
-    if (!this.actor) return toolFrame(frame, '');
+    if (!this.actor) return toolFrame(frame, '<p class="t20tk-bz-empty">Abra pela ficha de um Usurpador (botão Toolkit na ficha) para lançar magias e capturar poderes.</p>');
     const setup = this.#testSetup();
     const warn = c.profile ? '' : `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}A ficha não tem a classe Usurpador (Heróis de Arton). ${game.user.isGM ? 'Como mestre, você ainda pode usar esta janela.' : ''}</p>`;
     // Figma: herói com usurpadas e PM; painel Usurpar com o teste, a penalidade, o símbolo sagrado e as usurpadas.
