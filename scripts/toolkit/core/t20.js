@@ -78,6 +78,12 @@ export function actorSpells(actor) {
 
 export const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/**
+ * Grava uma flag trocando o valor inteiro. `setFlag` funde objetos: uma chave que saiu do valor novo continuaria
+ * gravada (contador de outra cena, efeito tirado de um golpe). O operador "==" do Foundry 13 troca em vez de fundir.
+ */
+export const replaceFlag = (doc, scope, key, value) => doc.update({ [`flags.${scope}.==${key}`]: value });
+
 /** Item da ficha usado numa mensagem do sistema (o cartão do item traz `data-item-id`). */
 export function messageItem(actor, message) {
   const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];

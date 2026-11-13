@@ -5,7 +5,7 @@
  * Regras em painel-rules.js. Só o dono da ficha (ou o mestre) muda.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml } from '../core/t20.js';
+import { escapeHtml, replaceFlag } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { watchActor } from '../ui/live-refresh.js';
@@ -51,7 +51,7 @@ export async function applyPanelEdit(actor, key, value) {
       const { setSequencial } = await import('../golpe/golpe-actions.js');
       await setSequencial(actor, rest[1], 0);
     } else delete s[rest[0]];
-    await actor.setFlag(MODULE_ID, 'golpeState', s);
+    await replaceFlag(actor, MODULE_ID, 'golpeState', s);
   } else if (group === 'venenos') {
     const list = editPoisons(activePoisons(actor), path, value);
     await actor.setFlag(MODULE_ID, 'venenos', list);
