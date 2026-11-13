@@ -16,6 +16,7 @@ import { copyCost, checkRequirements, canCopy } from './escriba-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
+import { coinsOf, totalTC, toTC, formatTC, pay } from '../core/wallet.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const money = n => `T$ ${Number(n).toLocaleString('pt-BR')}`;
@@ -74,7 +75,8 @@ export class EscribaApp extends ApplicationV2 {
       arc, req, scrolls,
       maxCircle: arc?.maxCircle ?? 0,
       ownedKeys: new Set(owned.map(s => s.key)),
-      gold: Number(actor?.system?.dinheiro?.tp) || 0,
+      // Carteira inteira em TC (ouro, prata e cobre), como na Loja e na Fabricação.
+      wallet: totalTC(coinsOf(actor)),
       copied: owned.filter(s => s.learnedBy === 'escriba')
     };
     return this.ctxData;
@@ -108,8 +110,8 @@ export class EscribaApp extends ApplicationV2 {
     const frame = { tool: 'escriba', extra: 't20tk-es', actor: this.actor, who: c?.arc ? `${escapeHtml(c.arc.label)} ${c.arc.level} · até ${c.maxCircle}º círculo` : 'sem Arcanista', eyebrow: 'Magias e estudo', title: 'Escriba Arcano', subtitle: 'Copie magias de pergaminhos e grimórios: 1 dia e T$ 250 por PM. Não gasta escolhas de nível.' };
     if (!this.actor) return toolFrame({ ...frame, who: '' }, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p></div>');
     const rows = this.#rows();
-    frame.stats = [{ ico: 'scroll', label: 'Pergaminhos', value: c.scrolls.length }, { ico: 'book2', label: 'Copiadas', value: c.copied.length }, { ico: 'coins', label: 'Tibares', value: money(c.gold), tone: 'gold' }];
-    frame.chips = [c.arc ? { ico: 'wand', text: `${this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0]} · ${c.arc.label} ${c.arc.level}` } : null, { ico: 'coins', text: money(c.gold) }].filter(Boolean);
+    frame.stats = [{ ico: 'scroll', label: 'Pergaminhos', value: c.scrolls.length }, { ico: 'book2', label: 'Copiadas', value: c.copied.length }, { ico: 'coins', label: 'Tibares', value: formatTC(c.wallet), tone: 'gold' }];
+    frame.chips = [c.arc ? { ico: 'wand', text: `${this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0]} · ${c.arc.label} ${c.arc.level}` } : null, { ico: 'coins', text: formatTC(c.wallet) }].filter(Boolean);
     // Figma: requisitos em etiquetas, fontes em linhas com os dias, o custo e Copiar.
     const req = c.req.items.map(i => `<span class="t20tk-es-reqchip" data-ok="${i.ok}" title="${escapeHtml(i.note ?? '')}">${ico(i.ok === true ? 'check' : i.ok === false ? 'x' : 'alert')}${escapeHtml(i.label)}</span>`).join('');
     const reqNote = c.req.status === 'blocked'
@@ -127,7 +129,7 @@ export class EscribaApp extends ApplicationV2 {
       `;
     const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${v}</b></li>`;
     const side = `<h4 class="t20tk-gr-sidehead">${ico('scroll')}Cópia</h4>
-      <ul class="t20tk-gr-kv">${kv('clock', 'Tempo', '1 dia por PM')}${kv('coins', 'Custo', 'T$ 250 por PM', 'gold')}${kv('star', 'Até o círculo', `${c.maxCircle ? `${c.maxCircle}º` : '—'}`)}${kv('book2', 'Já copiadas', String(c.copied.length))}${kv('coins', 'Seu dinheiro', money(c.gold), 'gold')}</ul>
+      <ul class="t20tk-gr-kv">${kv('clock', 'Tempo', '1 dia por PM')}${kv('coins', 'Custo', 'T$ 250 por PM', 'gold')}${kv('star', 'Até o círculo', `${c.maxCircle ? `${c.maxCircle}º` : '—'}`)}${kv('book2', 'Já copiadas', String(c.copied.length))}${kv('coins', 'Seu dinheiro', formatTC(c.wallet), 'gold')}</ul>
       <p class="t20tk-bz-note">Copiar abre a confirmação com dias e custo; a magia entra na ficha na hora e você escolhe se desconta o dinheiro. O mestre pode avançar os dias no relógio do mundo. Magias copiadas não ocupam as escolhas de nível (JdA p. 38).</p>`;
     return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
@@ -197,14 +199,15 @@ export class EscribaApp extends ApplicationV2 {
     const gm = game.user.isGM;
     if (!can.ok && !gm) return ui.notifications.warn(can.reason);
     if (c.req.status === 'blocked' && !gm) return ui.notifications.warn('Faltam pré-requisitos do Escriba Arcano.');
-    const enough = c.gold >= cost.tibares;
+    const due = toTC(cost.tibares);
+    const enough = c.wallet >= due;
     const warn = [...(can.ok ? [] : [can.reason]), ...c.req.items.filter(i => i.ok !== true).map(i => `${i.label}: ${i.ok === false ? 'não atende' : 'conferir'}`)];
     const content = `<p>Copiar <b>${escapeHtml(spell.name)}</b> (${spell.circle}º círculo, ${cost.pm} PM).</p>
       <p>Custo: <b>${cost.days} dia${cost.days > 1 ? 's' : ''} de trabalho</b> e <b>${money(cost.tibares)}</b> em matérias-primas.</p>
       ${warn.length ? `<ul>${warn.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` : ''}
-      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="pay" ${enough ? 'checked' : 'disabled'}> Descontar ${money(cost.tibares)} do dinheiro (T$ ${c.gold} disponíveis)</label>
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="pay" ${enough ? 'checked' : 'disabled'}> Descontar ${money(cost.tibares)} do dinheiro (${formatTC(c.wallet)} disponíveis)</label>
       ${gm ? `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="advance"> Avançar ${cost.days} dia${cost.days > 1 ? 's' : ''} no relógio do mundo</label>` : ''}
-      ${enough ? '' : '<p><small>Dinheiro insuficiente em T$. Acerte o pagamento com o mestre.</small></p>'}`;
+      ${enough ? '' : '<p><small>Dinheiro insuficiente. Acerte o pagamento com o mestre.</small></p>'}`;
     const choice = await foundry.applications.api.DialogV2.wait({
       window: { title: 'Escriba Arcano' },
       content,
@@ -221,7 +224,7 @@ export class EscribaApp extends ApplicationV2 {
       const data = game.items.fromCompendium(doc);
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.learnedBy`, 'escriba');
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.learnedFrom`, target.dataset.scroll ? 'pergaminho' : 'grimorio');
-      await Promise.all([actor.createEmbeddedDocuments('Item', [data]), choice.pay && enough ? actor.update({ 'system.dinheiro.tp': c.gold - cost.tibares }) : null]);
+      await Promise.all([actor.createEmbeddedDocuments('Item', [data]), choice.pay && enough ? pay(actor, due) : null]);
       if (choice.advance && gm) await game.time.advance(cost.days * 86400);
       await postCard(actor, {
         tool: 'escriba', tone: 'success', title: `${spell.name} copiada`, subtitle: `${actor.name} · ${target.dataset.scroll ? 'de um pergaminho' : 'de um grimório'}`,

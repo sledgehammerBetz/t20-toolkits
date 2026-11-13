@@ -13,6 +13,7 @@ import { powerClassLevel } from '../core/class-levels.js';
 import { chatCard, chatFlavor, postCard } from '../ui/chat.js';
 import { enrichDescription } from '../ui/enrich.js';
 import { sheetSkills, sheetPowers } from '../core/sheet-skills.js';
+import { coinsOf, totalTC, toTC, formatTC, pay as payWallet } from '../core/wallet.js';
 import { skillSubstitutes, textBonuses, testParts, fixedBonus, allFixed, testFormula, chanceOf, canChooseZero } from '../core/skill-test.js';
 import {
   FLAG_SCOPE, FLAG_KEY, SKILL_KEY, APARATO_BY_ID, ENGENHOCA_ITEM_TYPE, COUPLE_PRICE, isEngenhoca, engenhocaState, engenhocaFlags, inventorContext,
@@ -46,7 +47,10 @@ export function actorInventor(actor) {
 
 export { actorEngenhocas };
 
-const money = actor => Number(actor?.system?.dinheiro?.tp) || 0;
+/** O que falta para pagar `price` T$, contando todas as moedas da ficha (ouro, prata e cobre); '' se dá para pagar. */
+const shortOf = (actor, price) => { const due = toTC(price) - totalTC(coinsOf(actor)); return due > 0 ? formatTC(due) : ''; };
+/** Desconta `price` T$ pela carteira (troco e moedas como na Loja e na Fabricação). */
+const charge = (actor, price) => payWallet(actor, toTC(price));
 const pmNow = actor => (Number(actor?.system?.attributes?.pm?.value) || 0) + (Number(actor?.system?.attributes?.pm?.temp) || 0);
 
 /** Atualiza campos da flag da engenhoca. `unset` remove chaves (ex.: 'aparatoGroups.comutador'). */
@@ -73,7 +77,7 @@ export async function craftEngenhoca(actor, { uuid, name = '', mode = 'hand', ro
   const inv = actorInventor(actor);
   const check = craftCheck({ circle: Number(spell.system?.circulo), type: spell.system?.tipo }, { inventorLevel: inv.level, goblinoide: inv.goblinoide, owned: limitCount(actorEngenhocas(actor)), limit: inv.limit });
   if (!check.ok && !game.user.isGM) return ui.notifications.warn(check.reason);
-  if (pay && money(actor) < check.price) return ui.notifications.warn(`Faltam T$ ${check.price - money(actor)} para fabricar (custa T$ ${check.price}).`);
+  if (pay && shortOf(actor, check.price)) return ui.notifications.warn(`Faltam ${shortOf(actor, check.price)} para fabricar (custa T$ ${check.price}).`);
   const finalName = name.trim() || `${spell.name} (engenhoca)`;
 
   if (roll) {
@@ -87,15 +91,14 @@ export async function craftEngenhoca(actor, { uuid, name = '', mode = 'hand', ro
     const ok = r.success;
     if (!ok) {
       // Regra da mesa (01/11/2026): custo é gasto qualquer que seja o resultado, salvo texto em contrário.
-      if (pay && check.price) await actor.update({ 'system.dinheiro.tp': money(actor) - check.price });
+      if (pay && check.price) await charge(actor, check.price);
       await postCard(actor, { tool: 'engenhocas', tone: 'error', title: 'Fabricação falhou', subtitle: finalName, rows: [['Teste', `${r.total} contra CD ${check.dc}`], ['Preço', pay ? `T$ ${check.price} (gasto)` : 'não descontado']], note: 'O material e o tempo foram gastos.' });
       return null;
     }
   }
 
   const data = buildEngenhocaItem({ spell: { name: spell.name, img: spell.img, uuid: spell.uuid, system: spell.toObject().system, effects: spell.toObject().effects, flags: spell.toObject().flags }, name: finalName, mode, makerMaxPV: inv.maxPV, manutencao: inv.manutencao, goblinoide: inv.goblinoide, inventorLevel: inv.level, price: check.price, userId: game.user.id, actorId: actor.id });
-  const tp = money(actor) - check.price;
-  const [[created]] = await Promise.all([actor.createEmbeddedDocuments('Item', [data]), pay && check.price ? actor.update({ 'system.dinheiro.tp': tp }) : null]);
+  const [[created]] = await Promise.all([actor.createEmbeddedDocuments('Item', [data]), pay && check.price ? charge(actor, check.price) : null]);
   await postCard(actor, {
     tool: 'engenhocas', tone: 'success', title: 'Engenhoca fabricada', subtitle: `${actor.name} · ${spell.name}`,
     rows: [['Forma', mode === 'body' ? 'Vestida' : 'Empunhada'], ['Preço', pay ? `T$ ${check.price}` : 'não descontado'], ['CD de ativação', String(15 + check.pm)]],
@@ -489,13 +492,13 @@ export async function coupleEngenhoca(actor, item, target, { pay = true } = {}) 
   if (target !== 'automato' && !armor) return ui.notifications.warn('Escolha uma armadura leve ou pesada da ficha.');
   const why = coupleBlocker(st, target === 'automato' ? { kind: 'automato', used: automatoUsed(actor) } : { kind: 'armor', tipo: armor.tipo, used: armor.used }, inv);
   if (why && !game.user.isGM) return ui.notifications.warn(why);
-  if (pay && money(actor) < COUPLE_PRICE) return ui.notifications.warn(`Faltam T$ ${COUPLE_PRICE - money(actor)} (custa T$ ${COUPLE_PRICE}).`);
+  if (pay && shortOf(actor, COUPLE_PRICE)) return ui.notifications.warn(`Faltam ${shortOf(actor, COUPLE_PRICE)} (custa T$ ${COUPLE_PRICE}).`);
   await Promise.all([
     item.update({
       'system.equipado': false, 'system.equipado2.slot': 0,
       [`flags.${FLAG_SCOPE}.${FLAG_KEY}.coupled`]: target === 'automato' ? { kind: 'automato', id: null } : { kind: 'armor', id: armor.item.id }
     }),
-    pay ? actor.update({ 'system.dinheiro.tp': money(actor) - COUPLE_PRICE }) : null
+    pay ? charge(actor, COUPLE_PRICE) : null
   ]);
   const where = armor ? armor.item.name : 'autômato';
   await postCard(actor, {
@@ -631,8 +634,8 @@ export async function installGambiarra(actor, item, id, { pay = true } = {}) {
   const why = gambiarraBlocker(st, id, actorInventor(actor));
   if (why && !game.user.isGM) return ui.notifications.warn(why);
   if (!def) return null;
-  if (pay && money(actor) < GAMBIARRA_PRICE) return ui.notifications.warn(`Faltam T$ ${GAMBIARRA_PRICE - money(actor)} (custa T$ ${GAMBIARRA_PRICE}).`);
-  await Promise.all([patchFlags(item, { gambiarras: [...st.gambiarras, id] }), pay ? actor.update({ 'system.dinheiro.tp': money(actor) - GAMBIARRA_PRICE }) : null]);
+  if (pay && shortOf(actor, GAMBIARRA_PRICE)) return ui.notifications.warn(`Faltam ${shortOf(actor, GAMBIARRA_PRICE)} (custa T$ ${GAMBIARRA_PRICE}).`);
+  await Promise.all([patchFlags(item, { gambiarras: [...st.gambiarras, id] }), pay ? charge(actor, GAMBIARRA_PRICE) : null]);
   await postCard(actor, {
     tool: 'engenhocas', tone: 'success', title: `${def.label} instalada`, subtitle: item.name,
     rows: [['Preço', pay ? `T$ ${GAMBIARRA_PRICE}` : 'não descontado'], ['Tempo', '1 hora de trabalho'], ['Falha automática', `1 a ${1 + st.gambiarras.length + 1} no d20`]],
@@ -656,13 +659,13 @@ export async function installAparato(actor, type, targets, { pay = true } = {}) 
     const why = aparatoBlocker(engenhocaState(t), type);
     if (why) return ui.notifications.warn(`${t.name}: ${why}`);
   }
-  if (pay && money(actor) < def.price) return ui.notifications.warn(`Faltam T$ ${def.price - money(actor)} (custa T$ ${def.price}).`);
+  if (pay && shortOf(actor, def.price)) return ui.notifications.warn(`Faltam ${shortOf(actor, def.price)} (custa T$ ${def.price}).`);
   const group = def.targets > 1 ? foundry.utils.randomID() : null;
   const updates = targets.map(t => {
     const st = engenhocaState(t);
     return { _id: t.id, ...flagsUpdate({ aparatos: [...st.aparatos, type], ...(group ? { aparatoGroups: { ...st.groups, [type]: group } } : {}) }) };
   });
-  await Promise.all([actor.updateEmbeddedDocuments('Item', updates), pay && def.price ? actor.update({ 'system.dinheiro.tp': money(actor) - def.price }) : null]);
+  await Promise.all([actor.updateEmbeddedDocuments('Item', updates), pay && def.price ? charge(actor, def.price) : null]);
   await postCard(actor, { tool: 'engenhocas', tone: 'success', title: `${def.label} instalado`, subtitle: actor.name, rows: [['Preço', pay ? `T$ ${def.price}` : 'não descontado']], items: targets.map(t => ({ name: t.name, img: t.img })), note: def.text });
 }
 

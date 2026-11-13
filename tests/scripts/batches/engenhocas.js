@@ -128,7 +128,11 @@ export function engenhocasBatch(context) {
       assert.deepEqual(R.engenhocaState(eng).gambiarras, ['etiqueta']);
       assert.equal(inventor.system.dinheiro.tp, 150);
       assert.match(R.gambiarraBlocker(R.engenhocaState(eng), 'etiqueta', inv), /não se acumulam/);
+      // Só ouro na ficha: T$ 120 em 12 TO pagam os T$ 100 (antes só as moedas de prata contavam).
+      const W = await tk('core/wallet.js');
+      await inventor.update({ 'system.dinheiro.tp': 0, 'system.dinheiro.tc': 0, 'system.dinheiro.to': 12 });
       await A.installGambiarra(inventor, eng, 'bobina');
+      assert.equal(W.totalTC(W.coinsOf(inventor)), 200, 'sobram T$ 20 depois de pagar com ouro');
       const st = R.engenhocaState(eng);
       assert.match(R.gambiarraBlocker(st, 'bateria', inv), /uma por poder/);
       assert.equal(R.autoFailMax(st), 3, 'duas gambiarras: falha com 1, 2 ou 3');
