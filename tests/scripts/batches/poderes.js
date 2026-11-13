@@ -364,6 +364,26 @@ export function poderesBatch(context) {
       assert.equal(PR.editPoisons([{ id: 'v', rounds: 2 }], 'v', 5)[0].rounds, 5);
     });
 
+    it('na ficha: o estado de outra cena não volta, e esquecer a presa ou zerar o Golpe apaga de verdade', async () => {
+      const raw = () => ator.getFlag('t20-toolkit', 'poderesState') ?? {};
+      await A.writeState(ator, { key: 'cena:antiga', marca: { targets: ['t1'], aumentos: 1 }, sangue: 3, estudar: { t1: 2 } });
+      await A.writeState(ator, { key: A.sceneKey(), estudar: { t9: 1 } });
+      assert.deepEqual(raw(), { key: A.sceneKey(), estudar: { t9: 1 } }, 'presa, Sangue e Estudar da cena antiga saem da ficha');
+      await A.writeState(ator, { ...A.readState(ator), marca: { targets: ['t9'] }, furtivo: 'c:1' });
+      await PA.applyPanelEdit(ator, 'poderes.marca', null);
+      await PA.applyPanelEdit(ator, 'poderes.furtivo', null);
+      await PA.applyPanelEdit(ator, 'poderes.estudar.t9', null);
+      assert.notProperty(raw(), 'marca');
+      assert.notProperty(raw(), 'furtivo');
+      assert.notProperty(raw().estudar ?? {}, 't9');
+      await ator.setFlag('t20-toolkit', 'golpeState', { round: { key: 'c:1', spent: 4 }, sifao: { key: A.sceneKey(), gained: 2 } });
+      await PA.applyPanelEdit(ator, 'golpe.round', null);
+      assert.notProperty(ator.getFlag('t20-toolkit', 'golpeState'), 'round');
+      assert.equal(ator.getFlag('t20-toolkit', 'golpeState').sifao.gained, 2, 'o resto do Golpe fica');
+      await ator.unsetFlag('t20-toolkit', 'golpeState');
+      await A.writeState(ator, { key: A.sceneKey() });
+    });
+
     it('na ficha: corrige um acúmulo, encerra veneno e efeito temporário, e a janela abre', async () => {
       await A.writeState(ator, { ...A.readState(ator), sanguinario: 3 });
       assert.include(PA.sectionsFor(ator).find(s => s.id === 'poderes').rows.map(r => r.key), 'poderes.sanguinario');

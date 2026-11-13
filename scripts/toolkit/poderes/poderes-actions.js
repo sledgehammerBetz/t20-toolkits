@@ -7,7 +7,7 @@
  * Regras e decisões em poderes-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower, actorLevel, messageItem } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -47,7 +47,8 @@ export function roundInfo() {
 }
 
 export function readState(actor) { return freshState(actor?.getFlag?.(MODULE_ID, STATE), sceneKey()); }
-export async function writeState(actor, s) { await actor.setFlag(MODULE_ID, STATE, s); }
+/** Troca o estado inteiro: o que não está em `s` (cena anterior, contador esquecido no painel) sai da ficha. */
+export async function writeState(actor, s) { await replaceFlag(actor, MODULE_ID, STATE, s); }
 
 /** Alvo do jeito que as regras leem. `token` é um Token do canvas (ou { id, name, actor }). */
 export function targetInfo(token) {

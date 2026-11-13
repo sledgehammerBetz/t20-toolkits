@@ -95,6 +95,7 @@ export function golpeBatch(context) {
 
     it('Perto da Morte: bloqueado com mais de um quarto dos PV', async () => {
       await A.saveGolpe(guerreiro, golpe, { name: 'Último Suspiro', weapons: [espada.name], picks: { brutal: 1, perto: 1 } });
+      assert.deepEqual(A.readBuild(golpe).picks, { brutal: 1, perto: 1 }, 'os efeitos tirados na edição saem do golpe gravado');
       await guerreiro.update({ 'system.attributes.pv.value': guerreiro.system.attributes.pv.max });
       const [fx] = A.golpeEffects(guerreiro, golpe.id);
       assert.include(A.blockReason(guerreiro, fx), 'Perto da Morte');

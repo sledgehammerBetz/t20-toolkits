@@ -10,7 +10,7 @@
  * por cena), Distante (o alcance novo) e Conjurador (botão que lança a magia sem gastar os PM de novo).
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower, actorLevel, messageItem } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import {
   EFFECT, normalizeBuild, golpeCost, golpeChanges, golpeNotes, golpeSummary, golpeProblems, effectName, chargedName,
@@ -91,7 +91,8 @@ export async function saveGolpe(actor, item, raw) {
   const clash = golpePowers(actor).find(p => p.id !== item.id && fold(readBuild(p).name) === fold(b.name));
   if (clash) throw new Error(`Já existe um golpe chamado "${b.name}".`);
   b.level = actorLevel(actor);
-  await item.setFlag(MODULE_ID, 'golpe', b);
+  // Troca o golpe inteiro: com setFlag, um efeito tirado na edição continuaria gravado no poder.
+  await replaceFlag(item, MODULE_ID, 'golpe', b);
   const old = golpeEffects(actor, item.id).map(e => e.id);
   if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old);
   await actor.createEmbeddedDocuments('ActiveEffect', golpeEffectData(actor, item, b, { hits: sequencialHits(actor, item.id) }));

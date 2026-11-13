@@ -10,7 +10,7 @@
  *  - Aura Restauradora: lembrete de +1 PV por dado quando o devoto ou um aliado a até 9 m rola uma cura.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower, actorLevel, messageItem } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { enabled } from './poderes-actions.js';
 import { tokenDistance, tokensInAura, queueSync } from './aura-actions.js';
@@ -80,7 +80,7 @@ export async function resolveSave(kind, tokenUuid, sourceUuid, cd) {
   const source = await fromUuid(sourceUuid);
   const roll = await new Roll('1d20 + @v', { v: Number(actor.system?.pericias?.vont?.value) || 0 }).evaluate();
   const passed = savePassed(roll.total, cd);
-  if (passed) await actor.setFlag(MODULE_ID, IMMUNE, withImmunity(immuneOf(actor), kind, source?.id ?? '', now()));
+  if (passed) await replaceFlag(actor, MODULE_ID, IMMUNE, withImmunity(immuneOf(actor), kind, source?.id ?? '', now()));
   else if (kind === 'medo' && !actor.statuses?.has?.('abalado')) await actor.toggleStatusEffect('abalado', { active: true });
   await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor, token }),

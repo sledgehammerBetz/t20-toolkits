@@ -9,7 +9,7 @@
  * Contagem na flag `comboState` do lutador (zera quando a cena muda). Regras em combinacoes-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, hasPower, messageItem } from '../core/t20.js';
+import { escapeHtml, hasPower, messageItem, replaceFlag } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { missed, freshState } from './poderes-rules.js';
@@ -25,7 +25,7 @@ const STATUS_LABEL = { enjoado: 'enjoado', vulneravel: 'vulnerável', lento: 'le
 const log = error => console.error('[T20 Toolkit] Combinações:', error);
 
 export const readCombo = actor => freshState(actor?.getFlag?.(MODULE_ID, STATE), sceneKey());
-export const writeCombo = (actor, s) => actor.setFlag(MODULE_ID, STATE, s);
+export const writeCombo = (actor, s) => replaceFlag(actor, MODULE_ID, STATE, s);
 
 /** Contagem que vale agora contra o token `targetId`. */
 export const countAgainst = (actor, targetId, s = readCombo(actor)) => comboCount(s.targets?.[targetId], roundInfo().round);
