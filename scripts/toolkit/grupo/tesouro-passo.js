@@ -133,4 +133,3 @@ async function openStepPrompt({ sessionId, stepId, formula, label }) {
   return dialog;
 }
 
-export const stepSessions = () => [...sessions.values()];

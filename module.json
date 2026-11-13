@@ -29,7 +29,6 @@
     "scripts/toolkit/main.js"
   ],
   "styles": [
-    "styles/ui-foundation.css",
     "styles/toolkit-fonts.css",
     "styles/toolkit-theme.css",
     "styles/toolkit-engenhocas.css",
