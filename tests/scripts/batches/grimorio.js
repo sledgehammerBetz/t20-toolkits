@@ -70,5 +70,13 @@ export function grimorioBatch(context) {
       assert.match(app.element.textContent, /memoriz/i);
       await app.close();
     });
+
+    it('Escriba Arcano: a janela abre e o dinheiro conta ouro, prata e cobre', async () => {
+      await mago.update({ 'system.dinheiro.to': 30, 'system.dinheiro.tp': 5, 'system.dinheiro.tc': 0 });
+      const app = await openApp(() => game.t20Toolkit.escriba.open({ actor: mago }));
+      assert.equal(app.ctxData.wallet, 3050, '30 TO e 5 T$ em TC');
+      assert.match(app.element.textContent, /T\$ 305/);
+      await app.close();
+    });
   });
 }
