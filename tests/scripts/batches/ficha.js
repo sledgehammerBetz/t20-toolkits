@@ -105,7 +105,9 @@ export function fichaBatch(context) {
     it('fica registrada como ficha a mais, sem virar padrão', () => {
       const entry = CONFIG.Actor.sheetClasses.character[SHEET];
       assert.ok(entry, 'ficha registrada');
-      assert.isFalse(!!entry.default);
+      // Só é a padrão se o mundo escolheu (Configurar fichas); o registro não a impõe.
+      const escolhida = game.settings.get('core', 'sheetClasses')?.Actor?.character === SHEET;
+      assert.equal(!!entry.default, escolhida);
       assert.equal(sheet.constructor.name, 'T20ToolkitFicha');
     });
 
@@ -194,8 +196,18 @@ export function fichaBatch(context) {
       assert.isNull(root().querySelector('.t20tk-fc-tab[data-tab="pericias"]'));
     });
 
+    it('partes do sistema usam as cores do preset, sem o fundo bege da ficha do Tormenta20', () => {
+      const bege = 'rgb(201, 199, 184)';
+      for (const sel of ['.t20tk-fc-legacy .item-list', '.t20tk-fc-legacy .currency-item', 'ul.t20tk-fc-rows']) {
+        const el = root().querySelector(sel);
+        assert.ok(el, sel);
+        assert.notEqual(getComputedStyle(el).backgroundColor, bege, sel);
+      }
+    });
+
     it('modo de edição mostra os campos do sistema e volta', async () => {
       await rerender(() => root().querySelector('[data-fc="edit"]').click());
+      assert.isNull(root().querySelector('.t20tk-fc-header'), 'o cabeçalho do sistema entra no lugar do da ficha, sem duplicar');
       assert.ok(root().querySelector('.t20tk-fc-editheader input[name="name"]'), 'nome editável');
       assert.ok(root().querySelector('input[name="system.atributos.for.base"]'), 'atributo base editável');
       await rerender(() => root().querySelector('[data-fc="edit"]').click());

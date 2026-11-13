@@ -87,6 +87,7 @@
 .t20tk-ficha button.t20tk-fc-seg[aria-pressed="true"] { background: var(--t20-accent); color: var(--t20-text-on-accent); }
 .t20tk-fc-filter { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--t20-border-strong); border-radius: 5px; background: var(--t20-bg-surface); color: var(--t20-text-secondary); }
 .t20tk-ficha .t20tk-fc-filter input { width: 150px; height: 28px; border: 0; background: none; color: var(--t20-text-primary); padding: 0; box-shadow: none; }
+.t20tk-ficha .t20tk-fc-filter input::placeholder { color: var(--t20-text-secondary); opacity: .85; }
 .t20tk-fc-group + .t20tk-fc-group { border-top: 1px solid var(--t20-border-subtle); }
 .t20tk-ficha button.t20tk-fc-group-head { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; margin: 0; padding: 8px 12px; border: 0; border-radius: 0; background: var(--t20-bg-surface-alt); color: var(--t20-text-primary); font-size: 12px; font-weight: 700; text-align: left; }
 .t20tk-fc-caret { color: var(--t20-accent); font-size: 9px; transition: transform .15s; }
@@ -97,7 +98,7 @@
 .t20tk-ficha ul.t20tk-fc-rows { list-style: none; margin: 0; padding: 0; }
 .t20tk-ficha li.t20tk-fc-row { display: flex; align-items: center; gap: 12px; padding: var(--fc-row-py) 16px var(--fc-row-py) 12px; border: 0; border-top: 1px solid var(--t20-border-subtle); background: var(--t20-bg-surface); }
 .t20tk-ficha li.t20tk-fc-row:first-child { border-top: 0; }
-.t20tk-fc-grip { color: var(--t20-border-strong); font-size: 10px; letter-spacing: -2px; cursor: grab; user-select: none; }
+.t20tk-fc-grip { color: var(--t20-text-secondary); opacity: .8; font-size: 10px; letter-spacing: -2px; cursor: grab; user-select: none; }
 .t20tk-fc-row-main { flex: 1; min-width: 0; }
 .t20tk-ficha a.t20tk-fc-row-name { font-weight: 700; font-size: 13px; color: var(--t20-text-primary); text-decoration: none; text-shadow: none; cursor: pointer; }
 .t20tk-fc-row-desc { margin-top: 2px !important; font-size: 12px; color: var(--t20-text-secondary); }
@@ -123,11 +124,97 @@
 
 /* Partes do sistema */
 .t20tk-fc-legacy { padding: 10px; border: 1px solid var(--t20-border-subtle); border-radius: 6px; background: var(--t20-bg-surface); color: var(--t20-text-primary); }
-.t20tk-fc-legacy.journal { display: flex; gap: 12px; min-height: 420px; }
-.t20tk-fc-legacy.journal > * { flex: 1; min-width: 0; }
 .t20tk-fc-legacy .editor { min-height: 160px; }
 .t20tk-fc-legacy.inventory .inventory-list { max-height: none; overflow: visible; }
-.t20tk-fc-editheader { margin: 0 var(--fc-pad); border-top: 0; border-radius: 0 0 6px 6px; }
+
+/* O CSS do Tormenta20 pinta essas partes para papel claro (fundos bege, texto quase preto) com seletores longos;
+ * aqui as cores trocam para os tokens do preset. O !important só aparece em cor, fundo e borda. */
+.t20tk-ficha ul.t20tk-fc-rows { background: none !important; border-radius: 0; margin: 0; padding: 0; font-size: inherit; }
+.t20tk-fc-legacy :is(input, select, textarea) { color: var(--t20-text-primary) !important; }
+.t20tk-fc-legacy :is(input, textarea)::placeholder { color: var(--t20-text-secondary) !important; opacity: .75; }
+.t20tk-fc-legacy :is(input, select, textarea):disabled { color: var(--t20-text-secondary) !important; }
+.t20tk-fc-legacy select { background-color: var(--t20-bg-surface-alt) !important; border-color: var(--t20-border-subtle) !important; }
+.t20tk-fc-legacy option { background: var(--t20-bg-surface); color: var(--t20-text-primary); }
+.t20tk-fc-legacy :is(h1, h2, h3, h4, label, a, li, span, b, i) { text-shadow: none; }
+.t20tk-fc-legacy :is(h3, h4, h4.box-title, .counter h4, span.sep, .max-xp, .recharge, i.original-class) { color: var(--t20-text-secondary) !important; border-color: var(--t20-border-subtle) !important; }
+.t20tk-fc-legacy :is(.rollable:hover, .rollable:hover > h4, .rollable label:hover, a:hover) { color: var(--t20-accent) !important; text-shadow: none !important; }
+.t20tk-fc-legacy .tag { background: var(--t20-bg-surface-alt) !important; color: var(--t20-text-primary) !important; border-color: var(--t20-border-subtle) !important; }
+.t20tk-fc-legacy :is(a.button, button) { background: var(--t20-bg-surface-alt) !important; border: 1px solid var(--t20-border-strong) !important; color: var(--t20-text-primary) !important; }
+.t20tk-fc-legacy :is(a.button, button) i { color: inherit !important; }
+
+/* Listas de itens, magias e moedas */
+.t20tk-fc-legacy .item-list { margin: 0 0 8px; padding: 0; border: 1px solid var(--t20-border-subtle); border-radius: 6px; background: transparent !important; color: var(--t20-text-primary) !important; overflow: hidden; }
+.t20tk-fc-legacy .item-list > :is(.item, li) { padding: 3px 8px; border-top: 1px solid var(--t20-border-subtle); }
+.t20tk-fc-legacy .item-list > :is(.item, li):first-child { border-top: 0; }
+.t20tk-fc-legacy .item-list .item-header { background: var(--t20-bg-surface-alt); color: var(--t20-text-secondary); font-size: 11px; font-weight: 700; letter-spacing: .03em; }
+.t20tk-fc-legacy .item-list .item-header .item-name { color: var(--t20-text-primary); font-size: 12px; }
+.t20tk-fc-legacy .item-list :is(.item-detail, .item-qty, .item-weight, .item-summary) { border-color: var(--t20-border-subtle) !important; }
+.t20tk-fc-legacy .item-list :is(.item-summary, .item-tipo) { color: var(--t20-text-secondary) !important; }
+.t20tk-fc-legacy :is(.spell-comps, .spell-slots, .spell-uses, .spell-action, .spell-school, .spell-target) { color: var(--t20-text-secondary) !important; }
+.t20tk-fc-legacy .currency .currency-item { background: var(--t20-bg-surface-alt) !important; border: 1px solid var(--t20-border-subtle); }
+.t20tk-fc-legacy .currency .denomination { color: var(--t20-text-secondary); font-weight: 700; }
+.t20tk-fc-legacy .currency .currency-header { color: var(--t20-accent); }
+.t20tk-fc-legacy .encumbrance { margin: 0 !important; background: var(--t20-bg-surface-alt) !important; box-shadow: inset 0 0 0 1px var(--t20-border-strong) !important; }
+.t20tk-fc-legacy .encumbrance .encumbrance-bar { background: color-mix(in srgb, var(--t20-accent) 45%, transparent) !important; }
+.t20tk-fc-legacy .encumbrance.encumbered .encumbrance-bar { background: color-mix(in srgb, var(--t20-warning) 55%, transparent) !important; }
+.t20tk-fc-legacy .encumbrance .encumbrance-label { color: var(--t20-text-primary) !important; text-shadow: none !important; }
+.t20tk-fc-legacy .encumbrance .arrow-up { border-bottom-color: var(--t20-text-secondary) !important; }
+.t20tk-fc-legacy .encumbrance .arrow-down { border-top-color: var(--t20-text-secondary) !important; }
+
+/* Proficiências e outras características */
+.t20tk-fc-legacy.traits i.fas { color: var(--t20-text-secondary) !important; }
+.t20tk-fc-legacy.traits i.fas:hover { color: var(--t20-accent) !important; }
+.t20tk-fc-legacy.traits .inactive { color: var(--t20-text-secondary) !important; }
+.t20tk-fc-legacy.traits label { color: var(--t20-text-primary); }
+
+/* Perícias e atributos (modo Editar) */
+.t20tk-fc-legacy .skills-list { margin: 0 !important; border: 0 !important; columns: 2 300px; column-gap: 16px; }
+.t20tk-fc-legacy .skills-list .skill { break-inside: avoid; padding: 2px 6px; border-radius: 4px; }
+.t20tk-fc-legacy .skills-list .skill:not(.item-header, .create-skill):nth-child(odd) { background: var(--t20-bg-surface-alt) !important; }
+.t20tk-fc-legacy .skills-list .skill .item-abl span { color: var(--t20-text-secondary) !important; }
+.t20tk-fc-legacy .skills-list .skill input { border: 1px solid var(--t20-border-strong) !important; background: var(--t20-bg-window) !important; }
+.t20tk-fc-legacy .skills-list .skill select { background-color: transparent !important; }
+.t20tk-fc-legacy .proficiency-toggle { color: var(--t20-text-secondary) !important; }
+.t20tk-fc-legacy .proficient .proficiency-toggle { color: var(--t20-accent) !important; }
+.t20tk-ficha.is-editing .t20tk-fc-columns { columns: auto; }
+
+/* Efeitos e modificadores */
+.t20tk-fc-legacy .effects-list { background: transparent !important; color: var(--t20-text-primary) !important; }
+.t20tk-fc-legacy .effects-list .items-header { margin: 8px 0 0; padding: 0 6px; border: 0 !important; border-radius: 4px; background: var(--t20-bg-surface-alt) !important; color: var(--t20-text-secondary); font-size: 11px; }
+.t20tk-fc-legacy .effects-list .items-header h3 { color: var(--t20-text-primary) !important; font-family: var(--t20-font-ui) !important; font-size: 12px !important; font-weight: 700 !important; padding-left: 0 !important; }
+.t20tk-fc-legacy .effects-list .item { border-bottom-color: var(--t20-border-subtle) !important; }
+.t20tk-fc-legacy .effects-list .item :is(.item-name, .item-name h4) { color: var(--t20-text-primary) !important; }
+.t20tk-fc-legacy .effects-list .item :is(.effect-source, .effect-duration) { color: var(--t20-text-secondary); }
+.t20tk-fc-legacy .effects-list .item-controls a { color: var(--t20-text-secondary); }
+
+/* Diário: a ficha do sistema só arruma estes blocos dentro de ".tab.journal", que aqui não existe */
+.t20tk-fc-legacy.journal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; padding: 0; border: 0; background: none; }
+.t20tk-fc-legacy.journal .note-entries { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.t20tk-fc-legacy.journal article { position: relative; padding: 10px 12px; border: 1px solid var(--t20-border-subtle); border-radius: 6px; background: var(--t20-bg-surface); }
+.t20tk-fc-legacy.journal .section-titles { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--t20-border-subtle); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--t20-text-secondary); }
+.t20tk-fc-legacy.journal .section-titles input { width: calc(100% - 30px); height: 18px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--t20-text-secondary) !important; }
+.t20tk-fc-legacy.journal .section-titles input::placeholder { opacity: 1; }
+.t20tk-fc-legacy.journal .editor { position: static; min-height: 72px; padding: 0; }
+.t20tk-fc-legacy.journal .journal-notes .editor { min-height: 180px; }
+.t20tk-fc-legacy.journal .editor .editor-content { position: static; min-height: 60px; padding: 0; color: var(--t20-text-primary); }
+.t20tk-fc-legacy.journal .editor .editor-edit { position: absolute; top: 6px; right: 8px; display: block; width: 24px; height: 24px; padding: 0; border: 0 !important; background: none !important; box-shadow: none; color: var(--t20-text-secondary) !important; font-size: 14px; opacity: .55; }
+.t20tk-fc-legacy.journal article:hover .editor .editor-edit { opacity: 1; color: var(--t20-accent) !important; }
+@container (max-width: 700px) { .t20tk-fc-legacy.journal { grid-template-columns: minmax(0, 1fr); } }
+
+/* Cabeçalho do sistema no modo Editar (entra no lugar do cabeçalho da ficha) */
+.t20tk-fc-editheader { padding: 12px var(--fc-pad); border: 0; border-bottom: 1px solid var(--t20-border-subtle); border-radius: 0; }
+.t20tk-fc-editheader .sheet-header img.profile { flex: 0 0 120px !important; height: 120px !important; max-width: 120px !important; margin-right: 12px; border: 2px solid var(--t20-accent) !important; border-radius: 6px; object-fit: cover !important; object-position: top; background: var(--t20-accent-soft); cursor: pointer; }
+.t20tk-fc-editheader .sheet-header h1.charname { border: 0; }
+.t20tk-fc-editheader .sheet-header h1.charname input { font-family: var(--t20-font-head); font-variant: small-caps; font-weight: 700; border: 0; border-bottom: 1px dashed var(--t20-border-strong); border-radius: 0; background: transparent; }
+.t20tk-fc-editheader .sheet-header :is(.summary, .summary > li, .attributes .attribute) { border-color: var(--t20-border-subtle) !important; border-style: solid !important; border-width: 0 1px 0 0 !important; color: var(--t20-text-primary) !important; }
+.t20tk-fc-editheader .sheet-header .summary { border-width: 1px 0 !important; }
+.t20tk-fc-editheader .sheet-header :is(.summary > li, .attributes .attribute):last-child { border-right-width: 0 !important; }
+.t20tk-fc-editheader .sheet-header .charlevel { color: var(--t20-text-primary) !important; }
+.t20tk-fc-editheader .sheet-header .charlevel .level { background: var(--t20-bg-surface-alt) !important; border-color: var(--t20-border-subtle) !important; color: var(--t20-text-primary); }
+.t20tk-fc-editheader .sheet-header .xpbar { background: var(--t20-bg-surface-alt) !important; border-color: var(--t20-border-strong) !important; }
+.t20tk-fc-editheader .sheet-header .xpbar .bar { background: var(--t20-accent) !important; }
+.t20tk-fc-editheader .sheet-header a { color: var(--t20-text-primary); }
+.t20tk-fc-editheader .sheet-header a.rest { background: var(--t20-bg-surface-alt) !important; border-color: var(--t20-border-strong) !important; }
 
 /* Painel Personalizar */
 .t20tk-fc-panel { position: absolute; z-index: 5; top: 8px; right: 12px; bottom: 8px; width: 360px; max-width: calc(100% - 24px); overflow-y: auto; padding: 19px 21px; border: 1px solid var(--t20-border-strong); border-radius: 8px; background: var(--t20-bg-surface); box-shadow: 0 12px 32px rgb(0 0 0 / .28); display: flex; flex-direction: column; gap: 8px; }
