@@ -27,7 +27,7 @@
  * As engenhocas são itens `equipamento` com flags.tormenta20.engenhoca (formato v2 das versões anteriores),
  * para que as engenhocas já fabricadas continuem funcionando.
  */
-import { fold } from '../core/t20.js';
+import { fold, escapeHtml } from '../core/t20.js';
 import { baseClassKey, classLevelMap } from '../core/class-levels.js';
 
 export const FLAG_SCOPE = 'tormenta20';
@@ -212,7 +212,7 @@ export function buildEngenhocaItem({ spell, name, mode = 'hand', makerMaxPV = 0,
   const spaces = manutencao ? 0.5 : 1;
   const snapshot = { schemaVersion: 1, capturedAt: now, name: spell.name, type: 'magia', img: spell.img, system: structuredClone(s), effects: structuredClone(spell.effects ?? []), flags: structuredClone(spell.flags ?? {}) };
   const modeLabel = mode === 'body' ? 'vestida' : 'empunhada';
-  const description = `<p><b>Engenhoca</b> (${modeLabel}) que simula <b>${spell.name}</b> (${circle}º círculo).</p>
+  const description = `<p><b>Engenhoca</b> (${modeLabel}) que simula <b>${escapeHtml(spell.name)}</b> (${circle}º círculo).</p>
 <p>Minúscula · ${String(spaces).replace('.', ',')} espaço · Defesa 15 · PV ${pv} · RD 5.</p>
 <p>Ativação (só o fabricante): ação padrão ou a execução da magia, o que for maior; Ofício (engenhoqueiro) CD ${15 + pm}, +5 por ativação no mesmo dia, com penalidade de armadura. Falha: enguiça (1 hora para consertar).</p>
 <p>Efeito mundano (atributo-chave Int): não pode ser dissipado e funciona em áreas de antimagia.</p>

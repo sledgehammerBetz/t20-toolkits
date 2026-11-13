@@ -202,6 +202,18 @@ export function fichaBatch(context) {
       assert.isNull(root().querySelector('.t20tk-fc-editheader'));
     });
 
+    it('modo de edição salva em personagem sem retrato (a inicial não vira caminho de imagem)', async () => {
+      const antes = sheet.actor.name, img = sheet.actor.img;
+      await rerender(() => root().querySelector('[data-fc="edit"]').click());
+      assert.isNull(root().querySelector('.t20tk-fc-avatar[data-edit]'), 'o retrato do Toolkit não entra no envio do formulário');
+      assert.equal(sheet._getSubmitData().img, img, 'a imagem enviada é a do cabeçalho do sistema');
+      root().querySelector('.t20tk-fc-editheader input[name="name"]').value = `${antes} II`;
+      await rerender(() => root().querySelector('[data-fc="edit"]').click());
+      assert.equal(sheet.actor.name, `${antes} II`, 'Concluir gravou o nome');
+      assert.equal(sheet.actor.img, img);
+      await sheet.actor.update({ name: antes });
+    });
+
     it('PV digitado no cabeçalho vai para a ficha', async () => {
       const input = root().querySelector('input[name="system.attributes.pv.value"]');
       input.value = '7';

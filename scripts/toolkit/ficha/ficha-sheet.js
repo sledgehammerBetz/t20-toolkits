@@ -127,6 +127,12 @@ export function makeFichaSheet(Base) {
       filter?.addEventListener('input', () => { this._fcFilter = filter.value; this._fcApplyFilter(root); });
       if (this._fcFilter) this._fcApplyFilter(root);
       this._fcBindLayoutDrag(root);
+      // Realce da pasta sob o poder arrastado.
+      for (const g of root.querySelectorAll('[data-fc-folder]')) {
+        g.addEventListener('dragover', () => g.classList.add('is-drop'));
+        g.addEventListener('dragleave', ev => { if (!g.contains(ev.relatedTarget)) g.classList.remove('is-drop'); });
+        g.addEventListener('drop', () => g.classList.remove('is-drop'));
+      }
     }
 
     _fcApplyFilter(root) {
