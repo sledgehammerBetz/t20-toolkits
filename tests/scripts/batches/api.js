@@ -28,7 +28,8 @@ export function apiBatch(context) {
       for (const p of ['open', 'home.open', 'planner.open', 'leveler.open', 'buscador.open', 'buscador.index', 'grimorio.read', 'engenhocas.activate', 'engenhocas.list', 'grupo.rollTreasure', 'grupo.requestTest', 'regras.setup', 'regras.get', 'theme.set', 'report', 'diagnostics', 'errors']) {
         assert.isFunction(p.split('.').reduce((o, k) => o?.[k], api), p);
       }
-      assert.isString(api.version);
+      // A constante do código acompanha o module.json (o pacote.sh troca as duas no lançamento).
+      assert.strictEqual(api.version, game.modules.get('t20-toolkit').version);
       assert.isTrue(Object.isFrozen(api) && Object.isFrozen(api.carteira));
     });
 
