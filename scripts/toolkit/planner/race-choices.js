@@ -16,7 +16,6 @@
  */
 import { fold } from '../core/t20.js';
 
-const SKILLS_ANY = null;
 const ELEMENTS = ['ácido', 'eletricidade', 'fogo', 'frio', 'luz', 'trevas'];
 const SEA_SONG = Object.freeze(['Amedrontar', 'Comando', 'Despedaçar', 'Enfeitiçar', 'Hipnotismo', 'Sono']);
 const FAIRY_MAGIC = Object.freeze(['Criar Ilusão', 'Enfeitiçar', 'Luz', 'Sono']);
@@ -231,5 +230,3 @@ export function spellSlotFilter(slot) {
   return s => s.circle === 1 && ['arc', 'div', 'uni'].includes(s.type)
     && (!slot.type || s.type === slot.type || s.type === 'uni') && (!slot.school || s.school === slot.school);
 }
-
-export { SKILLS_ANY };

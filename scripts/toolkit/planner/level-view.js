@@ -6,7 +6,7 @@
  */
 import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, actorClasses, plainText } from '../core/t20.js';
+import { escapeHtml, fold, plainText } from '../core/t20.js';
 import { BASE_CLASSES, classInfo, gainsAt, evaluatePower, isRepeatable } from './planner-rules.js';
 import { CASTER_CLASSES } from '../core/caster-rules.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -497,5 +497,3 @@ export function bindLevelEditor(app, root) {
   root.querySelector('input[name="extraReason"]')?.addEventListener('change', ev => { (app.extra ??= {}).reason = ev.target.value; });
   root.querySelector('[data-almalivre]')?.addEventListener('change', ev => app.actor?.setFlag?.(MODULE_ID, 'almaLivreClass', ev.target.value));
 }
-
-export { actorClasses };

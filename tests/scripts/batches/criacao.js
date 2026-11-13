@@ -85,6 +85,23 @@ export function criacaoBatch(context) {
       assert.deepEqual(pool.filter(s => s.circle !== 1 || s.type === 'div'), []);
     });
 
+    it('trocar de origem ou de classe apaga os itens e o equipamento escolhidos antes', async () => {
+      const { WIZARD_ACTIONS } = await tk('planner/creation-wizard.js');
+      const state = foundry.utils.deepClone(cr());
+      await draft('originItems', { i0: 'Compendium.teste.Item.a' });
+      await draft('gear.slots', { marcial: 'Compendium.teste.Item.b' });
+      await WIZARD_ACTIONS.wzSelect.call(app, null, { dataset: { kind: 'origin:0', value: 'Acólito' } });
+      await flushDraft(actor);
+      assert.equal(cr().origin, 'Acólito');
+      assert.isEmpty(cr().originItems ?? {}, 'os itens escolhidos na origem anterior saem');
+      await WIZARD_ACTIONS.wzSelect.call(app, null, { dataset: { kind: 'class', value: state.cls } });
+      await flushDraft(actor);
+      assert.isEmpty(cr().gear?.slots ?? {}, 'as armas e a armadura da classe anterior saem');
+      // Volta o rascunho como estava, para as etapas seguintes.
+      await actor.update({ 'flags.t20-toolkit.plan.==creation': state });
+      app.render();
+    });
+
     it('escolher magias na etapa grava a escolha e respeita o limite', async () => {
       await clickAndRender(app, '[data-action=wzStep][data-step=spells]');
       const buttons = await waitFor(() => { const b = [...app.element.querySelectorAll('[data-action=wzSelect][data-kind=spellPick]')]; return b.length > 5 && b; }, { what: 'a lista de magias' });

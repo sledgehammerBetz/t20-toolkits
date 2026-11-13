@@ -32,6 +32,8 @@ import { startingMoney } from './starting-gear.js';
 
 const FLAG = `flags.${MODULE_ID}.plan.creation`;
 const set = (app, patch) => draftUpdate(app, Object.fromEntries(Object.entries(patch).map(([k, v]) => [`${FLAG}.${k}`, v])));
+/** Chave que apaga um objeto inteiro do rascunho ("a.b" → "a.-=b", com valor null): gravar {} só fundiria com o que já está lá. */
+const drop = path => path.replace(/([^.]+)$/, '-=$1');
 const strip = html => plainText(html);
 
 /* ---------- etapas ---------- */
@@ -748,7 +750,7 @@ export const WIZARD_ACTIONS = {
     }
     if (kind === 'spellPick') return toggleSpellPick(this, value);
     if (kind === 'race') await patch(this, { race: value, '-=raceMap': null, '-=raceChoices': null, '-=racePool': null });
-    else if (kind === 'class') await patch(this, { cls: value, path: '', '-=classOneOf': null, classCraft: '', '-=skillPicks': null, complication: '', complicationPower: '', '-=spells': null, 'gear.slots': {} });
+    else if (kind === 'class') await patch(this, { cls: value, path: '', '-=classOneOf': null, classCraft: '', '-=skillPicks': null, complication: '', complicationPower: '', '-=spells': null, [drop('gear.slots')]: null });
     else if (kind === 'god') await patch(this, { god: value, godPower: '', godPower2: '' });
     else if (kind === 'complication') {
       const changed = readCreation(this.actor).complication !== value;
@@ -761,7 +763,7 @@ export const WIZARD_ACTIONS = {
       return this.render();
     } else if (kind.startsWith('origin:')) {
       const P = slotPaths(Number(kind.split(':')[1]));
-      await patch(this, { [P.origin]: value, [P.picks]: [], [P.items]: {}, [P.choice]: '' });
+      await patch(this, { [P.origin]: value, [P.picks]: [], [drop(P.items)]: null, [P.choice]: '' });
     }
     const v = kind.split(':')[0];
     w.view[v] = 'detail';
@@ -774,7 +776,7 @@ export const WIZARD_ACTIONS = {
     else if (kind === 'god') await patch(this, { god: '', godPower: '', godPower2: '' });
     else if (kind === 'complication') { await patch(this, { complication: '', complicationPower: '' }); wizardState(this).view.comp = 'list'; wizardState(this).compTab = 'comp'; return this.render(); }
     else if (kind === 'complicationPower') { await patch(this, { complicationPower: '' }); wizardState(this).view.compPower = 'list'; return this.render(); }
-    else if (kind.startsWith('origin:')) { const P = slotPaths(Number(kind.split(':')[1])); await patch(this, { [P.origin]: '', [P.picks]: [] }); }
+    else if (kind.startsWith('origin:')) { const P = slotPaths(Number(kind.split(':')[1])); await patch(this, { [P.origin]: '', [P.picks]: [], [drop(P.items)]: null, [P.choice]: '' }); }
     wizardState(this).view[kind.split(':')[0]] = 'list';
     this.render();
   },
