@@ -14,7 +14,7 @@ import {
   CRAFT_SKILLS, craftTime, craftSeconds, UNSTABLE, classifyRecipe, materialCost, craftCheck, canUnstable, craftedName,
   foodBenefit, isSpecialFood, benefitLines, foodEffects, foodFlag, expiredFood, restBonus, tempAfter,
   canQuickSynthesis, craftUnits, magicRights, magicRecipe, magicAllowed, magicMaterialCost, augmentTag, bakeDamage,
-  planHours, planTotals, planTimeText, planTake
+  planHours, planTotals, planTimeText, planSeconds, planTake
 } from './fabricacao-rules.js';
 import { mealBatch, MAX_MEALS } from './forja-rules.js';
 
@@ -209,7 +209,7 @@ async function confirmCraft(actor, base, info, spell = null) {
       </div>
       <p>Matéria-prima: <b>${escapeHtml(formatTC(cost))}</b>${units > 1 ? ` (${units} unidades)` : ''}${recipe.kind === 'pergaminho' && info.rights.scrollHalf ? ' <small>(metade: Tinta do Mago e Escrever Pergaminho)</small>' : ''} · tempo: <b>${unstable ? 'ação completa' : craftTime(recipe)}</b> · você tem ${escapeHtml(formatTC(info.money))}</p>
       <label class="t20tk-bz-check"><input type="checkbox" name="pay" ${c.pay && enough ? 'checked' : ''} ${enough ? '' : 'disabled'}> Descontar a matéria-prima do dinheiro (é gasta mesmo se o teste falhar)${enough ? '' : ' <small>(dinheiro insuficiente: acerte com o mestre)</small>'}</label>
-      ${gm && !unstable ? `<label class="t20tk-bz-check"><input type="checkbox" name="advance"> Avançar ${craftTime(recipe)} no relógio do mundo</label>` : ''}`;
+      ${gm && !unstable ? `<label class="t20tk-bz-check"><input type="checkbox" name="advance" ${c.advance ? 'checked' : ''}> Avançar ${craftTime(recipe)} no relógio do mundo</label>` : ''}`;
   };
   const read = el => {
     const name = el.name;
@@ -482,7 +482,7 @@ export async function craftPlan(actor, entries, { recipes = null, pay: payIt = t
     done.push({ ...l, total: r.total, item, data });
   }
   const sum = planSummary(todo);
-  if (advance && gm) await game.time.advance(sum.hours * 3600);
+  if (advance && gm) await game.time.advance(planSeconds(sum));
   await postCard(actor, {
     tool: 'fabricacao', tone: failed.length ? (done.length ? 'warning' : 'error') : 'success', title: 'Lista de fabricação', subtitle: `${actor.name} · ${todo.length} item(ns)`,
     rows: [

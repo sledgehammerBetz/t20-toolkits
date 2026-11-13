@@ -207,11 +207,17 @@ export function quarterUpgrades(rights, cat) {
 
 /* ---------- conferir escolhas ---------- */
 
-/** Chaves já no item: { upgrades: [...], material, enchants: [...] } a partir de system.upgrades. */
-export function currentUpgrades(item) {
+/**
+ * Chaves já no item: { upgrades: [...], material, enchants: [...] } a partir de system.upgrades.
+ * O sistema só tem quatro campos de melhoria: a quinta (Gênio Inovador) fica em `flags.<módulo>.forged.extra`.
+ */
+export function currentUpgrades(item, moduleId = 't20-toolkit') {
   const u = item?.system?.upgrades ?? {};
   const list = k => [1, 2, 3, 4].map(i => u[`${k}${i}`]).filter(Boolean);
-  return { upgrades: list('melhoria'), material: u.material || '', enchants: list('encanto') };
+  const upgrades = list('melhoria');
+  const extra = item?.flags?.[moduleId]?.forged?.extra;
+  for (const k of Array.isArray(extra) ? extra : []) if (k && !upgrades.includes(k)) upgrades.push(k);
+  return { upgrades, material: u.material || '', enchants: list('encanto') };
 }
 
 /** Conta só as melhorias que custam (Gênio Inovador: a quinta não conta no preço nem na CD). */
@@ -281,6 +287,9 @@ export function forgeQuote({ basePrice = 0, cat, baseDC: dc0 = 15, before = null
 
 /** Estragou? (só ao melhorar um item que já existe; JdA p. 167) */
 export const ruined = (total, dc) => Number(total) <= Number(dc) - RUIN_MARGIN;
+
+/** Melhorias que não cabem nos quatro campos do sistema (a quinta, do Gênio Inovador). */
+export const extraUpgrades = pick => (pick?.upgrades ?? []).slice(MAX_UPGRADES);
 
 /** Dados de system.upgrades para o estado final. */
 export function upgradeFields(pick) {
