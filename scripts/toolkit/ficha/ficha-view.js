@@ -265,8 +265,7 @@ export function fichaHTML(data, ctx) {
   const editHeader = ctx.editMode ? `<div class="t20tk-fc-legacy t20tk-fc-editheader">${ctx.partial('tormenta20.sheet-header-tabbed')}</div>` : '';
   const themeCls = ctx.theme === 'light' ? 'theme-light' : 'theme-dark';
   return `<form class="t20tk-ficha themed ${themeCls} is-${ctx.layout.density}${ctx.editMode ? ' is-editing' : ''}" data-theme="${ctx.theme}" data-preset="${ctx.preset}" autocomplete="off">
-    ${headerHTML(data, { editable: ctx.editable && !ctx.editMode })}
-    ${editHeader}
+    ${ctx.editMode ? editHeader : headerHTML(data, { editable: ctx.editable })}
     <nav class="t20tk-fc-tabs" data-group="primary">${nav}<span class="t20tk-fc-spacer"></span>${editBtn}</nav>
     <section class="t20tk-fc-body">${panes}</section>
     ${panelHTML(ctx.layout, ctx.panel)}

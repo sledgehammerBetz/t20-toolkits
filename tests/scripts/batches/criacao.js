@@ -208,6 +208,8 @@ export function criacaoBatch(context) {
     });
 
     it('a ficha do sistema mostra a etiqueta "2º · Ladino" no poder', async () => {
+      // O mundo pode ter outra ficha como padrão (a modular, por exemplo): este teste é o da ficha do sistema.
+      await actor.setFlag('core', 'sheetClass', 'tormenta20.ActorSheetT20Character');
       sheet = actor.sheet;
       await sheet.render(true);
       const tag = await waitFor(() => sheet.element?.[0]?.querySelector?.(`li.item[data-item-id="${actor.items.getName('Ataque Furtivo').id}"] .t20tk-origin-tag`), { what: 'a etiqueta na ficha' });
