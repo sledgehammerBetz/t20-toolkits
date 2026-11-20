@@ -1,0 +1,274 @@
+/**
+ * Testes de perícia e atributo (fase 1 do roadmap de automações) — regras puras, testáveis em Node.
+ *
+ * 1. Teste de resistência pedido aos alvos: lê a resistência do item usado ("Reflexos reduz à metade"), acha a CD
+ *    como o sistema 1.5.015 calcula e guarda um pedido no cartão do Toolkit, com o resultado de cada alvo.
+ * 2. O resultado vira consequência: falhou = dano inteiro e efeitos do cartão; passou = metade, nada ou parcial.
+ * 3. Teste oposto (Enganação × Intuição, Furtividade × Percepção, manobras): maior resultado vence; empate, maior
+ *    bônus; bônus igual, rolam de novo (JdA, Testes).
+ *
+ * Os ganchos ficam em testes/testes-actions.js. Campos do sistema conferidos no Tormenta20 1.5.015:
+ * - item.system.resistencia = { txt, pericia, atributo, bonus } (dataModel/item/item.mjs); a CD não é campo salvo:
+ *   prepareFinalAttributes calcula `cd` = 10 + metade do nível + atributo + bônus (NPC: system.attributes.cd).
+ * - Rótulo "Resistência: <txt> (CD n)" no cabeçalho do cartão de magia e poder (documents/item.mjs).
+ */
+
+/** Perícias de resistência (system.pericias). */
+export const SAVES = Object.freeze({ fort: 'Fortitude', refl: 'Reflexos', vont: 'Vontade' });
+
+/** O que acontece quando o alvo passa, pelo texto da resistência. */
+export const SAVE_EFFECTS = Object.freeze({
+  anula: 'Passou: não sofre nada.',
+  metade: 'Passou: sofre metade do dano e nenhum efeito.',
+  parcial: 'Passou: sofre o efeito parcial da descrição (o mestre aplica).',
+  desacredita: 'Passou: desacredita a ilusão.',
+  especial: 'Veja a descrição: o mestre decide o que acontece.'
+});
+
+/** Ganchos que esta fase dispara (prefixo t20Toolkit.). */
+export const TEST_EVENTS = Object.freeze({
+  saveRequest: 'Um pedido de resistência foi posto no chat (cliente de quem usou o item).',
+  saveResult: 'Um alvo rolou a resistência pedida (só no mestre ativo, que grava).',
+  saveApplied: 'A consequência de uma resistência foi aplicada (só no mestre ativo).',
+  opposedResult: 'Um teste oposto terminou com vencedor (só no mestre ativo).'
+});
+
+const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const int = v => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? n : null; };
+const positive = v => { const n = int(v); return n && n > 0 ? n : null; };
+
+const SKILL_WORDS = [
+  ['fort', /\bfort(?:itude)?\b/],
+  ['refl', /\bref(?:l(?:exos?)?)?\b/],
+  ['vont', /\bvon(?:t(?:ade)?)?\b/]
+];
+
+/**
+ * Lê a resistência de um item. `txt` como o sistema guarda ("Reflexos reduz à metade", "Vontade anula",
+ * "Fortitude parcial"); `pericia` (campo do sistema, quase sempre vazio) manda quando vem preenchido.
+ * Devolve { key, label, effect, text } ou null quando não há teste de resistência.
+ */
+export function parseSave(txt, pericia = '') {
+  const text = String(txt ?? '').trim();
+  const f = fold(text);
+  if (!f || /^(?:nenhuma|nenhum|nao|sem)\b/.test(f)) return null;
+  let key = SAVES[pericia] ? pericia : null;
+  let at = 0;
+  if (!key) {
+    let best = null;
+    for (const [k, re] of SKILL_WORDS) {
+      const m = f.match(re);
+      if (m && (best === null || m.index < best.index)) best = { key: k, index: m.index };
+    }
+    if (!best) return null;
+    key = best.key;
+    at = best.index;
+  }
+  const rest = f.slice(at);
+  let effect = 'especial';
+  if (/metade/.test(rest)) effect = 'metade';
+  else if (/\b(?:anula|evita|nega)\b/.test(rest)) effect = 'anula';
+  else if (/\bparcial\b/.test(rest)) effect = 'parcial';
+  else if (/\bdesacredita\b/.test(rest)) effect = 'desacredita';
+  return { key, label: SAVES[key], effect, text };
+}
+
+/** "(CD 17)" escrito no cartão do sistema. */
+export function dcFromText(content) {
+  const m = String(content ?? '').match(/\(\s*CD\s*(\d+)\s*\)/i);
+  return m ? positive(m[1]) : null;
+}
+
+/**
+ * CD da resistência, na ordem em que o sistema decide (dataModel/item/item.mjs, prepareFinalAttributes):
+ * 1. `save.cd` já calculado, quando a mensagem trouxe; 2. NPC: CD da ficha; 3. 10 + metade do nível + atributo
+ * + bônus (o bônus já vem com os aprimoramentos da janela de uso); 4. "(CD n)" do texto do cartão.
+ * @param {object} o
+ * @param {object} [o.save]   system.resistencia do item (flags.tormenta20.itemData)
+ * @param {object} [o.caster] { type, cd, nivel, atributos: { for: n, ... } }
+ * @param {string} [o.content] HTML do cartão
+ */
+export function saveDC({ save = {}, caster = {}, content = '' } = {}) {
+  const ready = positive(save?.cd);
+  if (ready) return ready;
+  if (caster?.type === 'npc' && positive(caster.cd)) return positive(caster.cd);
+  const atr = save?.atributo;
+  if (atr && caster?.atributos && Number.isFinite(Number(caster.atributos[atr]))) {
+    return 10 + Math.floor((Number(caster.nivel) || 0) / 2) + Number(caster.atributos[atr]) + (Number(save.bonus) || 0);
+  }
+  return dcFromText(content);
+}
+
+/** Passou? 20 natural sempre passa e 1 natural sempre falha (JdA, Testes). Sem CD: null. */
+export function saveVerdict(total, cd, natural = null) {
+  if (!positive(cd)) return null;
+  if (Number(natural) === 20) return true;
+  if (Number(natural) === 1) return false;
+  return Number(total) >= positive(cd);
+}
+
+/**
+ * Consequência do resultado. `damage`: multiplicador do dano (1, 0,5 ou 0; null = o mestre escolhe);
+ * `effects`: aplicar os efeitos do cartão (null = o mestre escolhe).
+ */
+export function consequence(effect, passed, { hasDamage = false, hasEffects = false } = {}) {
+  if (passed === null || passed === undefined) return { damage: null, effects: null, label: 'Sem CD: o mestre decide.' };
+  if (!passed) {
+    return { damage: hasDamage ? 1 : 0, effects: hasEffects, label: hasDamage && hasEffects ? 'Falhou: dano inteiro e efeitos.' : hasDamage ? 'Falhou: dano inteiro.' : hasEffects ? 'Falhou: sofre os efeitos.' : 'Falhou.' };
+  }
+  if (effect === 'metade') return { damage: hasDamage ? 0.5 : 0, effects: false, label: hasDamage ? 'Passou: metade do dano.' : 'Passou: nenhum efeito.' };
+  if (effect === 'anula' || effect === 'desacredita') return { damage: 0, effects: false, label: effect === 'anula' ? 'Passou: anula.' : 'Passou: desacredita.' };
+  if (effect === 'parcial') return { damage: null, effects: false, label: 'Passou: efeito parcial (veja a descrição).' };
+  return { damage: null, effects: null, label: 'Passou: veja a descrição.' };
+}
+
+/** Precisa de botão do mestre? (quando a consequência não é automática ou não há nada a aplicar). */
+export const needsChoice = c => c.damage === null || c.effects === null;
+export const nothingToApply = c => c.damage === 0 && c.effects === false;
+
+/* ---------- pedido de resistência (flags.t20-toolkit.saveRequest) ---------- */
+
+const str = v => (typeof v === 'string' ? v : '');
+
+/**
+ * Pedido limpo. Resultados por id do token (uuid tem pontos e não serve de chave de flag).
+ * { key, label, effect, text, cd, item (uuid), itemName, source (uuid de quem usou), sourceName,
+ *   origin (id da mensagem do item, de onde saem o dano e os efeitos), damage: { total } | null, effects (quantos),
+ *   targets: [{ id, uuid, name, actor, img, player }], results: { [id]: { total, natural, passed, userId, applied } } }
+ */
+export function normalizeSaveRequest(raw = {}) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const key = SAVES[r.key] ? r.key : 'refl';
+  const effect = SAVE_EFFECTS[r.effect] ? r.effect : 'especial';
+  const cd = positive(r.cd);
+  const seen = new Set();
+  const targets = [];
+  for (const t of Array.isArray(r.targets) ? r.targets : []) {
+    const id = str(t?.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    targets.push({ id, uuid: str(t.uuid), name: str(t.name) || '?', actor: str(t.actor), img: str(t.img), player: !!t.player });
+  }
+  const results = {};
+  for (const [id, res] of Object.entries(r.results && typeof r.results === 'object' ? r.results : {})) {
+    if (!seen.has(id) || !res || !Number.isFinite(Number(res.total))) continue;
+    const natural = int(res.natural);
+    const applied = res.applied && typeof res.applied === 'object'
+      ? { damage: Number.isFinite(Number(res.applied.damage)) ? Number(res.applied.damage) : 0, effects: !!res.applied.effects }
+      : null;
+    results[id] = { total: Number(res.total), natural, passed: saveVerdict(res.total, cd, natural), userId: str(res.userId) || null, applied };
+  }
+  return {
+    key, label: SAVES[key], effect, text: str(r.text), cd,
+    item: str(r.item), itemName: str(r.itemName), source: str(r.source), sourceName: str(r.sourceName), origin: str(r.origin),
+    damage: r.damage && typeof r.damage === 'object' ? { total: Number(r.damage.total) || 0 } : null,
+    effects: Math.max(0, int(r.effects) || 0),
+    targets, results
+  };
+}
+
+/** Grava o resultado de um alvo (trocar o resultado já gravado zera o que foi aplicado). */
+export function withSaveResult(request, targetId, { total, natural = null, userId = null } = {}) {
+  const r = normalizeSaveRequest(request);
+  if (!r.targets.some(t => t.id === targetId)) throw new Error('Esse alvo não está no pedido.');
+  if (!Number.isFinite(Number(total))) throw new Error('Resultado inválido.');
+  if (r.results[targetId]?.applied) throw new Error('A consequência desse alvo já foi aplicada.');
+  return normalizeSaveRequest({ ...r, results: { ...r.results, [targetId]: { total: Number(total), natural, userId } } });
+}
+
+/** Marca o que foi aplicado num alvo. */
+export function withApplied(request, targetId, { damage = 0, effects = false } = {}) {
+  const r = normalizeSaveRequest(request);
+  const res = r.results[targetId];
+  if (!res) throw new Error('Esse alvo ainda não rolou.');
+  return normalizeSaveRequest({ ...r, results: { ...r.results, [targetId]: { ...res, applied: { damage: Number(damage) || 0, effects: !!effects } } } });
+}
+
+/** Quem rolou, quem falta, quem passou e quem já recebeu a consequência. */
+export function summarizeSave(request) {
+  const r = normalizeSaveRequest(request);
+  const done = r.targets.filter(t => r.results[t.id]).map(t => t.id);
+  const pending = r.targets.filter(t => !r.results[t.id]).map(t => t.id);
+  const passed = done.filter(id => r.results[id].passed === true).length;
+  const failed = done.filter(id => r.results[id].passed === false).length;
+  const unapplied = done.filter(id => !r.results[id].applied);
+  return { done, pending, passed, failed, unapplied, complete: !pending.length };
+}
+
+/** Consequência de um alvo já rolado (ou null). */
+export function targetConsequence(request, targetId) {
+  const r = normalizeSaveRequest(request);
+  const res = r.results[targetId];
+  if (!res) return null;
+  return consequence(r.effect, res.passed, { hasDamage: !!r.damage, hasEffects: r.effects > 0 });
+}
+
+/** Texto do dano a aplicar: "metade (7)" a partir do total rolado (o sistema ainda desconta a RD). */
+export function damageText(total, mult) {
+  const t = Number(total) || 0;
+  if (mult === 1) return `dano inteiro (${t})`;
+  if (mult === 0.5) return `metade (${Math.floor(t / 2)})`;
+  return 'sem dano';
+}
+
+/* ---------- teste oposto (flags.t20-toolkit.opposedTest) ---------- */
+
+/** Pares comuns (o primeiro testa, o segundo resiste). */
+export const OPPOSED_PAIRS = Object.freeze([
+  Object.freeze({ id: 'enganar', label: 'Enganação × Intuição', a: 'enga', b: 'intu' }),
+  Object.freeze({ id: 'esconder', label: 'Furtividade × Percepção', a: 'furt', b: 'perc' }),
+  Object.freeze({ id: 'intimidar', label: 'Intimidação × Vontade', a: 'inti', b: 'vont' }),
+  Object.freeze({ id: 'manobra', label: 'Manobra: Luta × Luta', a: 'luta', b: 'luta' }),
+  Object.freeze({ id: 'agarrar', label: 'Escapar: Acrobacia × Luta', a: 'acro', b: 'luta' }),
+  Object.freeze({ id: 'disfarce', label: 'Disfarce: Enganação × Percepção', a: 'enga', b: 'perc' })
+]);
+
+/**
+ * Quem vence um teste oposto. Lados { total, bonus }. Maior total; empate, maior bônus; igual, 'reroll'.
+ * `autoFail` num lado (capangas, "falham automaticamente em testes opostos") perde sempre.
+ */
+export function resolveOpposed(a = {}, b = {}) {
+  if (a.autoFail && !b.autoFail) return 'b';
+  if (b.autoFail && !a.autoFail) return 'a';
+  const ta = Number(a.total), tb = Number(b.total);
+  if (ta !== tb) return ta > tb ? 'a' : 'b';
+  const ba = Number(a.bonus) || 0, bb = Number(b.bonus) || 0;
+  if (ba !== bb) return ba > bb ? 'a' : 'b';
+  return 'reroll';
+}
+
+const side = s => ({
+  name: str(s?.name) || '?', uuid: str(s?.uuid), skill: str(s?.skill), label: str(s?.label) || str(s?.skill),
+  img: str(s?.img), player: !!s?.player
+});
+const sideResult = v => (v && Number.isFinite(Number(v.total)) ? { total: Number(v.total), bonus: Number(v.bonus) || 0, userId: str(v.userId) || null } : null);
+
+/** Teste oposto limpo: { title, a, b, results: { a, b }, round, winner }. */
+export function normalizeOpposed(raw = {}) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const results = { a: sideResult(r.results?.a), b: sideResult(r.results?.b) };
+  const round = Math.max(1, int(r.round) || 1);
+  let winner = null;
+  if (results.a && results.b) {
+    const w = resolveOpposed(results.a, results.b);
+    winner = w === 'reroll' ? null : w;
+  }
+  return { title: str(r.title), a: side(r.a), b: side(r.b), results, round, winner, ties: Math.max(0, int(r.ties) || 0) };
+}
+
+/**
+ * Grava o resultado de um lado. Quando os dois rolaram e houve empate total, zera os dois e conta a rodada
+ * (rolam de novo).
+ */
+export function withOpposedResult(test, which, { total, bonus = 0, userId = null } = {}) {
+  if (which !== 'a' && which !== 'b') throw new Error('Lado inválido.');
+  const t = normalizeOpposed(test);
+  if (t.winner) throw new Error('Esse teste oposto já terminou.');
+  if (t.results[which]) throw new Error('Esse lado já rolou.');
+  if (!Number.isFinite(Number(total))) throw new Error('Resultado inválido.');
+  const results = { ...t.results, [which]: { total: Number(total), bonus: Number(bonus) || 0, userId } };
+  if (results.a && results.b && resolveOpposed(results.a, results.b) === 'reroll') {
+    return normalizeOpposed({ ...t, results: { a: null, b: null }, round: t.round + 1, ties: t.ties + 1 });
+  }
+  return normalizeOpposed({ ...t, results });
+}

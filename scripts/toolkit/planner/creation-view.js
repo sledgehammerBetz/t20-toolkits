@@ -17,10 +17,10 @@ import { MODULE_ID } from '../../constants.js';
 import { planFlag, draftUpdate } from './plan-draft.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { escapeHtml, fold } from '../core/t20.js';
-import { ATTRS, ATTR_LABELS, POINT_COST, stepPoint, validatePoints, parseClassSkills, skillKeyFor, intBonusSkills } from './creation-rules.js';
+import { ATTRS, ATTR_LABELS, POINT_COST, stepPoint, validatePoints, parseClassSkills, skillKeyFor, intBonusSkills, attributeRequirements, attributeChoices, attributeFloors, applyFloors } from './creation-rules.js';
 import { originPowerData, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
 import { ORIGIN_ITEMS, originItemChoices, weaponOptions, findGear } from './origin-items.js';
-import { gainsAt, classSkills, classInfo, evaluatePower } from './planner-rules.js';
+import { gainsAt, classSkills, classInfo, evaluatePower, prerequisiteText } from './planner-rules.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
 import { viaFlag } from './cross-class.js';
@@ -32,6 +32,8 @@ import { devotionCheck, mustBeDevout, grantedPowerCount } from '../core/gods.js'
 import { raceAbilityChoices, racePools, raceSkillSlots, raceAttrBonus, raceChoiceProblems } from './race-choices.js';
 import { skillPlan, keysForName, withExtraCrafts, isExtraCraft, trainSkillsUpdate } from './skill-plan.js';
 import { getTableRules, ATTRIBUTE_METHODS, enabledMethods, convertRoll, rollToValue, valkariaScores, remapRacial, ageEffects, ageRuleFor, allowedAgeRules, AGE_JDA, AGE_HEROIS, AGE_COMPLICATIONS, ageComplicationItem, addAttrs } from '../core/table-rules.js';
+import { isCustom, customItemData, customRaceData, godName, customIssues } from './custom-creations.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const FLAG = `flags.${MODULE_ID}.plan.creation`;
 const CORE_CRAFTS = ['alfa', 'alqu', 'arme', 'arte', 'cozi', 'enge'];
@@ -206,6 +208,53 @@ export function otherAttributes(idx, cr, rules = getTableRules(), info = raceInf
   return { total, toBase, parts, needs };
 }
 
+/**
+ * Pisos de atributo dos poderes já escolhidos (pré-requisito "For 1", "Int 2"...): na compra de pontos a base sobe
+ * sozinha até cumprir e gasta os pontos; nos outros métodos vira aviso. Calcula com o total final (raça e outros bônus).
+ */
+export function powerFloors(idx, cr, rules = getTableRules(), info = raceInfo(idx, cr), other = otherAttributes(idx, cr, rules, info)) {
+  const reqs = [];
+  for (const u of fxUuids(idx, cr, rules, info)) {
+    const p = idx.powerByUuid.get(u);
+    if (p) for (const r of attributeRequirements(prerequisiteText(p.description))) reqs.push({ ...r, power: p.name });
+  }
+  // "For 1 ou Des 1": vale o atributo que o jogador escolheu na etapa Atributos.
+  for (const ch of powerFloorChoices(idx, cr, rules, info)) {
+    const alt = ch.alts.find(a => a.attr === ch.pick);
+    if (alt) reqs.push({ ...alt, power: ch.power });
+  }
+  return attributeFloors(reqs, attrBonusTotal(cr, rules, info, other));
+}
+
+/** " (os bônus já dão +1: economiza 2 pontos)" para um piso; '' sem bônus. */
+export function floorBonusNote(f, points = true) {
+  const bonus = f.min - f.base;
+  if (bonus <= 0) return '';
+  const cost = v => POINT_COST[Math.max(-1, Math.min(4, v))] ?? 0;
+  if (f.base <= 0) return ` (os bônus já dão ${sign(bonus)}: cumpre sem gastar ponto)`;
+  const saved = cost(f.min) - cost(f.base);
+  return ` (os bônus já dão ${sign(bonus)}${points && saved > 0 ? `: economiza ${saved} ponto${saved > 1 ? 's' : ''}` : ''})`;
+}
+
+/** Tudo o que soma à base no total final (raça, idade, origem, efeitos de poderes). */
+export function attrBonusTotal(cr, rules, info, other) {
+  return addAttrs(racialAttributes(info.race, cr, rules, info.attrBonus), other.total);
+}
+
+/** Pré-requisitos "A ou B" de atributo dos poderes escolhidos: [{ id, power, text, alts, pick }]. */
+export function powerFloorChoices(idx, cr, rules = getTableRules(), info = raceInfo(idx, cr)) {
+  const out = [];
+  for (const u of fxUuids(idx, cr, rules, info)) {
+    const p = idx.powerByUuid.get(u);
+    if (!p) continue;
+    for (const ch of attributeChoices(prerequisiteText(p.description))) {
+      const id = `${p.key.replace(/[^a-z0-9]+/g, '_')}_${ch.i}`; // sem ponto: vira chave de flag
+      out.push({ id, power: p.name, text: ch.text, alts: ch.alts, pick: cr.orAttr?.[id] || '' });
+    }
+  }
+  return out;
+}
+
 /* ---------- regras aplicadas ---------- */
 
 /** Método de atributos em uso (o escolhido, se a mesa permite; senão o primeiro permitido). */
@@ -221,9 +270,9 @@ export function rollsFor(cr, method) {
   return (cr.rollMethod ?? 'roll') === method ? (cr.rolls ?? []) : [];
 }
 
-export function baseAttributes(cr, rules = getTableRules()) {
+export function baseAttributes(cr, rules = getTableRules(), floors = null) {
   const method = currentMethod(cr, rules);
-  if (method === 'points') return Object.fromEntries(ATTRS.map(a => [a, Number(cr.base?.[a] ?? 0)]));
+  if (method === 'points') return applyFloors(cr.base ?? {}, floors).base; // pré-requisitos dos poderes sobem a compra
   if (method === 'valkaria') return valkariaScores(cr.vDice ?? [], cr.vAssign ?? {}, ATTRS).value;
   const rolls = rollsFor(cr, method);
   return Object.fromEntries(ATTRS.map(a => [a, rolls[cr.assign?.[a]]?.value ?? 0]));
@@ -246,8 +295,8 @@ export function ageFor(cr, rules = getTableRules()) {
  * Atributos finais previstos: base + raça (fixos, à escolha e de habilidades) + outros
  * (idade, origem, efeitos de poderes — `other` vem de otherAttributes().total; sem ele, só a idade).
  */
-export function finalAttributes(cr, race, rules = getTableRules(), bonus = {}, other = null) {
-  const base = baseAttributes(cr, rules);
+export function finalAttributes(cr, race, rules = getTableRules(), bonus = {}, other = null, floors = null) {
+  const base = baseAttributes(cr, rules, floors);
   const total = addAttrs(base, racialAttributes(race, cr, rules, bonus), other ?? ageFor(cr, rules).attrs);
   return Object.fromEntries(ATTRS.map(a => [a, total[a] ?? 0]));
 }
@@ -327,8 +376,13 @@ export function methodPicker(methods, method, cr = {}) {
 export function renderAttributes(cr, rules, race, age, bonus = {}, ex = {}) {
   const method = currentMethod(cr, rules);
   const methods = enabledMethods(rules);
-  const base = baseAttributes(cr, rules);
-  const v = validatePoints(cr.base ?? {}, rules.pointBudget);
+  const floors = ex.floors ?? null;
+  const base = baseAttributes(cr, rules, floors);
+  const floorOf = a => floors?.[a] ? Math.min(4, floors[a].base) : -Infinity;
+  const floorWhy = a => floors?.[a] ? `${floors[a].powers.join(', ')} pede ${a.charAt(0).toUpperCase()}${a.slice(1)} ${floors[a].min}` : '';
+  const v = validatePoints(base, rules.pointBudget);
+  // Bônus que já entram antes da distribuição (raça, idade, origem) baixam o que a compra precisa pagar.
+  const floorList = Object.keys(floors ?? {}).filter(a => ATTRS.includes(a)).map(a => `${floorWhy(a)}${floors[a].base > 4 ? ' (nem com +4 chega)' : floorBonusNote(floors[a], method === 'points')}`);
   const racial = racialAttributes(race, cr, rules, bonus);
   const other = ex.other ?? { total: age.attrs, parts: Object.values(age.attrs).some(Boolean) ? [{ label: 'Idade', attrs: age.attrs, how: 'base' }] : [], needs: [] };
   const rolls = rollsFor(cr, method);
@@ -336,10 +390,10 @@ export function renderAttributes(cr, rules, race, age, bonus = {}, ex = {}) {
   const vk = method === 'valkaria' ? valkariaScores(cr.vDice ?? [], cr.vAssign ?? {}, ATTRS) : null;
   const rows = ATTRS.map(a => {
     let baseCell;
-    if (method === 'points') baseCell = `<div class="t20tk-ac-step"><button type="button" data-action="attrStep" data-attr="${a}" data-delta="1" aria-label="Aumentar ${ATTR_LABELS[a]}" ${Number(cr.base?.[a] ?? 0) >= 4 ? 'disabled' : ''}>▲</button><output>${sign(base[a]) || '0'}</output><button type="button" data-action="attrStep" data-attr="${a}" data-delta="-1" aria-label="Diminuir ${ATTR_LABELS[a]}" ${Number(cr.base?.[a] ?? 0) <= -1 ? 'disabled' : ''}>▼</button></div>`;
+    if (method === 'points') baseCell = `<div class="t20tk-ac-step"><button type="button" data-action="attrStep" data-attr="${a}" data-delta="1" aria-label="Aumentar ${ATTR_LABELS[a]}" ${base[a] >= 4 ? 'disabled' : ''}>▲</button><output>${sign(base[a]) || '0'}</output><button type="button" data-action="attrStep" data-attr="${a}" data-delta="-1" aria-label="Diminuir ${ATTR_LABELS[a]}" ${base[a] <= Math.max(-1, floorOf(a)) ? `disabled title="${escapeHtml(floorWhy(a) || 'mínimo −1')}"` : ''}>▼</button></div>${floors?.[a] && base[a] === floorOf(a) ? `<small class="t20tk-ac-floor" title="${escapeHtml(floorWhy(a))}">mín. pelo poder</small>` : ''}`;
     else if (vk) baseCell = `<output title="${vk.score[a]} na escala de 3 a 18">${sign(base[a]) || '0'}</output><small>${vk.score[a]}${vk.score[a] > 18 ? ' (máx. +4)' : ''}</small>`;
     else baseCell = rolls.length ? `<div class="t20tk-ac-rolls">${chipField(`assign.${a}`, rolls.map((r, i) => ({ value: i, label: `${sign(r.value) || '0'}${r.total !== null ? ` (${r.total})` : ''}`, disabled: used.has(String(i)) && String(cr.assign?.[a]) !== String(i), reason: 'já usado em outro atributo' })), cr.assign?.[a], { num: true })}</div>` : '<output>—</output>';
-    const cost = method === 'points' ? `<small>custo ${POINT_COST[Number(cr.base?.[a] ?? 0)] ?? '?'}</small>` : '';
+    const cost = method === 'points' ? `<small>custo ${POINT_COST[base[a]] ?? '?'}</small>` : '';
     const o = other.total?.[a] ?? 0;
     const r = (racial[a] ?? 0) + o;
     const why = [racial[a] ? `Raça ${sign(racial[a])}` : '', ...other.parts.filter(p => p.attrs[a]).map(p => `${p.label} ${sign(p.attrs[a])}`)].filter(Boolean).join(' · ');
@@ -388,9 +442,15 @@ export function renderAttributes(cr, rules, race, age, bonus = {}, ex = {}) {
     choose.push(`<div class="t20tk-ab-row ${cur ? 'is-done' : ''}"><span><b>${escapeHtml(c.name)}</b><small>${escapeHtml(c.text)}</small></span>
       <div class="t20tk-wz-chips">${ATTRS.map(a => `<button type="button" class="t20tk-chip ${cur === a ? 'is-on' : ''}" data-action="wzAttrPick" data-src="slot" data-ability="${c.key}" data-slot="${i}" data-value="${a}" ${a === prev ? 'disabled' : ''}>${a.toUpperCase()}${cur === a ? ' +1' : ''}</button>`).join('')}</div></div>`);
   }
-  for (const n of other.needs ?? []) {
-    choose.push(`<div class="t20tk-ab-row ${n.pick ? 'is-done' : ''}"><span><b>${escapeHtml(n.origin)}</b><small>Origem · ${escapeHtml(n.label)}</small></span>
-      <div class="t20tk-wz-chips">${ATTRS.map(a => `<button type="button" class="t20tk-chip ${n.pick === a ? 'is-on' : ''}" data-action="wzAttrPick" data-src="origin" data-key="${escapeHtml(n.origin)}" data-value="${a}">${a.toUpperCase()}${n.pick === a ? ' +1' : ''}</button>`).join('')}</div></div>`);
+  // A escolha de atributo da origem (Aspirante a herói) fica no painel da origem; aqui só o lembrete se faltar.
+  for (const n of (other.needs ?? []).filter(x => !x.pick)) {
+    choose.push(`<div class="t20tk-ab-row"><span><b>${escapeHtml(n.origin)}</b><small>Origem · ${escapeHtml(n.label)}</small></span>
+      <button type="button" class="t20tk-bz-link" data-action="wzStep" data-step="origin">escolher na etapa Origem</button></div>`);
+  }
+  // Pré-requisito "For 1 ou Des 1": o jogador escolhe qual atributo cumprir (a compra sobe o escolhido).
+  for (const ch of ex.floorChoices ?? []) {
+    choose.push(`<div class="t20tk-ab-row ${ch.pick ? 'is-done' : ''}"><span><b>${escapeHtml(ch.power)}</b><small>Pré-requisito · ${escapeHtml(ch.text)} · escolha qual cumprir</small></span>
+      <div class="t20tk-wz-chips">${ch.alts.map(x => `<button type="button" class="t20tk-chip ${ch.pick === x.attr ? 'is-on' : ''}" data-action="wzAttrPick" data-src="or" data-key="${ch.id}" data-value="${x.attr}">${x.attr.toUpperCase()} ${sign(x.min) || '0'}</button>`).join('')}</div></div>`);
   }
   const fixed = [];
   if (race) {
@@ -405,7 +465,8 @@ export function renderAttributes(cr, rules, race, age, bonus = {}, ex = {}) {
     ${valk}
     <div class="t20tk-ac ${!['points', 'valkaria'].includes(method) && rolls.length ? 't20tk-ac--rolls' : ''}"><div class="t20tk-ac-row t20tk-ac-th"><span>Atributo</span><span>Base</span><span></span><span>Raça e outros</span><span></span><span>Total</span></div>${rows}</div>
     <p class="t20tk-bz-note">${help}</p>
-    ${method === 'points' && !v.ok && v.left < 0 ? `<p class="t20tk-bz-warn">${v.errors.map(escapeHtml).join(' ')}</p>` : ''}
+    ${method === 'points' && !v.ok && v.left < 0 ? `<p class="t20tk-bz-warn">${v.errors.map(escapeHtml).join(' ')}${floorList.length ? ' Os mínimos dos poderes já estão cobrados: baixe outro atributo ou troque o poder.' : ''}</p>` : ''}
+    ${floorList.length ? `<p class="t20tk-bz-note"><b>Pré-requisitos dos poderes:</b> ${floorList.map(escapeHtml).join(' · ')}. ${method === 'points' ? 'A compra já sobe o atributo até o mínimo e gasta os pontos; tirando o poder, volta o que você tinha.' : 'Ponha os resultados de forma que o total chegue lá.'}${!['points', 'valkaria'].includes(method) && rolls.length ? ' <button type="button" class="t20tk-bz-link" data-action="wzFloorRolls">Pôr os melhores resultados onde os poderes pedem</button>' : ''}</p>` : ''}
     ${!['points', 'valkaria'].includes(method) && rolls.length && !m.fixed ? `<p class="t20tk-bz-note">Clique num resultado em cada atributo (cada um só pode ser usado uma vez). Rolagens: ${rolls.map(r => `${r.total} → <b>${sign(r.value) || '0'}</b>`).join(' · ')}</p>` : ''}
     ${bonusBox}`;
 }
@@ -497,10 +558,15 @@ export function creationSkills(idx, cr, rules = getTableRules(), info = raceInfo
     if (slot.kind === 'skillFrom' && v) locked.push({ key: v, source: 'Raça' });
   });
   // Int final (com origem, idade e efeitos de poderes) decide quantas perícias de Inteligência.
-  const finals = finalAttributes(cr, info.race, rules, info.attrBonus, otherAttributes(idx, cr, rules, info).total);
+  const other = otherAttributes(idx, cr, rules, info);
+  const floors = powerFloors(idx, cr, rules, info, other);
+  const finals = finalAttributes(cr, info.race, rules, info.attrBonus, other.total, floors);
+  // Compra de pontos: até onde cada atributo ainda pode chegar (base +4 com os bônus), para pré-requisitos de poderes novos.
+  const base = baseAttributes(cr, rules, floors);
+  const attrMax = currentMethod(cr, rules) === 'points' ? Object.fromEntries(ATTRS.map(a => [a, finals[a] - base[a] + 4])) : null;
   const plan = skillPlan({ labels, classSpec: spec, oneOfPicks: cr.classOneOf ?? {}, classCraft: cr.classCraft, locked, picks: cr.skillPicks ?? {}, counts: { race: info.skillSlots, int: intBonusSkills(finals.int) } });
   const genericCraft = !!spec?.fixed.some(n => keysForName(n, labels).length > 1);
-  return { cls, spec, plan, locked, customs, genericCraft, finals };
+  return { cls, spec, plan, locked, customs, genericCraft, finals, attrMax };
 }
 
 /**
@@ -514,7 +580,7 @@ export function creationPrereqContext(idx, cr, rules = getTableRules(), info = r
   for (const u of info.race?.grants ?? []) { const p = idx.powerByUuid.get(u); if (p) powers.add(p.key); }
   const classes = sk.cls ? [{ name: sk.cls.name, level: 1 }] : [];
   return {
-    attributes: sk.finals, attributesPending: !cr.seen?.attributes, classLevels: sk.cls ? { [sk.cls.key]: 1 } : {}, ownClasses: classes.map(c => fold(c.name)), totalLevel: 1,
+    attributes: sk.finals, attributeMax: sk.attrMax, attributesPending: !cr.seen?.attributes, classLevels: sk.cls ? { [sk.cls.key]: 1 } : {}, ownClasses: classes.map(c => fold(c.name)), totalLevel: 1,
     powers, skills: new Set(sk.plan.tiles.filter(t => t.lockedBy || t.pickedBy).map(t => nm(t.label))),
     knownPowerNames: new Set(idx.powers.map(p => p.key)), race: info.race?.name ?? '',
     maxCircle: Math.max(0, ...buildCasterProfiles({ classes }).map(p => p.maxCircle))
@@ -566,19 +632,39 @@ export function creationIssues(app, cr) {
   if (age.complications && (cr.ageComps ?? []).filter(Boolean).length < age.complications) push('age', `${age.complications} complicação(ões) de idade`);
   if (age.extraPower && !cr.agePower) push('age', 'poder geral de "Já Vi Coisas"');
   const method = currentMethod(cr, rules);
-  if (method === 'points') { if (!validatePoints(cr.base ?? {}, rules.pointBudget).ok) push('attributes', 'gastar os pontos de atributo'); }
+  const other = otherAttributes(idx, cr, rules, info);
+  const floors = powerFloors(idx, cr, rules, info, other);
+  const floorText = a => `${floors[a].powers.join(', ')} pede ${a.charAt(0).toUpperCase()}${a.slice(1)} ${floors[a].min}`;
+  if (method === 'points') {
+    const fl = applyFloors(cr.base ?? {}, floors);
+    for (const a of fl.impossible) push('attributes', `${floorText(a)}: nem com +4 na compra chega lá (troque o poder ou ganhe bônus de raça ou origem)`);
+    const v = validatePoints(fl.base, rules.pointBudget);
+    if (!v.ok) push('attributes', v.left < 0 && fl.raised.length ? `os pré-requisitos dos poderes passam ${-v.left} ponto(s) do orçamento: baixe outro atributo ou troque o poder` : 'gastar os pontos de atributo');
+  }
   else if (method === 'valkaria') {
     if (!(cr.vDice ?? []).length) push('attributes', 'rolar os 7d6 (Valkaria)');
     else { const left = valkariaScores(cr.vDice, cr.vAssign ?? {}, ATTRS).unassigned; if (left) push('attributes', `aplicar ${left} dado(s) (Valkaria)`); }
   }
   else if (!rollsFor(cr, method).length || ATTRS.some(a => cr.assign?.[a] === undefined || cr.assign?.[a] === '')) push('attributes', 'distribuir os atributos');
+  if (method !== 'points' && !out.some(i => i.step === 'attributes')) {
+    // Rolagem, Khalmyr, Valkaria: o Toolkit não escolhe por você; avisa o que os poderes pedem.
+    const finals = finalAttributes(cr, info.race, rules, info.attrBonus, other.total);
+    for (const a of Object.keys(floors)) if (finals[a] < floors[a].min) push('attributes', `${floorText(a)} (está ${sign(finals[a]) || '0'}): troque os resultados de lugar ou o poder`);
+  }
   if (info.dyn?.d && info.dyn.picks.length < info.dyn.want) push('attributes', `${info.dyn.want - info.dyn.picks.length} atributo(s) à escolha da raça`);
   for (const { c, s, i } of info.attrSlots ?? []) {
     const v = cr.raceChoices?.[c.key]?.[i]?.value;
     if (!v) push('attributes', `+1 em atributo de ${c.name}`);
     else if (s.distinct && v === cr.raceChoices?.[c.key]?.[i - 1]?.value) push('attributes', `${c.name}: atributos diferentes`);
   }
-  for (const n of otherAttributes(idx, cr, rules, info).needs) if (!n.pick) push('attributes', `+1 em atributo de ${n.origin}`);
+  for (const n of otherAttributes(idx, cr, rules, info).needs) if (!n.pick) push('origin', `+1 em atributo de ${n.origin}`);
+  {
+    // "For 1 ou Des 1" sem escolha: só cobra se nenhuma das opções já estiver cumprida.
+    const finals = finalAttributes(cr, info.race, rules, info.attrBonus, other.total, floors);
+    for (const ch of powerFloorChoices(idx, cr, rules, info)) {
+      if (!ch.pick && !ch.alts.some(x => finals[x.attr] >= x.min)) push('attributes', `${ch.power}: escolher qual cumprir (${ch.text})`);
+    }
+  }
   for (const k of originSlots(cr, rules, info.noOrigin)) {
     const S = originSlot(cr, k);
     const label = rules.originsCount > 1 ? `origem ${k + 1}` : 'origem';
@@ -612,6 +698,7 @@ export function creationIssues(app, cr) {
     if (p.picks.int.length < p.want.int) push('skills', `${p.want.int - p.picks.int.length} perícia(s) de Inteligência`);
   }
   extraIssues(idx, cr, age, push);
+  for (const i of customIssues(cr, new Set(fxUuids(idx, cr, rules, info)))) push(i.step, i.text);
   if (rules.complications && cr.complication && !cr.complicationPower) push('complication', 'poder geral da complicação');
   const dv = devotionContext(app, cr);
   const required = mustBeDevout(dv.classes);
@@ -635,8 +722,13 @@ export function creationProblems(app, cr) {
 /** Botões ▲▼ da compra de pontos. */
 export async function stepCreationAttribute(app, attr, delta) {
   if (!ATTRS.includes(attr)) return;
-  const cur = readCreation(app.actor).base?.[attr] ?? 0;
-  await draftUpdate(app, { [`${FLAG}.base.${attr}`]: stepPoint(cur, Number(delta)) });
+  const cr = readCreation(app.actor);
+  // Parte do valor que aparece na tela: com o piso de um poder, subir parte do piso e descer não passa dele.
+  const floor = powerFloors(app.index, cr)[attr];
+  const cur = applyFloors(cr.base ?? {}, floor ? { [attr]: floor } : null).base[attr];
+  const next = stepPoint(cur, Number(delta));
+  if (floor && next < Math.min(4, floor.base)) return ui.notifications?.info(`${floor.powers.join(', ')} pede ${attr.charAt(0).toUpperCase()}${attr.slice(1)} ${floor.min}: tire o poder para baixar.`);
+  await draftUpdate(app, { [`${FLAG}.base.${attr}`]: next });
 }
 
 /** Rola os atributos pelo método escolhido (4d6, 3d6, épica ou Nimb) e mostra no chat. */
@@ -675,19 +767,35 @@ export async function rollCreationAttributes(actor) {
  * raciais e pergunta os atributos de escolha) → classe + habilidades de 1º nível → perícias → origens → complicações → divindade.
  * Guarda em history[1] o que foi feito, para "Desfazer".
  */
+const applying = new Set(); // atores com a criação em andamento (um segundo clique em "Criar personagem" não roda de novo)
+
+/** A ficha já passou pela criação (ou já tem classe)? Aí aplicar de novo duplicaria raça, poderes e itens. */
+export const alreadyCreated = actor => !!actor?.getFlag?.(MODULE_ID, 'history')?.[1]?.creation || !!actor?.items?.some?.(i => i.type === 'classe');
+
 export async function applyCreation(app) {
+  const actor = app.actor;
+  if (!actor || applying.has(actor.uuid)) return;
+  applying.add(actor.uuid);
+  try { await applyCreationOnce(app); } finally { applying.delete(actor.uuid); }
+}
+
+async function applyCreationOnce(app) {
   const rules = getTableRules();
   const actor = app.actor;
+  if (alreadyCreated(actor)) {
+    ui.notifications.warn(`${actor.name} já foi criado. Para refazer, use "Desfazer" na Criação do Planejador antes.`);
+    return;
+  }
   const cr = readCreation(actor);
   const idx = app.index;
   const labels = skillLabels();
   const problems = creationProblems(app, cr);
-  const ok = await foundry.applications.api.DialogV2.confirm({
+  const ok = await toolkitDialog().confirm({
     window: { title: 'Criar personagem' },
     content: `<p>Aplicar a criação em <b>${escapeHtml(actor.name)}</b>?</p>${problems.length ? `<p>Ainda falta: ${problems.map(escapeHtml).join('; ')}.</p>` : ''}<p>Se a raça tiver atributos à escolha, o sistema vai perguntar.</p>`,
     rejectClose: false
   });
-  if (!ok) return;
+  if (!ok || alreadyCreated(actor)) return;
   const prev = {
     base: Object.fromEntries(ATTRS.map(a => [a, actor.system?.atributos?.[a]?.base ?? 0])),
     trained: Object.entries(actor.system?.pericias ?? {}).filter(([, s]) => s?.treinado).map(([k]) => k),
@@ -707,6 +815,13 @@ export async function applyCreation(app) {
     return queue.length - 1;
   };
   const queueFrom = (uuid, extra = {}) => {
+    // Criação própria (poder ou item inventado): os dados saem do registro, não do compêndio.
+    if (isCustom(uuid)) {
+      const data = customItemData(idx.powerByUuid.get(uuid) ?? (idx.gear ?? []).find(g => g.uuid === uuid));
+      if (!data) return -1;
+      foundry.utils.mergeObject(data, extra);
+      return queueData(data);
+    }
     queue.push(fromUuid(uuid).then(doc => {
       if (!doc) return null;
       const data = game.items.fromCompendium(doc);
@@ -721,7 +836,7 @@ export async function applyCreation(app) {
     // 1) Atributos base (+ idade: os modificadores de idade entram na base; a raça o sistema aplica)
     const info = raceInfo(idx, cr);
     const other = otherAttributes(idx, cr, rules, info);
-    const base = addAttrs(baseAttributes(cr, rules), other.toBase);
+    const base = addAttrs(baseAttributes(cr, rules, powerFloors(idx, cr, rules, info, other)), other.toBase);
     const update = Object.fromEntries(ATTRS.map(a => [`system.atributos.${a}.base`, base[a] ?? 0]));
     // 2) Raça (substitui uma raça anterior, como a ficha faz). O Toolkit grava os modificadores finais
     //    (fixos + à escolha + "+1" de habilidades) e zera os "atributos dinâmicos" para o sistema não perguntar de novo.
@@ -730,8 +845,13 @@ export async function applyCreation(app) {
     if (cr.race) {
       const oldRaces = actor.items.filter(i => i.type === 'race').map(i => i.id);
       const custom = race && (rules.openRaces || Object.keys(info.attrBonus).length || race.dynamic?.length);
-      const [raceDoc] = await Promise.all([fromUuid(cr.race), oldRaces.length ? actor.deleteEmbeddedDocuments('Item', oldRaces) : null]);
-      if (raceDoc) {
+      const [raceDoc] = await Promise.all([isCustom(cr.race) ? null : fromUuid(cr.race), oldRaces.length ? actor.deleteEmbeddedDocuments('Item', oldRaces) : null]);
+      if (race?.custom) {
+        // Raça própria: o item nasce dos dados do jogador, com as habilidades como poderes raciais.
+        const [item] = await actor.createEmbeddedDocuments('Item', [foundry.utils.mergeObject(customRaceData(race, racialAttributes(race, cr, rules, info.attrBonus)), { [`flags.${MODULE_ID}.plannerLevel`]: 1 })]);
+        if (item) created.push(item.id);
+        for (const u of race.grants ?? []) queueFrom(u);
+      } else if (raceDoc) {
         const data = game.items.fromCompendium(raceDoc);
         foundry.utils.mergeObject(data, custom ? { system: { atributos: racialAttributes(race, cr, rules, info.attrBonus), atributosDinamicos: { value: [] } } } : {});
         foundry.utils.setProperty(data, `flags.${MODULE_ID}.plannerLevel`, 1);
@@ -810,7 +930,7 @@ export async function applyCreation(app) {
     const dvc = devotionContext(app, cr);
     const god = cr.god && devotionCheck({ god: cr.god, race: dvc.race, classes: dvc.classes, rules }).level !== 'block' ? cr.god : '';
     if (origins.length) update['system.detalhes.origem'] = origins.map(o => o.origin.name).join(' / ');
-    if (god) update['system.detalhes.divindade'] = god;
+    if (god) update['system.detalhes.divindade'] = godName(cr);
     const pathName = idx.powerByUuid.get(cr.path)?.name ?? '';
     const pathKey = PATH_KEY[fold(pathName).split(':').pop()?.trim()];
     const key = pathKey ?? KEY_BY_CLASS[cls?.key];
@@ -855,12 +975,23 @@ export async function applyCreation(app) {
     if (sp.schools?.length && sp.profile) update[`flags.${MODULE_ID}.casting.schools.${sp.profile.id}`] = sp.schools;
     // Cria tudo de uma vez, na ordem em que entrou na fila.
     const datas = await Promise.all(queue);
+    // Poderes e magias entram uma vez só: se a mesma escolha veio por dois caminhos (banco da raça e escolha da raça,
+    // origem e poder geral…) ou a ficha já tem o poder (habilidade racial que o sistema criou com a raça), não duplica.
+    // Exceção: o que o banco da raça deixa repetir (Armadilha Terrível, para outra magia).
+    const repeatable = new Set(info.pools.flatMap(pl => pl.repeat ?? []).map(fold));
+    const onSheet = new Set(actor.items.filter(i => ['poder', 'magia'].includes(i.type)).map(i => `${i.type}|${fold(i.name)}`));
     const names = new Set();
+    const typed = new Set();
     const slots = [];
     datas.forEach((d, i) => {
       if (!d) return;
       const name = fold(d.name);
       if (abilitySlots.has(i) && names.has(name)) return;
+      if (['poder', 'magia'].includes(d.type) && !repeatable.has(name)) {
+        const k = `${d.type}|${name}`;
+        if (typed.has(k) || onSheet.has(k)) return;
+        typed.add(k);
+      }
       names.add(name);
       slots.push(i);
     });

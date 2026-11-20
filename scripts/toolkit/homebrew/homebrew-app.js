@@ -9,7 +9,6 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { cardHTML } from '../ui/components.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { COMODOS, PORTES } from '../bases/bases-rules.js';
 import { CONSTRUCOES, GRUPOS } from '../dominios/dominios-rules.js';
@@ -17,7 +16,8 @@ import { ATIVOS } from '../negocios/negocios-rules.js';
 import {
   KINDS, KIND_LABELS, BONUS_TARGETS, ITEM_TARGETS, ITEM_KINDS, ITEM_CATS, SKILLS, ND_VALUES, BUILD_SKILLS, normalizeEntry, bonusText
 } from './homebrew-rules.js';
-import { getHomebrew, saveEntry, deleteEntry, importHomebrew, exportHomebrew } from './homebrew-actions.js';
+import { getHomebrew, saveEntry, deleteEntry, importHomebrew, exportHomebrew } from './homebrew-actions.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const opt = (value, label, selected) => `<option value="${escapeHtml(value)}" ${selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
@@ -25,6 +25,46 @@ const tib = v => formatTC(toTC(v));
 const nameOf = (list, id) => list.find(x => x.id === id)?.name ?? id;
 /** Ícone de cada aba do Homebrew (Figma). */
 const HB_ICO = { comodos: "home", mobilias: "package", construcoes: "castle", ativos: "briefcase", tesouros: "coins", melhorias: "hammer", encantos: "wand" };
+/** "Criar …" no último cartão. */
+const NEW_LABEL = { comodos: 'cômodo', mobilias: 'mobília', construcoes: 'construção', ativos: 'ativo', tesouros: 'tesouro', melhorias: 'melhoria', encantos: 'encanto' };
+/** Onde cada catálogo aparece (seção de prévia e dica do cartão "Criar"). */
+const WHERE = {
+  comodos: { ico: 'home', title: 'Como aparece nas Bases', hint: 'Aparece em “Construir um cômodo” das Bases' },
+  mobilias: { ico: 'home', title: 'Como aparece nas Bases', hint: 'Aparece em “Comprar mobília” das Bases' },
+  construcoes: { ico: 'castle', title: 'Como aparece nos Domínios', hint: 'Aparece em “Construir” dos Domínios' },
+  ativos: { ico: 'briefcase', title: 'Como aparece nos Negócios', hint: 'Aparece nos ativos dos Negócios' },
+  tesouros: { ico: 'coins', title: 'Como sai no tesouro', hint: 'Entra nas rolagens de tesouro por ND' },
+  melhorias: { ico: 'hammer', title: 'Como aparece na Forja', hint: 'Aparece nas melhorias do item e na Forja' },
+  encantos: { ico: 'wand', title: 'Como aparece na Forja', hint: 'Aparece nos encantos do item e na Forja' }
+};
+const fold = v => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const tagH = (text, icon = '', cls = '') => text ? `<span class="t20tk-hb-tag ${cls}">${icon ? ico(icon) : ''}${escapeHtml(text)}</span>` : '';
+
+/** Etiquetas, pré-requisito e bônus de um cartão. */
+function cardParts(kind, e) {
+  const req = (list, names) => list?.length ? `Exige ${list.map(id => nameOf(names, id)).join(', ')}` : 'Sem pré-requisito';
+  switch (kind) {
+    case 'comodos': return { tags: [[tib(e.cost), 'coins', 'is-gold'], e.porte ? [`Base ${PORTES.find(p => p.id === e.porte)?.label.toLowerCase() ?? e.porte}+`, 'package'] : null, Number(e.security) ? [`Segurança +${e.security}`, 'shield'] : null, [`${e.furniture} mobília${Number(e.furniture) === 1 ? '' : 's'}`, 'home']], req: req(e.rooms, COMODOS) };
+    case 'mobilias': return { tags: [[tib(e.price), 'coins', 'is-gold'], ...(e.rooms.length ? e.rooms.map(id => [nameOf(COMODOS, id), 'home']) : [['Qualquer cômodo', 'home']])], req: e.rooms.length ? `Só em ${e.rooms.map(id => nameOf(COMODOS, id)).join(' ou ')}` : 'Qualquer cômodo' };
+    case 'construcoes': return { tags: [[`${e.cost} LO`, 'coins', 'is-gold'], [GRUPOS[e.skill] ?? e.skill, 'castle'], e.income ? [`Rende ${e.income} LO`, 'dice'] : null], req: req(e.needs, CONSTRUCOES) };
+    case 'ativos': return { tags: [[`Nível ${e.level}+`, 'up', 'is-gold']], req: req(e.needs, ATIVOS) };
+    case 'melhorias': case 'encantos': return { tags: [[e.cats.length === Object.keys(ITEM_CATS[kind]).length || !e.cats.length ? 'Todos os tipos' : e.cats.map(c => ITEM_CATS[kind][c]).join(', '), 'package', 'is-gold']], req: '' };
+    default: return { tags: [e.uuid ? ['Item ligado', 'link', 'is-gold'] : [tib(e.value), 'coins', 'is-gold'], [`ND ${e.ndMin}–${e.ndMax}`, 'target'], [`Chance ${e.chance}%`, 'dice']], req: e.uuid ? 'Do compêndio' : 'Sem item' };
+  }
+}
+
+/** Cartão de uma entrada (Figma "Cartão · …"). */
+function entryCard(kind, e, selected, q = '') {
+  const { tags, req } = cardParts(kind, e);
+  const targets = ITEM_KINDS.includes(kind) ? ITEM_TARGETS : BONUS_TARGETS;
+  const bonus = kind === 'tesouros' ? 'Sai numa linha à parte do tesouro' : (bonusText(e.bonuses, targets) || 'Só o lembrete');
+  const name = fold(e.name);
+  return `<button type="button" class="t20tk-hb-card${selected ? ' is-selected' : ''}" data-action="edit" data-uuid="${escapeHtml(e.id)}" data-hb-name="${escapeHtml(name)}" aria-pressed="${selected}"${q && !name.includes(fold(q)) ? ' hidden' : ''}>
+    <span class="t20tk-hb-card-top"><span class="t20tk-hb-tile">${ico(HB_ICO[kind] ?? 'hammer')}</span><span class="t20tk-hb-card-name"><b>${escapeHtml(e.name)}</b>${e.short || e.reminder ? `<small>${escapeHtml(e.short || e.reminder)}</small>` : ''}</span></span>
+    <span class="t20tk-hb-tags">${tags.filter(Boolean).map(([t, i, c]) => tagH(t, i, c)).join('')}</span>
+    <span class="t20tk-hb-card-foot">${ico('star')}<span>${escapeHtml(bonus)}</span>${req ? `<small>${escapeHtml(req)}</small>` : ''}</span>
+  </button>`;
+}
 
 const HELP = {
   comodos: 'Entram na lista "Construir um cômodo" das Bases, com o custo, o teste (Nobreza CD 20 + cômodos) e os pré-requisitos que você definir. Os bônus valem para os residentes.',
@@ -74,19 +114,31 @@ export class HomebrewApp extends ApplicationV2 {
     const list = hb[kind];
     if (this.ui.id && !this.ui.draft) this.ui.draft = structuredClone(list.find(e => e.id === this.ui.id) ?? null);
     if (!this.ui.draft) { this.ui.draft = blank(kind); this.ui.id = null; }
+    const total = KINDS.reduce((n, k) => n + hb[k].length, 0);
+    const label = KIND_LABELS[kind];
+    const q = this.ui.q ?? '';
+    // Figma "Homebrew do mestre": abas + busca + Exportar/Importar; cartões no meio; prévia do catálogo; formulário no painel.
     const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${KINDS.map(k => `<button type="button" role="tab" data-action="view" data-view="${k}" aria-pressed="${k === kind}">${ico(HB_ICO[k] ?? "hammer")}${KIND_LABELS[k]} <span class="t20tk-count">${hb[k].length}</span></button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span>
-      ${gm ? `<button type="button" class="t20tk-ui-button t20tk-eng-new" data-action="exportFile">${ico("export")}Exportar</button><button type="button" class="t20tk-ui-button t20tk-eng-new" data-action="importFile">${ico("save")}Importar</button>` : ''}</div>`;
-    const side = `<section class="t20tk-ng-side"><h4 class="t20tk-gr-sidehead">${ico("hammer")}${KIND_LABELS[kind]} do mestre<span class="t20tk-grim-n">${list.length}</span></h4>
-      ${list.length ? `<ol class="t20tk-bz-list">${list.map(e => cardHTML({ name: e.name, meta: summary(kind, e), sub: e.reminder || '', action: 'edit', uuid: e.id, selected: e.id === this.ui.id })).join('')}</ol>` : '<p class="t20tk-bz-empty">Nada criado ainda.</p>'}
-      ${gm ? '<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="newEntry"><i class="fa-solid fa-plus" inert></i> Novo</button></div>' : ''}</section>`;
-    const main = `<section class="t20tk-fab-section"><h3>${this.ui.id ? `Editar ${escapeHtml(this.ui.draft.name)}` : 'Novo'}</h3>
-      <p class="t20tk-bz-note">${HELP[kind]}</p>
-      ${gm ? '' : '<p class="t20tk-bz-warn">Só o mestre cria e edita homebrew.</p>'}
-      <form class="t20tk-hb-form" data-kind="${kind}" onsubmit="return false">${this.#fields(kind, this.ui.draft, gm)}</form></section>`;
+      ${gm ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="newEntry">${ico('plus')}Novo</button>` : ''}</div>`;
+    const toolbar = `<div class="t20tk-hb-toolbar"><label class="t20tk-hb-search">${ico('search')}<input type="search" data-hb="filter" placeholder="Buscar entre ${escapeHtml(label.toLowerCase())}" value="${escapeHtml(q)}" aria-label="Buscar"></label>
+      ${gm ? `<button type="button" class="t20tk-ui-button" data-action="exportFile">${ico('export')}Exportar</button><button type="button" class="t20tk-ui-button" data-action="importFile">${ico('save')}Importar</button>` : ''}</div>`;
+    const cards = list.map(e => entryCard(kind, e, e.id === this.ui.id, q)).join('');
+    const newCard = gm ? `<button type="button" class="t20tk-hb-card t20tk-hb-new" data-action="newEntry"><span class="t20tk-hb-tile">${ico('plus')}</span><b>Criar ${escapeHtml(NEW_LABEL[kind])}</b><small>${escapeHtml(WHERE[kind].hint)}</small></button>` : '';
+    const grid = `<section class="t20tk-hb-section"><h4 class="t20tk-gr-sidehead">${ico(HB_ICO[kind] ?? 'hammer')}Criados neste mundo<span class="t20tk-hb-count">${list.length} ${escapeHtml(label.toLowerCase())}</span></h4>
+      ${list.length || gm ? `<div class="t20tk-hb-grid">${cards}${newCard}</div>` : '<p class="t20tk-bz-empty">Nada criado ainda.</p>'}</section>`;
+    const sel = this.ui.id ? list.find(e => e.id === this.ui.id) : null;
+    const preview = sel ? `<section class="t20tk-hb-section"><h4 class="t20tk-gr-sidehead">${ico(WHERE[kind].ico)}${escapeHtml(WHERE[kind].title)}<span class="t20tk-hb-count">prévia de ${escapeHtml(sel.name)}</span></h4>
+      <div class="t20tk-hb-preview"><span class="t20tk-hb-tile">${ico(HB_ICO[kind] ?? 'hammer')}</span><span class="t20tk-hb-preview-main"><b>${escapeHtml(sel.name)} <span class="t20tk-hb-tag is-accent">${ico('hammer')}Homebrew do mestre</span></b><small>${escapeHtml(summary(kind, sel))}</small></span></div></section>` : '';
+    const main = `${tabs}<div class="t20tk-hb-body">${toolbar}${grid}${preview}<p class="t20tk-hb-help">${ico('star')}${HELP[kind]}</p>${gm ? '' : '<p class="t20tk-bz-warn">Só o mestre cria e edita homebrew.</p>'}</div>`;
+    const side = `<h4 class="t20tk-gr-sidehead">${ico('hammer')}${this.ui.id ? `Editar ${escapeHtml(this.ui.draft.name)}` : `Novo em ${escapeHtml(label.toLowerCase())}`}</h4>
+      <form class="t20tk-hb-form" data-kind="${kind}" onsubmit="return false">${this.#fields(kind, this.ui.draft, gm)}</form>
+      ${gm ? `<div class="t20tk-hb-foot">${this.ui.id ? `<button type="button" class="t20tk-ui-button" data-action="remove">${ico('trash')}Excluir</button>` : '<span></span>'}<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="save">${ico('save')}Salvar</button></div>` : ''}`;
     return toolFrame({
       tool: 'homebrew', extra: 't20tk-eng t20tk-homebrew', actor: false, eyebrow: 'Mestre', title: 'Homebrew do mestre',
-      subtitle: 'Cômodos, mobílias, construções, ativos, tesouros, melhorias e encantos próprios da campanha, nos catálogos das ferramentas.'
-    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main">${tabs}${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
+      subtitle: 'Crie cômodos, mobílias, construções, ativos, tesouros, melhorias e encantos. Eles entram nos catálogos com os bônus na ficha.',
+      chips: [{ ico: 'crown', text: 'Só o mestre edita' }, { ico: 'package', text: `${total} criações` }],
+      stats: [{ ico: 'hammer', label: 'Criados', value: total }, { ico: HB_ICO[kind] ?? 'hammer', label: label, value: list.length }, { ico: 'star', label: 'Com bônus', value: KINDS.reduce((n, k) => n + hb[k].filter(e => (e.bonuses ?? []).length).length, 0) }]
+    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main">${main}</div><aside class="t20tk-gr-side t20tk-hb-side">${side}</aside></div>`);
   }
 
   #fields(kind, d, gm) {
@@ -143,14 +195,19 @@ export class HomebrewApp extends ApplicationV2 {
       ${gm && (d.bonuses ?? []).length < 8 ? '<button type="button" class="t20tk-ui-button" data-action="addBonus"><i class="fa-solid fa-plus" inert></i> Bônus</button>' : ''}
       <p class="t20tk-bz-note">${item ? 'Ataque, dano, margem e multiplicador só valem em armas; os outros bônus valem em armaduras, escudos, esotéricos e ferramentas.' : 'Somam dentro da mesma estrutura; entre estruturas diferentes vale o maior (efeito "Estruturas").'}</p></fieldset>`;
     const reminder = field(kind === 'tesouros' ? 'Descrição' : 'Lembrete (o que não é automático)', `<textarea name="reminder" rows="3" maxlength="600" ${dis}>${escapeHtml(d.reminder ?? '')}</textarea>`);
-    const buttons = gm ? `<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="save"><i class="fa-solid fa-floppy-disk" inert></i> Salvar</button>
-      ${this.ui.id ? '<button type="button" class="t20tk-ui-button" data-action="remove"><i class="fa-solid fa-trash" inert></i> Apagar</button>' : ''}</div>` : '';
-    return `${top}${specific}${bonuses}${reminder}${buttons}`;
+    return `${top}${specific}${bonuses}${reminder}`;
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
 
   _onFirstRender() {
+    // Busca nos cartões sem redesenhar a janela.
+    this.element.addEventListener('input', ev => {
+      if (ev.target.dataset?.hb !== 'filter') return;
+      this.ui.q = ev.target.value;
+      const q = fold(this.ui.q);
+      for (const c of this.element.querySelectorAll('.t20tk-hb-card[data-hb-name]')) c.hidden = !!q && !c.dataset.hbName.includes(q);
+    });
     this.element.addEventListener('change', ev => {
       if (ev.target.name === 'b-target') { this.#readForm(); this.render(); }
     });
@@ -196,7 +253,7 @@ export class HomebrewApp extends ApplicationV2 {
     catch (error) { console.error('[T20 Toolkit] Homebrew:', error); ui.notifications.error(`Homebrew: ${error.message}`); return null; }
   }
 
-  static #onView(event, target) { this.ui = { kind: target.dataset.view, id: null, draft: null }; this.render(); }
+  static #onView(event, target) { this.ui = { kind: target.dataset.view, id: null, draft: null, q: '' }; this.render(); }
   static #onEdit(event, target) { this.ui.id = target.dataset.uuid; this.ui.draft = null; this.render(); }
   static #onNew() { this.ui.id = null; this.ui.draft = null; this.render(); }
   static #onAddBonus() { const d = this.#readForm(); d.bonuses = [...(d.bonuses ?? []), { target: 'pericia', skill: 'atle', value: 1 }]; this.render(); }
@@ -215,7 +272,7 @@ export class HomebrewApp extends ApplicationV2 {
   static async #onRemove() {
     const d = this.ui.draft;
     if (!this.ui.id) return;
-    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Homebrew do mestre' }, content: `<p>Apagar ${escapeHtml(d?.name ?? '')}? Onde já estiver em uso (base, negócio, domínio), deixa de ter efeito.</p>`, rejectClose: false });
+    const ok = await toolkitDialog().confirm({ window: { title: 'Homebrew do mestre' }, content: `<p>Apagar ${escapeHtml(d?.name ?? '')}? Onde já estiver em uso (base, negócio, domínio), deixa de ter efeito.</p>`, rejectClose: false });
     if (!ok) return;
     await this.#run(() => deleteEntry(this.ui.kind, this.ui.id));
     this.ui.id = null; this.ui.draft = null;

@@ -1,0 +1,27 @@
+/* T20 Toolkit — escala de tipografia.
+ * Todos os tamanhos de fonte do módulo usam estas variáveis; nenhum CSS do Toolkit deve escrever font-size em px.
+ * --t20tk-ui-scale vem da opção "Tamanho da interface" (painel Aparência; ui/theme-controller.js grava no style do body).
+ * Os ícones (.t20tk-ico e Font Awesome) medem 1em, então crescem junto com o texto.
+ * Só define variáveis com prefixo --t20 no body: não muda nenhum estilo do Foundry nem de outros módulos.
+ */
+body {
+  --t20tk-ui-scale: 1;
+  /* textos */
+  --t20-fs-3xs: calc(12px * var(--t20tk-ui-scale));     /* selos e contadores */
+  --t20-fs-2xs: calc(12.5px * var(--t20tk-ui-scale));
+  --t20-fs-xs: calc(13px * var(--t20tk-ui-scale));    /* rótulos em caixa alta, dicas */
+  --t20-fs-sm: calc(14px * var(--t20tk-ui-scale));    /* texto secundário */
+  --t20-fs-md: calc(15px * var(--t20tk-ui-scale));    /* texto de listas e botões */
+  --t20-fs-base: calc(15.5px * var(--t20tk-ui-scale));    /* texto principal */
+  --t20-fs-lg: calc(16px * var(--t20tk-ui-scale));
+  --t20-fs-xl: calc(17px * var(--t20tk-ui-scale));
+  --t20-fs-2xl: calc(18px * var(--t20tk-ui-scale));     /* nomes em cartões */
+  --t20-fs-3xl: calc(19px * var(--t20tk-ui-scale));
+  /* títulos */
+  --t20-fs-title-s: calc(21px * var(--t20tk-ui-scale));
+  --t20-fs-title-m: calc(23px * var(--t20tk-ui-scale));
+  --t20-fs-title-l: calc(25px * var(--t20tk-ui-scale));
+  --t20-fs-title-xl: calc(27px * var(--t20tk-ui-scale));
+  --t20-fs-display-s: calc(29px * var(--t20tk-ui-scale));
+  --t20-fs-display-m: calc(31px * var(--t20tk-ui-scale));
+}

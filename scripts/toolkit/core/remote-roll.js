@@ -11,7 +11,8 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from './t20.js';
 import { getTableRules } from './table-rules.js';
 import { registerGmAction, registerClientAction, gmCall, sendToUsers } from './socket.js';
-import { chatFlavor } from '../ui/chat.js';
+import { chatFlavor } from '../ui/chat.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const FLAG = 'remoteRoll';
 const WAIT = 180000;
@@ -111,7 +112,7 @@ export const waitingRolls = () => [...waiting.keys()];
 
 async function openRollPrompt({ id, actorId, formula, tool, title, label, dc, unit }) {
   const actor = game.actors.get(actorId);
-  const DialogV2 = foundry.applications.api.DialogV2;
+  const DialogV2 = toolkitDialog();
   let rolled = false;
   const dialog = new DialogV2({
     window: { title: 'Teste pedido pelo mestre', icon: 'fa-solid fa-dice-d20' },

@@ -140,6 +140,171 @@ Voltar ao [guia](GUIA.md).
 |---|---|
 | `mesa.undo` | undo(mensagem?) desfaz o cartão de dano (sem nada: o último). |
 
+## Eventos, cena, dia e usos
+
+| Chamada | O que faz |
+|---|---|
+| `eventos.lista` | lista() → ganchos t20Toolkit.* que as automações e outros módulos podem ouvir. |
+| `eventos.relogio` | relogio() → { cena, inicio, dia, combate, rodada }. |
+| `eventos.ler` | ler(mensagem?) → como o Toolkit leu a rolagem (tipo, perícia, total, crítico, alvos); sem nada, a última. |
+| `eventos.registro` | registro() → últimos eventos disparados neste cliente. |
+| `eventos.encerrarCena` | encerrarCena() tira os efeitos de cena (personagens e NPCs), posta o cartão e dispara t20Toolkit.sceneEnd. **mestre** |
+| `eventos.passarDias` | passarDias(n = 1) avança o relógio do mundo e dispara t20Toolkit.dayPass. **mestre** |
+| `usos.usar` | usar(actor, 'chave', { per: 'cena'\|'dia'\|'rodada', max: 1 }) → { ok, used, left }; ok false quando esgotou. |
+| `usos.restam` | restam(actor, 'chave', { per, max }) → usos que sobram no período. |
+| `usos.gastos` | gastos(actor, 'chave', per?) → usos gastos no período atual. |
+| `usos.zerar` | zerar(actor, 'chave'?) zera um contador (ou todos). |
+
+### Ganchos
+
+Outros módulos e macros podem ouvir os eventos com `Hooks.on('t20Toolkit.<evento>', dados => …)`. Todo evento traz `writer`: só o cliente com `writer: true` deve gravar documentos (assim nada sai duplicado com vários clientes conectados).
+
+| Gancho | Quando | Dados principais | `writer` |
+|---|---|---|---|
+| `t20Toolkit.roll` | mensagem de rolagem ou cartão de item no chat | `kind` (ataque, resistencia, pericia, atributo, dano, magia, poder, item, outro), `kinds`, `key` (perícia/atributo), `total`, `attack` { total, natural, critical, fumble }, `damage` { total }, `test`, `targets` (UUIDs dos tokens alvo na hora da rolagem), `actor`, `item`, `message` | autor da mensagem |
+| `t20Toolkit.turnStart` / `turnEnd` | troca de turno para a frente (voltar não dispara) | `combat`, `combatant`, `actor`, `round`, `turn` | mestre ativo |
+| `t20Toolkit.roundStart` | rodada nova | `combat`, `round` | mestre ativo |
+| `t20Toolkit.combatEnd` | combate apagado | `combat`, `started`, `round` | mestre ativo |
+| `t20Toolkit.sceneEnd` | botão "Terminar Cena" do sistema ou `eventos.encerrarCena()` | `scene` (número da cena que acabou), `next`, `source` (sistema ou toolkit), `message` | mestre ativo |
+| `t20Toolkit.dayPass` | o relógio do mundo vira um ou mais dias | `days`, `day`, `worldTime` | mestre ativo |
+| `t20Toolkit.rest` | descanso do sistema (`actor.descanso`) | `actor`, `condicao` (ruim, normal, confortavel, luxuosa), `recuperou` { pv, pm } | quem descansou |
+| `t20Toolkit.preUseItem` | antes de usar um item (`Hooks.call`) | `(item, { actor, args })`; devolver `false` cancela | quem usa |
+
+O botão "Terminar Cena" do sistema só tira os efeitos de cena dos personagens; com a opção **Terminar Cena: limpar NPCs também** (ligada por padrão) o Toolkit tira os dos NPCs da cena. Os contadores "por cena" zeram a cada fim de cena, os "por dia" quando o relógio do mundo vira o dia, e "por rodada" a cada rodada do combate (fora de combate valem como por cena).
+
+## Ataques e dano por alvo
+
+O cartão de ataque do sistema ganha uma faixa com cada alvo marcado na hora da rolagem: Defesa, acertou, errou ou crítico, o dano estimado depois da RD e os botões Dano, ½, 2× e Cura (o sistema aplica, com RD, imunidade e vulnerabilidade). PV a 0 ou menos deixam o personagem inconsciente e sangrando; ele estabiliza ao passar no teste de Constituição do Sangrando (CD 15), quando outro personagem passa em Cura (CD 15, botão no cartão do turno ou `condicoes.estabilizar`) ou com qualquer cura de 1 PV ou mais, e volta a sangrar se perder mais PV; no mínimo de PV do sistema, morto. Opções em Configurações do módulo: **Ataque e dano por alvo**, **Defesa dos NPCs para os jogadores**, **Aplicar o dano de quem acertou**, **Queda a 0 PV** e **Queda a 0 PV dos NPCs**.
+
+| Chamada | O que faz |
+|---|---|
+| `ataques.resultado` | resultado(mensagem?) → por alvo: Defesa, acertou/errou/crítico e se o dano já foi aplicado (sem nada: o último cartão de ataque). |
+| `ataques.aplicar` | aplicar(idDaMensagem, idDoToken, mult = 1, { forcar }) aplica o dano do cartão (0.5 metade, 2 dobro, -1 cura). |
+| `ataques.aplicarAcertos` | aplicarAcertos(idDaMensagem) aplica o dano inteiro em quem foi acertado e ainda não recebeu. |
+| `ataques.alvos` | alvos(idDaMensagem) troca os alvos do cartão pelos marcados agora (antes de aplicar). |
+| `ataques.estimar` | estimar(mensagem, actor ou token, mult = 1) → { damage, loss, heal, rd, immune, vulnerable } sem aplicar. |
+| `ataques.eventos` | eventos() → ganchos desta fase. |
+
+| Gancho | Quando | Dados principais | `writer` |
+|---|---|---|---|
+| `t20Toolkit.attackResolved` | cartão de ataque com resultado por alvo | `message`, `card`, `attack`, `rows` [{ id, name, defesa, verdict { hit, critical, margin }, applied }] | autor da mensagem |
+| `t20Toolkit.damageApplied` | dano ou cura do cartão aplicado num alvo | `message`, `target`, `actor`, `mult`, `lost` (PV perdidos; negativo é cura), `user` | mestre que aplicou |
+| `t20Toolkit.downed` | PV a 0 ou menos, morte ou voltar a ter PV | `actor`, `state` (caido, morto, recuperou), `before`, `after` | cliente que mudou os PV |
+
+## Magias e PM
+
+Antes de lançar, a janela de uso mostra o custo com os aprimoramentos marcados e avisa quando passa do limite de PM por magia (o nível do personagem; nas ameaças, o ND) ou dos PM que restam. Com o molde de área posto, os tokens dentro dele viram os alvos do cartão (e do pedido de resistência, se ninguém rolou ainda). Magias com duração ganham um id: os efeitos aplicados nos alvos levam esse id, e **Encerrar** (no Painel de Automações ou pela API) apaga todos juntos. Magias sustentadas pedem 1 PM no início do turno num cartão com **Pagar 1 PM** e **Encerrar**; esse cartão substitui o aviso "Sustentar Magia" do sistema. Só uma magia sustentada por vez: lançar outra encerra a anterior (habilidades sustentadas podem ser várias). Opções em Configurações do módulo: **Magias: PM e limite por magia** (avisar, bloquear, desligado), **Magias: alvos dentro da área**, **Magias sustentadas** e **Magias: efeitos nos alvos**.
+
+| Chamada | O que faz |
+|---|---|
+| `magias.custo` | custo(actor, magia, { aprimoramentos: [{ cost, qty }], ajuste, metade }) → { total, truque, ok, short, over, limit } sem lançar. |
+| `magias.ativas` | ativas(actor?) → conjurações com duração de quem lançou (id, nome, duração, alvos). |
+| `magias.encerrar` | encerrar(actor, id) encerra a conjuração: apaga os efeitos e o molde dela em todos os alvos. |
+| `magias.sustentadas` | sustentadas(actor?) → o que o personagem sustenta agora. |
+| `magias.area` | area(molde?) → tokens dentro do molde (sem nada: o último molde da cena). |
+| `magias.eventos` | eventos() → ganchos desta fase. |
+
+| Gancho | Quando | Dados principais | `writer` |
+|---|---|---|---|
+| `t20Toolkit.castStart` | conjuração com duração começou | `actor`, `casting`, `message` | quem lançou |
+| `t20Toolkit.castEnd` | conjuração acabou (encerrada, sem pagar, fim da cena ou duração) | `actor`, `casting`, `motivo`, `removidos` | mestre ativo |
+| `t20Toolkit.sustainPaid` | 1 PM pago para sustentar | `actor`, `casting`, `message` | mestre ativo |
+| `t20Toolkit.areaTargets` | alvos do molde gravados no cartão | `template`, `message`, `tokens` | quem pôs o molde |
+
+## Poderes: usos e registro
+
+Poderes com "uma vez por rodada", "duas vezes por cena" ou "3 vezes por dia" no texto ganham um contador no cartão e no Painel de Automações; o contador zera sozinho quando o período muda. Para trocar o limite de um item, use `poderes.limite` ou a flag `flags.t20-toolkit.limite = { max, per }` (`false` desliga). Opção **Poderes: usos por rodada, cena ou dia**: avisar, bloquear, só contar ou desligado.
+
+O registro descreve poderes simples como gatilho + condição + efeito. Sede Sanguinária e Primeiro Sangue já vêm nele. Exemplo de entrada do mestre:
+
+```js
+await game.t20Toolkit.poderes.registrar({
+  id: 'grito-de-guerra', poder: 'Grito de Guerra', gatilho: 'inicioTurno', quando: ['combate'],
+  efeito: { tipo: 'nota', texto: 'Lembre do grito.' }
+}, { salvar: true });
+```
+
+Gatilhos: `critico`, `acerto`, `erro`, `abate`, `danoSofrido`, `queda`, `inicioTurno`, `usou`. Condições: `furia`, `combate`, `primeiraRodada`, `metadePv`, `semPm`. Efeitos: `recuperar` { pv, pm }, `condicao` { id, em: 'voce'|'alvo', duracao }, `nota` { texto }. Uma entrada com `janela: { efeito, nota }` no lugar de gatilho e efeito desmarca sozinha o efeito de uso na janela do sistema quando a condição não vale.
+
+As decisões da janela de uso também são entradas do registro (`janela-marca`, `janela-furtivo`, `janela-sangue`, `janela-estudar`, `janela-sanguinario`, `janela-sequencia`, `janela-abate`, `janela-inimigo`, `janela-espreitar`, `janela-espreitar-sistema`), com um ouvinte só para a janela. Para desligar uma delas na mesa: `registrar({ id: 'janela-furtivo', ativo: false }, { salvar: true })`; `desregistrar('janela-furtivo')` volta.
+
+### Reações
+
+Poderes com execução **Reação** (Rolamento Defensivo, Bloqueio Divino, Esquiva Técnica, Convicção Heroica...) têm o gatilho lido do texto. Quando ele acontece, o mestre ativo pergunta ao jogador dono conectado (senão a ele mesmo) numa janela pequena que fecha sozinha; nada espera a resposta. **Usar** rola o poder pelo sistema (PM, cartão e uso limitado) e, se o poder reduz o dano à metade, devolve os PV. Poder com usos esgotados não pergunta. Opções: **Poderes: perguntar pelas reações** (dono, só o mestre, desligado) e **segundos para responder** (20 por padrão).
+
+Gatilhos de reação: `atacado`, `atingido`, `errou`, `aliadoAtingido` (cartão de ataque), `danoSofrido`, `aliadoDano`, `queda` (PV da ficha). Dano numa outra criatura ("quando um inimigo adjacente sofre dano") fica de fora. Para trocar o que o texto diz, use a flag do item ou uma entrada:
+
+```js
+await game.t20Toolkit.poderes.reacao('Kalmar', 'Bloqueio Brutal', { gatilho: 'atingido', corpo: true });
+await game.t20Toolkit.poderes.registrar({ id: 'aparar', poder: 'Aparar', reacao: { gatilho: 'atacado', corpo: true }, limite: { max: 1, per: 'rodada' } }, { salvar: true });
+```
+
+`reacao` aceita `gatilho`, `corpo` (só ataques corpo a corpo), `distancia` (só à distância), `alcance` (metros até quem atacou), `reduzir` (`'metade'` ou um número de PV) e `pergunta` (o texto da janela).
+
+| Chamada | O que faz |
+|---|---|
+| `poderes.usos` | usos(actor?) → poderes com limite e quantos usos restam. |
+| `poderes.limite` | limite(actor, poder, { max, per }) troca o limite (null volta a ler o texto; false desliga). |
+| `poderes.gastos` | gastos(actor, poder, n) corrige os usos gastos no período atual (0 libera). |
+| `poderes.registro` | registro() → entradas do registro. |
+| `poderes.registrar` | registrar(entrada, { salvar }) adiciona uma entrada; salvar: true (mestre) vale para a mesa toda. |
+| `poderes.desregistrar` | desregistrar(id) tira uma entrada registrada. |
+| `poderes.disparar` | disparar('critico', actor) dispara um gatilho à mão, para testar uma entrada. |
+| `poderes.ajuda` | ajuda() → gatilhos, condições e efeitos aceitos. |
+| `poderes.eventos` | eventos() → ganchos do registro. |
+| `poderes.reacoes` | reacoes(actor) → poderes de Reação da ficha e o gatilho acompanhado. |
+| `poderes.reacao` | reacao(actor, poder, { gatilho, corpo, alcance, reduzir }) troca o gatilho (false: não perguntar; null: volta ao texto). |
+| `poderes.reagir` | reagir(actor, { trigger, loss }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido. |
+
+| Gancho | Quando | Dados principais | `writer` |
+|---|---|---|---|
+| `t20Toolkit.powerTriggered` | uma entrada do registro disparou | `actor`, `entry`, `trigger`, `result` | cliente que aplicou |
+| `t20Toolkit.reactionOffered` | o Toolkit perguntou se alguém usa uma reação | `actor`, `item`, `entry`, `trigger`, `users` | mestre ativo |
+| `t20Toolkit.reactionUsed` | uma reação foi usada pela pergunta | `actor`, `item`, `entry`, `trigger`, `reduced` | cliente que usou |
+| `t20Toolkit.poolChanged` | os PV ou PM de uma ficha mudaram | `actor`, `diff`, `before`, `after`, `userId`, `undo`, `reaction` | mestre ativo |
+
+## Ferramentas do Mestre
+
+O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestre.open()`) mostra todos os tokens da cena vista e os membros do grupo fora dela, com PV, PM, Defesa e condições. Marque as criaturas (ou use **Do mapa** para os tokens selecionados e os alvos) e aplique em lote:
+
+- **Dano, Metade, Dobro, Cura**: uma rolagem só para todos, pelo `applyDamageV2` do sistema. O tipo escolhido desconta RD, imunidade e vulnerabilidade daquele tipo.
+- **Gastar PM, Recuperar PM**: pelo `spendMana` do sistema.
+- **Condição**: aplica ou tira, com duração (`cena`, `1d4 rodadas`, `1 dia`). Clicar no ícone da condição na linha tira a condição.
+- **Pedir teste**: perícia ou resistência às fichas marcadas, com CD opcional e secreta (o mesmo pedido do Grupo). NPC sem vínculo fica de fora.
+- **Ritmo**: Encerrar cena (efeitos de cena de todos, usos por cena), Descanso do sistema (marcados ou o grupo) e Passar n dias.
+
+**Fila de pedidos**: sem mestre conectado, pedidos do jogador que dependem do mestre (estoque e entregas do grupo, resultado de teste e de resistência, teste de condição no turno, aplicar dano de ataque, efeitos de magia, Bases, Negócios, Domínios) ficam guardados na ficha de usuário dele. O jogador vê "ficou na fila". Quando o mestre entra, a fila aparece no painel com **Fazer** e **Recusar**; cada pedido roda com as permissões de quem pediu e o resultado chega num cartão sussurrado. Opção **Fila de pedidos sem mestre**: o mestre confere (padrão), executar sozinho ou desligada.
+
+**Registro do combate**: o mestre ativo soma, por personagem, dano sofrido e causado, curas, PM gastos e quedas. No fim do combate posta o resumo (opção **Resumo do combate**: só para o mestre, para todos ou desligado).
+
+**Desfazer geral**: o mestre ativo anota as últimas 30 mudanças de PV, PM e efeitos de qualquer ficha, juntando o que veio do mesmo clique. O painel lista as últimas e desfaz qualquer uma: PV e PM voltam pela diferença sobre os valores de agora, efeitos criados saem e efeitos apagados voltam. O histórico fica na memória da sessão do mestre (recarregar apaga). Opção **Desfazer geral no Painel do Mestre**.
+
+| Chamada | O que faz |
+|---|---|
+| `mestre.open` | Painel do Mestre. |
+| `mestre.criaturas` | criaturas() → linhas do painel com PV, PM, Defesa e condições. |
+| `mestre.lote` | lote(alvos, { modo, valor, tipo }) — modo: dano, metade, dobro, cura, pmMenos, pmMais; valor: número ou fórmula. |
+| `mestre.condicao` | condicao(alvos, id, { acao: 'aplicar'\|'remover', duracao }). |
+| `mestre.teste` | teste(alvos, { skill, cd, secret }) pede o teste. |
+| `mestre.descanso` | descanso(alvos?) abre o descanso do sistema. |
+| `mestre.fila` | fila() → pedidos feitos sem mestre. |
+| `mestre.executarFila` | executarFila(userId, ids?, { recusar }). |
+| `mestre.executarTudo` | executarTudo() faz toda a fila. |
+| `mestre.historico` | historico() → últimas mudanças, mais nova primeiro. |
+| `mestre.desfazer` | desfazer(id?) desfaz a última (ou a escolhida). |
+| `mestre.combate` | combate() → registro do combate atual. |
+| `mestre.eventos` | eventos() → ganchos desta fase. |
+
+`alvos`: tokens, fichas, UUIDs ou nomes.
+
+| Gancho | Quando | Dados principais | `writer` |
+|---|---|---|---|
+| `t20Toolkit.queueAdded` | um pedido ficou na fila (sem mestre) | `user`, `entry` | jogador que pediu |
+| `t20Toolkit.queueRun` | o mestre fez ou recusou um pedido | `user`, `result` | mestre |
+| `t20Toolkit.batchApplied` | lote do painel | `modo`, `total`, `actors` | mestre |
+| `t20Toolkit.combatSummary` | fim do combate | `combat`, `rows`, `totals` | mestre ativo |
+| `t20Toolkit.undone` | Desfazer geral | `group`, `ops` | mestre |
+
 ## Bases
 
 | Chamada | O que faz |
@@ -197,4 +362,13 @@ await tk.encontros.place('Covil dos goblins', { combat: true });
 await tk.mesa.undo();                                     // desfaz o último cartão de dano
 await tk.fabricacao.eat('Valeska', 'Batata Ambiciosa');
 tk.engenhocas.open({ view: 'oficina' });
+
+// "1 vez por cena": gasta e avisa quando já usou
+const r = await tk.usos.usar('Valeska', 'supressor', { per: 'cena', max: 1 });
+if (!r.ok) ui.notifications.warn('Já usado nesta cena.');
+
+// Avisar no começo do turno de cada personagem
+Hooks.on('t20Toolkit.turnStart', ({ actor, writer }) => {
+  if (writer && actor?.type === 'character') ChatMessage.create({ content: `Turno de ${actor.name}` });
+});
 ```

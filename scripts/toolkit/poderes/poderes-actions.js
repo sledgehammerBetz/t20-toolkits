@@ -4,10 +4,12 @@
  *  - marca, desmarca ou bloqueia o efeito conforme o alvo, a rodada e o estado da cena;
  *  - lembra a presa marcada, os acúmulos e os usos na rodada (flag `poderesState` do personagem);
  *  - avisa no chat quando um acúmulo sobe.
- * Regras e decisões em poderes-rules.js.
+ * Regras e decisões em poderes-rules.js. Usos limitados e o registro declarativo (gatilho + condição + efeito), com
+ * Sede Sanguinária, a janela do Primeiro Sangue e as decisões da janela de uso (um ouvinte só), ficam em registro.js;
+ * aqui ficam as funções que essas decisões usam (windowShared, windowDecision, applyDecision, wireAbate).
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -18,6 +20,7 @@ import { installCombinacoes } from './combinacoes.js';
 import { installBaluarte } from './baluarte.js';
 import { installSeta } from './seta.js';
 import { installVeneno } from './veneno.js';
+import { installRegistro, fireTrigger } from './registro.js';
 import {
   effectKind, kindOf, freshState, decide, sangueBonus, isCriticalRoll, missed, POWER_EFFECTS, POWER_EFFECT_KINDS, powerEffectData,
   cappedStacks, sanguinarioTriggers, nextSequencia, sedeRecovery
@@ -145,7 +148,6 @@ export async function sedeSanguinaria(actor) {
   if (gained.pv || gained.pm) await actor.update({ 'system.attributes.pv.value': next.pv, 'system.attributes.pm.value': next.pm });
   return gained;
 }
-const sedeLine = g => ['Sede Sanguinária', g.pv || g.pm ? `recuperou ${g.pv} PV e ${g.pm} PM` : 'PV e PM já estão no máximo'];
 
 /** +1 acúmulo do Sanguinário (limitado pela Força). Devolve o bônus novo ou null se já estava no limite. */
 export async function gainSanguinario(actor) {
@@ -161,7 +163,7 @@ export async function gainSanguinario(actor) {
 /* ---------- janela de ataque / uso de poder ---------- */
 
 /** Aplica a decisão a um campo da janela. Devolve a nota (ou ''). */
-function applyDecision(input, d) {
+export function applyDecision(input, d) {
   if (!d) return '';
   if (input.type === 'checkbox') {
     if (d.check !== undefined) input.checked = d.check;
@@ -191,14 +193,6 @@ export function flankedTargets(actor, item, tokens = [...(game.user?.targets ?? 
   return targets;
 }
 
-/** Que automações valem em cada janela (pelo tipo do item rolado). */
-const DIALOG_KINDS = Object.freeze({
-  arma: ['marca', 'furtivo', 'sangue', 'estudar', 'primeiro', 'sanguinario', 'sequencia', 'abate'],
-  poder: ['inimigo', 'espreitar-sistema', 'sanguinario'],
-  magia: ['sanguinario'],
-  pericia: ['espreitar']
-});
-
 /** Valor que o efeito do Toolkit recebe antes de rolar. */
 const VALUE_KINDS = ['sanguinario', 'sequencia', 'espreitar'];
 
@@ -206,7 +200,7 @@ const VALUE_KINDS = ['sanguinario', 'sequencia', 'espreitar'];
  * Tiro de Abate com a Marca da Presa na mesma janela: os dados da marca passam para o Tiro de Abate como dano
  * que multiplica no crítico, e a linha da marca fica desmarcada para não somar duas vezes.
  */
-function wireAbate(abateInput, abateEffect, marcaInput, marcaEffect) {
+export function wireAbate(abateInput, abateEffect, marcaInput, marcaEffect) {
   const formula = marcaEffect?.changes?.find(c => c.key === 'dano')?.value ?? '';
   let moved = false;
   const sync = () => {
@@ -219,32 +213,21 @@ function wireAbate(abateInput, abateEffect, marcaInput, marcaEffect) {
   sync();
 }
 
-async function onAbilityDialog(app, html) {
-  if (!enabled()) return;
-  const item = app?.item;
-  const actor = item?.actor;
-  const allowed = DIALOG_KINDS[item?.type];
-  if (!actor || !allowed) return;
-  const root = html?.[0] ?? html;
-  if (!root?.querySelectorAll) return;
-  const targets = item.type === 'arma' ? flankedTargets(actor, item) : userTargets();
-  const state = readState(actor);
-  const notes = [];
-  const rows = {};
-  for (const input of root.querySelectorAll('input[name^="aprs."][name$=".aplica"]')) {
-    const id = input.name.split('.')[1];
-    const effect = actor.effects?.get?.(id) ?? item.effects?.get?.(id);
-    const kind = kindOf(effect, MODULE_ID);
-    if (!kind || !allowed.includes(kind)) continue;
-    if (kind === 'sangue') await syncSangue(actor, state.sangue);
-    const d = decide(kind, contextFor(actor, effect, { targets, state, item }));
-    if (d?.value !== undefined && VALUE_KINDS.includes(kind)) await syncPowerEffect(effect, d.value);
-    const note = applyDecision(input, d);
-    if (note) notes.push(note);
-    rows[kind] = { input, effect };
-  }
-  if (rows.abate) wireAbate(rows.abate.input, rows.abate.effect, rows.marca?.input, rows.marca?.effect);
-  if (notes.length) root.querySelector('form')?.insertAdjacentHTML('afterbegin', `<p class="notes t20tk-poderes-notes">${notes.map(escapeHtml).join('<br>')}</p>`);
+/** O que todas as decisões de uma janela leem: alvos (com o flanco, numa arma) e o estado da cena. */
+export function windowShared(actor, item) {
+  return { targets: item?.type === 'arma' ? flankedTargets(actor, item) : userTargets(), state: readState(actor) };
+}
+
+/**
+ * Decisão pronta para um efeito de uso da janela (chamada pelo registro de poderes, registro.js). Põe antes o valor
+ * dos acúmulos no efeito (Sangue dos Inimigos, Sanguinário, Sequência de Golpes, Espreitar). Devolve a decisão.
+ */
+export async function windowDecision(kind, { actor, item, effect, targets, state }) {
+  if (!enabled()) return null;
+  if (kind === 'sangue') await syncSangue(actor, state.sangue);
+  const d = decide(kind, contextFor(actor, effect, { targets, state, item }));
+  if (d?.value !== undefined && VALUE_KINDS.includes(kind)) await syncPowerEffect(effect, d.value);
+  return d;
 }
 
 /* ---------- depois do uso ---------- */
@@ -287,11 +270,7 @@ export async function afterUse(actor, message, { targets = userTargets() } = {})
       Object.assign(s, readState(actor));
       lines.push(['Sangue dos Inimigos', bonus ? `acerto crítico: agora +${bonus} em ataque e dano` : 'já está no limite do nível']);
     }
-    if (crit && hasPower(actor, 'Sede Sanguinária') && inFury(actor)) {
-      if (dirty) { await writeState(actor, s); dirty = false; }
-      lines.push(sedeLine(await sedeSanguinaria(actor)));
-      Object.assign(s, readState(actor));
-    }
+    // Sede Sanguinária (crítico em fúria) agora vem do registro de poderes (registro.js), pelo t20Toolkit.roll.
     if (roll && turnKey && hasPower(actor, 'Sequência de Golpes') && isMeleeWeapon(item.system) && targets.length === 1) {
       const t = targets[0];
       if (missed(roll.total, t.defesa) === false) {
@@ -359,7 +338,8 @@ async function onUpdateActor(actor, _change, options, userId) {
     const bonus = await gainSangue(attacker);
     lines.push(['Sangue dos Inimigos', bonus ? `${actor.name} caiu: agora +${bonus} em ataque e dano` : 'já está no limite do nível']);
   }
-  if (downed && inFury(attacker) && hasPower(attacker, 'Sede Sanguinária')) lines.push(sedeLine(await sedeSanguinaria(attacker)));
+  // Gatilho "abate" do registro de poderes (Sede Sanguinária e as entradas do mestre).
+  if (downed) await fireTrigger('abate', attacker, { target: actor }).catch(error => console.error('[T20 Toolkit] Poderes:', error));
   if (sanguinarioTriggers(options.t20tkLoss) && hasPower(attacker, 'Sanguinário')) {
     const bonus = await gainSanguinario(attacker);
     lines.push(['Sanguinário', bonus ? `${options.t20tkLoss} de dano em ${actor.name}: agora +${bonus} no dano até o fim da cena` : 'já está no limite da Força']);
@@ -378,10 +358,10 @@ export function installPoderes() {
   installBaluarte();
   installSeta(enabled);
   installVeneno(enabled);
-  Hooks.on('renderAbilityUseDialog', (app, html) => { onAbilityDialog(app, html).catch(error => console.error('[T20 Toolkit] Poderes:', error)); });
+  installRegistro();
   Hooks.on('createChatMessage', async (message, _options, userId) => {
     if (userId !== game.user.id || !enabled()) return;
-    if (message.flags?.[MODULE_ID]) return;
+    if (isToolkitMessage(message)) return;
     const actor = ChatMessage.getSpeakerActor(message.speaker);
     if (!actor?.isOwner) return;
     try { await postLines(actor, await afterUse(actor, message)); }

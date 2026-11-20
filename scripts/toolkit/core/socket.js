@@ -8,6 +8,7 @@
  * mandou é mestre.
  */
 import { MODULE_ID } from '../../constants.js';
+import { queueable, queueLabel, enqueue } from '../mestre/mestre-rules.js';
 
 const CHANNEL = `module.${MODULE_ID}`;
 const handlers = new Map();
@@ -18,6 +19,37 @@ const TIMEOUT = 15000;
 
 /** Registra uma ação que só o mestre executa. `fn(payload, user)` devolve dados simples (JSON). */
 export function registerGmAction(name, fn) { handlers.set(name, fn); }
+
+/** Fila de pedidos (Fase 4): flag no usuário e a opção do mundo que liga a fila. */
+export const QUEUE_FLAG = 'fila';
+export const QUEUE_SETTING = 'mestreFila';
+const queueMode = () => { try { return game.settings.get(MODULE_ID, QUEUE_SETTING) ?? 'perguntar'; } catch { return 'perguntar'; } };
+
+/** Erro de "o pedido ficou na fila": quem chama mostra a mensagem e não trata como sucesso. */
+export class QueuedRequest extends Error {
+  constructor(entry) {
+    super(`Nenhum mestre conectado: "${entry.label}" ficou na fila e roda quando o mestre entrar.`);
+    this.name = 'QueuedRequest';
+    this.queued = true;
+    this.entry = entry;
+  }
+}
+
+/** Guarda o pedido na ficha de usuário de quem pediu e avisa com um QueuedRequest. */
+async function enqueueRequest(action, payload) {
+  const entry = { id: foundry.utils.randomID(), action, payload, at: Date.now(), label: queueLabel(action) };
+  const next = enqueue(game.user.getFlag?.(MODULE_ID, QUEUE_FLAG) ?? [], entry);
+  await game.user.update({ [`flags.${MODULE_ID}.${QUEUE_FLAG}`]: next });
+  try { Hooks.callAll('t20Toolkit.queueAdded', Object.freeze({ event: 'queueAdded', at: entry.at, user: game.user, entry, writer: true })); } catch (e) { console.error('[T20 Toolkit] Fila:', e); }
+  throw new QueuedRequest(entry);
+}
+
+/** Roda uma ação registrada como se `user` tivesse pedido (o mestre esvaziando a fila). */
+export async function runAs(action, payload, user) {
+  if (!game.user?.isGM) throw new Error('Só o mestre executa pedidos.');
+  if (!user) throw new Error('Usuário desconhecido.');
+  return runLocal(action, payload, user);
+}
 
 /** Registra uma ação que roda no cliente de quem recebe um aviso do mestre. `fn(payload, gmUser)`. */
 export function registerClientAction(name, fn) { clientHandlers.set(name, fn); }
@@ -77,11 +109,15 @@ async function runLocal(action, payload, user) {
 
 /**
  * Executa `action` como mestre. Mestre: na hora. Jogador: pede ao mestre conectado e espera a resposta
- * (erro se não houver mestre ou se ele não responder em 15 s).
+ * (erro se ele não responder em 15 s). Sem mestre conectado, as ações de QUEUE_ACTIONS (mestre/mestre-rules.js)
+ * ficam na fila e o erro é um QueuedRequest; as outras dão erro.
  */
 export async function gmCall(action, payload = {}) {
   if (game.user?.isGM) return runLocal(action, payload, game.user);
-  if (!activeGM()) throw new Error('Precisa de um mestre conectado.');
+  if (!activeGM()) {
+    if (queueable(action) && queueMode() !== 'off') return enqueueRequest(action, payload);
+    throw new Error('Precisa de um mestre conectado.');
+  }
   installSocket();
   const id = foundry.utils.randomID();
   return new Promise((resolve, reject) => {

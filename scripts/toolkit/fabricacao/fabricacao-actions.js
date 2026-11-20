@@ -16,9 +16,11 @@ import {
   canQuickSynthesis, craftUnits, magicRights, magicRecipe, magicAllowed, magicMaterialCost, augmentTag, bakeDamage,
   planHours, planTotals, planTimeText, planSeconds, planTake
 } from './fabricacao-rules.js';
-import { mealBatch, MAX_MEALS } from './forja-rules.js';
+import { mealBatch, MAX_MEALS } from './forja-rules.js';
+import { toolkitDialog } from '../ui/dialog.js';
+import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
 
-const DialogV2 = () => foundry.applications.api.DialogV2;
+const DialogV2 = toolkitDialog;
 const pmNow = actor => (Number(actor?.system?.attributes?.pm?.value) || 0) + (Number(actor?.system?.attributes?.pm?.temp) || 0);
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -224,8 +226,8 @@ async function confirmCraft(actor, base, info, spell = null) {
   };
   const description = base.description ? `<details class="t20tk-disclosure t20tk-eng-desc"><summary>Descrição${base.spellId ? ' da magia' : ''}</summary><div class="t20tk-disclosure-body t20tk-bz-description">${base.description}</div></details>` : '';
   return DialogV2().wait({
-    window: { title: `Fabricar ${base.name}` },
-    position: { width: 540 },
+    window: { title: `Fabricar ${base.name}`, icon: 'fa-solid fa-mortar-pestle' },
+    position: { width: 660 },
     content: `${description}<div class="t20tk-eng-confirm t20tk-fab-confirm">${body()}</div>`,
     rejectClose: false,
     buttons: [
@@ -243,10 +245,25 @@ async function confirmCraft(actor, base, info, spell = null) {
   });
 }
 
-/** Rola (ou escolhe 10 / 0) e posta no chat. Devolve { total, success }. */
-async function rollCraft(actor, recipe, test, take, { quietTen = false } = {}) {
+/**
+ * Rola (ou escolhe 10 / 0) e posta no chat. Devolve { total, success }, ou null se fechou a janela do sistema.
+ * Com `system`, "Rolar" usa o teste de perícia do sistema (janela com poderes e aprimoramentos) e soma depois
+ * os ajustes da receita (duas unidades, sem instrumentos, textos de poderes, outros).
+ */
+async function rollCraft(actor, recipe, test, take, { quietTen = false, system = false } = {}) {
   const title = `Fabricar ${recipe.name}`;
   if (take === 'zero') return { total: test.bonus, success: true };
+  if (system && take === 'roll' && canSystemRoll(actor, test.skill.key)) {
+    const extras = test.parts.slice(1);
+    const roll = await systemSkillRoll(actor, test.skill.key);
+    if (!roll) return null;
+    let total = roll.total + fixedBonus(extras);
+    for (const p of extras) if (typeof p.value === 'string' && /\d*d\d/i.test(p.value)) total += (await new Roll(p.value, actor.getRollData()).evaluate()).total;
+    const extraTxt = extras.map(p => `${p.label} ${typeof p.value === 'number' ? sign(p.value) : p.value}`).join(', ');
+    const success = total >= test.dc;
+    await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'fabricacao', title, result: `${test.skill.label}${extraTxt ? ` (${extraTxt})` : ''}: ${total} contra CD ${test.dc} · ${success ? 'sucesso' : 'falha'}`, tone: success ? 'success' : 'error' }), flags: { [MODULE_ID]: { roll: { kind: 'pericia', key: test.skill.key } } } });
+    return { total, success };
+  }
   const roll = await new Roll(take === 'ten' ? test.formula.replace(/^1d20/, '10') : test.formula, actor.getRollData()).evaluate();
   const success = roll.total >= test.dc;
   if (quietTen && take === 'ten') return { total: roll.total, success };
@@ -361,19 +378,26 @@ export async function craftRecipe(actor, base, { spell = null } = {}) {
 
   // Regra da mesa (decidida em 01/11/2026): o que o texto chama de custo é gasto qualquer que seja o resultado,
   // a menos que o texto diga o contrário. A matéria-prima sai antes do teste e se perde na falha.
-  const paid = choice.pay && cost > 0 ? await pay(actor, cost) : null;
-  const costRow = ['Matéria-prima', cost ? `${formatTC(cost)}${paid ? ' (pago)' : ' (a acertar)'}` : 'sem custo'];
+  // Rolando pela janela do sistema, paga depois de rolar (fechar a janela não gasta nada); o resultado não muda isso.
+  let paid = null;
+  const payNow = async () => { paid = choice.pay && cost > 0 ? await pay(actor, cost) : null; };
+  const costRow = () => ['Matéria-prima', cost ? `${formatTC(cost)}${paid ? ' (pago)' : ' (a acertar)'}` : 'sem custo'];
 
   let total = null;
   if (!unstable) {
-    const r = await rollCraft(actor, recipe, choice.test, choice.take);
+    const r = await rollCraft(actor, recipe, choice.test, choice.take, { system: true });
+    if (!r) return null;
+    await payNow();
     total = r.total;
     if (!r.success) {
-      await postCard(actor, { tool: 'fabricacao', tone: 'error', title: 'Fabricação falhou', subtitle: recipe.name, rows: [['Teste', `${r.total} contra CD ${choice.test.dc}`], costRow, ['Tempo', craftTime(recipe)]], note: 'A matéria-prima e o tempo foram gastos.' });
+      await postCard(actor, { tool: 'fabricacao', tone: 'error', title: 'Fabricação falhou', subtitle: recipe.name, rows: [['Teste', `${r.total} contra CD ${choice.test.dc}`], costRow(), ['Tempo', craftTime(recipe)]], note: 'A matéria-prima e o tempo foram gastos.' });
       if (choice.advance && game.user.isGM) await game.time.advance(craftSeconds(recipe));
       return null;
     }
-  } else await actor.spendMana(UNSTABLE.pm, 0, false);
+  } else {
+    await payNow();
+    await actor.spendMana(UNSTABLE.pm, 0, false);
+  }
 
   let data;
   if (recipe.spellId) data = magicItemData(spell, recipe, { units, unstable, actorName: actor.name });
@@ -394,7 +418,7 @@ export async function craftRecipe(actor, base, { spell = null } = {}) {
     rows: [
       ['Teste', unstable ? 'sem teste (Catalisador Instável)' : `${choice.take === 'zero' ? 'escolheu 0' : total} contra CD ${choice.test.dc}`],
       ['Unidades', String(units)],
-      costRow,
+      costRow(),
       ['Tempo', unstable ? 'ação completa' : craftTime(recipe)],
       ...(augs ? [['Aprimoramentos', augs]] : [])
     ],

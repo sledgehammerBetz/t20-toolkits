@@ -8,7 +8,7 @@
  * Regras em baluarte-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, actorClasses, actorLevel, messageItem } from '../core/t20.js';
+import { escapeHtml, fold, actorClasses, actorLevel, messageItem, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { enabled } from './poderes-actions.js';
@@ -174,7 +174,7 @@ export function installBaluarte() {
   registerGmAction('poderes.baluarte', gmApply);
   Hooks.on('renderAbilityUseDialog', (app, html) => { try { onAbilityDialog(app, html); } catch (error) { log(error); } });
   Hooks.on('createChatMessage', async (message, _o, userId) => {
-    if (userId !== game.user.id || !enabled() || message.flags?.[MODULE_ID]) return;
+    if (userId !== game.user.id || !enabled() || isToolkitMessage(message)) return;
     const actor = ChatMessage.getSpeakerActor(message.speaker);
     if (!actor?.isOwner || !isBaluarte(messageItem(actor, message))) return;
     try { await postLines(actor, await afterBaluarte(actor, message)); } catch (error) { log(error); }

@@ -21,7 +21,8 @@ import {
 } from './dominios-rules.js';
 import {
   getDomains, domainOp, createDomain, domainAction, rollDomainSkill, actionBonus, coexistLevel, domainCard
-} from './dominios-actions.js';
+} from './dominios-actions.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const opt = (value, label, selected) => `<option value="${escapeHtml(value)}" ${selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
@@ -418,7 +419,7 @@ export class DominiosApp extends ApplicationV2 {
 
   static async #onEndTurn() {
     const d = this.domain;
-    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Domínios' }, content: `<p>Encerrar o turno ${d.turn.n} de ${escapeHtml(d.name)}?</p>`, rejectClose: false });
+    const ok = await toolkitDialog().confirm({ window: { title: 'Domínios' }, content: `<p>Encerrar o turno ${d.turn.n} de ${escapeHtml(d.name)}?</p>`, rejectClose: false });
     if (!ok) return;
     const res = await this.#run(() => domainOp('endTurn', { id: d.id }));
     if (res) await domainCard(this.roller, { tone: 'info', title: `${d.name}: fim do turno`, note: res.effects.join('. ') || 'Nada pendente.' });
@@ -522,7 +523,7 @@ export class DominiosApp extends ApplicationV2 {
   static async #onRemove() {
     const d = this.domain;
     if (!d) return;
-    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Domínios' }, content: `<p>Apagar ${escapeHtml(d.name)}? Os benefícios saem das fichas.</p>`, rejectClose: false });
+    const ok = await toolkitDialog().confirm({ window: { title: 'Domínios' }, content: `<p>Apagar ${escapeHtml(d.name)}? Os benefícios saem das fichas.</p>`, rejectClose: false });
     if (ok) { await this.#run(() => domainOp('remove', { id: d.id })); this.ui.id = null; }
     this.render();
   }

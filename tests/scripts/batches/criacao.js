@@ -32,6 +32,17 @@ export function criacaoBatch(context) {
       assert.equal(G.startingMoney(20), 260000);
     });
 
+    it('nível inicial da campanha (Regras da mesa) mais os níveis da idade decidem o dinheiro', async () => {
+      const X = await tk('planner/creation-extras.js');
+      assert.equal(X.startLevel({ levels: 0 }, { startLevel: 1 }), 1);
+      assert.equal(X.startLevel({ levels: 1 }, { startLevel: 5 }), 6);
+      assert.equal(X.startLevel({ levels: 3 }, { startLevel: 20 }), 20);
+      const TR = await tk('core/table-rules.js');
+      assert.equal(TR.normalizeRules({ startLevel: 7 }).startLevel, 7);
+      assert.equal(TR.normalizeRules({ startLevel: 99 }).startLevel, 20);
+      assert.equal(TR.normalizeRules({}).startLevel, 1);
+    });
+
     it('carrinho: soma em TC, acusa estouro e devolve a sobra em moedas', () => {
       const s = G.cartSummary([{ price: 10, qty: 1 }, { price: 0.5, qty: 3 }], 14);
       assert.equal(s.spentTC, 115);
@@ -114,12 +125,15 @@ export function criacaoBatch(context) {
 
     it('Equipamento: escolhas de arma simples e o dinheiro de 4d6 ficam gravados', async () => {
       await clickAndRender(app, '[data-action=wzStep][data-step=gear]');
-      const chip = await waitFor(() => app.element.querySelector('[data-action=wzGearSlot][data-slot=simples]'), { what: 'as armas simples' });
-      await clickAndRender(app, `[data-action=wzGearSlot][data-slot=simples][data-value="${chip.dataset.value}"]`);
+      await waitFor(() => app.element.querySelector('[data-action=wzGearOpen][data-slot=simples]'), { what: 'o cartão das armas simples' });
+      await clickAndRender(app, '[data-action=wzGearOpen][data-slot=simples]');
+      const chip = await waitFor(() => app.element.querySelector('[data-action=wzSelect][data-kind=gearSlot]'), { what: 'as armas simples no painel' });
+      await clickAndRender(app, `[data-action=wzSelect][data-kind=gearSlot][data-value="${chip.dataset.value}"]`);
       await waitFor(() => cr().gear?.slots?.simples === chip.dataset.value, { what: 'a arma ser gravada' });
       await draft('gear.money', 14);
       await waitFor(() => app.element.querySelector('[data-action=wzSelect][data-kind=gearBuy]:not([disabled])'), { what: 'a loja liberar' });
-      assert.notExists(app.element.querySelector('[data-action=wzGearSlot][data-slot=armadura]'), 'arcanista com armadura');
+      assert.notExists(app.element.querySelector('[data-action=wzGearOpen][data-slot=armadura]'), 'arcanista com armadura');
+      assert.notExists(app.element.querySelector('[data-action=wzSelect][data-kind=gearSlot]'), 'sem vaga faltando, volta às compras');
     });
 
     it('Criar personagem: magias com learnedBy, kit na ficha e sobra do dinheiro', async () => {
@@ -138,7 +152,9 @@ export function criacaoBatch(context) {
       assert.includeMembers(names, ['Saco de Dormir', 'Traje de viajante']);
       assert.isAtLeast(names.filter(n => n === 'Mochila').length, 2, 'a mochila do kit e a comprada');
       const spent = Math.round(mochila.price * 10);
-      const left = X.leftoverCoins(140 - spent);
+      // Com "Nível inicial da campanha" acima do 1º, o dinheiro é o da Tabela 3-1 em vez dos T$ 14 sorteados.
+      const fixed = (await tk('planner/starting-gear.js')).startingMoney(X.startLevel({}));
+      const left = X.leftoverCoins((typeof fixed === 'number' ? fixed * 10 : 140) - spent);
       assert.equal(actor.system.dinheiro.tp, left.tp);
       assert.equal(actor.system.dinheiro.tc ?? 0, left.tc);
     });
@@ -214,6 +230,65 @@ export function criacaoBatch(context) {
       await sheet.render(true);
       const tag = await waitFor(() => sheet.element?.[0]?.querySelector?.(`li.item[data-item-id="${actor.items.getName('Ataque Furtivo').id}"] .t20tk-origin-tag`), { what: 'a etiqueta na ficha' });
       assert.equal(tag.textContent, '2º · Ladino');
+    });
+  });
+
+  describe('Criação: criações próprias (raça, divindade, poder e item)', function () {
+    this.timeout(60000);
+    let CC, actor, app;
+    const creation = {
+      race: '@custom:race',
+      customRace: { name: 'Povo das Marés', attrs: { des: 2, sab: 1, car: -1 }, abilities: { 0: { name: 'Respirar na Água', text: 'Respira debaixo d’água.' } }, text: 'Vivem no litoral.' },
+      god: '@custom:god', customGod: { name: 'Ondina', energy: 'positiva', text: 'Proteger o mar.' },
+      godPower: '@custom:power:0',
+      customPowers: { 0: { kind: 'concedido:', name: 'Bênção das Ondas', text: '+2 em Atletismo para nadar.', prereq: '' }, 1: { kind: 'geral:destino', name: 'Sorte de Marinheiro', text: 'Uma vez por aventura, rola de novo um teste no mar.' } },
+      customItems: { 0: { name: 'Arpão de osso', type: 'arma', price: 5, text: '1d8 perfuração.' } },
+      complication: '@custom:complication', customComplication: { name: 'Medo do Mar Aberto', text: '−2 em todos os testes longe da costa.' },
+      complicationPower: '@custom:power:1',
+      gear: { money: 14, buy: [{ u: '@custom:item:0', n: 1 }] }
+    };
+    before(async () => { CC = await tk('planner/custom-creations.js'); });
+    after(async () => { await app?.close(); await cleanup(); });
+
+    it('entram no índice como se viessem do compêndio, sem mexer no índice base', async () => {
+      const base = await (await tk('core/spell-index.js')).getPlannerIndex();
+      const idx = CC.withCustomCreations(base, creation);
+      assert.notStrictEqual(idx, base);
+      assert.equal(idx.races.find(r => r.uuid === '@custom:race').atributos.des, 2);
+      assert.equal(idx.powerByUuid.get('@custom:power:0').tipo, 'concedido');
+      assert.equal(idx.powerByUuid.get('@custom:raceability:0').tipo, 'racial');
+      assert.equal(idx.gear.find(g => g.uuid === '@custom:item:0').price, 5);
+      assert.isUndefined(base.powerByUuid.get('@custom:power:0'));
+      assert.strictEqual(CC.withCustomCreations(base, {}), base, 'sem criação própria, o mesmo índice');
+      assert.equal(CC.godName(creation), 'Ondina');
+    });
+
+    it('acusa nome e texto que faltam', () => {
+      const issues = CC.customIssues({ race: '@custom:race', customRace: {}, god: '@custom:god', customPowers: { 0: { kind: 'geral:combate', step: 'complication' } } }, new Set(['@custom:power:0']));
+      assert.deepEqual(issues.map(i => i.step), ['race', 'race', 'god', 'complication']);
+      assert.deepEqual(CC.customIssues({ complication: '@custom:complication', customComplication: { name: 'X' } }).map(i => i.text), ['nome e efeito da complicação própria']);
+      const base = { powers: [], powerByUuid: new Map(), races: [], gear: [] };
+      const comp = CC.withCustomCreations(base, { complication: '@custom:complication', customComplication: { name: 'Medo', text: 'a' } }).powerByUuid.get('@custom:complication');
+      assert.equal(comp.tipo, 'complicacao');
+    });
+
+    it('criar o personagem põe a raça, a habilidade, o poder, o item e a divindade na ficha', async () => {
+      actor = await makeActor('Criações próprias');
+      const base = await (await tk('core/spell-index.js')).getPlannerIndex();
+      const cls = base.classes.find(c => c.key === 'nobre') ?? base.classes[0];
+      await actor.update({ 'flags.t20-toolkit.plan.creation': { ...creation, cls: cls.uuid, seen: { gear: true } } });
+      app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
+      const { applyCreation } = await tk('planner/creation-view.js');
+      const orig = foundry.applications.api.DialogV2.confirm;
+      foundry.applications.api.DialogV2.confirm = async () => true;
+      try { await applyCreation(app); } finally { foundry.applications.api.DialogV2.confirm = orig; }
+      const race = actor.items.find(i => i.type === 'race');
+      assert.equal(race?.name, 'Povo das Marés');
+      assert.equal(actor.system.atributos.des.racial, 2);
+      assert.includeMembers(actor.items.map(i => i.name), ['Respirar na Água', 'Bênção das Ondas', 'Arpão de osso']);
+      assert.equal(actor.system.detalhes.divindade, 'Ondina');
+      assert.include(actor.items.map(i => i.name), 'Sorte de Marinheiro', 'o poder extra da complicação, próprio');
+      if ((await tk('core/table-rules.js')).getTableRules().complications) assert.include(actor.items.map(i => i.name), 'Medo do Mar Aberto');
     });
   });
 }

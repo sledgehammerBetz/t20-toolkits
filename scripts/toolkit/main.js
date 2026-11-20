@@ -16,6 +16,13 @@ import { registerNegociosSetting } from './negocios/negocios-actions.js';
 import { registerDominiosSetting } from './dominios/dominios-actions.js';
 import { registerHomebrewSetting, applyHomebrew } from './homebrew/homebrew-actions.js';
 import { installSocket } from './core/socket.js';
+import { registerEventsSettings, installEvents } from './core/events.js';
+import { registerTestesSettings, installTestes } from './testes/testes-actions.js';
+import { registerCondicoesSettings, installCondicoes } from './condicoes/condicoes-actions.js';
+import { registerAtaquesSettings, installAtaques } from './ataques/ataques-actions.js';
+import { registerMagiasSettings, installMagias } from './magias/magias-actions.js';
+import { registerRegistroSettings } from './poderes/registro.js';
+import { registerMestreSettings, installMestre } from './mestre/mestre-actions.js';
 import { registerOriginTagSetting, installOriginTags } from './planner/origin-tags.js';
 import { registerFichaSettings, registerFichaSheet } from './ficha/ficha-sheet.js';
 import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-migration.js';
@@ -48,6 +55,7 @@ const openBases = lazy('./bases/bases-app.js', 'openBases');
 const openEncontros = lazy('./encontros/encontros-app.js', 'openEncontros');
 const openHomebrew = lazy('./homebrew/homebrew-app.js', 'openHomebrew');
 const openPainel = lazy('./poderes/painel-app.js', 'openPainel');
+const openMestre = lazy('./mestre/mestre-app.js', 'openMestre');
 const reloadCompendiums = () => Promise.all([
   import('./core/spells/spell-catalog.js').then(m => m.getSpellCatalog({ refresh: true })),
   import('./core/spell-index.js').then(m => m.refreshCompendiumIndex())
@@ -85,7 +93,8 @@ export function bindToolkitHub(root,{ actor=null, services={} }={}) {
     encontros:()=> openEncontros({actor}),
     regras:()=> openRegras({actor}),
     homebrew:()=> openHomebrew({actor}),
-    automacoes:()=> openPainel({actor})
+    automacoes:()=> openPainel({actor}),
+    mestre:()=> openMestre({actor})
   };
   const onError=(action,error)=>{
     console.error(`[T20 Toolkit] Falha ao abrir ${action}:`,error);
@@ -127,6 +136,13 @@ if (globalThis.Hooks?.once) {
     registerToolkitThemeSetting();
     registerSingleWindowSetting();
     registerChatSkinSetting();
+    registerEventsSettings();
+    registerTestesSettings();
+    registerCondicoesSettings();
+    registerAtaquesSettings();
+    registerMagiasSettings();
+    registerRegistroSettings();
+    registerMestreSettings();
     registerCastingGuardSetting();
     registerTableRulesSetting();
     registerSetupSetting();
@@ -155,7 +171,13 @@ if (globalThis.Hooks?.once) {
     installToolkitSheetButton(game.t20Toolkit);
   });
   Hooks.once('setup',()=>{
-    installCastingGuard(); installDirectUse();
+    // Eventos primeiro: o portão de uso de item (Item#roll) e as leituras do chat valem para tudo que vem depois.
+    installEvents(); installCastingGuard(); installDirectUse();
+    try { installTestes(); } catch(error) { console.error('[T20 Toolkit] Testes:',error); }
+    try { installCondicoes(); } catch(error) { console.error('[T20 Toolkit] Condições:',error); }
+    try { installAtaques(); } catch(error) { console.error('[T20 Toolkit] Ataques:',error); }
+    try { installMagias(); } catch(error) { console.error('[T20 Toolkit] Magias:',error); }
+    try { installMestre(); } catch(error) { console.error('[T20 Toolkit] Painel do Mestre:',error); }
     import('./fabricacao/fabricacao-actions.js').then(m=>m.installFabricacao()).catch(error=>console.error('[T20 Toolkit] Fabricação:',error));
     import('./fabricacao/forja-actions.js').then(m=>m.installForja()).catch(error=>console.error('[T20 Toolkit] Forja:',error));
     import('./melhorias/melhorias-actions.js').then(m=>m.installMelhorias()).catch(error=>console.error('[T20 Toolkit] Melhorias:',error));
@@ -168,6 +190,7 @@ if (globalThis.Hooks?.once) {
     import('./core/money-monitor.js').then(m=>m.installMoneyMonitor()).catch(error=>console.error('[T20 Toolkit] Monitor de dinheiro:',error));
     import('./encontros/encontros-actions.js').then(m=>m.installEncontros()).catch(error=>console.error('[T20 Toolkit] Encontros:',error));
     installOriginTags();
+    import('./planner/prereq-watch.js').then(m=>m.installPrereqWatch()).catch(error=>console.error('[T20 Toolkit] Pré-requisitos perdidos:',error));
     try { registerFichaSheet(); } catch(error) { console.error('[T20 Toolkit] Ficha modular:',error); }
   });
   Hooks.once('ready',async()=>{

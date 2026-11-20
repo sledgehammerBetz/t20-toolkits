@@ -214,6 +214,7 @@ export function powerGroupFilter(group) {
     if (group === 'geral') return p.tipo === 'geral';
     if (group === 'tormenta') return p.tipo === 'geral' && fold(p.subtipo) === 'tormenta';
     if (group === 'origem') return p.tipo === 'origem';
+    if (group === 'concedido') return p.tipo === 'concedido';
     if (group === 'geralOuOrigem') return p.tipo === 'geral' || p.tipo === 'origem';
     if (group === 'origemPropria') return p.tipo === 'geral' || p.tipo === 'origem';   // benefício de origem própria (JdA p. 95)
     if (group === 'classe') return p.tipo === 'classe';

@@ -10,7 +10,8 @@ import { prerequisiteText, evaluatePower, isRepeatable } from './planner-rules.j
 import { getTableRules, retrainStatus } from '../core/table-rules.js';
 import { postCard } from '../ui/chat.js';
 import { powerCard, chipRow, toggleRow, bf, catOf, GENERAL_CATS } from './level-view.js';
-import { canRedo } from './retro-view.js';
+import { canRedo } from './retro-view.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const SWAPPABLE = ['classe', 'geral', 'distincao', 'concedido', 'origem'];
 const TIPO_LABEL = { classe: 'Poder de classe', geral: 'Poder geral', distincao: 'Distinção', concedido: 'Poder concedido', origem: 'Poder de origem', ability: 'Habilidade de classe', racial: 'Habilidade racial', complicacao: 'Complicação' };
@@ -159,7 +160,7 @@ export const RETRAIN_ACTIONS = {
     const level = this.selected;
     const deps = dependentsOf(actor.items, old.name);
     const ev = evaluatePower(ref, retrainContext(this, old));
-    const ok = await foundry.applications.api.DialogV2.confirm({
+    const ok = await toolkitDialog().confirm({
       window: { title: 'Retreino' },
       content: `<p>Trocar <b>${escapeHtml(old.name)}</b> por <b>${escapeHtml(ref.name)}</b> (${level}º nível)?</p>
         ${ev.status === 'missing' ? '<p><b>O novo poder não cumpre os pré-requisitos.</b> Confirme com o mestre.</p>' : ''}

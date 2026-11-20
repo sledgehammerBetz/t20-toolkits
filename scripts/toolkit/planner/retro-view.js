@@ -14,7 +14,8 @@ import { draftUpdate, flushDraft } from './plan-draft.js';
 import { gainsAt } from './planner-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts, baseClassKey } from '../core/class-levels.js';
 import { viaSlots, viaFlag, almaLivreClass, sheetGrantSources } from './cross-class.js';
-import { postCard } from '../ui/chat.js';
+import { postCard } from '../ui/chat.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const RETRO = `flags.${MODULE_ID}.plan.retro`;
 const flagsOf = item => item?.flags?.[MODULE_ID] ?? {};
@@ -331,7 +332,7 @@ export const RETRO_ACTIONS = {
     const level = Number(target.dataset.level);
     const h = this.ctxData.history[level];
     if (!actor?.isOwner || !canRedo(this.ctxData, level)) return;
-    const ok = await foundry.applications.api.DialogV2.confirm({
+    const ok = await toolkitDialog().confirm({
       window: { title: `Refazer registro do ${level}º nível` },
       content: `<p>Apagar o registro do ${level}º nível? Os itens continuam na ficha; só deixam de estar ligados a este nível.</p>`,
       rejectClose: false

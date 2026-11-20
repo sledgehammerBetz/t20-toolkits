@@ -15,7 +15,8 @@ import { refreshCompendiumIndex } from '../core/spell-index.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hosted, present } from '../ui/shell-app.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 /** Rótulo traduzido de uma lista do CONFIG.T20 (ex.: timePeriods.inst → "Instantânea"). */
@@ -380,7 +381,7 @@ export class BuscadorApp extends ApplicationV2 {
     if (row.status === 'review') warnings.push(...row.reasons);
     if (this.ctx.capacity.allowed && this.ctx.capacity.remaining <= 0) warnings.push(`A ficha já tem ${this.ctx.capacity.current} magias e a regra permite ${this.ctx.capacity.allowed}.`);
     if (warnings.length) {
-      const ok = await foundry.applications.api.DialogV2.confirm({
+      const ok = await toolkitDialog().confirm({
         window: { title: `Adicionar ${row.spell.name}?` },
         content: `<p>Confira antes de adicionar:</p><ul>${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul><p>Adicionar mesmo assim?</p>`,
         rejectClose: false

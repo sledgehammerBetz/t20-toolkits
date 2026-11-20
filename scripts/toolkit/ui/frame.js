@@ -26,6 +26,7 @@ export const TOOLS = Object.freeze([
   { id: 'bases', icon: 'fa-solid fa-chess-rook', ico: 'home', label: 'Bases', group: 'GRUPO E MUNDO' },
   { id: 'negocios', icon: 'fa-solid fa-shop', ico: 'briefcase', label: 'Negócios', group: 'GRUPO E MUNDO' },
   { id: 'dominios', icon: 'fa-solid fa-chess-king', ico: 'castle', label: 'Domínios', group: 'GRUPO E MUNDO' },
+  { id: 'mestre', icon: 'fa-solid fa-crown', ico: 'crown', label: 'Painel do Mestre', group: 'MESTRE', gm: true, bottom: true },
   { id: 'homebrew', icon: 'fa-solid fa-flask', ico: 'hammer', label: 'Homebrew', title: 'Homebrew do mestre', group: 'MESTRE', gm: true, bottom: true },
   { id: 'regras', icon: 'fa-solid fa-scale-balanced', ico: 'sliders', label: 'Regras da mesa', group: 'MESTRE', gm: true, bottom: true }
 ]);

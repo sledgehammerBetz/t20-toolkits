@@ -12,6 +12,8 @@ import { buildCasterProfiles, evaluateForProfile } from '../core/caster-rules.js
 import { weaponOptions, findGear } from './origin-items.js';
 import { startingSlots, startingMoney, classProficiencies, cartSummary, leftoverCoins, buyable } from './starting-gear.js';
 import { formatTC } from '../core/wallet.js';
+import { getTableRules } from '../core/table-rules.js';
+import { CUSTOM_ITEM_TYPES, CUSTOM_SOURCE } from './custom-creations.js';
 
 const GEAR_TYPES = { arma: 'Arma', equipamento: 'Equipamento', consumivel: 'Consumível' };
 const SPELL_TYPES = { arc: 'Arcana', div: 'Divina', uni: 'Universal' };
@@ -22,8 +24,8 @@ export function creationClass(idx, cr) {
   return idx.classes.find(c => c.uuid === cr.cls) ?? null;
 }
 
-/** Nível em que o personagem começa (1 + níveis a mais da idade). */
-export const startLevel = age => 1 + (Number(age?.levels) || 0);
+/** Nível em que o personagem começa: o da campanha (Regras da mesa) mais os níveis da idade. */
+export const startLevel = (age, rules = getTableRules()) => Math.min(20, (Number(rules?.startLevel) || 1) + (Number(age?.levels) || 0));
 
 /** Opções de cada vaga de equipamento (registros do índice). */
 export function gearSlotOptions(idx, slot) {
@@ -116,27 +118,55 @@ export function stepGear(app, cr, age, ui) {
   const sum = cartSummary(lines, money ?? 0);
   const slots = startingSlots(cls.name);
   const picked = cr.gear?.slots ?? {};
+  // Vagas em cartões curtos: o nome do escolhido e "Trocar…"; as opções abrem no painel da direita.
+  const open = slots.find(s => s.id === app.gearSlot && (s.kind === 'weapon' || s.kind === 'armor')) ?? null;
   const slotRow = slot => {
     const opts = gearSlotOptions(idx, slot);
     if (slot.kind === 'fixed' || slot.kind === 'shield') {
-      return `<li class="t20tk-gear-fixed"><b>${escapeHtml(opts[0]?.name ?? slot.item)}</b>${opts.length ? '' : '<small class="t20tk-bz-warn">não achei no compêndio: anote à mão</small>'}</li>`;
+      return `<li class="t20tk-gear-card is-fixed"><span><small>${escapeHtml(slot.kind === 'shield' ? 'Escudo' : 'Kit')}</small><b>${escapeHtml(opts[0]?.name ?? slot.item)}</b>${opts.length ? '' : '<em class="t20tk-bz-warn">não achei no compêndio: anote à mão</em>'}</span></li>`;
     }
-    const cur = picked[slot.id];
-    const chips = opts.map(o => `<button type="button" class="t20tk-chip ${cur === o.uuid ? 'is-on' : ''}" data-action="wzGearSlot" data-slot="${slot.id}" data-value="${escapeHtml(o.uuid)}">${escapeHtml(o.name)}</button>`).join('');
-    return `<li class="t20tk-gear-choice"><b>${escapeHtml(slot.label)}</b><div class="t20tk-wz-chips">${chips || '<span class="t20tk-bz-warn">Nenhuma opção nos compêndios.</span>'}</div></li>`;
+    const cur = opts.find(o => o.uuid === picked[slot.id]);
+    return `<li class="t20tk-gear-card ${cur ? 'is-done' : ''} ${open?.id === slot.id ? 'is-open' : ''}"><span><small>${escapeHtml(slot.label)}</small><b>${cur ? escapeHtml(cur.name) : 'Não escolhido'}</b></span>
+      <button type="button" class="t20tk-ui-button ${cur ? '' : 't20tk-ui-button--primary'}" data-action="wzGearOpen" data-slot="${slot.id}" ${opts.length ? '' : 'disabled title="Nenhuma opção nos compêndios"'}>${cur ? 'Trocar…' : 'Escolher…'}</button></li>`;
   };
   const moneyHtml = money === null
     ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="wzGearRoll"><i class="fa-solid fa-dice" inert></i> Rolar T$ 4d6</button>`
     : `<b>T$ ${money}</b>${level > 1 ? ` <small>(Tabela 3-1, ${level}º nível)</small>` : ' <button type="button" class="t20tk-bz-link" data-action="wzGearRoll">rolar de novo</button>'}`;
-  const cart = lines.length ? `<ul class="t20tk-gear-cart">${lines.map(l => `<li><span>${escapeHtml(l.name)}${l.qty > 1 ? ` × ${l.qty}` : ''}</span><small>${formatTC(Math.round(l.price * 10) * l.qty)}</small>
+  const cart = lines.length ? `<ul class="t20tk-gear-cart">${lines.map(l => `<li><span>${escapeHtml(l.name)}${l.qty > 1 ? ` × ${l.qty}` : ''}${l.g?.custom ? ` <button type="button" class="t20tk-bz-link" data-action="wzGearOpen" data-slot="custom:${escapeHtml(l.uuid.split(':').pop())}">editar</button>` : ''}</span><small>${formatTC(Math.round(l.price * 10) * l.qty)}</small>
       <button type="button" class="t20tk-wz-x" data-action="wzGearBuy" data-value="${escapeHtml(l.uuid)}" data-delta="-1" aria-label="Tirar um">−</button>
       <button type="button" class="t20tk-wz-x" data-action="wzGearBuy" data-value="${escapeHtml(l.uuid)}" data-delta="1" aria-label="Mais um">+</button></li>`).join('')}</ul>` : '<p class="t20tk-bz-meta">Nada comprado ainda.</p>';
   const left = `<p class="t20tk-bz-note">Equipamento inicial (Livro Básico, p. 140): além dos itens da origem, você começa com estes itens${prof.noArmor ? ' (arcanistas começam sem armadura)' : ''}.${prof.known ? '' : ' Não conheço as proficiências desta classe: confira com o mestre.'}</p>
-    <ul class="t20tk-gear-slots">${slots.map(slotRow).join('')}</ul>
+    <ul class="t20tk-gear-slots t20tk-gear-cards">${slots.map(slotRow).join('')}</ul>
     <div class="t20tk-gear-money"><span>Dinheiro inicial</span>${moneyHtml}</div>
     ${money !== null ? `<div class="t20tk-gear-total ${sum.ok ? '' : 'is-over'}"><span>Gasto ${formatTC(sum.spentTC)}</span><span>${sum.ok ? `Sobra ${formatTC(sum.leftTC)}` : `Faltam ${formatTC(-sum.leftTC)}`}</span></div>` : ''}
     <p class="t20tk-eyebrow">Compras</p>${cart}
     <p class="t20tk-bz-meta">O que sobrar vira dinheiro na ficha.</p>`;
+  // Item próprio (Regras da mesa): nome, tipo, preço e descrição, combinados com o mestre.
+  const ownId = String(app.gearSlot ?? '').startsWith('custom:') ? app.gearSlot.slice(7) : null;
+  const own = ownId !== null ? cr.customItems?.[ownId] : null;
+  if (own) {
+    const field = (k, v, ph, area = false) => area
+      ? `<textarea class="t20tk-wz-text" data-wzinput="customItems.${ownId}.${k}" rows="3" placeholder="${escapeHtml(ph)}">${escapeHtml(v ?? '')}</textarea>`
+      : `<input type="text" class="t20tk-wz-text" data-wzinput="customItems.${ownId}.${k}" value="${escapeHtml(v ?? '')}" placeholder="${escapeHtml(ph)}">`;
+    const types = Object.entries(CUSTOM_ITEM_TYPES).map(([v, l]) => `<button type="button" class="t20tk-chip ${own.type === v ? 'is-on' : ''}" data-action="wzSet" data-field="customItems.${ownId}.type" data-value="${v}">${escapeHtml(l)}</button>`).join('');
+    return ui.split(left, `<header class="t20tk-wz-listhead"><span><b>Item próprio</b> · combine com o mestre</span><button type="button" class="t20tk-ui-button" data-action="wzGearOpen" data-slot="">Voltar às compras</button></header>
+      <div class="t20tk-wz-detail"><div class="t20tk-wz-row"><span>Nome</span>${field('name', own.name, 'ex.: Arpão de osso')}</div>
+      <div class="t20tk-wz-row"><span>Tipo</span><div class="t20tk-wz-chips">${types}</div></div>
+      <div class="t20tk-wz-row"><span>Preço (T$)</span>${field('price', own.price, 'ex.: 15')}</div>
+      <div class="t20tk-wz-row"><span>Descrição</span>${field('text', own.text, 'Dano, crítico, alcance, bônus ou o que o item faz.', true)}</div>
+      <button type="button" class="t20tk-bz-link" data-action="wzCustomItemDel" data-id="${escapeHtml(ownId)}">Tirar este item</button></div>`);
+  }
+  const ownCard = getTableRules().customCreations && money !== null ? `<li class="t20tk-wz-card"><span class="t20tk-wz-noimg"><i class="fa-solid fa-plus" inert></i></span><span class="t20tk-wz-copy"><b>Criar item próprio</b><small>Um item que não está nos livros: nome, tipo, preço e descrição.</small><span class="t20tk-wz-tags"><i data-tone="accent">${CUSTOM_SOURCE}</i></span></span><button type="button" class="t20tk-ui-button" data-action="wzCustomItem">Criar</button></li>` : '';
+  if (open) {
+    // Painel da vaga aberta: as opções da classe, com a escolhida marcada.
+    const cur = picked[open.id];
+    const opts = gearSlotOptions(idx, open).map(g => ui.card({
+      img: g.img, name: g.name, sub: `${GEAR_TYPES[g.type] ?? ''} · T$ ${g.price}`, tags: [{ text: g.packLabel }],
+      selected: cur === g.uuid, value: g.uuid, kind: 'gearSlot'
+    })).join('');
+    return ui.split(left,
+      `<header class="t20tk-wz-listhead"><span><b>${escapeHtml(open.label)}</b> · escolha uma</span><button type="button" class="t20tk-ui-button" data-action="wzGearOpen" data-slot="">Voltar às compras</button></header><ul class="t20tk-wz-list">${opts}</ul>`);
+  }
   const f = ui.fstate(app, 'gear');
   const q = fold(ui.q('gear'));
   const rows = buyable(idx.gear ?? []).filter(g => (!q || g.key.includes(q)) && (!f.type || g.type === f.type));
@@ -147,7 +177,7 @@ export function stepGear(app, cr, age, ui) {
   })).join('');
   const search = `<label class="t20tk-wz-field"><span>Buscar</span><input type="search" name="wzq-gear" data-wzq="gear" value="${escapeHtml(ui.q('gear'))}" placeholder="Nome…"></label>`;
   return ui.split(`${left}${search}${ui.oneFilter(app, 'gear', 'type', 'Tipo', Object.entries(GEAR_TYPES).map(([value, label]) => ({ value, label })))}`,
-    `<header class="t20tk-wz-listhead"><span>${rows.length} itens${rows.length > 200 ? ' (mostrando 200: use a busca)' : ''}</span></header><ul class="t20tk-wz-list">${list || '<li class="t20tk-bz-empty">Nada com esse filtro.</li>'}</ul>`);
+    `<header class="t20tk-wz-listhead"><span>${rows.length} itens${rows.length > 200 ? ' (mostrando 200: use a busca)' : ''}</span></header><ul class="t20tk-wz-list">${ownCard}${list || '<li class="t20tk-bz-empty">Nada com esse filtro.</li>'}</ul>`);
 }
 
 /** Etapa Magias. */

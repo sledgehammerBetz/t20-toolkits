@@ -12,7 +12,8 @@ import {
   ndValue, ndLabel, tier, TIER_LABELS, encounterNd, encounterNdOf, rewardNdOf, encounterXp, treasureRequests, treasureKind,
   chefePlan, bandoPlan, multiplyFormula, describe, ARENAS, RECURSOS, SIZE_LABELS, SIZE_SQUARES, BANDO_COMPS, OUTCOMES,
   subtypesOf, moveMeters, fitsEnvironment, recursosFor
-} from './encontros-rules.js';
+} from './encontros-rules.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 export const SETTING = 'encontros';
 const INDEX_KIND = 'npc-index-2';
@@ -443,7 +444,7 @@ export async function promptChefe(actor) {
   const max = recursosFor(nd);
   const arenas = ['<option value="">Sem arena</option>', ...ARENAS.map(x => `<option value="${x.id}">${escapeHtml(x.name)}</option>`)].join('');
   const recursos = RECURSOS.map(r => `<label class="t20tk-en-check" title="${escapeHtml(describe(r, nd))}"><input type="checkbox" name="recurso" value="${r.id}"> ${escapeHtml(r.name)}</label>`).join(' ');
-  const result = await foundry.applications.api.DialogV2.wait({
+  const result = await toolkitDialog().wait({
     window: { title: `Chefe Final: ${actor.name}`, icon: 'fa-solid fa-crown' },
     content: `<p>Cria uma cópia de ${escapeHtml(actor.name)} como Chefe Final (Ameaças de Arton, p. 368). A ficha original não muda.</p>
       <div class="form-group"><label>Arena</label><select name="arena">${arenas}</select></div>

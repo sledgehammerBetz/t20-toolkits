@@ -11,7 +11,9 @@ export const HELP = Object.freeze({
   combo: 'Combinações do Lutador: contagem por oponente; zera se passar uma rodada sem acertar uma Combinação nele.',
   golpe: 'Golpe Pessoal: PM gastos na rodada (limite por rodada), PM do Sifão na cena e acertos do Sequencial.',
   venenos: 'Venenos com perda de PV por rodada: rodadas que faltam. Zerar encerra o veneno; curar a condição envenenado encerra todos.',
-  efeitos: 'Efeitos temporários que o Toolkit pôs na ficha (Combinações, Baluarte, auras, Golpe Pessoal). Encerrar apaga o efeito.'
+  efeitos: 'Efeitos temporários que o Toolkit pôs na ficha (Combinações, Baluarte, auras, Golpe Pessoal). Encerrar apaga o efeito.',
+  magias: 'Magias com duração que este personagem lançou. Encerrar apaga os efeitos e o molde da magia em todos os alvos. Sustentadas pedem 1 PM no início de cada turno.',
+  usos: 'Poderes com limite por rodada, cena ou dia: usos gastos no período atual. Zera sozinho quando o período muda; troque o número para corrigir.'
 });
 
 const num = v => Math.max(0, Math.floor(Number(v) || 0));
@@ -30,8 +32,12 @@ export function isTempEffect(e, moduleId = 't20-toolkit') {
  *   effects: [{ id, name, flags, disabled }]; name(id): nome de um token pelo id; item(id): nome de um item
  * @returns {Array<{ id, title, help, rows: Array<{ key, label, value, number?:boolean, clear?:string }> }>}
  */
-export function panelSections({ poderes = {}, combo = {}, golpe = {}, golpeKeys = {}, venenos = [], effects = [], name = id => id, item = id => id, moduleId = 't20-toolkit' } = {}) {
+export function panelSections({ poderes = {}, combo = {}, golpe = {}, golpeKeys = {}, venenos = [], effects = [], magias = [], usos = [], name = id => id, item = id => id, moduleId = 't20-toolkit' } = {}) {
   const out = [];
+  const m = magias.map(x => ({ key: `magia.${x.id}`, label: x.name, value: x.duracao || 'ativa', clear: 'Encerrar' }));
+  if (m.length) out.push({ id: 'magias', title: 'Magias ativas', help: HELP.magias, rows: m });
+  const u = usos.map(x => ({ key: `uso.${x.id}`, label: `${x.name} (${x.max} por ${x.per})`, value: num(x.used), number: true }));
+  if (u.length) out.push({ id: 'usos', title: 'Usos limitados', help: HELP.usos, rows: u });
   const p = [];
   if (poderes.marca?.targets?.length) {
     p.push({ key: 'poderes.marca', label: 'Marca da Presa', value: poderes.marca.targets.map(name).join(', '), clear: 'Esquecer a presa' });

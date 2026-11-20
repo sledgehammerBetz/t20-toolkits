@@ -29,6 +29,7 @@ import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
 import { enrichDescription } from '../ui/enrich.js';
+import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const TEST_FLAG = 'usurpadorTeste';
@@ -153,7 +154,9 @@ export class UsurpadorApp extends ApplicationV2 {
     const powers = this.#sheetPowers(this.test.skill);
     const substitutes = skillSubstitutes(powers, skills);
     const skill = skills.find(s => s.key === this.test.skill) ?? enga;
-    const effects = this.#skillEffects(skill.label);
+    // O teste rola pela janela do sistema, onde se escolhem os poderes "no uso" da perícia (não aqui, para não somar duas vezes).
+    const viaSystem = canSystemRoll(this.actor, skill.key);
+    const effects = viaSystem ? [] : this.#skillEffects(skill.label);
     const texts = textBonuses(this.#sheetPowers(skill.key), skill.key === TEST_SKILL ? 'Enganação' : skill.label);
     const extras = [];
     let pmCost = 0;
@@ -166,7 +169,7 @@ export class UsurpadorApp extends ApplicationV2 {
     for (const t of texts) if (this.test.text[t.id] && !t.onSheet) extras.push({ label: t.source, value: t.value });
     if (this.test.extra) extras.push({ label: 'Outros', value: this.test.extra });
     const parts = testParts({ skillLabel: skill.label, skillValue: skill.value, armorPenalty: usurp ? this.ctxData.armorPenalty : 0, holySymbol: usurp && holySymbol, extras });
-    return { skill, skills, substitutes, effects, texts, parts, bonus: fixedBonus(parts), fixed: parts.every(p => typeof p.value === 'number' || /^[+-]?\d+$/.test(String(p.value).trim())), formula: testFormula(parts), pmCost: Math.max(0, pmCost) };
+    return { skill, skills, substitutes, effects, texts, parts, bonus: fixedBonus(parts), fixed: parts.every(p => typeof p.value === 'number' || /^[+-]?\d+$/.test(String(p.value).trim())), formula: testFormula(parts), pmCost: Math.max(0, pmCost), viaSystem };
   }
 
   /** "Escolher 0": resultado = só o bônus (sem crítico nem falha crítica). Só vale quando o bônus já alcança a CD. */
@@ -181,7 +184,7 @@ export class UsurpadorApp extends ApplicationV2 {
     await this.actor.setFlag(MODULE_ID, TEST_FLAG, foundry.utils.deepClone(this.test));
   }
 
-  /** Rola o teste montado (ou escolhe 0) e posta no chat. */
+  /** Rola o teste montado (ou escolhe 0) e posta no chat. Devolve null se o jogador fechou a janela do sistema. */
   async #rollTest(setup, dc, title) {
     let roll;
     let success;
@@ -189,6 +192,21 @@ export class UsurpadorApp extends ApplicationV2 {
       success = true;
       roll = { total: setup.bonus };
       await postCard(this.actor, { tool: 'usurpador', tone: 'success', title, subtitle: 'escolheu 0: sucesso', rows: [['Resultado', `${setup.bonus} (só o bônus de ${setup.skill.label})`], ['CD', String(dc)]], note: 'Sem rolar o d20: não há acerto crítico nem falha crítica.' });
+    } else if (setup.viaSystem) {
+      // Janela de rolagem do sistema (poderes e aprimoramentos); depois somam penalidade de armadura, símbolo sagrado, textos e outros.
+      const extras = setup.parts.slice(1);
+      const sys = await systemSkillRoll(this.actor, setup.skill.key);
+      if (!sys) return null;
+      let total = sys.total + fixedBonus(extras);
+      for (const p of extras) if (typeof p.value === 'string' && /\d*d\d/i.test(p.value)) total += (await new Roll(p.value, this.actor.getRollData()).evaluate()).total;
+      const extraTxt = extras.map(p => `${p.label} ${showValue(p.value)}`).join(', ');
+      success = total >= dc;
+      roll = { total };
+      await sys.toMessage({
+        speaker: ChatMessage.getSpeaker({ actor: this.actor }),
+        flavor: chatFlavor({ tool: 'usurpador', title, result: `${setup.skill.label}${extraTxt ? ` (${extraTxt})` : ''}: ${total} contra CD ${dc} · ${success ? 'sucesso' : 'falha'}`, tone: success ? 'success' : 'error' }),
+        flags: { [MODULE_ID]: { roll: { kind: 'pericia', key: setup.skill.key } } }
+      });
     } else {
       roll = await new Roll(setup.formula).evaluate();
       success = roll.total >= dc;
@@ -295,6 +313,7 @@ export class UsurpadorApp extends ApplicationV2 {
       <div class="t20tk-wz-chips">${main.map(m => chip(m.key, m.label, m.note)).join('')}<button type="button" class="t20tk-chip ${this.view.allSkills ? 'is-on' : ''}" data-action="testAllSkills">Outra perícia…</button></div>
       ${setup.substitutes.length ? `<p class="t20tk-bz-note">${setup.substitutes.map(s => `<b>${escapeHtml(s.source)}</b> deixa usar ${escapeHtml(s.label)}`).join(' · ')}.</p>` : ''}
       ${all}
+      ${setup.viaSystem ? '<p class="t20tk-bz-note">Poderes e aprimoramentos da perícia: escolha na janela de rolagem do sistema, que abre ao usurpar.</p>' : ''}
       <ul class="t20tk-us-mods">${holyRow}${fx}${texts}</ul>
       <label class="t20tk-us-extra">Outros bônus ou penalidades
         <span class="t20tk-us-step"><button type="button" data-action="testExtraStep" data-step="-1">−</button><input type="number" name="testExtra" value="${this.test.extra}" step="1"><button type="button" data-action="testExtraStep" data-step="1">+</button></span></label>
@@ -564,7 +583,9 @@ export class UsurpadorApp extends ApplicationV2 {
     const stale = actor.effects?.filter(e => e.getFlag?.(MODULE_ID, 'temp') === 'roubo-divino').map(e => e.id) ?? [];
     if (stale.length) await actor.deleteEmbeddedDocuments('ActiveEffect', stale);
     const setup = this.#testSetup({ holySymbol: this.view.holySymbol, usurp: true });
-    const { roll, success } = await this.#rollTest(setup, dc, `Usurpar: ${k.name}`);
+    const tested = await this.#rollTest(setup, dc, `Usurpar: ${k.name}`);
+    if (!tested) return null; // fechou a janela de rolagem: nada gasto
+    const { roll, success } = tested;
     if (!success) {
       if (cost > 0 && typeof actor.spendMana === 'function') await actor.spendMana(cost, 0, false);
       await postCard(actor, { tool: 'usurpador', tone: 'error', title: 'Magia perdida', items: [{ name: k.name, img: k.img, note: `${cost} PM gastos mesmo assim` }] });
@@ -604,7 +625,9 @@ export class UsurpadorApp extends ApplicationV2 {
     const c = this.ctxData;
     const dc = captureDC(c.usesToday);
     const setup = this.#testSetup();
-    const { success } = await this.#rollTest(setup, dc, `Poder Capturado: ${k.name} (${k.god})`);
+    const tested = await this.#rollTest(setup, dc, `Poder Capturado: ${k.name} (${k.god})`);
+    if (!tested) return null; // fechou a janela de rolagem: nada gasto
+    const { success } = tested;
     const uses = c.usesToday + 1;
     this.cast = null;
     if (!success) {

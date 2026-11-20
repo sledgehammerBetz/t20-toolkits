@@ -8,9 +8,9 @@
  * Curar a condição envenenado encerra todos os venenos. Vários venenos se acumulam. Regras em veneno-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, messageItem } from '../core/t20.js';
+import { escapeHtml, messageItem, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
-import { isActiveGM } from '../core/socket.js';
+import { hookName } from '../core/events-rules.js';
 import { POISONS, BOOK, poisonByName, isImmune, failedEntry, tick } from './veneno-rules.js';
 
 const FLAG = 'venenos';
@@ -96,7 +96,7 @@ export function installVeneno(enabled) {
   if (installed) return;
   installed = true;
   Hooks.on('createChatMessage', async (message, _options, userId) => {
-    if (userId !== game.user.id || !enabled() || message.flags?.[MODULE_ID]) return;
+    if (userId !== game.user.id || !enabled() || isToolkitMessage(message)) return;
     const actor = ChatMessage.getSpeakerActor(message.speaker);
     const item = actor && messageItem(actor, message);
     const poison = item && poisonByName(item.name);
@@ -117,12 +117,11 @@ export function installVeneno(enabled) {
       });
     }
   });
-  // Início do turno da vítima (o mestre ativo rola, uma vez por turno).
-  Hooks.on('updateCombat', async (combat, change) => {
-    if (!isActiveGM() || !enabled() || !('turn' in change || 'round' in change)) return;
-    const actor = combat.combatant?.actor;
+  // Início do turno da vítima: evento t20Toolkit.turnStart da camada de eventos (só o mestre ativo grava, uma vez por turno).
+  Hooks.on(hookName('turnStart'), async ({ writer, combat, actor, round, turn }) => {
+    if (!writer || !enabled()) return;
     if (!actor || !activePoisons(actor).length) return;
-    const key = `${combat.id}:${combat.round}:${combat.turn}`;
+    const key = `${combat?.id}:${round}:${turn}`;
     if (actor.getFlag(MODULE_ID, TICK) === key) return;
     await actor.setFlag(MODULE_ID, TICK, key);
     try {

@@ -19,7 +19,8 @@ import {
 } from './negocios-rules.js';
 import {
   getBusinesses, businessOp, createBusiness, levelUpBusiness, collectBusinessIncome, gamble, whoOf, linkedBusiness
-} from './negocios-actions.js';
+} from './negocios-actions.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const tib = v => formatTC(toTC(v));
@@ -279,7 +280,7 @@ export class NegociosApp extends ApplicationV2 {
   static async #onRemove() {
     const b = this.business;
     if (!b) return;
-    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Negócios' }, content: `<p>Fechar ${escapeHtml(b.name)}? Os benefícios saem das fichas.</p>`, rejectClose: false });
+    const ok = await toolkitDialog().confirm({ window: { title: 'Negócios' }, content: `<p>Fechar ${escapeHtml(b.name)}? Os benefícios saem das fichas.</p>`, rejectClose: false });
     if (ok) { await this.#run(() => businessOp('remove', { id: b.id })); this.ui.id = null; }
     this.render();
   }

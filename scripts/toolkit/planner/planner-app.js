@@ -23,13 +23,15 @@ import { postCard } from '../ui/chat.js';
 import { getTableRules } from '../core/table-rules.js';
 import { skillLabels, actorHasSkill } from './creation-view.js';
 import { trainSkillsUpdate } from './skill-plan.js';
-import { applyCreation, rollCreationAttributes, undoCreation, stepCreationAttribute } from './creation-view.js';
+import { applyCreation, rollCreationAttributes, undoCreation, stepCreationAttribute, readCreation } from './creation-view.js';
+import { withCustomCreations } from './custom-creations.js';
 import { renderWizard, bindWizard, WIZARD_ACTIONS } from './creation-wizard.js';
-import { renderLevelEditor, bindLevelEditor, LEVEL_ACTIONS, renderExtraPage, aumentoAttr, intSkillGain, missingChoices } from './level-view.js';
+import { renderLevelEditor, bindLevelEditor, LEVEL_ACTIONS, renderExtraPage, aumentoAttr, intSkillGain, missingChoices, levelUnmet } from './level-view.js';
 import { powerChoice, powerChoiceLabel } from './power-choices.js';
 import { scalingFor, applyScaling, undoScaling } from './scaling.js';
 import { renderDoneLevel, RETRAIN_ACTIONS } from './retrain-view.js';
 import { renderRetroLevel, renderRetroPage, bindRetro, looseItems, unrecordedLevels, RETRO_ACTIONS } from './retro-view.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 /** Ações que gravam várias vezes: a janela redesenha uma vez no fim. */
 const inBatch = fn => function (event, target) { return batch(this, async () => { await flushDraft(this.actor); return fn.call(this, event, target); }); };
@@ -83,7 +85,9 @@ export class PlannerApp extends ApplicationV2 {
   /* ---------- dados ---------- */
 
   async _prepareContext() {
-    this.index ??= await getPlannerIndex();
+    // Criações próprias (raça, poderes, itens) entram no índice desta janela como se viessem do compêndio.
+    this.baseIndex ??= await getPlannerIndex();
+    this.index = withCustomCreations(this.baseIndex, readCreation(this.actor));
     const actor = this.actor;
     const classes = actorClasses(actor);
     const current = classes.reduce((s, c) => s + c.level, 0);
@@ -279,7 +283,8 @@ export class PlannerApp extends ApplicationV2 {
         const ig = intSkillGain(this, r.level);
         const missing = g.gains.some(x => ['power', 'path'].includes(x.kind) && !picks[x.id]) || ig.picks.length < ig.want
           || viaSlots(this, r.level, r, c.plan[r.level]).some(x => !picks[x.id])
-          || missingChoices(this, r.level, [...g.gains, ...viaSlots(this, r.level, r, c.plan[r.level])]).length > 0;
+          || missingChoices(this, r.level, [...g.gains, ...viaSlots(this, r.level, r, c.plan[r.level])]).length > 0
+          || levelUnmet(this, r.level).length > 0;
         status = missing ? 'missing' : 'ok';
       } else { title = 'Sem classe'; sub = r.level === c.current + 1 ? 'próximo nível' : 'sem plano'; status = r.level === c.current + 1 ? 'next' : 'empty'; }
       if (status === 'missing') this._navMissing.push(r.level);
@@ -470,11 +475,12 @@ export class PlannerApp extends ApplicationV2 {
     const unmet = Object.entries(entry.picks ?? {}).filter(([gid, u]) => u && slotIds.has(gid)).map(([gid, u]) => [gid, this.index.powerByUuid.get(u)])
       .filter(([gid, p]) => p && evaluatePower(p, viaOf[gid] ? viaCtx(ctx, viaOf[gid].def, p) : ctx).status === 'missing')
       .map(([, p]) => p);
-    const ok = await foundry.applications.api.DialogV2.confirm({
+    // Pré-requisito que falta tem de ser cumprido antes (poder, perícia ou Aumento em nível anterior).
+    if (unmet.length) return ui.notifications.warn(`Antes do ${level}º nível, cumpra os pré-requisitos de: ${unmet.map(p => p.name).join(', ')}.`);
+    const ok = await toolkitDialog().confirm({
       window: { title: `Aplicar ${level}º nível` },
       content: `<p>Subir <b>${escapeHtml(actor.name)}</b> para o ${level}º nível como <b>${escapeHtml(row.cls)} ${row.classLevel}</b>?</p>
-        ${missing.length ? `<p>Ainda sem escolha: ${missing.map(x => escapeHtml(x)).join(', ')}. Você pode adicionar depois pela ficha.</p>` : ''}
-        ${unmet.length ? `<p><b>Pré-requisitos não cumpridos:</b> ${unmet.map(p => escapeHtml(p.name)).join(', ')}. Confirme com o mestre.</p>` : ''}`,
+        ${missing.length ? `<p>Ainda sem escolha: ${missing.map(x => escapeHtml(x)).join(', ')}. Você pode adicionar depois pela ficha.</p>` : ''}`,
       rejectClose: false
     });
     if (!ok) return;
@@ -562,7 +568,7 @@ export class PlannerApp extends ApplicationV2 {
     const level = Number(target.dataset.level);
     const h = this.ctxData.history[level];
     if (!h || !actor?.isOwner) return;
-    const ok = await foundry.applications.api.DialogV2.confirm({
+    const ok = await toolkitDialog().confirm({
       window: { title: `Desfazer ${level}º nível` },
       content: h.creation ? '<p>Desfazer a criação? Remove raça, classe e poderes adicionados e volta atributos e perícias.</p>' : `<p>Remover os itens adicionados no ${level}º nível e voltar ${escapeHtml(h.cls)} um nível?</p>`,
       rejectClose: false

@@ -7,7 +7,7 @@
 import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
-import { BASE_CLASSES, classInfo, gainsAt, evaluatePower, isRepeatable } from './planner-rules.js';
+import { BASE_CLASSES, classInfo, gainsAt, evaluatePower, isRepeatable, missingParts } from './planner-rules.js';
 import { CASTER_CLASSES } from '../core/caster-rules.js';
 import { getTableRules } from '../core/table-rules.js';
 import { skillLabels, actorHasSkill } from './creation-view.js';
@@ -174,7 +174,50 @@ function renderChoice(app, chosen, gainId, entry, { cur = entry?.sub?.[gainId] ?
   }).join('')}</div></div>`;
 }
 
-export const bf = app => (app.bf ??= { q: '', group: '', cat: '', eligible: true, hideOwned: true });
+export const bf = app => (app.bf ??= { q: '', group: '', cat: '', eligible: false, hideOwned: true });
+
+/* ---------- pré-requisitos cumpridos em níveis anteriores ----------
+ * Um poder que ainda não cumpre pode ser escolhido se o que falta for poder, perícia ou atributo
+ * e houver níveis planejados antes dele para resolver. Nível, raça e círculo de magia não se resolvem assim.
+ * Enquanto faltar, o nível não pode ser aplicado. */
+
+/** Níveis ainda não aplicados antes de `level` (onde dá para cumprir o que falta). */
+export const freeLevelsBefore = (app, level) => (app.ctxData?.timeline ?? []).filter(r => !r.done && r.level < level).length;
+
+/** Por que um poder que não cumpre não pode ser escolhido no nível ('' = pode, com aviso). */
+export function prereqBlock(app, p, ctx, level) {
+  const ev = evaluatePower(p, ctx);
+  if (ev.status !== 'missing') return '';
+  const m = missingParts(ev, ctx.attributes);
+  if (m.fixed.length) return `pede ${m.fixed.map(x => x.text).join(', ')}`;
+  const free = freeLevelsBefore(app, level);
+  if (m.steps > free) return free ? `precisa de ${m.steps} escolha(s) antes; há ${free} nível(is) livre(s) no plano` : 'não há nível anterior no plano para cumprir';
+  return '';
+}
+
+/** Poderes escolhidos no nível que ainda não cumprem: [{ gain, p, parts }]. */
+export function levelUnmet(app, level) {
+  const c = app.ctxData;
+  const row = c?.timeline.find(r => r.level === level);
+  const entry = c?.plan[level] ?? {};
+  if (!row?.cls) return [];
+  const ctx = app.prereqContext(level);
+  const out = [];
+  for (const gain of [...gainsAt(row.cls, row.classLevel).gains, ...viaSlots(app, level, row, entry)]) {
+    const p = gain.kind === 'power' ? app.index.powerByUuid.get(entry.picks?.[gain.id]) : null;
+    if (!p) continue;
+    const ev = evaluatePower(p, slotCtx(app, ctx, p, { via: gain.via, slotClass: gain.powerClass || row.cls }));
+    if (ev.status === 'missing') out.push({ gain, p, parts: ev.parts.filter(x => x.ok === false).map(x => x.text) });
+  }
+  return out;
+}
+
+function renderUnmet(app, level) {
+  const list = levelUnmet(app, level);
+  if (!list.length) return '';
+  return `<section class="t20tk-wz-box t20tk-lv-unmet"><header><b>Pré-requisitos a cumprir antes deste nível</b><small>O nível só pode ser aplicado depois de cumprir: escolha o poder, a perícia ou o Aumento de Atributo num nível anterior (ou ganhe por fora da progressão).</small></header>
+    <ul>${list.map(x => `<li><b>${escapeHtml(x.p.name)}</b> pede ${escapeHtml(x.parts.join(', '))}</li>`).join('')}</ul></section>`;
+}
 
 /* ---------- página do nível ---------- */
 
@@ -208,26 +251,28 @@ export function renderLevelEditor(app) {
     gains = `<section class="t20tk-wz-box"><header><b>${escapeHtml(row.cls)} — ${row.classLevel}º nível</b>${g.text ? `<small>${escapeHtml(g.text)}</small>` : ''}</header>
       ${g.modeled ? '' : '<p class="t20tk-bz-warn">Progressão desta classe não está no Planejador: aplicar sobe o nível; adicione as habilidades pela ficha.</p>'}
       <div class="t20tk-lv-gains">${[...g.gains, ...viaSlots(app, level, row, entry)].map(gain => renderGain(app, gain, row, entry, ctx)).join('') || '<p class="t20tk-bz-note">Só o nível (PV, PM e perícias da classe).</p>'}</div>
-      ${row.classLevel === 1 ? devotionNote(app, row.cls) : ''}</section>${renderIntSkills(app, level)}`;
+      ${row.classLevel === 1 ? devotionNote(app, row.cls) : ''}</section>${renderUnmet(app, level)}${renderIntSkills(app, level)}`;
   }
   const footer = `<footer class="t20tk-wz-foot t20tk-lv-foot">
     ${entry.cls ? `<button type="button" class="t20tk-ui-button" data-action="clearLevel" data-level="${level}">Limpar plano</button>` : '<span></span>'}
-    ${isNext ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="apply" data-level="${level}" ${row.cls && app.actor.isOwner ? '' : 'disabled'}>Aplicar ${level}º nível à ficha</button>`
+    ${isNext ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="apply" data-level="${level}" ${row.cls && app.actor.isOwner && !levelUnmet(app, level).length ? '' : 'disabled title="Cumpra os pré-requisitos antes"'}>Aplicar ${level}º nível à ficha</button>`
       : `<span class="t20tk-bz-note">Só o ${c.current + 1}º nível pode ser aplicado agora; este fica salvo como plano.</span>`}
   </footer>`;
   return `<div class="t20tk-lv-page"><h3 class="t20tk-lv-title">${level}º nível de personagem</h3>${classes}${gains}</div>${footer}`;
 }
 
-export function powerCard(app, p, ctx, { action = '', gain = '', selected = false, taken = false, takenLabel = '' } = {}) {
+export function powerCard(app, p, ctx, { action = '', gain = '', selected = false, taken = false, takenLabel = '', level = null } = {}) {
   const ev = ctx ? evaluatePower(p, ctx) : { status: 'none', parts: [] };
   const owned = app.ownsPower(p.name) && !aumentoAttr(p.name) && !isRepeatable(p.description);
-  const [mark, label] = STATUS[ev.status];
+  // Não cumpre ainda, mas dá para cumprir em nível anterior do plano.
+  const later = level && ev.status === 'missing' && !prereqBlock(app, p, ctx, level);
+  const [mark, label] = later ? ['⏳', `Cumprir antes do ${level}º nível`] : STATUS[ev.status];
   const prereq = ev.parts.length ? `<span class="t20tk-lv-prereq">${ev.parts.map(x => `<i data-ok="${x.ok}">${x.ok === true ? '✔' : x.ok === false ? '✘' : '?'} ${escapeHtml(x.text)}</i>`).join('')}</span>` : '';
   const sub = strip(p.description).replace(/Pr[ée]-?requisitos?:.*$/i, '').slice(0, 150);
   return `<li class="t20tk-wz-card ${selected ? 'is-selected' : ''} ${owned || taken ? 'is-off' : ''}" data-status="${ev.status}">
     ${p.img ? `<img src="${escapeHtml(p.img)}" alt="" loading="lazy">` : '<span class="t20tk-wz-noimg"><i class="fa-solid fa-star" inert></i></span>'}
     <span class="t20tk-wz-copy"><b>${escapeHtml(p.name)}</b><small title="${escapeHtml(strip(p.description))}">${escapeHtml(sub)}${sub.length >= 150 ? '…' : ''}</small>
-      <span class="t20tk-wz-tags"><i data-tone="${ev.status === 'missing' ? 'warn' : ev.status === 'ok' ? 'ok' : ''}">${mark} ${label}</i>${p.subtipo ? `<i>${escapeHtml(p.subtipo)}</i>` : ''}${owned ? '<i data-tone="warn">já tem</i>' : ''}${takenLabel ? `<i data-tone="warn">${escapeHtml(takenLabel)}</i>` : ''}${p.tipo === 'distincao' ? '<i data-tone="accent">distinção</i>' : ''}</span>${prereq}</span>
+      <span class="t20tk-wz-tags"><i data-tone="${later ? 'accent' : ev.status === 'missing' ? 'warn' : ev.status === 'ok' ? 'ok' : ''}">${mark} ${label}</i>${p.subtipo ? `<i>${escapeHtml(p.subtipo)}</i>` : ''}${owned ? '<i data-tone="warn">já tem</i>' : ''}${takenLabel ? `<i data-tone="warn">${escapeHtml(takenLabel)}</i>` : ''}${p.tipo === 'distincao' ? '<i data-tone="accent">distinção</i>' : ''}</span>${prereq}</span>
     ${action ? `<button type="button" class="t20tk-ui-button ${selected ? 't20tk-ui-button--primary' : ''}" data-action="${action}" data-gain="${gain}" data-value="${p.uuid}" ${(owned || taken) && !selected ? 'disabled' : ''}>${selected ? 'Selecionado' : 'Selecionar'}</button>` : ''}
   </li>`;
 }
@@ -250,7 +295,7 @@ function renderGain(app, gain, row, entry, ctx) {
   if (gain.kind === 'power') {
     const chosen = picks[gain.id] ? app.index.powerByUuid.get(picks[gain.id]) : null;
     const body = chosen
-      ? `<ul class="t20tk-wz-list t20tk-lv-chosen">${powerCard(app, chosen, slotCtx(app, ctx, chosen, { via: gain.via, slotClass: gain.powerClass || row.cls }))}</ul>${renderChoice(app, chosen, gain.id, entry)}${physicalNote(app, chosen)}${chosen.tipo === 'distincao' ? '<p class="t20tk-bz-note">Distinção: só vale se o personagem foi admitido (combine com o mestre).</p>' : ''}`
+      ? `<ul class="t20tk-wz-list t20tk-lv-chosen">${powerCard(app, chosen, slotCtx(app, ctx, chosen, { via: gain.via, slotClass: gain.powerClass || row.cls }), { level: row.level })}</ul>${renderChoice(app, chosen, gain.id, entry)}${physicalNote(app, chosen)}${chosen.tipo === 'distincao' ? '<p class="t20tk-bz-note">Distinção: só vale se o personagem foi admitido (combine com o mestre).</p>' : ''}`
       : '<p class="t20tk-lv-empty">Não escolhido</p>';
     return `<div class="t20tk-lv-slot ${chosen ? 'is-done' : ''}"><header><small>${escapeHtml(gain.label)}</small>
       <span>${chosen ? `<button type="button" class="t20tk-bz-link" data-action="lvUnpick" data-gain="${gain.id}">remover</button>` : ''}<button type="button" class="t20tk-ui-button ${chosen ? '' : 't20tk-ui-button--primary'}" data-action="lvBrowse" data-kind="power" data-gain="${gain.id}">${chosen ? 'Trocar…' : 'Escolher…'}</button></span></header>${body}</div>`;
@@ -346,13 +391,16 @@ function renderBrowser(app, row) {
     const talentIds = new Set(talents.options.map(p => p.uuid));
     const talentTaken = talentIds.size ? raceTalentInTier(app, app.selected, b.gain, talents.options) : '';
     const block = p => {
-      if (talentIds.has(p.uuid)) return talentTaken ? `talento racial já no patamar ${TIER_LABEL[tierOf(app.selected)]}: ${talentTaken}` : '';
+      if (talentIds.has(p.uuid) && talentTaken) return `talento racial já no patamar ${TIER_LABEL[tierOf(app.selected)]}: ${talentTaken}`;
+      const pre = b.kind === 'extra' ? '' : prereqBlock(app, p, ctxOf(p), app.selected);
+      if (pre) return pre;
+      if (talentIds.has(p.uuid)) return '';
       const a = aumentoAttr(p.name);
       if (!a || b.kind === 'extra') return '';
       if (noPhysical && ['for', 'des', 'con'].includes(a)) return 'idade: sem atributo físico';
       return aumentoBloqueio(app, a, app.selected, b.gain);
     };
-    list = rows.map(p => { const why = block(p); return powerCard(app, p, ctxOf(p), { action, gain: b.gain ?? '', selected: cur === p.uuid, taken: taken.has(p.uuid) || !!why, takenLabel: why }); }).join('');
+    list = rows.map(p => { const why = block(p); return powerCard(app, p, ctxOf(p), { action, gain: b.gain ?? '', selected: cur === p.uuid, taken: taken.has(p.uuid) || !!why, takenLabel: why, level: b.kind === 'extra' ? null : app.selected }); }).join('');
   }
   return `<div class="t20tk-lv-browser">
     <header class="t20tk-lv-bhead"><button type="button" class="t20tk-ui-button" data-action="lvBack">${b.kind === 'extra' ? '← Voltar aos ganhos extras' : `← Voltar ao ${app.selected}º nível`}</button><h3>${escapeHtml(title)}</h3></header>
@@ -449,7 +497,7 @@ export const LEVEL_ACTIONS = {
   lvBrowse(event, target) {
     const { kind, gain } = target.dataset;
     this.browse = { kind, gain, level: kind === 'extra' ? 'extra' : this.selected, type: this.extra?.type };
-    this.bf = { q: '', group: '', cat: '', eligible: kind !== 'class', hideOwned: true };
+    this.bf = { q: '', group: '', cat: '', eligible: false, hideOwned: true };
     this.render();
   },
   lvBack() { this.browse = null; this.render(); },

@@ -84,6 +84,17 @@ export const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': 
  */
 export const replaceFlag = (doc, scope, key, value) => doc.update({ [`flags.${scope}.==${key}`]: value });
 
+/**
+ * Mensagem feita pelo próprio Toolkit (os cartões dele), e não um cartão do sistema que o Toolkit só carimbou com os
+ * alvos, o ataque ou a conjuração (core/events.js, ataques, magias). As automações que leem cartões do sistema pulam
+ * só as do Toolkit.
+ */
+export function isToolkitMessage(message, moduleId = 't20-toolkit') {
+  if (!message?.flags?.[moduleId]) return false;
+  const t20 = message.flags?.tormenta20 ?? {};
+  return !(t20.itemData || 'rollTotal' in t20);
+}
+
 /** Item da ficha usado numa mensagem do sistema (o cartão do item traz `data-item-id`). */
 export function messageItem(actor, message) {
   const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];

@@ -106,10 +106,13 @@ export function leftoverCoins(leftTC) {
   return { tp: Math.floor(v / 10), tc: v % 10 };
 }
 
-/** Itens que podem ser comprados no início: equipamento comum, sem itens mágicos nem de criaturas. */
+/**
+ * Itens que podem ser comprados no início: equipamento comum, sem itens mágicos nem de criaturas.
+ * Compêndios de suplemento (Ameaças de Arton etc.) misturam itens comuns e mágicos: os mágicos vêm marcados pela pasta (`magic`).
+ */
 export function buyable(gear = []) {
   const seen = new Set();
-  return gear.filter(g => ['arma', 'equipamento', 'consumivel'].includes(g.type) && Number(g.price) > 0
-    && !/magic|habilidad|criatura|ameaca|pocoes|parceiro/i.test(g.pack ?? '')
+  return gear.filter(g => ['arma', 'equipamento', 'consumivel'].includes(g.type) && Number(g.price) > 0 && !g.magic
+    && !/magic|habilidad|criatura|pocoes|parceiro/i.test(g.pack ?? '')
     && !seen.has(g.key) && seen.add(g.key));
 }

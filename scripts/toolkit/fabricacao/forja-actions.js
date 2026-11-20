@@ -7,16 +7,18 @@
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, actorPowers, actorClasses } from '../core/t20.js';
 import { getCompendiumIndex } from '../core/spell-index.js';
-import { sheetSkills } from '../core/sheet-skills.js';
-import { testParts, fixedBonus, testFormula, chanceOf } from '../core/skill-test.js';
+import { sheetSkills, sheetPowers } from '../core/sheet-skills.js';
+import { testParts, fixedBonus, testFormula, chanceOf, skillSubstitutes } from '../core/skill-test.js';
+import { getToolkitTheme, paintTheme } from '../ui/theme-controller.js';
 import { coinsOf, totalTC, formatTC, pay } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORIES, FORGE_SKILLS, MATERIALS, ENCHANT_TIER, forgeCategory, baseDC, upgradesFor, materialPrice, forgeRights,
   upgradeLimit, enchantLimit, quarterUpgrades, currentUpgrades, forgeProblems, forgeQuote, ruined, upgradeFields, extraUpgrades, added
-} from './forja-rules.js';
+} from './forja-rules.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
-const DialogV2 = () => foundry.applications.api.DialogV2;
+const DialogV2 = toolkitDialog;
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const NO_TOOLS = -5;
 const PM_FLAG = 'forgePM';
@@ -32,8 +34,12 @@ export function forgeInfo(actor) {
   const powers = actorPowers(actor).map(p => ({ name: p.name, subtipo: p.system?.subtipo ?? '' }));
   const inventorLevel = actorClasses(actor).filter(c => c.key === INVENTOR).reduce((n, c) => n + c.level, 0);
   const trained = Object.fromEntries(['arme', 'arte', 'alfa', 'mist', 'reli'].map(k => [k, !!by(k)?.trained]));
+  // Poderes que deixam usar outra perícia no lugar de Ofício ("use Inteligência… no lugar de Ofício").
+  const substitutes = skillSubstitutes(sheetPowers(actor, 'arme'), skills, { key: 'arme', pattern: 'of[ií]cio(?:\\s*\\(?\\s*(?:armeiro|artes[aã]o|alfaiate)\\s*\\)?)?' });
   return {
     skills: Object.fromEntries(Object.keys(FORGE_SKILLS).map(k => [k, by(k)])),
+    allSkills: skills,
+    substitutes,
     trained,
     rights: forgeRights({ powers, inventorLevel, trained }),
     inventorLevel,
@@ -144,14 +150,23 @@ export async function addUpgradeEffects(item, keys) {
 
 /* ---------- teste ---------- */
 
-/** Perícias que servem: o Ofício da categoria; para encantar (Heróis de Arton), Misticismo ou Religião. */
-export function forgeSkillOptions(info, cat, { enchantSkills = null } = {}) {
-  const keys = [CATEGORIES[cat]?.skill, ...(enchantSkills ?? [])].filter(Boolean);
-  return keys.map(k => ({ key: k, label: FORGE_SKILLS[k], value: info.skills[k]?.value ?? 0, trained: !!info.skills[k]?.trained }));
+/**
+ * Perícias que servem: o Ofício da categoria; para encantar (Heróis de Arton), Misticismo ou Religião; as que um poder
+ * da ficha deixa usar no lugar de Ofício; e `other`, uma perícia qualquer que o mestre liberou.
+ */
+export function forgeSkillOptions(info, cat, { enchantSkills = null, other = '' } = {}) {
+  const all = info.allSkills ?? [];
+  const subs = info.substitutes ?? [];
+  const keys = [...new Set([CATEGORIES[cat]?.skill, ...(enchantSkills ?? []), ...subs.map(s => s.key), other].filter(Boolean))];
+  return keys.map(k => {
+    const s = info.skills?.[k] ?? all.find(x => x.key === k) ?? null;
+    const sub = subs.find(x => x.key === k);
+    return { key: k, label: FORGE_SKILLS[k] ?? s?.label ?? k, value: s?.value ?? 0, trained: !!s?.trained, source: sub?.source ?? '', other: k === other && !FORGE_SKILLS[k] && !sub };
+  });
 }
 
-export function forgeTest(info, { cat, dc, skill, tools = true, extra = 0, enchantSkills = null }) {
-  const options = forgeSkillOptions(info, cat, { enchantSkills });
+export function forgeTest(info, { cat, dc, skill, tools = true, extra = 0, enchantSkills = null, other = '' }) {
+  const options = forgeSkillOptions(info, cat, { enchantSkills, other });
   const chosen = options.find(o => o.key === skill) ?? options.find(o => o.trained) ?? options[0];
   const extras = [];
   if (!tools && ['arme', 'arte', 'alfa'].includes(chosen.key)) extras.push({ label: 'Sem instrumentos de ofício', value: NO_TOOLS });
@@ -190,7 +205,7 @@ export function forgePlan(info, src, pick, c = {}) {
   if (newEnch && info.pm < quote.pm) problems.push(`Encantar sacrifica ${quote.pm} PM e você tem ${info.pm}.`);
   // Encantar Itens (HA) só encanta: sem o Fabricar Item Mágico, a perícia passa a ser Misticismo ou Religião.
   const enchantSkills = newEnch && ench.skills ? ench.skills : null;
-  const test = forgeTest(info, { cat, dc: quote.dc, skill: c.skill, tools: c.tools ?? info.tools[CATEGORIES[cat].skill], extra: c.extra, enchantSkills });
+  const test = forgeTest(info, { cat, dc: quote.dc, skill: c.skill, tools: c.tools ?? info.tools[CATEGORIES[cat].skill], extra: c.extra, enchantSkills, other: c.other });
   return { cat, before, after, existing, quote, problems, test, upMax, enchMax: ench.max, enchSource: ench.label, quarter: quarterUpgrades(info.rights, cat) };
 }
 
@@ -213,7 +228,7 @@ async function confirmForge(actor, src, info) {
   const cat = base ? forgeCategory(base) : src.entry.cat;
   const start = base ? currentUpgrades(base) : { upgrades: [], material: '', enchants: [] };
   const pick = { upgrades: [...start.upgrades], material: start.material, enchants: [...start.enchants] };
-  const c = { skill: null, tools: info.tools[CATEGORIES[cat].skill], extra: 0, take: 'ten', pay: true };
+  const c = { skill: null, other: '', tools: info.tools[CATEGORIES[cat].skill], extra: 0, take: 'ten', pay: true };
   const gm = !!game.user?.isGM;
   const name = base?.name ?? src.entry.name;
   const body = () => {
@@ -231,7 +246,9 @@ async function confirmForge(actor, src, info) {
     const enchList = CATEGORIES[cat].enchant ? enchantsFor(cat) : [];
     const enchs = enchList.map(e => `<label class="t20tk-bz-check"><input type="checkbox" name="en.${e.key}" ${pick.enchants.includes(e.key) ? 'checked' : ''} ${had.has(e.key) ? 'disabled' : ''}> ${escapeHtml(e.label)}</label>`).join('');
     const chip = (nm, value, on, label) => `<label class="t20tk-chip ${on ? 'is-on' : ''}"><input type="radio" name="${nm}" value="${escapeHtml(value)}" ${on ? 'checked' : ''} hidden> ${label}</label>`;
-    const skills = test.options.map(o => chip('skill', o.key, o.key === test.skill.key, `${escapeHtml(o.label)} ${escapeHtml(sign(o.value))}${o.trained ? '' : ' (não treinado)'}`)).join('');
+    const skills = test.options.filter(o => !o.other).map(o => chip('skill', o.key, o.key === test.skill.key, `${escapeHtml(o.label)} ${escapeHtml(sign(o.value))}${o.trained ? '' : ' (não treinado)'}${o.source ? ` <small>· ${escapeHtml(o.source)}</small>` : ''}`)).join('');
+    const listed = new Set(test.options.filter(o => !o.other).map(o => o.key));
+    const others = (info.allSkills ?? []).filter(s => !listed.has(s.key)).map(s => `<option value="${escapeHtml(s.key)}" ${c.other === s.key ? 'selected' : ''}>${escapeHtml(s.label)} ${escapeHtml(sign(s.value))}${s.trained ? '' : ' (não treinado)'}</option>`).join('');
     const formula = c.take === 'ten' ? test.formula.replace(/^1d20/, '10') : test.formula;
     const lim = `Você fabrica até <b>${plan.upMax}</b> melhoria(s) neste tipo de item${plan.enchMax ? ` e itens mágicos até <b>${ENCHANT_TIER[plan.enchMax]}</b> (${plan.enchMax} encanto(s), ${escapeHtml(plan.enchSource)})` : ''}.`;
     return `<p class="t20tk-bz-note">${CATEGORIES[cat].label}${base ? ' da ficha' : ''} · preço base T$ ${(base ? baseItemPrice(base) : src.entry.price).toLocaleString('pt-BR')}. ${lim}</p>
@@ -241,11 +258,13 @@ async function confirmForge(actor, src, info) {
       ${plan.problems.length ? `<ul class="t20tk-bz-warn">${plan.problems.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>` : ''}
       <p>Preço final <b>T$ ${quote.price.toLocaleString('pt-BR')}</b>${quote.oldPrice !== null ? ` <small>(era T$ ${quote.oldPrice.toLocaleString('pt-BR')})</small>` : ''} · <b>CD ${test.dc}</b> · tempo <b>${escapeHtml(quote.time)}</b>${quote.pm ? ` · sacrifica <b>${quote.pm} PM</b> para sempre` : ''}</p>
       <div class="t20tk-wz-field"><span>Teste</span><div class="t20tk-wz-chips">${skills}</div>
+        <label class="t20tk-pl-field">Outra perícia (se o mestre permitir) <select name="other"><option value="">—</option>${others}</select></label>
         <label class="t20tk-pl-field">Outros bônus ou penalidades <input type="number" name="extra" value="${Number(c.extra) || 0}" step="1"></label>
         <p class="t20tk-bz-meta">${test.parts.map(p => `${escapeHtml(p.label)} ${escapeHtml(typeof p.value === 'number' ? sign(p.value) : String(p.value))}`).join(' · ')}</p></div>
       ${test.skill.trained ? '' : `<p class="t20tk-bz-warn">${escapeHtml(test.skill.label)} não está treinado.</p>`}
       <div class="t20tk-wz-chips">${chip('take', 'ten', c.take === 'ten', 'Escolher 10')}${chip('take', 'roll', c.take === 'roll', 'Rolar')}</div>
       <p>Teste: <b>${escapeHtml(formula)}</b> · chance <b>${chance}%</b>${base ? ` · <small>falhar por ${5} ou mais estraga o item</small>` : ''}</p>
+      ${c.take === 'roll' ? '<p class="t20tk-bz-note">Ao forjar, abre a janela de teste de perícia do sistema: lá entram os poderes e aprimoramentos. Os ajustes acima (instrumentos, outros) são somados depois.</p>' : ''}
       ${['arme', 'arte', 'alfa'].includes(test.skill.key) ? `<label class="t20tk-bz-check"><input type="checkbox" name="tools" ${c.tools ? 'checked' : ''}> Tenho os instrumentos de ofício${info.tools[test.skill.key] ? '' : ' <small>(não achei na ficha: −5)</small>'}</label>` : ''}
       <p>Matéria-prima: <b>${escapeHtml(formatTC(quote.cost))}</b>${base ? ' <small>(um terço da diferença de preço)</small>' : ''}${plan.quarter ? ` <small>(melhorias a ¼: ${escapeHtml(plan.quarter)})</small>` : ''} · você tem ${escapeHtml(formatTC(info.money))}</p>
       <label class="t20tk-bz-check"><input type="checkbox" name="pay" ${c.pay && enough ? 'checked' : ''} ${enough ? '' : 'disabled'}> Descontar a matéria-prima do dinheiro (é gasta mesmo se o teste falhar)${enough ? '' : ' <small>(dinheiro insuficiente: acerte com o mestre)</small>'}</label>
@@ -259,13 +278,16 @@ async function confirmForge(actor, src, info) {
     if (nm.startsWith('up.')) { toggle(pick.upgrades, nm.slice(3), el.checked); if (!pick.upgrades.includes('specialmaterial')) pick.material = ''; }
     else if (nm.startsWith('en.')) toggle(pick.enchants, nm.slice(3), el.checked);
     else if (nm === 'material') pick.material = el.value;
-    else if (nm === 'skill' || nm === 'take') c[nm] = el.value;
+    else if (nm === 'skill') { c.skill = el.value; c.other = ''; }
+    else if (nm === 'other') { c.other = el.value; c.skill = el.value || null; }
+    else if (nm === 'take') c.take = el.value;
     else if (nm === 'extra') c.extra = Number(el.value) || 0;
     else c[nm] = el.checked;
   };
   return DialogV2().wait({
-    window: { title: `Forjar ${name}` },
-    position: { width: 600 },
+    window: { title: `Forjar ${name}`, icon: 'fa-solid fa-hammer' },
+    classes: ['t20tk-shell', 't20tk-dialog', 't20tk-forge-dialog'],
+    position: { width: 720 },
     content: `<div class="t20tk-eng-confirm t20tk-fab-confirm t20tk-forge-confirm">${body()}</div>`,
     rejectClose: false,
     buttons: [
@@ -277,6 +299,7 @@ async function confirmForge(actor, src, info) {
       { action: 'cancel', label: 'Cancelar', callback: () => null }
     ],
     render: (event, dialog) => {
+      paintTheme(getToolkitTheme()); // cores do preset do Toolkit, como nas outras janelas
       const box = dialog.element.querySelector('.t20tk-forge-confirm');
       box?.addEventListener('change', ev => { read(ev.target); box.innerHTML = body(); });
     }
@@ -293,10 +316,27 @@ export function sacrificeEffect({ item, pm, actor }) {
   };
 }
 
+/**
+ * Teste da forja. "Rolar" usa o teste de perícia do sistema (abre a janela de aprimoramentos e poderes; Shift pula),
+ * e soma depois os ajustes da forja (sem instrumentos, outros). Devolve { total, success } ou null se cancelou.
+ */
 async function rollForge(actor, name, test, take) {
+  const extras = test.parts.slice(1);
+  const extra = fixedBonus(extras);
+  const extraTxt = extras.map(p => `${p.label} ${typeof p.value === 'number' ? sign(p.value) : p.value}`).join(', ');
+  const speaker = ChatMessage.getSpeaker({ actor });
+  const flavor = (total, success, how) => chatFlavor({ tool: 'fabricacao', title: `Forjar ${name}`, result: `${test.skill.label}${how}${extraTxt ? ` (${extraTxt})` : ''}: ${total} contra CD ${test.dc} · ${success ? 'sucesso' : 'falha'}`, tone: success ? 'success' : 'error' });
+  if (take === 'roll' && typeof actor.rollPericia === 'function' && actor.system?.pericias?.[test.skill.key]) {
+    const roll = await actor.rollPericia(test.skill.key, { message: false, event: { shiftKey: false } });
+    if (!roll) return null;
+    const total = roll.total + extra;
+    const success = total >= test.dc;
+    await roll.toMessage({ speaker, flavor: flavor(total, success, ''), flags: { [MODULE_ID]: { roll: { kind: 'pericia', key: test.skill.key } } } });
+    return { total, success };
+  }
   const roll = await new Roll(take === 'ten' ? test.formula.replace(/^1d20/, '10') : test.formula, actor.getRollData()).evaluate();
   const success = roll.total >= test.dc;
-  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'fabricacao', title: `Forjar ${name}`, result: `${test.skill.label}${take === 'ten' ? ' (escolheu 10)' : ''} contra CD ${test.dc}: ${success ? 'sucesso' : 'falha'}`, tone: success ? 'success' : 'error' }) });
+  await roll.toMessage({ speaker, flavor: flavor(roll.total, success, take === 'ten' ? ' (escolheu 10)' : '') });
   return { total: roll.total, success };
 }
 
@@ -326,10 +366,12 @@ export async function forgeItem(actor, src) {
   const { quote } = plan;
   const name = src.item?.name ?? src.entry.name;
 
-  // Regra da mesa (01/11/2026): a matéria-prima sai antes do teste e se perde na falha.
+  // Regra da mesa (01/11/2026): a matéria-prima se perde na falha. É paga logo depois do teste, para que fechar a
+  // janela de rolagem do sistema (cancelar) não cobre nada.
+  const r = await rollForge(actor, name, plan.test, choice.take);
+  if (!r) return null;
   const paid = choice.pay && quote.cost > 0 ? await pay(actor, quote.cost) : null;
   const costRow = ['Matéria-prima', quote.cost ? `${formatTC(quote.cost)}${paid ? ' (pago)' : ' (a acertar)'}` : 'sem custo'];
-  const r = await rollForge(actor, name, plan.test, choice.take);
   if (!r.success) {
     const lost = plan.existing && ruined(r.total, plan.test.dc);
     await postCard(actor, {

@@ -9,7 +9,8 @@ import { cardHTML } from '../ui/components.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { watchActor } from '../ui/live-refresh.js';
 import { EFFECTS, EFFECT, ELEMENTS, normalizeBuild, emptyBuild, golpeCost, golpeSummary, golpeProblems, spellCost } from './golpe-rules.js';
-import { golpePowers, sheetWeapons, readBuild, saveGolpe, removeGolpe, hasTomo, golpeEffects } from './golpe-actions.js';
+import { golpePowers, sheetWeapons, readBuild, saveGolpe, removeGolpe, hasTomo, golpeEffects } from './golpe-actions.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 /** Ícone de cada efeito nas cartas (Figma). */
 const GOLPE_ICO = { amplo: 'users', atordoante: 'zap', avanco: 'right', brando: 'heart', brutal: 'skull', carregado: 'flame', conjurador: 'wand', destruidor: 'skull', distante: 'target', elemental: 'flame', impactante: 'export', letal: 'swords', penetrante: 'shield', preciso: 'target', qualquer: 'swords', ricocheteante: 'refresh', sequencial: 'swords', sifao: 'mana', teleguiado: 'target', lento: 'clock', perto: 'heart', sacrificio: 'heart', abertura: 'star', truque: 'eye' };
@@ -233,7 +234,7 @@ export class GolpeApp extends ApplicationV2 {
   static async #onRemove() {
     const item = this.actor?.items.get(this.ui.item);
     if (!item) return;
-    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Desmontar golpe' }, content: '<p>Tirar este golpe da janela de ataque? Os efeitos escolhidos são apagados.</p>', rejectClose: false });
+    const ok = await toolkitDialog().confirm({ window: { title: 'Desmontar golpe' }, content: '<p>Tirar este golpe da janela de ataque? Os efeitos escolhidos são apagados.</p>', rejectClose: false });
     if (!ok) return;
     await removeGolpe(this.actor, item);
     this.draft = this.#loadDraft(item.id);

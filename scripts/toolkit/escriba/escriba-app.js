@@ -16,7 +16,8 @@ import { copyCost, checkRequirements, canCopy } from './escriba-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
-import { coinsOf, totalTC, toTC, formatTC, pay } from '../core/wallet.js';
+import { coinsOf, totalTC, toTC, formatTC, pay } from '../core/wallet.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const money = n => `T$ ${Number(n).toLocaleString('pt-BR')}`;
@@ -208,7 +209,7 @@ export class EscribaApp extends ApplicationV2 {
       <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="pay" ${enough ? 'checked' : 'disabled'}> Descontar ${money(cost.tibares)} do dinheiro (${formatTC(c.wallet)} disponíveis)</label>
       ${gm ? `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="advance"> Avançar ${cost.days} dia${cost.days > 1 ? 's' : ''} no relógio do mundo</label>` : ''}
       ${enough ? '' : '<p><small>Dinheiro insuficiente. Acerte o pagamento com o mestre.</small></p>'}`;
-    const choice = await foundry.applications.api.DialogV2.wait({
+    const choice = await toolkitDialog().wait({
       window: { title: 'Escriba Arcano' },
       content,
       buttons: [

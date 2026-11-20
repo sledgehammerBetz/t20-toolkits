@@ -5,7 +5,7 @@
  * cada alvo sofre a soma das suas setas, do tipo do dano da magia. Regras em seta-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, messageItem } from '../core/t20.js';
+import { escapeHtml, messageItem, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { isSeta, arrowsFrom, defaultAssignment, damagePerTarget, BOOK } from './seta-rules.js';
 
@@ -71,7 +71,7 @@ export function installSeta(enabled) {
   if (installed) return;
   installed = true;
   Hooks.on('createChatMessage', async (message, _options, userId) => {
-    if (userId !== game.user.id || !enabled() || message.flags?.[MODULE_ID]) return;
+    if (userId !== game.user.id || !enabled() || isToolkitMessage(message)) return;
     const actor = ChatMessage.getSpeakerActor(message.speaker);
     const item = actor && messageItem(actor, message);
     const roll = damageRoll(message);

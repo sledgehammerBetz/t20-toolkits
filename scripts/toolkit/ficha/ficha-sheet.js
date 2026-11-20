@@ -13,10 +13,12 @@ import {
   normalizeLayout, DEFAULT_LAYOUT, setBlockMode, setBlockHost, moveBlock, NO_FOLDER, powerFolder, POWER_TYPES
 } from './ficha-rules.js';
 import { fichaHTML } from './ficha-view.js';
+import { duplicateCount, removeDuplicates } from '../planner/duplicates.js';
 import {
   TOOLKIT_PRESETS, getToolkitTheme, getToolkitPreset, getToolkitThemeChoice, setToolkitPreset, setToolkitTheme,
   paintTheme, openAppearance
-} from '../ui/theme-controller.js';
+} from '../ui/theme-controller.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 export const FICHA_PREFS_SETTING = 'fichaPrefs';
 export const FICHA_SHEET_LABEL = 'Ficha modular (T20 Toolkit)';
@@ -99,6 +101,7 @@ export function makeFichaSheet(Base) {
       const ctx = {
         layout, theme: getToolkitTheme(), preset: getToolkitPreset(),
         owner: this.actor.isOwner, editable: this.isEditable, editMode: !!data.editMode,
+        duplicates: this.actor.isOwner ? duplicateCount([...this.actor.items], MODULE_ID) : 0,
         preparation: !!data.isPreparationCaster,
         partial: name => renderPartial(name, data),
         level: p => Number(p.flags?.[MODULE_ID]?.plannerLevel) || 0,
@@ -163,6 +166,7 @@ export function makeFichaSheet(Base) {
           const hasOptions = !!item.validOnUseEffects?.length || !!item.system?.rolls?.length;
           return item.roll({ configureDialog: hasOptions && (usageDefault ? !ev.shiftKey : ev.shiftKey), event: ev });
         }
+        case 'dedupe': ev.preventDefault(); return removeDuplicates(this.actor);
         case 'fav': ev.preventDefault(); return item?.setFlag('tormenta20', 'favorito', !item.getFlag('tormenta20', 'favorito'));
         case 'prepare': ev.preventDefault(); return item?.update({ 'system.preparada': !item.system.preparada });
         case 'summary': {
@@ -225,7 +229,7 @@ export function makeFichaSheet(Base) {
     }
 
     async _fcNewFolder() {
-      const name = await foundry.applications.api.DialogV2.prompt({
+      const name = await toolkitDialog().prompt({
         window: { title: 'Nova pasta de poderes' },
         content: '<label>Nome da pasta <input name="pasta" type="text" autofocus></label>',
         ok: { label: 'Criar', callback: (_e, button) => button.form.elements.pasta.value }
