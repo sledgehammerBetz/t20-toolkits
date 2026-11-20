@@ -21,9 +21,11 @@ import {
   splitApplied, powerEffectKey, armorUpgradeCount, armorCapacity, coupleBlocker, actorEngenhocas,
   engenhocaExecution, effectReminders, makerBlocker, limitCount,
   GAMBIARRA_BY_ID, GAMBIARRA_PRICE, gambiarraBlocker, gambiarraEffect, autoFailMax, stepRange, stepFormulaDice, automatoBlocker
-} from './engenhocas-rules.js';
+} from './engenhocas-rules.js';
+import { toolkitDialog } from '../ui/dialog.js';
+import { canSystemRoll, systemSkillRoll, naturalOf } from '../core/system-roll.js';
 
-const DialogV2 = () => foundry.applications.api.DialogV2;
+const DialogV2 = toolkitDialog;
 const TEST_FLAG = 'engenhocasTeste';
 
 /* ---------- leitura da ficha ---------- */
@@ -87,6 +89,7 @@ export async function craftEngenhoca(actor, { uuid, name = '', mode = 'hand', ro
     if (!choice) return null;
     if (choice.cost.total > pmNow(actor)) return ui.notifications.warn(`PM insuficientes: o teste custa ${choice.cost.total} PM.`);
     const r = await rollActivation(actor, null, choice.test, check.dc, choice.take, `Fabricar ${finalName}`, ['sucesso', 'falha']);
+    if (!r) return null; // fechou a janela de rolagem do sistema: nada gasto
     if (choice.cost.total) await actor.spendMana(choice.cost.total, 0, false);
     const ok = r.success;
     if (!ok) {
@@ -182,12 +185,14 @@ const coupledArmor = (actor, st) => (st.coupled?.kind === 'armor' ? actor.items.
  * Monta o teste com as escolhas `c` = { skill, fx, text, extra, calibrar }.
  * Devolve { skill, skills, substitutes, effects, texts, parts, bonus, fixed, formula, pmCost }.
  */
-export function activationTest(actor, st, inv, c, { craft = false } = {}) {
+export function activationTest(actor, st, inv, c, { craft = false, systemRoll = false } = {}) {
   const skills = sheetSkills(actor);
   const enge = skills.find(s => s.key === SKILL_KEY) ?? { key: SKILL_KEY, label: 'Ofício (engenhoqueiro)', value: 0, pda: true };
   const substitutes = activationSubstitutes(actor, skills);
   const skill = skills.find(s => s.key === c.skill && (s.key === SKILL_KEY || substitutes.some(x => x.key === s.key))) ?? enge;
-  const effects = skillEffects(actor, skill.label);
+  // Rolando pela janela do sistema, os poderes "no uso" da perícia são escolhidos lá (não aqui, para não somar duas vezes).
+  const viaSystem = systemRoll && canSystemRoll(actor, skill.key);
+  const effects = viaSystem ? [] : skillEffects(actor, skill.label);
   const texts = textBonuses(sheetPowers(actor, skill.key), skill.key === SKILL_KEY ? 'engenhoqueiro' : skill.label);
   const extras = [];
   const data = actor?.getRollData?.() ?? {};
@@ -209,7 +214,7 @@ export function activationTest(actor, st, inv, c, { craft = false } = {}) {
   if (!craft) extras.push(...activationExtras({ pda: inv.pda, pdaInSkill: skill.pda, giroscopio: st.aparatos.includes('giroscopio'), calibrar: c.calibrar, armorUpgrades: armor ? armorUpgradeCount(armor.system?.upgrades) : 0 }));
   if (c.extra) extras.push({ label: 'Outros', value: Number(c.extra) || 0 });
   const parts = testParts({ skillLabel: skill.key === SKILL_KEY ? 'Ofício (engenhoqueiro)' : skill.label, skillValue: skill.value, extras });
-  return { skill, skills, substitutes, effects, texts, parts, bonus: fixedBonus(parts), fixed: allFixed(parts), formula: testFormula(parts), pmCost: Math.max(0, pmCost) };
+  return { skill, skills, substitutes, effects, texts, parts, bonus: fixedBonus(parts), fixed: allFixed(parts), formula: testFormula(parts), pmCost: Math.max(0, pmCost), viaSystem };
 }
 
 /** Resultado garantido ou chance pelo modo: 'roll' (d20), 'ten' (escolher 10) ou 'zero'. */
@@ -238,7 +243,7 @@ async function confirmActivation(actor, item, st, inv, sys) {
     inv.rapida && !sys.ownFx.has('rapida') && standardAction ? ['rapida', 'Ativação Rápida', '+2 PM, ativa com ação de movimento'] : null
   ].filter(Boolean);
   const calc = () => {
-    const test = activationTest(actor, st, inv, c, { craft: !!craft });
+    const test = activationTest(actor, st, inv, c, { craft: !!craft, systemRoll: c.take === 'roll' });
     const dc = craft ? { dc: craft.dc, parts: [['Base', 20], ['Magia', craft.pm]] } : activationDC(st, { upgradePM: sys.spellPM, personalizado: inv.personalizado, refrigeration: c.refrigeration, etiqueta: sys.etiqueta ?? 0 });
     if (noTake) c.take = 'roll';
     if (c.take === 'zero' && !canChooseZero(dc.dc, test.parts)) c.take = 'roll';
@@ -276,7 +281,7 @@ async function confirmActivation(actor, item, st, inv, sys) {
       ${sys.powerPM ? `<p class="t20tk-bz-note">Poderes marcados na janela do sistema: ${sys.powerPM} PM, sem somar na CD${fromSys.length ? ` (${escapeHtml(fromSys.join(', '))})` : ''}.</p>` : ''}
       <div class="t20tk-wz-field"><span>Teste</span><div class="t20tk-wz-chips">${skills}</div>
         ${test.substitutes.length ? `<p class="t20tk-bz-note">${test.substitutes.map(s => `<b>${escapeHtml(s.source)}</b> deixa usar ${escapeHtml(s.label)}`).join(' · ')}.</p>` : ''}
-        ${fx}${texts}${opts}
+        ${test.viaSystem ? '<p class="t20tk-bz-note">Poderes e aprimoramentos da perícia: escolha na janela de rolagem do sistema, que abre depois deste passo.</p>' : ''}${fx}${texts}${opts}
         <label class="t20tk-pl-field">Outros bônus ou penalidades <input type="number" name="extra" value="${Number(c.extra) || 0}" step="1"></label>
         <p class="t20tk-bz-meta">${test.parts.map(p => `${escapeHtml(p.label)} ${escapeHtml(showValue(p.value))}`).join(' · ')}</p>
       </div>
@@ -295,7 +300,9 @@ async function confirmActivation(actor, item, st, inv, sys) {
     else c[n] = el.checked;
   };
   const result = await DialogV2().wait({
-    window: { title: craft ? craft.title : `Ativar ${item.name}` },
+    window: { title: craft ? craft.title : `Ativar ${item.name}`, icon: craft ? 'fa-solid fa-screwdriver-wrench' : 'fa-solid fa-gears' },
+    classes: ['t20tk-eng-dialog'],
+    position: { width: 640 },
     content: `${spellDescription(sys.description)}<div class="t20tk-eng-confirm">${body()}</div>`,
     rejectClose: false,
     buttons: [
@@ -323,13 +330,23 @@ async function rollActivation(actor, item, test, dc, take, title = item.name, [o
     await postCard(actor, { tool: 'engenhocas', tone: 'success', title, subtitle: `escolheu 0: ${ok}`, rows: [['Resultado', `${test.bonus} (só o bônus)`], ['CD', String(dc)]], note: 'Sem rolar o d20: não há acerto crítico nem falha crítica.' });
     return { total: test.bonus, natural: null, success: true };
   }
-  const roll = await new Roll(take === 'ten' ? test.formula.replace(/^1d20/, '10') : test.formula, actor.getRollData()).evaluate();
-  const natural = take === 'ten' ? null : roll.dice?.[0]?.total;
+  // Rolar: teste de perícia do sistema (janela com poderes e aprimoramentos); os ajustes do Toolkit somam depois.
+  const viaSystem = take === 'roll' && test.viaSystem && canSystemRoll(actor, test.skill.key);
+  const extras = viaSystem ? test.parts.slice(1) : [];
+  const roll = viaSystem ? await systemSkillRoll(actor, test.skill.key)
+    : await new Roll(take === 'ten' ? test.formula.replace(/^1d20/, '10') : test.formula, actor.getRollData()).evaluate();
+  if (!roll) return null;
+  let total = roll.total + fixedBonus(extras);
+  // Bônus em dados (+1d4…) de poderes do Toolkit rolam à parte e somam no total.
+  for (const p of extras) if (typeof p.value === 'string' && /\d*d\d/i.test(p.value)) total += (await new Roll(p.value, actor.getRollData()).evaluate()).total;
+  const extraTxt = extras.map(p => `${p.label} ${showValue(p.value)}`).join(', ');
+  const natural = take === 'ten' ? null : naturalOf(roll);
   // Gambiarras: falha automática com 1 a 1 + nº de gambiarras no d20.
   const autoFailed = autoFail > 0 && natural !== null && Number(natural) <= autoFail;
-  const success = roll.total >= dc && !autoFailed;
-  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'engenhocas', title, result: `${test.skill.key === SKILL_KEY ? 'Ofício (engenhoqueiro)' : test.skill.label}${take === 'ten' ? ' (escolheu 10)' : ''} contra CD ${dc}: ${success ? ok : autoFailed ? `${ko} (falha automática com ${natural}, gambiarras)` : ko}`, tone: success ? 'success' : 'error' }) });
-  return { total: roll.total, natural, success, autoFailed };
+  const success = total >= dc && !autoFailed;
+  const label = test.skill.key === SKILL_KEY ? 'Ofício (engenhoqueiro)' : test.skill.label;
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'engenhocas', title, result: `${label}${take === 'ten' ? ' (escolheu 10)' : ''}${extraTxt ? ` (${extraTxt})` : ''}: ${total} contra CD ${dc} · ${success ? ok : autoFailed ? `${ko} (falha automática com ${natural}, gambiarras)` : ko}`, tone: success ? 'success' : 'error' }), ...(viaSystem ? { flags: { [MODULE_ID]: { roll: { kind: 'pericia', key: test.skill.key } } } } : {}) });
+  return { total, natural, success, autoFailed };
 }
 
 /** Executa o efeito da magia como o item.roll() do sistema faz depois do diálogo. */
@@ -424,6 +441,7 @@ export async function activateEngenhoca(item) {
   // 3) teste
   const autoFail = autoFailMax(st);
   let r = await rollActivation(actor, item, test, dc.dc, choice.take, item.name, undefined, autoFail);
+  if (!r) return null; // fechou a janela de rolagem do sistema: nada gasto
   if (cost.total) await actor.spendMana(cost.total, 0, false);
 
   let spent = cost.total;
@@ -432,7 +450,7 @@ export async function activateEngenhoca(item) {
     if (again) {
       await actor.spendMana(1, 0, false);
       spent += 1;
-      r = await rollActivation(actor, item, test, dc.dc, 'roll', `${item.name} — de novo (Chutes e Palavrões)`, undefined, autoFail);
+      r = (await rollActivation(actor, item, test, dc.dc, 'roll', `${item.name} — de novo (Chutes e Palavrões)`, undefined, autoFail)) ?? r;
     }
   }
   const success = r.success;

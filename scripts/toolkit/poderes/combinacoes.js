@@ -9,7 +9,7 @@
  * Contagem na flag `comboState` do lutador (zera quando a cena muda). Regras em combinacoes-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, hasPower, messageItem, replaceFlag } from '../core/t20.js';
+import { escapeHtml, hasPower, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { missed, freshState } from './poderes-rules.js';
@@ -207,7 +207,7 @@ export function installCombinacoes() {
   registerGmAction('poderes.combo', gmApply);
   Hooks.on('renderAbilityUseDialog', (app, html) => { try { onAbilityDialog(app, html); } catch (error) { log(error); } });
   Hooks.on('createChatMessage', async (message, _o, userId) => {
-    if (userId !== game.user.id || !enabled() || message.flags?.[MODULE_ID]) return;
+    if (userId !== game.user.id || !enabled() || isToolkitMessage(message)) return;
     const actor = ChatMessage.getSpeakerActor(message.speaker);
     if (!actor?.isOwner) return;
     try { await postLines(actor, await afterCombo(actor, message)); } catch (error) { log(error); }

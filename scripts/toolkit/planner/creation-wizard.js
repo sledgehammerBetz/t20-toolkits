@@ -6,8 +6,9 @@
 import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, SPELL_SCHOOLS, plainText } from '../core/t20.js';
-import { ATTRS } from './creation-rules.js';
+import { ATTRS, attributeRequirements, placeRollsForFloors } from './creation-rules.js';
 import { ORIGINS, findOriginPower, regionsWithPowers, regionalPowersFor, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName, customBenefitDone } from './origins.js';
+import { CUSTOM_RACE, CUSTOM_GOD, CUSTOM_COMPLICATION, CUSTOM_SOURCE, CUSTOM_POWER_TYPES, raceAbilities, godName, customPowerUuid, customItemUuid, nextId, isCustom } from './custom-creations.js';
 import { ORIGIN_ITEMS } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, prerequisiteText, evaluatePower } from './planner-rules.js';
 import { GENERAL_CATS, catOf } from './level-view.js';
@@ -23,12 +24,12 @@ import { MINOR_GODS, minorGod, minorGodLabel, minorGodPm } from '../core/minor-g
 import { viaCtx } from './cross-class.js';
 import {
   readCreation, raceInfo, creationSkills, creationIssues, ageFor, finalAttributes, originSlots, originSlot, slotPaths,
-  otherAttributes, fxUuids, loadAttrEffects, creationPrereqContext, customPicks, customItems, chipField,
+  otherAttributes, ORIGIN_ATTR, powerFloors, powerFloorChoices, currentMethod, rollsFor, fxUuids, loadAttrEffects, creationPrereqContext, customPicks, customItems, chipField,
   devotionContext, renderAttributes, renderAge, renderOriginItems, craftChips, pickButton,
   skillLabels, skillAbl, sign
 } from './creation-view.js';
 import { stepGear, stepSpells, creationSpellProfile, cartLines, gearMoney, bumpBuy } from './creation-extras.js';
-import { startingMoney } from './starting-gear.js';
+import { startingMoney, startingSlots } from './starting-gear.js';
 
 const FLAG = `flags.${MODULE_ID}.plan.creation`;
 const set = (app, patch) => draftUpdate(app, Object.fromEntries(Object.entries(patch).map(([k, v]) => [`${FLAG}.${k}`, v])));
@@ -41,25 +42,26 @@ const strip = html => plainText(html);
 function steps(app, cr, rules, info) {
   const slots = originSlots(cr, rules, info.noOrigin);
   return [
+    // Ordem pedida pela mesa: conceito primeiro (classe, raça, idade, origem, complicação, deus),
+    // depois os números (atributos, perícias, magias) e o equipamento. Atributos vêm depois de tudo
+    // que dá bônus (raça, idade, origem), então já mostram o total.
+    { id: 'class', label: 'Classe' },
     { id: 'race', label: 'Raça' },
     info.choices.length || info.pools.length ? { id: 'raceChoices', label: 'Escolhas da raça' } : null,
     allowedAgeRules(rules).length ? { id: 'age', label: 'Idade' } : null,
-    // Conceito antes dos números: raça, classe e origem primeiro; assim os Atributos já mostram
-    // todos os bônus (raça, idade, origem) e quem distribui sabe o que a classe pede.
-    { id: 'class', label: 'Classe' },
     { id: 'origin', label: slots.length > 1 ? 'Origens' : 'Origem', skip: !slots.length },
+    rules.complications ? { id: 'complication', label: 'Complicação' } : null,
+    { id: 'god', label: 'Divindade' },
     { id: 'attributes', label: 'Atributos' },
     { id: 'skills', label: 'Perícias' },
     creationSpellProfile(app.index, cr) ? { id: 'spells', label: 'Magias' } : null,
     { id: 'gear', label: 'Equipamento' },
-    rules.complications ? { id: 'complication', label: 'Complicação' } : null,
-    { id: 'god', label: 'Divindade' },
     { id: 'summary', label: 'Resumo' }
   ].filter(Boolean);
 }
 
 export function wizardState(app) {
-  return (app.wizard ??= { step: 'race', q: {}, src: {}, view: {}, slot: 0, spells: null, f: {} });
+  return (app.wizard ??= { step: 'class', q: {}, src: {}, view: {}, slot: 0, spells: null, f: {} });
 }
 
 /* ---------- componentes ---------- */
@@ -125,14 +127,16 @@ function stepRace(app, cr, rules, info) {
   const idx = app.index;
   const sources = [...new Set(idx.races.map(r => r.packLabel))];
   const ATTR_OPTS = ATTRS.map(a => ({ value: a, label: a.toUpperCase() }));
-  const rows = idx.races.filter(r => matches(app, 'race', r.name, r.packLabel)
+  const rows = idx.races.filter(r => !r.custom && matches(app, 'race', r.name, r.packLabel)
     && multiOk(app, 'race', 'plus', a => Number(r.atributos?.[a]) > 0 || r.dynamic.includes(a))
     && multiOk(app, 'race', 'minus', a => Number(r.atributos?.[a]) < 0));
   const race = info.race;
   const modText = r => ATTRS.filter(a => Number(r.atributos?.[a])).map(a => `${a.toUpperCase()} ${sign(Number(r.atributos[a]))}`).join(' · ') || (r.dynamic.length ? 'atributos à escolha' : '');
-  const list = `<ul class="t20tk-wz-list">${rows.map(r => card({ img: r.img, name: r.name, sub: modText(r), tags: [{ text: r.packLabel }], selected: r.uuid === cr.race, value: r.uuid, kind: 'race' })).join('') || '<li class="t20tk-bz-empty">Nenhuma raça com esse filtro.</li>'}</ul>`;
+  const own = rules.customCreations && !wizardState(app).src.race ? card({ name: 'Criar raça', sub: 'Monte a sua: nome, modificadores de atributo e habilidades, combinando com o mestre.', tags: [{ text: CUSTOM_SOURCE, tone: 'accent' }], selected: cr.race === CUSTOM_RACE, value: CUSTOM_RACE, kind: 'race' }) : '';
+  const list = `<ul class="t20tk-wz-list">${own}${rows.map(r => card({ img: r.img, name: r.name, sub: modText(r), tags: [{ text: r.packLabel }], selected: r.uuid === cr.race, value: r.uuid, kind: 'race' })).join('') || '<li class="t20tk-bz-empty">Nenhuma raça com esse filtro.</li>'}</ul>`;
   let detail = '';
-  if (race) {
+  if (race?.custom) detail = customRaceDetail(app, cr, race);
+  else if (race) {
     const mods = racialModifiers(race.atributos);
     let modsHtml = `<p class="t20tk-wz-mods">${ATTRS.map(a => `<span><small>${a.toUpperCase()}</small><b>${sign(Number(race.atributos?.[a]) || 0) || '0'}</b></span>`).join('')}</p>`;
     if (rules.openRaces && mods.length) {
@@ -153,6 +157,61 @@ function stepRace(app, cr, rules, info) {
     `${viewToggle(app, 'race', hasDetail, `${rows.length} raças`)}${showDetail(app, 'race', hasDetail) ? detail : list}`);
 }
 
+
+/* ---------- criações próprias (raça, divindade, poder): editores no painel de detalhes ---------- */
+
+const ownText = (field, value, placeholder, area = false) => area
+  ? `<textarea class="t20tk-wz-text" data-wzinput="${escapeHtml(field)}" rows="3" placeholder="${escapeHtml(placeholder)}">${escapeHtml(value ?? '')}</textarea>`
+  : `<input type="text" class="t20tk-wz-text" data-wzinput="${escapeHtml(field)}" value="${escapeHtml(value ?? '')}" placeholder="${escapeHtml(placeholder)}">`;
+const OWN_WARN = '<p class="t20tk-bz-warn">Criação própria: combine tudo com o mestre antes de aplicar. Use o que já existe no livro como referência de força.</p>';
+
+function customRaceDetail(app, cr, race) {
+  const c = cr.customRace ?? {};
+  const total = ATTRS.reduce((s, a) => s + (Number(c.attrs?.[a]) || 0), 0);
+  const mods = ATTRS.map(a => `<div class="t20tk-wz-row"><span>${a.toUpperCase()}</span>${chipField(`customRace.attrs.${a}`, [-2, -1, 0, 1, 2].map(v => ({ value: v, label: sign(v) || '0' })), Number(c.attrs?.[a]) || 0, { num: true })}</div>`).join('');
+  const slots = Math.max(3, raceAbilities(c).length + 1);
+  const abil = Array.from({ length: Math.min(slots, 6) }, (_, i) => `<div class="t20tk-wz-row"><span>${i + 1}ª habilidade</span><div class="t20tk-wz-stack">${ownText(`customRace.abilities.${i}.name`, c.abilities?.[i]?.name, 'Nome (ex.: Visão no Escuro)')}${ownText(`customRace.abilities.${i}.text`, c.abilities?.[i]?.text, 'O que ela faz.', true)}</div></div>`).join('');
+  return `<div class="t20tk-wz-detail"><h4>${escapeHtml(race.name)}</h4>${OWN_WARN}
+    <div class="t20tk-wz-row"><span>Nome</span>${ownText('customRace.name', c.name, 'ex.: Povo das Marés')}</div>
+    <p class="t20tk-eyebrow">Modificadores de atributo</p>
+    <p class="t20tk-bz-note">Soma atual: <b>${sign(total) || '0'}</b>. As raças do livro costumam somar +2 ou +3 (ex.: +1, +1, +1 ou +2, +1, −1).</p>${mods}
+    <p class="t20tk-eyebrow">Habilidades raciais</p>${abil}
+    <div class="t20tk-wz-row"><span>Descrição</span>${ownText('customRace.text', c.text, 'Aparência, cultura, onde vivem (opcional).', true)}</div></div>`;
+}
+
+function customGodDetail(app, cr, want) {
+  const g = cr.customGod ?? {};
+  const idx = app.index;
+  const slot = (path, n) => pickButton({ path, pool: 'concedido', title: `${godName(cr)}: ${n}º poder concedido`, item: idx.powerByUuid.get(cr[path]) ?? null });
+  return `${OWN_WARN}
+    <div class="t20tk-wz-row"><span>Nome</span>${ownText('customGod.name', g.name, 'ex.: Ondina, a Senhora das Marés')}</div>
+    <div class="t20tk-wz-row"><span>Energia</span>${chipField('customGod.energy', [{ value: 'positiva', label: 'Positiva' }, { value: 'negativa', label: 'Negativa' }, { value: 'qualquer', label: 'Qualquer' }], g.energy)}</div>
+    <div class="t20tk-wz-row"><span>Símbolo</span>${ownText('customGod.symbol', g.symbol, 'ex.: uma concha espiralada')}</div>
+    <div class="t20tk-wz-row"><span>Crenças e obrigações</span>${ownText('customGod.text', g.text, 'O que o deus prega e o que o devoto não pode fazer.', true)}</div>
+    ${want ? `<p class="t20tk-eyebrow">${want > 1 ? 'Poderes concedidos (2)' : 'Poder concedido'}</p>${slot('godPower', 1)}${want > 1 ? slot('godPower2', 2) : ''}
+    <p class="t20tk-bz-note">Escolha poderes concedidos de outros deuses ou crie o seu (botão "Criar poder próprio" na lista).</p>` : ''}`;
+}
+
+
+function customComplicationEditor(cr) {
+  const c = cr.customComplication ?? {};
+  return `${OWN_WARN}
+    <div class="t20tk-wz-row"><span>Nome</span>${ownText('customComplication.name', c.name, 'ex.: Medo do Mar Aberto')}</div>
+    <div class="t20tk-wz-row"><span>Alcance</span>${chipField('customComplication.scope', [{ value: 'geral', label: 'Geral' }, { value: 'classe', label: 'Da minha classe' }], c.scope || 'geral')}</div>
+    <div class="t20tk-wz-row"><span>Efeito</span>${ownText('customComplication.text', c.text, 'O que ela atrapalha e quando (as do livro são uma penalidade real, não um detalhe de história).', true)}</div>
+    ${c.scope === 'classe' ? '<p class="t20tk-bz-note">Complicação de classe: o poder extra só vale enquanto pelo menos metade dos seus níveis forem nessa classe (HA p. 282).</p>' : ''}`;
+}
+/** Editor do poder próprio escolhido numa vaga (aparece no topo da lista de poderes). */
+function customPowerEditor(cr, uuid) {
+  const id = String(uuid).split(':').pop();
+  const p = cr.customPowers?.[id];
+  if (!p) return '';
+  return `<section class="t20tk-wz-box t20tk-wz-ownpower"><header><b>Poder próprio</b><small>Combine com o mestre. Ele entra na ficha como os poderes do livro.</small></header>
+    <div class="t20tk-wz-row"><span>Nome</span>${ownText(`customPowers.${id}.name`, p.name, 'Nome do poder')}</div>
+    <div class="t20tk-wz-row"><span>Tipo</span>${chipField(`customPowers.${id}.kind`, CUSTOM_POWER_TYPES, p.kind)}</div>
+    <div class="t20tk-wz-row"><span>Efeito</span>${ownText(`customPowers.${id}.text`, p.text, 'O que ele faz.', true)}</div>
+    <div class="t20tk-wz-row"><span>Pré-requisito</span>${ownText(`customPowers.${id}.prereq`, p.prereq, 'ex.: For 1, treinado em Luta (opcional)')}</div></section>`;
+}
 const split = (left, right) => `<div class="t20tk-wz-split"><aside class="t20tk-wz-filters">${left}</aside><div class="t20tk-wz-results">${right}</div></div>`;
 
 /* ---------- etapa: Escolhas da raça ---------- */
@@ -233,8 +292,11 @@ function stepRaceChoices(app, cr, rules, info) {
 function prereqTag(p, pctx) {
   const ev = evaluatePower(p, pctx);
   if (ev.status === 'missing') return { tag: { text: `✘ Não cumpre: ${ev.parts.filter(x => x.ok === false).map(x => x.text).join(', ')}`, tone: 'warn' }, blocked: true };
-  if (ev.status === 'review') return { tag: { text: '? Conferir pré-requisitos' }, blocked: false };
-  if (ev.status === 'ok') return { tag: { text: '✔ Cumpre', tone: 'ok' }, blocked: false };
+  // Atributo abaixo do mínimo, mas a compra de pontos sobe: diz quanto vai subir.
+  const raise = pctx?.attributeMax ? attributeRequirements(prerequisiteText(p.description)).filter(r => (pctx.attributes[r.attr] ?? 0) < r.min) : [];
+  const up = raise.length ? ` · sobe ${raise.map(r => `${r.attr.charAt(0).toUpperCase()}${r.attr.slice(1)} para ${sign(r.min)}`).join(', ')} (gasta pontos)` : '';
+  if (ev.status === 'review') return { tag: { text: `? Conferir pré-requisitos${up}` }, blocked: false };
+  if (ev.status === 'ok') return { tag: { text: `✔ Cumpre${up}`, tone: 'ok' }, blocked: false };
   return { tag: null, blocked: false };
 }
 
@@ -309,7 +371,11 @@ function stepOrigin(app, cr, rules, info) {
         ${nativeRow}<ul class="t20tk-wz-tiles">${skillTiles}${powerTiles}${regionalTiles}</ul>
         ${craftNeeded ? `<div class="t20tk-wz-row"><span>Qual Ofício</span>${craftChips(P.craft, S.craft, labels)}</div>` : ''}${genericSel}`;
     }
-    detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(origin.name)}</h4>${detail}${!origin.custom && (ORIGIN_ITEMS[origin.name] ?? []).length ? renderOriginItems(idx, origin.name, S, P) : ''}</div>`;
+    // Escolha que nasce na origem fica na origem (Aspirante a herói: +1 em um atributo).
+    const oa = ORIGIN_ATTR[origin.name];
+    const oaPick = cr.originAttr?.[origin.name];
+    const attrRow = oa ? `<div class="t20tk-wz-row t20tk-wz-originattr"><span>${escapeHtml(oa.label)}</span><div class="t20tk-wz-chips">${ATTRS.map(a => `<button type="button" class="t20tk-chip ${oaPick === a ? 'is-on' : ''}" data-action="wzAttrPick" data-src="origin" data-key="${escapeHtml(origin.name)}" data-value="${a}">${a.toUpperCase()}${oaPick === a ? ' +1' : ''}</button>`).join('')}</div></div>` : '';
+    detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(origin.name)}</h4>${detail}${attrRow}${!origin.custom && (ORIGIN_ITEMS[origin.name] ?? []).length ? renderOriginItems(idx, origin.name, S, P) : ''}</div>`;
   }
   const hasDetail = !!origin;
   return split(`${slotTabs}${selectedBar(`origin:${k}`, origin ? { name: origin.name } : null, origin ? `<small>${escapeHtml(origin.source)}</small>` : '')}${filterBox(app, 'origin', sources)}
@@ -480,11 +546,12 @@ function stepComplication(app, cr) {
   };
   if (tab === 'comp') {
     const fc = fstate(app, 'comp');
-    const pool = idx.powers.filter(p => p.tipo === 'complicacao' && (!p.subtipo || (clsKey && p.subtipo === clsKey)));
+    const pool = idx.powers.filter(p => !p.custom && p.tipo === 'complicacao' && (!p.subtipo || (clsKey && p.subtipo === clsKey)));
+    const ownComp = getTableRules().customCreations && !fc.group ? card({ name: 'Criar complicação', sub: 'Invente a sua: nome e o que ela atrapalha, combinando com o mestre. Em troca, o poder geral extra.', tags: [{ text: CUSTOM_SOURCE, tone: 'accent' }], selected: cr.complication === CUSTOM_COMPLICATION, value: CUSTOM_COMPLICATION, kind: 'complication' }) : '';
     const rows = pool.filter(p => found('comp', p) && (!fc.group || (fc.group === 'class' ? !!p.subtipo : !p.subtipo)));
-    const list = `<ul class="t20tk-wz-list">${rows.map(p => card({ img: p.img, name: p.name, sub: snippet(p), tags: [{ text: p.subtipo ? `De ${cls?.name ?? p.subtipo}` : 'Geral', tone: p.subtipo ? 'accent' : '' }, { text: p.packLabel }], selected: p.uuid === cr.complication, value: p.uuid, kind: 'complication' })).join('') || '<li class="t20tk-bz-empty">Nenhuma complicação com esse filtro.</li>'}</ul>`;
+    const list = `<ul class="t20tk-wz-list">${ownComp}${rows.map(p => card({ img: p.img, name: p.name, sub: snippet(p), tags: [{ text: p.subtipo ? `De ${cls?.name ?? p.subtipo}` : 'Geral', tone: p.subtipo ? 'accent' : '' }, { text: p.packLabel }], selected: p.uuid === cr.complication, value: p.uuid, kind: 'complication' })).join('') || '<li class="t20tk-bz-empty">Nenhuma complicação com esse filtro.</li>'}</ul>`;
     const classNote = comp?.subtipo ? '<p class="t20tk-bz-note">Complicação de classe: o poder só vale enquanto pelo menos metade dos seus níveis forem nessa classe.</p>' : '';
-    const detail = comp ? detailOf(comp, `${classNote}<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="wzCompTab" data-value="power">${power ? 'Trocar o poder geral extra →' : 'Escolher o poder geral extra →'}</button>`) : '';
+    const detail = comp?.custom ? `<div class="t20tk-wz-detail"><h4>${escapeHtml(comp.name)}</h4>${customComplicationEditor(cr)}<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="wzCompTab" data-value="power">${power ? 'Trocar o poder geral extra →' : 'Escolher o poder geral extra →'}</button></div>` : comp ? detailOf(comp, `${classNote}<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="wzCompTab" data-value="power">${power ? 'Trocar o poder geral extra →' : 'Escolher o poder geral extra →'}</button>`) : '';
     const groups = [{ value: 'general', label: 'Gerais' }, ...(cls ? [{ value: 'class', label: `De ${cls.name}` }] : [])];
     return split(`${note}${tabs}${bars}${searchBox('comp')}${oneFilter(app, 'comp', 'group', 'Grupo', groups)}${cls ? '' : '<p class="t20tk-bz-meta">Escolha a classe para ver também as complicações dela.</p>'}${clearBtn(app, 'comp')}`,
       `${viewToggle(app, 'comp', !!comp, `${rows.length} complicações`)}${showDetail(app, 'comp', !!comp) ? detail : list}`);
@@ -498,8 +565,9 @@ function stepComplication(app, cr) {
     const selected = p.uuid === cr.complicationPower;
     return card({ img: p.img, name: p.name, sub: pre ? `Pré-requisitos: ${pre}` : snippet(p), tags: [pr.tag, { text: GENERAL_CATS.find(([k]) => k === catOf(p))?.[1] ?? '' }, { text: p.packLabel }].filter(t => t?.text), selected, value: p.uuid, kind: 'complicationPower', disabled: pr.blocked && !selected, reason: 'Não cumpre os pré-requisitos (HA p. 282)' });
   }).join('') || '<li class="t20tk-bz-empty">Nenhum poder com esse filtro.</li>'}</ul>`;
-  const detail = power ? detailOf(power) : '';
-  return split(`${note}${tabs}${bars}${searchBox('compPower')}${oneFilter(app, 'compPower', 'cat', 'Categoria', GENERAL_CATS.map(([value, label]) => ({ value, label })))}${clearBtn(app, 'compPower')}`,
+  const detail = power?.custom ? `<div class="t20tk-wz-detail">${customPowerEditor(cr, power.uuid)}</div>` : power ? detailOf(power) : '';
+  const ownPowerBtn = getTableRules().customCreations ? '<button type="button" class="t20tk-ui-button" data-action="wzCustomPower" data-path="complicationPower" data-pool="geral">Criar poder próprio</button>' : '';
+  return split(`${note}${tabs}${bars}${ownPowerBtn}${searchBox('compPower')}${oneFilter(app, 'compPower', 'cat', 'Categoria', GENERAL_CATS.map(([value, label]) => ({ value, label })))}${clearBtn(app, 'compPower')}`,
     `${viewToggle(app, 'compPower', !!power, `${rows.length} poderes gerais`)}${showDetail(app, 'compPower', !!power) ? detail : list}`);
 }
 
@@ -517,7 +585,8 @@ function stepGod(app, cr, rules) {
   const gods = [...altDevotionsFor(dv.classes), ...MAJOR_GODS, ...minors].filter(g => matches(app, 'god', minorGod(g) ? minorGodLabel(minorGod(g)) : g, '')
     && (!fg.kind || (fg.kind === 'minor') === !!minorGod(g))
     && (!fg.only || devotionCheck({ god: g, race: dv.race, classes: dv.classes, rules }).level !== 'block'));
-  const list = `<ul class="t20tk-wz-list">${gods.map(g => {
+  const ownGod = getTableRules().customCreations ? card({ name: 'Criar divindade', sub: 'Invente o seu deus: nome, crenças, energia e poderes concedidos, combinando com o mestre.', tags: [{ text: CUSTOM_SOURCE, tone: 'accent' }], selected: cr.god === CUSTOM_GOD, value: CUSTOM_GOD, kind: 'god' }) : '';
+  const list = `<ul class="t20tk-wz-list">${ownGod}${gods.map(g => {
     const r = devotionCheck({ god: g, race: dv.race, classes: dv.classes, rules });
     const mg = minorGod(g);
     const d = DEVOTEES[g] ?? mg;
@@ -527,7 +596,8 @@ function stepGod(app, cr, rules) {
     return card({ name: alt ? alt.label : mg ? minorGodLabel(mg) : g, sub, tags, selected: cr.god === g, value: g, kind: 'god', disabled: r.level === 'block', reason: r.reason });
   }).join('')}</ul>`;
   let detail = '';
-  if (cr.god) {
+  if (cr.god === CUSTOM_GOD) detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(godName(cr))}</h4>${customGodDetail(app, cr, grantedPowerCount(cr.god, dv.classes))}</div>`;
+  else if (cr.god) {
     const r = devotionCheck({ god: cr.god, race: dv.race, classes: dv.classes, rules });
     const mg = minorGod(cr.god);
     const opts = mg ? [minorPower(mg)].filter(Boolean) : grantedPowersOf(cr.god, idx.powers, { book: false }).map(p => p.found);
@@ -542,7 +612,7 @@ function stepGod(app, cr, rules) {
   }
   const DEV = { both: 'Devoções Abertas: qualquer raça e classe.', race: 'Devoções Abertas: qualquer raça (vale a classe).', class: 'Devoções Abertas: qualquer classe (vale a raça).' };
   const hasDetail = !!cr.god;
-  return split(`${selectedBar('god', cr.god ? { name: cr.god } : null)}${filterBox(app, 'god', [])}${oneFilter(app, 'god', 'only', 'Mostrar', [{ value: 'ok', label: 'Só os que posso seguir' }])}${minors.length ? oneFilter(app, 'god', 'kind', 'Panteão', [{ value: 'major', label: 'Deuses maiores' }, { value: 'minor', label: 'Deuses menores' }]) : ''}
+  return split(`${selectedBar('god', cr.god ? { name: godName(cr) } : null)}${filterBox(app, 'god', [])}${oneFilter(app, 'god', 'only', 'Mostrar', [{ value: 'ok', label: 'Só os que posso seguir' }])}${minors.length ? oneFilter(app, 'god', 'kind', 'Panteão', [{ value: 'major', label: 'Deuses maiores' }, { value: 'minor', label: 'Deuses menores' }]) : ''}
       <p class="t20tk-bz-note">${required ? `<b>${escapeHtml(required)}</b> precisa ser devoto.` : 'Devoção é opcional.'} ${DEV[rules.openDevotions] ?? ''}</p>`,
     `${viewToggle(app, 'god', hasDetail, `${gods.length} divindades`)}${showDetail(app, 'god', hasDetail) ? detail : list}`);
 }
@@ -554,7 +624,8 @@ function stepSummary(app, cr, rules, info, issues) {
   const w = wizardState(app);
   const labels = skillLabels();
   const cls = idx.classes.find(c => c.uuid === cr.cls);
-  const finals = finalAttributes(cr, info.race, rules, info.attrBonus, otherAttributes(idx, cr, rules, info).total);
+  const other = otherAttributes(idx, cr, rules, info);
+  const finals = finalAttributes(cr, info.race, rules, info.attrBonus, other.total, powerFloors(idx, cr, rules, info, other));
   const sk = cls ? creationSkills(idx, cr, rules, info, labels) : null;
   const skills = sk ? [...sk.plan.tiles.filter(t => t.lockedBy || t.pickedBy).map(t => t.label)] : [];
   const slots = originSlots(cr, rules, info.noOrigin);
@@ -567,7 +638,7 @@ function stepSummary(app, cr, rules, info, issues) {
     ${row('Raça', info.race?.name)}${row('Atributos', ATTRS.map(a => `${a.toUpperCase()} ${sign(finals[a]) || '0'}`).join(' · '))}
     ${age.label ? row('Idade', age.label) : ''}
     ${row(slots.length > 1 ? 'Origens' : 'Origem', slots.map(k => originName(originSlot(cr, k))).filter(Boolean).join(' / ') || (slots.length ? '' : 'sem origem'))}
-    ${row('Classe', cls?.name)}${row('Perícias', skills.join(', '))}${row('Poderes', powers.join(', '))}${row('Divindade', ALT_DEVOTIONS[cr.god]?.label ?? cr.god)}
+    ${row('Classe', cls?.name)}${row('Perícias', skills.join(', '))}${row('Poderes', powers.join(', '))}${row('Divindade', ALT_DEVOTIONS[cr.god]?.label ?? godName(cr))}
     ${creationSpellProfile(idx, cr) ? row('Magias', (cr.spells?.picks ?? []).map(u => (w.spells ?? []).find(x => x.uuid === u)?.name).filter(Boolean).join(', ') || 'escolher depois, no Buscador') : ''}
     ${cr.seen?.gear ? row('Equipamento', [...Object.values(cr.gear?.slots ?? {}).map(u => idx.gear?.find(g => g.uuid === u)?.name), ...cartLines(idx, cr).map(l => `${l.name}${l.qty > 1 ? ` × ${l.qty}` : ''}`)].filter(Boolean).join(', ') + (gearMoney(cr, age) === null ? ' · T$ 4d6 rolados ao criar' : '')) : row('Equipamento', 'não escolhido (etapa Equipamento)')}
   </dl>
@@ -628,7 +699,9 @@ function renderPicker(app, cr) {
     }).join('');
   }
   const search = `<label class="t20tk-wz-field"><span>Buscar</span><input type="search" name="wzq-pick" data-wzq="pick" value="${escapeHtml(w.q.pick ?? '')}" placeholder="Nome ou texto…"></label>`;
-  return `<div class="t20tk-wz-picker"><header class="t20tk-lv-bhead"><button type="button" class="t20tk-ui-button" data-action="wzPickBack">← Voltar</button><h3>${escapeHtml(pk.title)}</h3>${current ? '<button type="button" class="t20tk-bz-link" data-action="wzPickClear">Tirar a escolha</button>' : ''}</header>
+  // Poder próprio (Regras da mesa): só nas listas de poderes, não de itens ou magias.
+  const ownPower = getTableRules().customCreations && !['gear', 'spell'].includes(pk.pool);
+  return `<div class="t20tk-wz-picker"><header class="t20tk-lv-bhead"><button type="button" class="t20tk-ui-button" data-action="wzPickBack">← Voltar</button><h3>${escapeHtml(pk.title)}</h3>${current ? '<button type="button" class="t20tk-bz-link" data-action="wzPickClear">Tirar a escolha</button>' : ''}${ownPower ? '<button type="button" class="t20tk-ui-button" data-action="wzCustomPower">Criar poder próprio</button>' : ''}</header>${isCustom(current) ? customPowerEditor(cr, current) : ''}
     ${split(`${search}${filters}${clearBtn(app, 'pick')}`, `<header class="t20tk-wz-listhead"><span>${count}</span></header><ul class="t20tk-wz-list">${list || '<li class="t20tk-bz-empty">Nada com esse filtro.</li>'}</ul>`)}</div>`;
 }
 
@@ -646,8 +719,10 @@ export function renderWizard(app) {
   const info = raceInfo(app.index, cr);
   const w = wizardState(app);
   const list = steps(app, cr, rules, info);
-  if (!list.some(s => s.id === w.step)) w.step = 'race';
-  const issues = creationIssues(app, cr);
+  if (!list.some(s => s.id === w.step)) w.step = list[0].id;
+  // "Ainda falta" segue a ordem das etapas.
+  const order = id => { const n = list.findIndex(s => s.id === id); return n < 0 ? list.length : n; };
+  const issues = creationIssues(app, cr).sort((a, b) => order(a.step) - order(b.step));
   // Etapas opcionais (idade, complicação, divindade) só ficam ✔ depois de visitadas ou preenchidas.
   const OPTIONAL = { age: () => cr.ageRule || cr.age, complication: () => cr.complication, god: () => cr.god, gear: () => false };
   const doneOf = id => !issues.some(i => i.step === id) && (!OPTIONAL[id] || !!cr.seen?.[id] || !!OPTIONAL[id]());
@@ -663,7 +738,7 @@ export function renderWizard(app) {
     race: () => stepRace(app, cr, rules, info),
     raceChoices: () => stepRaceChoices(app, cr, rules, info),
     age: () => `<div class="t20tk-wz-page">${renderAge(cr, rules, app.index, age).replace(/name="adultPower"/, 'name="adultPower" data-wzcheck="adultPower"')}</div>`,
-    attributes: () => `<div class="t20tk-wz-page">${renderAttributes(cr, rules, info.race, age, info.attrBonus, { info, other: otherAttributes(app.index, cr, rules, info) }).replace(/name="method"/g, 'name="method" data-wzmethod')}</div>`,
+    attributes: () => `<div class="t20tk-wz-page">${renderAttributes(cr, rules, info.race, age, info.attrBonus, (() => { const other = otherAttributes(app.index, cr, rules, info); return { info, other, floors: powerFloors(app.index, cr, rules, info, other), floorChoices: powerFloorChoices(app.index, cr, rules, info) }; })()).replace(/name="method"/g, 'name="method" data-wzmethod')}</div>`,
     origin: () => stepOrigin(app, cr, rules, info),
     class: () => stepClass(app, cr, rules),
     skills: () => stepSkills(app, cr, rules, info),
@@ -701,6 +776,16 @@ async function refreshAttrEffects(app) {
 }
 
 export const WIZARD_ACTIONS = {
+  /** Rolagem: põe o melhor resultado onde os pré-requisitos dos poderes pedem. */
+  async wzFloorRolls() {
+    const rules = getTableRules();
+    const cr = readCreation(this.actor);
+    const method = currentMethod(cr, rules);
+    const rolls = rollsFor(cr, method);
+    if (!rolls.length || ['points', 'valkaria'].includes(method)) return;
+    const next = placeRollsForFloors(rolls.map(r => r.value), cr.assign ?? {}, powerFloors(this.index, cr, rules));
+    return patch(this, Object.fromEntries(ATTRS.map(a => [`assign.${a}`, next[a] ?? ''])));
+  },
   async wzAttrPick(event, target) {
     const { src, value } = target.dataset;
     const cr = readCreation(this.actor);
@@ -714,6 +799,10 @@ export const WIZARD_ACTIONS = {
       const path = `raceChoices.${target.dataset.ability}.${target.dataset.slot}.value`;
       const cur = cr.raceChoices?.[target.dataset.ability]?.[Number(target.dataset.slot)]?.value;
       return patch(this, { [path]: cur === value ? '' : value });
+    }
+    if (src === 'or') {
+      const key = target.dataset.key;
+      return patch(this, { [`orAttr.${key}`]: cr.orAttr?.[key] === value ? '' : value });
     }
     if (src === 'origin') {
       const key = target.dataset.key;
@@ -744,6 +833,17 @@ export const WIZARD_ACTIONS = {
       if (path) await patch(this, { [path]: value });
       this.render();
       return refreshAttrEffects(this);
+    }
+    if (kind === 'gearSlot') {
+      const slot = this.gearSlot;
+      if (!slot) return this.render();
+      const cr = readCreation(this.actor);
+      await patch(this, { [`gear.slots.${slot}`]: value });
+      // Abre a próxima vaga que falta; sem nenhuma, volta às compras.
+      const cls = this.index.classes.find(c => c.uuid === cr.cls);
+      const done = { ...(cr.gear?.slots ?? {}), [slot]: value };
+      this.gearSlot = (cls ? startingSlots(cls.name) : []).find(s => (s.kind === 'weapon' || s.kind === 'armor') && !done[s.id])?.id ?? null;
+      return this.render();
     }
     if (kind === 'gearBuy') {
       return patch(this, { 'gear.buy': bumpBuy(readCreation(this.actor), value, 1) });
@@ -891,6 +991,32 @@ export const WIZARD_ACTIONS = {
     await patch(this, { [`raceChoices.${ability}.${slot}`]: { mode: value, value: '' } });
   },
   /* Equipamento inicial */
+  /** Cria um poder próprio e já o põe na vaga aberta na lista (o editor aparece no topo). */
+  async wzCustomPower(event, target) {
+    const w = wizardState(this);
+    // Da lista de poderes (vaga aberta) ou de um botão com a vaga no próprio botão (poder extra da complicação).
+    const pk = w.pick ?? (target?.dataset?.path ? { path: target.dataset.path, pool: target.dataset.pool } : null);
+    if (!pk?.path) return;
+    const cr = readCreation(this.actor);
+    const id = nextId(cr.customPowers);
+    const kind = { combate: 'geral:combate', tormenta: 'geral:tormenta', origem: 'origem:', concedido: 'concedido:' }[pk.pool] ?? 'geral:destino';
+    await patch(this, { [`customPowers.${id}`]: { kind, name: '', text: '', prereq: '', step: w.step }, [pk.path]: customPowerUuid(id) });
+  },
+  /** Cria um item próprio, põe 1 no carrinho e abre o editor dele no painel da direita. */
+  async wzCustomItem() {
+    const cr = readCreation(this.actor);
+    const id = nextId(cr.customItems);
+    this.gearSlot = `custom:${id}`;
+    await patch(this, { [`customItems.${id}`]: { name: '', type: 'equipamento', price: 0, text: '' }, 'gear.buy': [...bumpBuy(cr, customItemUuid(id), 1)] });
+  },
+  async wzCustomItemDel(event, target) {
+    const id = target.dataset.id;
+    const cr = readCreation(this.actor);
+    this.gearSlot = null;
+    await patch(this, { [`customItems.-=${id}`]: null, 'gear.buy': bumpBuy(cr, customItemUuid(id), -999) });
+  },
+  /** Abre (ou fecha, com data-slot vazio) a lista de opções de uma vaga do equipamento inicial. */
+  wzGearOpen(event, target) { this.gearSlot = target.dataset.slot || null; this.render(); },
   async wzGearSlot(event, target) {
     const { slot, value } = target.dataset;
     const cur = readCreation(this.actor).gear?.slots?.[slot];

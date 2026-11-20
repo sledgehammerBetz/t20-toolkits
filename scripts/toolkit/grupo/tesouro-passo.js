@@ -10,7 +10,8 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from '../core/t20.js';
-import { registerClientAction, sendToUsers } from '../core/socket.js';
+import { registerClientAction, sendToUsers } from '../core/socket.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const FLAG = 'treasureStep';
 const sessions = new Map();
@@ -111,7 +112,7 @@ function closePrompt(stepId) {
 
 /** Janela do jogador: o que rolar e o botão Rolar. A rolagem vai ao chat marcada com o passo. */
 async function openStepPrompt({ sessionId, stepId, formula, label }) {
-  const DialogV2 = foundry.applications.api.DialogV2;
+  const DialogV2 = toolkitDialog();
   const dialog = new DialogV2({
     window: { title: 'Tesouro', icon: 'fa-solid fa-sack-dollar' },
     content: `<p>O mestre pede que você role o tesouro:</p><p><b>${escapeHtml(label)}</b> (${escapeHtml(formula)})</p>`,

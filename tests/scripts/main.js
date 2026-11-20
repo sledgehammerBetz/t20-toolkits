@@ -25,6 +25,14 @@ import { setupBatch } from './batches/setup.js';
 import { apiBatch } from './batches/api.js';
 import { fichaBatch } from './batches/ficha.js';
 import { chatBatch } from './batches/chat.js';
+import { eventosBatch } from './batches/eventos.js';
+import { testesBatch } from './batches/testes.js';
+import { condicoesBatch } from './batches/condicoes.js';
+import { ataquesBatch } from './batches/ataques.js';
+import { conjuracaoBatch } from './batches/conjuracao.js';
+import { registroBatch } from './batches/registro.js';
+import { mestreBatch } from './batches/mestre.js';
+import { reacoesBatch } from './batches/reacoes.js';
 import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
@@ -49,7 +57,15 @@ const BATCHES = [
   ['t20-toolkit.setup', 'T20 Toolkit: Configuração guiada', setupBatch],
   ['t20-toolkit.api', 'T20 Toolkit: API para macros', apiBatch],
   ['t20-toolkit.ficha', 'T20 Toolkit: Ficha modular', fichaBatch],
-  ['t20-toolkit.chat', 'T20 Toolkit: Visual do chat', chatBatch]
+  ['t20-toolkit.chat', 'T20 Toolkit: Visual do chat', chatBatch],
+  ['t20-toolkit.eventos', 'T20 Toolkit: Camada de eventos', eventosBatch],
+  ['t20-toolkit.testes', 'T20 Toolkit: Testes de perícia e atributo', testesBatch],
+  ['t20-toolkit.condicoes', 'T20 Toolkit: Condições', condicoesBatch],
+  ['t20-toolkit.ataques', 'T20 Toolkit: Ataques e dano por alvo', ataquesBatch],
+  ['t20-toolkit.conjuracao', 'T20 Toolkit: Magias e PM', conjuracaoBatch],
+  ['t20-toolkit.registro', 'T20 Toolkit: Poderes: usos e registro', registroBatch],
+  ['t20-toolkit.mestre', 'T20 Toolkit: Ferramentas do Mestre', mestreBatch],
+  ['t20-toolkit.reacoes', 'T20 Toolkit: Poderes: reações e janela de uso', reacoesBatch]
 ];
 
 Hooks.on('quenchReady', quench => {

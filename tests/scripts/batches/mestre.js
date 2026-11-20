@@ -1,0 +1,161 @@
+/**
+ * Ferramentas do Mestre (Fase 4): lote de dano, cura e PM com RD por tipo; condição em lote; Desfazer geral de PV e
+ * efeitos; fila de pedidos de um jogador (executar e recusar); registro do combate e resumo no fim; a janela abre e
+ * lista os tokens da cena.
+ * Personagens: uma Aventureira e um NPC "Brutamontes" com token na cena vista.
+ */
+import { makeActor, cleanup, tk, waitFor, openApp, wait } from '../helpers.js';
+
+const MODULE_ID = 't20-toolkit';
+
+export function mestreBatch(context) {
+  const { describe, it, assert, before, after } = context;
+
+  describe('Ferramentas do Mestre', function () {
+    this.timeout(60000);
+    let R, M, socket, ana, npc, jogador = null, criado = false, tokens = [], saved = {};
+    const scene = () => canvas?.scene ?? game.scenes.viewed ?? null;
+    const tokenOf = actor => scene()?.tokens.find(t => t.actorId === actor.id) ?? null;
+    const pv = a => Number(a.system.attributes.pv.value);
+    const pm = a => Number(a.system.attributes.pm.value);
+
+    before(async () => {
+      R = await tk('mestre/mestre-rules.js');
+      M = await tk('mestre/mestre-actions.js');
+      socket = await tk('core/socket.js');
+      for (const k of [M.SETTING_LOG, M.SETTING_HISTORY, M.SETTING_QUEUE]) saved[k] = game.settings.get(MODULE_ID, k);
+      await game.settings.set(MODULE_ID, M.SETTING_LOG, 'mestre');
+      await game.settings.set(MODULE_ID, M.SETTING_HISTORY, true);
+      await game.settings.set(MODULE_ID, M.SETTING_QUEUE, 'perguntar');
+      ana = await makeActor('Aventureira do Painel');
+      npc = await Actor.create({ name: '[Teste] Brutamontes do Painel', type: 'npc', folder: ana.folder?.id });
+      await npc.update({ 'system.attributes.pv.max': 60, 'system.attributes.pv.value': 60, 'system.attributes.pm.max': 10, 'system.attributes.pm.value': 10 });
+      if (scene()) {
+        const docs = await Promise.all([ana, npc].map((a, i) => a.getTokenDocument({ x: 100 + i * 200, y: 300, actorLink: true })));
+        tokens = await scene().createEmbeddedDocuments('Token', docs.map(d => d.toObject()));
+      }
+      jogador = game.users.find(u => !u.isGM && u.name === '[Teste] Jogador do Painel') ?? null;
+      if (!jogador) { jogador = await User.create({ name: '[Teste] Jogador do Painel', role: CONST.USER_ROLES.PLAYER }); criado = true; }
+    });
+    after(async () => {
+      for (const [k, v] of Object.entries(saved)) await game.settings.set(MODULE_ID, k, v);
+      for (const c of game.combats.filter(c => c.combatants.some(x => [ana?.id, npc?.id].includes(x.actorId)))) await c.delete();
+      foundry.applications.instances.get('t20tk-mestre')?.close();
+      try { if (tokens.length && scene()) await scene().deleteEmbeddedDocuments('Token', tokens.map(t => t.id).filter(id => scene().tokens.has(id))); }
+      catch (error) { if (canvas?.ready) throw error; }
+      if (criado) await jogador?.delete().catch(() => null);
+      else await jogador?.unsetFlag(MODULE_ID, socket.QUEUE_FLAG).catch(() => null);
+      const cards = game.messages.filter(m => m.flags?.[MODULE_ID]?.filaResultado || m.flags?.[MODULE_ID]?.resumoCombate);
+      if (cards.length) await ChatMessage.deleteDocuments(cards.map(m => m.id));
+      M.clearHistory();
+      await cleanup();
+    });
+
+    it('fila, registro do combate, histórico e fórmula do lote (regras puras)', () => {
+      let q = R.enqueue([], { id: 'a', action: 'grupo.stash', payload: { op: 'take' }, at: 1 });
+      q = R.enqueue(q, { id: 'b', action: 'testes.resultado', at: 2 });
+      assert.deepEqual(q.map(e => e.id), ['a', 'b']);
+      assert.throws(() => R.enqueue(q, { id: 'c', action: 'eventos.usar' }), /não pode esperar/);
+      assert.deepEqual(R.dequeue(q, ['a']).map(e => e.id), ['b']);
+      let l = R.logPool(null, 'k', 'Kalmar', { pv: { value: -7, temp: -2 }, pm: { value: -3, temp: 0 } });
+      l = R.logDealt(l, 'g', 'Goblin', 5);
+      l = R.logDown(l, 'k', 'Kalmar');
+      const rows = R.combatRows(l);
+      assert.strictEqual(rows[0].nome, 'Goblin');
+      assert.include(rows[1], { danoSofrido: 9, pmGasto: 3, quedas: 1 });
+      let h = R.pushHistory([], { type: 'pool', name: 'A', diff: { pv: { value: -5 } } }, { user: 'u', at: 1000 });
+      h = R.pushHistory(h, { type: 'effectCreated', name: 'A', effectName: 'Abalado' }, { user: 'u', at: 2000 });
+      h = R.pushHistory(h, { type: 'pool', name: 'B', diff: { pm: { value: 2 } } }, { user: 'u', at: 6000 });
+      assert.lengthOf(h, 2, 'o que vem junto vira um Desfazer só');
+      assert.strictEqual(R.historyText(h[0]), 'A −5 PV; A: +Abalado');
+      assert.strictEqual(R.damageFormula('12', 'fogo'), '12[fogo]');
+      assert.strictEqual(R.damageFormula('2d6+3', 'fogo'), '(2d6+3)[fogo]');
+      assert.throws(() => R.damageFormula('1; alert(1)'));
+    });
+
+    it('lote: dano com RD do tipo, metade, cura e PM; Desfazer geral devolve o PV', async () => {
+      M.clearHistory();
+      await npc.update({ 'system.tracos.resistencias.fogo.base': 3 });
+      const uuid = tokenOf(npc)?.uuid ?? npc.uuid;
+      await M.applyBatch([uuid], { modo: 'dano', valor: '10', tipo: 'fogo' });
+      await waitFor(() => pv(npc) === 53, { what: '10 de fogo menos RD 3' });
+      await M.applyBatch([uuid], { modo: 'metade', valor: '10' });
+      await waitFor(() => pv(npc) === 48, { what: 'metade de 10' });
+      await M.applyBatch([uuid], { modo: 'cura', valor: '4' });
+      await waitFor(() => pv(npc) === 52, { what: 'a cura' });
+      await M.applyBatch([uuid], { modo: 'pmMenos', valor: '3' });
+      await waitFor(() => pm(npc) === 7, { what: 'os PM gastos' });
+      await wait(1700); // fora da janela de agrupamento
+      await M.applyBatch([uuid], { modo: 'dano', valor: '20' });
+      await waitFor(() => pv(npc) === 32, { what: 'o dano de 20' });
+      await waitFor(() => M.historyList()[0]?.text?.includes('−20 PV'), { what: 'o dano anotado no histórico' });
+      const r = await M.undoLast();
+      assert.include(r.text, '−20 PV');
+      await waitFor(() => pv(npc) === 52, { what: 'o Desfazer geral' });
+      assert.isOk(M.historyList()[0].done, 'marcado como desfeito');
+      await npc.update({ 'system.tracos.resistencias.fogo.base': 0 });
+    });
+
+    it('condição em lote e Desfazer geral tira o efeito', async () => {
+      M.clearHistory();
+      const uuids = [tokenOf(npc)?.uuid ?? npc.uuid, tokenOf(ana)?.uuid ?? ana.uuid];
+      const n = await M.conditionBatch(uuids, 'abalado', { duracao: 'cena' });
+      assert.strictEqual(n, 2);
+      assert.isTrue(npc.statuses.has('abalado') && ana.statuses.has('abalado'));
+      await waitFor(() => M.historyList().length >= 1, { what: 'o efeito anotado' });
+      await M.undoLast();
+      await waitFor(() => !npc.statuses.has('abalado') && !ana.statuses.has('abalado'), { what: 'o Desfazer tirar as duas condições' });
+    });
+
+    it('fila: pedido de jogador sem mestre roda como ele quando o mestre executa; recusar não roda', async () => {
+      const calls = [];
+      R.allowQueue('t20tk.testeFila', 'Pedido de teste');
+      (await tk('core/socket.js')).registerGmAction('t20tk.testeFila', (payload, user) => { calls.push({ payload, user: user.id }); return true; });
+      let q = R.enqueue([], { id: 'p1', action: 't20tk.testeFila', payload: { n: 1 }, at: Date.now() });
+      q = R.enqueue(q, { id: 'p2', action: 't20tk.testeFila', payload: { n: 2 }, at: Date.now() + 1 });
+      await jogador.update({ [`flags.${MODULE_ID}.${socket.QUEUE_FLAG}`]: q });
+      assert.deepEqual(M.pendingQueue().filter(e => e.userId === jogador.id).map(e => e.id), ['p1', 'p2']);
+      const ok = await M.runQueue(jogador.id, ['p1']);
+      assert.deepEqual(ok.map(r => r.ok), [true]);
+      assert.deepEqual(calls, [{ payload: { n: 1 }, user: jogador.id }]);
+      const no = await M.runQueue(jogador.id, ['p2'], { recusar: true });
+      assert.isTrue(no[0].refused);
+      assert.lengthOf(calls, 1, 'recusado não roda');
+      assert.lengthOf(M.pendingQueue().filter(e => e.userId === jogador.id), 0, 'fila vazia');
+      await waitFor(() => game.messages.filter(m => m.flags?.[MODULE_ID]?.filaResultado).length >= 2, { what: 'os cartões do resultado' });
+      assert.isTrue(new socket.QueuedRequest({ label: 'x' }).queued);
+    });
+
+    it('registro do combate: soma dano e cura por personagem e posta o resumo no fim', async function () {
+      if (!scene() || !tokenOf(npc) || !tokenOf(ana)) this.skip();
+      await npc.update({ 'system.attributes.pv.value': 60 });
+      const combat = await Combat.create({ scene: scene().id, active: true });
+      await combat.createEmbeddedDocuments('Combatant', [
+        { tokenId: tokenOf(ana).id, sceneId: scene().id, actorId: ana.id, initiative: 20 },
+        { tokenId: tokenOf(npc).id, sceneId: scene().id, actorId: npc.id, initiative: 10 }
+      ]);
+      await combat.startCombat();
+      await M.applyBatch([tokenOf(npc).uuid], { modo: 'dano', valor: '9' });
+      await M.applyBatch([tokenOf(npc).uuid], { modo: 'cura', valor: '2' });
+      await waitFor(() => M.combatLog(combat)?.linhas.find(r => r.nome === npc.name)?.cura === 2, { what: 'o registro do combate' });
+      assert.include(M.combatLog(combat).linhas.find(r => r.nome === npc.name), { danoSofrido: 9, cura: 2 });
+      const before = game.messages.filter(m => m.flags?.[MODULE_ID]?.resumoCombate).length;
+      await combat.delete();
+      await waitFor(() => game.messages.filter(m => m.flags?.[MODULE_ID]?.resumoCombate).length > before, { what: 'o resumo do combate' });
+      const card = game.messages.filter(m => m.flags?.[MODULE_ID]?.resumoCombate).at(-1);
+      assert.isTrue(card.whisper.length > 0, 'só para o mestre');
+      assert.include(card.content, 'sofreu 9');
+    });
+
+    it('a janela abre, lista a cena e marca todos', async function () {
+      const app = await openApp(() => game.t20Toolkit.mestre.open(), { selector: '.t20tk-mestre' });
+      try {
+        const rows = [...app.element.querySelectorAll('.t20tk-ms-row')];
+        if (scene() && tokenOf(npc)) assert.isTrue(rows.some(r => r.dataset.uuid === tokenOf(npc).uuid), 'o NPC da cena aparece');
+        app.element.querySelector('[data-action="selectAll"]').click();
+        await waitFor(() => app.selected.size === rows.length && app.element.querySelectorAll('[data-pick]:checked').length === rows.length, { what: 'todos marcados' });
+        assert.isFalse(app.element.querySelector('[data-action="batch"][data-mode="dano"]').disabled);
+      } finally { await app.close(); }
+    });
+  });
+}

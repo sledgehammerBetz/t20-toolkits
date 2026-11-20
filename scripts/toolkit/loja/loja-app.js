@@ -13,7 +13,8 @@ import { CATEGORIES, CATEGORY, buyUnitTC, settle, shopRates, lineAdjText, sellsS
 import { upgradesFor, MATERIALS, materialPrice, CATEGORIES as FORGE_CATS, forgeQuote } from '../fabricacao/forja-rules.js';
 import { enchantsFor, enchantLabel } from '../fabricacao/forja-actions.js';
 import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, rollPerkTest, checkout, forgive, toStock,
-  shopSpells, addSpellToCart, extraGoods, addForgeToCart, upgradeable, addUpgradeToCart } from './loja-actions.js';
+  shopSpells, addSpellToCart, extraGoods, addForgeToCart, upgradeable, addUpgradeToCart } from './loja-actions.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['vitrine', 'Vitrine'], ['magias', 'Magias'], ['aprimorar', 'Aprimorar'], ['vender', 'Vender'], ['balcao', 'Balcão'], ['mestre', 'Mestre']];
@@ -419,7 +420,7 @@ export class LojaApp extends ApplicationV2 {
    * `quote(pick)` → { text } para a prévia (null se nada novo); `problems(pick)` → lista. Devolve as escolhas finais ou null.
    */
   async #pickForge({ title, cat, before = { upgrades: [], material: '', enchants: [] }, quote, problems }) {
-    const Dialog = foundry.applications.api.DialogV2;
+    const Dialog = toolkitDialog();
     const enchOk = this.shop.magic && FORGE_CATS[cat]?.enchant;
     const ups = upgradesFor(cat);
     const enchants = enchOk ? enchantsFor(cat) : [];
@@ -466,7 +467,7 @@ export class LojaApp extends ApplicationV2 {
 
   /** Aprimoramentos da poção: janela com um campo por aprimoramento. Devolve { id: vezes } ou null. */
   async #pickAugments(offer) {
-    const Dialog = foundry.applications.api.DialogV2;
+    const Dialog = toolkitDialog();
     const field = a => (a.repeat
       ? `<label class="t20tk-pl-field">${escapeHtml(a.name)} <small>(+${a.cost} PM cada)</small> <input type="number" name="${escapeHtml(a.id)}" value="0" min="0" step="1"></label>`
       : `<label class="t20tk-bz-check"><input type="checkbox" name="${escapeHtml(a.id)}"> ${escapeHtml(a.name)} <small>(+${a.cost} PM)</small></label>`);

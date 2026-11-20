@@ -11,7 +11,7 @@
  * Sem trocar métodos do sistema: só ganchos e uma subclasse da régua.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, messageItem } from '../core/t20.js';
+import { escapeHtml, messageItem, isToolkitMessage } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { chatCard } from '../ui/chat.js';
 import {
@@ -19,7 +19,8 @@ import {
   poolSnapshot, touchesPools, poolDiff, hasDiff, undoUpdate, diffRows, diffTitle, diffTone,
   formatRange, cleanFormula, critLabel, stepSquares, pathSquares,
   halfCostRefund, usedAsTruque, isHalfCostChange, redoUpdate, changedRolls, resizedArea
-} from './mesa-rules.js';
+} from './mesa-rules.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const rules = () => getTableRules();
 const log = (...a) => console.error('[T20 Toolkit] Mesa:', ...a);
@@ -42,7 +43,7 @@ const rollLabel = (roll, i) => `${roll.options?.title || roll.options?.flavor ||
 async function pickRoll(message, title) {
   if (message.rolls.length === 1) return 0;
   const options = message.rolls.map((r, i) => `<option value="${i}">${escapeHtml(rollLabel(r, i))}</option>`).join('');
-  const out = await foundry.applications.api.DialogV2.prompt({
+  const out = await toolkitDialog().prompt({
     window: { title },
     content: `<div class="form-group"><label>Rolagem</label><select name="roll">${options}</select></div>`,
     ok: { label: 'Escolher', callback: (_e, button) => Number(button.form.elements.roll.value) },
@@ -81,7 +82,7 @@ async function askValues(roll) {
   if (!dice.length) { ui.notifications.warn('Esta rolagem não tem dados para trocar.'); return null; }
   const fields = dice.map((d, i) => `<div class="form-group"><label>${d.number}d${d.faces}</label><input type="text" name="d${i}" value="${escapeHtml(d.results.map(r => r.result).join(', '))}" autocomplete="off"></div>`).join('');
   for (;;) {
-    const raw = await foundry.applications.api.DialogV2.prompt({
+    const raw = await toolkitDialog().prompt({
       window: { title: 'Inserir resultado' },
       content: `<p class="hint">Valores de cada dado, separados por vírgula. Vale para dados físicos ou correções do mestre.</p>${fields}`,
       ok: { label: 'Aplicar', callback: (_e, button) => dice.map((_, i) => button.form.elements[`d${i}`].value) },
@@ -539,7 +540,7 @@ export function halfCostRefundFor(actor, item, message) {
  * Devolve a diferença e explica no chat.
  */
 async function onHalfCost(message, userId) {
-  if (userId !== game.user.id || !rules().halfCostFix || message.flags?.[MODULE_ID]) return;
+  if (userId !== game.user.id || !rules().halfCostFix || isToolkitMessage(message)) return;
   if (!game.settings.get('tormenta20', 'automaticManaSpend')) return;
   const actor = ChatMessage.getSpeakerActor(message.speaker);
   if (!actor?.isOwner) return;

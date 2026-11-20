@@ -8,7 +8,7 @@
  * Só com a automação de melhorias do item ligada. Regras em melhorias-rules.js (CHAT_ENCHANTS).
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, messageItem } from '../core/t20.js';
+import { escapeHtml, messageItem, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
 import { enchantLabel } from '../fabricacao/forja-actions.js';
@@ -243,7 +243,7 @@ export function installEncantosChat() {
   if (installed) return;
   installed = true;
   Hooks.on('createChatMessage', async (message, _options, userId) => {
-    if (userId !== game.user.id || message.flags?.[MODULE_ID]) return;
+    if (userId !== game.user.id || isToolkitMessage(message)) return;
     const actor = ChatMessage.getSpeakerActor(message.speaker);
     const item = actor && messageItem(actor, message);
     const data = item ? encantoData(actor, item, message) : null;

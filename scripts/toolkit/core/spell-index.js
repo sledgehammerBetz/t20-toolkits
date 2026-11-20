@@ -14,12 +14,31 @@ const SPELL_FIELDS = [
 ];
 const PLANNER_FIELDS = ['system.subtipo', 'system.description.value', 'system.pvPorNivel', 'system.pmPorNivel', 'system.pericias', 'system.atributos', 'system.atributosDinamicos', 'system.grants', 'system.proficiencia', 'system.proposito'];
 /** Fabricação e Loja: preço (a matéria-prima custa um terço) e quantidade do pacote (Flechas: 20). */
-const ITEM_FIELDS = ['system.preco', 'system.qtd'];
+const ITEM_FIELDS = ['system.preco', 'system.qtd', 'folder'];
 export const INDEX_FIELDS = Object.freeze([...new Set([...SPELL_FIELDS, ...PLANNER_FIELDS, ...ITEM_FIELDS])]);
 /** Nome do índice no cache do navegador: muda junto com a lista de campos, para não ler um índice antigo sem os campos novos. */
-const INDEX_KIND = 'index-3';
+const INDEX_KIND = 'index-4';
 
 let cache = null;
+
+/**
+ * Pastas de itens mágicos dentro de um compêndio. Os suplementos (Ameaças, Heróis, Deuses de Arton...) põem itens
+ * comuns e mágicos no mesmo compêndio e separam por pasta: "Itens Mágicos", "Artefatos", "Itens Litúrgicos",
+ * "Itens dos Avatares", "Acessórios/Armas Específicos". Uma pasta conta se ela ou uma pasta acima dela tiver esse nome.
+ */
+const MAGIC_FOLDER = /magic|artefato|avatar|liturgic|especific/;
+export function magicFolderIds(pack) {
+  const out = new Set();
+  const folders = pack?.folders;
+  if (!folders) return out;
+  const parentOf = f => (typeof f?.folder === 'string' ? folders.get?.(f.folder) : f?.folder) ?? null;
+  for (const f of folders) {
+    for (let cur = f, depth = 0; cur && depth < 10; cur = parentOf(cur), depth++) {
+      if (MAGIC_FOLDER.test(fold(cur.name))) { out.add(f.id ?? f._id); break; }
+    }
+  }
+  return out;
+}
 
 /** Converte uma entrada de índice em um registro simples. Exportada para testes. */
 export function toSpellRecord(entry, pack) {
@@ -158,11 +177,12 @@ export async function getPlannerIndex({ refresh = false, gameRef = globalThis.ga
   const loose = [];
   for (const { pack, entries: index } of await getCompendiumIndex({ refresh, gameRef })) {
     const label = pack.metadata?.label ?? pack.collection;
+    const magicFolders = magicFolderIds(pack);
     for (const e of index) {
       const uuid = e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`;
       if (e.type === 'classe') classes.push(Object.freeze({ uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, pv: e.system?.pvPorNivel, pm: e.system?.pmPorNivel, skills: e.system?.pericias ?? null }));
       else if (e.type === 'race') races.push(Object.freeze({ uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, atributos: e.system?.atributos ?? {}, dynamic: [...(e.system?.atributosDinamicos?.value ?? [])], dynamicText: e.system?.atributosDinamicos?.description ?? '', core: pack.collection.startsWith('tormenta20.'), grants: (e.system?.grants ?? []).flatMap(g => (g.choices ?? []).map(c => c.uuid)) }));
-      else if (['arma', 'equipamento', 'tesouro', 'consumivel'].includes(e.type)) gear.push(Object.freeze({ uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, pack: pack.collection, core: pack.collection.startsWith('tormenta20.'), type: e.type, prof: e.system?.proficiencia ?? null, proposito: e.system?.proposito ?? null, price: Number(e.system?.preco) || 0, qty: Number(e.system?.qtd) || 1 }));
+      else if (['arma', 'equipamento', 'tesouro', 'consumivel'].includes(e.type)) gear.push(Object.freeze({ uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, pack: pack.collection, core: pack.collection.startsWith('tormenta20.'), type: e.type, prof: e.system?.proficiencia ?? null, proposito: e.system?.proposito ?? null, price: Number(e.system?.preco) || 0, qty: Number(e.system?.qtd) || 1, magic: magicFolders.has(e.folder) }));
       else if (e.type === 'poder' && ['classe', 'geral', 'ability', 'origem', 'concedido', 'complicacao', 'distincao', 'racial'].includes(e.system?.tipo)) {
         let tipo = e.system.tipo;
         let subtipo = fold(e.system?.subtipo ?? '');

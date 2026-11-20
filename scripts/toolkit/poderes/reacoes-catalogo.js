@@ -1,0 +1,132 @@
+/**
+ * Poderes de Reação do compêndio do sistema (Tormenta20 1.5.015) que o texto sozinho não resolve — entradas do Toolkit
+ * para o registro de poderes (registro-rules.js BUILTIN). Dados puros, sem imports.
+ *
+ * Conferido com o texto dos itens nos compêndios poderes, poderes-distincao, distincoes, herois-de-arton,
+ * deuses-de-arton e habilidades-de-criaturas (2026-11-17). Cada entrada:
+ *   [nome(s) do poder, reacao, texto, limite?]
+ * reacao.gatilho 'manual' = lembrete: o Toolkit não pergunta (o gatilho é movimento, investida, manobra, uma escolha
+ * antes da rolagem...), mas a reação aparece em poderes.reacoes(actor) com o texto de quando usar.
+ * A ordem de quem vence: entrada do mestre no registro > flag do item > esta lista > texto do poder.
+ */
+
+const r = (poder, reacao, texto, extra = {}) => ({ poder, reacao, texto, ...extra });
+
+export const REACTION_CATALOG = Object.freeze([
+  /* ---------- dano sofrido: corrige o quanto reduz ---------- */
+  r('Força dos Penhascos', { gatilho: 'danoSofrido', reduzir: 10, pergunta: 'Em contato com o solo ou pedra: usar Força dos Penhascos? Cada PM gasto reduz 10 (até sua Sabedoria); o Toolkit devolve 10 por uso.' },
+    'Sofrer dano tocando o solo ou pedra: 10 de redução por PM (o Toolkit devolve 10; o resto o mestre ajusta).'),
+  r('Instante Estoico', { gatilho: 'danoSofrido', reduzir: 10, pergunta: 'Dano não mágico? Usar Instante Estoico (RD 10 contra esse dano)?' },
+    'Sofrer dano não mágico: RD 10 contra esse dano.'),
+  r('Amigo Protetor', { gatilho: 'danoSofrido', reduzir: 'metade', pergunta: 'Melhor amigo em alcance curto: usar Amigo Protetor? Você sofre só metade; o resto vai para ele.' },
+    'Sofrer dano com o melhor amigo em alcance curto: metade do dano vai para ele (o mestre aplica no amigo).'),
+  r('Sacrificar Servo', { gatilho: 'danoSofrido', reduzir: 'tudo', pergunta: 'Sacrificar um esqueleto conjurado para reduzir esse dano a 0?' },
+    'Uma vez por rodada, ao sofrer dano: sacrifica um esqueleto e o dano vira 0.'),
+  r('Herói da Realidade', { gatilho: 'danoSofrido', reduzir: 'metade', pergunta: 'Usar Herói da Realidade (5 PM, menos 1 a cada dois poderes de guardião) e reduzir esse dano à metade? Fonte extraplanar: ignora o dano todo (o mestre ajusta).' },
+    'Sofrer dano: metade (extraplanar: ignora). A outra opção, repetir um teste de resistência falho, fica com o jogador.'),
+
+  /* ---------- ataques contra você ---------- */
+  r('Presença Aristocrática', { gatilho: 'atacado', pergunta: 'Usar Presença Aristocrática (2 PM)? O atacante faz Vontade (CD Car); se falhar, não consegue machucá-lo e perde a ação. Uma vez por cena contra cada criatura.' },
+    'Uma criatura inteligente tenta machucá-lo: Vontade ou perde a ação.'),
+  r('Gingado Elusivo', { gatilho: 'atacado', pergunta: 'Sob a Dança Marcial: usar Gingado Elusivo (2 PM) para +5 na Defesa e em Reflexos contra este efeito? Depois você salta para um espaço adjacente.' },
+    'Sofrer um efeito hostil sob a Dança Marcial: +5 na Defesa e em Reflexos, depois salta 1 espaço.'),
+  r('Herói de Arton', { gatilho: 'atingido', pergunta: 'Usar Herói de Arton (2 PM)? Um acerto crítico que você sofreu vira acerto normal (ou reduz à metade o dano de uma fonte da Tormenta).' },
+    'Uma vez por rodada: crítico sofrido vira normal, repetir um teste de resistência ou metade do dano da Tormenta.'),
+
+  /* ---------- testes de resistência (cartão de resistência do Toolkit) ---------- */
+  r(['Evasão', 'Evasão (Ladino)'], { gatilho: 'resistencia', teste: 'refl', resultado: 'passou', pergunta: 'Passou em Reflexos: com Evasão você não sofre dano algum (sem armadura pesada nem Imóvel). Usar?' },
+    'Passar em Reflexos contra um efeito de metade do dano: dano nenhum (ajuste o dano aplicado).'),
+  r(['Evasão Aprimorada', 'Evasão Aprimorada (Ladino)'], { gatilho: 'resistencia', teste: 'refl', pergunta: 'Evasão Aprimorada: passou = dano nenhum; falhou = só metade do dano (sem armadura pesada nem Imóvel). Usar?' },
+    'Reflexos contra um efeito de metade do dano: nenhum se passar, metade se falhar.'),
+  r('Proteção Fraterna', { gatilho: 'resistencia', pergunta: 'Usar Proteção Fraterna (2 PM)? Você e o melhor amigo (alcance curto) fazem o teste e os dois usam o melhor resultado.' },
+    'Você ou o melhor amigo sofre um efeito com teste de resistência: os dois usam o melhor resultado.'),
+  r('Aparar Magia', { gatilho: 'resistencia', resultado: 'falhou', pergunta: 'Falhou contra uma habilidade mágica: usar Aparar Magia (2 PM) e trocar o resultado por um teste de ataque? Superar a CD por 10 reflete o efeito.' },
+    'Uma vez por rodada, falhar contra uma habilidade mágica: o teste de ataque vale como resistência.'),
+  r('Refletir Magia', { gatilho: 'resistencia', resultado: 'passou', pergunta: 'Passou contra uma habilidade mágica: usar Refletir Magia (6 PM) e devolver o efeito à fonte?' },
+    'Passar contra uma habilidade mágica: o efeito volta para a fonte.'),
+
+  /* ---------- aliados ---------- */
+  r('Oportunismo', { gatilho: 'aliadoAcertou', alcance: 1.5, pergunta: 'Um aliado acertou um inimigo adjacente a você: usar Oportunismo (2 PM) para um ataque corpo a corpo contra ele?' },
+    'Uma vez por rodada, um aliado causa dano num inimigo adjacente a você: ataque corpo a corpo contra ele.'),
+  r('Instigar Violência', { gatilho: 'aliadoCritico', alcance: 9, pergunta: 'Um aliado em alcance curto fez um acerto crítico: usar Instigar Violência (3 PM) para ele fazer mais um ataque contra o mesmo inimigo?' },
+    'Uma vez por rodada por aliado, crítico de um aliado em alcance curto: ele ataca de novo.'),
+
+  /* ---------- magia inimiga ---------- */
+  r('Contramágica Aprimorada', { gatilho: 'magiaInimiga', pergunta: 'Um inimigo lançou uma magia: usar Contramágica Aprimorada (Dissipar Magia como reação)?' },
+    'Uma vez por rodada, contramágica como reação quando um inimigo lança uma magia.'),
+
+  /* ---------- seus ataques ---------- */
+  r('Voadora', { gatilho: 'ataque', arma: ['desarmado'], pergunta: 'Foi uma investida desarmada? Usar Voadora (2 PM): +1d6 de dano a cada 3 m percorridos (limite: seu nível).' },
+    'Investida desarmada: +1d6 de dano por 3 m percorridos.'),
+  r('Golpe Relâmpago', { gatilho: 'ataque', arma: ['desarmado'], pergunta: 'Ação agredir com ataque desarmado: usar Golpe Relâmpago (1 PM) para um ataque desarmado adicional?' },
+    'Agredir com ataque desarmado: um ataque desarmado adicional.'),
+  r('Flecha Fantasma', { gatilho: 'ataque', arma: ['arco'], pergunta: 'Usar Flecha Fantasma (4 PM)? +4 no ataque com esta flecha, ignorando RD e cobertura do alvo.' },
+    'Ataque com arco: +4 no ataque, ignora RD e cobertura (some ao total depois).'),
+  r('Arma Tradicional', { gatilho: 'ataque', arma: ['foice'], pergunta: 'Ataque com foice: usar Arma Tradicional (2 PM) para lançar uma magia de ácido, eletricidade, fogo ou frio como ação livre?' },
+    'Ataque com foice: magia elemental como ação livre.'),
+  r('Corte Ágil', { gatilho: 'ataque', arma: ['agilLeve'], pergunta: 'Ataque com arma ágil ou leve: usar Corte Ágil (1 PM) para se mover até metade do deslocamento sem provocar reações?' },
+    'Uma vez por rodada, ataque com arma ágil ou leve: move metade do deslocamento.'),
+  r('Estampido Ensurdecedor', { gatilho: 'ataque', arma: ['fogo'], distancia: true, pergunta: 'Ataque com arma de fogo: usar Estampido Ensurdecedor (1 PM)? Criaturas adjacentes ficam abaladas e surdas (Fort CD Car reduz para 1 rodada).' },
+    'Ataque à distância com arma de fogo: adjacentes abalados e surdos.'),
+  r('Criar Oportunidade', { gatilho: 'ataque', pergunta: 'O alvo está sob o seu Xadrez de Batalha? Usar Criar Oportunidade (1 PM) para +1d10 de dano neste ataque?' },
+    'Ataque seu (ou de um aliado em alcance curto; esse o mestre lembra) contra criatura sob o Xadrez de Batalha: +1d10 de dano.'),
+  r('Golpe Baixo', { gatilho: 'acerto', arma: ['desarmado'], pergunta: 'Acertou o ataque desarmado: usar Golpe Baixo (2 PM)? O oponente faz Fortitude (CD For) ou fica atordoado por 1 rodada (1 vez por cena).' },
+    'Acertar um ataque desarmado: Fortitude ou atordoado.'),
+  r('Rasteira', { gatilho: 'acerto', arma: ['desarmado'], pergunta: 'Acertou o ataque desarmado (alvo até uma categoria maior): usar Rasteira (2 PM) e deixá-lo caído?' },
+    'Acertar um ataque desarmado: o alvo fica caído.'),
+  r('Trocação', { gatilho: 'acerto', arma: ['desarmado'], pergunta: 'Acertou o ataque desarmado: usar Trocação para outro ataque desarmado contra o mesmo alvo (PM = ataques já feitos no turno)?' },
+    'Acertar um ataque desarmado: mais um ataque, pagando 1, 2, 3... PM.'),
+  r('Roubo de Mana', { gatilho: 'acerto', pergunta: 'Causou dano com ataque furtivo? Roubo de Mana: 1 PM temporário por 1d6 do furtivo, e a criatura perde 1 PM por dado (1 vez por cena por criatura).' },
+    'Dano com ataque furtivo: 1 PM temporário por d6 do furtivo.'),
+  r('Ladrão Arcano', { gatilho: 'acerto', pergunta: 'Ataque furtivo num conjurador: usar Ladrão Arcano e roubar uma magia que você o viu lançar (1 PM por círculo, até 4º)?' },
+    'Dano com ataque furtivo num conjurador: rouba uma magia até o fim da cena.'),
+  r('Ordens de Engajamento', { gatilho: 'acerto', pergunta: 'O alvo está sob o seu Xadrez de Batalha? Usar Ordens de Engajamento (2 PM) para um aliado em alcance curto atacá-lo?' },
+    'Uma vez por rodada, acertar criatura sob o Xadrez de Batalha: um aliado ataca.'),
+  r('Passo Das Ondas', { gatilho: 'acerto', pergunta: 'Acertou: usar Passo das Ondas (2 PM) para se mover até metade do deslocamento, ignorando terreno difícil e sem provocar reações?' },
+    'Uma vez por rodada, acertar um inimigo: move metade do deslocamento.'),
+  r(['Inércia do Aço (Guerreiro)', 'Inércia do Aço (Cavaleiro)', 'Inércia do Aço'], { gatilho: 'acerto', arma: ['duasMaos'], pergunta: 'Acertou com arma de duas mãos: usar Inércia do Aço (3 PM) para causar metade desse dano em cada inimigo adjacente ao alvo?' },
+    'Acertar com arma de duas mãos: metade do dano nos inimigos adjacentes ao alvo.'),
+
+  /* ---------- suas magias e poderes ---------- */
+  r('Flecha Explosiva', { gatilho: 'magia', pergunta: 'É uma magia de área? Usar Flecha Explosiva e lançá-la pelo arco arcano (ataque com o arco; o centro é onde a flecha acerta)?' },
+    'Uma vez por rodada, magia de área lançada pelo arco arcano.'),
+  r('Trama Célere', { gatilho: 'magia', pergunta: 'Lançou com ação padrão: usar Trama Célere (2 PM) para lançar uma segunda magia de 1º círculo como ação livre?' },
+    'Uma vez por rodada, magia com ação padrão: segunda magia de 1º círculo como ação livre.'),
+  r('Ressoar', { gatilho: 'magia', pergunta: 'A magia tem só você como alvo? Usar Ressoar (2 PM, Atuação CD 15 + custo) para um aliado sob sua Inspiração receber o efeito básico?' },
+    'Magia só em você: um aliado inspirado também recebe o efeito básico.'),
+  r('Luz Purificadora', { gatilho: 'usouPoder', poderUsado: ['Golpe Divino'], pergunta: 'Usar Luz Purificadora (+1 PM): o dano do Golpe Divino vira luz e ignora 10 de RD?' },
+    'Golpe Divino: dano de luz, ignora 10 de RD.'),
+  r('Rajada Divina', { gatilho: 'usouPoder', poderUsado: ['Golpe Divino'], pergunta: 'Golpe Divino com Luz Purificadora: usar Rajada Divina (+1 PM) para alcance curto?' },
+    'Golpe Divino com Luz Purificadora: alcance curto.'),
+  r('Sentença Dobrada', { gatilho: 'usouPoder', poderUsado: ['Julgamento Divino'], pergunta: 'Usar Sentença Dobrada (+1 PM) para proferir um segundo julgamento com a mesma ação (pagando os dois)?' },
+    'Ao proferir um julgamento: um segundo julgamento na mesma ação.'),
+  r('Mestre Assassino', { gatilho: 'usouPoder', poderUsado: ['Assassinar'], pergunta: 'Mestre Assassino (+2 PM cada): ação livre, dois dados no ataque, ignorar imunidade a crítico. Usar?' },
+    'Assassinar: +2 PM por modificador (ação livre, 2 dados no ataque, ignora imunidade a crítico).'),
+
+  /* ---------- seus testes de perícia ---------- */
+  r('Chutes e Palavrões', { gatilho: 'pericia', pericias: ['enge'], pergunta: 'Teste de Ofício (engenhoqueiro) para ativar uma engenhoca: usar Chutes e Palavrões (1 PM) e repetir o teste?' },
+    'Uma vez por rodada: repete um teste de Ofício (engenhoqueiro) de ativar engenhoca.'),
+  r('Enganar os Olhos', { gatilho: 'pericia', pericias: ['acro'], pergunta: 'Foi Acrobacia para passar por um inimigo? Com Enganar os Olhos ele o considera invisível por 1 rodada (Reflexos CD Des evita).' },
+    'Acrobacia para passar por um inimigo: invisível para ele por 1 rodada.'),
+
+  /* ---------- lembretes (o Toolkit não pergunta) ---------- */
+  r('Especialista', { gatilho: 'manual' }, 'Antes do teste de uma das perícias escolhidas: 1 PM dobra o bônus de treinamento (não em ataques).'),
+  r('A Pessoa Certa para o Trabalho', { gatilho: 'manual' }, 'Ataque furtivo ou perícia de ladino: 5 PM para +10 no teste (decidir antes de rolar).'),
+  r('Ataque Reflexo', { gatilho: 'manual' }, 'Alvo no seu alcance fica desprevenido ou sai do alcance por vontade própria: 1 PM, ataque corpo a corpo (o Toolkit não acompanha movimento).'),
+  r('Piqueiro', { gatilho: 'manual' }, 'Uma vez por rodada, inimigo entra no alcance da arma alongada: 1 PM, ataque (+2 dados se veio em investida).'),
+  r('O Longo Braço da Lei', { gatilho: 'manual' }, 'Uma vez por rodada, criatura em alcance curto se move mais de 1,5 m: 2 PM, ataque com pistola ou cimitarra.'),
+  r('Avanço do Predador', { gatilho: 'manual' }, 'Uma vez por rodada, a presa marcada se afasta: 1 PM, você se move na direção dela.'),
+  r('Trocação Tumultuosa', { gatilho: 'manual' }, 'Agredir desarmado: 2 PM antes de rolar para atingir todas as criaturas adjacentes (aliados também).'),
+  r('Investida Sagrada', { gatilho: 'manual' }, 'Investida montada: 1 PM, voo igual ao deslocamento até o fim do turno e +1d8 de dano.'),
+  r('Investida Ricochete', { gatilho: 'manual' }, 'Uma vez por rodada, investida que acerta: 2 PM, ataca outra criatura ao alcance.'),
+  r('Manobra Dupla', { gatilho: 'manual' }, 'Uma vez por rodada, manobra de combate com arma versátil: 1 PM, outra manobra extra.'),
+  r('Ruas Furiosas', { gatilho: 'manual' }, 'Destruir com quebrar um objeto empunhado por inimigo: 1d6 × Constituição PV temporários.'),
+  r('Símbolo de Esperança', { gatilho: 'manual' }, 'Início de cena ou derrubar inimigo com ataque corpo a corpo, de traje das sombras: 3 PM, +2 Defesa e resistências para o grupo até o fim da cena.'),
+  r('Liberdade Divina', { gatilho: 'manual' }, '2 PM: imunidade a efeitos de movimento por uma rodada.'),
+  r('Futuro Melhor', { gatilho: 'manual' }, '1 PM: +2 num teste já rolado cujo resultado o mestre ainda não declarou.'),
+  r('Escapatória de Hyninn', { gatilho: 'manual' }, '1 PM: +5 num teste de Reflexos ou de Ladinagem para desarmar armadilhas.'),
+  r('Infusão Distante', { gatilho: 'manual' }, 'Item alquímico ou poção de alvo adjacente: 1 PM, alvo em alcance curto (médio com Granadeiro).'),
+  r('Mestre Envenenador', { gatilho: 'manual' }, 'Afetar uma criatura com veneno: +2 PM por modificador (mais um dado, CD +5, ignora imunidade).'),
+  r('Forçar a Calibragem', { gatilho: 'manual' }, 'Teste de ativar engenhoca: –5 no teste para CD +2 (decidir antes de rolar).'),
+  r('Herói dos Reinos', { gatilho: 'manual' }, 'Habilidade usada contra um efeito da Tormenta: –1 PM no custo (1 vez por rodada). PM temporários na 1ª rodada.')
+]);

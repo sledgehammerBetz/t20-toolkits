@@ -26,6 +26,101 @@ export function validatePoints(base, budget = POINT_BUDGET) {
   return { ok: errors.length === 0, errors, spent, left };
 }
 
+/**
+ * Atributos mínimos de um texto de pré-requisito ("For 1, treinado em Luta" → [{ attr: 'for', min: 1 }]).
+ * Só as partes que pedem um atributo sozinho: "For 1 ou Des 1" fica de fora (a escolha é do jogador).
+ */
+export function attributeRequirements(text) {
+  const out = [];
+  for (const piece of String(text ?? '').split(/,|\se\s(?=[A-ZÁÉÍÓÚ0-9])/).map(s => s.trim()).filter(Boolean)) {
+    if (/\sou\s/i.test(piece)) continue;
+    const m = fold(piece).match(/^(for|des|con|int|sab|car)\s*(-?\d+)$/);
+    if (m) out.push({ attr: m[1], min: Number(m[2]) });
+  }
+  return out;
+}
+
+/**
+ * Partes "A ou B" só de atributos ("For 1 ou Des 1"): o jogador escolhe qual cumprir.
+ * @returns {{i:number, text:string, alts:{attr:string, min:number}[]}[]}  `i` = posição da parte no texto
+ */
+export function attributeChoices(text) {
+  const out = [];
+  String(text ?? '').split(/,|\se\s(?=[A-ZÁÉÍÓÚ0-9])/).map(s => s.trim()).filter(Boolean).forEach((piece, i) => {
+    if (!/\sou\s/i.test(piece)) return;
+    const alts = piece.split(/\s+ou\s+/i).map(s => fold(s).trim().match(/^(for|des|con|int|sab|car)\s*(-?\d+)$/));
+    if (alts.every(Boolean)) out.push({ i, text: piece, alts: alts.map(m => ({ attr: m[1], min: Number(m[2]) })) });
+  });
+  return out;
+}
+
+/**
+ * Pisos de atributo pedidos pelos poderes: o maior mínimo de cada atributo e quanto a base precisa ter
+ * descontando os bônus (raça, idade, origem, efeitos de poderes).
+ * @param {{attr:string, min:number, power:string}[]} reqs
+ * @param {Record<string,number>} bonus  tudo o que soma à base no total final
+ * @returns {Record<string,{min:number, base:number, powers:string[]}>}
+ */
+export function attributeFloors(reqs, bonus = {}) {
+  const out = {};
+  for (const r of reqs ?? []) {
+    if (!ATTRS.includes(r.attr)) continue;
+    const f = out[r.attr] ??= { min: -Infinity, base: 0, powers: [] };
+    if (r.min > f.min) { f.min = r.min; f.powers = []; }
+    if (r.min === f.min && r.power && !f.powers.includes(r.power)) f.powers.push(r.power);
+  }
+  for (const [a, f] of Object.entries(out)) f.base = f.min - (Number(bonus[a]) || 0);
+  return out;
+}
+
+/**
+ * Compra de pontos com os pisos: cada atributo sobe até a base pedida (no máximo 4).
+ * Não mexe no que o jogador gravou: tirando o poder, o valor dele volta.
+ * @returns {{base:Record<string,number>, raised:string[], impossible:string[]}}
+ */
+export function applyFloors(base, floors) {
+  const out = Object.fromEntries(ATTRS.map(a => [a, Number(base?.[a] ?? 0)]));
+  const raised = [], impossible = [];
+  for (const [a, f] of Object.entries(floors ?? {})) {
+    if (f.base > 4) impossible.push(a);
+    const want = Math.min(4, f.base);
+    if (out[a] < want) { out[a] = want; raised.push(a); }
+  }
+  return { base: out, raised, impossible };
+}
+
+/**
+ * Rolagem: põe nos atributos pedidos pelos poderes o menor resultado que cumpre (ou o maior, se nenhum cumpre),
+ * do mínimo mais alto para o mais baixo; os outros atributos ficam com o que tinham ou com o que sobrou.
+ * @param {number[]} values  valor de cada resultado rolado
+ * @param {Record<string,number|string>} assign  atributo → índice do resultado
+ * @param {Record<string,{base:number}>} floors  base necessária por atributo
+ * @returns {Record<string,number>}
+ */
+export function placeRollsForFloors(values, assign = {}, floors = {}) {
+  const free = new Set(values.map((_, i) => i));
+  const out = {};
+  const wanted = Object.entries(floors).filter(([a]) => ATTRS.includes(a)).sort((x, y) => y[1].base - x[1].base);
+  for (const [a, f] of wanted) {
+    const pool = [...free].sort((i, j) => values[i] - values[j]);
+    const i = pool.find(k => values[k] >= f.base) ?? pool.at(-1);
+    if (i === undefined) continue;
+    out[a] = i; free.delete(i);
+  }
+  for (const a of ATTRS) {
+    if (a in out) continue;
+    const cur = assign?.[a] === '' || assign?.[a] === undefined ? null : Number(assign[a]);
+    if (cur !== null && free.has(cur)) { out[a] = cur; free.delete(cur); }
+  }
+  for (const a of ATTRS) {
+    if (a in out || !free.size) continue;
+    const had = assign?.[a] !== '' && assign?.[a] !== undefined;
+    if (!had) continue; // quem não tinha resultado continua sem
+    const i = [...free][0]; out[a] = i; free.delete(i);
+  }
+  return out;
+}
+
 /** Próximo valor ao subir/descer um atributo na compra de pontos (−1 a 4). */
 export function stepPoint(value, delta) {
   const v = Math.max(-1, Math.min(4, (Number(value) || 0) + Math.sign(delta)));

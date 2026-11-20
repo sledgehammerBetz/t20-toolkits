@@ -9,6 +9,18 @@ export const TOOLKIT_THEME_SETTING = 'theme';
 export const TOOLKIT_THEMES = Object.freeze(['light', 'dark']);
 export const TOOLKIT_PRESET_SETTING = 'preset';
 export const DEFAULT_PRESET = 'rubro';
+export const TOOLKIT_SCALE_SETTING = 'uiScale';
+export const DEFAULT_SCALE = '1';
+
+/** Tamanho da interface: multiplica a escala de tipografia de styles/toolkit-scale.css (--t20tk-ui-scale). */
+export const TOOLKIT_SCALES = Object.freeze([
+  { id: '0.9', label: 'Compacto' },
+  { id: '1', label: 'Normal' },
+  { id: '1.12', label: 'Grande' },
+  { id: '1.25', label: 'Muito grande' }
+]);
+const SCALE_IDS = TOOLKIT_SCALES.map(s => s.id);
+export const resolveScale = id => SCALE_IDS.includes(String(id)) ? String(id) : DEFAULT_SCALE;
 
 /** Presets do Figma; amostra = destaque e fundo no claro, destaque e fundo no escuro. As cores ficam em toolkit-theme.css. */
 export const TOOLKIT_PRESETS = Object.freeze([
@@ -44,6 +56,15 @@ export function registerToolkitThemeSetting({ gameRef = globalThis.game } = {}) 
     default: DEFAULT_PRESET, requiresReload: false,
     onChange: () => paintTheme(getToolkitTheme())
   });
+  gameRef.settings.register(MODULE_ID, TOOLKIT_SCALE_SETTING, {
+    name: 'Tamanho da interface do T20 Toolkit',
+    hint: 'Tamanho dos textos e ícones das janelas e cartões do Toolkit (painel Aparência). Escolha de cada usuário.',
+    scope: 'client', config: true, type: String,
+    choices: Object.fromEntries(TOOLKIT_SCALES.map(s => [s.id, s.label])),
+    default: DEFAULT_SCALE, requiresReload: false,
+    onChange: value => paintScale(value)
+  });
+  paintScale(getToolkitScale({ gameRef }));
   return true;
 }
 
@@ -88,6 +109,26 @@ export async function setToolkitPreset(id, { gameRef = globalThis.game } = {}) {
   if (!gameRef?.settings?.set) throw new Error('Configurações de usuário indisponíveis.');
   await gameRef.settings.set(MODULE_ID, TOOLKIT_PRESET_SETTING, id);
   return id;
+}
+
+export function getToolkitScale({ gameRef = globalThis.game } = {}) {
+  let id = DEFAULT_SCALE;
+  try { id = gameRef?.settings?.get?.(MODULE_ID, TOOLKIT_SCALE_SETTING) ?? DEFAULT_SCALE; } catch { /* ainda não registrada */ }
+  return resolveScale(id);
+}
+
+export async function setToolkitScale(id, { gameRef = globalThis.game } = {}) {
+  if (!SCALE_IDS.includes(String(id))) throw new RangeError(`Tamanho desconhecido. Use: ${SCALE_IDS.join(', ')}.`);
+  if (!gameRef?.settings?.set) throw new Error('Configurações de usuário indisponíveis.');
+  await gameRef.settings.set(MODULE_ID, TOOLKIT_SCALE_SETTING, String(id));
+  return String(id);
+}
+
+/** Grava a escala no body (só a variável --t20tk-ui-scale) e marca o botão escolhido no painel Aparência. */
+export function paintScale(id = getToolkitScale(), doc = globalThis.document) {
+  const scale = resolveScale(id);
+  doc?.body?.style?.setProperty?.('--t20tk-ui-scale', scale);
+  for (const el of doc?.querySelectorAll?.('[data-t20-scale]') ?? []) el.setAttribute('aria-pressed', String(el.dataset.t20Scale === scale));
 }
 
 /** Classes que fazem o CSS do Foundry (variáveis, botões, campos) desenhar a janela no tema escolhido. */

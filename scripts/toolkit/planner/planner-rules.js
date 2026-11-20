@@ -124,6 +124,8 @@ export function evaluatePrerequisites(text, ctx) {
     m = f.match(/^(for|des|con|int|sab|car)\s*(-?\d+)$/);
     if (m) {
       const ok = (ctx.attributes[ATTR[m[1]]] ?? 0) >= Number(m[2]);
+      // Criação por compra de pontos: o Toolkit sobe o atributo e cobra os pontos (`attributeMax` = até onde ainda chega).
+      if (!ok && ctx.attributeMax && (ctx.attributeMax[ATTR[m[1]]] ?? -Infinity) >= Number(m[2])) return true;
       return ok || !ctx.attributesPending ? ok : null; // criação: atributos ainda não distribuídos = conferir
     }
     m = f.match(/^lancar magias de (\d)[ºo°]? circulo$/);
@@ -152,6 +154,43 @@ export function evaluatePrerequisites(text, ctx) {
   });
   const status = parts.some(p => p.ok === false) ? 'missing' : parts.some(p => p.ok === null) ? 'review' : 'ok';
   return { status, parts };
+}
+
+/**
+ * Tipo de uma parte do pré-requisito: o que dá para cumprir escolhendo algo em níveis anteriores
+ * (poder, perícia, atributo) e o que não dá (nível, raça, círculo de magia).
+ * @returns {'level'|'race'|'spell'|'attr'|'skill'|'power'}
+ */
+export function partKind(text) {
+  const alts = String(text ?? '').split(/\s+ou\s+/i).map(s => fold(s).trim());
+  const kindOf = f => {
+    if (/^\d+[ºo°]? nivel de /.test(f)) return 'level';
+    if (f.startsWith('raca:')) return 'race';
+    if (/^lancar magias/.test(f) || f === 'habilidade de classe magias') return 'spell';
+    if (/^(for|des|con|int|sab|car)\s*-?\d+$/.test(f)) return 'attr';
+    if (/^treinad[oa] em /.test(f)) return 'skill';
+    return 'power';
+  };
+  const kinds = alts.map(kindOf);
+  // "A ou B": basta uma alternativa cumprível para a parte ser cumprível.
+  return kinds.find(k => !FIXED_PART_KINDS.has(k)) ?? kinds[0];
+}
+export const FIXED_PART_KINDS = new Set(['level', 'race', 'spell']);
+
+/**
+ * O que falta de um poder, separado entre o que se resolve antes (poder, perícia, atributo) e o que não.
+ * `steps`: estimativa de escolhas necessárias (um Aumento por ponto de atributo, uma escolha por poder ou perícia).
+ */
+export function missingParts(ev, attributes = {}) {
+  const miss = ev.parts.filter(x => x.ok === false);
+  const fixed = miss.filter(x => FIXED_PART_KINDS.has(partKind(x.text)));
+  const fixable = miss.filter(x => !FIXED_PART_KINDS.has(partKind(x.text)));
+  let steps = 0;
+  for (const x of fixable) {
+    const m = fold(x.text).match(/^(for|des|con|int|sab|car)\s*(-?\d+)$/);
+    steps += m ? Math.max(1, Number(m[2]) - (Number(attributes[m[1]]) || 0)) : 1;
+  }
+  return { fixed, fixable, steps };
 }
 
 /** Subtipos de poder geral que não são raça (categorias do JdA e de Heróis de Arton). */

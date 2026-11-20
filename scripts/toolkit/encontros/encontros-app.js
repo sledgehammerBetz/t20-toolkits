@@ -19,7 +19,8 @@ import {
 import {
   getStore, saveEncounter, deleteEncounter, threatIndex, invalidateThreats, filterThreats, summarize, toThreat,
   placeEncounter, rollEncounterTreasure, openTreasureInGrupo, awardXp, postEncounter
-} from './encontros-actions.js';
+} from './encontros-actions.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['montar', 'Montar'], ['salvos', 'Salvos']];
@@ -359,7 +360,7 @@ export class EncontrosApp extends ApplicationV2 {
 
   static async #onXp(event, target) {
     const sum = summarize(this.enc.entries, { level: this.enc.level, characters: this.enc.characters, outcome: this.ui.outcome });
-    const ok = await foundry.applications.api.DialogV2.confirm({
+    const ok = await toolkitDialog().confirm({
       window: { title: 'Dar XP ao grupo' },
       content: `<p>Dar ${sum.xp.total.toLocaleString('pt-BR')} XP (${OUTCOMES.find(o => o.id === this.ui.outcome)?.label.toLowerCase()}) divididos entre os membros do grupo?</p>`
     });
@@ -395,7 +396,7 @@ export class EncontrosApp extends ApplicationV2 {
   static async #onRemoveSaved(event, target) {
     const s = getStore().saved.find(x => x.id === target.dataset.id);
     if (!s) return;
-    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Apagar encontro' }, content: `<p>Apagar "${escapeHtml(s.name)}"?</p>` });
+    const ok = await toolkitDialog().confirm({ window: { title: 'Apagar encontro' }, content: `<p>Apagar "${escapeHtml(s.name)}"?</p>` });
     if (ok) await this.#run(() => deleteEncounter(s.id));
     if (this.enc.id === s.id) this.enc.id = null;
     this.render();

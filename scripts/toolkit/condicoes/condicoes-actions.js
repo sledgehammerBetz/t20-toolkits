@@ -1,0 +1,583 @@
+/**
+ * Condições (Fase 2 do roadmap de automações) — ganchos no Foundry.
+ *
+ * 1. Aplicar e tirar condições pelo Toolkit (`aplicar`/`remover`), com duração em rodadas, turno, cena, dia ou
+ *    tempo do relógio e respeitando a imunidade do sistema e a imunidade temporária ("imune por um dia").
+ * 2. Durações acabam sozinhas: o mestre ativo apaga os efeitos cuja duração do Foundry (rodadas, turnos, segundos)
+ *    ou a marca "até o dia n" do Toolkit passou, nos eventos t20Toolkit.turnStart/roundStart/combatEnd/dayPass e
+ *    quando o relógio do mundo anda. Efeitos com rodadas, sem início marcado, ganham o início ao serem criados.
+ * 3. Início do turno: para Em Chamas, Sangrando e Confuso o mestre ativo põe um cartão com o que fazer. O sistema já
+ *    rola o dano de Em Chamas e de Sangrando (combat.mjs); o cartão aplica essa rolagem (não rola outra), pede o
+ *    teste de Constituição do Sangrando e tira a condição quando acaba. Outra criatura pode estabilizar quem sangra
+ *    com Cura (CD 15), no cartão ou pela API (`estabilizar`). O 1d6 do Confuso é rolado aqui (o sistema não rola) e o
+ *    6 encerra a condição.
+ *
+ * Quem grava: o mestre ativo (writer dos eventos de turno, cena e dia); o jogador pede pelo gmCall.
+ * Não mexe em core/events.js, core/expiry.js nem na fase de testes. Regras em condicoes-rules.js.
+ */
+import { MODULE_ID } from '../../constants.js';
+import { escapeHtml } from '../core/t20.js';
+import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
+import { hookName, d20Info } from '../core/events-rules.js';
+import { clock } from '../core/events.js';
+import { EXPIRY_FLAG, turnOf, untilNext, expiryFlags } from '../core/expiry.js';
+import { chatCard } from '../ui/chat.js';
+import {
+  BOOK, SYSTEM_CONDITIONS, TURN_RULES, turnConditions, confusedResult, direction, turnTestPassed,
+  parseDuration, durationExpired, durationData, dayExpired, systemImmune, immuneNow, immunityEntry,
+  normalizeTurnCard, withTurnDone
+} from './condicoes-rules.js';
+
+export const SETTING_TURN = 'condicoesTurno';
+export const SETTING_DAMAGE = 'condicoesDano';
+export const SETTING_DURATION = 'condicoesDuracao';
+export const TURN_FLAG = 'condTurn';
+export const DAY_FLAG = 'expiraDia';
+export const IMMUNITY_FLAG = 'imunidades';
+
+const log = error => console.error('[T20 Toolkit] Condições:', error);
+const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
+const turnOn = () => setting(SETTING_TURN, 'auto') !== 'off';
+const autoDamage = () => setting(SETTING_DAMAGE, 'botao') === 'auto';
+const durationOn = () => setting(SETTING_DURATION, true) !== false;
+const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+
+/* ---------- configurações ---------- */
+
+export function registerCondicoesSettings() {
+  game.settings.register(MODULE_ID, SETTING_TURN, {
+    name: 'Condições no início do turno',
+    hint: 'Em Chamas, Sangrando e Confuso ganham um cartão no início do turno: aplicar o dano que o sistema rolou, apagar o fogo, rolar Constituição (CD 15) para estancar e a tabela do Confuso.',
+    scope: 'world', config: true, type: String, default: 'auto',
+    choices: { auto: 'Ligado: cartão no início do turno', off: 'Desligado' }
+  });
+  game.settings.register(MODULE_ID, SETTING_DAMAGE, {
+    name: 'Dano das condições no turno',
+    hint: 'Automático: o mestre aplica sozinho o dano de Em Chamas e a perda de quem falhou no teste do Sangrando. Por botão: o cartão mostra o botão e o mestre confirma.',
+    scope: 'world', config: true, type: String, default: 'botao',
+    choices: { botao: 'Por botão', auto: 'Automático' }
+  });
+  game.settings.register(MODULE_ID, SETTING_DURATION, {
+    name: 'Durações acabam sozinhas',
+    hint: 'Efeitos com duração em rodadas, turnos, minutos, horas ou dias são apagados quando o tempo passa (o mestre recebe a lista no chat). Condições "até o fim da cena" continuam com o botão Terminar Cena.',
+    scope: 'world', config: true, type: Boolean, default: true
+  });
+}
+
+/* ---------- utilidades ---------- */
+
+const statusEffect = id => (CONFIG.statusEffects ?? []).find(s => s.id === id) ?? null;
+const conditionName = id => statusEffect(id)?.name ? game.i18n.localize(statusEffect(id).name) : (TURN_RULES[id]?.name ?? id);
+const effectsOf = (actor, id) => [...(actor?.effects ?? [])].filter(e => e.statuses?.has?.(id));
+
+/** Ator de um token, de uma ficha ou de um UUID. */
+async function actorFrom(ref) {
+  if (!ref) return null;
+  if (typeof ref === 'string') {
+    const doc = await fromUuid(ref);
+    return doc?.actor ?? (doc?.documentName === 'Actor' ? doc : null);
+  }
+  return ref.actor ?? (ref.documentName === 'Actor' ? ref : null);
+}
+
+/** Momento atual para as durações. */
+function nowState() {
+  const c = clock();
+  const combat = game.combat?.started ? game.combat : null;
+  return { combat: combat?.id ?? null, round: combat ? Number(combat.round) || 0 : 0, turn: combat ? Number(combat.turn) || 0 : 0, worldTime: Number(game.time?.worldTime) || 0, dia: c.dia, cena: c.cena, rodada: c.rodada, combate: c.combate };
+}
+
+/* ---------- imunidade temporária ---------- */
+
+const immunities = actor => actor?.flags?.[MODULE_ID]?.[IMMUNITY_FLAG] ?? {};
+
+/** Está imune a `key` (condição ou nome de efeito) por uma imunidade temporária do Toolkit? */
+export const isTemporarilyImmune = (actor, key) => immuneNow(immunities(actor)[key], clock());
+
+/** Dá imunidade a `key` até o fim do período (`per`: cena, dia ou rodada). */
+export async function grantImmunity(actor, key, { per = 'dia' } = {}) {
+  if (!actor || !key) throw new Error('T20 Toolkit: informe o personagem e a condição (ou efeito).');
+  if (!actor.isOwner) return gmCall('condicoes.imunizar', { uuid: actor.uuid, key, per });
+  await actor.update({ [`flags.${MODULE_ID}.${IMMUNITY_FLAG}.${key}`]: immunityEntry(per, clock()) });
+  return { key, per };
+}
+
+/* ---------- aplicar e tirar ---------- */
+
+/**
+ * Aplica a condição `id` (ids do sistema: abalado, emchamas, sangrando...).
+ * `duracao`: texto ("1d4 rodadas", "1 dia", "cena", "até o fim do seu próximo turno") ou { type, n }; sem nada, a
+ * duração padrão do sistema (até o fim da cena). `origem`: UUID de quem causou. `turnoDe`: de quem é o "próximo
+ * turno" (padrão: quem recebe). `ignorarImunidade`: aplica mesmo imune (o sistema ainda suprime pela imunidade).
+ * Devolve { applied, immune?, effect?, duration? }.
+ */
+export async function applyCondition(ref, id, opts = {}) {
+  const actor = await actorFrom(ref);
+  if (!actor) throw new Error('T20 Toolkit: personagem não encontrado.');
+  if (!statusEffect(id)) throw new Error(`T20 Toolkit: condição desconhecida: ${id}. Use um id do sistema (${SYSTEM_CONDITIONS.slice(0, 4).join(', ')}...).`);
+  if (!actor.isOwner) {
+    const turnoDe = opts.turnoDe ? (await actorFrom(opts.turnoDe))?.uuid ?? null : null;
+    return gmCall('condicoes.aplicar', { uuid: actor.uuid, id, duracao: opts.duracao ?? null, origem: opts.origem ?? null, turnoDe, ignorarImunidade: !!opts.ignorarImunidade });
+  }
+  return applyNow(actor, id, opts);
+}
+
+async function applyNow(actor, id, { duracao = null, origem = null, turnoDe = null, ignorarImunidade = false } = {}) {
+  const status = statusEffect(id);
+  if (!ignorarImunidade) {
+    const category = status?.flags?.tormenta20?.category ?? null;
+    if (systemImmune(actor.system?.tracos?.ic?.value, id, category)) return { applied: false, immune: 'sistema' };
+    if (isTemporarilyImmune(actor, id)) return { applied: false, immune: 'temporaria' };
+  }
+  let parsed = typeof duracao === 'string' ? parseDuration(duracao) : duracao;
+  if (duracao && !parsed) throw new Error(`T20 Toolkit: não entendi a duração "${duracao}".`);
+  if (parsed?.formula) {
+    const roll = await new Roll(parsed.formula).evaluate();
+    parsed = { ...parsed, formula: undefined, n: Math.max(1, roll.total) * (parsed.per ?? 1) };
+  }
+  if (!parsed && actor.statuses?.has?.(id)) return { applied: false, already: true };
+  const effect = await ActiveEffect.implementation.fromStatusEffect(id);
+  const data = effect.toObject();
+  delete data._id;
+  if (origem) data.origin = origem;
+  const now = nowState();
+  const d = durationData(parsed, now);
+  if (parsed) {
+    data.duration = { ...(data.duration ?? {}), rounds: null, turns: null, seconds: null, ...d.duration };
+    data.flags = foundry.utils.mergeObject(data.flags ?? {}, { tormenta20: { durationScene: d.scene } });
+    if (d.dia !== null) foundry.utils.setProperty(data, `flags.${MODULE_ID}.${DAY_FLAG}`, d.dia);
+    if (d.turn) {
+      const owner = turnoDe ? (await actorFrom(turnoDe)) ?? actor : actor;
+      data.flags = foundry.utils.mergeObject(data.flags, expiryFlags(untilNext(turnOf(owner), d.turn)));
+    }
+  }
+  const [created] = await actor.createEmbeddedDocuments('ActiveEffect', [data]);
+  emit('conditionApplied', { actor, id, effect: created ?? null, duration: parsed ?? null, writer: true });
+  return { applied: !!created, effect: created?.uuid ?? null, duration: parsed ?? null };
+}
+
+/** Tira a condição `id` do personagem. Devolve quantos efeitos saíram. */
+export async function removeCondition(ref, id, { motivo = '' } = {}) {
+  const actor = await actorFrom(ref);
+  if (!actor) throw new Error('T20 Toolkit: personagem não encontrado.');
+  if (!actor.isOwner) return gmCall('condicoes.remover', { uuid: actor.uuid, id, motivo });
+  return removeNow(actor, id, motivo);
+}
+
+async function removeNow(actor, id, motivo = '') {
+  const ids = effectsOf(actor, id).map(e => e.id);
+  if (!ids.length) return 0;
+  await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
+  emit('conditionRemoved', { actor, id, motivo, writer: true });
+  return ids.length;
+}
+
+/** Condições ativas do personagem: [{ id, name, turn }] (turn: tem efeito no início do turno). */
+export async function activeConditions(ref) {
+  const actor = await actorFrom(ref);
+  return [...(actor?.statuses ?? [])].filter(id => statusEffect(id)).map(id => ({ id, name: conditionName(id), turn: !!TURN_RULES[id] }));
+}
+
+/* ---------- durações ---------- */
+
+function actorsInPlay({ all = false } = {}) {
+  const set = new Set();
+  for (const c of game.combat?.combatants ?? []) if (c.actor) set.add(c.actor);
+  for (const t of (canvas?.scene ?? game.scenes?.viewed)?.tokens ?? []) if (t.actor) set.add(t.actor);
+  if (all) for (const a of game.actors ?? []) set.add(a);
+  return [...set];
+}
+
+/** Efeitos que acabaram (o expira de core/expiry.js e o "até o fim da cena" ficam com quem já cuida deles). */
+function expiredEffects(actor, now, { endedCombat = null } = {}) {
+  const out = [];
+  for (const e of actor.effects ?? []) {
+    if (e.flags?.[MODULE_ID]?.[EXPIRY_FLAG]) continue;
+    if (e.getFlag?.('tormenta20', 'durationScene')) continue;
+    const d = e._source?.duration ?? e.duration ?? {};
+    const rounds = Number(d.rounds) || 0, turns = Number(d.turns) || 0;
+    const byCombat = !!endedCombat && (rounds || turns) && rounds < 999 && d.combat === endedCombat;
+    if (byCombat || durationExpired(d, now) || dayExpired(e.flags?.[MODULE_ID]?.[DAY_FLAG], now.dia)) out.push(e);
+  }
+  return out;
+}
+
+let sweeping = Promise.resolve();
+/** Mestre ativo: apaga os efeitos que acabaram e manda a lista ao mestre. */
+export function sweepDurations(reason = '', opts = {}) {
+  const run = sweeping.catch(() => null).then(() => sweepNow(reason, opts));
+  sweeping = run;
+  return run;
+}
+
+async function sweepNow(reason, { all = false, endedCombat = null } = {}) {
+  if (!isActiveGM() || !durationOn()) return [];
+  const now = nowState();
+  const removed = [];
+  for (const actor of actorsInPlay({ all })) {
+    const effects = expiredEffects(actor, now, { endedCombat });
+    if (!effects.length) continue;
+    const ids = effects.map(e => e.id).filter(id => actor.effects.has(id));
+    if (!ids.length) continue;
+    try {
+      await actor.deleteEmbeddedDocuments('ActiveEffect', ids);
+      removed.push({ actor, nomes: effects.map(e => e.name) });
+    } catch (error) { log(error); }
+  }
+  if (removed.length) {
+    emit('effectsExpired', { reason, removed, writer: true });
+    const gms = game.users.filter(u => u.isGM).map(u => u.id);
+    await ChatMessage.create({
+      whisper: gms, speaker: { alias: 'T20 Toolkit' },
+      content: chatCard({ tool: 'hub', title: 'Efeitos que acabaram', subtitle: reason, rows: removed.map(r => [r.actor.name, r.nomes.join(', ')]) })
+    }).catch(log);
+  }
+  return removed.map(r => ({ actor: r.actor.name, efeitos: r.nomes }));
+}
+
+/**
+ * Efeito com rodadas ou segundos sem início marcado: marca o início agora (quem cria).
+ * O Foundry 13 já preenche startRound/startTurn ao criar, mas deixa duration.combat vazio: sem o combate, a duração
+ * não acaba no fim do combate nem é contada pela rodada. Aqui o combate entra mesmo quando o início já veio.
+ * Também garante flags.tormenta20 ({ onuse: false }): o gancho de turno do sistema (combat.mjs) lê ae.flags.tormenta20.onuse sem
+ * conferir, e um efeito sem essa flag (criado por macro ou módulo) derruba as rolagens de Em Chamas e Sangrando.
+ */
+function stampDuration(effect, _data, _options, userId) {
+  if (userId !== game.user?.id || effect.parent?.documentName !== 'Actor') return;
+  const d = effect._source?.duration ?? {};
+  const rounds = Number(d.rounds) || 0, turns = Number(d.turns) || 0;
+  const patch = {};
+  // Objeto vazio some no merge do Foundry: onuse false (o mesmo que faltar) garante que a flag fica gravada.
+  if (!effect._source?.flags?.tormenta20) patch['flags.tormenta20'] = { onuse: false };
+  const combat = game.combat?.started ? game.combat : null;
+  if ((rounds || turns) && rounds < 999 && combat && (d.startRound == null || !d.combat)) {
+    Object.assign(patch, { 'duration.combat': combat.id, 'duration.startRound': Number(combat.round) || 0, 'duration.startTurn': Number(combat.turn) || 0 });
+  }
+  if (Number(d.seconds) > 0 && d.startTime == null) patch['duration.startTime'] = Number(game.time?.worldTime) || 0;
+  if (Object.keys(patch).length) effect.updateSource(patch);
+}
+
+/**
+ * Mestre ativo, ao abrir o mundo: põe flags.tormenta20 = { onuse: false } nos efeitos de ator que não têm (criados antes desta
+ * correção, por macro ou por outro módulo). Sem ela o gancho de turno do sistema dá erro e não rola Em Chamas nem
+ * Sangrando de ninguém. Fichas do mundo e tokens sem vínculo de todas as cenas. Devolve quantos efeitos corrigiu.
+ */
+export async function fixMissingSystemFlags() {
+  if (!isActiveGM()) return 0;
+  const actors = new Set(game.actors ?? []);
+  for (const scene of game.scenes ?? []) for (const t of scene.tokens ?? []) if (!t.actorLink && t.actor) actors.add(t.actor);
+  let n = 0;
+  for (const actor of actors) {
+    const ids = [...(actor.effects ?? [])].filter(e => !e._source?.flags?.tormenta20).map(e => e.id);
+    if (!ids.length) continue;
+    try {
+      await actor.updateEmbeddedDocuments('ActiveEffect', ids.map(_id => ({ _id, 'flags.tormenta20': { onuse: false } })));
+      n += ids.length;
+    } catch (error) { log(error); }
+  }
+  if (n) console.info(`[T20 Toolkit] Condições: ${n} efeito(s) antigo(s) ganharam a marca do sistema (flags.tormenta20).`);
+  return n;
+}
+
+/* ---------- início do turno ---------- */
+
+export const turnCardOf = message => {
+  const raw = message?.flags?.[MODULE_ID]?.[TURN_FLAG];
+  return raw ? normalizeTurnCard(raw) : null;
+};
+
+const posted = new Set();
+
+/** A rolagem que o sistema fez no início do turno para essa condição (combat.mjs: Roll com flavor = nome do efeito). */
+function systemRollFor(actor, id, since, skip = new Set()) {
+  const names = new Set([TURN_RULES[id]?.name, ...effectsOf(actor, id).map(e => e.name)].filter(Boolean));
+  const list = game.messages?.contents ?? [];
+  for (let i = list.length - 1; i >= 0 && i >= list.length - 40; i--) {
+    const m = list[i];
+    if (Number(m.timestamp) < since - 10000) break;
+    if (skip.has(m.id) || m.flags?.[MODULE_ID]?.[TURN_FLAG] || m.flags?.tormenta20?.itemData) continue;
+    const roll = m.rolls?.[0];
+    if (!roll) continue;
+    const flavor = roll.options?.flavor ?? m.flavor ?? '';
+    if (names.has(flavor)) return { message: m, roll };
+  }
+  return null;
+}
+
+/** Fórmula do dano no efeito (change "dano" do sistema) ou a da tabela. */
+const damageFormula = (actor, id) => effectsOf(actor, id).flatMap(e => e.changes ?? []).find(c => c.key === 'dano')?.value || TURN_RULES[id]?.systemRoll || null;
+
+/** Mestre: aplica no ator a rolagem do sistema (ou rola, se não achar) e devolve { total, rolled }. */
+async function applyTurnDamage(actor, id, card) {
+  const used = new Set(card.items.map(it => it.result?.roll).filter(Boolean));
+  let found = systemRollFor(actor, id, card.at, used);
+  let rolled = false;
+  if (!found) {
+    const formula = damageFormula(actor, id);
+    if (!formula) throw new Error('Sem fórmula de dano para essa condição.');
+    const roll = await new Roll(formula, {}, { flavor: conditionName(id) }).evaluate();
+    const message = await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: conditionName(id) });
+    found = { roll, message };
+    rolled = true;
+  }
+  const before = Number(actor.system?.attributes?.pv?.value) || 0;
+  await actor.applyDamageV2(found.roll, 1);
+  const after = Number(actor.system?.attributes?.pv?.value) || 0;
+  return { roll: found.message?.id ?? null, total: Number(found.roll.total) || 0, lost: Math.max(0, before - after), rolled };
+}
+
+async function postTurnCard(payload) {
+  const actor = payload.actor;
+  const combat = payload.combat;
+  const key = `${combat?.id}:${payload.round}:${payload.turn}:${actor?.id}`;
+  if (posted.has(key)) return null;
+  const ids = turnConditions(actor?.statuses);
+  if (!ids.length) return null;
+  posted.add(key);
+  if (posted.size > 200) posted.delete(posted.values().next().value);
+  const items = ids.map(id => ({ id, done: null, result: null }));
+  const rolls = [];
+  // Confuso: o sistema não rola; a tabela sai aqui.
+  const conf = items.find(it => it.id === 'confuso');
+  if (conf) {
+    const r = await new Roll('1d6', {}, { flavor: 'Confuso' }).evaluate();
+    rolls.push(r);
+    const res = confusedResult(r.total);
+    let dir = null;
+    if (res.direction) { const d8 = await new Roll('1d8', {}, { flavor: 'Direção' }).evaluate(); rolls.push(d8); dir = direction(d8.total); }
+    conf.result = { roll: null, n: r.total, text: res.text, dir };
+    conf.done = res.ends ? 'acabou' : 'nada';
+    if (res.ends) await removeNow(actor, 'confuso', 'tabela do Confuso (6)');
+  }
+  const card = normalizeTurnCard({ actor: actor.uuid, name: actor.name, combat: combat?.id ?? null, round: payload.round, turn: payload.turn, at: Date.now(), items });
+  const message = await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: chatCard({ tool: 'hub', title: `Início do turno: ${actor.name}`, subtitle: 'Condições', html: '<div data-t20tk-cond-list></div>', note: BOOK }),
+    rolls,
+    flags: { [MODULE_ID]: { [TURN_FLAG]: card } }
+  });
+  emit('conditionTurn', { message, actor, conditions: ids, writer: true });
+  if (autoDamage() && ids.includes('emchamas')) {
+    // A rolagem do sistema sai no cliente de quem passou o turno: espera um pouco por ela.
+    for (let i = 0; i < 20 && !systemRollFor(actor, 'emchamas', card.at); i++) await new Promise(r => { setTimeout(r, 200); });
+    await queued(message.id, () => resolveTurn({ messageId: message.id, id: 'emchamas', action: 'dano' }, game.user)).catch(log);
+  }
+  return message;
+}
+
+// Uma gravação por cartão de cada vez.
+const queues = new Map();
+function queued(id, fn) {
+  const run = (queues.get(id) ?? Promise.resolve()).catch(() => null).then(fn);
+  queues.set(id, run);
+  run.finally(() => { if (queues.get(id) === run) queues.delete(id); }).catch(() => null);
+  return run;
+}
+
+/**
+ * Mestre: resolve uma condição do cartão.
+ * action: 'dano' (Em Chamas, ou forçar a perda do Sangrando), 'apagar' (Em Chamas), 'teste' (Sangrando, com total
+ * e natural), 'passou' / 'falhou' (Sangrando, o mestre marca sem rolar), 'cura' (Sangrando: Cura CD 15 de outra
+ * criatura, com total, natural e `healer`, o UUID de quem rolou; falhou: nada muda e dá para tentar de novo).
+ */
+async function resolveTurn({ messageId, id, action, total = null, natural = null, healer = null }, user) {
+  const message = game.messages.get(messageId);
+  const card = turnCardOf(message);
+  if (!card) throw new Error('Cartão de turno não encontrado.');
+  const item = card.items.find(it => it.id === id);
+  if (!item) throw new Error('Condição fora do cartão.');
+  if (item.done) return { done: item.done };
+  const actor = await actorFrom(card.actor);
+  if (!actor) throw new Error(`${card.name} não está mais na cena.`);
+  if (id === 'sangrando' && action === 'cura') return stabilizeOnCard({ message, card, actor, total, natural, healer }, user);
+  if (!(user?.isGM || actor.testUserPermission?.(user, 'OWNER'))) throw new Error(`Você não controla ${actor.name}.`);
+  if (['passou', 'falhou'].includes(action) && !user?.isGM) throw new Error('Só o mestre marca o resultado sem rolar.');
+  let done, result = null;
+  if (id === 'emchamas' && action === 'dano') { result = await applyTurnDamage(actor, id, card); done = 'dano'; }
+  else if (id === 'emchamas' && action === 'apagar') { await removeNow(actor, id, 'apagou o fogo'); done = 'apagou'; }
+  else if (id === 'sangrando' && ['teste', 'passou', 'falhou', 'dano'].includes(action)) {
+    const test = TURN_RULES.sangrando.test;
+    const passed = action === 'passou' ? true : action === 'falhou' || action === 'dano' ? false : turnTestPassed(total, test.cd, natural);
+    if (passed) { await removeNow(actor, id, `passou em ${test.label} (CD ${test.cd})`); done = 'passou'; result = { total }; }
+    else if (autoDamage() || action === 'dano' || user?.isGM) { result = { total, ...(await applyTurnDamage(actor, id, card)) }; done = 'falhou'; }
+    else { result = { total }; done = 'falhou-pendente'; }
+  } else throw new Error(`Ação desconhecida para ${id}: ${action}.`);
+  // Falhou no teste sem o mestre ter aplicado: fica o botão de dano para o mestre.
+  if (done === 'falhou-pendente') {
+    const next = normalizeTurnCard(card);
+    next.items.find(it => it.id === id).result = { ...result, pending: true };
+    await message.update({ [`flags.${MODULE_ID}.==${TURN_FLAG}`]: next });
+    return { done: 'falhou', pending: true };
+  }
+  await message.update({ [`flags.${MODULE_ID}.==${TURN_FLAG}`]: withTurnDone(card, id, done, result) });
+  return { done, ...result };
+}
+
+/** Mestre: Cura (CD 15) de outra criatura no cartão do turno. Passou: tira o sangrando e marca o cartão. */
+async function stabilizeOnCard({ message, card, actor, total, natural, healer }, user) {
+  const medic = healer ? await actorFrom(healer) : null;
+  if (!medic) throw new Error('Quem fez o teste de Cura não foi encontrado.');
+  if (!(user?.isGM || medic.testUserPermission?.(user, 'OWNER'))) throw new Error(`Você não controla ${medic.name}.`);
+  const test = TURN_RULES.sangrando.stabilize;
+  if (!turnTestPassed(total, test.cd, natural)) return { done: null, failed: true, total, by: medic.name };
+  await removeNow(actor, 'sangrando', `${medic.name} passou em ${test.label} (CD ${test.cd})`);
+  const result = { total, by: medic.name };
+  await message.update({ [`flags.${MODULE_ID}.==${TURN_FLAG}`]: withTurnDone(card, 'sangrando', 'estabilizou', result) });
+  return { done: 'estabilizou', ...result };
+}
+
+/** Quem faz a Cura: o token selecionado ou o personagem do usuário, de que ele é dono, sem ser quem sangra. */
+function healerFor(target) {
+  const picks = [...(canvas?.tokens?.controlled ?? [])].map(t => t.actor).filter(Boolean);
+  if (game.user?.character) picks.push(game.user.character);
+  return picks.find(a => a.isOwner && a !== target && a.uuid !== target?.uuid) ?? null;
+}
+
+/** Rola Cura (CD 15) de `healer` para estabilizar quem sangra. Devolve { roll, total, natural, passed } ou null. */
+async function rollCure(target, healer, event = null) {
+  const test = TURN_RULES.sangrando.stabilize;
+  const roll = await healer.rollPericia(test.key, { message: false, event: { shiftKey: !!event?.shiftKey } });
+  if (!roll) return null;
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor: healer }), flavor: `${test.label} (CD ${test.cd}) para estabilizar ${target.name}`, flags: { [MODULE_ID]: { roll: { kind: test.kind, key: test.key } } } });
+  const natural = d20Info(roll)?.natural ?? null;
+  return { roll, total: roll.total, natural, passed: turnTestPassed(roll.total, test.cd, natural) };
+}
+
+/** Botão do cartão: quem clica rola Cura com o token selecionado (ou o seu personagem) e manda ao mestre. */
+export async function rollTurnStabilize(messageId, event = null) {
+  const card = turnCardOf(game.messages.get(messageId));
+  if (!card) throw new Error('Cartão de turno não encontrado.');
+  const target = await actorFrom(card.actor);
+  if (!target) throw new Error(`${card.name} não está mais na cena.`);
+  const healer = healerFor(target);
+  if (!healer) { ui.notifications.warn(`Selecione o token de quem vai fazer o teste de Cura em ${card.name}.`); return null; }
+  const r = await rollCure(target, healer, event);
+  if (!r) return null;
+  return gmCall('condicoes.turno', { messageId, id: 'sangrando', action: 'cura', total: r.total, natural: r.natural, healer: healer.uuid });
+}
+
+/**
+ * Estabiliza `alvo` com Cura (CD 15) de `curandeiro` (sem ele: o token selecionado ou o seu personagem).
+ * Passou: tira o sangrando. Devolve { passed, total } ou null se o teste foi cancelado.
+ */
+export async function stabilize(ref, healerRef = null, { event = null } = {}) {
+  const target = await actorFrom(ref);
+  if (!target) throw new Error('T20 Toolkit: personagem não encontrado.');
+  const healer = healerRef ? await actorFrom(healerRef) : healerFor(target);
+  if (!healer?.isOwner) throw new Error('T20 Toolkit: informe quem faz o teste de Cura (um personagem seu).');
+  if (!target.statuses?.has?.('sangrando')) return { passed: true, total: null, already: true };
+  const r = await rollCure(target, healer, event);
+  if (!r) return null;
+  if (r.passed) await removeCondition(target, 'sangrando', { motivo: `${healer.name} passou em Cura (CD 15)` });
+  return { passed: r.passed, total: r.total };
+}
+
+/** Rola o teste do Sangrando pelo sistema (com a janela, salvo Shift) e manda ao mestre. */
+export async function rollTurnTest(messageId, id = 'sangrando', event = null) {
+  const card = turnCardOf(game.messages.get(messageId));
+  const test = TURN_RULES[id]?.test;
+  if (!card || !test) throw new Error('Esse cartão não pede teste.');
+  const actor = await actorFrom(card.actor);
+  if (!actor?.isOwner) { ui.notifications.warn(`Só o dono de ${card.name} (ou o mestre) rola este teste.`); return null; }
+  const method = test.kind === 'atributo' ? 'rollAtributo' : 'rollPericia';
+  const roll = await actor[method](test.key, { message: false, event: { shiftKey: !!event?.shiftKey } });
+  if (!roll) return null;
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `${test.label} (CD ${test.cd}) contra ${conditionName(id)}`, flags: { [MODULE_ID]: { roll: { kind: test.kind, key: test.key }, condFor: messageId } } });
+  return gmCall('condicoes.turno', { messageId, id, action: 'teste', total: roll.total, natural: d20Info(roll)?.natural ?? null });
+}
+
+/* ---------- cartão ---------- */
+
+const DONE_LABEL = {
+  dano: r => `Sofreu ${r?.total ?? '?'} de dano${r?.lost != null && r.lost !== r.total ? ` (perdeu ${r.lost} PV)` : ''}.`,
+  apagou: () => 'Apagou o fogo: a condição acabou.',
+  passou: r => `Passou${r?.total != null ? ` (${r.total})` : ''}: a condição terminou.`,
+  estabilizou: r => `${r?.by ?? 'Alguém'} passou em Cura${r?.total != null ? ` (${r.total})` : ''}: estabilizou, a condição terminou.`,
+  falhou: r => `Falhou${r?.total != null ? ` (${r.total})` : ''}: perdeu ${r?.lost ?? r?.total ?? '?'} PV e continua sangrando.`,
+  acabou: r => `${r?.n ?? ''}: ${r?.text ?? ''}`,
+  nada: r => `${r?.n ?? ''}: ${r?.text ?? ''}${r?.dir ? ` Direção: ${r.dir}.` : ''}`
+};
+
+function turnRows(card) {
+  const gm = game.user?.isGM;
+  return card.items.map(it => {
+    const rule = TURN_RULES[it.id];
+    const head = `<div class="t20tk-test-row"><b>${escapeHtml(rule.name)}</b></div><p class="t20tk-chat-note">${escapeHtml(rule.text)}</p>`;
+    if (it.done) return `${head}<div class="t20tk-test-row"><span class="t20tk-test-status" data-state="${['passou', 'apagou', 'acabou', 'estabilizou'].includes(it.done) ? 'pass' : 'fail'}">${escapeHtml(DONE_LABEL[it.done]?.(it.result) ?? it.done)}</span></div>`;
+    const b = (action, label) => `<button type="button" data-t20tk-cond="${action}" data-cond="${it.id}">${escapeHtml(label)}</button>`;
+    let buttons = '';
+    if (it.id === 'emchamas') buttons = b('dano', 'Aplicar o dano rolado') + b('apagar', rule.endAction);
+    if (it.id === 'sangrando') {
+      if (it.result?.pending) buttons = `<span class="t20tk-test-status" data-state="fail">Falhou (${escapeHtml(it.result.total)}).</span>${gm ? b('dano', 'Aplicar a perda') : ''}`;
+      else buttons = b('teste', `Rolar ${rule.test.label} (CD ${rule.test.cd})`) + (gm ? b('passou', 'Passou') + b('falhou', 'Falhou') : '')
+        + b('cura', `Estabilizar com ${rule.stabilize.label} (CD ${rule.stabilize.cd})`);
+    }
+    return `${head}<div class="t20tk-test-row">${buttons}</div>`;
+  }).join('');
+}
+
+function decorate(message, html) {
+  const card = turnCardOf(message);
+  const list = card && html?.querySelector?.('[data-t20tk-cond-list]');
+  if (!list) return;
+  list.innerHTML = turnRows(card);
+  for (const button of list.querySelectorAll('[data-t20tk-cond]')) {
+    button.addEventListener('click', async ev => {
+      ev.preventDefault();
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const action = button.dataset.t20tkCond, id = button.dataset.cond;
+        if (action === 'teste') await rollTurnTest(message.id, id, ev);
+        else if (action === 'cura') {
+          const r = await rollTurnStabilize(message.id, ev);
+          if (r?.failed) ui.notifications.info(`${r.by} não passou em Cura (${r.total}): ${turnCardOf(message)?.name ?? ''} continua sangrando.`);
+        } else await gmCall('condicoes.turno', { messageId: message.id, id, action });
+      } catch (error) { log(error); ui.notifications.error(`Condições: ${error.message}`); }
+      finally { if (button.isConnected) button.disabled = false; }
+    });
+  }
+}
+
+/* ---------- instalar ---------- */
+
+let installed = false;
+/** Liga as condições (no `setup`, depois de core/events.js). */
+export function installCondicoes() {
+  if (installed) return;
+  installed = true;
+  Hooks.on(hookName('turnStart'), p => {
+    if (!p?.writer) return;
+    sweepDurations('Início do turno').catch(log);
+    if (turnOn() && p.actor) postTurnCard(p).catch(log);
+  });
+  Hooks.on(hookName('combatEnd'), p => { if (p?.writer) sweepDurations('Fim do combate', { endedCombat: p.combat?.id ?? null }).catch(log); });
+  Hooks.on(hookName('dayPass'), p => { if (p?.writer) sweepDurations(`Passou ${p.days} dia(s)`, { all: true }).catch(log); });
+  // Minutos e horas: o relógio do mundo andou sem virar o dia.
+  Hooks.on('updateWorldTime', (_t, dt) => { if (Number(dt) > 0 && isActiveGM()) sweepDurations('O tempo passou').catch(log); });
+  Hooks.on('preCreateActiveEffect', (...args) => { try { stampDuration(...args); } catch (error) { log(error); } });
+  Hooks.once('ready', () => { fixMissingSystemFlags().catch(log); });
+  Hooks.on('renderChatMessageHTML', (message, html) => { try { decorate(message, html); } catch (error) { log(error); } });
+  registerGmAction('condicoes.turno', (payload, user) => queued(payload?.messageId ?? '', () => resolveTurn(payload, user)));
+  registerGmAction('condicoes.aplicar', async ({ uuid, id, ...opts }, user) => {
+    const actor = await actorFrom(uuid);
+    if (!actor) throw new Error('Personagem não encontrado.');
+    if (!user?.isGM && !actor.testUserPermission?.(user, 'OBSERVER')) throw new Error(`Você não enxerga ${actor.name}.`);
+    return applyNow(actor, id, opts);
+  });
+  registerGmAction('condicoes.remover', async ({ uuid, id, motivo }, user) => {
+    const actor = await actorFrom(uuid);
+    if (!actor) throw new Error('Personagem não encontrado.');
+    if (!user?.isGM && !actor.testUserPermission?.(user, 'OBSERVER')) throw new Error(`Você não enxerga ${actor.name}.`);
+    return removeNow(actor, id, motivo);
+  });
+  registerGmAction('condicoes.imunizar', async ({ uuid, key, per }, user) => {
+    const actor = await actorFrom(uuid);
+    if (!actor) throw new Error('Personagem não encontrado.');
+    if (!user?.isGM && !actor.testUserPermission?.(user, 'OBSERVER')) throw new Error(`Você não enxerga ${actor.name}.`);
+    await actor.update({ [`flags.${MODULE_ID}.${IMMUNITY_FLAG}.${key}`]: immunityEntry(per, clock()) });
+    return { key, per };
+  });
+}
+
+export { TURN_RULES, SYSTEM_CONDITIONS };

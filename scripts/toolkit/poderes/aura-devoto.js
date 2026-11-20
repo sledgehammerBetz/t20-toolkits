@@ -10,7 +10,7 @@
  *  - Aura Restauradora: lembrete de +1 PV por dado quando o devoto ou um aliado a até 9 m rola uma cura.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { enabled } from './poderes-actions.js';
 import { tokenDistance, tokensInAura, queueSync } from './aura-actions.js';
@@ -148,7 +148,7 @@ export function restauradoras(healer, healerToken) {
 /* ---------- depois de uma mensagem do sistema ---------- */
 
 async function onChatMessage(message, userId) {
-  if (userId !== game.user.id || !enabled() || message.flags?.[MODULE_ID]) return;
+  if (userId !== game.user.id || !enabled() || isToolkitMessage(message)) return;
   const actor = ChatMessage.getSpeakerActor(message.speaker);
   if (!actor?.isOwner) return;
   const item = messageItem(actor, message);

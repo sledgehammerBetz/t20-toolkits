@@ -3,7 +3,8 @@
  * Nada aqui envia dados para fora: o diagnóstico só é mostrado para o usuário copiar e colar no canal da beta.
  */
 import { MODULE_ID, MODULE_VERSION } from '../constants.js';
-import { escapeHtml } from './core/t20.js';
+import { escapeHtml } from './core/t20.js';
+import { toolkitDialog } from './ui/dialog.js';
 
 const MAX = 40;
 const LOG = [];
@@ -84,7 +85,7 @@ export async function openReport({ actor = null } = {}) {
     <p>Descreva o problema e copie tudo para o canal da beta${url ? ` (<a href="${escapeHtml(url)}" target="_blank" rel="noopener">abrir canal</a>)` : ''}. Se puder, mande também um print da tela e do console (F12).</p>
     <textarea name="report" rows="16" style="width:100%;font-family:monospace;font-size:11px">${escapeHtml(template)}</textarea>
   </div>`;
-  return foundry.applications.api.DialogV2.wait({
+  return toolkitDialog().wait({
     window: { title: `T20 Toolkit ${MODULE_VERSION} — Relatar problema` },
     position: { width: 640 },
     content,

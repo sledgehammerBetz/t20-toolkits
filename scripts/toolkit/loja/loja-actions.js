@@ -5,7 +5,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { fold, actorPowers } from '../core/t20.js';
-import { getCompendiumIndex } from '../core/spell-index.js';
+import { getCompendiumIndex, magicFolderIds } from '../core/spell-index.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, toTC, formatTC, formatCoins, settlePay, settleReceive, MONEY_OPTION } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
@@ -51,11 +51,13 @@ export async function getShopCatalog({ refresh = false } = {}) {
   for (const { pack, entries } of await src) {
     const label = pack.metadata?.label ?? pack.collection;
     const kind = packKind(pack.collection, label);
+    // Suplementos misturam itens comuns e mágicos no mesmo compêndio: os mágicos ficam em pastas próprias.
+    const magicFolders = magicFolderIds(pack);
     for (const e of entries) {
       if (!PHYSICAL_TYPES.includes(e.type)) continue;
       const price = Number(e.system?.preco);
       if (!(price > 0)) continue;
-      out.push(Object.freeze(catalogEntry({ ...e, uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}` }, { kind, label, core: pack.collection.startsWith('tormenta20.') })));
+      out.push(Object.freeze(catalogEntry({ ...e, uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}` }, { kind: magicFolders.has(e.folder) ? 'magicos' : kind, label, core: pack.collection.startsWith('tormenta20.') })));
     }
   }
   out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || (b.core - a.core));

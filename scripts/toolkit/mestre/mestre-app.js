@@ -1,0 +1,265 @@
+/**
+ * Painel do Mestre — janela do Toolkit (Fase 4 do roadmap de automações).
+ * PV, PM, Defesa e condições de todos na cena (e do grupo fora dela), com dano, cura, PM e condição em lote,
+ * botões de ritmo (Encerrar cena, Descanso, Passar dia), pedido de teste, fila de pedidos dos jogadores, registro do
+ * combate e Desfazer geral. Ações em mestre-actions.js; regras em mestre-rules.js. Só o mestre abre.
+ */
+import { escapeHtml } from '../core/t20.js';
+import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { hosted, present } from '../ui/shell-app.js';
+import { clock, endScene, passDays } from '../core/events.js';
+import { sheetSkills } from '../core/sheet-skills.js';
+import { SYSTEM_CONDITIONS } from '../condicoes/condicoes-rules.js';
+import { ROLL_MODES } from '../grupo/teste-rules.js';
+import {
+  panelRows, applyBatch, conditionBatch, requestBatchTest, restBatch, pendingQueue, runQueue, runAllQueues,
+  historyList, undoLast, combatLog, REFRESH_HOOK
+} from './mestre-actions.js';
+import { PANEL_FILTERS, BATCH_MODES, filterRows, hpTone, clockText, combatLine } from './mestre-rules.js';
+
+const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
+export const APP_ID = 't20tk-mestre';
+
+const SAVES = [['fort', 'Fortitude'], ['refl', 'Reflexos'], ['vont', 'Vontade']];
+const sel = (value, current) => (String(value) === String(current) ? 'selected' : '');
+const time = at => { try { return new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+
+function damageTypes() {
+  const types = globalThis.CONFIG?.T20?.damageTypes ?? {};
+  return Object.entries(types).map(([key, v]) => [key, game.i18n?.localize?.(typeof v === 'string' ? v : v?.label ?? key) ?? key]);
+}
+
+function conditionChoices() {
+  return SYSTEM_CONDITIONS.map(id => {
+    const s = CONFIG.statusEffects?.find?.(e => e.id === id);
+    return s ? [id, game.i18n?.localize?.(s.name ?? s.label ?? id) ?? id] : null;
+  }).filter(Boolean).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+}
+
+function skillChoices(rows) {
+  const out = new Map(SAVES);
+  for (const r of rows) {
+    if (r.kind !== 'character') continue;
+    const actor = globalThis.fromUuidSync?.(r.actorUuid);
+    for (const s of sheetSkills(actor)) if (!out.has(s.key)) out.set(s.key, s.label);
+  }
+  const [saves, rest] = [[...out].filter(([k]) => SAVES.some(s => s[0] === k)), [...out].filter(([k]) => !SAVES.some(s => s[0] === k))];
+  return [...saves, ...rest.sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))];
+}
+
+export class MestreApp extends ApplicationV2 {
+  static DEFAULT_OPTIONS = {
+    id: APP_ID,
+    classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-mestre-app'],
+    tag: 'section',
+    window: { title: 'Painel do Mestre', icon: 'fa-solid fa-crown', resizable: true },
+    position: { width: 1180, height: 820 },
+    actions: {
+      t20nav: onNavigate, theme: onTheme,
+      filter: MestreApp.#onFilter, selectAll: MestreApp.#onSelectAll, selectNone: MestreApp.#onSelectNone, selectCanvas: MestreApp.#onSelectCanvas,
+      openRow: MestreApp.#onOpenRow, batch: MestreApp.#onBatch, condition: MestreApp.#onCondition, test: MestreApp.#onTest,
+      endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
+      runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
+      undo: MestreApp.#onUndo, removeCond: MestreApp.#onRemoveCond
+    }
+  };
+
+  constructor({ actor = null, ...options } = {}) {
+    super(options);
+    this.actor = actor;
+    this._hooks = [];
+    this.selected = new Set();
+    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1 };
+  }
+
+  async _renderHTML() {
+    const all = await panelRows();
+    const rows = filterRows(all, this.ui.filter);
+    const known = new Set(all.map(r => r.uuid));
+    for (const u of [...this.selected]) if (!known.has(u)) this.selected.delete(u);
+    this._rows = rows;
+    const c = clock();
+    const queue = pendingQueue();
+    const hist = historyList();
+    const fight = combatLog();
+    const chosen = [...this.selected].length;
+
+    const cond = x => `<button type="button" class="t20tk-ms-cond" data-action="removeCond" data-uuid="${escapeHtml(x.uuid)}" data-id="${escapeHtml(x.id)}" data-tooltip="${escapeHtml(`${x.name} · clique para tirar`)}" aria-label="Tirar ${escapeHtml(x.name)}">${x.img ? `<img src="${escapeHtml(x.img)}" alt="">` : ico('alert')}</button>`;
+    const bar = (label, p, tone) => `<span class="t20tk-ms-pool" data-pool="${label}"><small>${label}</small><b>${p.value}${p.temp ? `<em>+${p.temp}</em>` : ''}</b><span class="t20tk-ms-of">/ ${p.max}</span>${tone ? `<span class="t20tk-ms-bar" data-tone="${tone}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="${p.max}" aria-valuenow="${Math.max(0, p.value)}"><i style="width:${p.max > 0 ? Math.max(0, Math.min(100, Math.round(p.value / p.max * 100))) : 0}%"></i></span>` : ''}</span>`;
+    const rowHTML = r => {
+      const tone = hpTone(r.pv.value, r.pv.max);
+      const tags = [r.kind === 'character' ? (r.player ? 'PJ' : 'Personagem') : 'NPC', r.inCombat ? 'combate' : '', r.hidden ? 'oculto' : '', r.offScene ? 'fora da cena' : ''].filter(Boolean);
+      const img = r.img && !r.img.includes('mystery-man') ? `<img src="${escapeHtml(r.img)}" alt="">` : `<span>${escapeHtml(r.name.charAt(0).toUpperCase())}</span>`;
+      return `<li class="t20tk-ms-row${this.selected.has(r.uuid) ? ' is-on' : ''}${tone === 'down' ? ' is-down' : ''}" data-uuid="${escapeHtml(r.uuid)}">
+        <label class="t20tk-ms-pick"><input type="checkbox" data-pick="${escapeHtml(r.uuid)}" ${this.selected.has(r.uuid) ? 'checked' : ''} aria-label="Marcar ${escapeHtml(r.name)}"></label>
+        <button type="button" class="t20tk-ms-avatar" data-action="openRow" data-uuid="${escapeHtml(r.uuid)}" data-tooltip="Abrir ficha">${img}</button>
+        <span class="t20tk-ms-who"><b title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</b><small>${tags.map(t => `<span class="t20tk-ms-tag">${escapeHtml(t)}</span>`).join('')}</small></span>
+        ${bar('PV', r.pv, tone)}${bar('PM', r.pm, null)}
+        <span class="t20tk-ms-def" data-tooltip="Defesa">${ico('shield')}<b>${r.defesa}</b></span>
+        <span class="t20tk-ms-conds">${r.conds.length ? r.conds.map(x => cond({ ...x, uuid: r.uuid })).join('') : '<small class="t20tk-ms-none">—</small>'}</span>
+      </li>`;
+    };
+
+    const filters = Object.entries(PANEL_FILTERS).map(([k, label]) => `<button type="button" class="t20tk-ms-chip" data-action="filter" data-filter="${k}" aria-pressed="${this.ui.filter === k}">${escapeHtml(label)}</button>`).join('');
+    const list = rows.length ? `<ol class="t20tk-ms-list">${rows.map(rowHTML).join('')}</ol>`
+      : '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Nenhuma criatura aqui. Abra uma cena com tokens ou monte o Grupo.</p></div>';
+    const main = `<div class="t20tk-ms-toolbar">
+        <span class="t20tk-ms-chips" role="group" aria-label="Filtro">${filters}</span>
+        <span class="t20tk-ms-fill"></span>
+        <button type="button" class="t20tk-ui-button" data-action="selectCanvas" data-tooltip="Marca os tokens selecionados e os alvos do mapa">${ico('target')}Do mapa</button>
+        <button type="button" class="t20tk-ui-button" data-action="selectAll">${ico('checkc')}Todos</button>
+        <button type="button" class="t20tk-ui-button" data-action="selectNone">${ico('x')}Nenhum</button>
+      </div>${list}`;
+
+    const modeBtn = (k, extra = '') => `<button type="button" class="t20tk-ui-button${extra}" data-action="batch" data-mode="${k}" ${chosen ? '' : 'disabled'}>${escapeHtml(BATCH_MODES[k].label)}</button>`;
+    const queueHTML = queue.length ? `<section class="t20tk-ms-sect" data-ms="fila"><h4 class="t20tk-gr-sidehead">${ico('bell')}Pedidos sem mestre (${queue.length})</h4>
+        <ol class="t20tk-ms-mini">${queue.map(e => `<li><span><b>${escapeHtml(e.label)}</b><small>${escapeHtml(e.userName)} · ${time(e.at)}</small></span>
+          <button type="button" class="t20tk-ui-button" data-action="runQueue" data-user="${e.userId}" data-id="${escapeHtml(e.id)}">${ico('check')}Fazer</button>
+          <button type="button" class="t20tk-ui-button" data-action="refuseQueue" data-user="${e.userId}" data-id="${escapeHtml(e.id)}" aria-label="Recusar">${ico('x')}</button></li>`).join('')}</ol>
+        <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="runAll">${ico('checkc')}Fazer todos</button></section>` : '';
+    const fightHTML = fight && game.combat?.started ? `<section class="t20tk-ms-sect" data-ms="combate"><h4 class="t20tk-gr-sidehead">${ico('swords')}Registro do combate · rodada ${fight.rodadas}</h4>
+        ${fight.linhas.length ? `<ol class="t20tk-ms-mini">${fight.linhas.map(r => `<li><span><b>${escapeHtml(r.nome)}</b><small>${escapeHtml(combatLine(r))}</small></span></li>`).join('')}</ol>` : '<p class="t20tk-bz-note">Nada ainda. Dano, curas, PM e quedas aparecem aqui.</p>'}</section>` : '';
+    const histHTML = `<section class="t20tk-ms-sect" data-ms="desfazer"><h4 class="t20tk-gr-sidehead">${ico('undo')}Desfazer</h4>
+        ${hist.length ? `<ol class="t20tk-ms-mini">${hist.slice(0, 6).map(h => `<li class="${h.done ? 'is-done' : ''}"><span><b>${escapeHtml(h.text || 'mudança')}</b><small>${escapeHtml(h.userName)} · ${time(h.at)}${h.done ? ` · desfeito por ${escapeHtml(h.done)}` : ''}</small></span>
+          ${h.done ? '' : `<button type="button" class="t20tk-ui-button" data-action="undo" data-id="${escapeHtml(h.id)}">${ico('undo')}Desfazer</button>`}</li>`).join('')}</ol>` : '<p class="t20tk-bz-note">As mudanças de PV, PM e efeitos desta sessão aparecem aqui.</p>'}</section>`;
+
+    const side = `
+      <section class="t20tk-ms-sect" data-ms="ritmo"><h4 class="t20tk-gr-sidehead">${ico('clock')}Ritmo · ${escapeHtml(clockText(c))}</h4>
+        <div class="t20tk-ms-btns">
+          <button type="button" class="t20tk-ui-button" data-action="endScene" data-tooltip="Tira os efeitos de cena de todos e zera os usos por cena">${ico('star')}Encerrar cena</button>
+          <button type="button" class="t20tk-ui-button" data-action="rest" data-tooltip="Descanso do sistema com os personagens marcados (sem marcados: o grupo)">${ico('moon')}Descanso</button>
+        </div>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Dias <input type="number" name="dias" min="1" step="1" value="${escapeHtml(this.ui.dias)}"></label>
+          <button type="button" class="t20tk-ui-button" data-action="passDays">${ico('sun')}Passar ${Number(this.ui.dias) === 1 ? 'o dia' : 'os dias'}</button></div>
+      </section>
+      <section class="t20tk-ms-sect" data-ms="lote"><h4 class="t20tk-gr-sidehead">${ico('heart')}Em lote · ${chosen} marcad${chosen === 1 ? 'o' : 'os'}</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Valor <input type="text" name="valor" value="${escapeHtml(this.ui.valor)}" placeholder="12 ou 2d6+3" inputmode="numeric"></label>
+          <label class="t20tk-ms-field">Tipo <select name="tipo"><option value="">Dano comum</option>${damageTypes().map(([k, l]) => `<option value="${escapeHtml(k)}" ${sel(k, this.ui.tipo)}>${escapeHtml(l)}</option>`).join('')}</select></label></div>
+        <div class="t20tk-ms-btns">${modeBtn('dano', ' t20tk-ui-button--primary')}${modeBtn('metade')}${modeBtn('dobro')}${modeBtn('cura')}</div>
+        <div class="t20tk-ms-btns">${modeBtn('pmMenos')}${modeBtn('pmMais')}</div>
+        <p class="t20tk-bz-note">Uma rolagem só para todos. O sistema desconta RD, imunidade e vulnerabilidade do tipo.</p>
+      </section>
+      <section class="t20tk-ms-sect" data-ms="condicao"><h4 class="t20tk-gr-sidehead">${ico('alert')}Condição</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Condição <select name="cond">${conditionChoices().map(([k, l]) => `<option value="${k}" ${sel(k, this.ui.cond)}>${escapeHtml(l)}</option>`).join('')}</select></label>
+          <label class="t20tk-ms-field">Duração <input type="text" name="duracao" value="${escapeHtml(this.ui.duracao)}" placeholder="cena, 1d4 rodadas, 1 dia"></label></div>
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="condition" data-acao="aplicar" ${chosen ? '' : 'disabled'}>${ico('plus')}Aplicar</button>
+          <button type="button" class="t20tk-ui-button" data-action="condition" data-acao="remover" ${chosen ? '' : 'disabled'}>${ico('minus')}Tirar</button></div>
+      </section>
+      <section class="t20tk-ms-sect" data-ms="teste"><h4 class="t20tk-gr-sidehead">${ico('dice')}Pedir teste</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Perícia <select name="skill">${skillChoices(all).map(([k, l]) => `<option value="${escapeHtml(k)}" ${sel(k, this.ui.skill)}>${escapeHtml(l)}</option>`).join('')}</select></label>
+          <label class="t20tk-ms-field">CD <input type="number" name="cd" min="0" step="1" value="${escapeHtml(this.ui.cd)}" placeholder="—"></label></div>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Quem vê <select name="rollMode">${ROLL_MODES.map(m => `<option value="${m.value}" ${sel(m.value, this.ui.rollMode)}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
+          <label class="t20tk-bz-check"><input type="checkbox" name="secret" ${this.ui.secret ? 'checked' : ''}> CD secreta</label></div>
+        <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="test" ${chosen ? '' : 'disabled'}>${ico('dice')}Pedir aos marcados</button>
+      </section>
+      ${queueHTML}${fightHTML}${histHTML}`;
+
+    const inScene = all.filter(r => !r.offScene).length;
+    return toolFrame({
+      tool: 'mestre', extra: 't20tk-eng t20tk-mestre', actor: false, eyebrow: 'Mestre', title: 'Painel do Mestre',
+      subtitle: 'Todos da cena num lugar só: dano, cura e condições em lote, ritmo da campanha, pedidos dos jogadores e Desfazer.',
+      chips: [{ ico: 'map', text: viewedSceneName() }, { ico: 'clock', text: clockText(c) }],
+      stats: [{ ico: 'users', label: 'Na cena', value: inScene }, { ico: 'checkc', label: 'Marcados', value: chosen }, { ico: 'bell', label: 'Pedidos', value: queue.length, tone: queue.length ? 'gold' : '' }]
+    }, `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-ms-col">${main}</div><aside class="t20tk-gr-side t20tk-ms-side">${side}</aside></div>`);
+  }
+
+  _replaceHTML(result, content) { content.innerHTML = result; }
+
+  _onRender() {
+    const el = this.element;
+    for (const box of el.querySelectorAll('[data-pick]')) {
+      box.addEventListener('change', () => {
+        if (box.checked) this.selected.add(box.dataset.pick); else this.selected.delete(box.dataset.pick);
+        this.render();
+      });
+    }
+    for (const input of el.querySelectorAll('.t20tk-ms-side [name]')) {
+      const save = () => { this.ui[input.name] = input.type === 'checkbox' ? input.checked : input.value; };
+      input.addEventListener('input', save);
+      input.addEventListener('change', () => { save(); if (input.name === 'dias') this.render(); });
+    }
+  }
+
+  _onFirstRender() {
+    let timer = null;
+    const soon = () => { clearTimeout(timer); timer = setTimeout(() => { timer = null; if (this.rendered) this.render(); }, 200); };
+    for (const hook of [REFRESH_HOOK, 'updateActor', 'updateActorDelta', 'createActiveEffect', 'deleteActiveEffect', 'updateActiveEffect', 'createToken', 'deleteToken', 'updateToken', 'createCombatant', 'deleteCombatant', 'updateCombat', 'deleteCombat', 'canvasReady', 'updateWorldTime']) {
+      this._hooks.push([hook, Hooks.on(hook, soon)]);
+    }
+  }
+
+  _onClose(options) {
+    for (const [hook, id] of this._hooks ?? []) Hooks.off(hook, id);
+    this._hooks = [];
+    super._onClose?.(options);
+  }
+
+  async #run(fn, ok = null) {
+    try {
+      const r = await fn();
+      if (ok) ui.notifications.info(typeof ok === 'function' ? ok(r) : ok);
+      return r;
+    } catch (error) { ui.notifications.warn(error.message); return null; }
+    finally { if (this.rendered) this.render(); }
+  }
+
+  static #onFilter(_e, target) { this.ui.filter = target.dataset.filter; this.render(); }
+  static #onSelectAll() { for (const r of this._rows ?? []) this.selected.add(r.uuid); this.render(); }
+  static #onSelectNone() { this.selected.clear(); this.render(); }
+  static #onSelectCanvas() {
+    const docs = [...(canvas?.tokens?.controlled ?? []), ...(game.user?.targets ?? [])].map(t => t.document?.uuid).filter(Boolean);
+    const known = new Map((this._rows ?? []).map(r => [r.uuid, r]));
+    // Ficha ligada aparece uma vez, pelo primeiro token: casa pela ficha também.
+    for (const uuid of docs) {
+      if (known.has(uuid)) { this.selected.add(uuid); continue; }
+      const actor = globalThis.fromUuidSync?.(uuid)?.actor;
+      const row = (this._rows ?? []).find(r => r.actorUuid === actor?.uuid);
+      if (row) this.selected.add(row.uuid);
+    }
+    if (!docs.length) ui.notifications.info('Selecione tokens ou marque alvos no mapa.');
+    this.render();
+  }
+  static async #onOpenRow(_e, target) {
+    const doc = await fromUuid(target.dataset.uuid);
+    (doc?.actor ?? doc)?.sheet?.render(true);
+  }
+  static #onBatch(_e, target) {
+    const modo = target.dataset.mode;
+    return this.#run(() => applyBatch([...this.selected], { modo, valor: this.ui.valor, tipo: this.ui.tipo }),
+      r => `${BATCH_MODES[modo].label}: ${r.total} em ${r.count} criatura${r.count === 1 ? '' : 's'}.`);
+  }
+  static #onCondition(_e, target) {
+    return this.#run(() => conditionBatch([...this.selected], this.ui.cond, { acao: target.dataset.acao, duracao: this.ui.duracao }),
+      n => `${target.dataset.acao === 'remover' ? 'Tirada de' : 'Aplicada em'} ${n} criatura${n === 1 ? '' : 's'}.`);
+  }
+  static #onRemoveCond(_e, target) {
+    return this.#run(() => conditionBatch([target.dataset.uuid], target.dataset.id, { acao: 'remover' }));
+  }
+  static #onTest() {
+    return this.#run(() => requestBatchTest([...this.selected], { skill: this.ui.skill, cd: this.ui.cd, secret: this.ui.secret, rollMode: this.ui.rollMode }),
+      r => `Teste pedido a ${r.count}${r.skipped ? ` (${r.skipped} NPC sem ficha própria ficou de fora)` : ''}.`);
+  }
+  static #onEndScene() { return this.#run(() => endScene(), 'Cena encerrada.'); }
+  static #onRest() { return this.#run(() => restBatch([...this.selected])); }
+  static #onPassDays() {
+    const n = Math.max(1, Math.floor(Number(this.ui.dias) || 1));
+    return this.#run(() => passDays(n), `${n} dia${n === 1 ? '' : 's'} passado${n === 1 ? '' : 's'}.`);
+  }
+  static #onRunQueue(_e, target) { return this.#run(() => runQueue(target.dataset.user, [target.dataset.id])); }
+  static #onRefuseQueue(_e, target) { return this.#run(() => runQueue(target.dataset.user, [target.dataset.id], { recusar: true })); }
+  static #onRunAll() { return this.#run(() => runAllQueues(), n => `${n} pedido${n === 1 ? '' : 's'} feito${n === 1 ? '' : 's'}.`); }
+  static #onUndo(_e, target) { return this.#run(() => undoLast(target.dataset.id), r => `Desfeito: ${r.text || 'mudança'}.`); }
+}
+
+function viewedSceneName() {
+  return (globalThis.canvas?.scene ?? game.scenes?.viewed)?.name ?? 'sem cena';
+}
+
+export async function openMestre({ actor = null } = {}) {
+  if (!game.user?.isGM) throw new Error('T20 Toolkit: o Painel do Mestre é só do mestre.');
+  const existing = foundry.applications.instances.get(APP_ID);
+  if (existing) { existing.render(); return reopen(existing); }
+  const app = new MestreApp({ actor, ...hosted() });
+  await present(app);
+  return app;
+}

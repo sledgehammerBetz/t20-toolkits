@@ -30,7 +30,7 @@ O painel antigo, com todas as ferramentas agrupadas, continua disponível por `g
 
 ## Planejador
 
-**Criação** em oito etapas: raça, idade, classe, origem, atributos, perícias, divindade e resumo. Cada etapa diz o que falta (em amarelo, ao lado do título) e as listas têm busca e filtros por livro e atributo.
+**Criação** em etapas, nesta ordem: classe, raça (e as escolhas da raça), idade, origem, complicação, divindade, atributos, perícias, magias, equipamento e resumo. Cada etapa diz o que falta (em amarelo, ao lado do título) e as listas têm busca e filtros por livro e atributo.
 
 ![Planejador, escolha da raça](img/planejador-criacao-raca.webp)
 

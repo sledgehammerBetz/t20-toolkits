@@ -21,15 +21,17 @@ export function planejadorBatch(context) {
       actor = await makeActor('Moreau da Raposa');
       app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
       const race = await compendiumItem(RAPOSA, { type: 'race' });
+      // A criação começa pela Classe: vai para a Raça antes de escolher.
+      await clickAndRender(app, '[data-action=wzStep][data-step=race]');
       await clickAndRender(app, `[data-action=wzSelect][data-value="${race.uuid}"]`);
       await clickAndRender(app, '[data-action=wzStep][data-step=raceChoices]');
       await waitFor(() => chips(0).length, { what: 'as perícias da Esperteza Vulpina' });
     });
     after(async () => { await app?.close(); await cleanup(); });
 
-    it('ordem: Raça → Escolhas da raça → Idade → Classe → Origem → Atributos → Perícias → … → Resumo', () => {
+    it('ordem: Classe → Raça → Escolhas da raça → Idade → Origem → Complicação → Divindade → Atributos → Perícias → … → Equipamento → Resumo', () => {
       const s = steps().filter((v, i, a) => a.indexOf(v) === i);
-      const order = ['race', 'raceChoices', 'age', 'class', 'origin', 'attributes', 'skills', 'god', 'summary'].filter(x => s.includes(x));
+      const order = ['class', 'race', 'raceChoices', 'age', 'origin', 'complication', 'god', 'attributes', 'skills', 'spells', 'gear', 'summary'].filter(x => s.includes(x));
       assert.deepEqual(s.filter(x => order.includes(x)), order);
       assert.includeMembers(s, ['race', 'raceChoices', 'class', 'origin', 'attributes', 'skills', 'summary']);
     });
@@ -107,6 +109,8 @@ export function planejadorBatch(context) {
       actor = await makeActor('Kobolds');
       app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
       const race = await compendiumItem('Kobolds', { type: 'race' });
+      // A criação começa pela Classe: vai para a Raça antes de escolher.
+      await clickAndRender(app, '[data-action=wzStep][data-step=race]');
       await clickAndRender(app, `[data-action=wzSelect][data-value="${race.uuid}"]`);
       await clickAndRender(app, '[data-action=wzStep][data-step=raceChoices]');
       await waitFor(() => tile('Organizadinhos'), { what: 'os Talentos do Bando' });
@@ -129,6 +133,142 @@ export function planejadorBatch(context) {
       assert.equal(pool[0], pool[1]);
       const boxes = [...app.element.querySelectorAll('.t20tk-wz-box header b')].map(b => b.textContent);
       assert.include(boxes, 'Armadilha Terrível (2ª)');
+    });
+  });
+
+  describe('Planejador: atributo mínimo dos poderes na compra de pontos', function () {
+    this.timeout(30000);
+    let CR, CV, PR, TR;
+    const forte = { uuid: 'Teste.forte', name: 'Golpe Forte', key: 'golpe forte', tipo: 'geral', subtipo: 'combate', description: '<p><b>Pré-requisitos:</b> For 2, treinado em Luta.</p>' };
+    const sabio = { uuid: 'Teste.sabio', name: 'Olhar Sábio', key: 'olhar sabio', tipo: 'geral', subtipo: 'destino', description: '<p><b>Pré-requisito:</b> Sab 1 ou Int 1.</p>' };
+    const idx = { powers: [forte, sabio], powerByUuid: new Map([forte, sabio].map(p => [p.uuid, p])), races: [], classes: [] };
+    before(async () => {
+      CR = await tk('planner/creation-rules.js');
+      CV = await tk('planner/creation-view.js');
+      PR = await tk('planner/planner-rules.js');
+      TR = await tk('core/table-rules.js');
+    });
+
+    it('lê só os atributos sozinhos do pré-requisito ("ou" fica com o jogador)', () => {
+      assert.deepEqual(CR.attributeRequirements('For 2, treinado em Luta'), [{ attr: 'for', min: 2 }]);
+      assert.deepEqual(CR.attributeRequirements('Sab 1 ou Int 1'), []);
+      assert.deepEqual(CR.attributeRequirements('Des 1 e Int 1'), [{ attr: 'des', min: 1 }, { attr: 'int', min: 1 }]);
+    });
+
+    it('o piso desconta os bônus e guarda o maior mínimo', () => {
+      const f = CR.attributeFloors([{ attr: 'for', min: 1, power: 'A' }, { attr: 'for', min: 2, power: 'B' }], { for: 1 });
+      assert.deepEqual(f.for, { min: 2, base: 1, powers: ['B'] });
+    });
+
+    it('sobe a base até o piso sem mexer no resto; acima de +4 é impossível', () => {
+      const r = CR.applyFloors({ for: 0, des: 3 }, { for: { min: 2, base: 2, powers: [] }, des: { min: 1, base: 1, powers: [] } });
+      assert.equal(r.base.for, 2);
+      assert.equal(r.base.des, 3);
+      assert.deepEqual(r.raised, ['for']);
+      assert.deepEqual(CR.applyFloors({}, { int: { min: 5, base: 5, powers: [] } }).impossible, ['int']);
+    });
+
+    it('com o poder escolhido a compra gasta os pontos; sem ele volta o valor gravado', () => {
+      const cr = { method: 'points', base: { for: 0, des: 3, con: 2, int: 2, sab: 1, car: 1 }, complicationPower: forte.uuid };
+      const floors = CV.powerFloors(idx, cr);
+      assert.equal(floors.for.base, 2);
+      const base = CV.baseAttributes(cr, undefined, floors);
+      assert.equal(base.for, 2);
+      assert.equal(CR.validatePoints(base).left, -2, 'For 2 custa 2 pontos a mais');
+      assert.equal(CV.baseAttributes({ ...cr, complicationPower: null }, undefined, CV.powerFloors(idx, { ...cr, complicationPower: null })).for, 0);
+    });
+
+    it('a tela mostra o mínimo, trava o ▼ no piso e avisa que estourou', () => {
+      const cr = { method: 'points', base: { for: 0, des: 3, con: 2, int: 2, sab: 1, car: 1 }, complicationPower: forte.uuid };
+      const div = document.createElement('div');
+      div.innerHTML = CV.renderAttributes(cr, TR.getTableRules(), null, { attrs: {} }, {}, { floors: CV.powerFloors(idx, cr) });
+      if (!div.querySelector('[data-action=attrStep][data-attr=for]')) return; // mesa sem compra de pontos
+      assert.isTrue(div.querySelector('[data-action=attrStep][data-attr=for][data-delta="-1"]').disabled);
+      assert.include(div.textContent, 'Golpe Forte pede For 2');
+      assert.include(div.querySelector('.t20tk-bz-warn')?.textContent ?? '', 'baixe outro atributo');
+    });
+
+    it('poder novo com atributo baixo não fica bloqueado se a compra ainda chega lá', () => {
+      const ctx = { attributes: { for: 0 }, attributeMax: { for: 4 }, classLevels: {}, totalLevel: 1, powers: new Set(), skills: new Set(['luta']), knownPowerNames: new Set() };
+      assert.equal(PR.evaluatePrerequisites('For 2, treinado em Luta', ctx).status, 'ok');
+      assert.equal(PR.evaluatePrerequisites('For 5', ctx).status, 'missing');
+      assert.equal(PR.evaluatePrerequisites('For 2', { ...ctx, attributeMax: null }).status, 'missing');
+    });
+
+    it('"For 1 ou Des 1": o jogador escolhe e a compra sobe o escolhido', () => {
+      assert.deepEqual(CR.attributeChoices('Sab 1 ou Int 1, treinado em Luta'), [{ i: 0, text: 'Sab 1 ou Int 1', alts: [{ attr: 'sab', min: 1 }, { attr: 'int', min: 1 }] }]);
+      assert.deepEqual(CR.attributeChoices('For 1 ou treinado em Luta'), [], 'alternativa que não é atributo fica de fora');
+      const cr = { method: 'points', base: {}, complicationPower: sabio.uuid };
+      const [ch] = CV.powerFloorChoices(idx, cr);
+      assert.equal(ch.pick, '');
+      assert.notProperty(CV.powerFloors(idx, cr), 'int');
+      const floors = CV.powerFloors(idx, { ...cr, orAttr: { [ch.id]: 'int' } });
+      assert.equal(floors.int.min, 1);
+      assert.deepEqual(floors.int.powers, ['Olhar Sábio']);
+    });
+
+    it('bônus que já entra antes da distribuição diz quantos pontos economiza', () => {
+      assert.include(CV.floorBonusNote({ min: 3, base: 2 }), 'economiza 2 pontos'); // +3 custaria 4, +2 custa 2
+      assert.include(CV.floorBonusNote({ min: 1, base: -1 }), 'sem gastar ponto');
+      assert.equal(CV.floorBonusNote({ min: 2, base: 2 }), '');
+    });
+
+    it('rolagem: o menor resultado que cumpre vai para o atributo pedido', () => {
+      const values = [3, 2, 1, 1, 0, -1];
+      const next = CR.placeRollsForFloors(values, { for: 2, des: 0, con: 1, int: 3, sab: 4, car: 5 }, { int: { base: 2 } });
+      assert.equal(values[next.int], 2, 'pega o +2, não gasta o +3');
+      assert.equal(new Set(Object.values(next)).size, 6, 'cada resultado uma vez');
+      assert.equal(next.des, 0, 'quem não foi mexido continua igual');
+    });
+  });
+
+  describe('Planejador: pré-requisito cumprido em nível anterior', function () {
+    this.timeout(30000);
+    let PR, LV;
+    const ctx = { attributes: { for: 0 }, classLevels: {}, totalLevel: 3, powers: new Set(), skills: new Set(), knownPowerNames: new Set(['ataque poderoso']) };
+    const app = { ctxData: { timeline: [{ level: 1, done: true }, { level: 2, done: false }, { level: 3, done: false }] } };
+    const p = text => ({ tipo: 'geral', subtipo: 'combate', description: `<p>Pré-requisito: ${text}.</p>` });
+    before(async () => { PR = await tk('planner/planner-rules.js'); LV = await tk('planner/level-view.js'); });
+
+    it('separa o que se resolve antes (poder, perícia, atributo) do que não (nível, raça, magia)', () => {
+      assert.equal(PR.partKind('Ataque Poderoso'), 'power');
+      assert.equal(PR.partKind('treinado em Luta'), 'skill');
+      assert.equal(PR.partKind('For 2'), 'attr');
+      assert.equal(PR.partKind('6º nível de Guerreiro'), 'level');
+      assert.equal(PR.partKind('Raça: Anão'), 'race');
+      assert.equal(PR.partKind('6º nível de Guerreiro ou For 2'), 'attr');
+    });
+
+    it('pode escolher se há nível livre antes para cumprir; atributo conta um Aumento por ponto', () => {
+      assert.equal(LV.prereqBlock(app, p('Ataque Poderoso'), ctx, 3), '');
+      assert.include(LV.prereqBlock(app, p('Ataque Poderoso'), ctx, 2), 'não há nível anterior');
+      assert.include(LV.prereqBlock(app, p('For 2'), ctx, 3), 'precisa de 2 escolha(s)');
+      assert.include(LV.prereqBlock(app, p('6º nível de Guerreiro'), { ...ctx, classLevels: { guerreiro: 2 } }, 3), 'pede 6º nível de Guerreiro');
+    });
+  });
+
+  describe('Ficha: aviso de pré-requisito perdido', function () {
+    this.timeout(30000);
+    let actor, PW;
+    before(async () => { PW = await tk('planner/prereq-watch.js'); });
+    after(async () => { await cleanup(); });
+
+    it('compara antes e depois: só avisa o que passou a faltar', () => {
+      const before = new Map([['a', { name: 'A', parts: [] }]]);
+      const after = new Map([['a', { name: 'A', parts: [] }], ['b', { name: 'B', parts: ['For 2'] }]]);
+      assert.deepEqual(PW.newlyUnmet(before, after).map(x => x.name), ['B']);
+    });
+
+    it('baixar a Força abaixo do pedido posta o aviso no chat', async () => {
+      actor = await makeActor('Pré-requisito perdido', { attrs: { for: 3 } });
+      await actor.createEmbeddedDocuments('Item', [{ name: 'Golpe de Teste', type: 'poder', system: { tipo: 'geral', subtipo: 'combate', description: { value: '<p><b>Pré-requisito:</b> For 2.</p>' } } }]);
+      const index = await (await tk('core/spell-index.js')).getPlannerIndex();
+      assert.equal(PW.unmetPowers(actor, index).size, 0);
+      const since = Date.now();
+      await actor.update({ 'system.atributos.for.base': 0 });
+      const msg = await waitFor(() => game.messages.contents.find(m => m.timestamp >= since && m.content.includes('Pré-requisito perdido') && m.content.includes('Golpe de Teste')), { what: 'o aviso no chat' });
+      assert.include(msg.content, 'For 2');
+      await msg.delete();
     });
   });
 

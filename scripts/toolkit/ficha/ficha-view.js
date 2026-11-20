@@ -74,6 +74,14 @@ export function headerHTML(data, { editable = false } = {}) {
 
 const chip = (text, cls = '') => `<span class="t20tk-fc-chip ${cls}">${escapeHtml(text)}</span>`;
 
+/** Ícone do item (Figma "Linha de poder" → "Ícone do item"): a imagem do próprio item; sem imagem, a inicial. */
+function thumbHTML(item) {
+  const img = item.img && !/mystery-man/.test(item.img) ? item.img : '';
+  return img
+    ? `<img class="t20tk-fc-thumb" src="${escapeHtml(img)}" alt="" loading="lazy" draggable="false">`
+    : `<span class="t20tk-fc-thumb is-empty" aria-hidden="true">${escapeHtml(String(item.name ?? '?').trim().charAt(0).toUpperCase())}</span>`;
+}
+
 /** Linha da lista (poder, magia ou item favorito). `ctx` decide etiquetas e botões. */
 export function rowHTML(item, ctx = {}) {
   const { owner = true, levelTag = () => null, typeLabel = t => t, actionChip = false } = ctx;
@@ -102,6 +110,7 @@ export function rowHTML(item, ctx = {}) {
     ? `<button type="button" class="t20tk-fc-icon-btn" data-fc="prepare" aria-pressed="${!!item.system?.preparada}" data-tooltip="${item.system?.preparada ? 'Despreparar' : 'Preparar'}">${ico('sun')}</button>` : '';
   return `<li class="item t20tk-fc-row" data-item-id="${escapeHtml(item._id)}" data-fc-name="${escapeHtml(String(item.name).toLowerCase())}">
     <span class="t20tk-fc-grip" aria-hidden="true">⋮⋮</span>
+    ${thumbHTML(item)}
     <div class="t20tk-fc-row-main">
       <a class="t20tk-fc-row-name" data-fc="summary">${escapeHtml(item.name)}</a>
       ${desc ? `<p class="t20tk-fc-row-desc">${escapeHtml(shortDescription(desc))}</p>` : ''}
@@ -169,7 +178,9 @@ function poderesHTML(data, ctx) {
     : '<p class="t20tk-fc-empty">Nenhum poder na ficha.</p>';
   const folderTools = g === 'pastas' && ctx.owner
     ? `<button type="button" class="t20tk-fc-btn" data-fc="new-folder">${ico('plus')}Pasta</button>` : '';
-  return `<div class="t20tk-fc-toolbar">
+  const dupes = ctx.owner && ctx.duplicates
+    ? `<div class="t20tk-fc-dupes" role="status">${ico('alert')}<span>${ctx.duplicates} item(ns) aparecem repetidos nesta ficha (poderes, magias ou classe).</span><button type="button" class="t20tk-fc-btn" data-fc="dedupe">Remover cópias</button></div>` : '';
+  return `${dupes}<div class="t20tk-fc-toolbar">
       <span class="t20tk-fc-label">Agrupar por</span><div class="t20tk-fc-segs" role="group" aria-label="Agrupar poderes">${seg}</div>
       <span class="t20tk-fc-spacer"></span>${folderTools}
       <label class="t20tk-fc-filter">${ico('search')}<input type="search" data-fc="filter" placeholder="Filtrar poderes…" value="${escapeHtml(ctx.filter)}"></label>

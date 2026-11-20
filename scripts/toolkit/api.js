@@ -205,6 +205,120 @@ const dominiosList = async () => (await load('./dominios/dominios-actions.js')).
 const lojaGet = async () => (await load('./loja/loja-actions.js')).getShop();
 const lojaGoods = async () => (await load('./loja/loja-actions.js')).shopGoods();
 
+/* ---------- eventos, cena, dia e usos ---------- */
+
+const EV = './core/events.js';
+const eventList = async () => Object.entries((await load('./core/events-rules.js')).EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+const lastRollMessage = () => [...(globalThis.game?.messages?.contents ?? [])].reverse().find(m => m.rolls?.length || m.flags?.tormenta20?.itemData) ?? null;
+const eventRead = async (message = null) => {
+  const m = typeof message === 'string' ? globalThis.game?.messages?.get(message) : message ?? lastRollMessage();
+  return m ? (await load(EV)).readMessage(m) : null;
+};
+const usesSpend = async (ref, key, opts = {}) => (await load(EV)).spendActorUse(resolveActor(ref), key, opts);
+const usesLeftOf = async (ref, key, opts = {}) => (await load(EV)).usesLeft(resolveActor(ref), key, opts);
+const usesUsedOf = async (ref, key, per = 'cena') => (await load(EV)).usesUsed(resolveActor(ref), key, per);
+const usesReset = async (ref, key = null) => (await load(EV)).resetActorUses(owned(resolveActor(ref)), key);
+
+/* ---------- testes de perícia e atributo (resistência pedida aos alvos, teste oposto) ---------- */
+
+const TS = './testes/testes-actions.js';
+/** Token ou ficha: UUID de token fica como token (NPC sem vínculo), o resto passa por resolveActor. */
+const tokenOrActor = ref => {
+  if (ref == null || ref === '') return null;
+  if (typeof ref !== 'string') return ref;
+  const doc = globalThis.fromUuidSync?.(ref, { strict: false }) ?? null;
+  return doc?.documentName === 'Token' || doc?.documentName === 'Actor' ? doc : resolveActor(ref);
+};
+const testesOposto = async ({ actor = null, target = null, ...opts } = {}) => (await load(TS)).requestOpposed({ ...opts, actor: tokenOrActor(actor), target: tokenOrActor(target) });
+const testesPares = async () => (await load('./testes/testes-rules.js')).OPPOSED_PAIRS.map(p => ({ ...p }));
+const testesEventos = async () => Object.entries((await load('./testes/testes-rules.js')).TEST_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+
+/* ---------- condições (aplicar com duração, imunidade temporária, início do turno) ---------- */
+
+const CD = './condicoes/condicoes-actions.js';
+const condAplicar = async (ref, id, opts = {}) => (await load(CD)).applyCondition(tokenOrActor(ref), id, opts);
+const condRemover = async (ref, id, opts = {}) => (await load(CD)).removeCondition(tokenOrActor(ref), id, opts);
+const condAtivas = async ref => (await load(CD)).activeConditions(tokenOrActor(ref));
+const condImunizar = async (ref, key, opts = {}) => (await load(CD)).grantImmunity(tokenOrActor(ref)?.actor ?? tokenOrActor(ref), key, opts);
+const condImune = async (ref, key) => (await load(CD)).isTemporarilyImmune(tokenOrActor(ref)?.actor ?? tokenOrActor(ref), key);
+const condEstabilizar = async (ref, healer = null, opts = {}) => (await load(CD)).stabilize(tokenOrActor(ref), healer ? tokenOrActor(healer) : null, opts);
+const condDuracao = async text => (await load('./condicoes/condicoes-rules.js')).parseDuration(text);
+const condTurno = async () => Object.entries((await load('./condicoes/condicoes-rules.js')).TURN_RULES).map(([id, r]) => ({ id, nome: r.name, regra: r.text }));
+const condEventos = async () => Object.entries((await load('./condicoes/condicoes-rules.js')).CONDITION_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+
+/* ---------- ataques e dano por alvo ---------- */
+
+const AT = './ataques/ataques-actions.js';
+const msgOf = ref => (typeof ref === 'string' ? globalThis.game?.messages?.get(ref) : ref) ?? [...(globalThis.game?.messages?.contents ?? [])].reverse().find(m => m.flags?.['t20-toolkit']?.ataque) ?? null;
+const atResultado = async (message = null) => { const m = msgOf(message); return m ? (await load(AT)).attackResult(m) : null; };
+const atEstimar = async (message, ref, mult = 1) => { const m = msgOf(message); const a = tokenOrActor(ref); return m ? (await load(AT)).estimateFor(m, a?.actor ?? a, mult) : null; };
+const atEventos = async () => Object.entries((await load('./ataques/ataques-rules.js')).ATTACK_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+
+/* ---------- magias e PM; poderes: usos e registro (Fase 3) ---------- */
+
+const MG = './magias/magias-actions.js';
+const RG = './poderes/registro.js';
+const mgAtivas = async ref => (await load(MG)).activeCastings(resolveActor(ref));
+const mgEncerrar = async (ref, id) => (await load(MG)).endCasting(owned(resolveActor(ref)), id);
+const mgCusto = async (ref, item, opts = {}) => {
+  const actor = resolveActor(ref);
+  const it = resolveItem(actor, item);
+  const R = await load('./magias/magias-rules.js');
+  const cost = R.castCost({ base: Number(it.system?.ativacao?.custo) || 0, rows: opts.aprimoramentos ?? [], ajuste: opts.ajuste ?? 0, custoPM: Number(actor.system?.modificadores?.custoPM) || 0, half: !!opts.metade });
+  return { ...cost, ...(await load(MG)).checkCost(actor, cost.total, { spell: it.type === 'magia' }) };
+};
+const mgSustentadas = async ref => (await load(MG)).sustainedOf(resolveActor(ref));
+const mgEventos = async () => Object.entries((await load('./magias/magias-rules.js')).MAGIAS_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+const mgArea = async (templateRef = null) => {
+  const M = await load(MG);
+  const scene = globalThis.canvas?.scene ?? globalThis.game?.scenes?.viewed;
+  const doc = typeof templateRef === 'string' ? (scene?.templates?.get(templateRef) ?? globalThis.fromUuidSync?.(templateRef)) : templateRef ?? [...(scene?.templates ?? [])].at(-1);
+  if (!doc) throw new Error('T20 Toolkit: nenhum molde de área na cena.');
+  return M.tokensInTemplate(doc).map(t => ({ id: t.id, uuid: t.uuid, name: t.name }));
+};
+const rgUsos = async ref => (await load(RG)).limitedPowers(resolveActor(ref)).map(({ item, state }) => ({ item: item.name, id: item.id, ...state }));
+const rgLimite = async (ref, item, limite) => { const a = resolveActor(ref); return (await load(RG)).setLimit(resolveItem(a, item), limite); };
+const rgGastos = async (ref, item, n = 0) => { const a = owned(resolveActor(ref)); return (await load(RG)).setUsed(a, resolveItem(a, item), n); };
+const rgLista = async () => (await load(RG)).registryEntries().map(e => ({ ...e }));
+const rgDisparar = async (gatilho, ref, opts = {}) => (await load(RG)).fireTrigger(gatilho, owned(resolveActor(ref)), opts);
+const rgAjuda = async () => {
+  const R = await load('./poderes/registro-rules.js');
+  return {
+    gatilhos: { ...R.TRIGGERS }, condicoes: Object.fromEntries(Object.entries(R.CONDITIONS).map(([k, v]) => [k, v.text])), efeitos: { ...R.EFFECT_TYPES },
+    reacoes: { ...R.REACTION_TRIGGERS }, decisoes: Object.fromEntries(Object.entries(R.DECISIONS).map(([k, v]) => [k, v.texto]))
+  };
+};
+const RC = './poderes/reacoes.js';
+const rcLista = async ref => (await load(RC)).actorReactions(resolveActor(ref)).map(({ item, entry }) => ({ item: item.name, id: item.id, ...entry.reacao, entrada: entry.id, texto: entry.texto }));
+const rcReagir = async (ref, ev = {}) => {
+  if (!globalThis.game?.user?.isGM) throw new Error('T20 Toolkit: só o mestre pergunta as reações.');
+  const d = tokenOrActor(ref);
+  return (await load(RC)).offerReactions(d?.documentName === 'Token' ? d.actor : d, ev);
+};
+const rcDefinir = async (ref, item, def) => {
+  const a = resolveActor(ref);
+  const it = resolveItem(a, item);
+  if (!it?.isOwner) throw new Error('T20 Toolkit: você não controla esse item.');
+  const { REACTION_FLAG } = await load(RC);
+  if (def === null || def === undefined) return it.update({ [`flags.${MODULE_ID}.-=${REACTION_FLAG}`]: null });
+  return it.setFlag(MODULE_ID, REACTION_FLAG, def === false ? false : { ...def });
+};
+const rgEventos = async () => Object.entries((await load('./poderes/registro-rules.js')).REGISTRY_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+
+/* ---------- ferramentas do mestre (Fase 4) ---------- */
+
+const MS = './mestre/mestre-actions.js';
+const msRefs = refs => [].concat(refs ?? []).map(r => {
+  if (typeof r === 'string' && r.includes('.')) return r;
+  const a = tokenOrActor(r);
+  return a?.uuid ?? r;
+});
+const msLote = async (refs, opts = {}) => (await load(MS)).applyBatch(msRefs(refs), opts);
+const msCondicao = async (refs, id, opts = {}) => (await load(MS)).conditionBatch(msRefs(refs), id, opts);
+const msTeste = async (refs, opts = {}) => (await load(MS)).requestBatchTest(msRefs(refs), opts);
+const msDescanso = async (refs = []) => (await load(MS)).restBatch(msRefs(refs));
+const msEventos = async () => Object.entries((await load('./mestre/mestre-rules.js')).MESTRE_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+
 /* ---------- tabela da API ---------- */
 
 /**
@@ -224,6 +338,7 @@ export function apiEntries(base = {}) {
     ['hub.open', b.openToolkitHub, 'Abre o painel antigo de ferramentas.'],
     ['planner.open', opener('./planner/planner-app.js', 'openPlanner'), 'Planejador de criação e níveis.'],
     ['leveler.open', opener('./planner/planner-app.js', 'openPlanner'), 'O mesmo que planner.open.'],
+    ['planner.duplicados', async actor => (await load('./planner/duplicates.js')).removeDuplicates(resolveActor(actor)), 'duplicados(actor?) acha poderes e magias repetidos na ficha, mostra a lista e remove as cópias se você confirmar.'],
     ['buscador.open', opener('./buscador/buscador-app.js', 'openBuscador'), 'Buscador de Magias.'],
     ['buscador.profiles', actor => b.casterContext(resolveActor(actor)), 'profiles(actor?) → perfis de conjurador da ficha.'],
     ['buscador.index', call('./core/spell-index.js', 'getSpellIndex'), 'Índice de magias dos compêndios.'],
@@ -275,6 +390,73 @@ export function apiEntries(base = {}) {
     ['encontros.awardXp', encontrosXp, 'awardXp(nome ou entradas, { outcome }) dá a XP ao grupo.', true],
 
     ['mesa.undo', mesaUndo, 'undo(mensagem?) desfaz o cartão de dano (sem nada: o último).'],
+
+    ['eventos.lista', eventList, 'lista() → ganchos t20Toolkit.* que as automações e outros módulos podem ouvir.'],
+    ['eventos.relogio', call(EV, 'clock'), 'relogio() → { cena, inicio, dia, combate, rodada }.'],
+    ['eventos.ler', eventRead, 'ler(mensagem?) → como o Toolkit leu a rolagem (tipo, perícia, total, crítico, alvos); sem nada, a última.'],
+    ['eventos.registro', call(EV, 'eventLog'), 'registro() → últimos eventos disparados neste cliente.'],
+    ['eventos.encerrarCena', call(EV, 'endScene'), 'encerrarCena() tira os efeitos de cena (personagens e NPCs), posta o cartão e dispara t20Toolkit.sceneEnd.', true],
+    ['eventos.passarDias', call(EV, 'passDays'), 'passarDias(n = 1) avança o relógio do mundo e dispara t20Toolkit.dayPass.', true],
+    ['usos.usar', usesSpend, "usar(actor, 'chave', { per: 'cena'|'dia'|'rodada', max: 1 }) → { ok, used, left }; ok false quando esgotou."],
+    ['usos.restam', usesLeftOf, "restam(actor, 'chave', { per, max }) → usos que sobram no período."],
+    ['usos.gastos', usesUsedOf, "gastos(actor, 'chave', per?) → usos gastos no período atual."],
+    ['usos.zerar', usesReset, "zerar(actor, 'chave'?) zera um contador (ou todos)."],
+
+    ['testes.pedirResistencia', call(TS, 'requestSaveFromMessage'), 'pedirResistencia(mensagem?, { alvos? }) põe no chat o pedido de resistência do cartão do item (sem nada: o último com resistência).'],
+    ['testes.rolarNpcs', call(TS, 'rollNpcSaves'), 'rolarNpcs(idDaMensagem) rola a resistência dos alvos sem dono jogador.', true],
+    ['testes.aplicarTodos', call(TS, 'applyAll'), 'aplicarTodos(idDaMensagem) aplica dano e efeitos em quem já rolou.', true],
+    ['testes.oposto', testesOposto, "oposto({ actor?, target?, pair: 'enganar' } ou { skill: 'furt', targetSkill: 'perc' }) posta um teste oposto."],
+    ['testes.pares', testesPares, 'pares() → pares comuns de teste oposto (ids para oposto({ pair })).'],
+    ['testes.eventos', testesEventos, 'eventos() → ganchos t20Toolkit.* desta fase (saveRequest, saveResult, saveApplied, opposedResult).'],
+
+    ['condicoes.aplicar', condAplicar, "aplicar(actor ou token, 'abalado', { duracao: '1d4 rodadas' | '1 dia' | 'cena' | 'até o fim do seu próximo turno', origem?, ignorarImunidade? }) → { applied, immune? }."],
+    ['condicoes.remover', condRemover, "remover(actor ou token, 'emchamas') tira a condição; devolve quantos efeitos saíram."],
+    ['condicoes.ativas', condAtivas, 'ativas(actor ou token) → [{ id, name, turn }] condições do personagem.'],
+    ['condicoes.imunizar', condImunizar, "imunizar(actor, 'abalado', { per: 'cena'|'dia'|'rodada' }) imunidade temporária até o fim do período."],
+    ['condicoes.imune', condImune, "imune(actor, 'abalado') → true enquanto a imunidade temporária vale."],
+    ['condicoes.duracao', condDuracao, "duracao('1d4 rodadas') → como o Toolkit lê a duração (rodadas, turno, cena, dia, segundos)."],
+    ['condicoes.estabilizar', condEstabilizar, "estabilizar(alvo, curandeiro?) rola Cura (CD 15) de quem cura (sem ele: o token selecionado ou o seu personagem); passou: tira o sangrando. → { passed, total }."],
+    ['condicoes.turno', condTurno, 'turno() → condições com efeito no início do turno (Em Chamas, Sangrando, Confuso).'],
+    ['condicoes.varrer', call(CD, 'sweepDurations'), 'varrer() apaga agora os efeitos cuja duração acabou.', true],
+    ['condicoes.eventos', condEventos, 'eventos() → ganchos t20Toolkit.* desta fase (conditionApplied, conditionRemoved, conditionTurn, effectsExpired).'],
+    ['ataques.resultado', atResultado, 'resultado(mensagem?) → por alvo: Defesa, acertou/errou/crítico e se o dano já foi aplicado (sem nada: o último cartão de ataque).'],
+    ['ataques.aplicar', call(AT, 'applyToTarget'), 'aplicar(idDaMensagem, idDoToken, mult = 1, { forcar }) aplica o dano do cartão (0.5 metade, 2 dobro, -1 cura) pelo sistema (RD, imunidade).'],
+    ['ataques.aplicarAcertos', call(AT, 'applyHits'), 'aplicarAcertos(idDaMensagem) aplica o dano inteiro em quem foi acertado e ainda não recebeu.'],
+    ['ataques.alvos', call(AT, 'setTargetsNow'), 'alvos(idDaMensagem) troca os alvos do cartão pelos marcados agora (antes de aplicar).'],
+    ['ataques.estimar', atEstimar, 'estimar(mensagem, actor ou token, mult = 1) → { damage, loss, heal, rd, immune, vulnerable } sem aplicar.'],
+    ['ataques.eventos', atEventos, 'eventos() → ganchos t20Toolkit.* desta fase (attackResolved, damageApplied, downed).'],
+
+    ['magias.custo', mgCusto, "custo(actor, magia, { aprimoramentos: [{ cost, qty }], ajuste, metade }) → { total, truque, ok, short, over, limit } sem lançar."],
+    ['magias.ativas', mgAtivas, 'ativas(actor?) → conjurações com duração de quem lançou (id, nome, duração, alvos).'],
+    ['magias.encerrar', mgEncerrar, 'encerrar(actor, id) encerra a conjuração: apaga os efeitos e o molde dela em todos os alvos.'],
+    ['magias.sustentadas', mgSustentadas, 'sustentadas(actor?) → o que o personagem sustenta agora (pede 1 PM no início do turno).'],
+    ['magias.area', mgArea, 'area(molde?) → tokens dentro do molde (sem nada: o último molde da cena).'],
+    ['magias.eventos', mgEventos, 'eventos() → ganchos t20Toolkit.* desta fase (castStart, castEnd, sustainPaid, areaTargets).'],
+    ['poderes.usos', rgUsos, 'usos(actor?) → poderes com limite por rodada, cena ou dia e quantos usos restam.'],
+    ['poderes.limite', rgLimite, "limite(actor, poder, { max: 1, per: 'rodada'|'cena'|'dia' }) troca o limite (null volta a ler o texto; false desliga)."],
+    ['poderes.gastos', rgGastos, 'gastos(actor, poder, n) corrige os usos gastos no período atual (0 libera).'],
+    ['poderes.registro', rgLista, 'registro() → entradas do registro de poderes (gatilho + condição + efeito, ou marcar na janela).'],
+    ['poderes.registrar', call(RG, 'registerEntry'), "registrar({ id, poder, gatilho, quando, efeito: { tipo: 'recuperar'|'condicao'|'nota', ... }, limite }, { salvar }) — salvar: true (mestre) vale para a mesa toda."],
+    ['poderes.desregistrar', call(RG, 'unregisterEntry'), 'desregistrar(id) tira uma entrada registrada (as do Toolkit voltam ao recarregar).'],
+    ['poderes.disparar', rgDisparar, "disparar('critico', actor) dispara um gatilho do registro à mão (para testar uma entrada)."],
+    ['poderes.ajuda', rgAjuda, 'ajuda() → gatilhos, condições e tipos de efeito que o registro aceita.'],
+    ['poderes.eventos', rgEventos, 'eventos() → ganchos t20Toolkit.* do registro (powerTriggered, reactionOffered, reactionUsed).'],
+    ['poderes.reacoes', rcLista, 'reacoes(actor) → poderes de Reação da ficha e o gatilho que o Toolkit acompanha (atacado, atingido, danoSofrido, acerto, magia, resistencia...; manual = lembrete, com o texto de quando usar).'],
+    ['poderes.reacao', rcDefinir, "reacao(actor, poder, { gatilho: 'atingido', corpo, alcance, reduzir: 'metade' }) troca o gatilho lido do texto (false: não perguntar; null: volta ao texto)."],
+    ['poderes.reagir', rcReagir, "reagir(actor, { trigger: 'danoSofrido', loss: 8 }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido."],
+    ['mestre.open', opener('./mestre/mestre-app.js', 'openMestre'), 'Painel do Mestre: todos da cena, lote, ritmo, pedidos e Desfazer.', true],
+    ['mestre.criaturas', call(MS, 'panelRows'), 'criaturas() → linhas do painel (tokens da cena e membros do grupo fora dela) com PV, PM, Defesa e condições.'],
+    ['mestre.lote', msLote, "lote(alvos, { modo: 'dano'|'metade'|'dobro'|'cura'|'pmMenos'|'pmMais', valor: '12' ou '2d6+3', tipo: 'fogo' }) aplica em todos (uma rolagem só).", true],
+    ['mestre.condicao', msCondicao, "condicao(alvos, 'abalado', { acao: 'aplicar'|'remover', duracao: '1d4 rodadas' }) em lote.", true],
+    ['mestre.teste', msTeste, "teste(alvos, { skill: 'vont', cd: 15, secret }) pede o teste (perícia ou resistência) às fichas.", true],
+    ['mestre.descanso', msDescanso, 'descanso(alvos?) abre o descanso do sistema com os personagens (sem nada: o grupo).', true],
+    ['mestre.fila', call(MS, 'pendingQueue'), 'fila() → pedidos que os jogadores fizeram sem mestre conectado.'],
+    ['mestre.executarFila', call(MS, 'runQueue'), 'executarFila(userId, ids?, { recusar }) faz (ou recusa) os pedidos de um jogador.', true],
+    ['mestre.executarTudo', call(MS, 'runAllQueues'), 'executarTudo() faz todos os pedidos da fila.', true],
+    ['mestre.historico', call(MS, 'historyList'), 'historico() → últimas mudanças de PV, PM e efeitos (mestre ativo), mais nova primeiro.'],
+    ['mestre.desfazer', call(MS, 'undoLast'), 'desfazer(id?) desfaz a última aplicação (ou a escolhida do histórico).', true],
+    ['mestre.combate', call(MS, 'combatLog'), 'combate() → registro do combate atual: dano sofrido e causado, curas, PM e quedas por personagem.'],
+    ['mestre.eventos', msEventos, 'eventos() → ganchos t20Toolkit.* desta fase (queueAdded, queueRun, batchApplied, combatSummary, undone).'],
 
     ['bases.open', opener('./bases/bases-app.js', 'openBases'), 'Bases.'],
     ['bases.list', basesList, 'list() → bases que você enxerga.'],

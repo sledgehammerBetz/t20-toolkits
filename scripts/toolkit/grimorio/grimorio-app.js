@@ -15,7 +15,8 @@ import { SPELL_SCHOOLS, escapeHtml, actorSpells, actorClasses } from '../core/t2
 import { magoSpells, memorizationLimit, dayKey, validateStudy } from './grimorio-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { readGrimorio, isMago } from './grimorio-state.js';
+import { readGrimorio, isMago } from './grimorio-state.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
@@ -188,7 +189,7 @@ export class GrimorioApp extends ApplicationV2 {
     const check = validateStudy({ selectedIds, known: c.known, lastStudyDay: c.data.lastStudyDay, today: c.day, isGM: game.user.isGM });
     if (!check.ok) return ui.notifications.warn(check.errors.join(' '));
     if (selectedIds.length < check.limit) {
-      const ok = await foundry.applications.api.DialogV2.confirm({
+      const ok = await toolkitDialog().confirm({
         window: { title: 'Memorizar menos magias?' },
         content: `<p>Você escolheu ${selectedIds.length} de ${check.limit} magias. Só poderá trocar amanhã. Continuar?</p>`,
         rejectClose: false
@@ -196,7 +197,7 @@ export class GrimorioApp extends ApplicationV2 {
       if (!ok) return;
     }
     if (c.studiedToday && game.user.isGM) {
-      const ok = await foundry.applications.api.DialogV2.confirm({
+      const ok = await toolkitDialog().confirm({
         window: { title: 'Estudar de novo hoje?' },
         content: '<p>Este personagem já estudou hoje. Como mestre, você pode registrar um novo estudo. Continuar?</p>',
         rejectClose: false

@@ -21,7 +21,8 @@ import {
   visibleBases, stateOf, residentIds, isResident, canManage, baseOp, constructBase, buildRoom, upgradeBase, reformBase,
   buyFurniture, repairRoom, startAdventure, collectIncome
 } from './bases-actions.js';
-import { linkedBusiness } from '../negocios/negocios-actions.js';
+import { linkedBusiness } from '../negocios/negocios-actions.js';
+import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['geral', 'Visão geral'], ['comodos', 'Cômodos'], ['mobilias', 'Mobílias'], ['nova', 'Nova base']];
@@ -417,7 +418,7 @@ export class BasesApp extends ApplicationV2 {
   static async #onRemoveItem(event, target) {
     const item = this.base?.items.get(target.dataset.id);
     if (!item) return;
-    const ok = await foundry.applications.api.DialogV2.confirm({ window: { title: 'Bases' }, content: `<p>Tirar ${escapeHtml(item.name)} da base? Não devolve o dinheiro.</p>`, rejectClose: false });
+    const ok = await toolkitDialog().confirm({ window: { title: 'Bases' }, content: `<p>Tirar ${escapeHtml(item.name)} da base? Não devolve o dinheiro.</p>`, rejectClose: false });
     if (ok) await this.#run(() => baseOp('removeItem', { baseId: this.base.id, itemId: item.id }));
     this.render();
   }
