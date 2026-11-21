@@ -89,6 +89,13 @@ function nowState() {
 
 /* ---------- imunidade temporária ---------- */
 
+/** Remover condições e dar imunidade: só o dono da ficha ou o mestre (para aplicar, basta enxergar o alvo). */
+const OWNER_ONLY = Object.freeze({
+  remover: 'Só o dono da ficha ou o mestre pode remover condições.',
+  imunizar: 'Só o dono da ficha ou o mestre pode dar imunidade.'
+});
+const canWrite = (actor, user) => !!(user?.isGM || actor?.testUserPermission?.(user, 'OWNER'));
+
 const immunities = actor => actor?.flags?.[MODULE_ID]?.[IMMUNITY_FLAG] ?? {};
 
 /** Está imune a `key` (condição ou nome de efeito) por uma imunidade temporária do Toolkit? */
@@ -97,7 +104,7 @@ export const isTemporarilyImmune = (actor, key) => immuneNow(immunities(actor)[k
 /** Dá imunidade a `key` até o fim do período (`per`: cena, dia ou rodada). */
 export async function grantImmunity(actor, key, { per = 'dia' } = {}) {
   if (!actor || !key) throw new Error('T20 Toolkit: informe o personagem e a condição (ou efeito).');
-  if (!actor.isOwner) return gmCall('condicoes.imunizar', { uuid: actor.uuid, key, per });
+  if (!actor.isOwner) { ui.notifications.warn(OWNER_ONLY.imunizar); return null; }
   await actor.update({ [`flags.${MODULE_ID}.${IMMUNITY_FLAG}.${key}`]: immunityEntry(per, clock()) });
   return { key, per };
 }
@@ -160,7 +167,7 @@ async function applyNow(actor, id, { duracao = null, origem = null, turnoDe = nu
 export async function removeCondition(ref, id, { motivo = '' } = {}) {
   const actor = await actorFrom(ref);
   if (!actor) throw new Error('T20 Toolkit: personagem não encontrado.');
-  if (!actor.isOwner) return gmCall('condicoes.remover', { uuid: actor.uuid, id, motivo });
+  if (!actor.isOwner) { ui.notifications.warn(OWNER_ONLY.remover); return 0; }
   return removeNow(actor, id, motivo);
 }
 
@@ -468,7 +475,11 @@ export async function stabilize(ref, healerRef = null, { event = null } = {}) {
   if (!target.statuses?.has?.('sangrando')) return { passed: true, total: null, already: true };
   const r = await rollCure(target, healer, event);
   if (!r) return null;
-  if (r.passed) await removeCondition(target, 'sangrando', { motivo: `${healer.name} passou em Cura (CD 15)` });
+  if (r.passed) {
+    // Quem cura não precisa ser dono de quem sangra: o mestre confere o teste e tira o sangrando.
+    if (target.isOwner) await removeNow(target, 'sangrando', `${healer.name} passou em Cura (CD 15)`);
+    else await gmCall('condicoes.estabilizar', { uuid: target.uuid, healer: healer.uuid, total: r.total, natural: r.natural });
+  }
   return { passed: r.passed, total: r.total };
 }
 
@@ -568,13 +579,24 @@ export function installCondicoes() {
   registerGmAction('condicoes.remover', async ({ uuid, id, motivo }, user) => {
     const actor = await actorFrom(uuid);
     if (!actor) throw new Error('Personagem não encontrado.');
-    if (!user?.isGM && !actor.testUserPermission?.(user, 'OBSERVER')) throw new Error(`Você não enxerga ${actor.name}.`);
+    if (!canWrite(actor, user)) throw new Error(OWNER_ONLY.remover);
     return removeNow(actor, id, motivo);
+  });
+  // Estabilizar com Cura (condicoes.estabilizar): quem cura é do jogador; quem sangra pode não ser.
+  registerGmAction('condicoes.estabilizar', async ({ uuid, healer, total, natural }, user) => {
+    const actor = await actorFrom(uuid);
+    if (!actor) throw new Error('Personagem não encontrado.');
+    const medic = healer ? await actorFrom(healer) : null;
+    if (!medic) throw new Error('Quem fez o teste de Cura não foi encontrado.');
+    if (!canWrite(medic, user)) throw new Error(`Você não controla ${medic.name}.`);
+    const test = TURN_RULES.sangrando.stabilize;
+    if (!turnTestPassed(Number(total), test.cd, natural ?? null)) return 0;
+    return removeNow(actor, 'sangrando', `${medic.name} passou em ${test.label} (CD ${test.cd})`);
   });
   registerGmAction('condicoes.imunizar', async ({ uuid, key, per }, user) => {
     const actor = await actorFrom(uuid);
     if (!actor) throw new Error('Personagem não encontrado.');
-    if (!user?.isGM && !actor.testUserPermission?.(user, 'OBSERVER')) throw new Error(`Você não enxerga ${actor.name}.`);
+    if (!canWrite(actor, user)) throw new Error(OWNER_ONLY.imunizar);
     await actor.update({ [`flags.${MODULE_ID}.${IMMUNITY_FLAG}.${key}`]: immunityEntry(per, clock()) });
     return { key, per };
   });
