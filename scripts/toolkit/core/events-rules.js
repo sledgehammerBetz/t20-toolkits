@@ -11,7 +11,7 @@ export const EVENTS = Object.freeze({
   turnEnd: 'Terminou o turno de um combatente (todos os clientes). writer = mestre ativo.',
   roundStart: 'Começou uma rodada nova (todos os clientes). writer = mestre ativo.',
   combatEnd: 'O combate foi apagado (todos os clientes). writer = mestre ativo.',
-  sceneEnd: 'A cena terminou: botão "Terminar Cena" do sistema ou eventos.cena.encerrar() (todos os clientes). writer = mestre ativo.',
+  sceneEnd: 'A cena terminou: botão "Terminar Cena" do sistema ou eventos.encerrarCena() (todos os clientes). writer = mestre ativo.',
   dayPass: 'O relógio do mundo virou um ou mais dias (todos os clientes). writer = mestre ativo.',
   rest: 'Um personagem descansou pelo descanso do sistema (cliente que descansou). writer = esse cliente.',
   preUseItem: 'Antes de usar um item (Hooks.call: devolver false cancela). Só no cliente que usa.'
