@@ -171,5 +171,6 @@ export function weaponOptions(gear, spec) {
 /** Item do compêndio pelo nome (o do sistema primeiro). */
 export function findGear(gear, name) {
   const k = name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  return gear.find(g => g.key === k) ?? null;
+  // Sem o nome exato, aceita o item com qualificador: "Lupa" acha "Lupa (Assistente Forense)" (Suplementos corrigido).
+  return gear.find(g => g.key === k) ?? gear.find(g => g.key?.startsWith(`${k} (`)) ?? null;
 }

@@ -9,7 +9,8 @@
  */
 import { MODULE_ID } from '../../constants.js';
 
-export const SUPPLEMENT_IDS = Object.freeze(['suplementos-de-arton']);
+/** O corrigido vem antes do original: com os dois ativos, valem os compêndios do corrigido. */
+export const SUPPLEMENT_IDS = Object.freeze(['suplementos-de-arton-corrigido', 'suplementos-de-arton']);
 
 const modulesOf = gameRef => {
   const mods = gameRef?.modules;
