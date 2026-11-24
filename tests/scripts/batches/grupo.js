@@ -174,7 +174,8 @@ export function grupoBatch(context) {
     it('livros: itens comuns do Suplementos de Arton, sem os mágicos; o mestre liga e desliga', async function () {
       const L = await tk('grupo/tesouro-livros.js');
       const saved = game.settings.get('t20-toolkit', 'tesouroLivros');
-      if (!game.packs.get('suplementos-de-arton.herois-de-arton')) this.skip();
+      const S = await tk('core/supplements.js');
+      if (!S.supplementPack('herois-de-arton')) this.skip();
       try {
         assert.deepEqual(L.getBooks(), L.normalizeBooks(saved));
         await L.setBooks({ herois: true });

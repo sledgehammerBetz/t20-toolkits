@@ -428,6 +428,10 @@ export function planejadorBatch(context) {
       assert.equal(D.distinctionPackTipo({ key: 'golpe da mesa', subtipo: '' }, hints, { official: false }).tipo, 'geral', 'homebrew não reconhecido continua geral');
       assert.isTrue(D.isOfficialPack({ collection: 'suplementos-de-arton.distincoes' }));
       assert.isFalse(D.isOfficialPack({ collection: 'world.distincoes-da-mesa' }));
+      const comFlag = { modules: new Map([['meu-suplemento', { id: 'meu-suplemento', active: true, flags: { 't20-toolkit': { suplementos: true } } }]]) };
+      assert.isTrue(D.isOfficialPack({ collection: 'meu-suplemento.distincoes' }, comFlag), 'modulo marcado pela flag conta como suplemento');
+      assert.isFalse(D.isOfficialPack({ collection: 'meu-suplemento.distincoes' }, { modules: new Map() }), 'sem a flag nao conta');
+      assert.isTrue(D.isOfficialPack({ collection: 'suplementos-de-arton.distincoes' }, { modules: new Map() }), 'id antigo continua valendo');
       assert.isTrue(D.isDistinctionPack({ collection: 'tormenta20.poderes-distincao' }));
       assert.isTrue(D.isDistinctionPack({ collection: 'world.minhas-coisas', metadata: { label: 'Distinções da Mesa' } }));
       assert.isFalse(D.isDistinctionPack({ collection: 'tormenta20.poderes' }));
@@ -435,8 +439,10 @@ export function planejadorBatch(context) {
 
     it('Suplementos de Arton: Arremesso de Rochas, Infantaria Arcana e Jogo Perigoso entram; inovações e implantes saem dos gerais', async function () {
       const { powers } = await SI.getPlannerIndex();
-      if (!game.packs.get('suplementos-de-arton.distincoes')) this.skip();
-      const sup = name => find(powers, name).filter(p => p.uuid.includes('suplementos-de-arton.distincoes'));
+      const S = await tk('core/supplements.js');
+      const dist = S.supplementPack('distincoes');
+      if (!dist) this.skip();
+      const sup = name => find(powers, name).filter(p => p.uuid.includes(dist.collection));
       for (const [name, sub] of [['Arremesso de Rochas', 'gigante furioso'], ['Infantaria Arcana', 'mago de batalha de wynlla'], ['Jogo Perigoso', 'carteador']]) {
         assert.deepInclude(sup(name).map(p => ({ tipo: p.tipo, subtipo: p.subtipo })), { tipo: 'distincao', subtipo: sub }, name);
       }

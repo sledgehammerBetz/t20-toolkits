@@ -5,6 +5,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { BOOKS, EXTRA_SLOTS, extraSlot } from './tesouro-rules.js';
+import { supplementPack } from '../core/supplements.js';
 
 export const SETTING = 'tesouroLivros';
 
@@ -24,7 +25,7 @@ export async function setBooks(patch) {
 }
 
 /** Livros que existem neste mundo (o compêndio do Suplementos de Arton está instalado). */
-export const availableBooks = () => BOOKS.filter(b => game.packs?.get(b.pack));
+export const availableBooks = () => BOOKS.filter(b => supplementPack(b.pack));
 
 const folderPath = (pack, id) => {
   const out = [];
@@ -45,7 +46,7 @@ export async function treasureExtras(books = getBooks(), { coreNames = [] } = {}
   const extras = Object.fromEntries(EXTRA_SLOTS.map(s => [s, []]));
   const skip = new Set(coreNames.map(n => n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()));
   for (const b of on) {
-    const pack = game.packs?.get(b.pack);
+    const pack = supplementPack(b.pack);
     if (!pack) continue;
     const index = await pack.getIndex({ fields: ['system.preco', 'system.tipo', 'folder'] });
     for (const e of index) {
