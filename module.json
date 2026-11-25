@@ -2,7 +2,7 @@
   "id": "t20-toolkit",
   "title": "T20 Toolkit — Ferramentas para Tormenta20",
   "description": "Ferramentas para Tormenta20 1.5.015: Planejador de Personagem (criação e níveis 1–20), Buscador de Magias, Grimório do Mago, Escriba Arcano, Usurpador, Engenhocas, Fabricação (comidas e alquimia), Golpe Pessoal, Loja, Grupo (estoque comum e tesouro por ND), Bases (cômodos, mobílias e segurança), Negócios (ativos, nível e rendimento), Domínios (turno, construções e tropas), Encontros (ND, Chefe Final e Bando), Mesa (rerolar, dano com Desfazer, prévia, régua de alcance) e Regras da mesa. Beta fechada.",
-  "version": "0.15.0-beta.2",
+  "version": "0.15.0-beta.3",
   "authors": [
     {
       "name": "Bet"
@@ -41,6 +41,6 @@
     "styles/toolkit-mestre.css"
   ],
   "manifest": "https://gitlab.com/express-sledgehammer-group/t20-toolkits/-/raw/main/module.json",
-  "download": "https://gitlab.com/express-sledgehammer-group/t20-toolkits/-/raw/main/releases/t20-toolkit-0.15.0-beta.2.zip",
+  "download": "https://gitlab.com/express-sledgehammer-group/t20-toolkits/-/raw/main/releases/t20-toolkit-0.15.0-beta.3.zip",
   "socket": true
 }
