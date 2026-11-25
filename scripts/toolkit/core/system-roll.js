@@ -12,5 +12,5 @@ export async function systemSkillRoll(actor, key) {
   return roll ?? null;
 }
 
-/** Resultado do d20 da rolagem (para falha automática e críticos). */
-export const naturalOf = roll => roll?.dice?.find?.(d => Number(d.faces) === 20)?.total ?? roll?.dice?.[0]?.total ?? null;
+/** Resultado do d20 da rolagem (para falha automática e críticos), ou null se a rolagem não tem d20. */
+export const naturalOf = roll => roll?.dice?.find?.(d => Number(d.faces) === 20)?.total ?? null;

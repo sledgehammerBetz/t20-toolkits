@@ -410,9 +410,9 @@ export function apiEntries(base = {}) {
     ['testes.eventos', testesEventos, 'eventos() → ganchos t20Toolkit.* desta fase (saveRequest, saveResult, saveApplied, opposedResult).'],
 
     ['condicoes.aplicar', condAplicar, "aplicar(actor ou token, 'abalado', { duracao: '1d4 rodadas' | '1 dia' | 'cena' | 'até o fim do seu próximo turno', origem?, ignorarImunidade? }) → { applied, immune? }."],
-    ['condicoes.remover', condRemover, "remover(actor ou token, 'emchamas') tira a condição; devolve quantos efeitos saíram."],
+    ['condicoes.remover', condRemover, "remover(actor ou token, 'emchamas') tira a condição; devolve quantos efeitos saíram. Só o dono da ficha ou o mestre."],
     ['condicoes.ativas', condAtivas, 'ativas(actor ou token) → [{ id, name, turn }] condições do personagem.'],
-    ['condicoes.imunizar', condImunizar, "imunizar(actor, 'abalado', { per: 'cena'|'dia'|'rodada' }) imunidade temporária até o fim do período."],
+    ['condicoes.imunizar', condImunizar, "imunizar(actor, 'abalado', { per: 'cena'|'dia'|'rodada' }) imunidade temporária até o fim do período. Só o dono da ficha ou o mestre."],
     ['condicoes.imune', condImune, "imune(actor, 'abalado') → true enquanto a imunidade temporária vale."],
     ['condicoes.duracao', condDuracao, "duracao('1d4 rodadas') → como o Toolkit lê a duração (rodadas, turno, cena, dia, segundos)."],
     ['condicoes.estabilizar', condEstabilizar, "estabilizar(alvo, curandeiro?) rola Cura (CD 15) de quem cura (sem ele: o token selecionado ou o seu personagem); passou: tira o sangrando. → { passed, total }."],
