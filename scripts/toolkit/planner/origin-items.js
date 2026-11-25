@@ -91,7 +91,7 @@ export const ORIGIN_ITEMS = Object.freeze({
   'Aristocrata Dai’zenshi': [{ item: 'Traje da corte' }, { note: 'Katana superior com uma melhoria (exceto material especial).' }],
   'Armeiro Armado': [W('Arma marcial', ['marcial'], null), { item: 'Instrumentos de Ofício', label: 'Instrumentos de Ofício (armeiro)' }],
   'Aspirante a herói': [{ item: 'Essência de mana' }, { item: 'Mochila de Aventureiro' }],
-  'Assistente Forense': [{ item: 'Lupa', label: 'Lupa (+1 em Investigação)' }],
+  'Assistente Forense': [{ item: 'Lupa (Assistente Forense)', label: 'Lupa (+1 em Investigação)' }],
   'Bandoleiro da Fortaleza': [{ item: 'Adaga' }, { item: 'Gazua' }, { item: 'Manto Camuflado', label: 'Manto camuflado (urbano)' }],
   'Barão Arruinado': [{ item: 'Anel com símbolo da família' }, { item: 'Títulos de terras expirados' }, { item: 'Traje da corte' }],
   'Catador da Cidade Velha': [{ item: 'Luneta' }, { note: 'Luvas de pelica.' }, { item: 'Tranqueiras resgatadas do mar' }],
@@ -171,5 +171,8 @@ export function weaponOptions(gear, spec) {
 /** Item do compêndio pelo nome (o do sistema primeiro). */
 export function findGear(gear, name) {
   const k = name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  return gear.find(g => g.key === k) ?? null;
+  // Sem o nome exato, tenta o item com qualificador ("Lupa" acha "Lupa (Assistente Forense)") e depois o nome sem ele
+  // ("Lupa (Assistente Forense)" acha "Lupa" no Suplementos original, que não separa a Lupa do Atlas da de Heróis).
+  const base = k.replace(/\s*\([^)]*\)$/, '');
+  return gear.find(g => g.key === k) ?? gear.find(g => g.key?.startsWith(`${k} (`)) ?? (base !== k ? gear.find(g => g.key === base) : null) ?? null;
 }

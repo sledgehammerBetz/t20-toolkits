@@ -13,6 +13,7 @@ Módulo para **Foundry VTT V13** com o sistema **Tormenta20 1.5.015**. Automatiz
 - Foundry VTT V13 (testado na 13.351)
 - Sistema Tormenta20 1.5.015
 - Os suplementos são opcionais: o que estiver nos compêndios ativos aparece nas listas
+- Um módulo de conteúdo com outro id (uma versão do Suplementos de Arton, por exemplo) é tratado como o Suplementos de Arton quando o `module.json` dele declara `"flags": { "t20-toolkit": { "suplementos": true } }`. O Toolkit não depende dele
 
 ## Instalação
 

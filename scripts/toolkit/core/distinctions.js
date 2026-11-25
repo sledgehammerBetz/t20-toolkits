@@ -8,6 +8,7 @@
  * um poder da distinção (inovações, cabriolas, ingredientes, implantes, mutagênicos...) e não podem ser escolhidos sozinhos.
  */
 import { fold } from './t20.js';
+import { isSupplementPack } from './supplements.js';
 
 /** Compêndio de distinções: "tormenta20.poderes-distincao", "suplementos-de-arton.distincoes" ou um homebrew com esse nome. */
 export function isDistinctionPack(pack) {
@@ -50,4 +51,5 @@ export function distinctionPackTipo(p, hints, { official = true } = {}) {
 }
 
 /** Compêndio do sistema ou do Suplementos de Arton, onde os poderes gerais não reconhecidos são opções de outro poder. */
-export const isOfficialPack = pack => /^(tormenta20|suplementos-de-arton)\./.test(pack?.collection ?? '');
+export const isOfficialPack = (pack, gameRef = globalThis.game) =>
+  /^tormenta20\./.test(pack?.collection ?? '') || isSupplementPack(pack, gameRef);

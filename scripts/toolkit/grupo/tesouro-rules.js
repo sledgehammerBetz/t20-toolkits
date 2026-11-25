@@ -204,10 +204,10 @@ export const equipName = (type, d) => pick(T84[type], d)[1];
  * peso do item mais raro da tabela do livro básico. Desligados, a tabela é a do livro, sem mudança.
  */
 export const BOOKS = Object.freeze([
-  Object.freeze({ id: 'herois', label: 'Heróis de Arton', pack: 'suplementos-de-arton.herois-de-arton' }),
-  Object.freeze({ id: 'ameacas', label: 'Ameaças de Arton', pack: 'suplementos-de-arton.ameacas-de-arton' }),
-  Object.freeze({ id: 'deuses', label: 'Deuses de Arton', pack: 'suplementos-de-arton.deuses-de-arton' }),
-  Object.freeze({ id: 'atlas', label: 'Atlas de Arton', pack: 'suplementos-de-arton.atlas-de-arton' })
+  Object.freeze({ id: 'herois', label: 'Heróis de Arton', pack: 'herois-de-arton' }),
+  Object.freeze({ id: 'ameacas', label: 'Ameaças de Arton', pack: 'ameacas-de-arton' }),
+  Object.freeze({ id: 'deuses', label: 'Deuses de Arton', pack: 'deuses-de-arton' }),
+  Object.freeze({ id: 'atlas', label: 'Atlas de Arton', pack: 'atlas-de-arton' })
 ]);
 export const EXTRA_SLOTS = Object.freeze(['diverso', 'arma', 'armadura', 'esoterico']);
 
