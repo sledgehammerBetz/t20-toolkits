@@ -509,7 +509,10 @@
 .t20tk-frame .t20tk-gr-side .t20tk-bz-reasons { margin: 0; padding-left: 16px; font-size: var(--t20-fs-xs); color: var(--t20-warning); }
 /* Grimório (Figma): memorizadas em cartas, conhecidas em linhas, painel Estudo do dia. */
 .t20tk-frame .t20tk-grim-col { padding-top: 22px; }
-.t20tk-frame .t20tk-grim-box { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+/* A caixa escondida fica presa no canto da própria carta: solta (sem top/left nem pai posicionado), o foco do
+   clique rolava a moldura inteira da janela (overflow hidden) até a posição dela e a tela "sumia" (Golpe Pessoal). */
+.t20tk-frame .t20tk-grim-card, .t20tk-frame .t20tk-grim-row, .t20tk-frame .t20tk-golpe-card { position: relative; }
+.t20tk-frame .t20tk-grim-box { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 .t20tk-frame .t20tk-grim-label { display: contents; cursor: pointer; }
 .t20tk-frame .t20tk-grim-card { cursor: pointer; }
 .t20tk-frame .t20tk-grim-card:has(.t20tk-grim-box:focus-visible), .t20tk-frame .t20tk-grim-row:has(.t20tk-grim-box:focus-visible) { outline: 2px solid var(--t20-accent); outline-offset: 2px; }

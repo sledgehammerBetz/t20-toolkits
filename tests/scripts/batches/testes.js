@@ -46,6 +46,10 @@ export function testesBatch(context) {
       assert.deepInclude(R.parseSave('Vontade anula'), { key: 'vont', effect: 'anula' });
       assert.isNull(R.parseSave('Nenhuma'));
       assert.strictEqual(R.saveDC({ save: { atributo: 'int', bonus: 2 }, caster: { type: 'character', nivel: 6, atributos: { int: 4 } } }), 19);
+      // A CD escrita no cartão (com aprimoramentos e bônus) vale mais que a CD de origem guardada no itemData.
+      const card = '<p>Magia Pungente (CD +2)</p><b>Resistência:</b> Vontade anula (CD 35); ';
+      assert.strictEqual(R.saveDC({ save: { txt: 'Vontade anula', cd: 28 }, content: card }), 35);
+      assert.strictEqual(R.saveDC({ save: { txt: 'Vontade anula', cd: 28 }, content: '<p>sem CD</p>' }), 28);
       assert.isTrue(R.saveVerdict(5, 30, 20));
       assert.strictEqual(R.consequence('metade', true, { hasDamage: true }).damage, 0.5);
       assert.strictEqual(R.resolveOpposed({ total: 10, bonus: 3 }, { total: 10, bonus: 5 }), 'b');

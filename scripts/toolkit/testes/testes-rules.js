@@ -73,22 +73,33 @@ export function parseSave(txt, pericia = '') {
   return { key, label: SAVES[key], effect, text };
 }
 
-/** "(CD 17)" escrito no cartão do sistema. */
-export function dcFromText(content) {
-  const m = String(content ?? '').match(/\(\s*CD\s*(\d+)\s*\)/i);
+/** "(CD 17)" escrito no cartão do sistema. Com `txt`, só vale o "(CD n)" logo depois do texto da resistência. */
+export function dcFromText(content, txt = '') {
+  const text = String(content ?? '');
+  if (txt) {
+    const escaped = String(txt).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    const m = text.match(new RegExp(`${escaped}\\s*\\(\\s*CD\\s*(\\d+)\\s*\\)`, 'i'));
+    return m ? positive(m[1]) : null;
+  }
+  const m = text.match(/\(\s*CD\s*(\d+)\s*\)/i);
   return m ? positive(m[1]) : null;
 }
 
 /**
- * CD da resistência, na ordem em que o sistema decide (dataModel/item/item.mjs, prepareFinalAttributes):
+ * CD da resistência:
+ * 0. "Vontade anula (CD n)" escrito no cartão: é a CD final, com aprimoramentos e bônus da janela de uso (Cajado
+ *    Arcano, Magia Pungente...). O `itemData` da mensagem guarda os dados de origem do item, sem esses bônus.
+ * Depois, na ordem em que o sistema decide (dataModel/item/item.mjs, prepareFinalAttributes):
  * 1. `save.cd` já calculado, quando a mensagem trouxe; 2. NPC: CD da ficha; 3. 10 + metade do nível + atributo
- * + bônus (o bônus já vem com os aprimoramentos da janela de uso); 4. "(CD n)" do texto do cartão.
+ * + bônus; 4. qualquer "(CD n)" do texto do cartão.
  * @param {object} o
  * @param {object} [o.save]   system.resistencia do item (flags.tormenta20.itemData)
  * @param {object} [o.caster] { type, cd, nivel, atributos: { for: n, ... } }
  * @param {string} [o.content] HTML do cartão
  */
 export function saveDC({ save = {}, caster = {}, content = '' } = {}) {
+  const shown = save?.txt ? dcFromText(content, save.txt) : null;
+  if (shown) return shown;
   const ready = positive(save?.cd);
   if (ready) return ready;
   if (caster?.type === 'npc' && positive(caster.cd)) return positive(caster.cd);
