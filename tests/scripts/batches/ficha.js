@@ -201,6 +201,22 @@ export function fichaBatch(context) {
       assert.isNull(tools('Sem pasta').querySelector('[data-fc="delete-folder"]'), '"Sem pasta" não se apaga');
     });
 
+    it('trocar um poder de pasta não volta a ficha para o topo', async () => {
+      const body = () => root().querySelector('.t20tk-fc-body');
+      sheet.setPosition({ height: 320 });
+      sheet._tabs[0].activate('poderes');
+      body().scrollTop = 9999;
+      const top = body().scrollTop;
+      try {
+        assert.isAbove(top, 0, 'ficha rolável');
+        await rerender(() => actor.items.getName('Golpe de Teste').setFlag('t20-toolkit', 'pasta', 'Vazia'));
+        await new Promise(r => requestAnimationFrame(r));
+        assert.equal(body().scrollTop, top);
+      } finally {
+        sheet.setPosition({ height: 820 });
+      }
+    });
+
     it('Personalizar: Perícias como aba própria e densidade compacta', async () => {
       root().querySelector('[data-fc="panel-close"]'); // painel existe
       sheet._fcTogglePanel(true);

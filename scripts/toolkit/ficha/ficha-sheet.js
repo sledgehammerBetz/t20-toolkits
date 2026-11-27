@@ -20,6 +20,7 @@ import {
   paintTheme, openAppearance
 } from '../ui/theme-controller.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { captureState, restoreState } from '../ui/render.js';
 
 export const FICHA_PREFS_SETTING = 'fichaPrefs';
 export const FICHA_SHEET_LABEL = 'Ficha modular (T20 Toolkit)';
@@ -91,6 +92,19 @@ export function makeFichaSheet(Base) {
       const buttons = super._getHeaderButtons();
       buttons.unshift({ label: 'Personalizar', class: 't20tk-fc-customize', icon: 'fa-solid fa-paintbrush', onclick: () => this._fcTogglePanel() });
       return buttons;
+    }
+
+    /**
+     * Redesenhar (soltar poder numa pasta, favoritar, renomear…) não volta a ficha para o topo: guarda a rolagem de
+     * todas as áreas da janela antes e devolve depois, também no quadro seguinte (o `scrollY` do Foundry sozinho
+     * não segurava a posição ao trocar um poder de pasta).
+     */
+    async _render(force, options) {
+      const before = this.element?.[0]?.querySelector?.('.window-content');
+      const state = before?.querySelector('.t20tk-ficha') ? captureState(before) : null;
+      await super._render(force, options);
+      const after = this.element?.[0]?.querySelector?.('.window-content');
+      if (state && after?.querySelector('.t20tk-ficha')) restoreState(after, state);
     }
 
     async _renderInner(data) {
