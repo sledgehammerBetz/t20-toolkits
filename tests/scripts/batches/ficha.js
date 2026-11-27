@@ -202,18 +202,22 @@ export function fichaBatch(context) {
     });
 
     it('trocar um poder de pasta não volta a ficha para o topo', async () => {
-      const body = () => root().querySelector('.t20tk-fc-body');
-      sheet.setPosition({ height: 320 });
-      sheet._tabs[0].activate('poderes');
-      body().scrollTop = 9999;
-      const top = body().scrollTop;
+      // A aba (.tab) é que rola: o CSS do sistema lhe dá overflow.
+      const body = () => root().querySelector('.t20tk-fc-pane.active');
+      // Poderes a mais para a aba rolar (a janela não encolhe abaixo da altura mínima do sistema).
+      const extras = await actor.createEmbeddedDocuments('Item', Array.from({ length: 20 }, (_, i) => power(`Extra de Teste ${i}`)));
       try {
+        await waitFor(() => root()?.querySelectorAll('.t20tk-fc-row').length >= 23, { what: 'os poderes a mais aparecerem' });
+        sheet._tabs[0].activate('poderes');
+        // Meio do caminho: a lista muda de altura ao trocar o poder de pasta, e o fim da rolagem muda junto.
+        body().scrollTop = Math.floor((body().scrollHeight - body().clientHeight) / 2);
+        const top = body().scrollTop;
         assert.isAbove(top, 0, 'ficha rolável');
         await rerender(() => actor.items.getName('Golpe de Teste').setFlag('t20-toolkit', 'pasta', 'Vazia'));
-        await new Promise(r => requestAnimationFrame(r));
+        await new Promise(r => setTimeout(r, 100)); // requestAnimationFrame não corre com a aba do navegador escondida
         assert.equal(body().scrollTop, top);
       } finally {
-        sheet.setPosition({ height: 820 });
+        await actor.deleteEmbeddedDocuments('Item', extras.map(i => i.id));
       }
     });
 

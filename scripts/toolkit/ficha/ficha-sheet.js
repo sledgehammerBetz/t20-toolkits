@@ -76,7 +76,8 @@ export function makeFichaSheet(Base) {
         classes: ['tormenta20', 'sheet', 'actor', 'character', 't20tk-ficha-app'],
         width: 1000, height: 820,
         tabs: [{ navSelector: '.t20tk-fc-tabs', contentSelector: '.t20tk-fc-body', initial: 'resumo' }],
-        scrollY: ['.t20tk-fc-body', '.t20tk-fc-panel']
+        // Quem rola é a aba (.tab ganha overflow do CSS do sistema), não só o corpo.
+        scrollY: ['.t20tk-fc-body', '.t20tk-fc-pane', '.t20tk-fc-panel']
       });
     }
 
@@ -96,8 +97,8 @@ export function makeFichaSheet(Base) {
 
     /**
      * Redesenhar (soltar poder numa pasta, favoritar, renomear…) não volta a ficha para o topo: guarda a rolagem de
-     * todas as áreas da janela antes e devolve depois, também no quadro seguinte (o `scrollY` do Foundry sozinho
-     * não segurava a posição ao trocar um poder de pasta).
+     * todas as áreas da janela antes e devolve depois, também no quadro seguinte. Quem rola é a aba (.tab), que o
+     * `scrollY` não cobria; isto segura também áreas que o CSS do sistema venha a tornar roláveis.
      */
     async _render(force, options) {
       const before = this.element?.[0]?.querySelector?.('.window-content');
