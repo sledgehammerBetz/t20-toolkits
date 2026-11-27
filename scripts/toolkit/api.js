@@ -235,6 +235,23 @@ const testesEventos = async () => Object.entries((await load('./testes/testes-ru
 
 /* ---------- condições (aplicar com duração, imunidade temporária, início do turno) ---------- */
 
+const MIS = './missas/missas-actions.js';
+const MIR = './missas/missas-rules.js';
+const missasLista = async () => (await load(MIR)).MISSAS.map(m => ({ id: m.id, nome: m.name, livro: m.book, texto: m.text }));
+const missasConhecidas = async ref => {
+  const i = await (await load(MIS)).celebrantInfo(resolveActor(ref));
+  return { conhecidas: i.known.filter(k => k.known).map(k => k.missa.id), faltam: Object.fromEntries(i.known.filter(k => !k.known).map(k => [k.missa.id, k.reason])), pessoas: i.max, mestreCelebrante: i.master, catedral: i.cathedral, cajado: !!i.cajado, incenso: i.incenso?.qty ?? 0 };
+};
+const missasCelebrar = async (ref, { missas = [], participantes = [], catedral = false, cajado = false, incenso = false, poder = null } = {}) => {
+  const actor = resolveActor(ref);
+  const people = (participantes.length ? participantes : [actor]).map(p => resolveActor(p).uuid);
+  const r = await (await load(MIS)).celebrate(actor, { missas, participants: people, cathedral: catedral, cajado, incenso, power: poder });
+  return { missas: r.plan.missas.map(b => b.id), custo: r.plan.cost, fator: r.plan.factor, naFila: r.queued, mensagem: r.message?.id ?? null };
+};
+const missasAtivas = async ref => (await load(MIS)).missaEffects(resolveActor(ref)).map(({ effect, data }) => ({ id: data.id, nome: data.name, celebrante: data.celebrant, usos: data.uses ?? 0, ate: effect.flags?.['t20-toolkit']?.expiraDia ?? null }));
+const missasCompartilhar = async ref => (await load(MIS)).compartilhar(resolveActor(ref));
+const missasEventos = async () => Object.entries((await load(MIR)).MISSA_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+
 const TMP = './core/temporarios.js';
 const tmpConceder = async (ref, fonte = {}) => (await load(TMP)).grantTemp(owned(resolveActor(ref)), fonte);
 const tmpFontes = async ref => (await load(TMP)).tempSources(resolveActor(ref));
@@ -369,6 +386,15 @@ export function apiEntries(base = {}) {
     ['fabricacao.craftList', craftList, 'craftList(actor, [{ uuid } | { spellId, kind: pergaminho|pocao }, two?], { pay, advance }) fabrica a lista e posta um cartão.'],
 
     ['golpe.open', opener('./golpe/golpe-app.js', 'openGolpe'), 'Golpe Pessoal.'],
+    ['missas.open', opener('./missas/missas-app.js', 'openMissas'), "Celebrar Missa ({ actor, pick: 'bencao' })."],
+    ['missas.lista', missasLista, 'lista() → as Missas do Toolkit (id, nome, livro, texto).'],
+    ['missas.conhecidas', missasConhecidas, 'conhecidas(actor?) → Missas que o celebrante conhece, o limite de pessoas, dobro e itens.'],
+    ['missas.celebrar', missasCelebrar, "celebrar(actor, { missas: ['bencao', 'escudo'], participantes: [actor ou token…], catedral?, cajado?, incenso?, poder? }) celebra e posta o cartão."],
+    ['missas.ativas', missasAtivas, 'ativas(actor?) → Missas que valem na ficha: [{ id, nome, celebrante, usos, ate }].'],
+    ['missas.superar', call(MIS, 'superar'), 'superar(messageId) soma +1d6 (Superar as Limitações) no teste de d20 da mensagem.'],
+    ['missas.compartilhar', missasCompartilhar, 'compartilhar(actor?) usa o poder de Compartilhar Milagre por 1 rodada.'],
+    ['missas.desfazer', call(MIS, 'undoMissa'), 'desfazer(messageId) desfaz a Missa do cartão (efeitos, PV/PM temporários e T$).'],
+    ['missas.eventos', missasEventos, 'eventos() → ganchos t20Toolkit.* das Missas.'],
     ['golpe.list', golpeList, 'list(actor?) → golpes pessoais da ficha com a construção.'],
     ['engenhocas.open', opener('./engenhocas/engenhocas-app.js', 'openEngenhocas'), 'Engenhocas ({ actor, view: oficina|bancada|aparatos }).'],
     ['engenhocas.list', engenhocaList, 'list(actor?) → engenhocas da ficha.'],

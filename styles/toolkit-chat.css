@@ -160,3 +160,10 @@ body.t20tk-chat-skin .chat-message .tormenta20.chat-card .chat-apply-ae img { wi
 body.t20tk-chat-skin .chat-message .tormenta20.chat-card .card-upgrades { padding: 6px 10px; border-top: 1px dashed var(--t20tk-chat-line); }
 /* Desfazer da Mesa no mesmo padrão (botão vazado em destaque). */
 body.t20tk-chat-skin .t20tk-mesa-undo button { height: 28px; border: 1px solid var(--t20tk-chat-accent, #a41d2c); border-radius: 6px; background: rgb(255 255 255 / .55); color: var(--t20tk-chat-accent, #a41d2c); font-weight: 700; }
+/* Missas: botões do cartão (Desfazer, Compartilhar Milagre) e o +1d6 de Superar as Limitações nos testes. */
+.t20tk-missa-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; padding: 0 10px 8px; }
+.t20tk-missa-actions--roll { padding: 6px 0 0; }
+.t20tk-missa-actions:empty { display: none; }
+.t20tk-missa-btn { width: auto; flex: 0 0 auto; line-height: 22px; padding: 0 10px; font-size: var(--t20-fs-sm); }
+.t20tk-missa-note { font-size: var(--t20-fs-sm); opacity: .75; }
+.t20tk-missa-power { padding: 0 10px 8px; font-size: var(--t20-fs-sm); }

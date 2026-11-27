@@ -92,6 +92,20 @@ Voltar ao [guia](GUIA.md).
 | `golpe.open` | Golpe Pessoal. |
 | `golpe.list` | list(actor?) → golpes pessoais da ficha com a construção. |
 
+## Missas
+
+| Chamada | O que faz |
+|---|---|
+| `missas.open` | Celebrar Missa ({ actor, pick: 'bencao' }). |
+| `missas.lista` | lista() → as Missas do Toolkit (id, nome, livro, texto). |
+| `missas.conhecidas` | conhecidas(actor?) → Missas que o celebrante conhece, o limite de pessoas, dobro e itens. |
+| `missas.celebrar` | celebrar(actor, { missas: ['bencao', 'escudo'], participantes: [actor ou token…], catedral?, cajado?, incenso?, poder? }) celebra e posta o cartão. |
+| `missas.ativas` | ativas(actor?) → Missas que valem na ficha: [{ id, nome, celebrante, usos, ate }]. |
+| `missas.superar` | superar(messageId) soma +1d6 (Superar as Limitações) no teste de d20 da mensagem. |
+| `missas.compartilhar` | compartilhar(actor?) usa o poder de Compartilhar Milagre por 1 rodada. |
+| `missas.desfazer` | desfazer(messageId) desfaz a Missa do cartão (efeitos, PV/PM temporários e T$). |
+| `missas.eventos` | eventos() → ganchos t20Toolkit.* das Missas. |
+
 ## PV e PM temporários
 
 Não acumulam (de duas fontes fica o maior), saem primeiro quando você perde PV ou gasta PM (o sistema já faz isso) e vencem com a fonte. Toda ferramenta do Toolkit que dá temporários passa por aqui, e a cura "PV/PM temporários" das rolagens do sistema também deixa de acumular.

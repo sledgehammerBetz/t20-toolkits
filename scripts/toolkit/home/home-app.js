@@ -116,6 +116,13 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
     else info.push({ tool: 'golpe', text: `Golpe Pessoal: ${built.map(i => i.flags[MODULE_ID].golpe.name).join(', ')}.` });
   }
 
+  // Missas (Clérigo): poderes "Missa: …" na ficha; as que valem hoje aparecem como lembrete.
+  const missaPowers = items.filter(i => i.type === 'poder' && /^missa\s*:/.test(fold(i.name)));
+  const missasHoje = [...(actor?.effects ?? [])].filter(e => e.flags?.[MODULE_ID]?.missa?.id).map(e => e.flags[MODULE_ID].missa.name);
+  if (missaPowers.length) relevant.add('missas');
+  if (missasHoje.length) info.push({ tool: 'missas', text: `Missas de hoje: ${[...new Set(missasHoje)].join(', ')}.` });
+  else if (missaPowers.length) todo.push({ tone: 'info', tool: 'missas', text: `${missaPowers.length} poder${missaPowers.length > 1 ? 'es' : ''} de Missa. Celebre antes da aventura.`, action: 'Celebrar' });
+
   const sys = actor?.system ?? {};
   return {
     level, classes, todo, info, relevant,

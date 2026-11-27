@@ -210,6 +210,9 @@ function historyHtml(history) {
     if (h.kind === 'take') {
       return `<li><i class="fa-solid fa-hand" inert></i> Escolheu ${t(h.value)}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${t(h.to)}${h.value === 0 ? ', só o bônus' : ''}${Number.isFinite(h.die) ? ` (o d20 rolado tinha dado ${h.die})` : ''}.</li>`;
     }
+    if (h.kind === 'missa') {
+      return `<li><i class="fa-solid fa-hands-praying" inert></i> Superar as Limitações (+1d6: ${t(h.die)}) por ${escapeHtml(h.user)}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${t(h.from)} → ${t(h.to)}</li>`;
+    }
     const what = h.kind === 'insert' ? 'Resultado inserido' : 'Rerolado';
     const crit = h.critical === true ? ' · agora é crítico' : h.critical === false ? ' · deixou de ser crítico' : '';
     const dmg = h.damage ? ` · ${escapeHtml(h.damage.title)}: ${t(h.damage.from)} → ${t(h.damage.to)}` : '';

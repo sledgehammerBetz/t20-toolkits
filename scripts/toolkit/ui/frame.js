@@ -17,6 +17,7 @@ export const TOOLS = Object.freeze([
   { id: 'escriba', icon: 'fa-solid fa-feather', ico: 'scroll', label: 'Escriba', title: 'Escriba Arcano', group: 'PERSONAGEM' },
   { id: 'usurpador', icon: 'fa-solid fa-hand-sparkles', ico: 'sun', label: 'Usurpador', group: 'PERSONAGEM' },
   { id: 'golpe', icon: 'fa-solid fa-hand-fist', ico: 'swords', label: 'Golpe Pessoal', group: 'PERSONAGEM' },
+  { id: 'missas', icon: 'fa-solid fa-hands-praying', ico: 'star', label: 'Missas', group: 'PERSONAGEM' },
   { id: 'engenhocas', icon: 'fa-solid fa-gears', ico: 'gear', label: 'Engenhocas', group: 'PERSONAGEM' },
   { id: 'fabricacao', icon: 'fa-solid fa-mortar-pestle', ico: 'flask', label: 'Fabricação', group: 'PERSONAGEM' },
   { id: 'automacoes', icon: 'fa-solid fa-sliders', ico: 'zap', label: 'Automações', group: 'PERSONAGEM' },

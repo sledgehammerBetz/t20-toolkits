@@ -9,13 +9,13 @@ const groups = Object.freeze([
   {label:'PERSONAGEM',ids:['leveler']},
   {label:'CONSULTA',ids:['buscador']},
   {label:'MAGIAS E ESTUDO',ids:['grimorio','escriba']},
-  {label:'MECÂNICAS ESPECIAIS',ids:['usurpador','engenhocas','fabricacao','golpe','automacoes']},
+  {label:'MECÂNICAS ESPECIAIS',ids:['usurpador','engenhocas','fabricacao','golpe','missas','automacoes']},
   {label:'COMÉRCIO',ids:['loja']},
   {label:'GRUPO',ids:['grupo','bases','negocios','dominios']},
   {label:'MESTRE',ids:['mestre','encontros','homebrew','regras']}
 ]);
-const glyph = Object.freeze({hub:'fa-house',leveler:'fa-route',buscador:'fa-magnifying-glass',grimorio:'fa-book',escriba:'fa-feather',usurpador:'fa-hand-sparkles',engenhocas:'fa-gears',fabricacao:'fa-mortar-pestle',golpe:'fa-hand-fist',automacoes:'fa-sliders',mestre:'fa-crown',loja:'fa-store',grupo:'fa-people-group',bases:'fa-chess-rook',negocios:'fa-shop',dominios:'fa-chess-king',encontros:'fa-dragon',homebrew:'fa-flask',regras:'fa-scale-balanced'});
-const supportedActions = Object.freeze({leveler:'Abrir Planejador',engenhocas:'Abrir Engenhocas',grimorio:'Abrir Grimório',buscador:'Abrir Buscador',escriba:'Abrir Escriba',usurpador:'Abrir Usurpador',fabricacao:'Abrir Fabricação',golpe:'Abrir Golpe Pessoal',automacoes:'Abrir Automações',mestre:'Abrir Painel do Mestre',loja:'Abrir Loja',grupo:'Abrir Grupo',bases:'Abrir Bases',negocios:'Abrir Negócios',dominios:'Abrir Domínios',encontros:'Abrir Encontros',homebrew:'Abrir Homebrew',regras:'Abrir Regras da mesa'});
+const glyph = Object.freeze({hub:'fa-house',leveler:'fa-route',buscador:'fa-magnifying-glass',grimorio:'fa-book',escriba:'fa-feather',usurpador:'fa-hand-sparkles',engenhocas:'fa-gears',fabricacao:'fa-mortar-pestle',golpe:'fa-hand-fist',missas:'fa-hands-praying',automacoes:'fa-sliders',mestre:'fa-crown',loja:'fa-store',grupo:'fa-people-group',bases:'fa-chess-rook',negocios:'fa-shop',dominios:'fa-chess-king',encontros:'fa-dragon',homebrew:'fa-flask',regras:'fa-scale-balanced'});
+const supportedActions = Object.freeze({leveler:'Abrir Planejador',engenhocas:'Abrir Engenhocas',grimorio:'Abrir Grimório',buscador:'Abrir Buscador',escriba:'Abrir Escriba',usurpador:'Abrir Usurpador',fabricacao:'Abrir Fabricação',golpe:'Abrir Golpe Pessoal',missas:'Abrir Missas',automacoes:'Abrir Automações',mestre:'Abrir Painel do Mestre',loja:'Abrir Loja',grupo:'Abrir Grupo',bases:'Abrir Bases',negocios:'Abrir Negócios',dominios:'Abrir Domínios',encontros:'Abrir Encontros',homebrew:'Abrir Homebrew',regras:'Abrir Regras da mesa'});
 const featureById=(features,id)=>features.find(f=>f?.id===id);
 
 export function orderedToolkitFeatures(features=TOOLKIT_FEATURES) {
