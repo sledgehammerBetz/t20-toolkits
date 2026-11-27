@@ -16,6 +16,7 @@ import { actorLevel } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { postCard } from '../ui/chat.js';
+import { grantTemp } from '../core/temporarios.js';
 import { rollAsOwner, installRemoteRolls } from '../core/remote-roll.js';
 import { registerStructureProvider, syncStructures } from '../core/structures.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
@@ -353,8 +354,8 @@ const OPS = {
         if (!a) continue;
         const n = patamar(actorLevel(a));
         const roll = await new Roll(`${n}d4`).evaluate();
-        const cur = Number(a.system?.attributes?.pm?.temp) || 0;
-        if (roll.total > cur) await a.update({ 'system.attributes.pm.temp': roll.total });
+        // Fica o maior; vale até o fim da aventura (o mestre encerra em temporarios.fimDaAventura()).
+        await grantTemp(a, { id: 'ala-dos-criados', nome: 'Ala dos Criados', pm: roll.total, expira: 'aventura' });
         temp.push({ name: a.name, value: roll.total, formula: `${n}d4` });
       }
     }

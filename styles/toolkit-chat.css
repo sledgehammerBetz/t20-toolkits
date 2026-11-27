@@ -21,8 +21,8 @@
 .t20tk-chat header em { font-style: normal; font-size: var(--t20-fs-sm); color: var(--c-soft); }
 .t20tk-chat-rows { display: grid; gap: 4px; margin: 0; padding: 8px 10px; }
 .t20tk-chat-rows > div { display: flex; justify-content: space-between; gap: 10px; }
-.t20tk-chat-rows dt { color: var(--c-soft); font-weight: 400; }
-.t20tk-chat-rows dd { margin: 0; font-weight: 700; text-align: right; }
+.t20tk-chat-rows dt { flex: 0 0 auto; color: var(--c-soft); font-weight: 400; }
+.t20tk-chat-rows dd { min-width: 0; margin: 0; font-weight: 700; text-align: right; }
 .t20tk-chat-sub { margin: 0; padding: 8px 10px 0; font-size: var(--t20-fs-2xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-accent); }
 .t20tk-chat-items { list-style: none; margin: 0; padding: 6px 10px 8px; display: grid; gap: 5px; }
 .t20tk-chat-items li { display: flex; align-items: center; gap: 8px; }

@@ -19,6 +19,7 @@ import {
 } from './golpe-rules.js';
 import { tokenDistance } from '../poderes/aura-actions.js';
 import { isActiveGM } from '../core/socket.js';
+import { grantTemp } from '../core/temporarios.js';
 import { turnOf, untilNext, expiryFlags, installExpiry } from '../core/expiry.js';
 
 const STATE = 'golpeState';
@@ -261,6 +262,7 @@ export async function applyHit(message) {
   const pm = actor.system?.attributes?.pm ?? {};
   const update = {};
   const done = [];
+  let sifao = 0;
   if (h.campeao) {
     const back = Math.floor(h.cost / 2);
     update['system.attributes.pm.value'] = Math.min(Number(pm.max) || 0, (Number(pm.value) || 0) + back);
@@ -269,11 +271,13 @@ export async function applyHit(message) {
   if (b.picks.sifao) {
     const already = sifaoSoFar(s);
     const gain = sifaoGain(h.damage, { level: actorLevel(actor), already });
-    update['system.attributes.pm.temp'] = (Number(pm.temp) || 0) + gain;
+    sifao = gain;
     s.sifao = { key: sceneKey(), gained: already + gain };
     done.push(`Sifão: +${gain} PM temporários`);
   }
   if (!foundry.utils.isEmpty(update)) await actor.update(update);
+  // Sifão se soma a si mesmo (até o teto da cena) e vence no fim da cena.
+  if (sifao) await grantTemp(actor, { id: 'golpe-sifao', nome: 'Sifão (Golpe Pessoal)', pm: sifao, expira: 'cena', soma: true });
   if (b.picks.sequencial) {
     const hits = sequencialHits(actor, h.item) + 1;
     s.seq = { ...(s.seq ?? {}), [h.item]: { key: sceneKey(), hits } };

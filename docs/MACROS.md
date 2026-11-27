@@ -92,6 +92,21 @@ Voltar ao [guia](GUIA.md).
 | `golpe.open` | Golpe Pessoal. |
 | `golpe.list` | list(actor?) → golpes pessoais da ficha com a construção. |
 
+## PV e PM temporários
+
+Não acumulam (de duas fontes fica o maior), saem primeiro quando você perde PV ou gasta PM (o sistema já faz isso) e vencem com a fonte. Toda ferramenta do Toolkit que dá temporários passa por aqui, e a cura "PV/PM temporários" das rolagens do sistema também deixa de acumular.
+
+| Chamada | O que faz |
+|---|---|
+| `temporarios.conceder` | conceder(actor, { nome, pv?, pm?, expira: 'cena'\|'dia'\|'aventura'\|'efeito'\|'manual', dias?, efeito?, soma? }) dá PV/PM temporários sem acumular (fica o maior) e anota a fonte. |
+| `temporarios.fontes` | fontes(actor?) → de onde vieram os temporários e quando vencem: [{ id, nome, pv, pm, expira, texto }]. |
+| `temporarios.vencer` | vencer(actor, 'cena'\|'dia'\|'aventura'\|'tudo') faz as fontes daquele tipo vencerem (o que já foi gasto não volta). |
+| `temporarios.limpar` | limpar(actor, 'pv'\|'pm'?) zera os temporários (de um recurso ou dos dois) e apaga as fontes. |
+| `temporarios.fimDaAventura` | (mestre) fimDaAventura() vence as fontes "até o fim da aventura" (Ala dos Criados) em todas as fichas. |
+| `temporarios.eventos` | eventos() → ganchos t20Toolkit.* dos temporários (tempGranted, tempExpired). |
+
+Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', pv: 10, expira: 'cena' })`.
+
 ## Engenhocas
 
 | Chamada | O que faz |

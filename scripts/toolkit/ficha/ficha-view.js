@@ -31,21 +31,30 @@ function subtitle(data) {
   return [a.race?.name, classes, s.origem, s.divindade].filter(Boolean).map(escapeHtml).join(' · ');
 }
 
-function bar(label, key, res = {}, editable) {
+/** "+N" dos temporários: a dica lista as fontes (de onde veio e quando vence); o × limpa (dono). */
+function tempHTML(label, key, temp, lines = [], clearable = false) {
+  if (!temp) return '';
+  // A dica do Foundry desenha HTML: cada linha escapada, depois o conjunto escapado para o atributo.
+  const tip = escapeHtml([`${label} temporários: ${temp}`, ...(lines.length ? lines : ['Sem fonte anotada (digitado na ficha ou de fora do Toolkit)'])].map(escapeHtml).join('<br>'));
+  const clear = clearable ? `<button type="button" class="t20tk-fc-temp-clear" data-fc="temp-clear" data-key="${key}" data-tooltip="Limpar ${label} temporários" aria-label="Limpar ${label} temporários">×</button>` : '';
+  return `<small class="t20tk-fc-temp" data-tooltip="${tip}">+${temp}</small>${clear}`;
+}
+
+function bar(label, key, res = {}, editable, temps = null) {
   const value = Number(res.value) || 0, max = Number(res.max) || 0;
   const temp = Number(res.temp) || 0;
   const input = editable
     ? `<input class="t20tk-fc-res-input" type="number" data-dtype="Number" name="system.attributes.${key}.value" value="${value}" aria-label="${label} atuais">`
     : `<b>${value}</b>`;
   return `<div class="t20tk-fc-bar" data-res="${key}">
-    <div class="t20tk-fc-bar-top"><span>${label}</span><span class="t20tk-fc-bar-val">${input}<span>/ ${max}</span>${temp ? `<small title="Temporários">+${temp}</small>` : ''}</span></div>
+    <div class="t20tk-fc-bar-top"><span>${label}</span><span class="t20tk-fc-bar-val">${input}<span>/ ${max}</span>${tempHTML(label, key, temp, temps?.[key] ?? [], !!temps?.clearable)}</span></div>
     <div class="t20tk-fc-bar-track"><span style="width:${barPct(value, max)}%"></span></div>
   </div>`;
 }
 
 const stat = (value, label) => `<div class="t20tk-fc-stat"><b>${escapeHtml(value)}</b><span>${label}</span></div>`;
 
-export function headerHTML(data, { editable = false } = {}) {
+export function headerHTML(data, { editable = false, temps = null } = {}) {
   const a = data.actor ?? {};
   const sys = data.system ?? {};
   const at = sys.attributes ?? {};
@@ -63,7 +72,7 @@ export function headerHTML(data, { editable = false } = {}) {
       <h1 class="t20tk-fc-name">${escapeHtml(a.name)}</h1>
       <p class="t20tk-fc-sub">${subtitle(data) || '&nbsp;'}</p>
     </div>
-    <div class="t20tk-fc-bars">${bar('PV', 'pv', at.pv, editable)}${bar('PM', 'pm', at.pm, editable)}</div>
+    <div class="t20tk-fc-bars">${bar('PV', 'pv', at.pv, editable, temps)}${bar('PM', 'pm', at.pm, editable, temps)}</div>
     <div class="t20tk-fc-stats">${stat(at.defesa?.value ?? '—', 'Defesa')}${stat(walk, 'Desloc.')}${stat(at.nivel?.value ?? '—', 'Nível')}</div>
   </header>`;
 }
@@ -284,7 +293,7 @@ export function fichaHTML(data, ctx) {
   const editHeader = ctx.editMode ? `<div class="t20tk-fc-legacy t20tk-fc-editheader">${ctx.partial('tormenta20.sheet-header-tabbed')}</div>` : '';
   const themeCls = ctx.theme === 'light' ? 'theme-light' : 'theme-dark';
   return `<form class="t20tk-ficha themed ${themeCls} is-${ctx.layout.density}${ctx.editMode ? ' is-editing' : ''}" data-theme="${ctx.theme}" data-preset="${ctx.preset}" autocomplete="off">
-    ${ctx.editMode ? editHeader : headerHTML(data, { editable: ctx.editable })}
+    ${ctx.editMode ? editHeader : headerHTML(data, { editable: ctx.editable, temps: ctx.temps })}
     <nav class="t20tk-fc-tabs" data-group="primary">${nav}<span class="t20tk-fc-spacer"></span>${editBtn}</nav>
     <section class="t20tk-fc-body">${panes}</section>
     ${panelHTML(ctx.layout, ctx.panel)}

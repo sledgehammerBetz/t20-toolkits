@@ -33,6 +33,9 @@
 .t20tk-fc-bar-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: var(--t20-fs-xs); font-weight: 700; letter-spacing: .04em; color: var(--t20-text-secondary); }
 .t20tk-fc-bar-val { display: inline-flex; align-items: baseline; gap: 3px; font-size: var(--t20-fs-md); color: var(--t20-text-primary); }
 .t20tk-fc-bar-val small { color: var(--t20-success); font-size: var(--t20-fs-xs); }
+.t20tk-fc-bar-val .t20tk-fc-temp { cursor: help; }
+.t20tk-fc-temp-clear { all: unset; cursor: pointer; padding: 0 3px; border-radius: 4px; line-height: 1; color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); }
+.t20tk-fc-temp-clear:hover, .t20tk-fc-temp-clear:focus-visible { color: var(--t20-warning); background: color-mix(in srgb, currentColor 12%, transparent); outline: none; }
 .t20tk-ficha input.t20tk-fc-res-input { width: 3.4em; height: auto; padding: 0 2px; border: 0; border-bottom: 1px dashed var(--t20-border-strong); border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: right; -moz-appearance: textfield; }
 .t20tk-ficha input.t20tk-fc-res-input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .t20tk-fc-bar-track { height: 8px; margin-top: 4px; border-radius: 4px; background: var(--t20-bg-surface-alt); overflow: hidden; }

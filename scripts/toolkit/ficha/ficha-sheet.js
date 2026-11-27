@@ -21,6 +21,7 @@ import {
 } from '../ui/theme-controller.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { captureState, restoreState } from '../ui/render.js';
+import { tempLines, clearTemp } from '../core/temporarios.js';
 
 export const FICHA_PREFS_SETTING = 'fichaPrefs';
 export const FICHA_SHEET_LABEL = 'Ficha modular (T20 Toolkit)';
@@ -117,6 +118,7 @@ export function makeFichaSheet(Base) {
       const ctx = {
         layout, theme: getToolkitTheme(), preset: getToolkitPreset(),
         owner: this.actor.isOwner, editable: this.isEditable, editMode: !!data.editMode,
+        temps: { ...tempLines(this.actor), clearable: this.actor.isOwner },
         duplicates: this.actor.isOwner ? duplicateCount([...this.actor.items], MODULE_ID) : 0,
         preparation: !!data.isPreparationCaster,
         partial: name => renderPartial(name, data),
@@ -194,6 +196,7 @@ export function makeFichaSheet(Base) {
         case 'attr': return this.actor.rollAtributo(el.dataset.key, { event: ev, message: true });
         case 'skill': return this.actor.rollPericia(el.dataset.key, { event: ev, message: true });
         case 'all-skills': this._fcAllSkills = !this._fcAllSkills; return this.render();
+        case 'temp-clear': ev.preventDefault(); return clearTemp(this.actor, el.dataset.key);
         case 'collapse': {
           const g = el.closest('[data-fc-group]');
           const key = `${g.closest('[data-fc-block="magias"]') ? 'm' : 'p'}:${g.dataset.fcGroup}`;

@@ -235,6 +235,13 @@ const testesEventos = async () => Object.entries((await load('./testes/testes-ru
 
 /* ---------- condições (aplicar com duração, imunidade temporária, início do turno) ---------- */
 
+const TMP = './core/temporarios.js';
+const tmpConceder = async (ref, fonte = {}) => (await load(TMP)).grantTemp(owned(resolveActor(ref)), fonte);
+const tmpFontes = async ref => (await load(TMP)).tempSources(resolveActor(ref));
+const tmpVencer = async (ref, motivo = 'tudo') => (await load(TMP)).expireTemp(owned(resolveActor(ref)), motivo);
+const tmpLimpar = async (ref, recurso = null) => (await load(TMP)).clearTemp(owned(resolveActor(ref)), recurso);
+const tmpEventos = async () => Object.entries((await load('./core/temporarios-rules.js')).TEMP_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+
 const CD = './condicoes/condicoes-actions.js';
 const condAplicar = async (ref, id, opts = {}) => (await load(CD)).applyCondition(tokenOrActor(ref), id, opts);
 const condRemover = async (ref, id, opts = {}) => (await load(CD)).removeCondition(tokenOrActor(ref), id, opts);
@@ -397,6 +404,12 @@ export function apiEntries(base = {}) {
     ['eventos.registro', call(EV, 'eventLog'), 'registro() → últimos eventos disparados neste cliente.'],
     ['eventos.encerrarCena', call(EV, 'endScene'), 'encerrarCena() tira os efeitos de cena (personagens e NPCs), posta o cartão e dispara t20Toolkit.sceneEnd.', true],
     ['eventos.passarDias', call(EV, 'passDays'), 'passarDias(n = 1) avança o relógio do mundo e dispara t20Toolkit.dayPass.', true],
+    ['temporarios.conceder', tmpConceder, "conceder(actor, { nome, pv?, pm?, expira: 'cena'|'dia'|'aventura'|'efeito'|'manual', dias?, efeito?, soma? }) dá PV/PM temporários sem acumular (fica o maior) e anota a fonte."],
+    ['temporarios.fontes', tmpFontes, 'fontes(actor?) → de onde vieram os temporários e quando vencem: [{ id, nome, pv, pm, expira, texto }].'],
+    ['temporarios.vencer', tmpVencer, "vencer(actor, 'cena'|'dia'|'aventura'|'tudo') faz as fontes daquele tipo vencerem (o que já foi gasto não volta)."],
+    ['temporarios.limpar', tmpLimpar, "limpar(actor, 'pv'|'pm'?) zera os temporários (de um recurso ou dos dois) e apaga as fontes."],
+    ['temporarios.fimDaAventura', call(TMP, 'endAdventure'), 'fimDaAventura() vence as fontes "até o fim da aventura" (Ala dos Criados) em todas as fichas.', true],
+    ['temporarios.eventos', tmpEventos, 'eventos() → ganchos t20Toolkit.* dos temporários.'],
     ['usos.usar', usesSpend, "usar(actor, 'chave', { per: 'cena'|'dia'|'rodada', max: 1 }) → { ok, used, left }; ok false quando esgotou."],
     ['usos.restam', usesLeftOf, "restam(actor, 'chave', { per, max }) → usos que sobram no período."],
     ['usos.gastos', usesUsedOf, "gastos(actor, 'chave', per?) → usos gastos no período atual."],

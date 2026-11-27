@@ -23,6 +23,7 @@ import { registerAtaquesSettings, installAtaques } from './ataques/ataques-actio
 import { registerMagiasSettings, installMagias } from './magias/magias-actions.js';
 import { registerRegistroSettings } from './poderes/registro.js';
 import { registerMestreSettings, installMestre } from './mestre/mestre-actions.js';
+import { registerTemporariosSettings, installTemporarios } from './core/temporarios.js';
 import { registerOriginTagSetting, installOriginTags } from './planner/origin-tags.js';
 import { registerFichaSettings, registerFichaSheet } from './ficha/ficha-sheet.js';
 import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-migration.js';
@@ -143,6 +144,7 @@ if (globalThis.Hooks?.once) {
     registerMagiasSettings();
     registerRegistroSettings();
     registerMestreSettings();
+    registerTemporariosSettings();
     registerCastingGuardSetting();
     registerTableRulesSetting();
     registerSetupSetting();
@@ -178,6 +180,7 @@ if (globalThis.Hooks?.once) {
     try { installAtaques(); } catch(error) { console.error('[T20 Toolkit] Ataques:',error); }
     try { installMagias(); } catch(error) { console.error('[T20 Toolkit] Magias:',error); }
     try { installMestre(); } catch(error) { console.error('[T20 Toolkit] Painel do Mestre:',error); }
+    try { installTemporarios(); } catch(error) { console.error('[T20 Toolkit] Temporários:',error); }
     import('./fabricacao/fabricacao-actions.js').then(m=>m.installFabricacao()).catch(error=>console.error('[T20 Toolkit] Fabricação:',error));
     import('./fabricacao/forja-actions.js').then(m=>m.installForja()).catch(error=>console.error('[T20 Toolkit] Forja:',error));
     import('./melhorias/melhorias-actions.js').then(m=>m.installMelhorias()).catch(error=>console.error('[T20 Toolkit] Melhorias:',error));
