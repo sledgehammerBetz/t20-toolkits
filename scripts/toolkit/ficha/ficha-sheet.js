@@ -8,9 +8,10 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { originTag } from '../planner/origin-tags.js';
-import { fold } from '../core/t20.js';
+import { fold, escapeHtml } from '../core/t20.js';
 import {
-  normalizeLayout, DEFAULT_LAYOUT, setBlockMode, setBlockHost, moveBlock, NO_FOLDER, powerFolder, POWER_TYPES
+  normalizeLayout, DEFAULT_LAYOUT, setBlockMode, setBlockHost, moveBlock, NO_FOLDER, powerFolder, POWER_TYPES,
+  folderName, renameFolder, removeFolder
 } from './ficha-rules.js';
 import { fichaHTML } from './ficha-view.js';
 import { duplicateCount, removeDuplicates } from '../planner/duplicates.js';
@@ -188,6 +189,8 @@ export function makeFichaSheet(Base) {
         }
         case 'group': return set({ ...this._fcLayout(), grouping: el.dataset.value });
         case 'new-folder': return this._fcNewFolder();
+        case 'rename-folder': ev.preventDefault(); ev.stopPropagation(); return this._fcRenameFolder(el.closest('[data-fc-folder]')?.dataset.fcFolder);
+        case 'delete-folder': ev.preventDefault(); ev.stopPropagation(); return this._fcDeleteFolder(el.closest('[data-fc-folder]')?.dataset.fcFolder);
         case 'edit': {
           const { MODES } = this.constructor;
           this._mode = this._mode === MODES.EDIT ? MODES.PLAY : MODES.EDIT;
@@ -238,6 +241,58 @@ export function makeFichaSheet(Base) {
       if (!n || n === NO_FOLDER) return;
       const l = this._fcLayout();
       await saveFichaLayout(this.actor.id, { ...l, folders: [...l.folders, n] });
+      this.render();
+    }
+
+    /** Poderes do ator que estão na pasta `name`. */
+    _fcFolderPowers(name) {
+      return this.actor.items.filter(i => i.type === 'poder' && powerFolder(i, MODULE_ID) === name);
+    }
+
+    /** Pastas que existem nesta ficha: as do layout e as que só vêm dos poderes. */
+    _fcFolderNames() {
+      const names = new Set(this._fcLayout().folders);
+      for (const i of this.actor.items) if (i.type === 'poder') names.add(powerFolder(i, MODULE_ID));
+      names.delete(NO_FOLDER);
+      return names;
+    }
+
+    /** Renomeia a pasta: muda no layout e leva os poderes dela junto. */
+    async _fcRenameFolder(from) {
+      if (!from || from === NO_FOLDER || !this.actor.isOwner) return;
+      const raw = await toolkitDialog().prompt({
+        window: { title: 'Renomear pasta' },
+        content: `<label>Novo nome <input name="pasta" type="text" value="${escapeHtml(from)}" autofocus></label>`,
+        ok: { label: 'Renomear', callback: (_e, button) => button.form.elements.pasta.value }
+      }).catch(() => null);
+      if (raw === null || String(raw).trim() === from) return;
+      const to = folderName(raw, this._fcFolderNames(), from);
+      if (!to) {
+        const n = String(raw ?? '').trim();
+        if (n) ui.notifications?.warn?.(n === NO_FOLDER ? `"${NO_FOLDER}" não pode ser nome de pasta.` : `Já existe uma pasta chamada "${n}".`);
+        return;
+      }
+      await saveFichaLayout(this.actor.id, renameFolder(this._fcLayout(), from, to));
+      if (this._fcCollapsed.delete(`p:${from}`)) this._fcCollapsed.add(`p:${to}`);
+      const powers = this._fcFolderPowers(from);
+      if (powers.length) await this.actor.updateEmbeddedDocuments('Item', powers.map(i => ({ _id: i.id, [`flags.${MODULE_ID}.pasta`]: to })));
+      this.render();
+    }
+
+    /** Apaga a pasta: some do layout e os poderes dela voltam para "Sem pasta". */
+    async _fcDeleteFolder(name) {
+      if (!name || name === NO_FOLDER || !this.actor.isOwner) return;
+      const powers = this._fcFolderPowers(name);
+      const n = powers.length;
+      const ok = await toolkitDialog().confirm({
+        window: { title: 'Apagar pasta' },
+        content: `<p>Apagar a pasta <b>${escapeHtml(name)}</b>?${n ? ` ${n === 1 ? 'O poder dela volta' : `Os ${n} poderes dela voltam`} para "${NO_FOLDER}".` : ''}</p>`,
+        rejectClose: false
+      }).catch(() => false);
+      if (!ok) return;
+      await saveFichaLayout(this.actor.id, removeFolder(this._fcLayout(), name));
+      this._fcCollapsed.delete(`p:${name}`);
+      if (n) await this.actor.updateEmbeddedDocuments('Item', powers.map(i => ({ _id: i.id, [`flags.${MODULE_ID}.-=pasta`]: null })));
       this.render();
     }
 

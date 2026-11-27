@@ -123,11 +123,19 @@ export function rowHTML(item, ctx = {}) {
   </li>`;
 }
 
-function groupHTML(group, rows, { collapsed = false, folder = false } = {}) {
+function groupHTML(group, rows, { collapsed = false, folder = false, folderTools = false } = {}) {
+  const name = escapeHtml(group.label);
+  const tools = folderTools && group.id !== NO_FOLDER
+    ? `<span class="t20tk-fc-group-tools">
+        <button type="button" class="t20tk-fc-icon-btn" data-fc="rename-folder" data-tooltip="Renomear pasta" aria-label="Renomear a pasta ${name}">${ico('pencil')}</button>
+        <button type="button" class="t20tk-fc-icon-btn" data-fc="delete-folder" data-tooltip="Apagar pasta" aria-label="Apagar a pasta ${name}">${ico('trash')}</button>
+      </span>` : '';
   return `<section class="t20tk-fc-group${collapsed ? ' is-collapsed' : ''}" data-fc-group="${escapeHtml(group.id)}"${folder ? ` data-fc-folder="${escapeHtml(group.id)}"` : ''}>
-    <button type="button" class="t20tk-fc-group-head" data-fc="collapse" aria-expanded="${!collapsed}">
-      <span class="t20tk-fc-caret" aria-hidden="true">▾</span><span>${escapeHtml(group.label)}</span><span class="t20tk-fc-count">${group.items.length}</span>
-    </button>
+    <div class="t20tk-fc-group-bar">
+      <button type="button" class="t20tk-fc-group-head" data-fc="collapse" aria-expanded="${!collapsed}">
+        <span class="t20tk-fc-caret" aria-hidden="true">▾</span><span>${name}</span><span class="t20tk-fc-count">${group.items.length}</span>
+      </button>${tools}
+    </div>
     <ul class="item-list t20tk-fc-rows">${rows || `<li class="t20tk-fc-empty-row">${folder ? 'Arraste poderes para esta pasta.' : 'Nada aqui.'}</li>`}</ul>
   </section>`;
 }
@@ -174,7 +182,7 @@ function poderesHTML(data, ctx) {
   const seg = GROUPINGS.map(x => `<button type="button" class="t20tk-fc-seg" data-fc="group" data-value="${x.id}" aria-pressed="${x.id === g}">${x.label}</button>`).join('');
   const groups = groupPowers(powers, g, { level: ctx.level, typeLabel: ctx.typeLabel, folder: ctx.folder, folders: ctx.layout.folders });
   const body = groups.length
-    ? groups.map(gr => groupHTML(gr, gr.items.map(p => rowHTML(p, ctx)).join(''), { collapsed: ctx.collapsed.has(`p:${gr.id}`), folder: g === 'pastas' })).join('')
+    ? groups.map(gr => groupHTML(gr, gr.items.map(p => rowHTML(p, ctx)).join(''), { collapsed: ctx.collapsed.has(`p:${gr.id}`), folder: g === 'pastas', folderTools: g === 'pastas' && ctx.owner })).join('')
     : '<p class="t20tk-fc-empty">Nenhum poder na ficha.</p>';
   const folderTools = g === 'pastas' && ctx.owner
     ? `<button type="button" class="t20tk-fc-btn" data-fc="new-folder">${ico('plus')}Pasta</button>` : '';

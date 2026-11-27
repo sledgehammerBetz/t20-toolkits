@@ -146,6 +146,26 @@ export const powerCost = p => {
 };
 export const powerFolder = (p, moduleId) => String(p?.flags?.[moduleId]?.pasta ?? '').trim() || NO_FOLDER;
 
+/**
+ * Nome novo de pasta: aparado; null se vazio, igual a "Sem pasta" ou já usado por outra pasta (`taken`, exceto `current`).
+ */
+export function folderName(name, taken = [], current = null) {
+  const n = String(name ?? '').trim();
+  if (!n || n === NO_FOLDER) return null;
+  return [...taken].some(f => f === n && f !== current) ? null : n;
+}
+
+/** Troca o nome da pasta na lista do layout, no mesmo lugar (ou acrescenta, se ela só existia pelos poderes). */
+export function renameFolder(layout, from, to) {
+  const folders = Array.isArray(layout?.folders) ? layout.folders : [];
+  const next = folders.includes(from) ? folders.map(f => f === from ? to : f) : [...folders, to];
+  return normalizeLayout({ ...layout, folders: next });
+}
+
+/** Tira a pasta da lista do layout (os poderes dela voltam para "Sem pasta" pela ficha). */
+export const removeFolder = (layout, name) =>
+  normalizeLayout({ ...layout, folders: (Array.isArray(layout?.folders) ? layout.folders : []).filter(f => f !== name) });
+
 /** Primeira frase do texto do poder, sem HTML, para a linha da lista. */
 export function shortDescription(html, max = 140) {
   const text = String(html ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
