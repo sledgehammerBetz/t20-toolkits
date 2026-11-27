@@ -31,21 +31,30 @@ function subtitle(data) {
   return [a.race?.name, classes, s.origem, s.divindade].filter(Boolean).map(escapeHtml).join(' · ');
 }
 
-function bar(label, key, res = {}, editable) {
+/** "+N" dos temporários: a dica lista as fontes (de onde veio e quando vence); o × limpa (dono). */
+function tempHTML(label, key, temp, lines = [], clearable = false) {
+  if (!temp) return '';
+  // A dica do Foundry desenha HTML: cada linha escapada, depois o conjunto escapado para o atributo.
+  const tip = escapeHtml([`${label} temporários: ${temp}`, ...(lines.length ? lines : ['Sem fonte anotada (digitado na ficha ou de fora do Toolkit)'])].map(escapeHtml).join('<br>'));
+  const clear = clearable ? `<button type="button" class="t20tk-fc-temp-clear" data-fc="temp-clear" data-key="${key}" data-tooltip="Limpar ${label} temporários" aria-label="Limpar ${label} temporários">×</button>` : '';
+  return `<small class="t20tk-fc-temp" data-tooltip="${tip}">+${temp}</small>${clear}`;
+}
+
+function bar(label, key, res = {}, editable, temps = null) {
   const value = Number(res.value) || 0, max = Number(res.max) || 0;
   const temp = Number(res.temp) || 0;
   const input = editable
     ? `<input class="t20tk-fc-res-input" type="number" data-dtype="Number" name="system.attributes.${key}.value" value="${value}" aria-label="${label} atuais">`
     : `<b>${value}</b>`;
   return `<div class="t20tk-fc-bar" data-res="${key}">
-    <div class="t20tk-fc-bar-top"><span>${label}</span><span class="t20tk-fc-bar-val">${input}<span>/ ${max}</span>${temp ? `<small title="Temporários">+${temp}</small>` : ''}</span></div>
+    <div class="t20tk-fc-bar-top"><span>${label}</span><span class="t20tk-fc-bar-val">${input}<span>/ ${max}</span>${tempHTML(label, key, temp, temps?.[key] ?? [], !!temps?.clearable)}</span></div>
     <div class="t20tk-fc-bar-track"><span style="width:${barPct(value, max)}%"></span></div>
   </div>`;
 }
 
 const stat = (value, label) => `<div class="t20tk-fc-stat"><b>${escapeHtml(value)}</b><span>${label}</span></div>`;
 
-export function headerHTML(data, { editable = false } = {}) {
+export function headerHTML(data, { editable = false, temps = null } = {}) {
   const a = data.actor ?? {};
   const sys = data.system ?? {};
   const at = sys.attributes ?? {};
@@ -63,7 +72,7 @@ export function headerHTML(data, { editable = false } = {}) {
       <h1 class="t20tk-fc-name">${escapeHtml(a.name)}</h1>
       <p class="t20tk-fc-sub">${subtitle(data) || '&nbsp;'}</p>
     </div>
-    <div class="t20tk-fc-bars">${bar('PV', 'pv', at.pv, editable)}${bar('PM', 'pm', at.pm, editable)}</div>
+    <div class="t20tk-fc-bars">${bar('PV', 'pv', at.pv, editable, temps)}${bar('PM', 'pm', at.pm, editable, temps)}</div>
     <div class="t20tk-fc-stats">${stat(at.defesa?.value ?? '—', 'Defesa')}${stat(walk, 'Desloc.')}${stat(at.nivel?.value ?? '—', 'Nível')}</div>
   </header>`;
 }
@@ -123,11 +132,19 @@ export function rowHTML(item, ctx = {}) {
   </li>`;
 }
 
-function groupHTML(group, rows, { collapsed = false, folder = false } = {}) {
+function groupHTML(group, rows, { collapsed = false, folder = false, folderTools = false } = {}) {
+  const name = escapeHtml(group.label);
+  const tools = folderTools && group.id !== NO_FOLDER
+    ? `<span class="t20tk-fc-group-tools">
+        <button type="button" class="t20tk-fc-icon-btn" data-fc="rename-folder" data-tooltip="Renomear pasta" aria-label="Renomear a pasta ${name}">${ico('pencil')}</button>
+        <button type="button" class="t20tk-fc-icon-btn" data-fc="delete-folder" data-tooltip="Apagar pasta" aria-label="Apagar a pasta ${name}">${ico('trash')}</button>
+      </span>` : '';
   return `<section class="t20tk-fc-group${collapsed ? ' is-collapsed' : ''}" data-fc-group="${escapeHtml(group.id)}"${folder ? ` data-fc-folder="${escapeHtml(group.id)}"` : ''}>
-    <button type="button" class="t20tk-fc-group-head" data-fc="collapse" aria-expanded="${!collapsed}">
-      <span class="t20tk-fc-caret" aria-hidden="true">▾</span><span>${escapeHtml(group.label)}</span><span class="t20tk-fc-count">${group.items.length}</span>
-    </button>
+    <div class="t20tk-fc-group-bar">
+      <button type="button" class="t20tk-fc-group-head" data-fc="collapse" aria-expanded="${!collapsed}">
+        <span class="t20tk-fc-caret" aria-hidden="true">▾</span><span>${name}</span><span class="t20tk-fc-count">${group.items.length}</span>
+      </button>${tools}
+    </div>
     <ul class="item-list t20tk-fc-rows">${rows || `<li class="t20tk-fc-empty-row">${folder ? 'Arraste poderes para esta pasta.' : 'Nada aqui.'}</li>`}</ul>
   </section>`;
 }
@@ -174,7 +191,7 @@ function poderesHTML(data, ctx) {
   const seg = GROUPINGS.map(x => `<button type="button" class="t20tk-fc-seg" data-fc="group" data-value="${x.id}" aria-pressed="${x.id === g}">${x.label}</button>`).join('');
   const groups = groupPowers(powers, g, { level: ctx.level, typeLabel: ctx.typeLabel, folder: ctx.folder, folders: ctx.layout.folders });
   const body = groups.length
-    ? groups.map(gr => groupHTML(gr, gr.items.map(p => rowHTML(p, ctx)).join(''), { collapsed: ctx.collapsed.has(`p:${gr.id}`), folder: g === 'pastas' })).join('')
+    ? groups.map(gr => groupHTML(gr, gr.items.map(p => rowHTML(p, ctx)).join(''), { collapsed: ctx.collapsed.has(`p:${gr.id}`), folder: g === 'pastas', folderTools: g === 'pastas' && ctx.owner })).join('')
     : '<p class="t20tk-fc-empty">Nenhum poder na ficha.</p>';
   const folderTools = g === 'pastas' && ctx.owner
     ? `<button type="button" class="t20tk-fc-btn" data-fc="new-folder">${ico('plus')}Pasta</button>` : '';
@@ -276,7 +293,7 @@ export function fichaHTML(data, ctx) {
   const editHeader = ctx.editMode ? `<div class="t20tk-fc-legacy t20tk-fc-editheader">${ctx.partial('tormenta20.sheet-header-tabbed')}</div>` : '';
   const themeCls = ctx.theme === 'light' ? 'theme-light' : 'theme-dark';
   return `<form class="t20tk-ficha themed ${themeCls} is-${ctx.layout.density}${ctx.editMode ? ' is-editing' : ''}" data-theme="${ctx.theme}" data-preset="${ctx.preset}" autocomplete="off">
-    ${ctx.editMode ? editHeader : headerHTML(data, { editable: ctx.editable })}
+    ${ctx.editMode ? editHeader : headerHTML(data, { editable: ctx.editable, temps: ctx.temps })}
     <nav class="t20tk-fc-tabs" data-group="primary">${nav}<span class="t20tk-fc-spacer"></span>${editBtn}</nav>
     <section class="t20tk-fc-body">${panes}</section>
     ${panelHTML(ctx.layout, ctx.panel)}

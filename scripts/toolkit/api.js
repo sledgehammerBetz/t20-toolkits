@@ -235,6 +235,30 @@ const testesEventos = async () => Object.entries((await load('./testes/testes-ru
 
 /* ---------- condições (aplicar com duração, imunidade temporária, início do turno) ---------- */
 
+const MIS = './missas/missas-actions.js';
+const MIR = './missas/missas-rules.js';
+const missasLista = async () => (await load(MIR)).MISSAS.map(m => ({ id: m.id, nome: m.name, livro: m.book, texto: m.text }));
+const missasConhecidas = async ref => {
+  const i = await (await load(MIS)).celebrantInfo(resolveActor(ref));
+  return { conhecidas: i.known.filter(k => k.known).map(k => k.missa.id), faltam: Object.fromEntries(i.known.filter(k => !k.known).map(k => [k.missa.id, k.reason])), pessoas: i.max, mestreCelebrante: i.master, catedral: i.cathedral, cajado: !!i.cajado, incenso: i.incenso?.qty ?? 0 };
+};
+const missasCelebrar = async (ref, { missas = [], participantes = [], catedral = false, cajado = false, incenso = false, poder = null } = {}) => {
+  const actor = resolveActor(ref);
+  const people = (participantes.length ? participantes : [actor]).map(p => resolveActor(p).uuid);
+  const r = await (await load(MIS)).celebrate(actor, { missas, participants: people, cathedral: catedral, cajado, incenso, power: poder });
+  return { missas: r.plan.missas.map(b => b.id), custo: r.plan.cost, fator: r.plan.factor, naFila: r.queued, mensagem: r.message?.id ?? null };
+};
+const missasAtivas = async ref => (await load(MIS)).missaEffects(resolveActor(ref)).map(({ effect, data }) => ({ id: data.id, nome: data.name, celebrante: data.celebrant, usos: data.uses ?? 0, ate: effect.flags?.['t20-toolkit']?.expiraDia ?? null }));
+const missasCompartilhar = async ref => (await load(MIS)).compartilhar(resolveActor(ref));
+const missasEventos = async () => Object.entries((await load(MIR)).MISSA_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+
+const TMP = './core/temporarios.js';
+const tmpConceder = async (ref, fonte = {}) => (await load(TMP)).grantTemp(owned(resolveActor(ref)), fonte);
+const tmpFontes = async ref => (await load(TMP)).tempSources(resolveActor(ref));
+const tmpVencer = async (ref, motivo = 'tudo') => (await load(TMP)).expireTemp(owned(resolveActor(ref)), motivo);
+const tmpLimpar = async (ref, recurso = null) => (await load(TMP)).clearTemp(owned(resolveActor(ref)), recurso);
+const tmpEventos = async () => Object.entries((await load('./core/temporarios-rules.js')).TEMP_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
+
 const CD = './condicoes/condicoes-actions.js';
 const condAplicar = async (ref, id, opts = {}) => (await load(CD)).applyCondition(tokenOrActor(ref), id, opts);
 const condRemover = async (ref, id, opts = {}) => (await load(CD)).removeCondition(tokenOrActor(ref), id, opts);
@@ -362,6 +386,15 @@ export function apiEntries(base = {}) {
     ['fabricacao.craftList', craftList, 'craftList(actor, [{ uuid } | { spellId, kind: pergaminho|pocao }, two?], { pay, advance }) fabrica a lista e posta um cartão.'],
 
     ['golpe.open', opener('./golpe/golpe-app.js', 'openGolpe'), 'Golpe Pessoal.'],
+    ['missas.open', opener('./missas/missas-app.js', 'openMissas'), "Celebrar Missa ({ actor, pick: 'bencao' })."],
+    ['missas.lista', missasLista, 'lista() → as Missas do Toolkit (id, nome, livro, texto).'],
+    ['missas.conhecidas', missasConhecidas, 'conhecidas(actor?) → Missas que o celebrante conhece, o limite de pessoas, dobro e itens.'],
+    ['missas.celebrar', missasCelebrar, "celebrar(actor, { missas: ['bencao', 'escudo'], participantes: [actor ou token…], catedral?, cajado?, incenso?, poder? }) celebra e posta o cartão."],
+    ['missas.ativas', missasAtivas, 'ativas(actor?) → Missas que valem na ficha: [{ id, nome, celebrante, usos, ate }].'],
+    ['missas.superar', call(MIS, 'superar'), 'superar(messageId) soma +1d6 (Superar as Limitações) no teste de d20 da mensagem.'],
+    ['missas.compartilhar', missasCompartilhar, 'compartilhar(actor?) usa o poder de Compartilhar Milagre por 1 rodada.'],
+    ['missas.desfazer', call(MIS, 'undoMissa'), 'desfazer(messageId) desfaz a Missa do cartão (efeitos, PV/PM temporários e T$).'],
+    ['missas.eventos', missasEventos, 'eventos() → ganchos t20Toolkit.* das Missas.'],
     ['golpe.list', golpeList, 'list(actor?) → golpes pessoais da ficha com a construção.'],
     ['engenhocas.open', opener('./engenhocas/engenhocas-app.js', 'openEngenhocas'), 'Engenhocas ({ actor, view: oficina|bancada|aparatos }).'],
     ['engenhocas.list', engenhocaList, 'list(actor?) → engenhocas da ficha.'],
@@ -397,6 +430,12 @@ export function apiEntries(base = {}) {
     ['eventos.registro', call(EV, 'eventLog'), 'registro() → últimos eventos disparados neste cliente.'],
     ['eventos.encerrarCena', call(EV, 'endScene'), 'encerrarCena() tira os efeitos de cena (personagens e NPCs), posta o cartão e dispara t20Toolkit.sceneEnd.', true],
     ['eventos.passarDias', call(EV, 'passDays'), 'passarDias(n = 1) avança o relógio do mundo e dispara t20Toolkit.dayPass.', true],
+    ['temporarios.conceder', tmpConceder, "conceder(actor, { nome, pv?, pm?, expira: 'cena'|'dia'|'aventura'|'efeito'|'manual', dias?, efeito?, soma? }) dá PV/PM temporários sem acumular (fica o maior) e anota a fonte."],
+    ['temporarios.fontes', tmpFontes, 'fontes(actor?) → de onde vieram os temporários e quando vencem: [{ id, nome, pv, pm, expira, texto }].'],
+    ['temporarios.vencer', tmpVencer, "vencer(actor, 'cena'|'dia'|'aventura'|'tudo') faz as fontes daquele tipo vencerem (o que já foi gasto não volta)."],
+    ['temporarios.limpar', tmpLimpar, "limpar(actor, 'pv'|'pm'?) zera os temporários (de um recurso ou dos dois) e apaga as fontes."],
+    ['temporarios.fimDaAventura', call(TMP, 'endAdventure'), 'fimDaAventura() vence as fontes "até o fim da aventura" (Ala dos Criados) em todas as fichas.', true],
+    ['temporarios.eventos', tmpEventos, 'eventos() → ganchos t20Toolkit.* dos temporários.'],
     ['usos.usar', usesSpend, "usar(actor, 'chave', { per: 'cena'|'dia'|'rodada', max: 1 }) → { ok, used, left }; ok false quando esgotou."],
     ['usos.restam', usesLeftOf, "restam(actor, 'chave', { per, max }) → usos que sobram no período."],
     ['usos.gastos', usesUsedOf, "gastos(actor, 'chave', per?) → usos gastos no período atual."],

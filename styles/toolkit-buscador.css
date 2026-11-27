@@ -461,6 +461,7 @@ li:has(> * .t20tk-sf-via), li:has(.t20tk-sf-via) { box-shadow: inset 3px 0 0 var
 .t20tk-ico[data-ico="map"] { -webkit-mask-image: url("../icons/map.svg"); mask-image: url("../icons/map.svg"); }
 .t20tk-ico[data-ico="dice"] { -webkit-mask-image: url("../icons/dice.svg"); mask-image: url("../icons/dice.svg"); }
 .t20tk-ico[data-ico="trash"] { -webkit-mask-image: url("../icons/trash.svg"); mask-image: url("../icons/trash.svg"); }
+.t20tk-ico[data-ico="pencil"] { -webkit-mask-image: url("../icons/pencil.svg"); mask-image: url("../icons/pencil.svg"); }
 .t20tk-ico[data-ico="moon"] { -webkit-mask-image: url("../icons/moon.svg"); mask-image: url("../icons/moon.svg"); }
 .t20tk-ico[data-ico="target"] { -webkit-mask-image: url("../icons/target.svg"); mask-image: url("../icons/target.svg"); }
 .t20tk-ico[data-ico="flame"] { -webkit-mask-image: url("../icons/flame.svg"); mask-image: url("../icons/flame.svg"); }

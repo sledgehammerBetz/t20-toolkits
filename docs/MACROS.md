@@ -92,6 +92,35 @@ Voltar ao [guia](GUIA.md).
 | `golpe.open` | Golpe Pessoal. |
 | `golpe.list` | list(actor?) → golpes pessoais da ficha com a construção. |
 
+## Missas
+
+| Chamada | O que faz |
+|---|---|
+| `missas.open` | Celebrar Missa ({ actor, pick: 'bencao' }). |
+| `missas.lista` | lista() → as Missas do Toolkit (id, nome, livro, texto). |
+| `missas.conhecidas` | conhecidas(actor?) → Missas que o celebrante conhece, o limite de pessoas, dobro e itens. |
+| `missas.celebrar` | celebrar(actor, { missas: ['bencao', 'escudo'], participantes: [actor ou token…], catedral?, cajado?, incenso?, poder? }) celebra e posta o cartão. |
+| `missas.ativas` | ativas(actor?) → Missas que valem na ficha: [{ id, nome, celebrante, usos, ate }]. |
+| `missas.superar` | superar(messageId) soma +1d6 (Superar as Limitações) no teste de d20 da mensagem. |
+| `missas.compartilhar` | compartilhar(actor?) usa o poder de Compartilhar Milagre por 1 rodada. |
+| `missas.desfazer` | desfazer(messageId) desfaz a Missa do cartão (efeitos, PV/PM temporários e T$). |
+| `missas.eventos` | eventos() → ganchos t20Toolkit.* das Missas. |
+
+## PV e PM temporários
+
+Não acumulam (de duas fontes fica o maior), saem primeiro quando você perde PV ou gasta PM (o sistema já faz isso) e vencem com a fonte. Toda ferramenta do Toolkit que dá temporários passa por aqui, e a cura "PV/PM temporários" das rolagens do sistema também deixa de acumular.
+
+| Chamada | O que faz |
+|---|---|
+| `temporarios.conceder` | conceder(actor, { nome, pv?, pm?, expira: 'cena'\|'dia'\|'aventura'\|'efeito'\|'manual', dias?, efeito?, soma? }) dá PV/PM temporários sem acumular (fica o maior) e anota a fonte. |
+| `temporarios.fontes` | fontes(actor?) → de onde vieram os temporários e quando vencem: [{ id, nome, pv, pm, expira, texto }]. |
+| `temporarios.vencer` | vencer(actor, 'cena'\|'dia'\|'aventura'\|'tudo') faz as fontes daquele tipo vencerem (o que já foi gasto não volta). |
+| `temporarios.limpar` | limpar(actor, 'pv'\|'pm'?) zera os temporários (de um recurso ou dos dois) e apaga as fontes. |
+| `temporarios.fimDaAventura` | (mestre) fimDaAventura() vence as fontes "até o fim da aventura" (Ala dos Criados) em todas as fichas. |
+| `temporarios.eventos` | eventos() → ganchos t20Toolkit.* dos temporários (tempGranted, tempExpired). |
+
+Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', pv: 10, expira: 'cena' })`.
+
 ## Engenhocas
 
 | Chamada | O que faz |

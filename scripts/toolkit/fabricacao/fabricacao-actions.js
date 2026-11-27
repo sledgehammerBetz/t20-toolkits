@@ -18,6 +18,7 @@ import {
 } from './fabricacao-rules.js';
 import { mealBatch, MAX_MEALS } from './forja-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { grantTemp } from '../core/temporarios.js';
 import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
 
 const DialogV2 = toolkitDialog;
@@ -564,17 +565,18 @@ export async function eatFood(actor, item) {
     }
   }
   if (replace.length) await actor.deleteEmbeddedDocuments('ActiveEffect', replace);
-  const updates = {};
   const b = food.benefit;
   if (food.special) {
-    if (b.tempPV) updates['system.attributes.pv.temp'] = tempAfter(actor.system?.attributes?.pv?.temp, b.tempPV);
-    if (b.tempPM) updates['system.attributes.pm.temp'] = tempAfter(actor.system?.attributes?.pm?.temp, b.tempPM);
     // Origem no ator, não no item: com a transferência antiga do sistema, apagar o item (última unidade comida)
     // apagaria junto os efeitos que apontam para ele, e a refeição do dia sumiria.
     const fx = foodEffects({ name: item.name, img: item.img, description: item.system?.description?.value ?? '', benefit: b, worldTime: game.time.worldTime, origin: actor.uuid, moduleId: MODULE_ID });
-    await actor.createEmbeddedDocuments('ActiveEffect', fx);
+    const created = await actor.createEmbeddedDocuments('ActiveEffect', fx);
+    // Temporários da refeição (fica o maior) presos ao efeito do dia: saem quando a refeição acaba.
+    if (b.tempPV || b.tempPM) {
+      const host = created[0];
+      await grantTemp(actor, { id: `refeicao:${host?.id ?? item.id}`, nome: item.name, pv: b.tempPV || 0, pm: b.tempPM || 0, ...(host ? { expira: 'efeito', efeito: host.id } : { expira: 'dia' }) });
+    }
   }
-  if (Object.keys(updates).length) await actor.update(updates);
   if (qtd > 1) await item.update({ 'system.qtd': qtd - 1 });
   else await item.delete();
   const lines = benefitLines(b);

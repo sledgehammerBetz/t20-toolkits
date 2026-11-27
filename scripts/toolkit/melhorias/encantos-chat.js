@@ -14,6 +14,7 @@ import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
 import { enchantLabel } from '../fabricacao/forja-actions.js';
 import { isCriticalRoll } from '../poderes/poderes-rules.js';
 import { isActiveGM } from '../core/socket.js';
+import { grantTemp } from '../core/temporarios.js';
 import { chatEnchantActions, CHAT_ENCHANTS, forDesCD, danceUpkeep } from './melhorias-rules.js';
 
 const FLAG = 'encantoAcoes';
@@ -54,12 +55,13 @@ export async function postEncantoCard(actor, data) {
 const update = (message, data) => message.setFlag(MODULE_ID, FLAG, data);
 const withAction = (data, action, patch) => ({ ...data, actions: data.actions.map(a => (a.action === action ? { ...a, ...patch } : a)) });
 
-/** Gasta os PM de quem atacou. false se não tem. */
+/** Gasta os PM de quem atacou (os temporários primeiro, pelo sistema). false se não tem. */
 async function spendPM(actor, pm) {
   if (!pm) return true;
-  const cur = Number(actor.system?.attributes?.pm?.value) || 0;
+  const p = actor.system?.attributes?.pm ?? {};
+  const cur = (Number(p.value) || 0) + (Number(p.temp) || 0);
   if (cur < pm) { ui.notifications.warn(`${actor.name}: PM insuficientes (${cur} de ${pm}).`); return false; }
-  await actor.update({ 'system.attributes.pm.value': cur - pm });
+  await actor.spendMana(pm, 0, false);
   return true;
 }
 
@@ -96,8 +98,7 @@ export async function rollEncanto(message, action) {
     total = roll.total;
   }
   if (action === 'drenar') {
-    const temp = Number(actor.system?.attributes?.pv?.temp) || 0;
-    if (total > temp) await actor.update({ 'system.attributes.pv.temp': total });
+    await grantTemp(actor, { id: 'encanto-drenante', nome: a.label || 'Drenante', pv: total, expira: 'cena' });
   }
   const next = withAction(data, action, { state: action === 'drenar' && !targets.length ? 'done' : 'rolled', total, targets });
   await update(message, next);
@@ -125,12 +126,13 @@ export async function dischargeSpell(actor, item) {
   const st = storedSpell(item);
   const spell = st ? await fromUuid(st.uuid) : null;
   if (!spell) { ui.notifications.warn('Conjuradora: não achei a magia guardada.'); if (st) await clearStored(item); return false; }
-  const before = Number(actor.system?.attributes?.pm?.value) || 0;
+  const pmOf = () => ({ value: Number(actor.system?.attributes?.pm?.value) || 0, temp: Number(actor.system?.attributes?.pm?.temp) || 0 });
+  const before = pmOf();
   const count = game.messages.size;
   await spell.roll();
   if (game.messages.size <= count) return false; // fechou a janela de uso sem lançar
-  const after = Number(actor.system?.attributes?.pm?.value) || 0;
-  if (after < before) await actor.update({ 'system.attributes.pm.value': before });
+  const after = pmOf();
+  if (after.value < before.value || after.temp < before.temp) await actor.update({ 'system.attributes.pm.value': before.value, 'system.attributes.pm.temp': before.temp }, { t20tkTemp: true });
   await clearStored(item);
   return true;
 }

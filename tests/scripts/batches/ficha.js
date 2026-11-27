@@ -60,6 +60,18 @@ export function fichaBatch(context) {
       assert.equal(pastas.find(g => g.id === 'Vazia').items.length, 0, 'pasta criada à mão aparece vazia');
     });
 
+    it('renomear e apagar pastas', () => {
+      const l = R.normalizeLayout({ folders: ['A', 'B', 'C'] });
+      assert.deepEqual(R.renameFolder(l, 'B', 'Combate').folders, ['A', 'Combate', 'C'], 'mesmo lugar');
+      assert.deepEqual(R.renameFolder(l, 'Só nos poderes', 'D').folders, ['A', 'B', 'C', 'D'], 'pasta que só vinha dos poderes entra na lista');
+      assert.deepEqual(R.removeFolder(l, 'B').folders, ['A', 'C']);
+      assert.equal(R.folderName('  Novo  ', ['A']), 'Novo');
+      assert.isNull(R.folderName('A', ['A', 'B'], 'B'), 'nome de outra pasta');
+      assert.equal(R.folderName('B', ['A', 'B'], 'B'), 'B', 'o próprio nome vale');
+      assert.isNull(R.folderName(R.NO_FOLDER, []));
+      assert.isNull(R.folderName('   ', []));
+    });
+
     it('descrição curta, barra e cor', () => {
       assert.equal(R.shortDescription('<p>+4 no ataque. Outra coisa.</p>'), '+4 no ataque.');
       assert.equal(R.barPct(38, 52), 73);
@@ -181,6 +193,32 @@ export function fichaBatch(context) {
       await rerender(() => P.saveFichaLayout(actor.id, { ...l, grouping: 'pastas', folders: ['Vazia'] }).then(() => sheet.render()));
       const groups = [...root().querySelectorAll('[data-fc-folder]')].map(g => g.dataset.fcFolder);
       assert.includeMembers(groups, ['Combate', 'Vazia', 'Sem pasta']);
+      const tools = id => root().querySelector(`[data-fc-folder="${id}"] .t20tk-fc-group-bar`);
+      for (const id of ['Combate', 'Vazia']) {
+        assert.ok(tools(id).querySelector('[data-fc="rename-folder"]'), `renomear em ${id}`);
+        assert.ok(tools(id).querySelector('[data-fc="delete-folder"]'), `apagar em ${id}`);
+      }
+      assert.isNull(tools('Sem pasta').querySelector('[data-fc="delete-folder"]'), '"Sem pasta" não se apaga');
+    });
+
+    it('trocar um poder de pasta não volta a ficha para o topo', async () => {
+      // A aba (.tab) é que rola: o CSS do sistema lhe dá overflow.
+      const body = () => root().querySelector('.t20tk-fc-pane.active');
+      // Poderes a mais para a aba rolar (a janela não encolhe abaixo da altura mínima do sistema).
+      const extras = await actor.createEmbeddedDocuments('Item', Array.from({ length: 20 }, (_, i) => power(`Extra de Teste ${i}`)));
+      try {
+        await waitFor(() => root()?.querySelectorAll('.t20tk-fc-row').length >= 23, { what: 'os poderes a mais aparecerem' });
+        sheet._tabs[0].activate('poderes');
+        // Meio do caminho: a lista muda de altura ao trocar o poder de pasta, e o fim da rolagem muda junto.
+        body().scrollTop = Math.floor((body().scrollHeight - body().clientHeight) / 2);
+        const top = body().scrollTop;
+        assert.isAbove(top, 0, 'ficha rolável');
+        await rerender(() => actor.items.getName('Golpe de Teste').setFlag('t20-toolkit', 'pasta', 'Vazia'));
+        await new Promise(r => setTimeout(r, 100)); // requestAnimationFrame não corre com a aba do navegador escondida
+        assert.equal(body().scrollTop, top);
+      } finally {
+        await actor.deleteEmbeddedDocuments('Item', extras.map(i => i.id));
+      }
     });
 
     it('Personalizar: Perícias como aba própria e densidade compacta', async () => {
