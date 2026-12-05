@@ -4,6 +4,7 @@
  * entram como as partes do próprio sistema, por `partial(nome)`.
  */
 import { escapeHtml } from '../core/t20.js';
+import { plural } from '../ui/components.js';
 import {
   layoutTabs, blockLabel, FICHA_BLOCKS, GROUPINGS, DENSITIES, hostChoices, groupPowers, powerAction, isActive,
   powerCost, shortDescription, barPct, ACTION_GROUPS, NO_FOLDER
@@ -18,6 +19,9 @@ export const safeHtml = html => {
 const ico = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
 const sign = n => { const v = Number(n) || 0; return v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : '0'; };
 const ATTR_ABBR = { for: 'FOR', des: 'DES', con: 'CON', int: 'INT', sab: 'SAB', car: 'CAR' };
+const ATTR_NAME = { for: 'Força', des: 'Destreza', con: 'Constituição', int: 'Inteligência', sab: 'Sabedoria', car: 'Carisma' };
+/** Texto só para leitor de tela (some da tela, fica no nome do controle). */
+const sr = text => text ? `<span class="t20tk-fc-sr">${text}</span>` : '';
 const SPELL_COST = { 1: 1, 2: 3, 3: 6, 4: 10, 5: 15 };
 
 /* ---------------------------------------------------------------------- */
@@ -115,20 +119,25 @@ export function rowHTML(item, ctx = {}) {
   const tag = levelTag(item);
   if (tag) chips.push(chip(tag));
   const usable = item.type !== 'poder' || isActive(item);
+  const name = escapeHtml(item.name);
+  // Nomes acessíveis (revisão da ficha, FA4/FB5): cada botão diz de qual poder, magia ou item ele é.
   const prep = item.type === 'magia' && ctx.preparation && owner
-    ? `<button type="button" class="t20tk-fc-icon-btn" data-fc="prepare" aria-pressed="${!!item.system?.preparada}" data-tooltip="${item.system?.preparada ? 'Despreparar' : 'Preparar'}">${ico('sun')}</button>` : '';
+    ? `<button type="button" class="t20tk-fc-icon-btn" data-fc="prepare" aria-pressed="${!!item.system?.preparada}" aria-label="Preparar ${name}" data-tooltip="${item.system?.preparada ? 'Despreparar' : 'Preparar'}">${ico('sun')}</button>` : '';
+  // FA3: trocar de pasta sem arrastar.
+  const move = ctx.folderMove && owner && item.type === 'poder'
+    ? `<button type="button" class="t20tk-fc-icon-btn" data-fc="move-folder" aria-label="Mover ${name} para outra pasta" data-tooltip="Mover para outra pasta">${ico('right')}</button>` : '';
   return `<li class="item t20tk-fc-row" data-item-id="${escapeHtml(item._id)}" data-fc-name="${escapeHtml(String(item.name).toLowerCase())}">
     <span class="t20tk-fc-grip" aria-hidden="true">⋮⋮</span>
     ${thumbHTML(item)}
     <div class="t20tk-fc-row-main">
-      <a class="t20tk-fc-row-name" data-fc="summary">${escapeHtml(item.name)}</a>
+      <button type="button" class="t20tk-fc-row-name" data-fc="summary" aria-expanded="false">${name}</button>
       ${desc ? `<p class="t20tk-fc-row-desc">${escapeHtml(shortDescription(desc))}</p>` : ''}
       <div class="t20tk-fc-chips">${chips.join('')}</div>
       <div class="t20tk-fc-row-full" hidden>${safeHtml(desc)}</div>
     </div>
-    ${prep}
-    ${owner && usable ? '<button type="button" class="t20tk-fc-use" data-fc="use">Usar</button>' : '<span class="t20tk-fc-use-gap"></span>'}
-    ${owner ? `<button type="button" class="t20tk-fc-fav" data-fc="fav" aria-pressed="${fav}" data-tooltip="${fav ? 'Tirar dos favoritos' : 'Favoritar'}" aria-label="Favorito">${fav ? '★' : '☆'}</button>` : ''}
+    ${prep}${move}
+    ${owner && usable ? `<button type="button" class="t20tk-fc-use" data-fc="use" aria-label="Usar ${name}">Usar</button>` : '<span class="t20tk-fc-use-gap"></span>'}
+    ${owner ? `<button type="button" class="t20tk-fc-fav" data-fc="fav" aria-pressed="${fav}" data-tooltip="${fav ? 'Tirar dos favoritos' : 'Favoritar'}" aria-label="Favoritar ${name}">${fav ? '★' : '☆'}</button>` : ''}
   </li>`;
 }
 
@@ -145,7 +154,7 @@ function groupHTML(group, rows, { collapsed = false, folder = false, folderTools
         <span class="t20tk-fc-caret" aria-hidden="true">▾</span><span>${name}</span><span class="t20tk-fc-count">${group.items.length}</span>
       </button>${tools}
     </div>
-    <ul class="item-list t20tk-fc-rows">${rows || `<li class="t20tk-fc-empty-row">${folder ? 'Arraste poderes para esta pasta.' : 'Nada aqui.'}</li>`}</ul>
+    <ul class="item-list t20tk-fc-rows">${rows || `<li class="t20tk-fc-empty-row">${folder ? 'Arraste poderes para cá ou use a seta → na linha deles.' : 'Nada aqui.'}</li>`}</ul>
   </section>`;
 }
 
@@ -159,14 +168,14 @@ const sectionWrap = (id, body, { title = true, extra = '' } = {}) =>
 function atributosHTML(data, ctx) {
   if (ctx.editMode) return `<div class="t20tk-fc-legacy">${ctx.partial('tormenta20.abilities')}</div>`;
   const cards = Object.entries(data.system?.atributos ?? {}).map(([k, a]) =>
-    `<button type="button" class="t20tk-fc-attr" data-fc="attr" data-key="${k}"><b>${sign(a?.value)}</b><span>${ATTR_ABBR[k] ?? k.toUpperCase()}</span></button>`).join('');
+    `<button type="button" class="t20tk-fc-attr" data-fc="attr" data-key="${k}" data-tooltip="Rolar ${ATTR_NAME[k] ?? k.toUpperCase()}">${sr('Rolar ')}<b>${sign(a?.value)}</b><span>${ATTR_ABBR[k] ?? k.toUpperCase()}</span></button>`).join('');
   return `<div class="t20tk-fc-attrs">${cards}</div>`;
 }
 
 function skillRows(skills, onlyTrained) {
   return skills.filter(s => s.exibir !== false && (!onlyTrained || s.treinado)).map(s =>
-    `<li class="t20tk-fc-skill${s.treinado ? ' is-trained' : ''}" data-fc="skill" data-key="${escapeHtml(s.key)}" role="button" tabindex="0">
-      <span class="t20tk-fc-dot" aria-label="${s.treinado ? 'Treinada' : 'Não treinada'}"></span><span class="t20tk-fc-skill-name">${escapeHtml(s.label)}</span><b>${sign(s.value)}</b>
+    `<li class="t20tk-fc-skill${s.treinado ? ' is-trained' : ''}" data-fc="skill" data-key="${escapeHtml(s.key)}" role="button" tabindex="0" data-tooltip="Rolar ${escapeHtml(s.label)}">
+      <span class="t20tk-fc-dot" aria-hidden="true"></span><span class="t20tk-fc-skill-name">${sr('Rolar ')}${escapeHtml(s.label)}${sr(s.treinado ? ', treinada' : '')}</span><b>${sign(s.value)}</b>
     </li>`).join('');
 }
 
@@ -191,19 +200,19 @@ function poderesHTML(data, ctx) {
   const seg = GROUPINGS.map(x => `<button type="button" class="t20tk-fc-seg" data-fc="group" data-value="${x.id}" aria-pressed="${x.id === g}">${x.label}</button>`).join('');
   const groups = groupPowers(powers, g, { level: ctx.level, typeLabel: ctx.typeLabel, folder: ctx.folder, folders: ctx.layout.folders });
   const body = groups.length
-    ? groups.map(gr => groupHTML(gr, gr.items.map(p => rowHTML(p, ctx)).join(''), { collapsed: ctx.collapsed.has(`p:${gr.id}`), folder: g === 'pastas', folderTools: g === 'pastas' && ctx.owner })).join('')
+    ? groups.map(gr => groupHTML(gr, gr.items.map(p => rowHTML(p, { ...ctx, folderMove: g === 'pastas' })).join(''), { collapsed: ctx.collapsed.has(`p:${gr.id}`), folder: g === 'pastas', folderTools: g === 'pastas' && ctx.owner })).join('')
     : '<p class="t20tk-fc-empty">Nenhum poder na ficha.</p>';
   const folderTools = g === 'pastas' && ctx.owner
     ? `<button type="button" class="t20tk-fc-btn" data-fc="new-folder">${ico('plus')}Pasta</button>` : '';
   const dupes = ctx.owner && ctx.duplicates
-    ? `<div class="t20tk-fc-dupes" role="status">${ico('alert')}<span>${ctx.duplicates} item(ns) aparecem repetidos nesta ficha (poderes, magias ou classe).</span><button type="button" class="t20tk-fc-btn" data-fc="dedupe">Remover cópias</button></div>` : '';
+    ? `<div class="t20tk-fc-dupes" role="status">${ico('alert')}<span>${plural(ctx.duplicates, 'item aparece repetido', 'itens aparecem repetidos')} nesta ficha (poderes, magias ou classe).</span><button type="button" class="t20tk-fc-btn" data-fc="dedupe">Remover cópias</button></div>` : '';
   return `${dupes}<div class="t20tk-fc-toolbar">
       <span class="t20tk-fc-label">Agrupar por</span><div class="t20tk-fc-segs" role="group" aria-label="Agrupar poderes">${seg}</div>
       <span class="t20tk-fc-spacer"></span>${folderTools}
-      <label class="t20tk-fc-filter">${ico('search')}<input type="search" data-fc="filter" placeholder="Filtrar poderes…" value="${escapeHtml(ctx.filter)}"></label>
+      <label class="t20tk-fc-filter">${ico('search')}<input type="search" data-fc="filter" placeholder="Filtrar poderes…" aria-label="Filtrar poderes" value="${escapeHtml(ctx.filter)}"></label>
     </div>
     <div class="t20tk-fc-groups t20tk-fc-card">${body}</div>
-    ${g === 'pastas' ? '<p class="t20tk-fc-hint">Arraste um poder pelo ⋮⋮ para trocar de pasta.</p>' : ''}`;
+    ${g === 'pastas' ? '<p class="t20tk-fc-hint">Para trocar um poder de pasta, arraste pelo ⋮⋮ ou use a seta → na linha dele.</p>' : ''}`;
 }
 
 function magiasHTML(data, ctx) {
@@ -243,11 +252,16 @@ export function panelHTML(layout, { presets = [], preset = 'rubro', mode = 'foun
   const more = `<button type="button" class="t20tk-fc-swatch is-more" data-fc="appearance" title="Mais paletas (aventuras)"><span>…</span><small>Mais</small></button>`;
   const modes = [['foundry', 'Seguir o Foundry'], ['light', 'Claro'], ['dark', 'Escuro']]
     .map(([v, l]) => `<button type="button" class="t20tk-fc-seg" data-fc="mode" data-t20-mode="${v}" aria-pressed="${v === mode}">${l}</button>`).join('');
-  const rows = layout.blocks.map(b => {
+  const last = layout.blocks.length - 1;
+  const rows = layout.blocks.map((b, i) => {
     const hosts = hostChoices(layout, b.id).map(h => `<option value="${h.id}"${h.id === b.host ? ' selected' : ''}>em ${escapeHtml(h.label)}</option>`).join('');
     return `<li class="t20tk-fc-lrow" draggable="true" data-fc-lblock="${b.id}">
       <span class="t20tk-fc-grip" aria-hidden="true">⋮⋮</span><span class="t20tk-fc-lname">${escapeHtml(blockLabel(b.id))}</span>
-      <span class="t20tk-fc-segs" role="group">
+      <span class="t20tk-fc-move">
+        <button type="button" class="t20tk-fc-icon-btn" data-fc="block-up" aria-label="Subir ${escapeHtml(blockLabel(b.id))}" data-tooltip="Subir"${i === 0 ? ' aria-disabled="true"' : ''}>${ico('up')}</button>
+        <button type="button" class="t20tk-fc-icon-btn is-down" data-fc="block-down" aria-label="Descer ${escapeHtml(blockLabel(b.id))}" data-tooltip="Descer"${i === last ? ' aria-disabled="true"' : ''}>${ico('up')}</button>
+      </span>
+      <span class="t20tk-fc-segs" role="group" aria-label="${escapeHtml(blockLabel(b.id))} como">
         <button type="button" class="t20tk-fc-seg" data-fc="block-mode" data-value="aba" aria-pressed="${b.mode === 'aba'}">Aba</button>
         <button type="button" class="t20tk-fc-seg" data-fc="block-mode" data-value="secao" aria-pressed="${b.mode === 'secao'}">Seção</button>
       </span>
@@ -255,14 +269,14 @@ export function panelHTML(layout, { presets = [], preset = 'rubro', mode = 'foun
     </li>`;
   }).join('');
   const dens = DENSITIES.map(d => `<button type="button" class="t20tk-fc-seg" data-fc="density" data-value="${d.id}" aria-pressed="${d.id === layout.density}">${d.label}</button>`).join('');
-  return `<aside class="t20tk-fc-panel"${open ? '' : ' hidden'} aria-label="Personalizar ficha">
-    <div class="t20tk-fc-panel-head"><h2>Personalizar ficha</h2><button type="button" class="t20tk-fc-x" data-fc="panel-close" aria-label="Fechar">✕</button></div>
+  return `<aside class="t20tk-fc-panel" role="dialog" aria-label="Personalizar ficha"${open ? '' : ' hidden'}>
+    <div class="t20tk-fc-panel-head"><h2 tabindex="-1">Personalizar ficha</h2><button type="button" class="t20tk-fc-x" data-fc="panel-close" aria-label="Fechar Personalizar" data-tooltip="Fechar (Esc)">✕</button></div>
     <h4>Paleta</h4><p class="t20tk-fc-panel-hint">Vale para a ficha e para todas as janelas do Toolkit.</p>
     <div class="t20tk-fc-swatches">${swatches}${more}</div>
-    <h4>Modo</h4><div class="t20tk-fc-segs" role="group">${modes}</div>
-    <h4>Layout</h4><p class="t20tk-fc-panel-hint">Arraste para reordenar. Cada bloco pode ser uma aba própria ou uma seção dentro de outra aba.</p>
+    <h4>Modo</h4><div class="t20tk-fc-segs" role="group" aria-label="Modo">${modes}</div>
+    <h4>Layout</h4><p class="t20tk-fc-panel-hint">Arraste pelo ⋮⋮ ou use as setas para reordenar. Cada bloco pode ser uma aba própria ou uma seção dentro de outra aba.</p>
     <ul class="t20tk-fc-layout">${rows}</ul>
-    <h4>Densidade</h4><div class="t20tk-fc-segs" role="group">${dens}</div>
+    <h4>Densidade</h4><div class="t20tk-fc-segs" role="group" aria-label="Densidade">${dens}</div>
     <div class="t20tk-fc-panel-foot">
       <button type="button" class="t20tk-fc-btn" data-fc="layout-reset">Restaurar padrão</button>
       <button type="button" class="t20tk-fc-btn is-primary" data-fc="layout-model">Salvar como modelo</button>
@@ -280,21 +294,23 @@ export function panelHTML(layout, { presets = [], preset = 'rubro', mode = 'foun
  */
 export function fichaHTML(data, ctx) {
   const tabs = layoutTabs(ctx.layout);
-  const nav = tabs.map(t => `<a class="item t20tk-fc-tab" data-tab="${t.id}" data-group="primary">${escapeHtml(t.label)}</a>`).join('');
+  // FA1: abas no padrão de abas do WAI-ARIA (só a ativa entra no Tab; setas trocam). ficha-sheet.js acerta
+  // aria-selected e tabindex quando o Foundry troca a aba.
+  const nav = tabs.map((t, i) => `<a class="item t20tk-fc-tab" data-tab="${t.id}" data-group="primary" role="tab" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${escapeHtml(t.label)}</a>`).join('');
   const panes = tabs.map(t => {
     const own = t.id === 'resumo' ? [] : [t.id];
     const own0 = own.map(id => blockHTML(id, data, ctx, true)).join('');
     const rest = t.sections.filter(id => !own.includes(id)).map(id => blockHTML(id, data, ctx, false)).join('');
     const cls = t.id === 'resumo' ? 't20tk-fc-columns' : 't20tk-fc-stack';
-    return `<div class="tab t20tk-fc-pane" data-group="primary" data-tab="${t.id}">${own0}${rest ? `<div class="${cls}">${rest}</div>` : ''}${!own0 && !rest ? '<p class="t20tk-fc-empty">Aba vazia. Mova blocos para cá no Personalizar.</p>' : ''}</div>`;
+    return `<div class="tab t20tk-fc-pane" data-group="primary" data-tab="${t.id}" role="tabpanel" aria-label="${escapeHtml(t.label)}">${own0}${rest ? `<div class="${cls}">${rest}</div>` : ''}${!own0 && !rest ? '<p class="t20tk-fc-empty">Aba vazia. Mova blocos para cá no Personalizar.</p>' : ''}</div>`;
   }).join('');
   const editBtn = ctx.editable
-    ? `<button type="button" class="t20tk-fc-btn t20tk-fc-edit" data-fc="edit" aria-pressed="${!!ctx.editMode}" data-tooltip="Editar valores da ficha (nome, atributos, recursos, perícias e magias)">✎ ${ctx.editMode ? 'Concluir' : 'Editar'}</button>` : '';
+    ? `<button type="button" class="t20tk-fc-btn t20tk-fc-edit" data-fc="edit" aria-pressed="${!!ctx.editMode}" data-tooltip="Editar valores da ficha (nome, atributos, recursos, perícias e magias)"><span aria-hidden="true">✎</span> ${ctx.editMode ? 'Concluir' : 'Editar'}</button>` : '';
   const editHeader = ctx.editMode ? `<div class="t20tk-fc-legacy t20tk-fc-editheader">${ctx.partial('tormenta20.sheet-header-tabbed')}</div>` : '';
   const themeCls = ctx.theme === 'light' ? 'theme-light' : 'theme-dark';
   return `<form class="t20tk-ficha themed ${themeCls} is-${ctx.layout.density}${ctx.editMode ? ' is-editing' : ''}" data-theme="${ctx.theme}" data-preset="${ctx.preset}" autocomplete="off">
     ${ctx.editMode ? editHeader : headerHTML(data, { editable: ctx.editable, temps: ctx.temps })}
-    <nav class="t20tk-fc-tabs" data-group="primary">${nav}<span class="t20tk-fc-spacer"></span>${editBtn}</nav>
+    <nav class="t20tk-fc-tabs" data-group="primary"><div class="t20tk-fc-tablist" role="tablist" aria-label="Abas da ficha">${nav}</div><span class="t20tk-fc-spacer"></span>${editBtn}</nav>
     <section class="t20tk-fc-body">${panes}</section>
     ${panelHTML(ctx.layout, ctx.panel)}
   </form>`;

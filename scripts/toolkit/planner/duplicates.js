@@ -7,6 +7,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { fold } from '../core/t20.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { plural } from '../ui/components.js';
 
 export const DEDUP_TYPES = Object.freeze(['poder', 'magia', 'classe']);
 
@@ -69,6 +70,6 @@ export async function removeDuplicates(actor) {
   }
   await actor.deleteEmbeddedDocuments('Item', ids);
   if (touched) await actor.update({ [`flags.${MODULE_ID}.history`]: history });
-  ui.notifications?.info(`${actor.name}: ${ids.length} cópia(s) removida(s).`);
+  ui.notifications?.info(`${actor.name}: ${plural(ids.length, 'cópia removida', 'cópias removidas')}.`);
   return ids.length;
 }

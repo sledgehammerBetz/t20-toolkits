@@ -6,7 +6,7 @@
  *   Arcanistas começam sem armadura. Mais T$ 4d6 para comprar itens ou guardar.
  * - Personagens acima do 1º nível começam com o dinheiro da Tabela 3-1 em vez dos T$ 4d6.
  * Proficiências das classes: JdA (cap. 1), Heróis de Arton (classes variantes e Treinador), Deuses de Arton (Frade)
- * e Dragão Brasil 199 (Miragem, Místico, Samurai). "Como o X básico" vira a do X.
+ * e Dragão Brasil (Miragem e Samurai da #199, Místico da #233). "Como o X básico" vira a do X.
  */
 import { fold } from '../core/t20.js';
 

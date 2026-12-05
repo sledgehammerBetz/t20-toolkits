@@ -28,10 +28,18 @@ export function chatBatch(context) {
     });
 
     it('cor de destaque segue o preset (modo claro)', async () => {
-      await game.settings.set('t20-toolkit', 'preset', 'arcano');
-      assert.equal(document.body.style.getPropertyValue('--t20tk-chat-accent'), '#2f4fa8');
-      await game.settings.set('t20-toolkit', 'preset', 'rubro');
-      assert.equal(document.body.style.getPropertyValue('--t20tk-chat-accent'), '#a41d2c');
+      const { chatCard } = await tk('ui/chat.js');
+      const box = document.createElement('div');
+      box.innerHTML = chatCard({ tool: 'mesa', title: 'X' });
+      document.body.append(box);
+      try {
+        const header = box.querySelector('.t20tk-chat header');
+        await game.settings.set('t20-toolkit', 'preset', 'arcano');
+        assert.equal(document.body.dataset.t20tkPreset, 'arcano');
+        assert.equal(getComputedStyle(header).borderBottomColor, 'rgb(47, 79, 168)', 'Arcano claro (#2f4fa8)');
+        await game.settings.set('t20-toolkit', 'preset', 'rubro');
+        assert.equal(getComputedStyle(header).borderBottomColor, 'rgb(164, 29, 44)', 'Rubro claro (#a41d2c)');
+      } finally { box.remove(); }
     });
 
     it('cartões do Toolkit mantêm o tom de sucesso, aviso e erro', async () => {

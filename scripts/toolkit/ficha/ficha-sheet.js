@@ -22,11 +22,40 @@ import {
 import { toolkitDialog } from '../ui/dialog.js';
 import { captureState, restoreState } from '../ui/render.js';
 import { tempLines, clearTemp } from '../core/temporarios.js';
+import { offerUndo, mountUndo } from '../ui/undo-toast.js';
 
 export const FICHA_PREFS_SETTING = 'fichaPrefs';
 export const FICHA_SHEET_LABEL = 'Ficha modular (T20 Toolkit)';
 const BASE_SHEET = 'tormenta20.ActorSheetT20CharacterTabbed';
 const STYLE_HREF = `modules/${MODULE_ID}/styles/toolkit-ficha.css`;
+
+/**
+ * Seletores que acham de novo o controle com foco depois do redesenho (o Foundry troca o HTML inteiro da ficha).
+ * Do mais exato ao mais solto: o segundo ignora a pasta, para o foco seguir o poder que mudou de pasta.
+ */
+const FOCUS_ATTRS = ['data-fc', 'data-value', 'data-key', 'data-tab', 'data-t20-preset', 'data-t20-mode'];
+const FOCUS_SCOPES = ['data-fc-block', 'data-fc-group', 'data-fc-lblock', 'data-item-id'];
+function focusSelectors(el, root) {
+  if (!el || !root?.contains?.(el)) return null;
+  const own = el.closest('[data-fc], [data-tab].t20tk-fc-tab');
+  if (!own || !root.contains(own)) return null;
+  const sel = FOCUS_ATTRS.filter(a => own.hasAttribute(a)).map(a => `[${a}="${CSS.escape(own.getAttribute(a))}"]`).join('');
+  if (!sel) return null;
+  const scopes = [];
+  for (let n = own.parentElement; n && n !== root; n = n.parentElement) {
+    for (const a of FOCUS_SCOPES) if (n.hasAttribute?.(a)) scopes.unshift([a, `[${a}="${CSS.escape(n.getAttribute(a))}"]`]);
+  }
+  const full = [...scopes.map(s => s[1]), sel].join(' ');
+  const loose = [...scopes.filter(s => s[0] !== 'data-fc-group').map(s => s[1]), sel].join(' ');
+  return full === loose ? [full] : [full, loose];
+}
+function refocus(root, selectors) {
+  for (const s of selectors ?? []) {
+    const el = [...root.querySelectorAll(s)].find(e => e.getClientRects().length);
+    if (el) { el.focus({ preventScroll: true }); return true; }
+  }
+  return false;
+}
 
 export function registerFichaSettings({ gameRef = globalThis.game } = {}) {
   gameRef?.settings?.register?.(MODULE_ID, FICHA_PREFS_SETTING, {
@@ -104,9 +133,68 @@ export function makeFichaSheet(Base) {
     async _render(force, options) {
       const before = this.element?.[0]?.querySelector?.('.window-content');
       const state = before?.querySelector('.t20tk-ficha') ? captureState(before) : null;
+      // Foco de teclado: o controle com foco agora, ou o que acabou de ser usado (o clique pode abrir um diálogo
+      // e o foco sair da ficha antes do redesenho). Só vale por alguns segundos, para não roubar o foco depois.
+      const active = globalThis.document?.activeElement;
+      const hint = this._fcFocusHint && Date.now() - this._fcFocusHint.at < 4000 ? this._fcFocusHint.sels : null;
+      const sels = focusSelectors(active, before) ?? ((!active || active === document.body) ? hint : null);
+      this._fcFocusHint = null;
       await super._render(force, options);
       const after = this.element?.[0]?.querySelector?.('.window-content');
       if (state && after?.querySelector('.t20tk-ficha')) restoreState(after, state);
+      if (sels && after && !after.contains(document.activeElement)) refocus(after, sels);
+      this._fcHeaderButton();
+    }
+
+    /** O botão Personalizar da barra de título (um <a> do Foundry) passa a receber foco e Enter/Espaço (FM1). */
+    _fcHeaderButton() {
+      const btn = this.element?.[0]?.querySelector?.('.window-header .t20tk-fc-customize');
+      if (!btn) return null;
+      btn.setAttribute('aria-expanded', String(!!this._fcPanel));
+      if (btn.dataset.fcKeys) return btn;
+      btn.dataset.fcKeys = '1';
+      btn.setAttribute('role', 'button');
+      btn.tabIndex = 0;
+      btn.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this._fcTogglePanel(); }
+      });
+      return btn;
+    }
+
+    /** Onde o aviso com Desfazer mora: o <form> da ficha, achado de novo a cada render. */
+    _fcUndoHost() {
+      const sheet = this;
+      this._fcUndo ??= { get element() { return sheet.element?.[0]?.querySelector?.('.t20tk-ficha') ?? null; } };
+      return this._fcUndo;
+    }
+
+    /** Abas (FA1): aria-selected e tabindex seguem a aba ativa. */
+    _fcSyncTabs(root = this.element?.[0]) {
+      for (const t of root?.querySelectorAll?.('.t20tk-fc-tab') ?? []) {
+        const on = t.classList.contains('active');
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+      }
+    }
+
+    _onChangeTab(event, tabs, active) {
+      super._onChangeTab?.(event, tabs, active);
+      this._fcSyncTabs();
+    }
+
+    /** Teclado nas abas: Enter/Espaço ativam; setas, Home e End andam e já ativam (padrão do WAI-ARIA). */
+    _fcTabKey(ev) {
+      const tab = ev.target.closest?.('.t20tk-fc-tab');
+      const all = [...(tab?.parentElement?.querySelectorAll('.t20tk-fc-tab') ?? [])];
+      if (!tab || !all.length) return;
+      const i = all.indexOf(tab);
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[ev.key];
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tab.click(); return; }
+      if (to === undefined) return;
+      ev.preventDefault();
+      const next = all[(to + all.length) % all.length];
+      next.focus();
+      next.click();
     }
 
     async _renderInner(data) {
@@ -139,11 +227,18 @@ export function makeFichaSheet(Base) {
       if (!root?.querySelector || !root.classList?.contains('t20tk-ficha')) return;
       const tabs = this._tabs?.[0];
       if (tabs && !root.querySelector(`.t20tk-fc-pane[data-tab="${tabs.active}"]`)) tabs.activate('resumo');
+      this._fcSyncTabs(root);
       root.addEventListener('click', ev => this._fcOnClick(ev));
       root.addEventListener('change', ev => this._fcOnChange(ev));
       root.addEventListener('keydown', ev => {
-        if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[data-fc="skill"]')) { ev.preventDefault(); ev.target.click(); }
+        if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[data-fc="skill"]')) { ev.preventDefault(); ev.target.click(); return; }
+        if (ev.target.matches?.('.t20tk-fc-tab')) return this._fcTabKey(ev);
+        // Esc fecha só o painel (sem parar aqui, o Foundry fecharia a ficha inteira).
+        if (ev.key === 'Escape' && this._fcPanel && ev.target.closest?.('.t20tk-fc-panel')) {
+          ev.preventDefault(); ev.stopPropagation(); this._fcTogglePanel(false);
+        }
       });
+      if (this._fcUndo) mountUndo(this._fcUndo);
       const filter = root.querySelector('[data-fc="filter"]');
       filter?.addEventListener('input', () => { this._fcFilter = filter.value; this._fcApplyFilter(root); });
       if (this._fcFilter) this._fcApplyFilter(root);
@@ -171,7 +266,10 @@ export function makeFichaSheet(Base) {
     async _fcOnClick(ev) {
       const el = ev.target.closest?.('[data-fc]');
       if (!el || el.matches('input[type="search"]')) return;
+      if (el.getAttribute('aria-disabled') === 'true') { ev.preventDefault(); return; }
       const act = el.dataset.fc;
+      const sels = focusSelectors(el, this.element?.[0]?.querySelector?.('.window-content'));
+      if (sels) this._fcFocusHint = { sels, at: Date.now() };
       const li = el.closest('[data-item-id]');
       const item = li ? this.actor.items.get(li.dataset.itemId) : null;
       const set = async next => { await saveFichaLayout(this.actor.id, next); this.render(); };
@@ -190,7 +288,7 @@ export function makeFichaSheet(Base) {
         case 'summary': {
           ev.preventDefault();
           const full = li?.querySelector('.t20tk-fc-row-full');
-          if (full) { full.hidden = !full.hidden; li.classList.toggle('is-open', !full.hidden); }
+          if (full) { full.hidden = !full.hidden; li.classList.toggle('is-open', !full.hidden); el.setAttribute('aria-expanded', String(!full.hidden)); }
           return;
         }
         case 'attr': return this.actor.rollAtributo(el.dataset.key, { event: ev, message: true });
@@ -207,6 +305,7 @@ export function makeFichaSheet(Base) {
         }
         case 'group': return set({ ...this._fcLayout(), grouping: el.dataset.value });
         case 'new-folder': return this._fcNewFolder();
+        case 'move-folder': ev.preventDefault(); return this._fcMoveToFolder(item);
         case 'rename-folder': ev.preventDefault(); ev.stopPropagation(); return this._fcRenameFolder(el.closest('[data-fc-folder]')?.dataset.fcFolder);
         case 'delete-folder': ev.preventDefault(); ev.stopPropagation(); return this._fcDeleteFolder(el.closest('[data-fc-folder]')?.dataset.fcFolder);
         case 'edit': {
@@ -219,9 +318,30 @@ export function makeFichaSheet(Base) {
         case 'preset': await setToolkitPreset(el.dataset.t20Preset); paintTheme(getToolkitTheme()); return;
         case 'appearance': return openAppearance();
         case 'mode': await setToolkitTheme(el.dataset.t20Mode); paintTheme(getToolkitTheme()); return;
+        case 'block-up':
+        case 'block-down': {
+          const l = this._fcLayout();
+          const ids = l.blocks.map(b => b.id);
+          const id = el.closest('[data-fc-lblock]').dataset.fcLblock;
+          const i = ids.indexOf(id);
+          const before = act === 'block-up' ? ids[i - 1] : (ids[i + 2] ?? null);
+          if (act === 'block-up' && i <= 0) return;
+          if (act === 'block-down' && i >= ids.length - 1) return;
+          return set(moveBlock(l, id, before));
+        }
         case 'block-mode': return set(setBlockMode(this._fcLayout(), el.closest('[data-fc-lblock]').dataset.fcLblock, el.dataset.value));
         case 'density': return set({ ...this._fcLayout(), density: el.dataset.value });
-        case 'layout-reset': return set(DEFAULT_LAYOUT);
+        case 'layout-reset': {
+          // FM2: restaura na hora e oferece Desfazer por 8 s (Figma "Aviso com Desfazer", 274:94).
+          const prev = this._fcLayout();
+          await saveFichaLayout(this.actor.id, DEFAULT_LAYOUT);
+          await this._render(false);
+          offerUndo(this._fcUndoHost(), {
+            message: 'Layout da ficha restaurado ao padrão.',
+            undo: async () => { await saveFichaLayout(this.actor.id, prev); this.render(); }
+          });
+          return;
+        }
         case 'layout-model':
           await saveFichaModel(this._fcLayout());
           return ui.notifications?.info?.('Layout salvo como modelo: vale para as fichas que você ainda não personalizou.');
@@ -243,10 +363,31 @@ export function makeFichaSheet(Base) {
       return super._onChangeInput(event);
     }
 
+    /** FM1: abrir leva o foco ao título do painel; fechar devolve ao botão Personalizar. */
     _fcTogglePanel(open = !this._fcPanel) {
       this._fcPanel = open;
       const panel = this.element?.[0]?.querySelector?.('.t20tk-fc-panel');
       if (panel) panel.hidden = !open;
+      const btn = this._fcHeaderButton();
+      if (open) panel?.querySelector('h2')?.focus();
+      else if (panel?.contains(document.activeElement) || document.activeElement === document.body) btn?.focus();
+    }
+
+    /** FA3: troca o poder de pasta por uma lista, sem arrastar. */
+    async _fcMoveToFolder(item) {
+      if (!item || !this.actor.isOwner) return;
+      const cur = powerFolder(item, MODULE_ID);
+      const names = [NO_FOLDER, ...[...this._fcFolderNames()].sort((a, b) => a.localeCompare(b, 'pt-BR'))];
+      const opts = names.map(n => `<option value="${escapeHtml(n)}"${n === cur ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
+      const to = await toolkitDialog().prompt({
+        window: { title: 'Mover para outra pasta' },
+        content: `<p>${escapeHtml(item.name)}</p><label>Pasta <select name="pasta" autofocus>${opts}</select></label>`,
+        ok: { label: 'Mover', callback: (_e, button) => button.form.elements.pasta.value }
+      }).catch(() => null);
+      if (!to || to === cur) return;
+      this._fcFocusHint = { sels: [`[data-fc-block="poderes"] [data-item-id="${CSS.escape(item.id)}"] [data-fc="move-folder"]`], at: Date.now() };
+      if (to === NO_FOLDER) await item.unsetFlag(MODULE_ID, 'pasta');
+      else await item.setFlag(MODULE_ID, 'pasta', to);
     }
 
     async _fcNewFolder() {

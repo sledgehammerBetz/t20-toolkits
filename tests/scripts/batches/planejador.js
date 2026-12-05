@@ -456,4 +456,53 @@ export function planejadorBatch(context) {
       assert.deepInclude(find(powers, WORLD).map(p => ({ tipo: p.tipo, subtipo: p.subtipo, world: p.world })), { tipo: 'distincao', subtipo: 'gigante furioso', world: true });
     });
   });
+
+  describe('Planejador: Biblioteca de Arton', function () {
+    this.timeout(60000);
+    let SI, S, P, R;
+    before(async () => {
+      SI = await tk('core/spell-index.js');
+      S = await tk('core/supplements.js');
+      ({ PROGRESSION: P } = await tk('planner/progression.js'));
+      R = await tk('planner/planner-rules.js');
+    });
+
+    it('reconhece a Biblioteca pelo id, mesmo sem a flag no module.json', async () => {
+      const D = await tk('core/distinctions.js');
+      assert.include(S.SUPPLEMENT_IDS, 'biblioteca-de-arton');
+      assert.equal(S.SUPPLEMENT_IDS[0], 'biblioteca-de-arton', 'a Biblioteca vem antes do Suplementos');
+      assert.isTrue(D.isOfficialPack({ collection: 'biblioteca-de-arton.distincoes' }, { modules: new Map() }));
+    });
+
+    it('com a Biblioteca ativa, os compêndios dela são os usados', function () {
+      if (!game.modules.get('biblioteca-de-arton')?.active) this.skip();
+      assert.equal(S.supplementIds()[0], 'biblioteca-de-arton');
+      for (const name of ['herois-de-arton', 'ameacas-de-arton', 'deuses-de-arton', 'atlas-de-arton', 'distincoes']) {
+        assert.equal(S.supplementPack(name)?.collection, `biblioteca-de-arton.${name}`, name);
+      }
+    });
+
+    it('toda classe, habilidade e caminho do Planejador existe nos compêndios', async function () {
+      if (!game.modules.get('biblioteca-de-arton')?.active) this.skip();
+      const { powers, classes } = await SI.getPlannerIndex();
+      const fold = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const missing = [];
+      for (const [cls, def] of Object.entries(P)) {
+        if (!classes.some(c => c.key === fold(cls))) missing.push(`classe ${cls}`);
+        for (const lv of Object.keys(def.levels)) for (const g of R.gainsAt(cls, Number(lv)).gains) {
+          if (g.kind === 'ability' && !powers.some(p => p.key === fold(g.item))) missing.push(`${cls} ${lv}: ${g.item}`);
+          if (g.kind === 'path') for (const o of g.options) if (!powers.some(p => p.name === o)) missing.push(`${cls} ${lv}: ${o}`);
+        }
+      }
+      assert.deepEqual([...new Set(missing)], []);
+    });
+
+    it('Místico segue a Dragão Brasil #233 (a versão da Biblioteca)', () => {
+      const items = lv => R.gainsAt('Místico', lv).gains.filter(g => g.kind === 'ability').map(g => g.item);
+      assert.includeMembers(items(1), ['Afinidade Elemental', 'Combate Elemental']);
+      assert.include(items(3), 'Moldar Elemento');
+      assert.deepEqual(R.gainsAt('Místico', 6).gains.find(g => g.kind === 'path')?.options, ['Afinidade Expandida', 'Afinidade Concentrada']);
+      assert.notInclude(items(1), 'Ataque Elemental');
+    });
+  });
 }

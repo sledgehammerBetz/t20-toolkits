@@ -12,6 +12,7 @@ import { sheetSkills } from '../core/sheet-skills.js';
 import { registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
 import { getTableRules } from '../core/table-rules.js';
 import { chatCard } from '../ui/chat.js';
+import { getToolkitTheme, getToolkitPreset, themeClasses } from '../ui/theme-controller.js';
 import { normalizeRequest, withResult, summarize, recipients, visibleResult, cdText, verdict, ROLL_MODES } from './teste-rules.js';
 
 const FLAG = 'testRequest';
@@ -244,6 +245,14 @@ export class TestPromptApp extends ApplicationV2 {
   }
 
   _replaceHTML(result, content) { content.innerHTML = result; }
+
+  /** Liga os tokens de cor (claro/escuro e preset) nesta janela, como a janela do Toolkit faz em ui/shell-app.js. */
+  _onFirstRender() {
+    const theme = getToolkitTheme();
+    this.element.classList.add('t20tk-shell', ...themeClasses(theme).split(/\s+/).filter(Boolean));
+    this.element.dataset.theme = theme;
+    this.element.dataset.preset = getToolkitPreset();
+  }
 
   _onRender() {
     const request = requestOf(this.message);

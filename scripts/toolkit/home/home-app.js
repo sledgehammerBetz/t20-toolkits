@@ -13,6 +13,7 @@ import { coinsOf, totalTC, formatTC } from '../core/wallet.js';
 import { hosted, present, isHosted } from '../ui/shell-app.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { TOOLKIT_FEATURES } from '../features.js';
+import { plural } from '../ui/components.js';
 import { buildCasterProfiles, learningCapacity, applySpellPowers } from '../core/caster-rules.js';
 import { crossClassExtra, spellPowers } from '../core/caster-context.js';
 import { buildTimeline, gainsAt } from '../planner/planner-rules.js';
@@ -52,7 +53,7 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
   const rt = retrainStatus(rules, { level, usedAt: num(actor?.getFlag?.(MODULE_ID, 'retrain')?.usedAt), isGM });
   if (level > 0 && rt.allowed && rules.retrain === 'levelUp') info.push({ tool: 'leveler', text: 'Retreino disponível neste nível (uma troca).' });
   const extras = actor?.getFlag?.(MODULE_ID, 'extraGains') ?? [];
-  if (extras.length) info.push({ tool: 'leveler', text: `${extras.length} ganho(s) fora da progressão registrado(s).` });
+  if (extras.length) info.push({ tool: 'leveler', text: `${plural(extras.length, 'ganho fora da progressão registrado', 'ganhos fora da progressão registrados')}.` });
 
   // Magias
   const known = actorSpells(actor);
@@ -60,8 +61,8 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
   const casters = profiles.filter(p => p.maxCircle > 0 && p.id !== 'usurpador');
   if (casters.length) {
     const cap = learningCapacity(casters, known);
-    if (cap.remaining > 0) todo.push({ tone: 'warn', tool: 'buscador', text: `Pode aprender ${cap.remaining} magia(s) nova(s) (até ${Math.max(...casters.map(p => p.maxCircle))}º círculo).`, action: 'Escolher magias' });
-    else info.push({ tool: 'buscador', text: `${cap.current} magia(s) conhecida(s)${cap.extra ? ` (${cap.extra} copiada(s) com Escriba Arcano)` : ''}.` });
+    if (cap.remaining > 0) todo.push({ tone: 'warn', tool: 'buscador', text: `Pode aprender ${plural(cap.remaining, 'magia nova', 'magias novas')} (até ${Math.max(...casters.map(p => p.maxCircle))}º círculo).`, action: 'Escolher magias' });
+    else info.push({ tool: 'buscador', text: `${plural(cap.current, 'magia conhecida', 'magias conhecidas', 'Nenhuma magia conhecida')}${cap.extra ? ` (${plural(cap.extra, 'copiada', 'copiadas')} com Escriba Arcano)` : ''}.` });
   }
 
   // Grimório (Mago)
@@ -69,8 +70,8 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
     relevant.add('grimorio'); relevant.add('escriba');
     const g = actor?.getFlag?.(MODULE_ID, 'grimorio') ?? {};
     const prepared = known.filter(s => s.prepared).length;
-    if (g.lastStudyDay !== day) todo.push({ tone: 'info', tool: 'grimorio', text: `Ainda não estudou hoje (${prepared} magia(s) memorizada(s) de ontem).`, action: 'Estudar' });
-    else info.push({ tool: 'grimorio', text: `Estudou hoje: ${prepared} magia(s) memorizada(s).` });
+    if (g.lastStudyDay !== day) todo.push({ tone: 'info', tool: 'grimorio', text: `Ainda não estudou hoje (${plural(prepared, 'magia memorizada', 'magias memorizadas', 'nenhuma magia memorizada')} de ontem).`, action: 'Estudar' });
+    else info.push({ tool: 'grimorio', text: `Estudou hoje: ${plural(prepared, 'magia memorizada', 'magias memorizadas', 'nenhuma magia memorizada')}.` });
   }
   if (items.some(i => i.type === 'poder' && fold(i.name) === 'escriba arcano')) relevant.add('escriba');
 
@@ -95,8 +96,8 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
   if (engs.length || inventor) {
     relevant.add('engenhocas');
     const jammed = engs.filter(i => { try { return engenhocaState(i).jammed; } catch { return false; } });
-    if (jammed.length) todo.push({ tone: 'warn', tool: 'engenhocas', text: `${jammed.length} engenhoca(s) enguiçada(s): ${jammed.map(i => i.name).join(', ')}.`, action: 'Consertar' });
-    else if (engs.length) info.push({ tool: 'engenhocas', text: `${engs.length} engenhoca(s) prontas.` });
+    if (jammed.length) todo.push({ tone: 'warn', tool: 'engenhocas', text: `${plural(jammed.length, 'engenhoca enguiçada', 'engenhocas enguiçadas')}: ${jammed.map(i => i.name).join(', ')}.`, action: 'Consertar' });
+    else if (engs.length) info.push({ tool: 'engenhocas', text: `${plural(engs.length, 'engenhoca pronta', 'engenhocas prontas')}.` });
     else todo.push({ tone: 'info', tool: 'engenhocas', text: 'Inventor sem engenhocas ainda.', action: 'Fabricar' });
   }
 

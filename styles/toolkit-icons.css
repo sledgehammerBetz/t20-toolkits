@@ -12,7 +12,7 @@
 :is(.t20tk-shell, .t20tk-chat) i.fa-scale-balanced { -webkit-mask-image: url("../icons/sliders.svg"); mask-image: url("../icons/sliders.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-hammer { -webkit-mask-image: url("../icons/hammer.svg"); mask-image: url("../icons/hammer.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-gears { -webkit-mask-image: url("../icons/gear.svg"); mask-image: url("../icons/gear.svg"); }
-:is(.t20tk-shell, .t20tk-chat) i.fa-chess-rook { -webkit-mask-image: url("../icons/castle.svg"); mask-image: url("../icons/castle.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-chess-rook { -webkit-mask-image: url("../icons/bases.svg"); mask-image: url("../icons/bases.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-arrow-down { -webkit-mask-image: url("../icons/export.svg"); mask-image: url("../icons/export.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-shop { -webkit-mask-image: url("../icons/briefcase.svg"); mask-image: url("../icons/briefcase.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-people-group { -webkit-mask-image: url("../icons/users.svg"); mask-image: url("../icons/users.svg"); }
