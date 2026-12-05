@@ -27,6 +27,17 @@ export function cardHTML({ img = '', name = '', nameHtml = '', meta = '', metaHt
 export const sectionHead = (icon, text, count = null) =>
   `<h3 class="t20tk-mx-head"><i class="t20tk-ico" data-ico="${icon}" aria-hidden="true"></i>${escapeHtml(text)}${count !== null && count !== '' ? ` <span class="t20tk-count">${escapeHtml(String(count))}</span>` : ''}</h3>`;
 
+/**
+ * Número com a palavra no singular ou no plural, sem "(s)" (Etapa 6, B6). `one` e `many` são o resto da frase
+ * ("magia nova" / "magias novas"), que concorda junto; `none` é a frase inteira para zero ("Nenhuma magia nova").
+ * Sem `none`, zero usa o plural ("0 magias novas"). Devolve texto cru: escape na hora de pôr em HTML.
+ */
+export const plural = (n, one, many, none = null) => {
+  const k = Number(n) || 0;
+  if (k === 0 && none !== null) return none;
+  return `${k} ${k === 1 ? one : many}`;
+};
+
 export const pill = text => `<span class="t20tk-pill">${escapeHtml(text)}</span>`;
 export const metric = (label, value) => `<div class="t20tk-metric"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value || '—')}</strong></div>`;
 export const disclosure = (title, body, { open = false, count = null } = {}) =>

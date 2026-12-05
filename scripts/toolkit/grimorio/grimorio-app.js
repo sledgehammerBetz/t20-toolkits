@@ -17,6 +17,7 @@ import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { readGrimorio, isMago } from './grimorio-state.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { plural } from '../ui/components.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
@@ -227,7 +228,7 @@ export class GrimorioApp extends ApplicationV2 {
         itemsTitle: `Memorizadas (${memo.length})`, items: memo.map(s => ({ name: s.name, img: s.item?.img, note: s.circle ? `${s.circle}º círculo` : '' })),
         note: memo.length ? '' : 'Nenhuma magia memorizada.'
       });
-      ui.notifications.info(`${memo.length} magia(s) memorizada(s).`);
+      ui.notifications.info(`${plural(memo.length, 'magia memorizada', 'magias memorizadas', 'Nenhuma magia memorizada')}.`);
     } catch (error) {
       if (!saved) this.advanceTime = advance; // só volta se o estudo não foi gravado (o relógio ainda não andou)
       console.error('[T20 Toolkit] Falha ao registrar o estudo:', error);

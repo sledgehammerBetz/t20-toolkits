@@ -161,13 +161,20 @@ export class DominiosApp extends ApplicationV2 {
     const up = upkeepOf(d);
     const incomes = buildingIncome(d).map(b => `${b.name} ${b.formula}`).join(', ');
     const r = this.roller;
-    const step1 = d.level < 3 ? '<p class="t20tk-bz-note">Domínios de nível 1 ou 2 não têm eventos.</p>'
-      : `<button type="button" class="t20tk-ui-button" data-action="rollEvent" ${tn.eventDone ? 'disabled' : ''}><i class="fa-solid fa-dice-d20" inert></i> Rolar evento (d%)</button>`;
-    const step2 = `<div class="t20tk-loja-grid">
+    // Etapa 6 (M5): os três <h4> numerados viraram a barra de passos do Figma (Linha · Evento) e cada passo, uma linha de ação.
+    const eventDone = d.level < 3 || !!tn.eventDone;
+    const step1 = `<div class="t20tk-ba-action t20tk-dm-act"><p><b>Evento</b>${d.level < 3 ? '<br><small>Domínios de nível 1 ou 2 não têm eventos.</small>' : ''}</p>
+      ${d.level < 3 ? '' : `<button type="button" class="t20tk-ui-button" data-action="rollEvent" ${tn.eventDone ? 'disabled' : ''}><i class="fa-solid fa-dice-d20" inert></i> Rolar evento (d%)</button>`}</div>`;
+    const step2 = `<div class="t20tk-ba-action t20tk-dm-act"><p><b>Impostos e manutenção</b></p><div class="t20tk-loja-grid">
         ${d.mystic ? `<p class="t20tk-bz-note">Místico: rende ${d.level} LO (1 por nível).</p>` : `<label class="t20tk-pl-field">Impostos <select name="tax">${Object.entries(TAX_LABELS).map(([k, l]) => opt(k, `${l} (${taxFormula(d, k)} LO${k === 'baixos' ? ', popularidade +1' : k === 'altos' ? ', popularidade −1' : ''})`, k === this.ui.tax)).join('')}</select></label>`}
       </div>
       <p class="t20tk-bz-note">${incomes ? `Rendimentos: ${escapeHtml(incomes)}. ` : ''}Manutenção: corte ${up.court} LO${up.units.length ? `, unidades ${up.units.reduce((s, u) => s + u.count * u.each, 0)} LO` : ''}. Corte sem manutenção cai uma categoria (−5 nas ações neste turno); unidade sem manutenção é perdida.${d.caravan ? ` Caravana na estrada (${d.caravan.dice}d4): o regente testa Nobreza contra CD ${20 + d.caravan.dice}.` : ''}</p>
-      <button type="button" class="t20tk-ui-button" data-action="taxes" ${tn.taxesDone ? 'disabled' : ''}><i class="fa-solid fa-coins" inert></i> Cobrar e pagar manutenção</button>`;
+      <button type="button" class="t20tk-ui-button" data-action="taxes" ${tn.taxesDone ? 'disabled' : ''}><i class="fa-solid fa-coins" inert></i> Cobrar e pagar manutenção</button></div>`;
+    const done = [eventDone, !!tn.taxesDone, !left];
+    const now = done.indexOf(false);
+    const stage = (i, label, icon) => `<span class="t20tk-gr-stage${done[i] ? ' is-done' : now === i ? ' is-now' : ''}" role="listitem"${now === i ? ' aria-current="step"' : ''}><i>${done[i] ? ico('check') : ico(icon)}</i>${label}</span>`;
+    const line = '<span class="t20tk-gr-stage-line" aria-hidden="true"></span>';
+    const stepper = `<div class="t20tk-gr-stages t20tk-dm-stages" role="list" aria-label="Passos do turno">${stage(0, 'Evento', 'dice')}${line}${stage(1, 'Impostos e manutenção', 'coins')}${line}${stage(2, 'Ações de domínio', 'zap')}</div>`;
     const acts = [
       this.#actionButton(d, { act: 'govern', label: g ? `Governar (nível ${g.level})` : 'Governar', skill: 'nobr', dc: g?.dc ?? 0, cost: g ? `${g.cost} LO` : '', extra: g?.bathBonus ?? 0, note: g ? `Uma vez por turno; o LO é gasto mesmo se falhar.${g.bathBonus ? ' Banhos públicos: +5.' : ''}` : `Nível máximo para ${terrenoOf(d.terrain).name.toLowerCase()}.`, disabled: !g || tn.governed || !left }),
       this.#actionButton(d, { act: 'courtUp', label: 'Aumentar corte', skill: 'nobr', dc: 20, cost: '1 LO', disabled: d.corte === 'rica' || !left }),
@@ -179,13 +186,14 @@ export class DominiosApp extends ApplicationV2 {
       d.corte !== 'inexistente' ? this.#actionButton(d, { act: 'courtDown', label: 'Diminuir corte', skill: 'nobr', dc: 20, disabled: !left }) : '',
       has(d, 'caravancara') ? this.#actionButton(d, { act: 'caravan', label: 'Caravana', skill: null, dc: 0, cost: 'até 1d4 LO por nível', note: 'O retorno vem na próxima etapa de impostos.', disabled: !left || !!d.caravan, fields: `<label class="t20tk-pl-field">Dados (até ${d.level}) <input type="number" name="caravanDice" min="1" max="${d.level}" step="1" value="${this.ui.caravanDice}"></label>` }) : ''
     ].join('');
-    return `<section class="t20tk-fab-section t20tk-dm-turn">${sectionHead('clock', `Turno de domínio ${tn.n}`, `${left} / ${actionsPerTurn(d)} ações`)}
+    return `<section class="t20tk-fab-section t20tk-dm-turn">${sectionHead('clock', `Turno de domínio ${tn.n}`)}
       ${r ? '' : '<p class="t20tk-bz-note">Abra pela ficha do regente para rolar os testes.</p>'}
       <div class="t20tk-loja-grid"><label class="t20tk-pl-field">Bônus extra nos testes <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label>
       ${game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo, sem teste e sem gastar ação (mestre)</label>` : ''}</div>
-      <h4>1. Evento</h4>${step1}
-      <h4>2. Impostos e manutenção</h4>${step2}
-      <h4>3. Ações de domínio</h4><p class="t20tk-bz-note">Construir e recrutar ficam nas seções abaixo. Ações com teste e gasto pagam mesmo se falharem.</p>${acts}
+      ${stepper}${step1}${step2}
+    </section>
+    <section class="t20tk-fab-section t20tk-dm-turn t20tk-dm-acts">${sectionHead('zap', 'Ações do turno', `${left} / ${actionsPerTurn(d)}`)}
+      <p class="t20tk-bz-note">Construir e recrutar ficam nas seções abaixo. Ações com teste e gasto pagam mesmo se falharem.</p>${acts}
       ${tn.log.length ? `<details class="t20tk-dm-log"><summary>Registro do turno</summary><ul class="t20tk-ba-list">${tn.log.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul></details>` : ''}
       <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="endTurn"><i class="fa-solid fa-hourglass-end" inert></i> Encerrar o turno</button></div>
       <p class="t20tk-bz-note">Encerrar aplica o que ficou sem resolver (monstro, intriga, justiça, questão comercial), os bandidos, a revolta, e manda os camponeses para casa. Um turno acontece no fim de cada aventura (ou a cada estação).</p>

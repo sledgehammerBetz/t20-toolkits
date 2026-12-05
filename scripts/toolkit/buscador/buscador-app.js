@@ -28,6 +28,11 @@ function t20Label(map, key) {
 }
 const STATUS_LABEL = { allowed: 'Pode aprender', review: 'Conferir', blocked: 'Fora da regra', owned: 'Já conhece' };
 const STATUS_ICO = { allowed: 'check', review: 'alert', blocked: 'lock', owned: 'book2' };
+/** Motivo curto de "Fora da regra" para a linha (o texto inteiro fica no title): "Exige 4º círculo" quando é o círculo. */
+const shortReason = (reasons = []) => {
+  const circle = reasons.map(r => /^(\d+)º círculo:/.exec(r)).find(Boolean);
+  return circle ? `Exige ${circle[1]}º círculo` : STATUS_LABEL.blocked;
+};
 
 export { readSchools, casterContext };
 
@@ -289,11 +294,14 @@ export class BuscadorApp extends ApplicationV2 {
       const selected = this.filters.selected === spell.uuid;
       const canAdd = this.actor?.isOwner && status !== 'owned' && (status !== 'blocked' || game.user.isGM);
       const meta = [SPELL_SCHOOLS[spell.school] ?? spell.school, spell.circle ? `${spell.circle}º` : '', spell.cost ? `${spell.cost} PM` : '', t20Label('distanceUnits', spell.range)].filter(Boolean).join(' · ');
-      const badge = this.actor ? `<span class="t20tk-bz-badge" data-status="${status}" title="${escapeHtml(reasons.join(' '))}">${ico(STATUS_ICO[status])}${STATUS_LABEL[status]}</span>` : '';
+      // B7 (Figma, Etapa 4): Fora da regra e Já conhece saem da etiqueta e vão para o lugar do botão, com ícone e a 100%.
+      const off = this.actor && (status === 'blocked' || status === 'owned');
+      const badge = this.actor && !off ? `<span class="t20tk-bz-badge" data-status="${status}" title="${escapeHtml(reasons.join(' '))}">${ico(STATUS_ICO[status])}${STATUS_LABEL[status]}</span>` : '';
+      const why = off ? `<span class="t20tk-bz-why" data-status="${status}" title="${escapeHtml(reasons.join(' '))}">${ico(status === 'owned' ? 'check' : 'lock')}${escapeHtml(status === 'owned' ? STATUS_LABEL.owned : shortReason(reasons))}</span>` : '';
       return `<li class="t20tk-gr-item t20tk-bz-row${selected ? ' is-lead is-selected' : ''}" data-status="${status}" data-action="select" data-uuid="${spell.uuid}" tabindex="0" role="button" aria-pressed="${selected}">
         <span class="t20tk-gr-item-ico">${spell.img && !/mystery/.test(spell.img) ? `<img src="${escapeHtml(spell.img)}" alt="" loading="lazy">` : ico('wand')}</span>
         <span class="t20tk-gr-item-text"><b>${escapeHtml(spell.name)}${badge}</b><small title="${escapeHtml(spell.book || spell.packLabel)}">${ico(spell.type === 'div' ? 'sun' : 'wand')}${escapeHtml(meta)}</small>${viaTags(via)}</span>
-        <span class="t20tk-gr-item-act">${canAdd ? `<button type="button" class="t20tk-ui-button${status === 'allowed' && selected ? ' t20tk-ui-button--primary' : ''}" data-action="add" data-uuid="${spell.uuid}">${ico('plus')}${status === 'allowed' ? 'Aprender' : 'Aprender…'}</button>` : ''}</span>
+        <span class="t20tk-gr-item-act">${why}${canAdd ? `<button type="button" class="t20tk-ui-button" data-action="add" data-uuid="${spell.uuid}">${ico('plus')}${status === 'allowed' ? 'Aprender' : 'Aprender…'}</button>` : ''}</span>
       </li>`;
     }).join('');
   }

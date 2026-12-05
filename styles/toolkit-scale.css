@@ -1,27 +1,57 @@
-/* T20 Toolkit — escala de tipografia.
- * Todos os tamanhos de fonte do módulo usam estas variáveis; nenhum CSS do Toolkit deve escrever font-size em px.
+/* T20 Toolkit — escalas de tipografia, espaço e raio, e os pontos de quebra (Figma, página Fundamentos; Etapa 5 do Plano de correções: A4, B2, B3 e B5).
+ * Todos os tamanhos de fonte do módulo usam --t20-fs-*; nenhum CSS do Toolkit deve escrever font-size em px.
+ * Todos os padding, margin e gap usam --t20-space-*; nenhum CSS do Toolkit deve escrever esses espaços em px.
+ * Todos os border-radius usam --t20-radius*; só 0 fica escrito direto.
+ * Pontos de quebra (B5, Fundamentos > Pontos de quebra 282:68). CSS não aceita variável em @container, então os números ficam escritos,
+ * mas só estes 3 valem, sempre com @container (max-width: …) (largura da janela, não da tela):
+ *   1080px  o painel lateral desce para baixo do conteúdo
+ *    760px  o menu vira trilho de ícones, grades com 2 colunas, cabeçalhos mais compactos
+ *    560px  1 coluna; o cabeçalho esconde os números
  * --t20tk-ui-scale vem da opção "Tamanho da interface" (painel Aparência; ui/theme-controller.js grava no style do body).
- * Os ícones (.t20tk-ico e Font Awesome) medem 1em, então crescem junto com o texto.
+ * Os ícones (.t20tk-ico e Font Awesome) medem 1em, então crescem junto com o texto. Os espaços não mudam com a escala.
  * Só define variáveis com prefixo --t20 no body: não muda nenhum estilo do Foundry nem de outros módulos.
  */
 body {
   --t20tk-ui-scale: 1;
-  /* textos */
-  --t20-fs-3xs: calc(12px * var(--t20tk-ui-scale));     /* selos e contadores */
-  --t20-fs-2xs: calc(12.5px * var(--t20tk-ui-scale));
-  --t20-fs-xs: calc(13px * var(--t20tk-ui-scale));    /* rótulos em caixa alta, dicas */
-  --t20-fs-sm: calc(14px * var(--t20tk-ui-scale));    /* texto secundário */
-  --t20-fs-md: calc(15px * var(--t20tk-ui-scale));    /* texto de listas e botões */
-  --t20-fs-base: calc(15.5px * var(--t20tk-ui-scale));    /* texto principal */
-  --t20-fs-lg: calc(16px * var(--t20tk-ui-scale));
-  --t20-fs-xl: calc(17px * var(--t20tk-ui-scale));
-  --t20-fs-2xl: calc(18px * var(--t20tk-ui-scale));     /* nomes em cartões */
-  --t20-fs-3xl: calc(19px * var(--t20tk-ui-scale));
-  /* títulos */
-  --t20-fs-title-s: calc(21px * var(--t20tk-ui-scale));
-  --t20-fs-title-m: calc(23px * var(--t20tk-ui-scale));
-  --t20-fs-title-l: calc(25px * var(--t20tk-ui-scale));
-  --t20-fs-title-xl: calc(27px * var(--t20tk-ui-scale));
-  --t20-fs-display-s: calc(29px * var(--t20tk-ui-scale));
-  --t20-fs-display-m: calc(31px * var(--t20tk-ui-scale));
+
+  /* Tipografia em 7 degraus, os mesmos dos estilos de texto do Figma (B3: 11 · 13 · 15 · 17 · 20 · 26 · 40). */
+  --t20-fs-3xs: calc(11px * var(--t20tk-ui-scale));      /* Rótulo/Selo, Texto/Legenda P: selos e contadores */
+  --t20-fs-xs: calc(13px * var(--t20tk-ui-scale));       /* Texto/Corpo, Texto/Legenda, Display/Seção: rótulos, dicas, texto secundário */
+  --t20-fs-md: calc(15px * var(--t20tk-ui-scale));       /* Texto/Corpo G, Título/M, Display/Janela: listas, botões, texto principal */
+  --t20-fs-xl: calc(17px * var(--t20tk-ui-scale));       /* Display/Retrato: nomes em cartões */
+  --t20-fs-title-s: calc(20px * var(--t20tk-ui-scale));  /* Título/G, Número/M: títulos de seção e números */
+  --t20-fs-title-l: calc(26px * var(--t20tk-ui-scale));  /* Display/Herói, Número/G: título da janela, nome na ficha */
+  --t20-fs-display: calc(40px * var(--t20tk-ui-scale));  /* Display/Capa */
+
+  /* Nomes antigos, mantidos só para não quebrar código de fora (ou JS) que ainda os use. Não usar em CSS novo. */
+  --t20-fs-2xs: var(--t20-fs-xs);
+  --t20-fs-sm: var(--t20-fs-md);
+  --t20-fs-base: var(--t20-fs-md);
+  --t20-fs-lg: var(--t20-fs-md);
+  --t20-fs-2xl: var(--t20-fs-xl);
+  --t20-fs-3xl: var(--t20-fs-title-s);
+  --t20-fs-title-m: var(--t20-fs-title-s);
+  --t20-fs-title-xl: var(--t20-fs-title-l);
+  --t20-fs-display-s: var(--t20-fs-title-l);
+  --t20-fs-display-m: var(--t20-fs-title-l);
+
+  /* Espaço em 7 degraus (A4, Opção B): Figma espaço/2 … espaço/32 (coleção T20 Medidas). */
+  --t20-space-1: 2px;   /* espaço/2  */
+  --t20-space-2: 4px;   /* espaço/4  */
+  --t20-space-3: 8px;   /* espaço/8  */
+  --t20-space-4: 12px;  /* espaço/12 */
+  --t20-space-5: 16px;  /* espaço/16 */
+  --t20-space-6: 24px;  /* espaço/24 */
+  --t20-space-7: 32px;  /* espaço/32 */
+
+  /* Raio em 9 degraus (B2): Figma raio/2 … raio/20 e raio/pílula (coleção T20 Medidas). Não mudam com a escala. */
+  --t20-radius-2xs: 2px;     /* raio/2  */
+  --t20-radius-xs: 4px;      /* raio/4  */
+  --t20-radius-s: 6px;       /* raio/6  */
+  --t20-radius: 8px;         /* raio/8  */
+  --t20-radius-l: 10px;      /* raio/10 */
+  --t20-radius-xl: 12px;     /* raio/12 */
+  --t20-radius-2xl: 16px;    /* raio/16 */
+  --t20-radius-3xl: 20px;    /* raio/20 */
+  --t20-radius-pill: 999px;  /* raio/pílula: selos, chips e círculos */
 }

@@ -7,6 +7,8 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
+import { toolkitDialog } from '../ui/dialog.js';
+import { sectionHead, plural } from '../ui/components.js';
 import { formatTC, formatCoins, coinsOf, totalTC, toTC } from '../core/wallet.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { NDS, KINDS, TESOURO_POR_CENA, treasureTotals } from './tesouro-rules.js';
@@ -214,7 +216,7 @@ export class GrupoApp extends ApplicationV2 {
     const foot = `<footer class="t20tk-gr-foot">
       <span class="t20tk-gr-foot-lead">Nível do grupo ${level} · ${members.length} ${members.length === 1 ? 'membro' : 'membros'}</span><span class="t20tk-gr-foot-fill"></span>
       ${s ? `<span class="t20tk-gr-foot-kpi" data-tone="gold">${ico('coins')}<small>Caixa</small><b>${escapeHtml(formatTC(totalTC(coinsOf(s))))}</b></span>
-      <span class="t20tk-gr-foot-kpi">${ico('backpack')}<small>Estoque</small><b>${stashItems(s).length} itens</b></span>` : ''}
+      <span class="t20tk-gr-foot-kpi">${ico('backpack')}<small>Estoque</small><b>${plural(stashItems(s).length, 'item', 'itens')}</b></span>` : ''}
       <span class="t20tk-gr-foot-fill"></span>
       ${gm ? `<button type="button" class="t20tk-ui-button" data-action="rest">${ico('moon')}Descanso do grupo</button>` : ''}
       <button type="button" class="t20tk-ui-button" data-action="refresh">${ico('refresh')}Atualizar</button>
@@ -229,7 +231,7 @@ export class GrupoApp extends ApplicationV2 {
     if (!skills.some(sk => sk.key === this.ui.testSkill)) this.ui.testSkill = skills.find(sk => sk.key === 'perc')?.key ?? skills[0]?.key ?? '';
     const who = new Set(this.ui.testWho ?? members.map(m => m.id));
     return `<section class="t20tk-fab-section t20tk-gr-gm" data-grupo-gmtools>
-      <h3>Ações do mestre</h3>
+      ${sectionHead('crown', 'Ações do mestre')}
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="rest"><i class="fa-solid fa-bed" inert></i> Descanso do grupo</button>
         <span class="t20tk-bz-note">Abre o descanso do sistema com os ${members.length} membros (condição, PV e PM extras, cuidados).</span>
@@ -292,7 +294,7 @@ export class GrupoApp extends ApplicationV2 {
     </svg>`;
     const graph = `<div class="t20tk-gr-graph-wrap" data-lacos-graph>${svg}
       <p class="t20tk-gr-graph-hint">Arraste para mover · roda do mouse para aproximar · clique numa linha para ver o laço</p>
-      <span class="t20tk-gr-zoom"><button type="button" data-action="bondZoom" data-zoom="in" aria-label="Aproximar">${ico('plus')}</button><button type="button" data-action="bondZoom" data-zoom="out" aria-label="Afastar">${ico('minus')}</button><button type="button" data-action="bondZoom" data-zoom="reset" aria-label="Voltar ao tamanho original">${ico('refresh')}</button></span></div>`;
+      <span class="t20tk-gr-zoom"><button type="button" data-action="bondZoom" data-zoom="in" data-tooltip="Aproximar" aria-label="Aproximar">${ico('plus')}</button><button type="button" data-action="bondZoom" data-zoom="out" data-tooltip="Afastar" aria-label="Afastar">${ico('minus')}</button><button type="button" data-action="bondZoom" data-zoom="reset" data-tooltip="Voltar ao tamanho original" aria-label="Voltar ao tamanho original">${ico('refresh')}</button></span></div>`;
     // Editor dos laços de quem abriu a janela (membro dono da ficha).
     const me = this.actor;
     let editor = '';
@@ -617,7 +619,19 @@ export class GrupoApp extends ApplicationV2 {
     await setGroup({ members: [...g.members, ...list.map(a => a.id)] });
   }
 
-  static async #onRemoveMember(event, target) { await removeMember(target.dataset.id); }
+  /** Tirar do grupo (M3, Figma: Diálogos · Mestre e mundo, 274:264): mexe no mundo, então pede confirmação. */
+  static async #onRemoveMember(event, target) {
+    const id = target.dataset.id;
+    const name = game.actors?.get(id)?.name?.replace(/^\[[^\]]*\]\s*/, '') ?? 'este personagem';
+    const ok = await toolkitDialog().confirm({
+      window: { title: 'Tirar do grupo', icon: 'fa-solid fa-users' },
+      content: `<p>Tirar ${escapeHtml(name)} do grupo? A ficha continua no mundo, e você pode pôr de volta em Membros · Adicionar.</p>`,
+      yes: { label: 'Tirar do grupo', icon: 'fa-solid fa-user-minus', default: true },
+      no: { label: 'Cancelar' },
+      rejectClose: false
+    });
+    if (ok) await removeMember(id);
+  }
   static async #onCreateStash() { await this.#run(() => createStash()); this.render(); }
 
   static #onOpenActor(event, target) {

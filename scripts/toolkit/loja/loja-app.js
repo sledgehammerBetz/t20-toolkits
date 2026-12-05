@@ -15,6 +15,7 @@ import { enchantsFor, enchantLabel } from '../fabricacao/forja-actions.js';
 import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, rollPerkTest, checkout, forgive, toStock,
   shopSpells, addSpellToCart, extraGoods, addForgeToCart, upgradeable, addUpgradeToCart } from './loja-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { offerUndo, mountUndo } from '../ui/undo-toast.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['vitrine', 'Vitrine'], ['magias', 'Magias'], ['aprimorar', 'Aprimorar'], ['vender', 'Vender'], ['balcao', 'Balcão'], ['mestre', 'Mestre']];
@@ -320,7 +321,7 @@ export class LojaApp extends ApplicationV2 {
       const afford = !info || info.money >= unit;
       const picked = this.ui.spellPick?.uuid === s.uuid;
       const label = o.spell.kind === 'pocao' ? o.kindLabel : 'Pergaminho';
-      const btn = canBuy ? `<button type="button" class="t20tk-ui-button${picked ? ' t20tk-ui-button--primary' : ''}" data-action="addSpell" data-uuid="${escapeHtml(s.uuid)}" data-kind="${o.spell.kind}" ${afford ? '' : 'disabled'} title="${o.spell.kind === 'pocao' && o.augments.length ? 'Escolha os aprimoramentos ao pôr no balcão' : ''}">${ico('plus')}Pôr no balcão</button>` : '';
+      const btn = canBuy ? `<button type="button" class="t20tk-ui-button" data-action="addSpell" data-uuid="${escapeHtml(s.uuid)}" data-kind="${o.spell.kind}" ${afford ? '' : 'disabled'} title="${o.spell.kind === 'pocao' && o.augments.length ? 'Escolha os aprimoramentos ao pôr no balcão' : ''}">${ico('plus')}Pôr no balcão</button>` : '';
       return `<li class="t20tk-gr-item t20tk-loja-spell${picked ? ' is-lead' : ''}" tabindex="0" role="button" aria-pressed="${picked}" data-action="pickSpell" data-uuid="${escapeHtml(s.uuid)}" data-kind="${o.spell.kind}">
         <span class="t20tk-gr-item-ico">${s.img && !/mystery/.test(s.img) ? `<img src="${escapeHtml(s.img)}" alt="">` : ico('wand')}</span>
         <span class="t20tk-gr-item-text"><b>${escapeHtml(s.name)} <span class="t20tk-gr-qty t20tk-loja-circle">${ico('star')}${s.circle ?? 1}º</span></b><small>${ico(o.spell.kind === 'pocao' ? 'flask' : 'scroll')}${escapeHtml(label)}${s.type ? ` · ${escapeHtml(s.type)}` : ''}${s.book || s.packLabel ? ` · ${escapeHtml(s.book || s.packLabel)}` : ''}</small></span>
@@ -391,7 +392,7 @@ export class LojaApp extends ApplicationV2 {
       const has = r.state[kind].includes(o.key), on = pick[kind].includes(o.key);
       const price = has || on ? '' : `<span class="t20tk-gr-price">${ico('coins')}${escapeHtml(formatTC(buyUnitTC(delta({ kind, key: o.key }), this.shop)))}</span>`;
       const btn = !canBuy || has ? `<span class="t20tk-loja-line-note">${has ? 'já tem' : ''}</span>`
-        : `<button type="button" class="t20tk-ui-button${on ? ' t20tk-ui-button--primary' : ''}" data-action="toggleUpgrade" data-kind="${kind}" data-key="${escapeHtml(o.key)}">${ico(on ? 'check' : 'plus')}${on ? 'Escolhida' : 'Adicionar'}</button>`;
+        : `<button type="button" class="t20tk-ui-button" data-action="toggleUpgrade" data-kind="${kind}" data-key="${escapeHtml(o.key)}">${ico(on ? 'check' : 'plus')}${on ? 'Escolhida' : 'Adicionar'}</button>`;
       return `<li class="t20tk-gr-item${on ? ' is-lead' : ''}"><span class="t20tk-gr-item-ico">${ico(kind === 'enchants' ? 'flame' : 'hammer')}</span>
         <span class="t20tk-gr-item-text"><b>${escapeHtml(o.label)}${badge}</b>${o.note ? `<small title="${escapeHtml(o.note)}">${escapeHtml(o.note)}</small>` : ''}</span>${price}<span class="t20tk-gr-item-act">${btn}</span></li>`;
     };
@@ -498,7 +499,7 @@ export class LojaApp extends ApplicationV2 {
       const inCart = this.cart.sell[r.item.id] ?? 0;
       const art = r.item.img && !/item-bag|mystery/.test(r.item.img);
       const btn = !this.actor.isOwner ? '' : inCart
-        ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="addSell" data-id="${r.item.id}" ${inCart >= r.units ? 'disabled' : ''} title="Vender mais um">${ico('check')}No balcão${inCart > 1 ? ` (${inCart})` : ''}</button>`
+        ? `<button type="button" class="t20tk-ui-button" data-action="addSell" data-id="${r.item.id}" ${inCart >= r.units ? 'disabled' : ''} title="Vender mais um">${ico('check')}No balcão${inCart > 1 ? ` (${inCart})` : ''}</button>`
         : `<button type="button" class="t20tk-ui-button" data-action="addSell" data-id="${r.item.id}">${ico('coins')}Vender</button>`;
       return `<li class="t20tk-gr-item${inCart ? ' is-lead' : ''}"><span class="t20tk-gr-item-ico">${art ? `<img src="${escapeHtml(r.item.img)}" alt="">` : ico(CAT_ICO[r.category] ?? 'package')}</span>
         <span class="t20tk-gr-item-text"><b>${escapeHtml(r.item.name)}${r.units > 1 ? ` <span class="t20tk-gr-qty">×${r.units}${r.pack > 1 ? ` de ${r.pack}` : ''}</span>` : ''}</b><small>${ico(CAT_ICO[r.category] ?? 'package')}${escapeHtml(CATEGORY[r.category]?.label ?? '')} · T$ ${r.price.toLocaleString('pt-BR')}${r.equipped ? ' · equipado' : ''}</small></span>
@@ -533,7 +534,7 @@ export class LojaApp extends ApplicationV2 {
       <span class="t20tk-gr-item-text"><b>${escapeHtml(l.name)}${l.qty > 1 ? ` × ${l.qty}` : ''}</b><small>${escapeHtml(formatTC(l.unitTC))} cada${l.pack > 1 ? ` (pacote de ${l.pack})` : ''}${l.pct ? ` · ${escapeHtml(lineAdjText(l))}` : ''}</small></span>
       <input type="number" class="t20tk-loja-qty" min="0" ${l.max ? `max="${l.max}"` : ''} step="1" value="${l.qty}" data-loja-qty="${l.side}" data-key="${escapeHtml(l.side === 'sell' ? l.id : l.uuid)}" aria-label="Quantidade">
       <span class="t20tk-gr-price${l.side === 'sell' ? ' is-gain' : ''}">${ico('coins')}${l.side === 'sell' ? '+ ' : ''}${escapeHtml(formatTC(l.total))}</span>
-      <span class="t20tk-gr-item-act"><button type="button" class="t20tk-ui-button" data-action="removeLine" data-side="${l.side}" data-key="${escapeHtml(l.side === 'sell' ? l.id : l.uuid)}">${ico('trash')}Tirar</button></span></li>`;
+      <span class="t20tk-gr-item-act"><button type="button" class="t20tk-ui-button" data-action="removeLine" data-side="${l.side}" data-key="${escapeHtml(l.side === 'sell' ? l.id : l.uuid)}" data-name="${escapeHtml(l.name)}">${ico('trash')}Tirar</button></span></li>`;
     const buying = r.lines.filter(l => l.side !== 'sell'), selling = r.lines.filter(l => l.side === 'sell');
     const section = (icon, label, list) => list.length ? `<h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico(icon)}${label}</h4><ol class="t20tk-gr-items">${list.map(lineRow).join('')}</ol>` : '';
     const contacts = this.#renderPerks(info);
@@ -566,7 +567,7 @@ export class LojaApp extends ApplicationV2 {
     const row = (e, btn) => `<li class="t20tk-gr-item"><span class="t20tk-gr-item-ico">${e.img && !/item-bag|mystery/.test(e.img) ? `<img src="${escapeHtml(e.img)}" alt="">` : ico(CAT_ICO[e.category] ?? 'package')}</span>
       <span class="t20tk-gr-item-text"><b>${escapeHtml(e.name)}</b><small>${escapeHtml([CATEGORY[e.category]?.label, e.data ? 'item do mundo' : e.book || e.packLabel].filter(Boolean).join(' · '))}</small></span>
       <span class="t20tk-gr-price">${ico('coins')}${escapeHtml(formatTC(buyUnitTC(e.price, s)))}</span><span class="t20tk-gr-item-act">${btn}</span></li>`;
-    const stock = s.stock.length ? `<ol class="t20tk-gr-items">${s.stock.map(e => row(e, `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="removeStock" data-uuid="${escapeHtml(e.uuid)}">${ico('x')}Tirar da vitrine</button>`)).join('')}</ol>`
+    const stock = s.stock.length ? `<ol class="t20tk-gr-items">${s.stock.map(e => row(e, `<button type="button" class="t20tk-ui-button" data-action="removeStock" data-uuid="${escapeHtml(e.uuid)}">${ico('x')}Tirar da vitrine</button>`)).join('')}</ol>`
       : '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Vitrine vazia. Ponha itens pelo catálogo abaixo ou arraste do diretório.</p></div>';
     const main = `<h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('store')}Vitrine <span class="t20tk-count">${s.stock.length}</span></h4>
       <div class="t20tk-loja-drop" data-loja-drop>${ico('export')}Arraste itens do mundo ou de compêndios para cá</div>
@@ -605,7 +606,7 @@ export class LojaApp extends ApplicationV2 {
     return `${rows.slice(0, MAX_ROWS).map(r => `<li class="t20tk-gr-item${inStock.has(r.uuid) ? ' is-lead' : ''}"><span class="t20tk-gr-item-ico">${r.img && !/item-bag|mystery/.test(r.img) ? `<img src="${escapeHtml(r.img)}" alt="">` : ico(CAT_ICO[r.category] ?? 'package')}</span>
       <span class="t20tk-gr-item-text"><b>${escapeHtml(r.name)}</b><small>${escapeHtml([CATEGORY[r.category]?.label, r.book || r.packLabel].filter(Boolean).join(' · '))}</small></span>
       <span class="t20tk-gr-price">${ico('coins')}${escapeHtml(formatTC(buyUnitTC(r.price, s)))}</span>
-      <span class="t20tk-gr-item-act"><button type="button" class="t20tk-ui-button${inStock.has(r.uuid) ? ' t20tk-ui-button--primary' : ''}" data-action="toggleStock" data-uuid="${escapeHtml(r.uuid)}">${ico(inStock.has(r.uuid) ? 'check' : 'plus')}${inStock.has(r.uuid) ? 'Na vitrine' : 'Pôr na vitrine'}</button></span></li>`).join('')}${rows.length > MAX_ROWS ? `<li class="t20tk-bz-empty">Mostrando ${MAX_ROWS} de ${rows.length}: refine a busca.</li>` : ''}`;
+      <span class="t20tk-gr-item-act"><button type="button" class="t20tk-ui-button" data-action="toggleStock" data-uuid="${escapeHtml(r.uuid)}">${ico(inStock.has(r.uuid) ? 'check' : 'plus')}${inStock.has(r.uuid) ? 'Na vitrine' : 'Pôr na vitrine'}</button></span></li>`).join('')}${rows.length > MAX_ROWS ? `<li class="t20tk-bz-empty">Mostrando ${MAX_ROWS} de ${rows.length}: refine a busca.</li>` : ''}`;
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
@@ -613,6 +614,7 @@ export class LojaApp extends ApplicationV2 {
   _onRender() {
     const el = this.element;
     bindRoleButtons(this);
+    mountUndo(this);
     const input = el.querySelector('[data-loja-query]');
     let timer = null;
     input?.addEventListener('input', ev => {
@@ -774,9 +776,21 @@ export class LojaApp extends ApplicationV2 {
     this.render();
   }
 
-  static #onRemoveLine(event, target) { delete this.cart[target.dataset.side][target.dataset.key]; this.render(); }
+  /** Tirar do balcão (M3, Figma): a linha sai na hora e o aviso com Desfazer põe de volta com a mesma quantidade. */
+  static #onRemoveLine(event, target) {
+    const { side, key, name } = target.dataset;
+    const qty = this.cart[side]?.[key];
+    delete this.cart[side][key];
+    this.render();
+    if (qty === undefined) return;
+    offerUndo(this, { message: `${name || 'O item'} saiu do balcão.`, undo: () => { this.cart[side][key] = qty; this.render(); } });
+  }
 
-  static #onClearCart() { this.cart = emptyCart(); this.resetDeal(); this.render(); }
+  static #onClearCart() {
+    const cart = this.cart, deal = this.deal;
+    this.cart = emptyCart(); this.resetDeal(); this.render();
+    offerUndo(this, { message: 'O balcão foi esvaziado.', undo: () => { this.cart = cart; this.deal = deal; this.render(); } });
+  }
 
   /** Membro do Principado ou Negociante Nato: testa Diplomacia CD 20 e marca o resultado no balcão. */
   static async #onPerkTest(event, target) {
@@ -821,7 +835,19 @@ export class LojaApp extends ApplicationV2 {
     if (doc) await setShop({ stock: [...stock, toStock(doc)] });
   }
 
-  static async #onRemoveStock(event, target) { await setShop({ stock: this.shop.stock.filter(e => e.uuid !== target.dataset.uuid) }); }
+  /** Tirar da vitrine (M3, Figma): sai na hora; Desfazer devolve o item ao mesmo lugar da vitrine. */
+  static async #onRemoveStock(event, target) {
+    const uuid = target.dataset.uuid;
+    const at = this.shop.stock.findIndex(e => e.uuid === uuid);
+    if (at < 0) return;
+    const entry = this.shop.stock[at];
+    await setShop({ stock: this.shop.stock.filter(e => e.uuid !== uuid) });
+    offerUndo(this, { message: `${entry.name} saiu da vitrine.`, undo: async () => {
+      const stock = getShop().stock.filter(e => e.uuid !== uuid);
+      stock.splice(Math.min(at, stock.length), 0, entry);
+      await setShop({ stock });
+    } });
+  }
 
   static async #onForgive() { if (this.actor) await forgive(this.actor); }
 

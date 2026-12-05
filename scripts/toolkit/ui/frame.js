@@ -8,28 +8,33 @@ import { escapeHtml } from '../core/t20.js';
 import { isHosted, showTool } from './shell-app.js';
 import { getToolkitTheme, themeButton, themeClasses, themeAttrs, paletteButton, switchTheme } from './theme-controller.js';
 
-/** Ferramentas na ordem e nos grupos do menu do Figma; `ico` = ícone do Figma (icons/<ico>.svg). */
+/**
+ * Fonte única da navegação (Figma "Menu lateral", A3): ordem, grupos e ícones dos três menus
+ * (sideMenuHTML, railHTML e o painel antigo de hub-view.js) saem daqui.
+ * `ico` = ícone do Figma (icons/<ico>.svg); `gm` = só o mestre vê; `bottom` = grupo do mestre, no pé do trilho;
+ * `feature` = id em features.js quando difere do id da ferramenta.
+ */
 export const TOOLS = Object.freeze([
-  { id: 'hub', icon: 'fa-solid fa-house', ico: 'home', label: 'Início' },
-  { id: 'planner', icon: 'fa-solid fa-route', ico: 'up', label: 'Planejador', group: 'PERSONAGEM' },
-  { id: 'buscador', icon: 'fa-solid fa-magnifying-glass', ico: 'search', label: 'Buscador', title: 'Buscador de Magias', group: 'PERSONAGEM' },
-  { id: 'grimorio', icon: 'fa-solid fa-book', ico: 'book2', label: 'Grimório', group: 'PERSONAGEM' },
-  { id: 'escriba', icon: 'fa-solid fa-feather', ico: 'scroll', label: 'Escriba', title: 'Escriba Arcano', group: 'PERSONAGEM' },
-  { id: 'usurpador', icon: 'fa-solid fa-hand-sparkles', ico: 'sun', label: 'Usurpador', group: 'PERSONAGEM' },
-  { id: 'golpe', icon: 'fa-solid fa-hand-fist', ico: 'swords', label: 'Golpe Pessoal', group: 'PERSONAGEM' },
-  { id: 'missas', icon: 'fa-solid fa-hands-praying', ico: 'star', label: 'Missas', group: 'PERSONAGEM' },
-  { id: 'engenhocas', icon: 'fa-solid fa-gears', ico: 'gear', label: 'Engenhocas', group: 'PERSONAGEM' },
-  { id: 'fabricacao', icon: 'fa-solid fa-mortar-pestle', ico: 'flask', label: 'Fabricação', group: 'PERSONAGEM' },
-  { id: 'automacoes', icon: 'fa-solid fa-sliders', ico: 'zap', label: 'Automações', group: 'PERSONAGEM' },
-  { id: 'loja', icon: 'fa-solid fa-store', ico: 'store', label: 'Loja', group: 'GRUPO E MUNDO' },
-  { id: 'grupo', icon: 'fa-solid fa-people-group', ico: 'users', label: 'Grupo', group: 'GRUPO E MUNDO' },
-  { id: 'encontros', icon: 'fa-solid fa-dragon', ico: 'skull', label: 'Encontros', group: 'GRUPO E MUNDO', gm: true },
-  { id: 'bases', icon: 'fa-solid fa-chess-rook', ico: 'home', label: 'Bases', group: 'GRUPO E MUNDO' },
-  { id: 'negocios', icon: 'fa-solid fa-shop', ico: 'briefcase', label: 'Negócios', group: 'GRUPO E MUNDO' },
-  { id: 'dominios', icon: 'fa-solid fa-chess-king', ico: 'castle', label: 'Domínios', group: 'GRUPO E MUNDO' },
-  { id: 'mestre', icon: 'fa-solid fa-crown', ico: 'crown', label: 'Painel do Mestre', group: 'MESTRE', gm: true, bottom: true },
-  { id: 'homebrew', icon: 'fa-solid fa-flask', ico: 'hammer', label: 'Homebrew', title: 'Homebrew do mestre', group: 'MESTRE', gm: true, bottom: true },
-  { id: 'regras', icon: 'fa-solid fa-scale-balanced', ico: 'sliders', label: 'Regras da mesa', group: 'MESTRE', gm: true, bottom: true }
+  { id: 'hub', ico: 'home', label: 'Início' },
+  { id: 'planner', ico: 'up', label: 'Planejador', feature: 'leveler', group: 'PERSONAGEM' },
+  { id: 'buscador', ico: 'search', label: 'Buscador', title: 'Buscador de Magias', group: 'PERSONAGEM' },
+  { id: 'grimorio', ico: 'book2', label: 'Grimório', group: 'PERSONAGEM' },
+  { id: 'escriba', ico: 'scroll', label: 'Escriba', title: 'Escriba Arcano', group: 'PERSONAGEM' },
+  { id: 'usurpador', ico: 'sun', label: 'Usurpador', group: 'PERSONAGEM' },
+  { id: 'golpe', ico: 'swords', label: 'Golpe Pessoal', group: 'PERSONAGEM' },
+  { id: 'missas', ico: 'star', label: 'Missas', group: 'PERSONAGEM' },
+  { id: 'engenhocas', ico: 'gear', label: 'Engenhocas', group: 'PERSONAGEM' },
+  { id: 'fabricacao', ico: 'flask', label: 'Fabricação', group: 'PERSONAGEM' },
+  { id: 'automacoes', ico: 'zap', label: 'Automações', group: 'PERSONAGEM' },
+  { id: 'loja', ico: 'store', label: 'Loja', group: 'GRUPO E MUNDO' },
+  { id: 'grupo', ico: 'users', label: 'Grupo', group: 'GRUPO E MUNDO' },
+  { id: 'encontros', ico: 'skull', label: 'Encontros', group: 'GRUPO E MUNDO', gm: true },
+  { id: 'bases', ico: 'bases', label: 'Bases', group: 'GRUPO E MUNDO' },
+  { id: 'negocios', ico: 'briefcase', label: 'Negócios', group: 'GRUPO E MUNDO' },
+  { id: 'dominios', ico: 'castle', label: 'Domínios', group: 'GRUPO E MUNDO' },
+  { id: 'mestre', ico: 'crown', label: 'Painel do Mestre', group: 'MESTRE', gm: true, bottom: true },
+  { id: 'homebrew', ico: 'hammer', label: 'Homebrew', title: 'Homebrew do mestre', group: 'MESTRE', gm: true, bottom: true },
+  { id: 'regras', ico: 'sliders', label: 'Regras da mesa', group: 'MESTRE', gm: true, bottom: true }
 ]);
 
 export const toolInfo = id => TOOLS.find(t => t.id === id) ?? null;
@@ -37,28 +42,40 @@ export const toolName = t => t ? (t.title ?? t.label) : 'T20 Toolkit';
 /** Ícone do Figma pintado com a cor do texto (máscara em toolkit-buscador.css). */
 export const ico = (name, cls = '') => `<i class="t20tk-ico ${cls}" data-ico="${name}" aria-hidden="true"></i>`;
 
+/**
+ * Itens do menu na ordem de TOOLS, sem as ferramentas do mestre para jogadores.
+ * `head` traz o nome do grupo no primeiro item de cada grupo (vazio nos demais).
+ */
+export function menuItems({ isGM = !!globalThis.game?.user?.isGM } = {}) {
+  let group;
+  return TOOLS.filter(t => isGM || !t.gm).map(t => {
+    const head = t.group && t.group !== group ? t.group : '';
+    group = t.group;
+    return { tool: t, head, name: toolName(t) };
+  });
+}
+
 /** Menu lateral da janela única (Figma "Menu lateral"): grupos, ferramenta atual marcada e cartão do personagem. */
 export function sideMenuHTML(tool, { actor = null, isGM = !!globalThis.game?.user?.isGM, who = '' } = {}) {
-  let group;
-  const items = TOOLS.filter(t => isGM || !t.gm).map(t => {
-    const head = t.group && t.group !== group ? `<p class="t20tk-nav-head">${escapeHtml(t.group)}</p>` : '';
-    group = t.group;
-    const name = toolName(t);
-    return `${head}<button type="button" class="t20tk-nav-item" data-tool="${t.id}"${t.id === tool ? ' aria-current="page"' : ''}>${ico(t.ico)}<span>${escapeHtml(name)}</span></button>`;
-  }).join('');
+  const items = menuItems({ isGM }).map(({ tool: t, head, name }) =>
+    `${head ? `<p class="t20tk-nav-head">${escapeHtml(head)}</p>` : ''}<button type="button" class="t20tk-nav-item" data-tool="${t.id}"${t.id === tool ? ' aria-current="page"' : ''}>${ico(t.ico)}<span>${escapeHtml(name)}</span></button>`
+  ).join('');
+  // Aparência usa a paleta (a mesma da barra de título); a engrenagem é só de Engenhocas.
   const card = `<div class="t20tk-nav-user">
       <button type="button" class="t20tk-nav-avatar" data-shell="sheet" ${actor ? `title="Abrir ficha de ${escapeHtml(actor.name)}"` : 'disabled'}>${actor?.img && !actor.img.includes('mystery-man') ? `<img src="${escapeHtml(actor.img)}" alt="">` : ico('user')}</button>
       <span class="t20tk-nav-who"><b>${escapeHtml(actor?.name ?? 'Sem personagem')}</b><small>${escapeHtml(actor ? who : 'abra pela ficha (botão Toolkit)')}</small></span>
-      <button type="button" class="t20tk-nav-gear" data-shell="appearance" data-tooltip="Aparência" aria-label="Aparência">${ico('gear')}</button>
+      <button type="button" class="t20tk-nav-gear" data-shell="appearance" data-tooltip="Aparência" aria-label="Aparência">${ico('palette')}</button>
     </div>`;
   return `<nav class="t20tk-nav" aria-label="Ferramentas do T20 Toolkit">${items}<span class="t20tk-nav-fill"></span>${card}</nav>`;
 }
 
-/** Menu lateral de ferramentas (a atual marcada). */
-export function railHTML(tool) {
-  return `<nav class="t20tk-rail" aria-label="Ferramentas do T20 Toolkit"><span class="t20tk-rail-brand">T20</span>${TOOLS.map((t, i) => {
-    const name = t.title ?? t.label;
-    return `${t.bottom && !TOOLS[i - 1]?.bottom ? '<span class="t20tk-rail-spacer"></span>' : ''}<button type="button" class="t20tk-rail-btn${t.bottom ? ' t20tk-rail-btn--gm' : ''}" data-action="t20nav" data-tool="${t.id}" data-tooltip="${escapeHtml(name)}" data-tooltip-direction="RIGHT" aria-label="${escapeHtml(name)}"${t.id === tool ? ' aria-current="page"' : ''}><i class="${t.icon}" inert></i></button>`;
+/** Trilho de ícones das janelas separadas (opção "Janela única" desligada): mesmos itens do menu lateral. */
+export function railHTML(tool, { isGM = !!globalThis.game?.user?.isGM } = {}) {
+  let bottom = false;
+  return `<nav class="t20tk-rail" aria-label="Ferramentas do T20 Toolkit"><span class="t20tk-rail-brand">T20</span>${menuItems({ isGM }).map(({ tool: t, name }) => {
+    const spacer = t.bottom && !bottom ? '<span class="t20tk-rail-spacer"></span>' : '';
+    bottom ||= !!t.bottom;
+    return `${spacer}<button type="button" class="t20tk-rail-btn${t.bottom ? ' t20tk-rail-btn--gm' : ''}" data-action="t20nav" data-tool="${t.id}" data-tooltip="${escapeHtml(name)}" data-tooltip-direction="RIGHT" aria-label="${escapeHtml(name)}"${t.id === tool ? ' aria-current="page"' : ''}>${ico(t.ico)}</button>`;
   }).join('')}</nav>`;
 }
 
