@@ -2,7 +2,7 @@
  * Regras de conjuração por classe. Funções puras: recebem dados, não tocam no Foundry.
  * Fontes: Tormenta20 JdA (Arcanista p.36-37, Bardo p.43, Clérigo p.56, Druida),
  * Heróis de Arton (Necromante p.34, Magimarcialista, Usurpador p.40, Ermitão),
- * Deuses de Arton (Frade p.38), Dragão Brasil 199 (Místico).
+ * Deuses de Arton (Frade p.38), Dragão Brasil 233 (Místico).
  */
 import { fold } from './t20.js';
 
@@ -23,8 +23,8 @@ export const CASTER_CLASSES = Object.freeze({
   magimarcialista: { label: 'Magimarcialista', tradition: 'arc', table: HALF, key: 'car', known: knownHalf, schools: 3, source: 'Heróis de Arton' },
   druida:          { label: 'Druida', tradition: 'div', table: HALF, key: 'sab', known: knownHalf, schools: 3, source: 'JdA, Druida' },
   ermitao:         { label: 'Ermitão', tradition: 'div', table: HALF, key: 'sab', known: knownHalf, schools: 3, source: 'Heróis de Arton' },
-  // Místico: Criar Elementos + 2 de 1º círculo; evocação + escola da Afinidade + 1 escola (Dragão Brasil 199)
-  mistico:         { label: 'Místico', tradition: 'arc', table: HALF, key: 'sab', known: lvl => 3 + Math.floor(lvl / 2), schools: 3, source: 'Dragão Brasil 199' }
+  // Místico: Criar Elementos + 2 de 1º círculo; evocação + escola da Afinidade + 1 escola (Dragão Brasil 233, versão final)
+  mistico:         { label: 'Místico', tradition: 'arc', table: HALF, key: 'sab', known: lvl => 3 + Math.floor(lvl / 2), schools: 3, source: 'Dragão Brasil 233' }
 });
 
 export function maxCircle(table, level) {

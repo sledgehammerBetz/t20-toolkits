@@ -1,6 +1,6 @@
 /**
- * Módulos com o conteúdo dos livros (Suplementos de Arton e as versões dele com outro id).
- * O Toolkit não depende de nenhum: só reconhece os compêndios deles quando estão no mundo.
+ * Módulos com o conteúdo dos livros: Biblioteca de Arton (o atual) e o Suplementos de Arton, de onde ela veio
+ * (original e "Corrigido"). O Toolkit não depende de nenhum: só reconhece os compêndios deles quando estão no mundo.
  *
  * Um módulo entra na lista de dois jeitos:
  *  - o id está em `SUPPLEMENT_IDS`;
@@ -9,8 +9,11 @@
  */
 import { MODULE_ID } from '../../constants.js';
 
-/** O corrigido vem antes do original: com os dois ativos, valem os compêndios do corrigido. */
-export const SUPPLEMENT_IDS = Object.freeze(['suplementos-de-arton-corrigido', 'suplementos-de-arton']);
+/**
+ * Ordem de preferência quando mais de um está ativo: Biblioteca de Arton, depois o corrigido, depois o original.
+ * A Biblioteca também declara a flag; o id fica aqui para ela continuar reconhecida mesmo sem a flag.
+ */
+export const SUPPLEMENT_IDS = Object.freeze(['biblioteca-de-arton', 'suplementos-de-arton-corrigido', 'suplementos-de-arton']);
 
 const modulesOf = gameRef => {
   const mods = gameRef?.modules;

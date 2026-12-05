@@ -10,12 +10,14 @@ A pasta `tests/` não entra no pacote publicado (`.gitattributes` com `export-ig
    ```
    powershell -ExecutionPolicy Bypass -File tests\instancia-teste.ps1
    ```
-   Use `-Atualizar` para recopiar o sistema Tormenta20 e o Suplementos de Arton depois de atualizá-los no Foundry de jogo.
+   O script copia a **Biblioteca de Arton** (`biblioteca-de-arton`) da instalação de jogo; se ela não estiver lá, copia o Suplementos de Arton.
+   Use `-Atualizar` para recopiar o sistema Tormenta20 e a Biblioteca depois de atualizá-los no Foundry de jogo.
 2. Abra `http://localhost:30001`, entre como **Gamemaster** (sem senha).
 3. Só na primeira vez, ative os módulos pelo console (F12) e recarregue:
    ```js
-   await game.settings.set('core', 'moduleConfiguration', { quench: true, 't20-toolkit': true, 't20-toolkit-tests': true, 'suplementos-de-arton': true }); location.reload();
+   await game.settings.set('core', 'moduleConfiguration', { quench: true, 't20-toolkit': true, 't20-toolkit-tests': true, 'biblioteca-de-arton': true, 'suplementos-de-arton': false }); location.reload();
    ```
+   (Sem a Biblioteca, troque por `'suplementos-de-arton': true`. Nunca os dois ligados: os itens aparecem em dobro.)
 4. Clique no frasco do Quench e em **Run**, ou no console:
    ```js
    await game.t20ToolkitTests.run()                         // todas

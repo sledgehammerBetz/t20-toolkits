@@ -182,7 +182,7 @@ O mestre escolhe quanto cada jogador vê de **PV e PM dos colegas** (números, s
 
 O mestre escolhe **como rolar**: tudo de uma vez ou **passo a passo**, um dado por vez (dinheiro, itens, tipo, melhorias, riquezas). No passo a passo, quem rola pode ser o mestre, na própria janela, ou um jogador: ele recebe uma janela com o botão Rolar e a rolagem aparece no chat. O mestre pode rolar no lugar de quem demorar ou cancelar.
 
-Em **Livros no tesouro** o mestre liga Heróis, Ameaças, Deuses ou Atlas de Arton (precisa do Suplementos de Arton): os itens comuns desses livros (sem os mágicos, litúrgicos, comidas e montaria) entram nas Tabelas 8-3 e 8-4, cada um com um número a mais no dado. Desligados, as tabelas são só as do livro básico.
+Em **Livros no tesouro** o mestre liga Heróis, Ameaças, Deuses ou Atlas de Arton (precisa da Biblioteca de Arton ou do Suplementos de Arton): os itens comuns desses livros (sem os mágicos, litúrgicos, comidas e montaria) entram nas Tabelas 8-3 e 8-4, cada um com um número a mais no dado. Desligados, as tabelas são só as do livro básico.
 
 ![Grupo, tesouro](img/grupo-tesouro.webp)
 
