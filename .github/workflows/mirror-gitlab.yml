@@ -1,0 +1,31 @@
+name: Espelhar no GitLab
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["**"]
+  delete:
+  workflow_dispatch:
+
+concurrency:
+  group: espelho-gitlab
+  cancel-in-progress: false
+
+jobs:
+  espelhar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar o repositorio do GitHub
+        run: git clone --bare "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" repo.git
+
+      - name: Enviar branches e tags para o GitLab
+        working-directory: repo.git
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          if [ -z "$GITLAB_TOKEN" ]; then
+            echo "::error::Falta o secret GITLAB_TOKEN"
+            exit 1
+          fi
+          git push --prune "https://oauth2:${GITLAB_TOKEN}@gitlab.com/express-sledgehammer-group/t20-toolkits.git" \
+            "+refs/heads/*:refs/heads/*" "+refs/tags/*:refs/tags/*"
