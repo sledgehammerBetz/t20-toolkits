@@ -1,7 +1,7 @@
 /**
  * Regras de conjuração por classe. Funções puras: recebem dados, não tocam no Foundry.
  * Fontes: Tormenta20 JdA (Arcanista p.36-37, Bardo p.43, Clérigo p.56, Druida),
- * Heróis de Arton (Necromante p.34, Magimarcialista, Usurpador p.40, Ermitão),
+ * Heróis de Arton (Necromante p.34, Magimarcialista, Usurpador p.40, Ermitão, Ventanista p.44-45),
  * Deuses de Arton (Frade p.38), Dragão Brasil 233 (Místico).
  */
 import { fold } from './t20.js';
@@ -23,6 +23,8 @@ export const CASTER_CLASSES = Object.freeze({
   magimarcialista: { label: 'Magimarcialista', tradition: 'arc', table: HALF, key: 'car', known: knownHalf, schools: 3, source: 'Heróis de Arton' },
   druida:          { label: 'Druida', tradition: 'div', table: HALF, key: 'sab', known: knownHalf, schools: 3, source: 'JdA, Druida' },
   ermitao:         { label: 'Ermitão', tradition: 'div', table: HALF, key: 'sab', known: knownHalf, schools: 3, source: 'Heróis de Arton' },
+  // Ventanista (Truques do Ofício): magias arcanas só de encantamento e ilusão, como o bardo (2 iniciais + 1 por nível par).
+  ventanista:      { label: 'Ventanista', tradition: 'arc', table: HALF, key: 'int', known: knownHalf, fixedSchools: ['enc', 'ilu'], source: 'Heróis de Arton p. 44' },
   // Místico: Criar Elementos + 2 de 1º círculo; evocação + escola da Afinidade + 1 escola (Dragão Brasil 233, versão final)
   mistico:         { label: 'Místico', tradition: 'arc', table: HALF, key: 'sab', known: lvl => 3 + Math.floor(lvl / 2), schools: 3, source: 'Dragão Brasil 233' }
 });
@@ -67,6 +69,8 @@ export function buildCasterProfiles({ classes = [], arcanistPaths = [], schoolsB
         profile.label = 'Arcanista (Bruxo)';
       }
     }
+    if (def.fixedSchools) profile.schools = [...def.fixedSchools];
+    profile.fixedSchools = !!def.fixedSchools;
     if (def.schools) {
       const chosen = (schoolsByClass[id] ?? []).filter(Boolean);
       profile.schools = chosen.length ? chosen : null;
@@ -105,6 +109,7 @@ export function evaluateForProfile(spell, profile) {
 
   if (profile.necromancer && spell.school === 'enc') block('Necromante não pode aprender magias de encantamento.');
 
+  if (profile.fixedSchools && !profile.schools.includes(spell.school)) block(`${profile.label} só aprende magias de encantamento e ilusão.`);
   if (profile.schoolsRequired) {
     if (!profile.schools) review(`Defina as escolas do ${profile.label}.`);
     else if (!profile.schools.includes(spell.school)) block(`Escola fora das escolhidas pelo ${profile.label}.`);

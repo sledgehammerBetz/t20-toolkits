@@ -267,6 +267,16 @@ export function poderesBatch(context) {
       await waitFor(() => !V.activePoisons(vitima).length, { what: 'curar limpar os venenos' });
     });
 
+    it('Seiva Necrótica e Peçonha Anciã (Heróis p. 235, Ameaças p. 397); a anciã ignora imunidade', async () => {
+      assert.equal(VR.poisonByName('Seiva Necrótica').formula, '2d6');
+      assert.equal(VR.poisonByName('Peçonha Anciã').formula, '3d12');
+      assert.isFalse(VR.isImmune(new Set(['veneno']), VR.poisonByName('Peçonha Anciã')));
+      const r = await V.applyPoison(imune, 'Peçonha Anciã', false);
+      assert.notOk(r.immune);
+      assert.isBelow(pv(imune), 200);
+      await imune.update({ 'system.attributes.pv.value': 200 });
+    });
+
     it('passou perde uma vez; imune não sofre nada', async () => {
       const before = pv(vitima);
       const r = await V.applyPoison(vitima, 'Névoa Tóxica', false);

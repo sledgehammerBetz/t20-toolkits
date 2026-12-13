@@ -7,7 +7,7 @@ import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, SPELL_SCHOOLS, plainText } from '../core/t20.js';
 import { ATTRS, attributeRequirements, placeRollsForFloors } from './creation-rules.js';
-import { ORIGINS, findOriginPower, regionsWithPowers, regionalPowersFor, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName, customBenefitDone } from './origins.js';
+import { ORIGINS, originAvailable, findOriginPower, regionsWithPowers, regionalPowersFor, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName, customBenefitDone } from './origins.js';
 import { CUSTOM_RACE, CUSTOM_GOD, CUSTOM_COMPLICATION, CUSTOM_SOURCE, CUSTOM_POWER_TYPES, raceAbilities, godName, customPowerUuid, customItemUuid, nextId, isCustom } from './custom-creations.js';
 import { ORIGIN_ITEMS } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, prerequisiteText, evaluatePower } from './planner-rules.js';
@@ -311,12 +311,13 @@ function stepOrigin(app, cr, rules, info) {
   const S = originSlot(cr, k);
   const P = slotPaths(k);
   const taken = new Set(slots.filter(j => j !== k).map(j => originSlot(cr, j).origin).filter(o => o && o !== CUSTOM_ORIGIN));
-  const sources = [...new Set(ORIGINS.map(o => o.source))];
+  const offered = ORIGINS.filter(o => originAvailable(o, idx.powers));
+  const sources = [...new Set(offered.map(o => o.source))];
   const originSkills = o => o.fixed ? o.fixed.skills : o.skills;
-  const allSkills = [...new Set(ORIGINS.flatMap(originSkills))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const atlasOnly = w.src.origin === 'Atlas de Arton';
-  const regions = [...new Set(ORIGINS.flatMap(o => (o.region ?? '').split(/,\s*/)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const rows = ORIGINS.filter(o => (matches(app, 'origin', o.name, o.source) || (o.region && matches(app, 'origin', o.region, o.source)))
+  const allSkills = [...new Set(offered.flatMap(originSkills))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const atlasOnly = offered.some(o => o.region && o.source === w.src.origin);
+  const regions = [...new Set(offered.filter(o => !w.src.origin || o.source === w.src.origin).flatMap(o => (o.region ?? '').split(/,\s*/)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const rows = offered.filter(o => (matches(app, 'origin', o.name, o.source) || (o.region && matches(app, 'origin', o.region, o.source)))
     && multiOk(app, 'origin', 'region', v => (o.region ?? '').split(/,\s*/).includes(v))
     && multiOk(app, 'origin', 'skills', v => originSkills(o).includes(v))
     && (!fstate(app, 'origin').kind || (fstate(app, 'origin').kind === 'fixed' ? !!o.fixed : fstate(app, 'origin').kind === 'items' ? (ORIGIN_ITEMS[o.name] ?? []).length > 0 : !o.fixed)));
@@ -325,7 +326,7 @@ function stepOrigin(app, cr, rules, info) {
   const benefits = o => o.fixed ? `${o.fixed.power}${o.fixed.skills.length ? ` · ${o.fixed.skills.join(', ')}` : ''}` : [...o.skills, ...o.powers].join(', ');
   // Sua Própria Origem (JdA p. 95): primeiro cartão da lista, se a mesa permite.
   const own = rules.customOrigins && !w.src.origin ? card({ name: 'Criar origem', sub: 'Monte a sua: nome, dois benefícios (perícias, poderes ou um poder único) e itens, combinando com o mestre.', tags: [{ text: CUSTOM_ORIGIN_SOURCE, tone: 'accent' }], selected: S.origin === CUSTOM_ORIGIN, value: CUSTOM_ORIGIN, kind: `origin:${k}` }) : '';
-  const list = `<ul class="t20tk-wz-list">${own}${rows.map(o => card({ name: o.name, sub: benefits(o), tags: [{ text: o.source }, ...(o.region ? [{ text: o.region, tone: 'info' }] : [])], selected: o.name === S.origin, value: o.name, kind: `origin:${k}`, disabled: taken.has(o.name), reason: 'Já escolhida em outra vaga' })).join('')}</ul>`;
+  const list = `<ul class="t20tk-wz-list">${own}${rows.map(o => card({ name: o.name, sub: benefits(o), tags: [{ text: o.edition ?? o.source }, ...(o.region ? [{ text: o.region, tone: 'info' }] : [])], selected: o.name === S.origin, value: o.name, kind: `origin:${k}`, disabled: taken.has(o.name), reason: 'Já escolhida em outra vaga' })).join('')}</ul>`;
   let detail = '';
   if (origin) {
     const labels = skillLabels();
@@ -334,7 +335,7 @@ function stepOrigin(app, cr, rules, info) {
     else if (origin.fixed) {
       const needsCraft = origin.fixed.skills.some(n => /^of[íi]cio$/i.test(n.trim()));
       const pw = idx.powers.find(x => x.tipo === 'origem' && x.key === fold(origin.fixed.power));
-      detail = `<p class="t20tk-bz-note">${origin.region ? `Origem regional (${escapeHtml(origin.region)}) do ${escapeHtml(origin.source)}` : `Origem especial de ${escapeHtml(origin.source)}`}: benefício fixo.</p>
+      detail = `<p class="t20tk-bz-note">${origin.region ? `Origem regional (${escapeHtml(origin.region)}) do ${escapeHtml(origin.edition ?? origin.source)}` : `Origem especial de ${escapeHtml(origin.source)}`}: benefício fixo.</p>
         ${origin.note ? `<p class="t20tk-bz-warn">${escapeHtml(origin.note)}</p>` : ''}
         <ul class="t20tk-wz-abil"><li><b>${escapeHtml(origin.fixed.power)}</b><small>${pw ? escapeHtml(strip(pw.description).replace(/@UUID\[[^\]]*\]\{([^}]*)\}/g, '$1')) : origin.text ? `${escapeHtml(origin.text)} (o Toolkit cria o poder na ficha: não está nos compêndios ativos)` : 'poder de origem — não está nos compêndios ativos'}</small></li>${origin.fixed.skills.length ? `<li><b>Treinado em</b><small>${origin.fixed.skills.map(escapeHtml).join(', ')}</small></li>` : ''}</ul>
         ${needsCraft ? `<div class="t20tk-wz-row"><span>Qual Ofício</span>${craftChips(P.craft, S.craft, labels)}</div>` : ''}`;
@@ -381,7 +382,7 @@ function stepOrigin(app, cr, rules, info) {
   return split(`${slotTabs}${selectedBar(`origin:${k}`, origin ? { name: origin.name } : null, origin ? `<small>${escapeHtml(origin.source)}</small>` : '')}${filterBox(app, 'origin', sources)}
       ${oneFilter(app, 'origin', 'kind', 'Benefícios', [{ value: 'choose', label: 'Escolher 2' }, { value: 'fixed', label: 'Fixos' }, { value: 'items', label: 'Com itens' }])}
       ${multiFilter(app, 'origin', 'skills', 'Perícias', allSkills.map(v => ({ value: v, label: v })))}
-      ${atlasOnly || (fstate(app, 'origin').region ?? []).length ? multiFilter(app, 'origin', 'region', 'Região', regions.map(v => ({ value: v, label: v })), { modes: false }) : '<p class="t20tk-bz-meta">Escolha a fonte "Atlas de Arton" para filtrar por região.</p>'}${clearBtn(app, 'origin')}`,
+      ${atlasOnly || (fstate(app, 'origin').region ?? []).length ? multiFilter(app, 'origin', 'region', 'Região', regions.map(v => ({ value: v, label: v })), { modes: false }) : '<p class="t20tk-bz-meta">Escolha a fonte "Atlas de Arton" ou "Dragão Brasil" para filtrar por região.</p>'}${clearBtn(app, 'origin')}`,
     `${viewToggle(app, 'origin', hasDetail, `${rows.length} origens`)}${showDetail(app, 'origin', hasDetail) ? detail : list}`);
 }
 

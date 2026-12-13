@@ -34,9 +34,9 @@ export const REACTION_CATALOG = Object.freeze([
     'Uma vez por rodada: crítico sofrido vira normal, repetir um teste de resistência ou metade do dano da Tormenta.'),
 
   /* ---------- testes de resistência (cartão de resistência do Toolkit) ---------- */
-  r(['Evasão', 'Evasão (Ladino)', 'Evasão (Ventanista)', 'Evasão (Seteiro)', 'Evasão (Miragem)'], { gatilho: 'resistencia', teste: 'refl', resultado: 'passou', pergunta: 'Passou em Reflexos: com Evasão você não sofre dano algum (sem armadura pesada nem Imóvel). Usar?' },
+  r(['Evasão', 'Evasão (Ladino)', 'Evasão (Bucaneiro)', 'Evasão (Ventanista)', 'Evasão (Seteiro)', 'Evasão (Miragem)'], { gatilho: 'resistencia', teste: 'refl', resultado: 'passou', pergunta: 'Passou em Reflexos: com Evasão você não sofre dano algum (sem armadura pesada nem Imóvel). Usar?' },
     'Passar em Reflexos contra um efeito de metade do dano: dano nenhum (ajuste o dano aplicado).'),
-  r(['Evasão Aprimorada', 'Evasão Aprimorada (Ladino)', 'Evasão Aprimorada (Ventanista)', 'Evasão Aprimorada (Seteiro)', 'Evasão Aprimorada (Miragem)'], { gatilho: 'resistencia', teste: 'refl', pergunta: 'Evasão Aprimorada: passou = dano nenhum; falhou = só metade do dano (sem armadura pesada nem Imóvel). Usar?' },
+  r(['Evasão Aprimorada', 'Evasão Aprimorada (Ladino)', 'Evasão Aprimorada (Bucaneiro)', 'Evasão Aprimorada (Ventanista)', 'Evasão Aprimorada (Seteiro)', 'Evasão Aprimorada (Miragem)'], { gatilho: 'resistencia', teste: 'refl', pergunta: 'Evasão Aprimorada: passou = dano nenhum; falhou = só metade do dano (sem armadura pesada nem Imóvel). Usar?' },
     'Reflexos contra um efeito de metade do dano: nenhum se passar, metade se falhar.'),
   r('Proteção Fraterna', { gatilho: 'resistencia', pergunta: 'Usar Proteção Fraterna (2 PM)? Você e o melhor amigo (alcance curto) fazem o teste e os dois usam o melhor resultado.' },
     'Você ou o melhor amigo sofre um efeito com teste de resistência: os dois usam o melhor resultado.'),

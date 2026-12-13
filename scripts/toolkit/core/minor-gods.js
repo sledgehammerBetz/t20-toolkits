@@ -63,7 +63,7 @@ export const MINOR_GODS = Object.freeze([
   { name: "Tamagrah", title: "Deus da Ilha Viva", status: 3, races: ["Anões", "Dahllan", "Elfos", "Hynne", "Sílfides"], classes: ["Bárbaro", "Bucaneiro", "Caçador", "Druida", "Treinador"], power: "Casco de Tartaruga" },
   { name: "Teldiskan", title: "Gigante Máximo", status: 1, races: ["Dahllan", "Gnolls", "Harpias", "Hynne", "Kallyanach", "Medusas", "Ogros", "Trogs"], classes: ["Bárbaro", "Caçador", "Druida", "Lutador"], power: "Despertar do Gigante" },
   { name: "Tessalus", title: "Deus dos Elfos-do-Mar", status: 3, races: ["Elfos-do-mar", "Qareen"], classes: ["Bárbaro", "Bucaneiro", "Caçador"], power: "Arsenal do Oceano" },
-  { name: "Toris", title: "Deusa de Jallar", status: 1, races: ["Caçadores"], classes: ["Cavaleiro", "Guerreiro", "Ladino", "Nobre", "Paladino"], power: "Véu de Toris" },
+  { name: "Toris", title: "Deusa de Jallar", status: 1, races: [], classes: ["Caçador", "Cavaleiro", "Guerreiro", "Ladino", "Nobre", "Paladino"], power: "Véu de Toris" },
   { name: "Tukala", title: "Deusa dos Texugos Alados", status: 1, races: ["Duendes", "Goblins", "Kobolds", "Sílfides"], classes: ["Bárbaro", "Bardo", "Caçador", "Druida", "Inventor", "Treinador"], power: "Revoada de Texugos" },
   { name: "Ur", title: "Deus dos Carvalhos", status: 3, races: ["Anões", "Dahllan", "Eiradaan", "Elfos", "Sílfides"], classes: ["Bárbaro", "Caçador", "Druida"], power: "Trilhas das Árvores Antigas" },
   { name: "Yasshara", title: "Deusa da Opressão", status: 3, races: ["Anões", "Elfos", "Finntroll", "Minotauros"], classes: ["Cavaleiro", "Guerreiro", "Nobre"], power: "Oprimir Escolhas" },

@@ -17,6 +17,7 @@
  * Um item pode ser superior e encantado (soma preço e CD). Itens específicos não recebem encantos.
  */
 import { toTC } from '../core/wallet.js';
+import { missingRequirement } from '../melhorias/compendio-rules.js';
 
 export const UPGRADE_PRICE = Object.freeze([0, 300, 3000, 9000, 18000]);
 export const UPGRADE_DC = Object.freeze([0, 5, 10, 15, 20]);
@@ -88,6 +89,10 @@ const ESOTERIC = [
   U('powerful', 'Poderoso'), U('vigilant', 'Vigilante')
 ];
 const TOOL = [U('enhanced', 'Aprimorado', { note: 'Só em ferramenta ou vestuário que modifique uma perícia.' })];
+// Melhorias de suplemento que o sistema 1.5.015 já tem na aba de melhorias (chaves do sistema).
+WEAPON.push(U('penetrating', 'Penetrante', { note: 'Ameaças de Arton p. 399.' }));
+ESOTERIC.push(U('enhancer', 'Potencializador', { note: 'O limite de PM que você pode gastar em magias aumenta em +1 (Heróis de Arton p. 240).' }));
+TOOL.push(U('multifunctional', 'Multifuncional', { note: 'Ameaças de Arton p. 399.' }));
 
 export const UPGRADES = Object.freeze({
   arma: Object.freeze([...WEAPON, ...GENERAL]),
@@ -106,21 +111,65 @@ export function setHomebrewUpgrades(list = []) {
   HOMEBREW_UPGRADES = (Array.isArray(list) ? list : []).map(u => Object.freeze({ ...u, homebrew: true }));
 }
 
-/** Melhorias que a categoria aceita (as do livro e as do mestre). */
-export const upgradesFor = cat => [...(UPGRADES[cat] ?? []), ...HOMEBREW_UPGRADES.filter(u => u.cats?.includes(cat))]
+/** Melhorias dos compêndios (Biblioteca de Arton), no formato { key, label, cats, note, req }. Trocadas por setCompendiumUpgrades. */
+let COMPENDIUM_UPGRADES = [];
+export function setCompendiumUpgrades(list = []) {
+  COMPENDIUM_UPGRADES = (Array.isArray(list) ? list : []).map(u => Object.freeze({ ...u, compendium: true }));
+}
+/** Pré-requisitos dos encantos dos compêndios: { [chave]: { all, oneOf, any } }. */
+let COMPENDIUM_ENCHANT_REQ = {};
+export function setCompendiumEnchantRequires(map = {}) { COMPENDIUM_ENCHANT_REQ = { ...(map ?? {}) }; }
+
+/** Melhorias que a categoria aceita (as do livro, as dos compêndios e as do mestre). */
+export const upgradesFor = cat => [...(UPGRADES[cat] ?? []), ...COMPENDIUM_UPGRADES.filter(u => u.cats?.includes(cat)), ...HOMEBREW_UPGRADES.filter(u => u.cats?.includes(cat))]
   .filter(u => !u.only || u.only.includes(cat));
 
-/* ---------- materiais especiais (Tabela 3-9) ---------- */
+/* ---------- materiais especiais (Tabela 3-9 e suplementos) ---------- */
 
-const M = (label, arma, leve, pesada, escudo, esoterico) => Object.freeze({ label, price: Object.freeze({ arma, municao: arma, leve, pesada, escudo, esoterico }) });
+/** NS: o material serve na categoria, mas não é vendido (vem de criatura ou de aventura): não soma preço. */
+export const NOT_SOLD = 'NS';
+const M = (label, arma, leve, pesada, escudo, esoterico, extra = {}) => {
+  const raw = { arma, municao: arma, leve, pesada, escudo, esoterico };
+  const notSold = Object.entries(raw).filter(([, v]) => v === NOT_SOLD).map(([k]) => k);
+  const price = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v === NOT_SOLD ? 0 : v]));
+  return Object.freeze({ label, price: Object.freeze(price), notSold: Object.freeze(notSold), ...extra });
+};
+const NS = NOT_SOLD;
+/**
+ * Chaves de CONFIG.T20.specialMaterials do sistema 1.5.015. Ameaças de Arton p. 399–401 (nomes do livro: o sistema
+ * chama o lanajuste de "Ferro Coral" e a quitina razza de "Quitina Quelicerossauro"); metal arco-íris de Fim dos Tempos.
+ * `pieces`: peças do material que o item exige (materiais de criatura). Os efeitos fixos estão em melhorias-rules.js.
+ */
 export const MATERIALS = Object.freeze({
   'ruby-steel': M('Aço-rubi', 6000, 3000, 6000, 3000, 6000),
   adamant: M('Adamante', 3000, 6000, 18000, 6000, 3000),
   'everlasting-ice': M('Gelo eterno', 600, 1500, 3000, 1500, 3000),
   'dark-wood': M('Madeira Tollon', 1500, null, null, 1500, 1500),
   'red-matter': M('Matéria vermelha', 1500, 6000, 18000, 6000, 3000),
-  mithril: M('Mitral', 1500, 1500, 12000, 1500, 3000)
+  mithril: M('Mitral', 1500, 1500, 12000, 1500, 3000),
+  'monster-hull': M('Casco de monstro', 750, 750, 6000, 750, 6000, { source: 'Ameaças de Arton p. 399' }),
+  'iron-coral': M('Lanajuste', 600, 1500, 3000, 1500, 3000, { source: 'Ameaças de Arton p. 400' }),
+  silver: M('Prata', 600, 1500, 3000, 1500, 400, { source: 'Ameaças de Arton p. 400–401', note: 'Pode ser combinada com um segundo material (cada um conta como melhoria): anote o segundo na ficha.' }),
+  'dragon-leather': M('Couro de dragão', null, NS, NS, NS, NS, { source: 'JdA p. 312', pieces: { leve: 1, escudo: 1, pesada: 3, esoterico: 1 } }),
+  'kaiju-plating': M('Couraça de kaiju', NS, NS, NS, NS, NS, { source: 'Ameaças de Arton p. 399', pieces: { arma: 1, leve: 1, escudo: 1, esoterico: 1, pesada: 3 } }),
+  'bulette-leather': M('Couro de bulette', null, NS, NS, null, NS, { source: 'Ameaças de Arton p. 399–400', pieces: { leve: 1, pesada: 3, esoterico: 1 } }),
+  'sun-crystal': M('Cristal de sol', NS, NS, NS, NS, NS, { source: 'Ameaças de Arton p. 400', pieces: { arma: 1, leve: 1, pesada: 1, escudo: 1, esoterico: 1 } }),
+  'kraken-feather': M('Pena de kraken', NS, NS, NS, NS, NS, { source: 'Ameaças de Arton p. 400', pieces: { arma: 1, leve: 1, escudo: 1, esoterico: 1, pesada: 3 } }),
+  'razza-chitin': M('Quitina razza', NS, NS, NS, NS, NS, { source: 'Ameaças de Arton p. 401', pieces: { arma: 1, leve: 1, escudo: 1, esoterico: 1, pesada: 3 } }),
+  'rainbow-metal': M('Metal arco-íris', NS, NS, NS, NS, null, { source: 'Fim dos Tempos, Arco 1 p. 70', note: 'Quantidade: 1 unidade (arma leve), 2 (uma mão), 4 (duas mãos ou armadura leve), 8 (armadura pesada).' })
 });
+
+/** O material não é vendido nesta categoria (só de criatura ou de aventura)? */
+export const materialNotSold = (key, cat) => !!MATERIALS[key]?.notSold?.includes(cat);
+
+/** Texto curto para a lista de materiais: "+T$ 600", "não é vendido (3 peças)". */
+export function materialPriceLabel(key, cat) {
+  const p = materialPrice(key, cat);
+  if (p === null) return '';
+  if (!materialNotSold(key, cat)) return `+T$ ${p.toLocaleString('pt-BR')}`;
+  const n = MATERIALS[key]?.pieces?.[cat];
+  return `não é vendido${n ? ` (${n} peça${n > 1 ? 's' : ''})` : ''}`;
+}
 
 /** Preço extra do material para a categoria (null se não pode). */
 export const materialPrice = (key, cat) => MATERIALS[key]?.price?.[cat] ?? null;
@@ -241,6 +290,7 @@ export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax
     if (!u) continue;
     if (u.requires && !set.has(u.requires)) out.push(`${u.label} exige ${known.get(u.requires)?.label ?? u.requires}.`);
     if (u.requiresAny && ups.length < 2) out.push(`${u.label} exige outra melhoria.`);
+    if (u.req) { const miss = missingRequirement(k, u.req, ups, x => known.get(x)?.label ?? x); if (miss) out.push(miss); }
     if (u.excludes && set.has(u.excludes) && k < u.excludes) out.push(`Um item não pode ser ${u.label.toLowerCase()} e ${(known.get(u.excludes)?.label ?? '').toLowerCase()}.`);
   }
   if (pick.material && !set.has('specialmaterial')) out.push('Material especial exige a melhoria material especial.');
@@ -254,6 +304,7 @@ export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax
     if (ench.length > enchantMax) out.push(enchantMax ? `Você fabrica itens mágicos com até ${enchantMax} encanto(s).` : 'Você não sabe fabricar itens mágicos.');
     const req = ENCHANT_REQUIRES[CATEGORIES[cat]?.enchant] ?? {};
     for (const k of ench) if (req[k] && !ench.includes(req[k])) out.push(`${label(k)} exige ${label(req[k])}.`);
+    for (const k of ench) { const miss = missingRequirement(k, COMPENDIUM_ENCHANT_REQ[k], ench, label); if (miss) out.push(miss); }
   }
   return out;
 }
