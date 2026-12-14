@@ -242,7 +242,7 @@ async function confirmForge(actor, src, info) {
     const ups = upgradesFor(cat).map(u => `<label class="t20tk-bz-check" title="${escapeHtml(u.note ?? '')}"><input type="checkbox" name="up.${u.key}" ${pick.upgrades.includes(u.key) ? 'checked' : ''} ${had.has(u.key) ? 'disabled' : ''}> ${escapeHtml(u.label)}</label>`).join('');
     const mats = Object.entries(MATERIALS).map(([k, m]) => {
       const p = materialPrice(k, cat);
-      return p === null ? '' : `<option value="${k}" ${pick.material === k ? 'selected' : ''}>${escapeHtml(m.label)} (${materialPriceLabel(k, cat)})</option>`;
+      return p === null ? '' : `<option value="${k}" ${pick.material === k ? 'selected' : ''}>${escapeHtml(m.label)} · ${materialPriceLabel(k, cat)}</option>`;
     }).join('');
     const mat = MATERIALS[pick.material];
     const matNote = mat ? [mat.source, materialNotSold(pick.material, cat) ? `Não é vendido (vem de criatura ou de aventura)${mat.pieces?.[cat] ? `: exige ${mat.pieces[cat]} peça(s)` : ''}; o preço soma só a melhoria.` : '', mat.note].filter(Boolean).map(t => `<small class="t20tk-bz-meta">${escapeHtml(t)}</small>`).join(' ') : '';

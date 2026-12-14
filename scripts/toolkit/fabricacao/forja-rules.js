@@ -88,7 +88,8 @@ const ESOTERIC = [
   U('channeler', 'Canalizador'), U('energetic', 'Energético'), U('harmonized', 'Harmonizado'), U('specialmaterial', 'Material especial'),
   U('powerful', 'Poderoso'), U('vigilant', 'Vigilante')
 ];
-const TOOL = [U('enhanced', 'Aprimorado', { note: 'Só em ferramenta ou vestuário que modifique uma perícia.' })];
+const TOOL = [U('enhanced', 'Aprimorado', { note: 'Só em ferramenta ou vestuário que modifique uma perícia.' }),
+  U('specialmaterial', 'Material especial', { only: ['traje'], note: 'Tixonessica (Revista Tormenta20 #16).' })];
 // Melhorias de suplemento que o sistema 1.5.015 já tem na aba de melhorias (chaves do sistema).
 WEAPON.push(U('penetrating', 'Penetrante', { note: 'Ameaças de Arton p. 399.' }));
 ESOTERIC.push(U('enhancer', 'Potencializador', { note: 'O limite de PM que você pode gastar em magias aumenta em +1 (Heróis de Arton p. 240).' }));
@@ -128,8 +129,8 @@ export const upgradesFor = cat => [...(UPGRADES[cat] ?? []), ...COMPENDIUM_UPGRA
 
 /** NS: o material serve na categoria, mas não é vendido (vem de criatura ou de aventura): não soma preço. */
 export const NOT_SOLD = 'NS';
-const M = (label, arma, leve, pesada, escudo, esoterico, extra = {}) => {
-  const raw = { arma, municao: arma, leve, pesada, escudo, esoterico };
+const M = (label, arma, leve, pesada, escudo, esoterico, { prices = {}, ...extra } = {}) => {
+  const raw = { arma, municao: arma, leve, pesada, escudo, esoterico, traje: null, ...prices };
   const notSold = Object.entries(raw).filter(([, v]) => v === NOT_SOLD).map(([k]) => k);
   const price = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v === NOT_SOLD ? 0 : v]));
   return Object.freeze({ label, price: Object.freeze(price), notSold: Object.freeze(notSold), ...extra });
@@ -156,8 +157,22 @@ export const MATERIALS = Object.freeze({
   'sun-crystal': M('Cristal de sol', NS, NS, NS, NS, NS, { source: 'Ameaças de Arton p. 400', pieces: { arma: 1, leve: 1, pesada: 1, escudo: 1, esoterico: 1 } }),
   'kraken-feather': M('Pena de kraken', NS, NS, NS, NS, NS, { source: 'Ameaças de Arton p. 400', pieces: { arma: 1, leve: 1, escudo: 1, esoterico: 1, pesada: 3 } }),
   'razza-chitin': M('Quitina razza', NS, NS, NS, NS, NS, { source: 'Ameaças de Arton p. 401', pieces: { arma: 1, leve: 1, escudo: 1, esoterico: 1, pesada: 3 } }),
-  'rainbow-metal': M('Metal arco-íris', NS, NS, NS, NS, null, { source: 'Fim dos Tempos, Arco 1 p. 70', note: 'Quantidade: 1 unidade (arma leve), 2 (uma mão), 4 (duas mãos ou armadura leve), 8 (armadura pesada).' })
+  'rainbow-metal': M('Metal arco-íris', NS, NS, NS, NS, null, { source: 'Fim dos Tempos, Arco 1 p. 70', note: 'Quantidade: 1 unidade (arma leve), 2 (uma mão), 4 (duas mãos ou armadura leve), 8 (armadura pesada).' }),
+  // Materiais que o sistema não tem (itens na Biblioteca de Arton). Chave `bib-`: o Toolkit os põe em CONFIG.T20.specialMaterials.
+  'bib-aco-sillariano': M('Aço sillariano', NS, null, null, null, null, { prices: { municao: null }, source: 'Revista Tormenta20 #26 p. 17', note: 'Forjado com estilhas fullgori: cada 10 estilhas compram uma qualidade antidivina. Só funciona com o portador para quem foi feito.' }),
+  'bib-vidro-selentino': M('Vidro selentino', 600, null, null, 600, 600, { prices: { municao: null }, source: 'Revista Tormenta20 #01 p. 13', note: 'Só armas corpo a corpo. Arma: +5 em Enganação para fintar. Escudo: +1 na margem de ameaça contra quem o atacou corpo a corpo nesta rodada ou na anterior. Esotérico: +5 em Misticismo para detectar magia.' }),
+  'bib-tixonessica': M('Tixonessica', null, null, null, null, null, { prices: { municao: null, traje: 7000 }, source: 'Revista Tormenta20 #16 p. 11', note: '+2 na Defesa; o item ocupa 2 espaços.' }),
+  'bib-carapaca-de-ankthyr': M('Carapaça de ankthyr', null, 2000, 6000, 2000, null, { source: 'Bestiário de Arton p. 25', pieces: { leve: 1, escudo: 1, pesada: 3 }, note: 'Só armaduras de placas (couraça, meia armadura, armadura de placas, armadura de quitina) e escudos. Uma peça vale T$ 2.000.' }),
+  'bib-cera-de-abelha-grifo': M('Cera de abelha-grifo', null, 1500, null, 1500, null, { source: 'Bestiário de Arton p. 19', note: 'Sem penalidade de armadura em Furtividade.' }),
+  'bib-goradio': M('Gorádio', 250, null, null, null, null, { prices: { municao: null }, source: 'Dragão Brasil #184 p. 36', note: 'Só armas leves. Comer a arma (ação de movimento) dá os benefícios de um gorad quente; metade dos PV e vulnerável a fogo.' }),
+  'bib-fio-de-aco': M('Fio-de-aço', 300, null, null, null, null, { prices: { municao: null }, source: 'Dragão Brasil #184 p. 37', note: 'Só armas leves. +2 em manobras e em Atletismo para escalar. Feito com Ofício (artesão).' }),
+  'bib-chifre-de-monstro': M('Chifre de monstro', 9000, null, null, null, null, { prices: { municao: null }, source: 'Dragão Brasil #183 p. 46', note: 'Só espadas. Extrair o chifre: Sobrevivência CD 15 + ND do monstro.' }),
+  'bib-hajalbar': M('Hajalbar', 3000, null, null, null, null, { prices: { municao: null }, source: 'Dragão Brasil #183 p. 49', note: 'Só espadas de corte. Conta como mágica para RD e imunidades.' }),
+  'bib-vitarium': M('Vitarium', null, null, null, null, 4500, { source: 'Só Aventuras p. 151', note: 'Magias de cura de luz curam +1 PV por dado.' })
 });
+
+/** Materiais do Toolkit que o sistema não tem, para pôr em CONFIG.T20.specialMaterials: { chave: nome }. */
+export const EXTRA_MATERIALS = Object.freeze(Object.fromEntries(Object.entries(MATERIALS).filter(([k]) => k.startsWith('bib-')).map(([k, m]) => [k, m.label])));
 
 /** O material não é vendido nesta categoria (só de criatura ou de aventura)? */
 export const materialNotSold = (key, cat) => !!MATERIALS[key]?.notSold?.includes(cat);

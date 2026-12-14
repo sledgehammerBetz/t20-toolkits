@@ -255,6 +255,17 @@ export function melhoriasBatch(context) {
       assert.deepEqual(MR.materialChanges('leve', 'iron-coral').actor.map(c => c.value), ['5']);
     });
 
+    it('materiais que o sistema não tem (Revista T20, Bestiário, DB, Só Aventuras) entram na aba e na Forja', async () => {
+      const A = await tk('melhorias/compendio-actions.js');
+      A.addExtraMaterials();
+      for (const k of ['bib-aco-sillariano', 'bib-vidro-selentino', 'bib-tixonessica', 'bib-carapaca-de-ankthyr', 'bib-vitarium']) assert.exists(CONFIG.T20.specialMaterials[k], k);
+      assert.equal(Fr.materialPrice('bib-tixonessica', 'traje'), 7000);
+      assert.isNull(Fr.materialPrice('bib-tixonessica', 'arma'));
+      assert.deepEqual(Fr.forgeProblems('traje', { upgrades: ['specialmaterial'], material: 'bib-tixonessica', enchants: [] }), []);
+      assert.isTrue(Fr.materialNotSold('bib-aco-sillariano', 'arma'));
+      assert.deepEqual(MR.materialChanges('pesada', 'bib-carapaca-de-ankthyr').actor.map(c => c.value), ['2']);
+    });
+
     it('lê melhorias e encantos do texto da Biblioteca', () => {
       const farpada = CR.parseCompendiumAugment({ name: 'Farpada (melhoria)', system: { description: { value: '<p><strong>Melhoria para armas de corte ou perfuração.</strong> Fica sangrando. Pré-requisito: cruel.</p><p><em>Nova melhoria.</em></p>' } } });
       assert.equal(farpada.id, 'bib-farpada');

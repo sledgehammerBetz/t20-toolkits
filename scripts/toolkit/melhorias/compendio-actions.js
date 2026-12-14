@@ -5,7 +5,7 @@
 import { isSupplementPack } from '../core/supplements.js';
 import { augmentKind, parseCompendiumAugment } from './compendio-rules.js';
 import { applyCompendiumAugments } from './melhorias-rules.js';
-import { setCompendiumUpgrades, setCompendiumEnchantRequires } from '../fabricacao/forja-rules.js';
+import { setCompendiumUpgrades, setCompendiumEnchantRequires, EXTRA_MATERIALS } from '../fabricacao/forja-rules.js';
 
 const loc = v => (typeof v === 'string' && globalThis.game?.i18n ? game.i18n.localize(v) : String(v ?? ''));
 
@@ -36,4 +36,11 @@ export async function loadCompendiumAugments(gameRef = globalThis.game) {
   setCompendiumEnchantRequires(out.enchantRequires);
   loaded = Object.freeze(entries);
   return entries.length;
+}
+
+/** Materiais especiais que o sistema não tem (aço sillariano, vidro selentino...) na lista de materiais da aba do item. */
+export function addExtraMaterials(T20 = globalThis.CONFIG?.T20) {
+  if (!T20) return 0;
+  Object.assign(T20.specialMaterials ??= {}, EXTRA_MATERIALS);
+  return Object.keys(EXTRA_MATERIALS).length;
 }
