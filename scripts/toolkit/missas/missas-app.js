@@ -8,7 +8,7 @@ import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { watchActor } from '../ui/live-refresh.js';
-import { MISSA_ITEMS } from './missas-rules.js';
+import { MISSA_ITEMS, ATTR_LABEL, ATTR_SHORT } from './missas-rules.js';
 import { celebrantInfo, candidates, buildPlan, celebrate, SETTING_PAY } from './missas-actions.js';
 import { toTC, canAfford } from '../core/wallet.js';
 
@@ -37,7 +37,7 @@ export class MissasApp extends ApplicationV2 {
     super({ id: `t20tk-missas-${actor?.id ?? 'livre'}`, ...options });
     this.actor = actor;
     this._hooks = [];
-    this.sel = { missas: new Set(pick ? [pick] : []), people: new Set(actor ? [actor.uuid] : []), cathedral: false, cajado: true, incenso: false, power: '', all: false };
+    this.sel = { missas: new Set(pick ? [pick] : []), people: new Set(actor ? [actor.uuid] : []), cathedral: false, cajado: true, incenso: false, power: '', all: false, attr: '' };
     this.info = null;
     this.people = [];
     this.busy = false;
@@ -50,7 +50,7 @@ export class MissasApp extends ApplicationV2 {
 
   async _prepareContext() {
     if (this.actor) {
-      this.info = await celebrantInfo(this.actor, { all: this.sel.all && game.user.isGM });
+      this.info = await celebrantInfo(this.actor, { all: this.sel.all && game.user.isGM, attr: this.sel.attr });
       this.people = await candidates(this.actor);
       const known = new Set(this.info.known.filter(k => k.known).map(k => k.missa.id));
       for (const id of [...this.sel.missas]) if (!known.has(id)) this.sel.missas.delete(id);
@@ -74,7 +74,7 @@ export class MissasApp extends ApplicationV2 {
     const known = info.known.filter(k => k.known);
     if (!known.length && !game.user.isGM) return toolFrame(frame, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">A ficha não tem nenhum poder de Missa (Clérigo: Missa: Bênção da Vida, Chamado às Armas…). Adicione o poder e volte aqui.</p></div>');
     const plan = this.#plan();
-    frame.chips = [{ ico: 'user', text: `Nível ${info.level} · Sab ${info.sab >= 0 ? '+' : ''}${info.sab}` }, info.god ? { ico: 'sun', text: info.god } : null, info.master ? { ico: 'star', text: 'Mestre Celebrante' } : null].filter(Boolean);
+    frame.chips = [{ ico: 'user', text: `Nível ${info.level} · ${ATTR_SHORT[info.attr]} ${info.sab >= 0 ? '+' : ''}${info.sab}` }, info.god ? { ico: 'sun', text: info.god } : null, info.master ? { ico: 'star', text: 'Mestre Celebrante' } : null].filter(Boolean);
     frame.stats = [{ ico: 'coins', label: 'Custo', value: `T$ ${plan.cost}` }, { ico: 'users', label: 'Pessoas', value: `${this.sel.people.size}/${plan.max}` }, { ico: 'clock', label: 'Duração', value: plan.days > 1 ? `${plan.days} dias` : '1 dia' }];
     return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${this.#renderMissas(info, plan)}${this.#renderPeople(plan)}</div><aside class="t20tk-gr-side">${this.#renderSide(info, plan)}</aside></div>`);
   }
@@ -120,6 +120,9 @@ export class MissasApp extends ApplicationV2 {
     if (info.cathedral) toggles.push(`<label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" data-missa-opt="cathedral" ${this.sel.cathedral ? 'checked' : ''} ${info.cathedral.left ? '' : 'disabled'}> Catedral (${escapeHtml(info.cathedral.name)}): dobrar ${info.cathedral.left ? '— 1×/dia' : '— já usada hoje'}</label>`);
     if (info.cajado) toggles.push(`<label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" data-missa-opt="cajado" ${this.sel.cajado ? 'checked' : ''}> ${escapeHtml(info.cajado.name)}: ${escapeHtml(MISSA_ITEMS.cajado.text)}</label>`);
     if (info.incenso) toggles.push(`<label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" data-missa-opt="incenso" ${this.sel.incenso ? 'checked' : ''}> Gastar ${escapeHtml(info.incenso.name)} (${info.incenso.qty}): ${escapeHtml(MISSA_ITEMS.incenso.text)}</label>`);
+    const attrPick = info.attrOptions.length > 1
+      ? `<label class="t20tk-missa-field"><span>Atributo das Missas (Clérigo e Usurpador)</span><select data-missa-attr>${info.attrOptions.map(k => `<option value="${k}" ${k === info.attr ? 'selected' : ''}>${ATTR_LABEL[k]}${k === 'car' ? ' (Usurpador)' : ' (Clérigo)'}</option>`).join('')}</select></label>`
+      : info.attr === 'car' ? `<p class="t20tk-bz-note">${escapeHtml(info.attrReason)} Pessoas, Bênção da Vida e Elevação do Espírito usam Carisma.</p>` : '';
     const needsPower = this.sel.missas.has('compartilhar');
     const power = needsPower ? `<label class="t20tk-missa-field"><span>Poder concedido (Compartilhar Milagre)</span><select data-missa-power><option value="">Escolha…</option>${info.granted.map(g => `<option value="${escapeHtml(g.id)}" ${g.id === this.sel.power ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('')}</select></label>` : '';
     const chosen = plan.missas.map(b => `<span class="t20tk-gr-qty t20tk-loja-circle">${ico(MISSA_ICO[b.id] ?? 'star')}${escapeHtml(b.name)}</span>`).join('');
@@ -131,7 +134,7 @@ export class MissasApp extends ApplicationV2 {
     return `<h4 class="t20tk-gr-sidehead">${ico('sun')}Sua Missa</h4>
       <div class="t20tk-loja-card is-in t20tk-golpe-mine"><span class="t20tk-loja-card-top"><span class="t20tk-loja-tile">${ico('sun')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(this.actor.name)}</b><small>${plan.missas.length ? `${plan.missas.length} poder${plan.missas.length > 1 ? 'es' : ''} de Missa` : 'escolha as Missas'}</small></span></span>${chosen ? `<span class="t20tk-golpe-chips">${chosen}</span>` : ''}</div>
       <ul class="t20tk-gr-kv">${kv('coins', 'Materiais', `T$ ${plan.cost}`)}${kv('users', 'Pessoas', `${this.sel.people.size} / ${plan.max}`, this.sel.people.size > plan.max ? 'warn' : '')}${kv('star', 'Benefícios', doubles.length ? `×${plan.factor} (${doubles.join(', ')})` : 'normais', doubles.length ? 'ok' : '')}${kv('clock', 'Até', plan.days > 1 ? `daqui a ${plan.days} dias` : 'o fim do dia')}</ul>
-      ${toggles.join('')}${power}
+      ${attrPick}${toggles.join('')}${power}
       ${problems.length ? `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}${escapeHtml(problems.join(' '))}</p>` : `<p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Pronto: uma hora de cerimônia e os efeitos entram na ficha de cada participante.</p>`}
       <p class="t20tk-bz-note">A mesma criatura só recebe a mesma Missa uma vez por dia. Desfazer fica no cartão do chat.</p>
       <span class="t20tk-gr-tabsfill"></span>
@@ -143,6 +146,7 @@ export class MissasApp extends ApplicationV2 {
   _onRender() {
     const root = this.element;
     for (const el of root.querySelectorAll('[data-missa-opt]')) el.addEventListener('change', ev => { this.sel[ev.target.dataset.missaOpt] = ev.target.checked; this.render(); });
+    root.querySelector('[data-missa-attr]')?.addEventListener('change', ev => { this.sel.attr = ev.target.value; this.render(); });
     root.querySelector('[data-missa-power]')?.addEventListener('change', ev => { this.sel.power = ev.target.value; this.render(); });
     root.querySelector('[data-missa-all]')?.addEventListener('change', ev => { this.sel.all = ev.target.checked; this.render(); });
   }
@@ -179,7 +183,7 @@ export class MissasApp extends ApplicationV2 {
     if (this.busy) return;
     this.busy = true; this.render();
     try {
-      const r = await celebrate(this.actor, { missas: [...this.sel.missas], participants: [...this.sel.people], cathedral: this.sel.cathedral, cajado: this.sel.cajado, incenso: this.sel.incenso, power: this.sel.power || null, all: this.sel.all });
+      const r = await celebrate(this.actor, { missas: [...this.sel.missas], participants: [...this.sel.people], cathedral: this.sel.cathedral, cajado: this.sel.cajado, incenso: this.sel.incenso, power: this.sel.power || null, all: this.sel.all, attr: this.info?.attr });
       if (!r.queued) ui.notifications.info(`Missa celebrada: ${r.plan.missas.map(b => b.name).join(', ')}.`);
       this.sel.missas.clear();
     } catch (error) {
