@@ -205,8 +205,8 @@ if (globalThis.Hooks?.once) {
     installSocket();
     try { paintChatSkin(); } catch(error) { console.warn('[T20 Toolkit] Visual do chat:',error); }
     try { applyHomebrew(); } catch(error) { console.warn('[T20 Toolkit] Homebrew:',error); }
-    // Melhorias e encantos da Biblioteca de Arton (Heróis, Deuses, Vectora) na aba do item e na Forja.
-    import('./melhorias/compendio-actions.js').then(m=>m.loadCompendiumAugments()).catch(error=>console.warn('[T20 Toolkit] Melhorias dos compêndios:',error));
+    // Materiais que o sistema não tem e melhorias e encantos da Biblioteca de Arton (Heróis, Deuses, Vectora) na aba do item e na Forja.
+    import('./melhorias/compendio-actions.js').then(m=>{ m.addExtraMaterials(); return m.loadCompendiumAugments(); }).catch(error=>console.warn('[T20 Toolkit] Melhorias dos compêndios:',error));
     try {
       const m=await migrateLegacyWorldSettings();
       if (m.copied?.length) console.info('[T20 Toolkit] Preferências antigas copiadas:',m.copied);

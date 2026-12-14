@@ -286,6 +286,8 @@ const CHA_SKILLS = ['ades', 'atua', 'dipl', 'enga', 'joga'];
  * - Couro de bulette: armadura leve redução de ácido 5, pesada 10.
  * - Quitina razza: armadura leve e escudo +2 em Percepção e Defesa +1; pesada +5 e +2.
  * - Couro de dragão: armadura leve e escudo Defesa +1; pesada +2.
+ * - Carapaça de ankthyr: armadura leve e escudo RD 1, pesada RD 2. Chifre de monstro: multiplicador de crítico +1.
+ *   Hajalbar: +2 de dano de essência. Tixonessica: vestuário com Defesa +2.
  */
 export function materialChanges(cat, material) {
   const use = [];
@@ -319,6 +321,19 @@ export function materialChanges(cat, material) {
       break;
     case 'dragon-leather':
       if (armor) actor.push(change('system.attributes.defesa.bonus', heavy ? 2 : 1));
+      break;
+    // Bestiário de Arton p. 25; Dragão Brasil #183 p. 46 e 49; Revista Tormenta20 #16 p. 11.
+    case 'bib-carapaca-de-ankthyr':
+      if (armor) actor.push(change('system.tracos.resistencias.dano.value', heavy ? 2 : 1));
+      break;
+    case 'bib-chifre-de-monstro':
+      if (weapon) use.push(change('criticoX', 1));
+      break;
+    case 'bib-hajalbar':
+      if (weapon) use.push(change('dano', '2[essencia]'));
+      break;
+    case 'bib-tixonessica':
+      if (cat === 'traje') actor.push(change('system.attributes.defesa.bonus', 2));
       break;
     default:
   }
