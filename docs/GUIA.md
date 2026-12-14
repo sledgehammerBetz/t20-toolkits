@@ -1,32 +1,48 @@
 # Guia do T20 Toolkit
 
-Um passeio por cada ferramenta, com capturas de tela. As capturas são da 0.13.0-beta.1 com o tema escuro do Foundry; no tema claro as janelas mudam só de cor. Para as macros, veja [Macros e API](MACROS.md).
+Um passeio por cada ferramenta, com capturas de tela. As capturas são da 0.16.0-beta.3 com o tema escuro e o preset Rubro; com outro tema ou preset, as janelas mudam só de cor. Para as macros, veja [Macros e API](MACROS.md).
 
-**Para o jogador:** [Abrir o Toolkit](#abrir-o-toolkit) · [Início](#início) · [Planejador](#planejador) · [Buscador de Magias](#buscador-de-magias) · [Grimório](#grimório) · [Escriba Arcano](#escriba-arcano) · [Usurpador](#usurpador) · [Engenhocas](#engenhocas) · [Fabricação](#fabricação) · [Golpe Pessoal](#golpe-pessoal) · [Loja](#loja) · [Grupo](#grupo) · [Bases](#bases) · [Negócios](#negócios) · [Domínios](#domínios)
+**Para o jogador:** [Abrir o Toolkit](#abrir-o-toolkit) · [Início](#início) · [Planejador](#planejador) · [Buscador de Magias](#buscador-de-magias) · [Grimório](#grimório) · [Escriba Arcano](#escriba-arcano) · [Usurpador](#usurpador) · [Golpe Pessoal](#golpe-pessoal) · [Missas](#missas) · [Engenhocas](#engenhocas) · [Fabricação](#fabricação) · [Automações](#automações) · [Loja](#loja) · [Grupo](#grupo) · [Bases](#bases) · [Negócios](#negócios) · [Domínios](#domínios) · [Aparência](#aparência) · [Ficha modular](#ficha-modular) · [Melhorias e encantos](#melhorias-e-encantos)
 
-**Para o mestre:** [Encontros](#encontros) · [Regras da mesa](#regras-da-mesa) · [Relatar problema](#relatar-problema)
+**Para o mestre:** [Encontros](#encontros) · [Painel do Mestre](#painel-do-mestre) · [Homebrew do mestre](#homebrew-do-mestre) · [Regras da mesa](#regras-da-mesa) · [Relatar problema](#relatar-problema)
 
-Ferramentas sem janela própria (Mesa, Automações de poderes e Homebrew do mestre) estão descritas no [README](../README.md#ferramentas).
+As partes sem janela própria (Mesa, Combate automático e Automações de poderes) estão descritas no [README](../README.md#ferramentas).
 
 ---
 
 ## Abrir o Toolkit
 
-Na ficha do personagem, clique no ícone de **livro aberto** (Toolkit) no topo da janela. Também dá para abrir por macro com `game.t20Toolkit.open()`.
+Na ficha do personagem, clique em **Toolkit** (ícone de livro aberto) no topo da janela. Também dá para abrir por macro com `game.t20Toolkit.open()`.
 
 ![Ficha do personagem com o botão Toolkit no topo](img/botao-toolkit-na-ficha.webp)
 
-A barra de ícones à esquerda de toda janela do Toolkit leva às outras ferramentas sem fechar a atual. Embaixo ficam as ferramentas do mestre: Homebrew (frasco) e Regras da mesa (balança).
+Todas as ferramentas abrem na mesma janela. O **menu lateral** troca de ferramenta sem abrir outra janela e tem três grupos:
+
+- **Personagem:** Planejador, Buscador, Grimório, Escriba, Usurpador, Golpe Pessoal, Missas, Engenhocas, Fabricação e Automações.
+- **Grupo e mundo:** Loja, Grupo, Bases, Negócios e Domínios. O mestre vê também Encontros.
+- **Mestre** (só o mestre vê): Painel do Mestre, Homebrew e Regras da mesa.
+
+No pé do menu fica o cartão do personagem: clique no retrato para abrir a ficha, e na paleta para abrir a [Aparência](#aparência).
+
+Na barra de título da janela ficam três botões: o **sino** leva ao Início (avisos e pendências), a **paleta** abre a Aparência e o **traço** minimiza a janela.
+
+![Menu lateral do Toolkit](img/menu-lateral.webp)
+
+Quem preferir uma janela por ferramenta desliga **Janela única do T20 Toolkit** nas Configurações do módulo. Aí cada ferramenta abre na sua janela, com um trilho de ícones à esquerda no lugar do menu.
 
 ## Início
 
-O painel do personagem: classe e nível, atributos, PV e PM, e as **pendências** com um botão para cada uma (poder do próximo nível, magias para aprender, grimório do dia). Em **Ferramentas deste personagem** aparecem só as que fazem sentido para a ficha; as outras ficam em *Outras ferramentas*.
+O painel do personagem. No topo: nome, classes, raça e origem, a devoção, quantas pendências há, e os quadros de PV, PM, Tibares e Nível.
+
+- **Continuar:** um cartão para cada ferramenta que precisa de você, com um botão que leva direto à solução (Planejar, Escolher magias, Estudar, Celebrar e outros). Os marcados como **Pendente** são os que travam algo.
+- **Todas as ferramentas:** as que fazem sentido para a ficha vêm primeiro.
+- **Painel da direita:** classe, raça, origem, divindade e atributos, o botão **Abrir ficha** e a caixa da beta (Relatar problema da beta, o link do canal, a versão do Toolkit e do sistema).
+
+Aberto sem personagem, o Início lista os seus personagens para escolher.
 
 ![Início do Toolkit](img/inicio-t20-toolkit.webp)
 
-O painel antigo, com todas as ferramentas agrupadas, continua disponível por `game.t20Toolkit.hub.open()`.
-
-![Painel de ferramentas](img/painel-de-ferramentas-hub.webp)
+O painel antigo, com todas as ferramentas em cartões, ainda abre por `game.t20Toolkit.hub.open()`.
 
 ## Planejador
 
@@ -38,11 +54,17 @@ Os atributos seguem o método que o mestre liberou em Regras da mesa (pontos, 4d
 
 ![Planejador, atributos por pontos](img/planejador-criacao-atributos.webp)
 
-**Níveis 2 a 20:** escolha a classe de cada nível (ou multiclasse), os poderes com os pré-requisitos conferidos, e aplique um nível por vez com **Aplicar à ficha**. Fichas que já existiam aparecem como "Na ficha, sem registro".
+Depois da criação, a tela tem três partes:
+
+- **Jornada**, à esquerda: os 20 níveis, cada um com a classe e o que ganha. A cor diz se o nível está na ficha, planejado ou com escolha faltando. Clique num nível para abrir.
+- **O nível escolhido**, no meio, com as abas **Subir de nível**, **Criar personagem**, **Retreino** e **Registro retroativo**, e as setas para o nível anterior e o próximo. Escolha a classe do nível (ou multiclasse) e os poderes, com os pré-requisitos conferidos.
+- **Prévia**, à direita: PV, PM, Defesa, atributos e os avisos dos níveis que ainda pedem escolha. No fim da Prévia ficam os botões do nível, como **Aplicar à ficha**, que aplica um nível por vez.
+
+Fichas que já existiam aparecem como "Na ficha, sem registro".
 
 ![Planejador, próximos níveis](img/planejador-niveis.webp)
 
-**De onde veio cada coisa:** para fichas antigas, diga se cada poder veio da raça, da origem, da devoção ou de um ganho extra. Nada é criado nem apagado; só registra, para o Planejador contar as vagas certo.
+**De onde veio:** para fichas antigas, o link **De onde veio** na Jornada abre uma página para dizer se cada poder veio da raça, da origem, da devoção ou de um ganho extra. Nada é criado nem apagado; só registra, para o Planejador contar as vagas certo. Com os ganhos fora da progressão ligados em Regras da mesa, aparece também o link **Ganhos extras**.
 
 ![Planejador, origem dos poderes](img/planejador-de-onde-veio.webp)
 
@@ -54,21 +76,23 @@ Todas as magias dos compêndios ativos, com busca, filtros e círculo. **Só o q
 
 ## Grimório
 
-Memorização diária do Mago (JdA p. 37): marque metade das magias que conhece e clique em **Estudar grimório (1 hora)**. Só as memorizadas podem ser lançadas no dia. A opção ao lado avança o relógio do mundo em 1 hora.
+Memorização diária do Mago (JdA p. 37): marque metade das magias que conhece e clique em **Estudar e memorizar** no painel Estudo do dia. Só as memorizadas podem ser lançadas no dia, e a troca só vale no próximo estudo.
+
+O mestre vê duas opções a mais: **Avançar o relógio do mundo em 1 hora** (marcada, o estudo passa o relógio) e **Liberar memorização**, que deixa estudar de novo no mesmo dia.
 
 ![Grimório](img/grimorio.webp)
 
 ## Escriba Arcano
 
-Copiar magias para o grimório (JdA p. 38): 1 dia de trabalho e T$ 250 por PM. A janela confere os requisitos (Caminho do Arcanista: Mago, o poder e Ofício escriba), mostra o dinheiro e cobra ao copiar.
+Copiar magias para o grimório (JdA p. 38): 1 dia de trabalho e T$ 250 por PM. A janela confere os requisitos (Caminho do Arcanista: Mago, o poder e Ofício escriba), mostra o dinheiro e cobra ao copiar. Magia copiada não gasta escolha de nível.
 
-Dos **pergaminhos no inventário**:
+Aba **Pergaminhos**, com os pergaminhos do inventário:
 
-![Escriba, pergaminhos no inventário](img/escriba-pergaminhos.webp)
+![Escriba, pergaminhos](img/escriba-pergaminhos.webp)
 
-Do **grimório de outro mago**, com a lista completa de magias arcanas:
+Aba **Grimórios**, com a lista completa de magias arcanas e os filtros, para copiar do grimório de outro mago:
 
-![Escriba, grimório de outro mago](img/escriba-grimorio-de-outro-mago.webp)
+![Escriba, grimórios](img/escriba-grimorios.webp)
 
 ## Usurpador
 
@@ -79,6 +103,8 @@ Para a classe Usurpador (Heróis de Arton p. 40). Em **Usurpar**, cada magia div
 Em **Poder Capturado**, monte o repertório de pares deus + poder concedido (um por nível a partir do 4º) e use com o teste de Enganação CD 20 (+5 a cada uso no mesmo dia).
 
 ![Usurpador, Poder Capturado](img/usurpador-poder-capturado.webp)
+
+No 20º nível entra o **Roubo Divino**: depois do teste, cada 10 pontos tiram 1 PM do custo e somam +1 na CD da magia.
 
 ## Engenhocas
 
@@ -112,7 +138,7 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 ![Fabricação, poções e pergaminhos](img/fabricacao-pocoes-e-pergaminhos.webp)
 
-**Forja:** aprimore um item da ficha ou forje um novo, escolhendo melhorias (Fabricar Item Superior) e encantos (Fabricar Item Mágico).
+**Forja:** aprimore um item da ficha ou forje um novo, escolhendo melhorias (Fabricar Item Superior), material especial e encantos (Fabricar Item Mágico). Com a Biblioteca de Arton, entram os materiais do Ameaças de Arton, o metal arco-íris e os que o sistema não tem (aço sillariano, vidro selentino, gorádio e outros). Vestuário também aceita material especial.
 
 ![Fabricação, forja](img/fabricacao-forja.webp)
 
@@ -120,13 +146,23 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 **Lista:** o botão **Lista** em Receitas e em Poções e pergaminhos põe o item numa lista de fabricação. A aba mostra cada item com CD, teste (Escolher 10 quando já basta, senão rola), chance, matéria-prima e tempo, e soma o custo, o tempo de trabalho e os sucessos esperados. **2×** faz duas unidades com −5. **Fabricar tudo** paga a matéria-prima de uma vez (dá para desmarcar), faz cada teste, entrega o que deu certo e posta um cartão só; o mestre pode avançar o relógio pelo tempo total.
 
+![Fabricação, lista](img/fabricacao-lista.webp)
+
 **Refeições:** os pratos especiais do inventário com o benefício de cada um. **Comer** aplica o efeito do dia; **Novo dia** encerra as refeições.
 
 ![Fabricação, refeições](img/fabricacao-refeicoes.webp)
 
+## Automações
+
+Os contadores das automações e os efeitos temporários que o Toolkit pôs: Marca da Presa, Sangue dos Inimigos, Sanguinário, Combinações, PM do Golpe Pessoal na rodada, venenos, usos por rodada, cena ou dia, e as magias com duração ou sustentadas. Tudo some sozinho no turno certo.
+
+As abas **Todos**, **Meus** e **Nos inimigos** filtram a lista; o topo conta quantos efeitos expiram logo. Em cada linha, **Corrigir** abre um campo para o número certo, e dá para esquecer um contador ou encerrar um efeito em todos os alvos. **Encerrar todos os efeitos** limpa tudo de uma vez.
+
+![Automações](img/automacoes.webp)
+
 ## Golpe Pessoal
 
-Para o Guerreiro. Dê um nome, escolha a arma e marque os efeitos (Jogo do Ano e Heróis de Arton). O topo soma o custo em PM e confere o limite por rodada. O golpe aparece na janela de ataque da arma; os efeitos automáticos dizem o que o Toolkit faz sozinho.
+Para o Guerreiro. Dê um nome, escolha a arma e marque os **Efeitos** (Jogo do Ano e Heróis de Arton) e as **Limitações**, que baixam o custo. O topo soma o custo em PM e confere o limite por rodada. O golpe aparece na janela de ataque da arma; os efeitos automáticos dizem o que o Toolkit faz sozinho.
 
 ![Golpe Pessoal](img/golpe-pessoal.webp)
 
@@ -138,13 +174,27 @@ Os temporários não acumulam: se duas coisas dão PV temporários, fica o maior
 
 Para o Clérigo. Usar um poder de Missa na ficha (ou abrir pelo Toolkit) mostra as Missas que você conhece, as que faltam e por quê, e quem pode participar: você, o grupo e os tokens da cena. O lado mostra o custo (T$ 25 por Missa), o limite de pessoas, o dobro do Mestre Celebrante e da Catedral (uma vez por dia) e o Cajado de Pastor e o Incenso. **Celebrar** cobra, aplica os efeitos por um dia e posta o cartão no chat. Quem já recebeu a mesma Missa hoje fica de fora. Superar as Limitações vira um botão +1d6 nos testes de d20 do participante; Compartilhar Milagre e Desfazer ficam no cartão. Os efeitos e os PV/PM temporários dados saem quando o dia passa. O Usurpador celebra com Carisma no lugar de Sabedoria (limite de pessoas, Bênção da Vida e Elevação do Espírito; Heróis de Arton p. 41); com Clérigo e Usurpador na mesma ficha, a janela deixa escolher o atributo.
 
+![Missas](img/missas.webp)
+
 ## Loja
 
-Compra e venda com o dinheiro da ficha, com troco. A aba **Magias** faz pergaminhos e poções de qualquer magia dos compêndios a T$ 30 × PM²; na poção você escolhe os aprimoramentos, que somam no PM (o mestre liga a aba e o círculo máximo na aba Mestre). O botão **Superior…** da Vitrine vende armas, armaduras, escudos e outros itens com melhorias, material especial e, se a loja vende itens mágicos, encantos, pelo preço do livro; a aba **Aprimorar** acrescenta melhorias e encantos a um item da ficha, e você paga a diferença entre o preço novo e o antigo. Com o **troco realista** (Regras da mesa, ligado por padrão) o dia a dia é em prata: abaixo do limiar de ouro (padrão T$ 1.000) paga-se com prata e cobre, e acima dele com ouro primeiro; o cartão mostra as moedas entregues e o troco. O **monitor de dinheiro** (Regras da mesa, desligado por padrão) sussurra ao mestre um cartão quando as moedas de uma ficha mudam fora da Loja, da Fabricação e da Forja.
+Compra e venda com o dinheiro da ficha, com troco. As abas são Vitrine, Magias, Aprimorar, Vender, Balcão e, para o mestre, Mestre.
 
-**Vitrine:** o catálogo, com busca e categorias. **Pôr no balcão** separa o item para comprar.
+- **Magias** faz pergaminhos e poções de qualquer magia dos compêndios a T$ 30 × PM²; na poção você escolhe os aprimoramentos, que somam no PM. O mestre liga a aba e o círculo máximo na aba Mestre.
+- **Aprimorar** acrescenta melhorias e encantos a um item da ficha, e você paga a diferença entre o preço novo e o antigo.
+- **Porcentagens**, no Balcão e em Vender, mostra quanto do preço do livro você paga e recebe agora (loja, barganha e poderes), com um ajuste manual para o que o sistema não sabe.
+- **Poderes e negócios que mudam preço** entram sozinhos: Negociação, Comerciante, Contatos no Submundo, Quebra-galho, Membro do Principado, Fornecedor de Smokestone, Autoridade Eclesiástica e Negociante Nato, e o Bazar, a Forjaria e o Empório dos negócios e domínios do personagem.
+- **Tirou sem querer?** Tirar um item do balcão ou da vitrine mostra um aviso com **Desfazer** por 8 segundos no canto da janela.
+
+Com o **troco realista** (Regras da mesa, ligado por padrão) o dia a dia é em prata: abaixo do limiar de ouro (padrão T$ 1.000) paga-se com prata e cobre, e acima dele com ouro primeiro; o cartão mostra as moedas entregues e o troco. O **monitor de dinheiro** (Regras da mesa, desligado por padrão) sussurra ao mestre um cartão quando as moedas de uma ficha mudam fora da Loja, da Fabricação e da Forja.
+
+**Vitrine:** o catálogo, com busca e categorias. **Adicionar** põe o item no balcão. A estrela no cartão do item abre a versão **superior** (melhorias, material especial e, se a loja vende itens mágicos, encantos), pelo preço do livro.
 
 ![Loja, vitrine](img/loja-vitrine.webp)
+
+![Loja, magias](img/loja-magias.webp)
+
+![Loja, aprimorar](img/loja-aprimorar.webp)
 
 **Vender:** os itens da ficha com o valor que a loja paga.
 
@@ -154,7 +204,7 @@ Compra e venda com o dinheiro da ficha, com troco. A aba **Magias** faz pergamin
 
 ![Loja, balcão](img/loja-balcao.webp)
 
-**Mestre:** nome da loja, mercadoria (catálogo completo ou só a vitrine montada arrastando itens), preços, quanto paga por usados, Vontade do negociante e o que ela vende.
+**Mestre:** nome da loja, mercadoria (catálogo completo ou só a vitrine montada arrastando itens), preços, quanto paga por usados, Vontade do negociante, o que ela vende e o deus do templo (para a Autoridade Eclesiástica).
 
 ![Loja, configuração do mestre](img/loja-mestre.webp)
 
@@ -230,6 +280,32 @@ Pelas regras de Heróis de Arton (p. 314–327). O resumo do domínio (regente, 
 
 ![Domínios, novo domínio](img/dominios-novo-dominio.webp)
 
+## Aparência
+
+Pela paleta na barra de título ou no cartão do personagem. Vale só para você: muda todas as janelas do Toolkit e não muda o que os outros jogadores veem.
+
+- **Modo:** Claro, Escuro ou Seguir o Foundry.
+- **Tamanho da interface:** Compacto, Normal, Grande ou Muito grande.
+- **Preset:** 10 combinações de cores. Rubro (o padrão), Arcano, Floresta e Foundry, e uma para cada aventura: Libertação de Valkaria, Guerra Artoniana, Coração de Rubi, Duelo de Dragões, Fulgor dos Deuses e Fim dos Tempos.
+
+![Aparência](img/aparencia.webp)
+
+## Ficha modular
+
+Uma ficha a mais para personagens, opcional; a do sistema continua a padrão. Para usar, abra a configuração de ficha do ator e escolha **Ficha modular (T20 Toolkit)**. Rolagens, menu dos itens, arrastar e soltar, diário e modo de edição continuam os do sistema.
+
+- Cabeçalho com retrato, PV e PM em barra (editáveis), Defesa, deslocamento e nível.
+- Poderes agrupados por nível, tipo, ação ou em pastas suas, com filtro, Usar, favorito e a etiqueta do nível do Planejador.
+- O botão **Personalizar** muda o layout só para você: cada bloco vira aba ou seção, a ordem muda arrastando, a densidade pode ser confortável ou compacta, e dá para salvar como modelo.
+
+![Ficha modular](img/ficha-modular.webp)
+
+## Melhorias e encantos
+
+Na ficha de uma arma, armadura ou escudo, a aba de melhorias ganha a conta do preço (preço base, melhorias, material especial e encantos), a CD extra de fabricação, os PM sacrificados e o que não fecha com as regras. Encantos e materiais de bônus fixo viram efeitos na ficha. Flamejante, Elétrica, Drenante e Sanguinária põem um cartão no chat depois do ataque. A lista completa está no [README](../README.md#ferramentas).
+
+![Aba de melhorias do item](img/melhorias-aba-do-item.webp)
+
 ## Encontros
 
 Só o mestre. À esquerda, as ameaças dos compêndios (e fichas de NPC arrastadas para cá) com filtros de ND, papel, tipo e fonte. À direita, o encontro: ND, dificuldade para o nível do grupo e XP. **Montar por estrutura** sugere criaturas para um ND alvo. Cada criatura pode virar **Chefe Final** ou **Bando**. Embaixo: colocar na cena, rolar tesouro, dar XP e salvar.
@@ -244,6 +320,29 @@ No diretório de atores, o menu de uma ameaça tem **Chefe Final…**: escolha a
 
 ![Encontros salvos](img/encontros-salvos.webp)
 
+## Painel do Mestre
+
+Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, PM, Defesa e condições. Marque quem vai receber (**Do mapa**, **Todos** ou **Nenhum**) e use:
+
+- **Em lote:** dano, metade, dobro, cura (com a RD do tipo), gastar ou recuperar PM.
+- **Condição:** aplicar ou tirar.
+- **Pedir teste:** de perícia ou resistência, para os marcados.
+- **Ritmo:** Encerrar cena, Descanso e Passar os dias.
+- **Pedidos sem mestre:** o que os jogadores pediram com você desconectado (estoque, entregas, testes, dano, efeitos de magia, Bases, Negócios, Domínios). Faça um a um ou **Fazer todos**.
+- **Registro do combate**, com o resumo no fim, e **Desfazer** das últimas 30 mudanças de PV, PM e efeitos.
+
+Também abre por `game.t20Toolkit.mestre.open()`.
+
+![Painel do Mestre](img/painel-do-mestre.webp)
+
+## Homebrew do mestre
+
+Só o mestre. Crie cômodos e mobílias de base, construções de domínio, ativos de negócio, tesouros por ND, melhorias e encantos. Cada um entra no catálogo da ferramenta certa (Bases, Domínios, Negócios, tesouro do Grupo e dos Encontros, aba de melhorias do item e Forja), com pré-requisitos, custo e bônus na ficha. Ao editar, um quadro mostra como o item vai aparecer lá.
+
+**Exportar** e **Importar** levam o homebrew de um mundo para outro em JSON.
+
+![Homebrew do mestre](img/homebrew.webp)
+
 ## Regras da mesa
 
 Só o mestre. Na seção Mesa: o cartão de dano tem **Desfazer** e, depois de desfeito, **Refazer**; a rolagem trocada pelo chat ganha o resultado original riscado; e, ao posicionar a área de uma magia, **Alt + roda do mouse** aumenta ou diminui o molde.
@@ -252,8 +351,12 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 
 ![Regras da mesa](img/regras-da-mesa.webp)
 
+A configuração guiada tem uma tela de boas-vindas e três passos: estilo de criação, ferramentas de jogo e desempenho (perfil Completo ou Leve), e o resumo.
+
+![Configuração guiada](img/regras-configuracao-guiada.webp)
+
 ## Relatar problema
 
-No Início, **Relatar problema** (ou `game.t20Toolkit.report()`). O relato já vem com as versões, os módulos ativos e os erros recentes; descreva o que fez, o que esperava e o que aconteceu, clique em **Copiar relato** e cole no canal da beta.
+No painel da direita do Início, **Relatar problema da beta** (ou `game.t20Toolkit.report()`). O relato já vem com as versões, os módulos ativos e os erros recentes; descreva o que fez, o que esperava e o que aconteceu, clique em **Copiar relato** e cole no canal da beta. Se o mestre configurou o link da beta, o botão **Abrir canal da beta** fica logo abaixo.
 
 ![Relatar problema](img/relatorio-de-problema-beta.webp)
