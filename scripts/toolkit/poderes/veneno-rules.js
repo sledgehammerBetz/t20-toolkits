@@ -16,14 +16,19 @@ export const POISONS = Object.freeze([
   { id: 'nevoa', name: 'Névoa Tóxica', via: 'inalação', formula: '1d12', rounds: 3 },
   { id: 'concentrada', name: 'Peçonha Concentrada', via: 'contato', formula: '1d12', rounds: 3 },
   { id: 'potente', name: 'Peçonha Potente', via: 'contato', formula: '2d12', rounds: 3 },
-  { id: 'lich', name: 'Pó de Lich', via: 'ingestão', formula: '4d12', rounds: 5, cd: 5 }
+  { id: 'lich', name: 'Pó de Lich', via: 'ingestão', formula: '4d12', rounds: 5, cd: 5 },
+  // Heróis de Arton p. 235 e Ameaças de Arton p. 397 (itens na Biblioteca de Arton).
+  { id: 'seiva', name: 'Seiva Necrótica', via: 'contato', formula: '2d6', rounds: 3, note: 'Os PV perdidos só se recuperam com efeitos mágicos de luz.', book: 'Heróis de Arton p. 235' },
+  { id: 'ancia', name: 'Peçonha Anciã', via: 'contato', formula: '3d12', rounds: 3, ignoresImmunity: true, book: 'Ameaças de Arton p. 397' }
 ]);
 
 /** Veneno do catálogo pelo nome do item. */
 export const poisonByName = name => POISONS.find(p => fold(name).startsWith(fold(p.name))) ?? null;
 
-/** Imune a veneno: a condição envenenado ou a categoria veneno nas imunidades (`system.tracos.ic.value`). */
-export function isImmune(ic) {
+/** Imune a veneno: a condição envenenado ou a categoria veneno nas imunidades (`system.tracos.ic.value`).
+ * Com `poison.ignoresImmunity` (Peçonha Anciã), ninguém é imune. */
+export function isImmune(ic, poison = null) {
+  if (poison?.ignoresImmunity) return false;
   const list = ic instanceof Set ? [...ic] : Array.isArray(ic) ? ic : [];
   return list.some(v => ['envenenado', 'veneno'].includes(v));
 }

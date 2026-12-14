@@ -13,9 +13,10 @@ import { getToolkitTheme, paintTheme } from '../ui/theme-controller.js';
 import { coinsOf, totalTC, formatTC, pay } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
-  CATEGORIES, FORGE_SKILLS, MATERIALS, ENCHANT_TIER, forgeCategory, baseDC, upgradesFor, materialPrice, forgeRights,
+  CATEGORIES, FORGE_SKILLS, MATERIALS, ENCHANT_TIER, forgeCategory, baseDC, upgradesFor, materialPrice, materialPriceLabel, materialNotSold, forgeRights,
   upgradeLimit, enchantLimit, quarterUpgrades, currentUpgrades, forgeProblems, forgeQuote, ruined, upgradeFields, extraUpgrades, added
-} from './forja-rules.js';
+} from './forja-rules.js';
+
 import { toolkitDialog } from '../ui/dialog.js';
 
 const DialogV2 = toolkitDialog;
@@ -241,8 +242,10 @@ async function confirmForge(actor, src, info) {
     const ups = upgradesFor(cat).map(u => `<label class="t20tk-bz-check" title="${escapeHtml(u.note ?? '')}"><input type="checkbox" name="up.${u.key}" ${pick.upgrades.includes(u.key) ? 'checked' : ''} ${had.has(u.key) ? 'disabled' : ''}> ${escapeHtml(u.label)}</label>`).join('');
     const mats = Object.entries(MATERIALS).map(([k, m]) => {
       const p = materialPrice(k, cat);
-      return p === null ? '' : `<option value="${k}" ${pick.material === k ? 'selected' : ''}>${escapeHtml(m.label)} (+T$ ${p.toLocaleString('pt-BR')})</option>`;
+      return p === null ? '' : `<option value="${k}" ${pick.material === k ? 'selected' : ''}>${escapeHtml(m.label)} (${materialPriceLabel(k, cat)})</option>`;
     }).join('');
+    const mat = MATERIALS[pick.material];
+    const matNote = mat ? [mat.source, materialNotSold(pick.material, cat) ? `Não é vendido (vem de criatura ou de aventura)${mat.pieces?.[cat] ? `: exige ${mat.pieces[cat]} peça(s)` : ''}; o preço soma só a melhoria.` : '', mat.note].filter(Boolean).map(t => `<small class="t20tk-bz-meta">${escapeHtml(t)}</small>`).join(' ') : '';
     const enchList = CATEGORIES[cat].enchant ? enchantsFor(cat) : [];
     const enchs = enchList.map(e => `<label class="t20tk-bz-check"><input type="checkbox" name="en.${e.key}" ${pick.enchants.includes(e.key) ? 'checked' : ''} ${had.has(e.key) ? 'disabled' : ''}> ${escapeHtml(e.label)}</label>`).join('');
     const chip = (nm, value, on, label) => `<label class="t20tk-chip ${on ? 'is-on' : ''}"><input type="radio" name="${nm}" value="${escapeHtml(value)}" ${on ? 'checked' : ''} hidden> ${label}</label>`;
@@ -253,7 +256,7 @@ async function confirmForge(actor, src, info) {
     const lim = `Você fabrica até <b>${plan.upMax}</b> melhoria(s) neste tipo de item${plan.enchMax ? ` e itens mágicos até <b>${ENCHANT_TIER[plan.enchMax]}</b> (${plan.enchMax} encanto(s), ${escapeHtml(plan.enchSource)})` : ''}.`;
     return `<p class="t20tk-bz-note">${CATEGORIES[cat].label}${base ? ' da ficha' : ''} · preço base T$ ${(base ? baseItemPrice(base) : src.entry.price).toLocaleString('pt-BR')}. ${lim}</p>
       <div class="t20tk-wz-field"><span>Melhorias</span><div class="t20tk-fab-augs">${ups}</div>
-        ${pick.upgrades.includes('specialmaterial') ? `<label class="t20tk-pl-field">Material especial <select name="material" ${start.material ? 'disabled' : ''}><option value="">—</option>${mats}</select></label>` : ''}</div>
+        ${pick.upgrades.includes('specialmaterial') ? `<label class="t20tk-pl-field">Material especial <select name="material" ${start.material ? 'disabled' : ''}><option value="">—</option>${mats}</select></label>${matNote}` : ''}</div>
       ${enchs ? `<div class="t20tk-wz-field"><span>Encantos</span><div class="t20tk-fab-augs">${enchs}</div></div>` : ''}
       ${plan.problems.length ? `<ul class="t20tk-bz-warn">${plan.problems.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>` : ''}
       <p>Preço final <b>T$ ${quote.price.toLocaleString('pt-BR')}</b>${quote.oldPrice !== null ? ` <small>(era T$ ${quote.oldPrice.toLocaleString('pt-BR')})</small>` : ''} · <b>CD ${test.dc}</b> · tempo <b>${escapeHtml(quote.time)}</b>${quote.pm ? ` · sacrifica <b>${quote.pm} PM</b> para sempre` : ''}</p>

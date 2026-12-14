@@ -226,5 +226,57 @@ export function melhoriasBatch(context) {
       assert.notExists(CONFIG.T20.upgrades.weapon['hb-runica']);
       assert.notInclude(Fr.upgradesFor('arma').map(u => u.key), 'hb-runica');
     });
+  describe('Forja: materiais e melhorias de suplemento', function () {
+    this.timeout(60000);
+    let Fr, MR, CR;
+    before(async () => {
+      Fr = await tk('fabricacao/forja-rules.js');
+      MR = await tk('melhorias/melhorias-rules.js');
+      CR = await tk('melhorias/compendio-rules.js');
+    });
+
+    it('Penetrante, Potencializador e Multifuncional (chaves do sistema 1.5.015)', () => {
+      assert.include(Fr.upgradesFor('arma').map(u => u.key), 'penetrating');
+      assert.include(Fr.upgradesFor('esoterico').map(u => u.key), 'enhancer');
+      assert.include(Fr.upgradesFor('traje').map(u => u.key), 'multifunctional');
+      for (const k of ['penetrating', 'enhancer', 'multifunctional']) assert.exists(CONFIG.T20.weaponUpgrades[k] ?? CONFIG.T20.esotericUpgrades[k] ?? CONFIG.T20.toolUpgrades[k], k);
+    });
+
+    it('materiais do Ameaças: preço, "não é vendido" e efeitos fixos', () => {
+      for (const k of Object.keys(Fr.MATERIALS)) assert.exists(CONFIG.T20.specialMaterials[k], `chave ${k} no sistema`);
+      assert.equal(Fr.materialPrice('silver', 'esoterico'), 400);
+      assert.equal(Fr.materialPrice('iron-coral', 'pesada'), 3000);
+      assert.isNull(Fr.materialPrice('dragon-leather', 'arma'));
+      assert.isTrue(Fr.materialNotSold('razza-chitin', 'pesada'));
+      assert.equal(Fr.materialPriceLabel('razza-chitin', 'pesada'), 'não é vendido (3 peças)');
+      assert.equal(Fr.forgeQuote({ basePrice: 100, cat: 'pesada', after: { upgrades: ['specialmaterial'], material: 'razza-chitin', enchants: [] } }).price, 400);
+      const r = MR.materialChanges('pesada', 'razza-chitin');
+      assert.deepEqual(r.actor.map(c => [c.key, c.value]), [['system.pericias.perc.bonus', '5'], ['system.attributes.defesa.bonus', '2']]);
+      assert.deepEqual(MR.materialChanges('leve', 'iron-coral').actor.map(c => c.value), ['5']);
+    });
+
+    it('lê melhorias e encantos do texto da Biblioteca', () => {
+      const farpada = CR.parseCompendiumAugment({ name: 'Farpada (melhoria)', system: { description: { value: '<p><strong>Melhoria para armas de corte ou perfuração.</strong> Fica sangrando. Pré-requisito: cruel.</p><p><em>Nova melhoria.</em></p>' } } });
+      assert.equal(farpada.id, 'bib-farpada');
+      assert.deepEqual(farpada.cats, ['arma']);
+      assert.deepEqual(farpada.requires.all, ['cruel']);
+      assert.isNull(CR.parseCompendiumAugment({ name: 'Abafador (encanto)', system: { description: { value: '<p><strong>Encanto para esotéricos.</strong> x</p>' } } }), 'esotérico não tem campo de encanto');
+      const req = CR.resolveRequires(CR.parseRequires('banhado a ouro ou cravejado de gemas'), [{ key: 'golden', label: 'Banhado a Ouro' }, { key: 'gems', label: 'Cravejado de Gemas' }]);
+      assert.deepEqual(req.oneOf, ['golden', 'gems']);
+      assert.equal(CR.missingRequirement('bib-x', req, ['bib-x'], k => k), 'bib-x exige golden ou gems.');
+    });
+
+    it('com a Biblioteca ativa, as melhorias e encantos de Heróis entram na aba e na Forja', async function () {
+      if (!game.modules.get('biblioteca-de-arton')?.active) this.skip();
+      const A = await tk('melhorias/compendio-actions.js');
+      const n = await A.loadCompendiumAugments();
+      assert.isAtLeast(n, 60);
+      assert.exists(CONFIG.T20.weaponUpgrades['bib-farpada']);
+      assert.exists(CONFIG.T20.weaponEnchantments['bib-alvorada']);
+      assert.exists(CONFIG.T20.armorEnchantments['bib-egide']);
+      assert.include(Fr.forgeProblems('arma', { upgrades: ['bib-farpada'], material: '', enchants: [] }).join(' '), 'Farpada exige');
+      assert.deepEqual(Fr.forgeProblems('arma', { upgrades: ['bib-farpada', 'cruel'], material: '', enchants: [] }), []);
+    });
+  });
   });
 }

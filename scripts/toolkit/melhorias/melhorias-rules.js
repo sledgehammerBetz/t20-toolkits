@@ -15,6 +15,7 @@ import {
   ENCHANT_TIER, MAX_UPGRADES, MAX_ENCHANTS
 } from '../fabricacao/forja-rules.js';
 import { ITEM_TARGETS, ID_PREFIX } from '../homebrew/homebrew-rules.js';
+import { COMPENDIUM_PREFIX, resolveRequires } from './compendio-rules.js';
 
 export const BOOK = 'JdA p. 164–167 e 334';
 
@@ -150,6 +151,41 @@ export function applyItemHomebrew(T20, { melhorias = [], encantos = [] } = {}) {
   return forge;
 }
 
+/* ---------- melhorias e encantos dos compêndios (Biblioteca de Arton) ---------- */
+
+/**
+ * Põe as melhorias e encantos lidos dos compêndios (compendio-rules.js, parseCompendiumAugment) nas listas da aba de
+ * melhorias do sistema (CONFIG.T20, objeto passado), tirando antes os que já estavam. Sem efeito automático (lembrete).
+ * Resolve os pré-requisitos pelos nomes das opções da mesma lista. `loc` traduz os rótulos do sistema.
+ * Devolve { forge: [{ key, label, cats, note, req, compendium }], enchantRequires: { [key]: req } }.
+ */
+export function applyCompendiumAugments(T20, entries = [], loc = v => String(v ?? '')) {
+  const out = { forge: [], enchantRequires: {} };
+  if (!T20 || typeof T20 !== 'object') return out;
+  const drop = obj => { if (obj && typeof obj === 'object') for (const k of Object.keys(obj)) if (k.startsWith(COMPENDIUM_PREFIX)) delete obj[k]; };
+  for (const kind of Object.values(SYSTEM_LISTS)) for (const list of Object.values(kind)) { drop(T20[list]); drop(T20[`${list}Tooltips`]); }
+  const U = T20.upgrades;
+  if (U) for (const names of Object.values(STATUS_SLOTS)) for (const n of names) drop(U[n]?.status);
+  const seen = new Set();
+  const list = entries.filter(e => e && !seen.has(e.id) && seen.add(e.id));
+  for (const e of list) for (const cat of e.cats) {
+    const name = SYSTEM_LISTS[e.kind]?.[cat];
+    if (!name) continue;
+    (T20[name] ??= {})[e.id] = e.name;
+    (T20[`${name}Tooltips`] ??= {})[e.id] = [e.short, e.source].filter(Boolean).join(' — ');
+    if (U) for (const n of STATUS_SLOTS[cat]) if (U[n]) (U[n].status ??= {})[e.id] = 'MANUAL';
+  }
+  for (const e of list) {
+    const known = e.cats.flatMap(c => Object.entries(T20[SYSTEM_LISTS[e.kind]?.[c]] ?? {}).map(([key, label]) => ({ key, label: loc(label) })));
+    const req = resolveRequires(e.requires, known);
+    const pending = e.requires && !req ? ` Pré-requisito: ${e.requires.text} (confira à mão).` : '';
+    if (pending) for (const cat of e.cats) { const t = T20[`${SYSTEM_LISTS[e.kind]?.[cat]}Tooltips`]; if (t?.[e.id] !== undefined) t[e.id] += pending; }
+    if (e.kind === 'melhorias') out.forge.push({ key: e.id, label: e.name, cats: e.cats.flatMap(c => FORGE_CATS[c] ?? []), note: `${e.short}${pending}`, req, compendium: true });
+    else if (req) out.enchantRequires[e.id] = req;
+  }
+  return out;
+}
+
 /* ---------- encantos de bônus fixo (fase b) ---------- */
 
 /**
@@ -244,6 +280,12 @@ const CHA_SKILLS = ['ades', 'atua', 'dipl', 'enga', 'joga'];
  * - Gelo eterno: arma +2 de dano de frio; armadura leve e escudo redução de fogo 5, pesada 10.
  * - Matéria vermelha: arma +1d6 de dano; −2 nas perícias de Carisma, exceto Intimidação (qualquer item).
  * - Mitral: arma com margem de ameaça +1.
+ * Ameaças de Arton p. 399–401 e JdA p. 312 (o que depende de escolha, de alvo ou de momento fica como lembrete:
+ * prata, casco de monstro, couraça de kaiju, cristal de sol, pena de kraken, o sopro do couro de dragão):
+ * - Lanajuste: armadura leve e escudo redução de corte 5, pesada 10.
+ * - Couro de bulette: armadura leve redução de ácido 5, pesada 10.
+ * - Quitina razza: armadura leve e escudo +2 em Percepção e Defesa +1; pesada +5 e +2.
+ * - Couro de dragão: armadura leve e escudo Defesa +1; pesada +2.
  */
 export function materialChanges(cat, material) {
   const use = [];
@@ -265,6 +307,18 @@ export function materialChanges(cat, material) {
       break;
     case 'mithril':
       if (weapon) use.push(change('criticoM', -1));
+      break;
+    case 'iron-coral':
+      if (armor) actor.push(change('system.tracos.resistencias.corte.value', heavy ? 10 : 5));
+      break;
+    case 'bulette-leather':
+      if (cat === 'leve' || heavy) actor.push(change('system.tracos.resistencias.acido.value', heavy ? 10 : 5));
+      break;
+    case 'razza-chitin':
+      if (armor) actor.push(change('system.pericias.perc.bonus', heavy ? 5 : 2), change('system.attributes.defesa.bonus', heavy ? 2 : 1));
+      break;
+    case 'dragon-leather':
+      if (armor) actor.push(change('system.attributes.defesa.bonus', heavy ? 2 : 1));
       break;
     default:
   }

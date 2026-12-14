@@ -1,7 +1,8 @@
 import { fold, escapeHtml } from '../core/t20.js';
 
 /** Origens: 35 do Tormenta20 JdA (escolha 2 benefícios) e 30 de Heróis de Arton (cap. 1, "Novas origens":
- * benefício fixo = o poder de origem com o mesmo nome + as perícias em `fixed.skills`). */
+ * benefício fixo = o poder de origem com o mesmo nome + as perícias em `fixed.skills`). Depois vêm as 66 regionais do
+ * Atlas de Arton e as 7 regionais da Dragão Brasil (Halak-Tûr, DB #231; Ubani, DB #233). */
 const BASE_ORIGINS = [
  {
   "name": "Acólito",
@@ -1047,7 +1048,7 @@ const ATLAS_ORIGINS = [
  },
  {
   "name": "Barão Arruinado",
-  "region": "Khalifor",
+  "region": "Trebuck",
   "skills": [
    "Nobreza"
   ]
@@ -1385,10 +1386,26 @@ const ATLAS_ORIGINS = [
  }
 ];
 
+/** Origens regionais da Dragão Brasil, no formato do Atlas (benefício único = o poder de origem com o mesmo nome).
+ * Só aparecem quando o poder está num compêndio ativo (Biblioteca de Arton › dragao-brasil › Origens). */
+const DB_ORIGINS = [
+  { name: 'Criança do Crepúsculo', region: 'Halak-Tûr', skills: [], issue: 231, page: 17 },
+  { name: 'Nascido nas Estepes', region: 'Halak-Tûr', skills: [], issue: 231, page: 17 },
+  { name: 'Nômade Ferani', region: 'Halak-Tûr', skills: [], issue: 231, page: 17 },
+  { name: 'Ajudante Nato', region: 'Ubani', skills: [], issue: 233, page: 20, note: 'Treinado em uma perícia à sua escolha e um alikunhá (Atlas de Arton p. 471): ajuste na ficha.' },
+  { name: 'Bori Enredado', region: 'Ubani', skills: [], issue: 233, page: 20 },
+  { name: 'Celebrante da Vida', region: 'Ubani', skills: ['Diplomacia', 'Religião'], issue: 233, page: 20 },
+  { name: 'Verdugo da Morte', region: 'Ubani', skills: ['Religião'], issue: 233, page: 21, note: 'Proficiência com cimitarra e espada longa: ajuste na ficha.' }
+];
+
 export const ORIGINS = Object.freeze([
   ...BASE_ORIGINS,
-  ...ATLAS_ORIGINS.map(o => ({ name: o.name, skills: [], powers: [o.name], items: '', source: 'Atlas de Arton', region: o.region, note: o.note, text: o.text, page: o.page, fixed: { power: o.name, skills: o.skills } }))
+  ...ATLAS_ORIGINS.map(o => ({ name: o.name, skills: [], powers: [o.name], items: '', source: 'Atlas de Arton', region: o.region, note: o.note, text: o.text, page: o.page, fixed: { power: o.name, skills: o.skills } })),
+  ...DB_ORIGINS.map(o => ({ name: o.name, skills: [], powers: [o.name], items: '', source: 'Dragão Brasil', edition: `Dragão Brasil #${o.issue}`, region: o.region, note: o.note, page: o.page, needsPack: true, fixed: { power: o.name, skills: o.skills } }))
 ]);
+
+/** A origem pode ser oferecida? As da Dragão Brasil só com o poder num compêndio ativo (lista de poderes do índice). */
+export const originAvailable = (o, powers = []) => !o?.needsPack || powers.some(p => p.tipo === 'origem' && p.key === fold(o.fixed?.power ?? o.name));
 
 /** Poder citado na lista de uma origem: prefere o de origem ou geral (há homônimos em Habilidades de Criaturas e no Guia de NPCs). */
 export function findOriginPower(powers, name) {

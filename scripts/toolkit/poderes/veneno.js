@@ -18,7 +18,7 @@ const TICK = 'venenosTurno';
 const STATUS = 'envenenado';
 
 export const activePoisons = actor => [...(actor?.getFlag?.(MODULE_ID, FLAG) ?? [])];
-const immune = actor => isImmune(actor?.system?.tracos?.ic?.value);
+const immune = (actor, poison) => isImmune(actor?.system?.tracos?.ic?.value, poison);
 const actorOf = uuid => { const d = fromUuidSync(uuid); return d?.actor ?? d ?? null; };
 
 /** Perda de vida (ignora RD) pelo sistema. */
@@ -38,7 +38,7 @@ async function lose(actor, formula) {
 export async function applyPoison(actor, poison, failed) {
   const p = typeof poison === 'string' ? poisonByName(poison) : poison;
   if (!actor || !p) return {};
-  if (immune(actor)) return { immune: true };
+  if (immune(actor, p)) return { immune: true };
   const lost = await lose(actor, p.formula);
   if (!failed) return { lost };
   const entry = failedEntry(p, foundry.utils.randomID());
@@ -87,7 +87,7 @@ async function onButton(message, button) {
   if (!actor?.isOwner) { ui.notifications.warn('Veneno: só quem controla o alvo (o mestre) aplica o resultado.'); return; }
   const r = await applyPoison(actor, poison, button.dataset.t20tkVeneno === 'fail');
   if (message.isOwner || game.user.isGM) await message.setFlag(MODULE_ID, 'veneno', { ...data, done: [...(data.done ?? []), i] });
-  const text = r.immune ? 'é imune a veneno' : `perdeu ${r.lost} PV${r.rounds ? ` e fica envenenado por mais ${r.rounds} rodada${r.rounds > 1 ? 's' : ''}` : ''}`;
+  const text = r.immune ? 'é imune a veneno' : `perdeu ${r.lost} PV${r.rounds ? ` e fica envenenado por mais ${r.rounds} rodada${r.rounds > 1 ? 's' : ''}` : ''}${poison.note ? `. ${poison.note}` : ''}`;
   await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: chatCard({ tool: 'poderes', title: poison.name, rows: [[actor.name, text]] }) });
 }
 

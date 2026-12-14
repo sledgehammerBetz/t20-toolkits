@@ -497,6 +497,55 @@ export function planejadorBatch(context) {
       assert.deepEqual([...new Set(missing)], []);
     });
 
+    it('Necrologia no 3º, 8º, 13º e 18º nível (Heróis de Arton p. 35)', () => {
+      const at = lv => R.gainsAt('Necromante', lv).gains.some(g => g.item === 'Necrologia');
+      assert.deepEqual([3, 7, 8, 11, 13, 15, 18].map(at), [true, false, true, false, true, false, true]);
+    });
+
+    it('Treinador ganha poder de treinador no 10º nível (Heróis de Arton p. 18)', () => {
+      const g = R.gainsAt('Treinador', 10).gains;
+      assert.isTrue(g.some(x => x.kind === 'power' && x.powerClass === 'treinador'));
+      assert.include(g.find(x => x.item === 'Melhor Amigo').label, '5 truques');
+    });
+
+    it('Ventanista conjura encantamento e ilusão (Truques do Ofício, Heróis de Arton p. 44)', async () => {
+      const C = await tk('core/caster-rules.js');
+      assert.deepEqual([1, 6, 10, 14].map(lv => R.gainsAt('Ventanista', lv).gains.find(g => g.kind === 'spells')?.circle), [1, 2, 3, 4]);
+      const [p] = C.buildCasterProfiles({ classes: [{ name: 'Ventanista', level: 6 }] });
+      assert.equal(p.key, 'int');
+      assert.equal(p.maxCircle, 2);
+      assert.equal(p.known, 5);
+      assert.equal(C.evaluateForProfile({ circle: 2, type: 'arc', school: 'ilu' }, p).status, 'allowed');
+      assert.equal(C.evaluateForProfile({ circle: 1, type: 'arc', school: 'evo' }, p).status, 'blocked');
+    });
+
+    it('habilidades iguais às do sistema ligam ao item do sistema (Biblioteca 2.2.0)', () => {
+      const items = cls => Object.values(P[cls].levels).flatMap(r => r.gains).map(g => g.item).filter(Boolean);
+      assert.includeMembers(items('Ventanista'), ['Evasão (Bucaneiro)', 'Esquiva Sobrenatural (Ladino)', 'Evasão Aprimorada (Ladino)']);
+      assert.includeMembers(items('Ermitão'), ['Devoto Fiel (Druida)', 'Magias (Druida)']);
+      assert.include(items('Frade'), 'Magias (Clérigo)');
+    });
+
+    it('origens: Barão Arruinado é de Trebuck; regionais da DB só com o poder no compêndio', async () => {
+      const O = await tk('planner/origins.js');
+      assert.equal(O.ORIGINS.find(o => o.name === 'Barão Arruinado').region, 'Trebuck');
+      const verdugo = O.ORIGINS.find(o => o.name === 'Verdugo da Morte');
+      assert.equal(verdugo.region, 'Ubani');
+      assert.isFalse(O.originAvailable(verdugo, []));
+      assert.isTrue(O.originAvailable(verdugo, [{ tipo: 'origem', key: 'verdugo da morte' }]));
+      if (game.modules.get('biblioteca-de-arton')?.active) {
+        const { powers } = await SI.getPlannerIndex();
+        assert.lengthOf(O.ORIGINS.filter(o => o.needsPack && O.originAvailable(o, powers)), 7);
+      }
+    });
+
+    it('Toris aceita caçadores (classe), não como raça (Guia de Deuses Menores)', async () => {
+      const { minorGod } = await tk('core/minor-gods.js');
+      const t = minorGod('Toris');
+      assert.include(t.classes, 'Caçador');
+      assert.deepEqual(t.races, []);
+    });
+
     it('Místico segue a Dragão Brasil #233 (a versão da Biblioteca)', () => {
       const items = lv => R.gainsAt('Místico', lv).gains.filter(g => g.kind === 'ability').map(g => g.item);
       assert.includeMembers(items(1), ['Afinidade Elemental', 'Combate Elemental']);
