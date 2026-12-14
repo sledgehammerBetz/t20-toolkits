@@ -10,6 +10,9 @@
  * bônus numéricos dobram, PV/PM concedidos dobram, benefício de uso único ganha um uso a mais.
  * Catedral (domínio, Heróis de Arton): uma vez por dia, os efeitos de uma Missa são dobrados.
  * Dois "dobros" juntos viram triplo (multiplicadores somam: ×2 e ×2 = ×3).
+ * Usurpador (Heróis de Arton p. 41, Poder de Clérigo): substitui Sabedoria por Carisma nos poderes de clérigo com
+ * efeito baseado nesse atributo; nas Missas, o limite de pessoas, a Bênção da Vida e a Elevação do Espírito usam
+ * Carisma. Clérigo e Usurpador na mesma ficha: o jogador escolhe (o padrão é a classe com mais níveis).
  * Itens (Deuses de Arton): Cajado de Pastor (+5 PV e +1 PM temporários por participante) e Incenso, gasto na
  * Missa (+2 PM temporários por participante). Cumulativos com a Missa e fora do dobro.
  *
@@ -123,7 +126,25 @@ export const hasMasterCelebrant = powers => powers.some(p => fold(p) === 'mestre
 /** Fator dos benefícios: 1 + um por dobro (Mestre Celebrante, Catedral). */
 export const boostFactor = ({ master = false, cathedral = false } = {}) => 1 + (master ? 1 : 0) + (cathedral ? 1 : 0);
 
-/** Quantas pessoas a Missa afeta: 1 + Sab (mínimo 1), dez vezes mais com Mestre Celebrante. */
+export const ATTR_LABEL = Object.freeze({ sab: 'Sabedoria', car: 'Carisma' });
+export const ATTR_SHORT = Object.freeze({ sab: 'Sab', car: 'Car' });
+
+/**
+ * Atributo das Missas do celebrante.
+ * @param {{ classes: Array<{key: string, level: number}>, choice?: 'sab'|'car' }} o  classes da ficha (key sem acento)
+ * @returns {{ key: 'sab'|'car', options: string[], reason: string }} options com mais de um item = o jogador escolhe
+ */
+export function missaAttribute({ classes = [], choice = '' } = {}) {
+  const lv = keys => classes.filter(c => keys.includes(fold(c.key ?? c.name))).reduce((s, c) => s + int(c.level), 0);
+  const usurp = lv(['usurpador']), cleric = lv(['clerigo', 'frade']);
+  if (!usurp) return { key: 'sab', options: ['sab'], reason: '' };
+  const reason = 'Usurpador: Carisma no lugar de Sabedoria nos poderes de clérigo (Heróis de Arton p. 41).';
+  if (!cleric) return { key: 'car', options: ['car'], reason };
+  const key = ['sab', 'car'].includes(choice) ? choice : (usurp > cleric ? 'car' : 'sab');
+  return { key, options: ['sab', 'car'], reason };
+}
+
+/** Quantas pessoas a Missa afeta: 1 + Sab (ou Car do Usurpador; mínimo 1), dez vezes mais com Mestre Celebrante. */
 export const maxParticipants = ({ sab = 0, master = false } = {}) => Math.max(1, 1 + int(sab)) * (master ? 10 : 1);
 
 /** Custo em T$: 25 por poder de Missa aplicado (Súplica e Mudança contam como Missa). */
@@ -171,18 +192,19 @@ export const tempLoss = (current, granted) => Math.max(0, int(current) - Math.ma
  * @param {object} o
  * @param {string[]} o.missas      ids escolhidos
  * @param {Array<{id, name, blocked?: string[]}>} o.participants  blocked = ids de Missas que a pessoa já recebeu hoje
- * @param {{ level, sab, master, cathedral, cajado, incenso, dia }} o.celebrant
+ * @param {{ level, sab, attr, master, cathedral, cajado, incenso, dia }} o.celebrant  sab = valor do atributo das Missas
+ *   (Sabedoria, ou Carisma do Usurpador); attr = 'sab' | 'car' (só muda os textos)
  * @returns {{ ok, problems: string[], cost, factor, max, missas: object[], people: object[], expira }}
  */
 export function planMissa({ missas = [], participants = [], celebrant = {} } = {}) {
-  const { level = 0, sab = 0, master = false, cathedral = false, cajado = false, incenso = false, dia = 0, power = null } = celebrant;
+  const { level = 0, sab = 0, attr = 'sab', master = false, cathedral = false, cajado = false, incenso = false, dia = 0, power = null } = celebrant;
   const chosen = [...new Set(missas)].map(id => MISSA[id]).filter(Boolean);
   const factor = boostFactor({ master, cathedral });
   const max = maxParticipants({ sab, master });
   const problems = [];
   if (!chosen.length) problems.push('Escolha ao menos uma Missa.');
   if (!participants.length) problems.push('Escolha quem participa.');
-  if (participants.length > max) problems.push(`A Missa afeta no máximo ${max} pessoa${max > 1 ? 's' : ''} (1 + Sabedoria${master ? ', ×10 do Mestre Celebrante' : ''}).`);
+  if (participants.length > max) problems.push(`A Missa afeta no máximo ${max} pessoa${max > 1 ? 's' : ''} (1 + ${ATTR_LABEL[attr] ?? ATTR_LABEL.sab}${master ? ', ×10 do Mestre Celebrante' : ''}).`);
   if (chosen.some(m => m.power) && !power) problems.push('Compartilhar Milagre: escolha o poder concedido.');
   const extras = itemExtras({ cajado, incenso });
   const benefits = chosen.map(m => missaBenefit(m, { level, sab, factor }));

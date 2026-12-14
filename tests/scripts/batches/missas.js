@@ -58,6 +58,23 @@ export function missasBatch(context) {
       assert.equal(info.max, 4);
     });
 
+    it('Usurpador: Missa com Carisma (Heróis de Arton p. 41)', async () => {
+      assert.equal(R.missaAttribute({ classes: [{ key: 'clerigo', level: 5 }] }).key, 'sab');
+      assert.deepEqual(R.missaAttribute({ classes: [{ key: 'usurpador', level: 5 }] }).options, ['car']);
+      const multi = [{ key: 'clerigo', level: 2 }, { key: 'usurpador', level: 5 }];
+      assert.equal(R.missaAttribute({ classes: multi }).key, 'car', 'com as duas classes, o padrão é a de mais níveis');
+      assert.equal(R.missaAttribute({ classes: multi, choice: 'sab' }).key, 'sab', 'e o jogador pode trocar');
+      const usurpador = await makeActor('Usurpador das Missas', { attrs: { sab: 0, car: 4 }, items: [classData('Usurpador', 5)] });
+      await addItems(usurpador, [power('Missa: Bênção da Vida'), power('Missa: Elevação do Espírito')]);
+      const info = await A.celebrantInfo(usurpador);
+      assert.equal(info.attr, 'car');
+      assert.equal(info.sab, 4);
+      assert.equal(info.max, 5, '1 + Carisma pessoas');
+      const plan = A.buildPlan(info, { missas: ['bencao', 'elevacao'], participants: [{ uuid: usurpador.uuid, name: usurpador.name }] });
+      assert.equal(plan.people[0].pv, info.level + 4, 'Bênção da Vida: nível + Carisma');
+      assert.equal(plan.people[0].pm, 4, 'Elevação do Espírito: Carisma');
+    });
+
     it('a janela abre com as Missas e os participantes, e fecha sem erro', async () => {
       const app = await openApp(() => game.t20Toolkit.missas.open({ actor: clerigo, pick: 'bencao' }), { selector: '.t20tk-missa-pick' });
       assert.isAtLeast(app.element.querySelectorAll('.t20tk-missa-pick').length, 4);

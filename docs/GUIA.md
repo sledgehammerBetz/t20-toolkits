@@ -136,7 +136,7 @@ Os temporários não acumulam: se duas coisas dão PV temporários, fica o maior
 
 ## Missas
 
-Para o Clérigo. Usar um poder de Missa na ficha (ou abrir pelo Toolkit) mostra as Missas que você conhece, as que faltam e por quê, e quem pode participar: você, o grupo e os tokens da cena. O lado mostra o custo (T$ 25 por Missa), o limite de pessoas, o dobro do Mestre Celebrante e da Catedral (uma vez por dia) e o Cajado de Pastor e o Incenso. **Celebrar** cobra, aplica os efeitos por um dia e posta o cartão no chat. Quem já recebeu a mesma Missa hoje fica de fora. Superar as Limitações vira um botão +1d6 nos testes de d20 do participante; Compartilhar Milagre e Desfazer ficam no cartão. Os efeitos e os PV/PM temporários dados saem quando o dia passa.
+Para o Clérigo. Usar um poder de Missa na ficha (ou abrir pelo Toolkit) mostra as Missas que você conhece, as que faltam e por quê, e quem pode participar: você, o grupo e os tokens da cena. O lado mostra o custo (T$ 25 por Missa), o limite de pessoas, o dobro do Mestre Celebrante e da Catedral (uma vez por dia) e o Cajado de Pastor e o Incenso. **Celebrar** cobra, aplica os efeitos por um dia e posta o cartão no chat. Quem já recebeu a mesma Missa hoje fica de fora. Superar as Limitações vira um botão +1d6 nos testes de d20 do participante; Compartilhar Milagre e Desfazer ficam no cartão. Os efeitos e os PV/PM temporários dados saem quando o dia passa. O Usurpador celebra com Carisma no lugar de Sabedoria (limite de pessoas, Bênção da Vida e Elevação do Espírito; Heróis de Arton p. 41); com Clérigo e Usurpador na mesma ficha, a janela deixa escolher o atributo.
 
 ## Loja
 

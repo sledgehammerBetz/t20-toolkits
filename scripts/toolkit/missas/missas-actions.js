@@ -23,7 +23,7 @@ import { chatCard } from '../ui/chat.js';
 import { grantTemp } from '../core/temporarios.js';
 import {
   MISSA, MISSA_ITEMS, knownMissas, hasMasterCelebrant, maxParticipants, planMissa, missaBenefit, itemExtras,
-  isMissaPower, missaOfPower, isD20Roll, CELEBRATION_HOURS
+  isMissaPower, missaOfPower, isD20Roll, missaAttribute, CELEBRATION_HOURS
 } from './missas-rules.js';
 
 export const SETTING_WINDOW = 'missasJanela';
@@ -62,8 +62,9 @@ export function registerMissasSettings() {
 
 /* ---------- leitura da ficha ---------- */
 
-const sabOf = actor => num(actor?.system?.atributos?.sab?.value);
-const clericLevel = actor => actorClasses(actor).filter(c => ['clerigo', 'frade'].includes(c.key)).reduce((s, c) => s + c.level, 0);
+const attrOf = (actor, key) => num(actor?.system?.atributos?.[key]?.value);
+// Variantes contam como clérigo (Heróis de Arton p. 21): o Usurpador também chega a Compartilhar Milagre no 17º.
+const clericLevel = actor => actorClasses(actor).filter(c => ['clerigo', 'frade', 'usurpador'].includes(c.key)).reduce((s, c) => s + c.level, 0);
 const powerNames = actor => actorPowers(actor).map(p => p.name);
 const findItem = (actor, match) => [...(actor?.items ?? [])].find(i => fold(i.name) === match || fold(i.name).startsWith(`${match} `));
 const qtyOf = item => Math.max(0, num(item?.system?.qtd ?? 1));
@@ -85,16 +86,22 @@ async function cathedralOf(actor) {
 /** Poderes concedidos do celebrante (Compartilhar Milagre). */
 export const grantedPowers = actor => actorPowers(actor).filter(p => fold(p.system?.tipo) === 'concedido');
 
-/** Tudo o que a janela precisa saber do celebrante. */
-export async function celebrantInfo(actor, { all = false } = {}) {
+/**
+ * Tudo o que a janela precisa saber do celebrante.
+ * `attr` = escolha do atributo das Missas quando a ficha tem Clérigo e Usurpador; `sab` = valor do atributo usado.
+ */
+export async function celebrantInfo(actor, { all = false, attr = '' } = {}) {
   const powers = powerNames(actor);
+  const at = missaAttribute({ classes: actorClasses(actor), choice: attr });
+  const value = attrOf(actor, at.key);
   const master = hasMasterCelebrant(powers);
   const cathedral = await cathedralOf(actor);
   const cajado = findItem(actor, MISSA_ITEMS.cajado.match);
   const incenso = findItem(actor, MISSA_ITEMS.incenso.match);
   return {
-    actor, level: actorLevel(actor), sab: sabOf(actor), clericLevel: clericLevel(actor), god: actor?.system?.detalhes?.divindade ?? '',
-    master, max: maxParticipants({ sab: sabOf(actor), master }),
+    actor, level: actorLevel(actor), sab: value, attr: at.key, attrOptions: at.options, attrReason: at.reason,
+    clericLevel: clericLevel(actor), god: actor?.system?.detalhes?.divindade ?? '',
+    master, max: maxParticipants({ sab: value, master }),
     known: knownMissas({ powers, god: actor?.system?.detalhes?.divindade ?? '', clericLevel: clericLevel(actor), all }),
     cathedral: cathedral ? { name: cathedral.name, left: usesLeft(actor, CATHEDRAL_USE, { per: 'dia', max: 1 }) } : null,
     cajado: cajado ? { id: cajado.id, name: cajado.name } : null,
@@ -130,7 +137,7 @@ export function buildPlan(info, { missas = [], participants = [], cathedral = fa
     missas: ids,
     participants: participants.map(p => ({ id: p.uuid, name: p.name, blocked: p.blocked ?? [] })),
     celebrant: {
-      level: info.level, sab: info.sab, master: info.master, dia: info.dia, power: pw,
+      level: info.level, sab: info.sab, attr: info.attr, master: info.master, dia: info.dia, power: pw,
       cathedral: !!(cathedral && info.cathedral?.left), cajado: !!(cajado && info.cajado), incenso: !!(incenso && info.incenso)
     }
   });
@@ -168,11 +175,11 @@ function effectsFor(person, plan, info, ctx) {
 }
 
 /** Mestre: aplica o plano nos participantes. Devolve [{ uuid, name, effects: [ids], pv, pm, skipped }]. */
-async function applyPlan({ celebrant, missas, participants, cathedral, cajado, incenso, power, img }, user) {
+async function applyPlan({ celebrant, missas, participants, cathedral, cajado, incenso, power, img, attr }, user) {
   const actor = await actorFrom(celebrant);
   if (!actor) throw new Error('Celebrante não encontrado.');
   if (!user?.isGM && !actor.testUserPermission?.(user, 'OWNER')) throw new Error(`Você não controla ${actor.name}.`);
-  const info = await celebrantInfo(actor, { all: !!user?.isGM && !!power?.all });
+  const info = await celebrantInfo(actor, { all: !!user?.isGM && !!power?.all, attr });
   const people = [];
   for (const uuid of participants ?? []) {
     const a = await actorFrom(uuid);
@@ -204,11 +211,11 @@ async function applyPlan({ celebrant, missas, participants, cathedral, cajado, i
 /**
  * Celebra a Missa: confere, aplica (pelo mestre), paga, gasta o Incenso e a Catedral e posta o cartão.
  * @param {Actor} actor  celebrante
- * @param {{ missas: string[], participants: string[] (UUIDs), cathedral?, cajado?, incenso?, power?: string (id do poder concedido), all? }} o
+ * @param {{ missas: string[], participants: string[] (UUIDs), cathedral?, cajado?, incenso?, power?: string (id do poder concedido), all?, attr?: 'sab'|'car' }} o
  */
 export async function celebrate(actor, o = {}) {
   if (!actor?.isOwner) throw new Error(`Você não controla ${actor?.name ?? 'essa ficha'}.`);
-  const info = await celebrantInfo(actor, { all: !!o.all && game.user.isGM });
+  const info = await celebrantInfo(actor, { all: !!o.all && game.user.isGM, attr: o.attr });
   const people = [];
   for (const uuid of o.participants ?? []) { const a = await actorFrom(uuid); if (a) people.push({ uuid: a.uuid, name: a.name, blocked: blockedFor(a) }); }
   const plan = buildPlan(info, { ...o, participants: people });
@@ -218,7 +225,7 @@ export async function celebrate(actor, o = {}) {
   if (costTC && !canAfford(actor, costTC)) throw new Error(`${actor.name} não tem T$ ${plan.cost} para os materiais da Missa.`);
   const payload = {
     celebrant: actor.uuid, missas: plan.missas.map(b => b.id), participants: people.map(p => p.uuid),
-    cathedral: !!o.cathedral, cajado: !!o.cajado, incenso: !!o.incenso,
+    cathedral: !!o.cathedral, cajado: !!o.cajado, incenso: !!o.incenso, attr: info.attr,
     power: o.power ? { id: o.power, all: !!o.all } : (o.all ? { all: true } : null),
     img: actorPowers(actor).find(p => isMissaPower(p.name))?.img ?? ''
   };
