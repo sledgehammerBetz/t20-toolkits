@@ -107,8 +107,14 @@ export function poderesBatch(context) {
     it('Primeiro Sangue: o Toolkit põe o efeito de uso e tira junto com o poder', async () => {
       const [power] = await addItems(barbaro, [simplePower('Primeiro Sangue')]);
       const effect = await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'primeiro'), { what: 'o efeito do Primeiro Sangue' });
-      assert.isTrue(effect.flags.tormenta20.attack);
+      // Vale em qualquer rolagem de dano da 1ª rodada, inclusive magias e habilidades (STR, DB #224 p. 15).
+      assert.isTrue(effect.flags.tormenta20.attack && effect.flags.tormenta20.spell && effect.flags.tormenta20.power);
       assert.deepEqual(effect.changes.map(c => c.key), ['ataque', 'passos']);
+      // Efeito de versão antiga (só ataque) é corrigido ao conferir a ficha.
+      assert.isFalse(R.powerEffectTargetsMatch('primeiro', { attack: true }));
+      await effect.update({ 'flags.tormenta20.spell': false, 'flags.tormenta20.power': false });
+      await A.ensurePowerEffects(barbaro);
+      assert.isTrue(barbaro.effects.get(effect.id).flags.tormenta20.spell, 'efeito antigo passa a valer em magias');
       assert.isTrue(R.decide('primeiro', { round: 2 }).disable);
       await power.delete();
       await waitFor(() => !barbaro.effects.some(e => e.flags?.['t20-toolkit']?.poder === 'primeiro'), { what: 'o efeito sair' });

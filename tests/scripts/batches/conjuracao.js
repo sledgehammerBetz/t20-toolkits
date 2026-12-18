@@ -72,6 +72,13 @@ export function conjuracaoBatch(context) {
       assert.strictEqual(R.pmLimit({ type: 'npc', nd: '1/2' }), 1);
       assert.strictEqual(R.pmLimit({ type: 'npc', nd: 'S+' }), 20);
       assert.include(R.pmCheck({ cost: 8, pm: 20, limit: 7, basis: R.limitBasis('npc') }).text, 'o ND');
+      // Limite escrito na habilidade Magias vale mais que o ND (Ameaças de Arton p. 19).
+      assert.strictEqual(R.writtenPmLimit('<p>Lança magias arcanas (CD 55, limite de PM 20).</p>'), 20);
+      assert.isNull(R.writtenPmLimit('Aumenta seu limite de PM em +2.'));
+      assert.strictEqual(R.pmLimit({ type: 'npc', nd: 7, written: 20 }), 20);
+      assert.strictEqual(R.pmLimit({ type: 'npc', nd: 12, written: 9 }), 9);
+      assert.strictEqual(R.pmLimit({ type: 'character', level: 5, written: 20 }), 5, 'personagem usa o nível');
+      assert.include(R.limitBasis('npc', 20), 'Magias');
       // Só uma magia sustentada por vez (habilidades sustentadas não entram).
       const ativas = { a: { id: 'a', sustained: true, start: { tempo: 1 } }, b: { id: 'b', sustained: false, start: { tempo: 2 } }, c: { id: 'c', sustained: true, start: { tempo: 3 } } };
       assert.deepEqual(R.sustainedToReplace(ativas, 'c').map(x => x.id), ['a']);

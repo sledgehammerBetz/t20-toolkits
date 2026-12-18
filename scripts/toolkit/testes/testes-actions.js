@@ -22,7 +22,7 @@ import { devotoKind } from '../poderes/aura-rules.js';
 import { poisonByName } from '../poderes/veneno-rules.js';
 import {
   SAVES, SAVE_EFFECTS, parseSave, saveDC, normalizeSaveRequest, withSaveResult, withApplied, summarizeSave,
-  targetConsequence, needsChoice, nothingToApply, damageText, OPPOSED_PAIRS, normalizeOpposed, withOpposedResult
+  targetConsequence, needsChoice, nothingToApply, damageText, OPPOSED_PAIRS, normalizeOpposed, withOpposedResult, isMinion
 } from './testes-rules.js';
 
 export const SAVE_FLAG = 'saveRequest';
@@ -90,7 +90,21 @@ function targetRow(uuid) {
   const doc = globalThis.fromUuidSync?.(uuid, { strict: false }) ?? null;
   const token = doc?.documentName === 'Token' ? doc : doc?.document?.documentName === 'Token' ? doc.document : null;
   if (!token?.actor) return null;
-  return { id: token.id, uuid: token.uuid, name: token.name, actor: token.actor.uuid, img: token.texture?.src ?? token.actor.img ?? '', player: !!token.actor.hasPlayerOwner };
+  return { id: token.id, uuid: token.uuid, name: token.name, actor: token.actor.uuid, img: token.texture?.src ?? token.actor.img ?? '', player: !!token.actor.hasPlayerOwner, autoFail: minionOf(token.actor, token.name) };
+}
+
+/** Capanga (falha automática em resistência e teste oposto): marca da ficha ou "capanga" no nome do token/ficha. */
+export function minionOf(actor, tokenName = '') {
+  const flag = actor?.getFlag?.(MODULE_ID, 'capanga') ?? actor?.flags?.[MODULE_ID]?.capanga;
+  if (flag === true || flag === false) return flag;
+  return isMinion({ name: tokenName }) || isMinion({ name: actor?.name });
+}
+
+/** Marca (ou desmarca) a ficha como capanga. `on`: true, false ou null (volta a valer o nome). */
+export async function setMinion(actor, on = true) {
+  if (!actor) throw new Error('T20 Toolkit: personagem não encontrado.');
+  if (on === null || on === undefined) return actor.unsetFlag(MODULE_ID, 'capanga');
+  return actor.setFlag(MODULE_ID, 'capanga', !!on);
 }
 
 /** O item tem automação própria de resistência? (não pedir duas vezes). */
@@ -340,10 +354,10 @@ function saveRows(message, r) {
       const button = canRoll
         ? `<button type="button" data-t20tk-save="roll" data-target="${escapeHtml(t.id)}"><i class="fa-solid fa-dice-d20" inert></i> ${escapeHtml(t.name)}: ${escapeHtml(r.label)}${canRoll && Number.isFinite(bonus) ? ` ${sign(bonus)}` : ''}</button>`
         : `<button type="button" disabled>${escapeHtml(t.name)}</button>`;
-      return `<div class="t20tk-test-row">${button}<span class="t20tk-test-status" data-state="pending">falta rolar</span></div>`;
+      return `<div class="t20tk-test-row">${button}<span class="t20tk-test-status" data-state="pending">${t.autoFail ? 'capanga: falha automática' : 'falta rolar'}</span></div>`;
     }
     const state = res.passed === true ? 'pass' : res.passed === false ? 'fail' : 'done';
-    const verdictText = res.passed === null ? '' : res.passed ? 'passou' : 'falhou';
+    const verdictText = res.passed === null ? '' : res.passed ? 'passou' : t.autoFail ? 'falhou (capanga)' : 'falhou';
     let extra = '';
     if (isGM) {
       const c = targetConsequence(r, t.id);
@@ -397,7 +411,7 @@ const sideOf = (doc, skill) => {
   if (!p) throw new Error(`T20 Toolkit: ${actor.name} não tem a perícia ${skill}.`);
   const label = game.i18n?.localize?.(p.label) || p.label || skill;
   const tokenDoc = doc?.documentName === 'Token' ? doc : doc?.document?.documentName === 'Token' ? doc.document : null;
-  return { name: tokenDoc?.name ?? actor.name, uuid: (tokenDoc ?? actor).uuid, skill, label, img: tokenDoc?.texture?.src ?? actor.img, player: !!actor.hasPlayerOwner };
+  return { name: tokenDoc?.name ?? actor.name, uuid: (tokenDoc ?? actor).uuid, skill, label, img: tokenDoc?.texture?.src ?? actor.img, player: !!actor.hasPlayerOwner, autoFail: minionOf(actor, tokenDoc?.name) };
 };
 
 /**
@@ -416,11 +430,14 @@ export async function requestOpposed({ actor = null, target = null, pair = null,
   if (!game.user.isGM && !docActor(a)?.isOwner) throw new Error(`T20 Toolkit: você não controla ${sa.name}.`);
   const test = normalizeOpposed({ title: title || p?.label || `${sa.label} × ${sb.label}`, a: sa, b: sb });
   const html = `<p class="t20tk-chat-sub">${escapeHtml(`${sa.name} (${sa.label}) × ${sb.name} (${sb.label})`)}</p><div class="t20tk-test-list" data-t20tk-opposed-list></div>`;
-  return ChatMessage.create({
+  const message = await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor: docActor(a) }),
-    content: chatCard({ tool: 'mesa', title: `Teste oposto: ${test.title}`, html, note: 'Maior resultado vence; empate, maior bônus; igual, rolam de novo.' }),
+    content: chatCard({ tool: 'mesa', title: `Teste oposto: ${test.title}`, html, note: 'Maior resultado vence; empate, maior bônus; igual, rolam de novo. Capanga falha automaticamente.' }),
     flags: { [MODULE_ID]: { [OPPOSED_FLAG]: test } }
   });
+  // Capanga contra quem não é: o teste já nasce decidido (quem criou o cartão grava, como o autor de uma rolagem).
+  if (test.winner) emit('opposedResult', { message, test, winner: test[test.winner], loser: test[test.winner === 'a' ? 'b' : 'a'], writer: true });
+  return message;
 }
 
 export async function rollOpposed(messageId, which, event = null) {
@@ -463,6 +480,12 @@ function opposedRows(t) {
     const res = t.results[which];
     const actor = docActor(globalThis.fromUuidSync?.(s.uuid, { strict: false }) ?? null);
     const canRoll = isGM || !!actor?.isOwner;
+    if (!res && t.winner && s.autoFail) {
+      return `<div class="t20tk-test-row"><span>${escapeHtml(s.name)} (${escapeHtml(s.label)})</span><span class="t20tk-test-status" data-state="fail">capanga: falha automática</span></div>`;
+    }
+    if (!res && t.winner) {
+      return `<div class="t20tk-test-row"><span>${escapeHtml(s.name)} (${escapeHtml(s.label)})</span><span class="t20tk-test-status" data-state="pass">venceu (o oponente é capanga)</span></div>`;
+    }
     if (!res) {
       const button = canRoll && !t.winner
         ? `<button type="button" data-t20tk-opposed="${which}"><i class="fa-solid fa-dice-d20" inert></i> ${escapeHtml(s.name)}: ${escapeHtml(s.label)}</button>`

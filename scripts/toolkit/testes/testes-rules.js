@@ -6,6 +6,8 @@
  * 2. O resultado vira consequência: falhou = dano inteiro e efeitos do cartão; passou = metade, nada ou parcial.
  * 3. Teste oposto (Enganação × Intuição, Furtividade × Percepção, manobras): maior resultado vence; empate, maior
  *    bônus; bônus igual, rolam de novo (JdA, Testes).
+ * 4. Capangas falham automaticamente em testes opostos e também nos de resistência (Supremo Tribunal Regreiro,
+ *    DB #219 p. 14). Capanga = marca `flags.t20-toolkit.capanga` na ficha ou "capanga" no nome do token/ficha.
  *
  * Os ganchos ficam em testes/testes-actions.js. Campos do sistema conferidos no Tormenta20 1.5.015:
  * - item.system.resistencia = { txt, pericia, atributo, bonus } (dataModel/item/item.mjs); a CD não é campo salvo:
@@ -110,8 +112,18 @@ export function saveDC({ save = {}, caster = {}, content = '' } = {}) {
   return dcFromText(content);
 }
 
-/** Passou? 20 natural sempre passa e 1 natural sempre falha (JdA, Testes). Sem CD: null. */
-export function saveVerdict(total, cd, natural = null) {
+/**
+ * É capanga? A marca da ficha manda (true/false); sem marca, "capanga"/"capangas" no nome.
+ * Capangas falham automaticamente em testes opostos e de resistência (STR, DB #219 p. 14).
+ */
+export function isMinion({ name = '', flag = null } = {}) {
+  if (flag === true || flag === false) return flag;
+  return /(^|[^\p{L}])capangas?([^\p{L}]|$)/iu.test(String(name ?? ''));
+}
+
+/** Passou? Capanga sempre falha; 20 natural sempre passa e 1 natural sempre falha (JdA, Testes). Sem CD: null. */
+export function saveVerdict(total, cd, natural = null, { autoFail = false } = {}) {
+  if (autoFail) return false;
   if (!positive(cd)) return null;
   if (Number(natural) === 20) return true;
   if (Number(natural) === 1) return false;
@@ -158,7 +170,7 @@ export function normalizeSaveRequest(raw = {}) {
     const id = str(t?.id);
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    targets.push({ id, uuid: str(t.uuid), name: str(t.name) || '?', actor: str(t.actor), img: str(t.img), player: !!t.player });
+    targets.push({ id, uuid: str(t.uuid), name: str(t.name) || '?', actor: str(t.actor), img: str(t.img), player: !!t.player, autoFail: !!t.autoFail });
   }
   const results = {};
   for (const [id, res] of Object.entries(r.results && typeof r.results === 'object' ? r.results : {})) {
@@ -167,7 +179,8 @@ export function normalizeSaveRequest(raw = {}) {
     const applied = res.applied && typeof res.applied === 'object'
       ? { damage: Number.isFinite(Number(res.applied.damage)) ? Number(res.applied.damage) : 0, effects: !!res.applied.effects }
       : null;
-    results[id] = { total: Number(res.total), natural, passed: saveVerdict(res.total, cd, natural), userId: str(res.userId) || null, applied };
+    const autoFail = targets.find(t => t.id === id)?.autoFail ?? false;
+    results[id] = { total: Number(res.total), natural, passed: saveVerdict(res.total, cd, natural, { autoFail }), userId: str(res.userId) || null, applied };
   }
   return {
     key, label: SAVES[key], effect, text: str(r.text), cd,
@@ -250,21 +263,23 @@ export function resolveOpposed(a = {}, b = {}) {
 
 const side = s => ({
   name: str(s?.name) || '?', uuid: str(s?.uuid), skill: str(s?.skill), label: str(s?.label) || str(s?.skill),
-  img: str(s?.img), player: !!s?.player
+  img: str(s?.img), player: !!s?.player, autoFail: !!s?.autoFail
 });
 const sideResult = v => (v && Number.isFinite(Number(v.total)) ? { total: Number(v.total), bonus: Number(v.bonus) || 0, userId: str(v.userId) || null } : null);
 
-/** Teste oposto limpo: { title, a, b, results: { a, b }, round, winner }. */
+/** Teste oposto limpo: { title, a, b, results: { a, b }, round, winner }. Um lado capanga (`autoFail`) perde já na criação. */
 export function normalizeOpposed(raw = {}) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const results = { a: sideResult(r.results?.a), b: sideResult(r.results?.b) };
   const round = Math.max(1, int(r.round) || 1);
+  const a = side(r.a), b = side(r.b);
   let winner = null;
-  if (results.a && results.b) {
+  if (a.autoFail !== b.autoFail) winner = a.autoFail ? 'b' : 'a';   // capanga perde sem rolar
+  else if (results.a && results.b) {
     const w = resolveOpposed(results.a, results.b);
     winner = w === 'reroll' ? null : w;
   }
-  return { title: str(r.title), a: side(r.a), b: side(r.b), results, round, winner, ties: Math.max(0, int(r.ties) || 0) };
+  return { title: str(r.title), a, b, results, round, winner, ties: Math.max(0, int(r.ties) || 0) };
 }
 
 /**

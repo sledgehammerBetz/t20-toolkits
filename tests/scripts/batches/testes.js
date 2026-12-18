@@ -55,6 +55,21 @@ export function testesBatch(context) {
       assert.strictEqual(R.resolveOpposed({ total: 10, bonus: 3 }, { total: 10, bonus: 5 }), 'b');
     });
 
+    it('capangas falham automaticamente em resistência e teste oposto (STR DB #219 p. 14)', () => {
+      assert.isTrue(R.isMinion({ name: 'Capanga do Barão' }));
+      assert.isTrue(R.isMinion({ name: 'Turba de Camponeses (Capangas)' }));
+      assert.isFalse(R.isMinion({ name: 'Bandido' }));
+      assert.isFalse(R.isMinion({ name: 'Capanga', flag: false }), 'a marca da ficha manda');
+      assert.isTrue(R.isMinion({ name: 'Guarda', flag: true }));
+      assert.isFalse(R.saveVerdict(40, 15, 20, { autoFail: true }), 'nem 20 natural salva');
+      const req = R.normalizeSaveRequest({ key: 'refl', cd: 15, targets: [{ id: 't1', autoFail: true }, { id: 't2' }], results: { t1: { total: 30 }, t2: { total: 30 } } });
+      assert.isFalse(req.results.t1.passed);
+      assert.isTrue(req.results.t2.passed);
+      const op = R.normalizeOpposed({ a: { name: 'Ladina', skill: 'enga' }, b: { name: 'Capanga', skill: 'intu', autoFail: true } });
+      assert.strictEqual(op.winner, 'a', 'capanga perde sem rolar');
+      assert.isNull(R.normalizeOpposed({ a: { autoFail: true }, b: { autoFail: true } }).winner, 'dois capangas rolam normalmente');
+    });
+
     it('cartão do item com resistência vira pedido; quem falha leva o dano inteiro, quem passa, metade', async function () {
       if (!canvas?.scene || tokens.length < 3) this.skip();
       const item = maga.items.getName('Explosão de Teste');

@@ -8,11 +8,14 @@
  *   'off'   — livro: raça OU classe na lista;
  *   'race'  — qualquer raça: a raça deixa de contar e a CLASSE precisa estar na lista (clérigo: qualquer deus);
  *   'class' — qualquer classe: a classe deixa de contar e a RAÇA precisa estar na lista (humano: qualquer deus);
- *   'both'  — qualquer personagem, qualquer deus.
+ *   'both'  — qualquer personagem, qualquer deus (é o modo do livro: todos têm a liberdade do humano).
+ * Em TODOS os modos, druida e paladino continuam presos à lista da classe (CLASS_GODS; deuses menores: a lista
+ * de classes do deus). O humano do JdA p. 96 pode seguir qualquer deus, mas o paladino humano só escolhe da
+ * lista do paladino; Devoções Abertas dá a todos a liberdade do humano, não mais que isso (STR, DB #217 p. 15).
  * Variantes de classe contam como a classe base (ex.: Necromante → Arcanista).
  * Classes devotas (JdA p. 57, 61 e 82): recebem dois poderes concedidos; druida e paladino só seguem os deuses
  * da sua lista; clérigo pode cultuar o Panteão, paladino pode ser paladino do bem e druida pode ser druida de Arton
- * (Deuses de Arton p. 27), sem poder concedido. Devoções Abertas (qualquer classe) tira a lista da classe.
+ * (Deuses de Arton p. 27), sem poder concedido.
  */
 import { fold } from './t20.js';
 import { minorGod, raceInList } from './minor-gods.js';
@@ -94,20 +97,20 @@ export function devotionCheck({ god, race = '', classes = [], rules = null }) {
   const names = classNames(classes);
   if (names.includes(fold('Usurpador'))) return { ok: false, level: 'block', reason: 'Usurpador (Inimigo dos Deuses) não pode ter devoção.' };
   const mode = rules?.openDevotions === true ? 'both' : (rules?.openDevotions || 'off');
-  if (mode === 'both') return { ok: true, level: 'ok', reason: 'Devoções Abertas (regra da mesa): qualquer personagem pode ser devoto.' };
-  // A classe devota restringe o deus, a menos que a mesa abra a devoção por classe.
+  // A classe devota restringe o deus em qualquer modo, inclusive com Devoções Abertas (STR, DB #217 p. 15).
   // Deus menor: clérigos e frades sempre; druidas e paladinos só se estiverem na lista (GdDM p. 3).
   if (minor && (names.includes(fold('Clérigo')) || names.includes(fold('Frade')))) return { ok: true, level: 'ok', reason: 'Todos os deuses menores aceitam clérigos e frades.' };
-  if (minor && mode !== 'class') {
+  if (minor) {
     for (const cls of ['Druida', 'Paladino']) {
-      if (names.includes(fold(cls)) && !minor.any && !minor.classes.includes(cls)) return { ok: false, level: 'block', reason: `${minor.name} não aceita ${cls.toLowerCase()}s.` };
+      if (names.includes(fold(cls)) && !minor.any && !minor.classes.includes(cls)) return { ok: false, level: 'block', reason: `${minor.name} não aceita ${cls.toLowerCase()}s${mode === 'off' ? '' : ' (Devoções Abertas não muda a lista da classe)'}.` };
     }
   }
-  if (!minor && mode !== 'class') {
+  if (!minor) {
     for (const [cls, gods] of Object.entries(CLASS_GODS)) {
-      if (names.includes(fold(cls)) && !gods.includes(god)) return { ok: false, level: 'block', reason: `${cls} só pode ser devoto de ${gods.join(', ')}.` };
+      if (names.includes(fold(cls)) && !gods.includes(god)) return { ok: false, level: 'block', reason: `${cls} só pode ser devoto de ${gods.join(', ')}${mode === 'off' ? '' : ' (Devoções Abertas não muda a lista da classe)'}.` };
     }
   }
+  if (mode === 'both') return { ok: true, level: 'ok', reason: 'Devoções Abertas (regra da mesa): qualquer personagem pode ser devoto.' };
   if (g.any) return { ok: true, level: g.note && (god === 'Thwor' || minor) ? 'warn' : 'ok', reason: g.note ?? '' };
   const raceCheck = () => {
     if (fold(race) === fold('Humano')) return { ok: true, level: 'ok', reason: 'Humanos podem ser devotos de qualquer deus.' };

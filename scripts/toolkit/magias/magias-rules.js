@@ -4,7 +4,8 @@
  * - Custo em PM da conjuração como o sistema 1.5.015 cobra (documents/item.mjs e apps/ability-use.mjs): custo do item
  *   mais os aprimoramentos marcados e o ajuste, no mínimo 1 PM quando há custo, mais o modificador de custo da ficha
  *   (alquebrado soma em system.modificadores.custoPM); truque não gasta; Alta Arcana corta pela metade.
- * - Limite de PM por magia: o nível do personagem; nas ameaças, o ND (Ameaças: "limite de PM (padrão = ND)").
+ * - Limite de PM por magia: o nível do personagem; nas ameaças, o "limite de PM N" escrito na habilidade Magias e, sem
+ *   ele, o ND (Ameaças de Arton p. 19: "seu limite de PM (se nenhum limite for indicado, use o ND da criatura)").
  * - Área: quais quadrados de um token caem dentro de um molde (círculo, cone, linha, quadrado) do jeito que o Foundry
  *   mede (direção em graus, 0 = leste, sentido horário; distância em unidades da cena).
  * - Conjurações ativas: registro por conjuração (id gravado no cartão do item e nos efeitos que ela cria), duração do
@@ -15,7 +16,7 @@
  */
 
 export const BOOK = Object.freeze({
-  limite: 'Limite de PM por magia: o nível do personagem; nas ameaças, o ND',
+  limite: 'Limite de PM por magia: o nível do personagem; nas ameaças, o limite escrito na habilidade Magias (sem ele, o ND)',
   sustentada: 'Sustentada: 1 PM como ação livre no início de cada turno; só uma magia sustentada por vez'
 });
 
@@ -76,20 +77,32 @@ export function ndValue(nd) {
 }
 
 /**
- * Limite de PM por magia: o nível do personagem; nas ameaças (npc), o ND (padrão do livro; ND fracionário → 1).
- * Fichas sem nível nem ND ficam sem limite.
+ * "limite de PM 20" escrito no texto de uma habilidade (Ameaças de Arton, habilidade Magias: "CD 55, limite de PM 20").
+ * Só um número logo depois de "limite de PM" conta: "aumenta seu limite de PM em +2" não é limite escrito.
+ * @returns {number|null}
  */
-export function pmLimit({ type = 'character', level = 0, nd = null } = {}) {
+export function writtenPmLimit(text = '') {
+  const plain = String(text ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
+  const m = plain.match(/limite\s+de\s+PM\s*(?:de\s+|:\s*|=\s*)?(\d+)/i);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Limite de PM por magia: o nível do personagem; nas ameaças (npc), o limite escrito na habilidade Magias (`written`)
+ * e, sem ele, o ND (Ameaças de Arton p. 19; ND fracionário → 1). Fichas sem nível nem ND ficam sem limite.
+ */
+export function pmLimit({ type = 'character', level = 0, nd = null, written = null } = {}) {
   if (type === 'character') return num(level) > 0 ? Math.floor(num(level)) : null;
   if (type === 'npc') {
+    if (num(written) > 0) return Math.floor(num(written));
     const v = ndValue(nd);
     return v === null ? null : Math.max(1, Math.floor(v));
   }
   return null;
 }
 
-/** De onde vem o limite, para o texto: "o seu nível" ou "o ND". */
-export const limitBasis = type => (type === 'npc' ? 'o ND' : 'o seu nível');
+/** De onde vem o limite, para o texto: "o seu nível", "a ficha" (limite escrito) ou "o ND". */
+export const limitBasis = (type, written = null) => (type === 'npc' ? (num(written) > 0 ? 'a habilidade Magias' : 'o ND') : 'o seu nível');
 
 /**
  * Confere o custo contra os PM e o limite.

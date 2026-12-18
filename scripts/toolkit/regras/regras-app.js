@@ -132,7 +132,7 @@ export class RegrasApp extends ApplicationV2 {
       <p class="t20tk-eyebrow">Raças e devoções</p>
       ${policy({ key: 'openRaces', title: 'Raças Abertas', source: 'Heróis p. 281', text: 'Cada modificador de atributo da raça pode ir para qualquer atributo (sem repetir).', value: rules.openRaces, gm, options: ONOFF })}
       ${policy({ key: 'openDevotions', title: 'Devoções Abertas', source: 'Heróis p. 281', value: rules.openDevotions, gm,
-        text: '<b>Livro:</b> a raça <i>ou</i> a classe precisa estar na lista do deus. <b>Qualquer raça:</b> a raça deixa de contar; vale a classe (clérigo: qualquer deus). <b>Qualquer classe:</b> a classe deixa de contar; vale a raça (humano: qualquer deus). <b>As duas:</b> qualquer personagem, qualquer deus. O usurpador continua sem devoção.',
+        text: '<b>Livro:</b> a raça <i>ou</i> a classe precisa estar na lista do deus. <b>Qualquer raça:</b> a raça deixa de contar; vale a classe (clérigo: qualquer deus). <b>Qualquer classe:</b> a classe deixa de contar; vale a raça (humano: qualquer deus). <b>As duas:</b> qualquer personagem, qualquer deus (é o modo do livro). Em todos os modos, druida e paladino continuam escolhendo da lista da classe, e o usurpador continua sem devoção.',
         options: [{ value: 'off', label: 'Livro', tone: 'off' }, { value: 'race', label: 'Qualquer raça' }, { value: 'class', label: 'Qualquer classe' }, { value: 'both', label: 'As duas', tone: 'on' }] })}
       <p class="t20tk-eyebrow">Criação do personagem</p>
       ${policy({ key: 'complications', title: 'Complicações', source: 'Heróis p. 282', text: 'Na criação, o jogador pode escolher uma complicação (geral ou da classe) e recebe um poder geral extra.', value: rules.complications, gm, options: ONOFF })}
