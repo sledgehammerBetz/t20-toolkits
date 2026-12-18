@@ -90,6 +90,8 @@ const EFFECT_SLOTS = Object.freeze({
   esoterico: [['esoteric']], ferramenta: [['tools']]
 });
 const STATUS_SLOTS = Object.freeze({ arma: ['weapon', 'ammo'], armadura: ['armor'], escudo: ['armor'], esoterico: ['esoteric'], ferramenta: ['tools'] });
+/** Categorias da Forja para os encantos que só a Forja conhece (esotéricos e acessórios, Heróis de Arton p. 260 e 262). */
+export const FORGE_ENCHANT_CATS = Object.freeze({ esoterico: ['esoterico'], acessorio: ['ferramenta', 'traje'] });
 /** Categorias da Forja (forja-rules CATEGORIES) por tipo do homebrew. */
 export const FORGE_CATS = Object.freeze({
   arma: ['arma', 'municao'], armadura: ['leve', 'pesada'], escudo: ['escudo'], esoterico: ['esoterico'], ferramenta: ['ferramenta', 'traje']
@@ -157,10 +159,11 @@ export function applyItemHomebrew(T20, { melhorias = [], encantos = [] } = {}) {
  * Põe as melhorias e encantos lidos dos compêndios (compendio-rules.js, parseCompendiumAugment) nas listas da aba de
  * melhorias do sistema (CONFIG.T20, objeto passado), tirando antes os que já estavam. Sem efeito automático (lembrete).
  * Resolve os pré-requisitos pelos nomes das opções da mesma lista. `loc` traduz os rótulos do sistema.
- * Devolve { forge: [{ key, label, cats, note, req, compendium }], enchantRequires: { [key]: req } }.
+ * Devolve { forge: [{ key, label, cats, note, req, compendium }], forgeEnchants: [{ key, label, cats, note }],
+ * enchantRequires: { [key]: req } }. `forgeEnchants`: encantos de esotéricos e acessórios, que não têm lista no sistema.
  */
 export function applyCompendiumAugments(T20, entries = [], loc = v => String(v ?? '')) {
-  const out = { forge: [], enchantRequires: {} };
+  const out = { forge: [], forgeEnchants: [], enchantRequires: {} };
   if (!T20 || typeof T20 !== 'object') return out;
   const drop = obj => { if (obj && typeof obj === 'object') for (const k of Object.keys(obj)) if (k.startsWith(COMPENDIUM_PREFIX)) delete obj[k]; };
   for (const kind of Object.values(SYSTEM_LISTS)) for (const list of Object.values(kind)) { drop(T20[list]); drop(T20[`${list}Tooltips`]); }
@@ -181,7 +184,11 @@ export function applyCompendiumAugments(T20, entries = [], loc = v => String(v ?
     const pending = e.requires && !req ? ` Pré-requisito: ${e.requires.text} (confira à mão).` : '';
     if (pending) for (const cat of e.cats) { const t = T20[`${SYSTEM_LISTS[e.kind]?.[cat]}Tooltips`]; if (t?.[e.id] !== undefined) t[e.id] += pending; }
     if (e.kind === 'melhorias') out.forge.push({ key: e.id, label: e.name, cats: e.cats.flatMap(c => FORGE_CATS[c] ?? []), note: `${e.short}${pending}`, req, compendium: true });
-    else if (req) out.enchantRequires[e.id] = req;
+    else {
+      if (req) out.enchantRequires[e.id] = req;
+      const cats = e.cats.flatMap(c => FORGE_ENCHANT_CATS[c] ?? []);
+      if (cats.length) out.forgeEnchants.push({ key: e.id, label: e.name, cats, note: [e.short, e.source].filter(Boolean).join(' — ') + pending });
+    }
   }
   return out;
 }

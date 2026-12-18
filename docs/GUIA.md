@@ -112,7 +112,7 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 ![Fabricação, poções e pergaminhos](img/fabricacao-pocoes-e-pergaminhos.webp)
 
-**Forja:** aprimore um item da ficha ou forje um novo, escolhendo melhorias (Fabricar Item Superior) e encantos (Fabricar Item Mágico).
+**Forja:** aprimore um item da ficha ou forje um novo, escolhendo melhorias (Fabricar Item Superior) e encantos (Fabricar Item Mágico). Com a Biblioteca de Arton ativa, esotéricos, ferramentas e vestuário também recebem encantos (os de esotéricos e acessórios de Heróis de Arton p. 260 e 262); o efeito desses fica na descrição de cada encanto.
 
 ![Fabricação, forja](img/fabricacao-forja.webp)
 

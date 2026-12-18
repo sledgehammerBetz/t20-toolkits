@@ -353,7 +353,7 @@ export function shopForgeProblems(shop, cat, pick, { label = k => k } = {}) {
   const p = normalizePick(pick);
   const out = forgeProblems(cat, p, { label });
   if (p.enchants.length && !shop?.magic) out.push('Esta loja não vende itens mágicos: sem encantos.');
-  if (p.enchants.length && !FORGE_CATS[cat]?.enchant) out.push('Só armas, armaduras e escudos recebem encantos.');
+  if (p.enchants.length && !FORGE_CATS[cat]?.enchant) out.push('Este tipo de item não recebe encantos.');
   return [...new Set(out)];
 }
 

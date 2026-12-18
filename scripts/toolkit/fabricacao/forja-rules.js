@@ -15,6 +15,11 @@
  * Itens encantados (JdA p. 334): como superiores, mas com encantos: menor 1, médio 2, maior 3; preço +T$ 18.000 /
  * 36.000 / 72.000 e CD +10 / +15 / +20 (Tabela 8-7); sacrifica 1 / 2 / 3 PM para sempre (recupera se destruir o item).
  * Um item pode ser superior e encantado (soma preço e CD). Itens específicos não recebem encantos.
+ * Heróis de Arton p. 260 e 262: esotéricos e acessórios (itens gerais: aqui, ferramentas e vestuário) também são
+ * encantados, com encantos próprios e as mesmas regras de preço, CD e PM. O sistema não tem lista nem efeito para
+ * esses encantos: eles vêm dos itens "(encanto)" da Biblioteca de Arton (compendio-rules.js) e ficam gravados nos
+ * mesmos campos `system.upgrades.encanto1–3`, que o modelo de dados do sistema tem para todo equipamento (a aba de
+ * melhorias do sistema só não os mostra nesses tipos).
  */
 import { toTC } from '../core/wallet.js';
 import { missingRequirement } from '../melhorias/compendio-rules.js';
@@ -39,9 +44,9 @@ export const CATEGORIES = Object.freeze({
   leve: Object.freeze({ id: 'leve', label: 'Armadura leve', skill: 'arme', enchant: 'armor' }),
   pesada: Object.freeze({ id: 'pesada', label: 'Armadura pesada', skill: 'arme', enchant: 'armor' }),
   escudo: Object.freeze({ id: 'escudo', label: 'Escudo', skill: 'arme', enchant: 'shield' }),
-  esoterico: Object.freeze({ id: 'esoterico', label: 'Esotérico', skill: 'arte', enchant: null }),
-  ferramenta: Object.freeze({ id: 'ferramenta', label: 'Ferramenta', skill: 'arte', enchant: null }),
-  traje: Object.freeze({ id: 'traje', label: 'Vestuário', skill: 'alfa', enchant: null })
+  esoterico: Object.freeze({ id: 'esoterico', label: 'Esotérico', skill: 'arte', enchant: 'esoteric' }),
+  ferramenta: Object.freeze({ id: 'ferramenta', label: 'Ferramenta', skill: 'arte', enchant: 'accessory' }),
+  traje: Object.freeze({ id: 'traje', label: 'Vestuário', skill: 'alfa', enchant: 'accessory' })
 });
 
 export const FORGE_SKILLS = Object.freeze({
@@ -117,6 +122,26 @@ let COMPENDIUM_UPGRADES = [];
 export function setCompendiumUpgrades(list = []) {
   COMPENDIUM_UPGRADES = (Array.isArray(list) ? list : []).map(u => Object.freeze({ ...u, compendium: true }));
 }
+/**
+ * Encantos para esotéricos e acessórios (Heróis de Arton p. 260 e 262), lidos dos compêndios: [{ key, label, cats, note }].
+ * Trocados por setCompendiumEnchants. Sem eles a Forja não tem o que oferecer nesses tipos.
+ */
+let COMPENDIUM_ENCHANTS = [];
+export function setCompendiumEnchants(list = []) {
+  COMPENDIUM_ENCHANTS = (Array.isArray(list) ? list : []).map(e => Object.freeze({ ...e, compendium: true }));
+}
+/**
+ * Encantos para acessórios que só servem num tipo de item geral (Heróis de Arton p. 262: "o vestuário…", "a ferramenta…").
+ * Compacto, Ligeiro e Prontidão servem nos dois. Chaves como as dos compêndios (augmentKey).
+ */
+export const ACCESSORY_ENCHANT_ONLY = Object.freeze({
+  'bib-aconchegante': ['traje'], 'bib-autoritario': ['traje'], 'bib-imaculado': ['traje'], 'bib-insinuante': ['traje'],
+  'bib-ajudante': ['ferramenta']
+});
+/** Encantos dos compêndios que a categoria aceita (esotérico, ferramenta, vestuário). */
+export const compendiumEnchantsFor = cat => COMPENDIUM_ENCHANTS
+  .filter(e => e.cats?.includes(cat) && (!ACCESSORY_ENCHANT_ONLY[e.key] || ACCESSORY_ENCHANT_ONLY[e.key].includes(cat)));
+
 /** Pré-requisitos dos encantos dos compêndios: { [chave]: { all, oneOf, any } }. */
 let COMPENDIUM_ENCHANT_REQ = {};
 export function setCompendiumEnchantRequires(map = {}) { COMPENDIUM_ENCHANT_REQ = { ...(map ?? {}) }; }
@@ -313,7 +338,7 @@ export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax
   if (pick.material && materialPrice(pick.material, cat) === null && MATERIALS[pick.material]) out.push(`${MATERIALS[pick.material].label} não serve para ${CATEGORIES[cat]?.label.toLowerCase() ?? 'este item'}.`);
   const ench = pick.enchants ?? [];
   if (ench.length) {
-    if (!CATEGORIES[cat]?.enchant) out.push('Só armas, armaduras e escudos recebem encantos.');
+    if (!CATEGORIES[cat]?.enchant) out.push('Este tipo de item não recebe encantos.');
     if (specific) out.push('Itens mágicos específicos não recebem encantos.');
     if (new Set(ench).size !== ench.length) out.push('Cada encanto só pode ser aplicado uma vez.');
     if (ench.length > enchantMax) out.push(enchantMax ? `Você fabrica itens mágicos com até ${enchantMax} encanto(s).` : 'Você não sabe fabricar itens mágicos.');
