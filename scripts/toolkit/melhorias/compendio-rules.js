@@ -7,8 +7,9 @@
  * "Encanto para …" e termina com "Pré-requisito: …". O Toolkit lê esses itens e os põe nas listas da aba de melhorias
  * do sistema e na Forja, como faz com o homebrew do mestre (sem efeito automático: ficam como lembrete).
  *
- * Fora, por enquanto: encantos para esotéricos e acessórios (o sistema não tem campo de encanto nesses itens) e
- * melhorias para equipamento de aventura (a Forja não fabrica esse tipo).
+ * Encantos para esotéricos e acessórios (Heróis de Arton p. 260 e 262) não têm lista no sistema: vão só para a Forja
+ * e para o quadro de preço do item (forja-rules.js, setCompendiumEnchants).
+ * Fora, por enquanto: melhorias para equipamento de aventura (a Forja não fabrica esse tipo).
  */
 import { fold } from '../core/t20.js';
 
@@ -29,20 +30,24 @@ export const augmentKey = name => COMPENDIUM_PREFIX + fold(augmentName(name)).re
 
 const strip = html => String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** Tipo do homebrew (arma, armadura, escudo, esoterico, ferramenta) de cada alvo do texto "Melhoria para …". */
+/**
+ * Tipo do homebrew (arma, armadura, escudo, esoterico, ferramenta) de cada alvo do texto "Melhoria para …".
+ * Encantos: esotéricos → 'esoterico' e acessórios → 'acessorio' (itens gerais), que só a Forja usa.
+ */
 function targetType(word, kind) {
   const w = fold(word);
   if (/^armas?\b/.test(w) || /^municoes?\b/.test(w)) return 'arma';
   if (/^armaduras?\b/.test(w)) return 'armadura';
   if (/^escudos?\b/.test(w)) return 'escudo';
-  if (/^esotericos?\b/.test(w)) return kind === 'encantos' ? null : 'esoterico';
+  if (/^esotericos?\b/.test(w)) return 'esoterico';
+  if (/^acessorios?\b/.test(w)) return kind === 'encantos' ? 'acessorio' : null;
   if (/^ferramentas?\b/.test(w) || /^vestuarios?\b/.test(w)) return kind === 'encantos' ? null : 'ferramenta';
   return null;
 }
 
 /** Restrição dentro do tipo, para o lembrete ("armas corpo a corpo", "munições"). */
 function restriction(targets) {
-  const plain = new Set(['armas', 'armaduras', 'escudos', 'esotericos', 'ferramentas', 'vestuario', 'vestuarios']);
+  const plain = new Set(['armas', 'armaduras', 'escudos', 'esotericos', 'acessorios', 'ferramentas', 'vestuario', 'vestuarios']);
   const odd = targets.filter(t => !plain.has(fold(t)));
   return odd.length ? `Só ${targets.join(', ')}.` : '';
 }
@@ -71,7 +76,7 @@ export function parseCompendiumAugment(item) {
   const html = item?.system?.description?.value ?? '';
   const lead = /<strong>\s*(Melhoria|Encanto) para ([^<]+?)\.?\s*<\/strong>/i.exec(html);
   if (!lead) return null;
-  const targets = lead[2].split(/\s*,\s*|\s+e\s+(?=arma|muni|escud|esot|ferram|vestu)/i).map(s => s.trim()).filter(Boolean);
+  const targets = lead[2].split(/\s*,\s*|\s+e\s+(?=arma|muni|escud|esot|acess|ferram|vestu)/i).map(s => s.trim()).filter(Boolean);
   const cats = [...new Set(targets.map(t => targetType(t, kind)).filter(Boolean))];
   if (!cats.length) return null;
   const body = strip(html.slice(lead.index + lead[0].length)).replace(/\s*(Nova melhoria|Novo encanto)\..*$/i, '');

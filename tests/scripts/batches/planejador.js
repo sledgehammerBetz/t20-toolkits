@@ -312,8 +312,31 @@ export function planejadorBatch(context) {
       assert.equal(ok('Tenebra', 'Kobolds'), 'ok');
     });
 
-    it('deuses menores: 60 deuses, um poder, devotos do livro', () => {
-      assert.lengthOf(MG.MINOR_GODS, 60);
+    it('devotos das raças de Ameaças e Bestiário de Arton e do Danim', () => {
+      const lv = (god, race, cls = 'Nobre') => G.devotionCheck({ god, race, classes: [{ name: cls }] }).level;
+      assert.equal(lv('Megalokk', 'Orc'), 'ok');
+      assert.equal(lv('Khalmyr', 'Bugbear', 'Bardo'), 'block', 'raça com lista conhecida fora da lista do deus');
+      assert.equal(lv('Lin-Wu', 'Tengu'), 'ok');
+      assert.equal(lv('Oceano', 'Elfo-do-Mar'), 'ok');
+      assert.equal(lv('Sszzaas', 'Nagah (Fêmea)'), 'ok', 'variante no nome do item');
+      assert.equal(lv('Marah', 'Elfo-do-Gelo'), 'ok');
+      assert.equal(lv('Thyatis', 'Salamandra'), 'ok');
+      assert.equal(lv('Wynna', 'Danim'), 'ok');
+      assert.equal(lv('Lena', 'Meio-Orc'), 'ok', 'Meio-Orc: qualquer deus');
+      assert.equal(lv('Khalmyr', 'Moreau - Herança da Raposa'), 'ok', 'Moreau: qualquer deus');
+      assert.equal(lv('Marah', 'Finntroll'), 'ok', 'finntroll jogador rejeita o Império Trollkyrka');
+      assert.equal(lv('Khalmyr', 'Mashin', 'Bardo'), 'warn', 'raça sem linha de devotos continua a critério do mestre');
+      assert.equal(lv('Beluhga', 'Elfo-do-Gelo'), 'ok', 'deus menor citado pela raça');
+      assert.equal(lv('Sckhar', 'Salamandra'), 'ok');
+    });
+
+    it('deuses menores: 63 deuses (Guia + Gwendolynn, Mauziell e Tibar), um poder, devotos do livro', () => {
+      assert.lengthOf(MG.MINOR_GODS, 63);
+      const chk0 = (god, race, cls) => G.devotionCheck({ god, race, classes: [{ name: cls }] }).level;
+      assert.equal(chk0('Tibar', 'Nagah (Macho)', 'Lutador'), 'ok');
+      assert.equal(chk0('Mauziell', 'Orc', 'Cavaleiro'), 'ok');
+      assert.equal(chk0('Gwendolynn', 'Anão', 'Paladino'), 'ok');
+      assert.equal(chk0('Tibar', 'Anão', 'Paladino'), 'block');
       const chk = (god, race, cls) => G.devotionCheck({ god, race, classes: [{ name: cls }] }).level;
       assert.equal(chk('Akok', 'Kobolds', 'Nobre'), 'ok');
       assert.equal(chk('Akok', 'Anão', 'Nobre'), 'block');
@@ -322,7 +345,8 @@ export function planejadorBatch(context) {
       assert.equal(G.grantedPowerCount('Akok', [{ name: 'Clérigo' }]), 1);
       assert.equal(MG.minorGodPm(MG.minorGod('Sckhar'), 20), 6);
       const missing = MG.MINOR_GODS.filter(g => !game.packs.some(p => p.documentName === 'Item' && p.index.some(e => e.type === 'poder' && e.name === g.power)));
-      assert.deepEqual(missing.map(g => g.power), [], 'poder concedido fora dos compêndios');
+      // Liberdade Irrestrita (Gwendolynn, Deuses de Arton p. 231) ainda não está na Biblioteca: o Planejador esconde a deusa até lá.
+      assert.deepEqual(missing.map(g => g.power).filter(p => p !== 'Liberdade Irrestrita'), [], 'poder concedido fora dos compêndios');
     });
 
     it('Presente de Wynlla entra nas origens de quem é nativo de Wynlla', () => {
