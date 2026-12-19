@@ -214,8 +214,9 @@ const ONUSE = Object.freeze({ onuse: true, self: false, attack: false, skill: fa
  */
 export const POWER_EFFECTS = Object.freeze({
   primeiro: Object.freeze({
-    power: 'Primeiro Sangue', name: 'Primeiro Sangue', img: 'icons/svg/blood.svg', targets: { attack: true },
-    description: 'Primeira rodada do combate: +2 no ataque e dados de dano dois passos maiores (Heróis de Arton p. 62).',
+    // Qualquer rolagem de dano da primeira rodada, inclusive de magias e habilidades (STR, DB #224 p. 15).
+    power: 'Primeiro Sangue', name: 'Primeiro Sangue', img: 'icons/svg/blood.svg', targets: { attack: true, spell: true, power: true },
+    description: 'Primeira rodada do combate: +2 no ataque e todos os dados de dano dois passos maiores, inclusive de magias e habilidades (Heróis de Arton p. 62; Supremo Tribunal Regreiro, DB #224).',
     changes: () => [{ key: 'ataque', mode: 2, value: '2', priority: 0 }, { key: 'passos', mode: 2, value: '2', priority: 0 }]
   }),
   sanguinario: Object.freeze({
@@ -246,6 +247,16 @@ export const POWER_EFFECTS = Object.freeze({
 
 export const POWER_EFFECT_KINDS = Object.freeze(Object.keys(POWER_EFFECTS));
 
+/** Onde o efeito aparece (flags.tormenta20 do efeito de uso): { attack, spell, power, ... } do sistema. */
+export const powerEffectTargets = kind => (POWER_EFFECTS[kind] ? { ...ONUSE, ...POWER_EFFECTS[kind].targets } : null);
+
+/** O efeito já na ficha aparece onde deve? (efeitos criados por versões antigas podem ter outros alvos) */
+export function powerEffectTargetsMatch(kind, flags = {}) {
+  const want = powerEffectTargets(kind);
+  if (!want) return true;
+  return ['attack', 'spell', 'power', 'skill', 'ability'].every(k => !!flags?.[k] === !!want[k]);
+}
+
 /** Dados do ActiveEffect do Toolkit para um poder. */
 export function powerEffectData(kind, { origin = null, img = '', value, moduleId = 't20-toolkit' } = {}) {
   const def = POWER_EFFECTS[kind];
@@ -253,7 +264,7 @@ export function powerEffectData(kind, { origin = null, img = '', value, moduleId
   return {
     name: def.name, img: img || def.img, type: 'base', disabled: true, transfer: false, origin, description: def.description,
     changes: def.changes(value),
-    flags: { tormenta20: { ...ONUSE, ...def.targets }, [moduleId]: { poder: kind } }
+    flags: { tormenta20: powerEffectTargets(kind), [moduleId]: { poder: kind } }
   };
 }
 

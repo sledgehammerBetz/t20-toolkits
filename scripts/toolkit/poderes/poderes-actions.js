@@ -22,7 +22,7 @@ import { installSeta } from './seta.js';
 import { installVeneno } from './veneno.js';
 import { installRegistro, fireTrigger } from './registro.js';
 import {
-  effectKind, kindOf, freshState, decide, sangueBonus, isCriticalRoll, missed, POWER_EFFECTS, POWER_EFFECT_KINDS, powerEffectData,
+  effectKind, kindOf, freshState, decide, sangueBonus, isCriticalRoll, missed, POWER_EFFECTS, POWER_EFFECT_KINDS, powerEffectData, powerEffectTargets, powerEffectTargetsMatch,
   cappedStacks, sanguinarioTriggers, nextSequencia, sedeRecovery
 } from './poderes-rules.js';
 
@@ -116,7 +116,10 @@ export const powerEffectKind = item => (item?.type === 'poder' ? POWER_NAMES[fol
 
 export const toolkitPowerEffects = actor => [...(actor?.effects ?? [])].filter(e => POWER_EFFECT_KINDS.includes(e.flags?.[MODULE_ID]?.poder));
 
-/** Cria o efeito de cada poder da ficha que ainda não tem e apaga o dos poderes que saíram. */
+/**
+ * Cria o efeito de cada poder da ficha que ainda não tem, apaga o dos poderes que saíram e corrige onde aparecem os
+ * efeitos criados por versões antigas (ex.: Primeiro Sangue passou a valer também em magias e habilidades).
+ */
 export async function ensurePowerEffects(actor) {
   if (!actor?.isOwner) return;
   const powers = new Map();
@@ -127,6 +130,9 @@ export async function ensurePowerEffects(actor) {
   const remove = have.filter(e => !powers.has(e.flags[MODULE_ID].poder)).map(e => e.id);
   if (add.length) await actor.createEmbeddedDocuments('ActiveEffect', add);
   if (remove.length) await actor.deleteEmbeddedDocuments('ActiveEffect', remove);
+  const fix = have.filter(e => powers.has(e.flags[MODULE_ID].poder) && !powerEffectTargetsMatch(e.flags[MODULE_ID].poder, e.flags?.tormenta20))
+    .map(e => ({ _id: e.id, 'flags.tormenta20': powerEffectTargets(e.flags[MODULE_ID].poder) }));
+  if (fix.length) await actor.updateEmbeddedDocuments('ActiveEffect', fix);
 }
 
 /** Põe o valor atual nas mudanças do efeito do Toolkit (antes de rolar). */

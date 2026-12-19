@@ -25,10 +25,11 @@ import { hookName } from '../core/events-rules.js';
 import { registerUseGate, clock } from '../core/events.js';
 import { chatCard } from '../ui/chat.js';
 import {
-  MAGIAS_EVENTS, castCost, baseCastCost, pmLimit, limitBasis, sustainedToReplace, pmCheck, costLine, pointInTemplate, tokenSquares, areaFilter, AREA_MODES,
+  MAGIAS_EVENTS, castCost, baseCastCost, pmLimit, writtenPmLimit, limitBasis, sustainedToReplace, pmCheck, costLine, pointInTemplate, tokenSquares, areaFilter, AREA_MODES,
   tracksDuration, castingRecord, castingExpired, castingDurationText, castingList, normalizeSustain, withSustainState,
   pendingSustain, SUSTAIN_MODES, BOOK
-} from './magias-rules.js';
+} from './magias-rules.js';
+
 import { toolkitDialog } from '../ui/dialog.js';
 
 export const SETTING_PM = 'magiasPM';
@@ -55,7 +56,7 @@ const SAVES_SETTING = 'testesResistencia';
 export function registerMagiasSettings() {
   game.settings.register(MODULE_ID, SETTING_PM, {
     name: 'Magias: PM e limite por magia',
-    hint: 'Antes de lançar, o Toolkit confere se há PM para o custo (com os aprimoramentos marcados e o modificador de custo da ficha) e se o custo passa do limite de PM por magia (o nível do personagem; nas ameaças, o ND). A janela de uso mostra a conta.',
+    hint: 'Antes de lançar, o Toolkit confere se há PM para o custo (com os aprimoramentos marcados e o modificador de custo da ficha) e se o custo passa do limite de PM por magia (o nível do personagem; nas ameaças, o limite escrito na habilidade Magias ou, sem ele, o ND). A janela de uso mostra a conta.',
     scope: 'world', config: true, type: String, default: 'avisar',
     choices: { avisar: 'Avisar e perguntar', bloquear: 'Impedir (o mestre ainda pode lançar)', off: 'Desligado' }
   });
@@ -81,13 +82,29 @@ export function registerMagiasSettings() {
 const hasCost = item => Number(item?.system?.ativacao?.custo) > 0;
 const isSpell = item => item?.type === 'magia';
 
+/**
+ * "limite de PM N" escrito nas habilidades da ameaça (itens `poder`, como a habilidade Magias do Ameaças de Arton).
+ * A habilidade chamada Magias vem primeiro. Exportada para testes.
+ */
+export function npcWrittenLimit(actor) {
+  if (actor?.type !== 'npc') return null;
+  const powers = [...(actor.items ?? [])].filter(i => i.type === 'poder');
+  powers.sort((a, b) => (b.name?.trim().toLowerCase() === 'magias') - (a.name?.trim().toLowerCase() === 'magias'));
+  for (const i of powers) {
+    const v = writtenPmLimit(i.system?.description?.value ?? '');
+    if (v) return v;
+  }
+  return null;
+}
+
 /** Fatos da ficha para conferir o custo. */
 function pmFacts(actor) {
   const pm = actor?.system?.attributes?.pm ?? {};
+  const written = npcWrittenLimit(actor);
   return {
     pm: Number(pm.value) || 0, temp: Number(pm.temp) || 0, custoPM: Number(actor?.system?.modificadores?.custoPM) || 0,
-    limit: pmLimit({ type: actor?.type, level: actorLevel(actor), nd: actor?.system?.attributes?.nd }),
-    basis: limitBasis(actor?.type)
+    limit: pmLimit({ type: actor?.type, level: actorLevel(actor), nd: actor?.system?.attributes?.nd, written }),
+    basis: limitBasis(actor?.type, written)
   };
 }
 

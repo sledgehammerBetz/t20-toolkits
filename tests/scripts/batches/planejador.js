@@ -306,6 +306,18 @@ export function planejadorBatch(context) {
       assert.lengthOf(RC.raceChoiceProblems(ch, same), 1);
     });
 
+    it('Devoções Abertas não tira a lista do druida e do paladino (STR DB #217, JdA p. 96)', () => {
+      const chk = (god, race, cls, openDevotions) => G.devotionCheck({ god, race, classes: [{ name: cls }], rules: { openDevotions } }).level;
+      for (const mode of ['off', 'race', 'class', 'both']) {
+        assert.equal(chk('Nimb', 'Humano', 'Paladino', mode), 'block', `paladino de Nimb (${mode})`);
+        assert.equal(chk('Khalmyr', 'Elfo', 'Druida', mode), 'block', `druida de Khalmyr (${mode})`);
+        assert.equal(chk('Akok', 'Anão', 'Paladino', mode), 'block', `deus menor sem paladino (${mode})`);
+      }
+      assert.equal(chk('Khalmyr', 'Elfo', 'Paladino', 'both'), 'ok');
+      assert.equal(chk('Nimb', 'Anão', 'Guerreiro', 'both'), 'ok', 'quem não é druida nem paladino segue qualquer deus');
+      assert.equal(chk('Nimb', 'Anão', 'Guerreiro', 'off'), 'block');
+    });
+
     it('devotos de Kallyanach e Kobolds (AdA)', () => {
       const ok = (god, race) => G.devotionCheck({ god, race, classes: [{ name: 'Nobre' }] }).level;
       assert.equal(ok('Wynna', 'Kallyanach'), 'ok');
