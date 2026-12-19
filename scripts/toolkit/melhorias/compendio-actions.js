@@ -5,7 +5,7 @@
 import { isSupplementPack } from '../core/supplements.js';
 import { augmentKind, parseCompendiumAugment } from './compendio-rules.js';
 import { applyCompendiumAugments } from './melhorias-rules.js';
-import { setCompendiumUpgrades, setCompendiumEnchantRequires, EXTRA_MATERIALS } from '../fabricacao/forja-rules.js';
+import { setCompendiumUpgrades, setCompendiumEnchants, setCompendiumEnchantRequires, EXTRA_MATERIALS } from '../fabricacao/forja-rules.js';
 
 const loc = v => (typeof v === 'string' && globalThis.game?.i18n ? game.i18n.localize(v) : String(v ?? ''));
 
@@ -33,6 +33,7 @@ export async function loadCompendiumAugments(gameRef = globalThis.game) {
   }
   const out = applyCompendiumAugments(globalThis.CONFIG?.T20, entries, loc);
   setCompendiumUpgrades(out.forge);
+  setCompendiumEnchants(out.forgeEnchants);
   setCompendiumEnchantRequires(out.enchantRequires);
   loaded = Object.freeze(entries);
   return entries.length;

@@ -3,7 +3,9 @@
  * Regra: para ser devoto, a raça OU a classe precisa estar na lista do deus.
  * Humanos e clérigos podem ser devotos de qualquer deus. Clérigo, druida e paladino são devotos obrigatoriamente.
  * Usurpador (Inimigo dos Deuses) não pode ter devoção.
- * Raças de suplemento com linha "Devotos" no livro entram nas listas: Kallyanach e Kobolds (Ameaças de Arton p. 151 e 183).
+ * Raças de suplemento com linha "Devotos" no livro entram nas listas (raças de Ameaças de Arton, as quatro do Bestiário
+ * de Arton e o Danim da DB #196 p. 36). As que o livro deixa seguir qualquer deus estão em ANY_GOD_RACES. Os deuses
+ * menores citados por essas raças estão em minor-gods.js. Keenn e Tauron (Manotauro) vêm de Guerra Artoniana e ficam de fora.
  * Devoções Abertas (Heróis de Arton p. 281, regra da mesa), em quatro modos:
  *   'off'   — livro: raça OU classe na lista;
  *   'race'  — qualquer raça: a raça deixa de contar e a CLASSE precisa estar na lista (clérigo: qualquer deus);
@@ -19,29 +21,40 @@ import { minorGod, raceInList } from './minor-gods.js';
 
 export const DEVOTEES = Object.freeze({
   'Aharadak': { any: true, note: 'A Tormenta aceita todos.' },
-  'Allihanna': { races: ['Dahllan', 'Elfo', 'Sílfide'], classes: ['Bárbaro', 'Caçador', 'Druida'] },
-  'Arsenal': { races: ['Anão', 'Minotauro', 'Kallyanach'], classes: ['Bárbaro', 'Cavaleiro', 'Guerreiro', 'Lutador'] },
-  'Azgher': { races: ['Aggelus', 'Qareen'], classes: ['Arcanista', 'Bárbaro', 'Caçador', 'Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
-  'Hyninn': { races: ['Hynne', 'Goblin', 'Sílfide'], classes: ['Bardo', 'Bucaneiro', 'Ladino', 'Inventor', 'Nobre'] },
-  'Kallyadranoch': { races: ['Elfo', 'Medusa', 'Sulfure', 'Kallyanach', 'Kobolds'], classes: ['Arcanista', 'Cavaleiro', 'Guerreiro', 'Lutador', 'Nobre'] },
-  'Khalmyr': { races: ['Aggelus', 'Anão', 'Kobolds'], classes: ['Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
-  'Lena': { races: ['Dahllan', 'Qareen', 'Kobolds'], classes: ['Nobre', 'Paladino'] },
-  'Lin-Wu': { races: ['Anão'], classes: ['Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
-  'Marah': { races: ['Aggelus', 'Elfo', 'Hynne', 'Qareen'], classes: ['Bardo', 'Nobre', 'Paladino'] },
-  'Megalokk': { races: ['Goblin', 'Medusa', 'Minotauro', 'Sulfure', 'Trog', 'Kallyanach', 'Kobolds'], classes: ['Bárbaro', 'Caçador', 'Druida', 'Lutador'] },
-  'Nimb': { races: ['Goblin', 'Qareen', 'Sílfide'], classes: ['Arcanista', 'Bárbaro', 'Bardo', 'Bucaneiro', 'Inventor', 'Ladino'] },
-  'Oceano': { races: ['Dahllan', 'Hynne', 'Minotauro', 'Sereia/Tritão'], classes: ['Bárbaro', 'Bucaneiro', 'Caçador', 'Druida'] },
-  'Sszzaas': { races: ['Medusa'], classes: ['Arcanista', 'Bardo', 'Bucaneiro', 'Inventor', 'Ladino', 'Nobre'] },
-  'Tanna-Toh': { races: ['Golem', 'Kliren'], classes: ['Arcanista', 'Bardo', 'Inventor', 'Nobre', 'Paladino'] },
-  'Tenebra': { races: ['Anão', 'Medusa', 'Qareen', 'Osteon', 'Sulfure', 'Trog', 'Kobolds'], classes: ['Arcanista', 'Bardo', 'Druida', 'Ladino'] }, // Druida: Dragão Brasil 204 / Deuses de Arton
+  'Allihanna': { races: ['Dahllan', 'Elfo', 'Sílfide', 'Orc', 'Tabrachi', 'Ogro', 'Centauro', 'Gnoll', 'Elfo-do-Mar', 'Nagah', 'Elfo-do-Gelo', 'Manotauro'], classes: ['Bárbaro', 'Caçador', 'Druida'] },
+  'Arsenal': { races: ['Anão', 'Minotauro', 'Kallyanach', 'Orc', 'Ogro', 'Bugbear', 'Hobgoblin', 'Kaijin', 'Nezumi', 'Tengu', 'Yidishan', 'Elfo-do-Mar'], classes: ['Bárbaro', 'Cavaleiro', 'Guerreiro', 'Lutador'] },
+  'Azgher': { races: ['Aggelus', 'Qareen', 'Salamandra'], classes: ['Arcanista', 'Bárbaro', 'Caçador', 'Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
+  'Hyninn': { races: ['Hynne', 'Goblin', 'Sílfide', 'Gnoll', 'Kappa', 'Harpia', 'Elfo-do-Mar', 'Nagah', 'Lâmia'], classes: ['Bardo', 'Bucaneiro', 'Ladino', 'Inventor', 'Nobre'] },
+  'Kallyadranoch': { races: ['Elfo', 'Medusa', 'Sulfure', 'Kallyanach', 'Kobolds', 'Nagah', 'Finntroll', 'Elfo-do-Gelo', 'Lâmia', 'Salamandra'], classes: ['Arcanista', 'Cavaleiro', 'Guerreiro', 'Lutador', 'Nobre'] },
+  'Khalmyr': { races: ['Aggelus', 'Anão', 'Kobolds', 'Tengu'], classes: ['Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
+  'Lena': { races: ['Dahllan', 'Qareen', 'Kobolds', 'Kappa'], classes: ['Nobre', 'Paladino'] },
+  'Lin-Wu': { races: ['Anão', 'Kaijin', 'Kappa', 'Tengu'], classes: ['Cavaleiro', 'Guerreiro', 'Nobre', 'Paladino'] },
+  'Marah': { races: ['Aggelus', 'Elfo', 'Hynne', 'Qareen', 'Gnoll', 'Elfo-do-Gelo'], classes: ['Bardo', 'Nobre', 'Paladino'] },
+  'Megalokk': { races: ['Goblin', 'Medusa', 'Minotauro', 'Sulfure', 'Trog', 'Kallyanach', 'Kobolds', 'Orc', 'Tabrachi', 'Ogro', 'Bugbear', 'Hobgoblin', 'Centauro', 'Gnoll', 'Nezumi', 'Harpia', 'Yidishan', 'Elfo-do-Mar', 'Nagah', 'Finntroll', 'Elfo-do-Gelo', 'Manotauro'], classes: ['Bárbaro', 'Caçador', 'Druida', 'Lutador'] },
+  'Nimb': { races: ['Goblin', 'Qareen', 'Sílfide', 'Orc', 'Tabrachi', 'Gnoll', 'Yidishan'], classes: ['Arcanista', 'Bárbaro', 'Bardo', 'Bucaneiro', 'Inventor', 'Ladino'] },
+  'Oceano': { races: ['Dahllan', 'Hynne', 'Minotauro', 'Sereia/Tritão', 'Kappa', 'Elfo-do-Mar'], classes: ['Bárbaro', 'Bucaneiro', 'Caçador', 'Druida'] },
+  'Sszzaas': { races: ['Medusa', 'Tabrachi', 'Nagah', 'Finntroll', 'Lâmia', 'Manotauro'], classes: ['Arcanista', 'Bardo', 'Bucaneiro', 'Inventor', 'Ladino', 'Nobre'] },
+  'Tanna-Toh': { races: ['Golem', 'Kliren', 'Tengu', 'Danim'], classes: ['Arcanista', 'Bardo', 'Inventor', 'Nobre', 'Paladino'] },
+  'Tenebra': { races: ['Anão', 'Medusa', 'Qareen', 'Osteon', 'Sulfure', 'Trog', 'Kobolds', 'Orc', 'Tabrachi', 'Ogro', 'Bugbear', 'Hobgoblin', 'Gnoll', 'Nezumi', 'Harpia', 'Nagah', 'Finntroll'], classes: ['Arcanista', 'Bardo', 'Druida', 'Ladino'] }, // Druida: Dragão Brasil 204 / Deuses de Arton
   'Thwor': { any: true, note: 'Qualquer duyshidakk: o devoto precisa fazer parte do povo duyshidakk, seja qual for a raça (confirme com o mestre).' },
-  'Thyatis': { races: ['Aggelus'], classes: ['Cavaleiro', 'Guerreiro', 'Inventor', 'Lutador', 'Paladino'] },
+  'Thyatis': { races: ['Aggelus', 'Salamandra', 'Danim'], classes: ['Cavaleiro', 'Guerreiro', 'Inventor', 'Lutador', 'Paladino'] },
   'Valkaria': { any: true, note: 'Membros de todas as classes podem ser devotos de Valkaria.' },
-  'Wynna': { races: ['Elfo', 'Golem', 'Qareen', 'Sílfide', 'Kallyanach'], classes: ['Arcanista', 'Bardo'] }
+  'Wynna': { races: ['Elfo', 'Golem', 'Qareen', 'Sílfide', 'Kallyanach', 'Tengu', 'Nagah', 'Danim'], classes: ['Arcanista', 'Bardo'] }
 });
+
+/**
+ * Raças de suplemento cuja linha "Devotos" diz "Qualquer" (Ameaças de Arton p. 31, 175 e 303). Finntroll: o livro
+ * lista Kallyadranoch, Megalokk, Sszzaas e Tenebra, mas o finntroll que rejeita o Império Trollkyrka pode seguir qualquer
+ * deus, e o personagem jogador finntroll é sempre um desses (Ameaças de Arton p. 339).
+ */
+export const ANY_GOD_RACES = Object.freeze(['Meio-Orc', 'Minauro', 'Moreau', 'Finntroll']);
 
 /** Raças do livro básico: as outras (suplementos) não aparecem nas listas e ficam a critério do mestre. */
 export const CORE_RACES = Object.freeze(['Humano', 'Anão', 'Dahllan', 'Elfo', 'Goblin', 'Lefou', 'Minotauro', 'Qareen', 'Golem', 'Hynne', 'Kliren', 'Medusa', 'Osteon', 'Sereia/Tritão', 'Sílfide', 'Aggelus', 'Sulfure', 'Trog']);
+/** Raças com linha "Devotos" conhecida (livro básico e suplementos): fora da lista do deus, não podem ser devotas pela raça. */
+const KNOWN_RACES = [...new Set([...CORE_RACES, ...ANY_GOD_RACES, ...Object.values(DEVOTEES).flatMap(g => g.races ?? [])])];
+const anyGodRace = race => raceInList(race, ANY_GOD_RACES);
+
 export const MUST_BE_DEVOUT = Object.freeze(['Clérigo', 'Druida', 'Paladino']);
 
 /** Deuses que a classe pode seguir (Druida: JdA p. 61 + Deuses de Arton p. 24-26; Paladino: JdA p. 82). */
@@ -111,8 +124,9 @@ export function devotionCheck({ god, race = '', classes = [], rules = null }) {
   if (g.any) return { ok: true, level: g.note && (god === 'Thwor' || minor) ? 'warn' : 'ok', reason: g.note ?? '' };
   const raceCheck = () => {
     if (fold(race) === fold('Humano')) return { ok: true, level: 'ok', reason: 'Humanos podem ser devotos de qualquer deus.' };
+    if (race && !minor && anyGodRace(race)) return { ok: true, level: 'ok', reason: `${race} pode ser devoto de qualquer deus (Ameaças de Arton).` };
     if (raceInList(race, g.races)) return { ok: true, level: 'ok', reason: `${race} pode ser devoto de ${god}.` };
-    if (race && !minor && !CORE_RACES.some(r => fold(r) === fold(race))) return { ok: true, level: 'warn', reason: `${race} é de suplemento e não aparece na lista de ${god}: confira com o mestre.` };
+    if (race && !minor && !raceInList(race, KNOWN_RACES)) return { ok: true, level: 'warn', reason: `${race} é de suplemento e não aparece na lista de ${god}: confira com o mestre.` };
     return null;
   };
   const classCheck = () => {

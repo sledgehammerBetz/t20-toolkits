@@ -271,7 +271,8 @@ export function melhoriasBatch(context) {
       assert.equal(farpada.id, 'bib-farpada');
       assert.deepEqual(farpada.cats, ['arma']);
       assert.deepEqual(farpada.requires.all, ['cruel']);
-      assert.isNull(CR.parseCompendiumAugment({ name: 'Abafador (encanto)', system: { description: { value: '<p><strong>Encanto para esotéricos.</strong> x</p>' } } }), 'esotérico não tem campo de encanto');
+      assert.deepEqual(CR.parseCompendiumAugment({ name: 'Abafador (encanto)', system: { description: { value: '<p><strong>Encanto para esotéricos.</strong> x</p>' } } }).cats, ['esoterico']);
+      assert.deepEqual(CR.parseCompendiumAugment({ name: 'Ligeiro (encanto)', system: { description: { value: '<p><strong>Encanto para acessórios.</strong> x</p>' } } }).cats, ['acessorio']);
       const req = CR.resolveRequires(CR.parseRequires('banhado a ouro ou cravejado de gemas'), [{ key: 'golden', label: 'Banhado a Ouro' }, { key: 'gems', label: 'Cravejado de Gemas' }]);
       assert.deepEqual(req.oneOf, ['golden', 'gems']);
       assert.equal(CR.missingRequirement('bib-x', req, ['bib-x'], k => k), 'bib-x exige golden ou gems.');
@@ -285,8 +286,33 @@ export function melhoriasBatch(context) {
       assert.exists(CONFIG.T20.weaponUpgrades['bib-farpada']);
       assert.exists(CONFIG.T20.weaponEnchantments['bib-alvorada']);
       assert.exists(CONFIG.T20.armorEnchantments['bib-egide']);
+      assert.lengthOf(Fr.compendiumEnchantsFor('esoterico'), 26, 'encantos para esotéricos de Heróis p. 260');
+      assert.includeMembers(Fr.compendiumEnchantsFor('traje').map(e => e.key), ['bib-aconchegante', 'bib-compacto', 'bib-ligeiro']);
       assert.include(Fr.forgeProblems('arma', { upgrades: ['bib-farpada'], material: '', enchants: [] }).join(' '), 'Farpada exige');
       assert.deepEqual(Fr.forgeProblems('arma', { upgrades: ['bib-farpada', 'cruel'], material: '', enchants: [] }), []);
+    });
+
+    it('encantos para esotéricos e acessórios (Heróis p. 260 e 262) ficam só na Forja, com preço de item mágico', () => {
+      const parse = (name, alvo, extra = '') => CR.parseCompendiumAugment({ name: `${name} (encanto)`, system: { description: { value: `<p><strong>Encanto para ${alvo}.</strong> x${extra}</p>` } } });
+      const T20 = { weaponEnchantments: {} };
+      const out = MR.applyCompendiumAugments(T20, [parse('Bélico', 'esotéricos'), parse('Implacável', 'esotéricos', ' Pré-requisito: outro encanto.'), parse('Ajudante', 'acessórios'), parse('Ligeiro', 'acessórios')]);
+      assert.notExists(T20.esotericEnchantments, 'o sistema não tem lista de encantos de esotérico');
+      Fr.setCompendiumEnchants(out.forgeEnchants);
+      Fr.setCompendiumEnchantRequires(out.enchantRequires);
+      try {
+        assert.sameMembers(Fr.compendiumEnchantsFor('esoterico').map(e => e.key), ['bib-belico', 'bib-implacavel']);
+        assert.sameMembers(Fr.compendiumEnchantsFor('ferramenta').map(e => e.key), ['bib-ajudante', 'bib-ligeiro']);
+        assert.sameMembers(Fr.compendiumEnchantsFor('traje').map(e => e.key), ['bib-ligeiro'], 'Ajudante é só para ferramenta');
+        assert.deepEqual(Fr.forgeProblems('esoterico', { upgrades: [], material: '', enchants: ['bib-belico'] }), []);
+        assert.include(Fr.forgeProblems('esoterico', { upgrades: [], material: '', enchants: ['bib-implacavel'] }).join(' '), 'exige outr');
+        const q = Fr.forgeQuote({ basePrice: 100, cat: 'esoterico', baseDC: 20, after: { upgrades: [], material: '', enchants: ['bib-belico'] } });
+        assert.equal(q.price, 18100);
+        assert.equal(q.dc, 30);
+        assert.equal(q.pm, 1);
+      } finally {
+        Fr.setCompendiumEnchants([]);
+        Fr.setCompendiumEnchantRequires({});
+      }
     });
   });
   });

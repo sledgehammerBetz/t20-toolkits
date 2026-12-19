@@ -13,7 +13,7 @@ import { getToolkitTheme, paintTheme } from '../ui/theme-controller.js';
 import { coinsOf, totalTC, formatTC, pay } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
-  CATEGORIES, FORGE_SKILLS, MATERIALS, ENCHANT_TIER, forgeCategory, baseDC, upgradesFor, materialPrice, materialPriceLabel, materialNotSold, forgeRights,
+  CATEGORIES, FORGE_SKILLS, MATERIALS, ENCHANT_TIER, compendiumEnchantsFor, forgeCategory, baseDC, upgradesFor, materialPrice, materialPriceLabel, materialNotSold, forgeRights,
   upgradeLimit, enchantLimit, quarterUpgrades, currentUpgrades, forgeProblems, forgeQuote, ruined, upgradeFields, extraUpgrades, added
 } from './forja-rules.js';
 
@@ -103,10 +103,16 @@ const ENCHANT_LISTS = { weapon: 'weaponEnchantments', armor: 'armorEnchantments'
 const UPGRADE_LISTS = { arma: 'weaponUpgrades', municao: 'weaponUpgrades', leve: 'armorUpgrades', pesada: 'armorUpgrades', escudo: 'shieldUpgrades', esoterico: 'esotericUpgrades', ferramenta: 'toolUpgrades', traje: 'toolUpgrades' };
 const loc = v => (typeof v === 'string' && globalThis.game?.i18n ? game.i18n.localize(v) : String(v ?? ''));
 
-/** Encantos que a categoria aceita: [{ key, label }] (lista do sistema). */
+/**
+ * Encantos que a categoria aceita: [{ key, label, note? }]. Arma, armadura e escudo: lista do sistema. Esotérico,
+ * ferramenta e vestuário: encantos dos compêndios (Heróis de Arton p. 260 e 262), que o sistema não tem.
+ */
 export function enchantsFor(cat) {
-  const list = CONFIG.T20?.[ENCHANT_LISTS[CATEGORIES[cat]?.enchant]] ?? {};
-  return Object.entries(list).map(([key, label]) => ({ key, label: loc(label) })).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
+  const listName = ENCHANT_LISTS[CATEGORIES[cat]?.enchant];
+  const out = listName
+    ? Object.entries(CONFIG.T20?.[listName] ?? {}).map(([key, label]) => ({ key, label: loc(label) }))
+    : compendiumEnchantsFor(cat).map(e => ({ key: e.key, label: e.label, note: e.note }));
+  return out.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
 }
 export const enchantLabel = (cat, key) => enchantsFor(cat).find(e => e.key === key)?.label ?? key;
 export function upgradeLabel(cat, key) {
@@ -247,7 +253,7 @@ async function confirmForge(actor, src, info) {
     const mat = MATERIALS[pick.material];
     const matNote = mat ? [mat.source, materialNotSold(pick.material, cat) ? `Não é vendido (vem de criatura ou de aventura)${mat.pieces?.[cat] ? `: exige ${mat.pieces[cat]} peça(s)` : ''}; o preço soma só a melhoria.` : '', mat.note].filter(Boolean).map(t => `<small class="t20tk-bz-meta">${escapeHtml(t)}</small>`).join(' ') : '';
     const enchList = CATEGORIES[cat].enchant ? enchantsFor(cat) : [];
-    const enchs = enchList.map(e => `<label class="t20tk-bz-check"><input type="checkbox" name="en.${e.key}" ${pick.enchants.includes(e.key) ? 'checked' : ''} ${had.has(e.key) ? 'disabled' : ''}> ${escapeHtml(e.label)}</label>`).join('');
+    const enchs = enchList.map(e => `<label class="t20tk-bz-check"${e.note ? ` title="${escapeHtml(e.note)}"` : ''}><input type="checkbox" name="en.${e.key}" ${pick.enchants.includes(e.key) ? 'checked' : ''} ${had.has(e.key) ? 'disabled' : ''}> ${escapeHtml(e.label)}</label>`).join('');
     const chip = (nm, value, on, label) => `<label class="t20tk-chip ${on ? 'is-on' : ''}"><input type="radio" name="${nm}" value="${escapeHtml(value)}" ${on ? 'checked' : ''} hidden> ${label}</label>`;
     const skills = test.options.filter(o => !o.other).map(o => chip('skill', o.key, o.key === test.skill.key, `${escapeHtml(o.label)} ${escapeHtml(sign(o.value))}${o.trained ? '' : ' (não treinado)'}${o.source ? ` <small>· ${escapeHtml(o.source)}</small>` : ''}`)).join('');
     const listed = new Set(test.options.filter(o => !o.other).map(o => o.key));
