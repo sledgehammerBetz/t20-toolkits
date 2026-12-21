@@ -11,7 +11,7 @@ import { originTag } from '../planner/origin-tags.js';
 import { fold, escapeHtml } from '../core/t20.js';
 import {
   normalizeLayout, DEFAULT_LAYOUT, setBlockMode, setBlockHost, moveBlock, NO_FOLDER, powerFolder, POWER_TYPES,
-  folderName, renameFolder, removeFolder
+  folderName, renameFolder, removeFolder, parseQuick, applyQuick, quickText, spellPlan, effectDuration
 } from './ficha-rules.js';
 import { fichaHTML } from './ficha-view.js';
 import { duplicateCount, removeDuplicates } from '../planner/duplicates.js';
@@ -23,6 +23,10 @@ import { toolkitDialog } from '../ui/dialog.js';
 import { captureState, restoreState } from '../ui/render.js';
 import { tempLines, clearTemp } from '../core/temporarios.js';
 import { offerUndo, mountUndo } from '../ui/undo-toast.js';
+import { useState, SETTING_USES } from '../poderes/registro.js';
+import { applyCondition, removeCondition, SYSTEM_CONDITIONS, DAY_FLAG } from '../condicoes/condicoes-actions.js';
+import { EXPIRY_FLAG } from '../core/expiry.js';
+import { pmLimit, baseCastCost } from '../magias/magias-rules.js';
 
 export const FICHA_PREFS_SETTING = 'fichaPrefs';
 /** Tipos de item contados na aba Inventário. */
@@ -30,13 +34,41 @@ const INVENTORY_TYPES = ['arma', 'armadura', 'equipamento', 'consumivel', 'tesou
 export const FICHA_SHEET_LABEL = 'Ficha modular (T20 Toolkit)';
 const BASE_SHEET = 'tormenta20.ActorSheetT20CharacterTabbed';
 const STYLE_HREF = `modules/${MODULE_ID}/styles/toolkit-ficha.css`;
+/** Custo por círculo, só para magias sem custo gravado no item. */
+const SPELL_COST = { 1: 1, 2: 3, 3: 6, 4: 10, 5: 15 };
+const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
+
+/**
+ * Lançar com aprimoramentos escolhidos na ficha (melhoria 3): a janela de uso do sistema abre já com eles marcados.
+ * Um só gancho para todas as fichas; vale para a próxima janela daquela magia, por alguns segundos.
+ */
+let pendingCast = null;
+let castHook = false;
+function prefillAbilityDialog(app, html) {
+  const p = pendingCast;
+  if (!p || Date.now() - p.at > 15000 || app?.item?.id !== p.itemId) return;
+  pendingCast = null;
+  const el = app.element?.[0] ?? html?.[0] ?? html;
+  const form = el?.querySelector?.('form') ?? el;
+  for (const [id, qty] of Object.entries(p.picks)) {
+    const input = form?.querySelector?.(`input[name="aprs.${CSS.escape(id)}.aplica"]`);
+    if (!input) continue;
+    if (input.type === 'checkbox') input.checked = qty > 0;
+    else input.value = String(qty);
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+}
+function castWithPicks(item, picks) {
+  if (!castHook) { Hooks.on('renderAbilityUseDialog', (app, html) => { try { prefillAbilityDialog(app, html); } catch (error) { console.error('[T20 Toolkit] Ficha:', error); } }); castHook = true; }
+  pendingCast = { itemId: item.id, picks, at: Date.now() };
+}
 
 /**
  * Seletores que acham de novo o controle com foco depois do redesenho (o Foundry troca o HTML inteiro da ficha).
  * Do mais exato ao mais solto: o segundo ignora a pasta, para o foco seguir o poder que mudou de pasta.
  */
-const FOCUS_ATTRS = ['data-fc', 'data-value', 'data-key', 'data-tab', 'data-t20-preset', 'data-t20-mode'];
-const FOCUS_SCOPES = ['data-fc-block', 'data-fc-group', 'data-fc-lblock', 'data-item-id'];
+const FOCUS_ATTRS = ['data-fc', 'data-value', 'data-key', 'data-dir', 'data-tab', 'data-t20-preset', 'data-t20-mode'];
+const FOCUS_SCOPES = ['data-fc-block', 'data-fc-group', 'data-fc-lblock', 'data-item-id', 'data-upg'];
 function focusSelectors(el, root) {
   if (!el || !root?.contains?.(el)) return null;
   const own = el.closest('[data-fc], [data-tab].t20tk-fc-tab');
@@ -118,6 +150,12 @@ export function makeFichaSheet(Base) {
     _fcFilter = '';
     _fcPanel = false;
     _fcAllSkills = false;
+    /** Linhas abertas (nome clicado): continuam abertas depois do redesenho. */
+    _fcOpen = new Set();
+    /** Aprimoramentos escolhidos por magia: itemId → { efeitoId: vezes }. Só na memória desta janela. */
+    _fcPicks = new Map();
+    /** Última mudança rápida de PV/PM, para o "Desfazer". */
+    _fcLast = null;
 
     get layout() { return 'character-tabbed'; }
     _fcLayout() { return fichaLayout(this.actor.id); }
@@ -205,6 +243,7 @@ export function makeFichaSheet(Base) {
       ensureStyle();
       const layout = this._fcLayout();
       const history = this.actor.getFlag(MODULE_ID, 'history') ?? {};
+      const spells = new Map();
       const typeLabel = t => { const k = CONFIG.T20?.powerType?.[t]; return POWER_TYPES[t] ?? (k ? game.i18n.localize(k) : t); };
       const ctx = {
         layout, theme: getToolkitTheme(), preset: getToolkitPreset(),
@@ -218,6 +257,13 @@ export function makeFichaSheet(Base) {
         typeLabel, folder: p => powerFolder(p, MODULE_ID),
         collapsed: this._fcCollapsed, filter: this._fcFilter, showAllSkills: this._fcAllSkills,
         counts: this._fcCounts(),
+        quick: this.actor.isOwner && !data.editMode,
+        last: this._fcLast ? quickText(this._fcLast) : null,
+        conds: data.editMode ? null : { list: this._fcConds(), canEdit: this.actor.isOwner },
+        uses: item => this._fcUses(item),
+        usesBlock: setting(SETTING_USES, 'avisar') === 'bloquear' && !game.user.isGM,
+        spell: item => this._fcSpell(item, spells),
+        open: this._fcOpen,
         panel: { presets: TOOLKIT_PRESETS.filter(p => p.group === 'base'), preset: getToolkitPreset(), mode: getToolkitThemeChoice() || 'foundry', open: this._fcPanel }
       };
       const html = $(fichaHTML(data, ctx));
@@ -232,6 +278,121 @@ export function makeFichaSheet(Base) {
         inventario: items.filter(i => INVENTORY_TYPES.includes(i.type)).length,
         efeitos: [...(this.actor.effects ?? [])].filter(e => !e.disabled).length
       };
+    }
+
+    /** Contador de usos do poder (melhoria 2), ou null sem limite ou com o contador desligado. */
+    _fcUses(data) {
+      if (setting(SETTING_USES, 'avisar') === 'off') return null;
+      const doc = this.actor.items.get(data?._id);
+      try { return doc ? useState(this.actor, doc) : null; } catch { return null; }
+    }
+
+    /** Custo da magia com os aprimoramentos escolhidos (melhoria 3). `cache` vale para um render. */
+    _fcSpell(data, cache = new Map()) {
+      if (cache.has(data?._id)) return cache.get(data._id);
+      const doc = this.actor.items.get(data?._id);
+      if (!doc || doc.type !== 'magia') return null;
+      const sys = this.actor.system ?? {};
+      const custoPM = Number(sys.modificadores?.custoPM) || 0;
+      const raw = doc.system?.ativacao?.custo;
+      const custo = raw === undefined || raw === null || raw === '' ? (SPELL_COST[Number(doc.system?.circulo) || 1] ?? 1) : Number(raw) || 0;
+      let effects = [];
+      try { effects = doc.validOnUseEffects ?? []; } catch { effects = []; }
+      const upgrades = effects.map(e => {
+        const f = e.flags?.tormenta20 ?? {};
+        const truque = (f.custo === '' || f.custo === undefined) && !!f.self;
+        return { id: e.id, name: e.name, cost: truque ? 'Truque' : (f.custo ?? ''), repeat: !!f.aumenta, truque };
+      });
+      const limit = pmLimit({ type: this.actor.type, level: sys.attributes?.nivel?.value, nd: sys.attributes?.nd });
+      const plan = { ...spellPlan({ base: custo, custoPM, upgrades, picks: this._fcPicks.get(doc.id) ?? {}, limit }), base: baseCastCost({ custo, custoPM }) };
+      cache.set(doc.id, plan);
+      return plan;
+    }
+
+    /**
+     * Condições e efeitos temporários (melhoria 1): condições do sistema contam como ruins; outros efeitos
+     * temporários ativos (Bênção, Escudo da Fé…), como bons. Aprimoramentos de uso (onuse) ficam de fora.
+     */
+    _fcConds() {
+      const statuses = new Set(SYSTEM_CONDITIONS);
+      const named = id => { const s = (CONFIG.statusEffects ?? []).find(x => x.id === id); return s?.name ? game.i18n.localize(s.name) : id; };
+      const dur = e => {
+        const d = e._source?.duration ?? e.duration ?? {};
+        return effectDuration({
+          rounds: d.rounds, turns: d.turns, seconds: d.seconds, scene: !!e.flags?.tormenta20?.durationScene,
+          untilTurn: !!e.flags?.[MODULE_ID]?.[EXPIRY_FLAG], dia: e.flags?.[MODULE_ID]?.[DAY_FLAG] ?? null
+        });
+      };
+      const out = [];
+      const seen = new Set();
+      for (const e of this.actor.effects ?? []) {
+        if (e.disabled || e.flags?.tormenta20?.onuse) continue;
+        const ids = [...(e.statuses ?? [])].filter(id => statuses.has(id));
+        if (ids.length) {
+          for (const id of ids) if (!seen.has(id)) { seen.add(id); out.push({ id, kind: 'status', name: named(id), dur: dur(e), good: false }); }
+        } else if (e.isTemporary) {
+          out.push({ id: e.id, kind: 'effect', name: e.name, dur: dur(e), good: true });
+        }
+      }
+      return out;
+    }
+
+    /**
+     * Dano/Cura e Gastar/Recuperar (melhoria 5). `delta` < 0 tira (temporários primeiro), > 0 devolve até o
+     * máximo. Guarda o antes para o "Desfazer". O Sangrando automático do sistema segue como está.
+     */
+    async _fcQuick(key, delta) {
+      if (!this.actor.isOwner || !delta || !['pv', 'pm'].includes(key)) return;
+      const res = this.actor.system?.attributes?.[key] ?? {};
+      const before = { value: Number(res.value) || 0, temp: Number(res.temp) || 0 };
+      const next = applyQuick({ value: before.value, max: res.max, temp: before.temp }, delta);
+      this._fcLast = { key, label: key.toUpperCase(), delta, before, from: before.value + before.temp, to: next.value + next.temp };
+      if (!before.temp) { this._fcLast.from = before.value; this._fcLast.to = next.value; }
+      this._fcFocusHint = { sels: [`[data-fc-quick="${key}"]`], at: Date.now() };
+      await this.actor.update({ [`system.attributes.${key}.value`]: next.value, [`system.attributes.${key}.temp`]: next.temp });
+    }
+
+    async _fcQuickUndo() {
+      const l = this._fcLast;
+      if (!l || !this.actor.isOwner) return;
+      this._fcLast = null;
+      await this.actor.update({ [`system.attributes.${l.key}.value`]: l.before.value, [`system.attributes.${l.key}.temp`]: l.before.temp });
+    }
+
+    /** Lê o campo rápido do recurso. `dir`: -1 (Dano/Gastar), 1 (Cura/Recuperar) ou 0 (Enter: o sinal decide). */
+    _fcQuickFrom(key, dir, root = this.element?.[0]) {
+      const input = root?.querySelector?.(`[data-fc-quick="${key}"]`);
+      const text = String(input?.value ?? '').trim();
+      const n = parseQuick(text);
+      if (n === null) {
+        if (text) ui.notifications?.warn?.('Digite um número, como 7 ou +5.');
+        input?.focus();
+        return;
+      }
+      // Enter sem sinal = dano ou gasto (o caso comum); "+5" cura ou recupera.
+      const delta = dir ? dir * Math.abs(n) : (/^\s*\+/.test(text) ? Math.abs(n) : -Math.abs(n));
+      return this._fcQuick(key, delta);
+    }
+
+    /** "+ Condição": lista das condições do sistema e duração opcional (texto livre: "2 rodadas", "cena"). */
+    async _fcAddCondition() {
+      if (!this.actor.isOwner) return;
+      const named = id => { const s = (CONFIG.statusEffects ?? []).find(x => x.id === id); return s?.name ? game.i18n.localize(s.name) : null; };
+      const opts = SYSTEM_CONDITIONS.map(id => [id, named(id)]).filter(([, n]) => n)
+        .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))
+        .map(([id, n]) => `<option value="${id}">${escapeHtml(n)}</option>`).join('');
+      const got = await toolkitDialog().prompt({
+        window: { title: 'Adicionar condição' },
+        content: `<label>Condição <select name="cond" autofocus>${opts}</select></label>
+          <label>Duração (opcional) <input name="dur" type="text" placeholder="2 rodadas, cena, 1 dia…"></label>`,
+        ok: { label: 'Adicionar', callback: (_e, button) => ({ id: button.form.elements.cond.value, dur: button.form.elements.dur.value.trim() }) }
+      }).catch(() => null);
+      if (!got?.id) return;
+      this._fcFocusHint = { sels: ['[data-fc="cond-add"]'], at: Date.now() };
+      try {
+        const r = await applyCondition(this.actor, got.id, got.dur ? { duracao: got.dur } : {});
+        if (r?.immune) ui.notifications?.info?.(`${this.actor.name} é imune a ${named(got.id)}.`);
+      } catch (error) { ui.notifications?.warn?.(error.message.replace(/^T20 Toolkit: /, '')); }
     }
 
     /**
@@ -270,6 +431,8 @@ export function makeFichaSheet(Base) {
       root.addEventListener('keydown', ev => {
         if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[data-fc="skill"]')) { ev.preventDefault(); ev.target.click(); return; }
         if (ev.target.matches?.('.t20tk-fc-tab')) return this._fcTabKey(ev);
+        // Enter no campo rápido aplica (sem enviar o formulário da ficha).
+        if (ev.key === 'Enter' && ev.target.matches?.('[data-fc-quick]')) { ev.preventDefault(); ev.stopPropagation(); this._fcQuickFrom(ev.target.dataset.fcQuick, 0, root); return; }
         // Esc fecha só o painel (sem parar aqui, o Foundry fecharia a ficha inteira).
         if (ev.key === 'Escape' && this._fcPanel && ev.target.closest?.('.t20tk-fc-panel')) {
           ev.preventDefault(); ev.stopPropagation(); this._fcTogglePanel(false);
@@ -315,6 +478,13 @@ export function makeFichaSheet(Base) {
           // Mesmo critério do _onItemRoll do sistema (Shift inverte a janela de configuração).
           ev.preventDefault();
           if (!item) return;
+          const picks = Object.fromEntries(Object.entries(this._fcPicks.get(item.id) ?? {}).filter(([, n]) => n > 0));
+          if (item.type === 'magia' && Object.keys(picks).length) {
+            castWithPicks(item, picks);
+            const done = await item.roll({ configureDialog: true, event: ev });
+            if (done) { this._fcPicks.delete(item.id); this.render(); }
+            return done;
+          }
           const usageDefault = game.settings.get('tormenta20', 'UsageConfig') === 'default';
           const hasOptions = !!item.validOnUseEffects?.length || !!item.system?.rolls?.length;
           return item.roll({ configureDialog: hasOptions && (usageDefault ? !ev.shiftKey : ev.shiftKey), event: ev });
@@ -325,8 +495,31 @@ export function makeFichaSheet(Base) {
         case 'summary': {
           ev.preventDefault();
           const full = li?.querySelector('.t20tk-fc-row-full');
-          if (full) { full.hidden = !full.hidden; li.classList.toggle('is-open', !full.hidden); el.setAttribute('aria-expanded', String(!full.hidden)); }
+          if (full) {
+            full.hidden = !full.hidden;
+            li.classList.toggle('is-open', !full.hidden); el.setAttribute('aria-expanded', String(!full.hidden));
+            if (full.hidden) this._fcOpen.delete(li.dataset.itemId); else this._fcOpen.add(li.dataset.itemId);
+          }
           return;
+        }
+        case 'upg': {
+          ev.preventDefault();
+          if (!item) return;
+          const id = el.closest('[data-upg]')?.dataset.upg;
+          const picks = { ...(this._fcPicks.get(item.id) ?? {}) };
+          picks[id] = Math.max(0, (Number(picks[id]) || 0) + Number(el.dataset.dir));
+          if (!picks[id]) delete picks[id];
+          if (Object.keys(picks).length) this._fcPicks.set(item.id, picks); else this._fcPicks.delete(item.id);
+          return this.render();
+        }
+        case 'quick': ev.preventDefault(); return this._fcQuickFrom(el.dataset.key, Number(el.dataset.dir));
+        case 'quick-undo': ev.preventDefault(); return this._fcQuickUndo();
+        case 'cond-add': ev.preventDefault(); return this._fcAddCondition();
+        case 'cond-remove': {
+          ev.preventDefault();
+          this._fcFocusHint = { sels: ['[data-fc="cond-add"]'], at: Date.now() };
+          if (el.dataset.kind === 'effect') return this.actor.effects.get(el.dataset.key)?.delete();
+          return removeCondition(this.actor, el.dataset.key);
         }
         case 'attr': return this.actor.rollAtributo(el.dataset.key, { event: ev, message: true });
         case 'skill': return this.actor.rollPericia(el.dataset.key, { event: ev, message: true });
@@ -396,7 +589,7 @@ export function makeFichaSheet(Base) {
 
     /** O seletor "em …" do painel não é campo do ator: não deixa o formulário salvar por ele. */
     async _onChangeInput(event) {
-      if (event.target?.closest?.('.t20tk-fc-panel') || event.target?.dataset?.fc === 'filter') return;
+      if (event.target?.closest?.('.t20tk-fc-panel') || event.target?.dataset?.fc === 'filter' || event.target?.dataset?.fcQuick) return;
       return super._onChangeInput(event);
     }
 

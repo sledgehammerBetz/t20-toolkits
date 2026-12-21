@@ -93,6 +93,41 @@ export function fichaBatch(context) {
       assert.deepEqual(R.spellCasting({ nivel: 5, key: 'sab', atributos: { sab: { value: 3 } } }), { key: 'sab', cd: 15, limit: 5 });
       assert.isNull(R.spellCasting({ nivel: 5, key: '', atributos: { sab: { value: 3 } } }), 'sem atributo-chave');
     });
+
+    it('dano e cura rápidos: lê "−7"/"+5", temporários saem primeiro e a cura para no máximo', () => {
+      assert.equal(R.parseQuick('−7'), -7);
+      assert.equal(R.parseQuick(' +5 '), 5);
+      assert.isNull(R.parseQuick('abc'));
+      assert.isNull(R.parseQuick('0'));
+      assert.deepEqual(R.applyQuick({ value: 45, max: 52, temp: 3 }, -7), { value: 41, temp: 0 });
+      assert.deepEqual(R.applyQuick({ value: 50, max: 52 }, 5), { value: 52, temp: 0 });
+      assert.deepEqual(R.applyQuick({ value: 60, max: 52 }, 5), { value: 60, temp: 0 }, 'acima do máximo não perde');
+      assert.equal(R.quickText({ label: 'PV', delta: -7, from: 45, to: 38 }), '−7 PV (45 → 38)');
+    });
+
+    it('usos: selo "restam/máximo por período" e aviso quando esgota', () => {
+      assert.equal(R.usesBadge({ max: 1, per: 'cena', left: 1 }), '1/1 por cena');
+      assert.equal(R.usesBadge({ max: 1, per: 'rodada', left: 0 }), '0/1 por rodada');
+      assert.equal(R.usesNote({ max: 1, per: 'rodada', left: 1 }), '');
+      assert.equal(R.usesNote({ max: 1, per: 'rodada', left: 0 }), 'Já usado nesta rodada. Volta na próxima rodada.');
+    });
+
+    it('custo real ao lançar: soma os aprimoramentos e para no limite por magia', () => {
+      const upgrades = [{ id: 'a', name: 'mais uma arma', cost: '2', repeat: true }, { id: 'b', name: 'luz', cost: '1', repeat: false }];
+      const zero = R.spellPlan({ base: 3, upgrades, limit: 5 });
+      assert.equal(zero.total, 3);
+      assert.isFalse(zero.picked);
+      assert.equal(zero.note, '');
+      const um = R.spellPlan({ base: 3, upgrades, picks: { a: 1 }, limit: 5 });
+      assert.equal(um.total, 5);
+      assert.isFalse(um.upgrades[0].add, 'no limite o + apaga');
+      assert.include(um.note, 'Total 5 PM de 5 PM');
+      const b = R.spellPlan({ base: 3, upgrades, picks: { b: 3 }, limit: 10 });
+      assert.equal(b.upgrades[1].qty, 1, 'aprimoramento sem repetição fica em ×1');
+      assert.isTrue(b.upgrades[1].max);
+      assert.equal(R.effectDuration({ rounds: 2 }), '2 rodadas');
+      assert.equal(R.effectDuration({ scene: true }), 'cena');
+    });
   });
 
   describe('Ficha modular: ficha aberta', function () {
@@ -300,6 +335,32 @@ export function fichaBatch(context) {
       input.value = '7';
       input.dispatchEvent(new Event('change', { bubbles: true }));
       await waitFor(() => actor.system.attributes.pv.value === 7, { what: 'o PV salvar' });
+    });
+
+    it('Dano e Cura rápidos sob a barra, com "Último" e Desfazer', async () => {
+      await actor.update({ 'system.attributes.pv.value': 20, 'system.attributes.pv.temp': 0 });
+      await wait(100);
+      const input = () => root().querySelector('[data-fc-quick="pv"]');
+      assert.ok(input(), 'campo rápido de PV');
+      assert.notOk(input().name, 'o campo rápido não é campo do formulário');
+      input().value = '7';
+      root().querySelector('[data-fc="quick"][data-key="pv"][data-dir="-1"]').click();
+      await waitFor(() => actor.system.attributes.pv.value === 13, { what: 'o dano entrar' });
+      await waitFor(() => root()?.querySelector('.t20tk-fc-last'), { what: 'a linha Último' });
+      assert.include(root().querySelector('.t20tk-fc-last').textContent, '−7 PV (20 → 13)');
+      root().querySelector('[data-fc="quick-undo"]').click();
+      await waitFor(() => actor.system.attributes.pv.value === 20, { what: 'o Desfazer' });
+    });
+
+    it('Condições no painel: aparecem com × e "+ Condição"', async () => {
+      const { applyCondition } = await tk('condicoes/condicoes-actions.js');
+      await rerender(() => applyCondition(actor, 'abalado'));
+      const chip = [...root().querySelectorAll('.t20tk-fc-side .t20tk-fc-cond')].find(c => c.querySelector('[data-key="abalado"]'));
+      assert.ok(chip, 'selo de Abalado no painel');
+      assert.ok(chip.classList.contains('is-bad'));
+      assert.ok(root().querySelector('[data-fc="cond-add"]'), 'botão + Condição');
+      await rerender(async () => chip.querySelector('[data-fc="cond-remove"]').click());
+      await waitFor(() => !actor.statuses.has('abalado'), { what: 'tirar Abalado' });
     });
   });
 }
