@@ -12,7 +12,7 @@ export const FICHA_BLOCKS = Object.freeze([
   { id: 'magias', label: 'Magias', icon: 'wand' },
   { id: 'inventario', label: 'Inventário', icon: 'backpack' },
   { id: 'proficiencias', label: 'Proficiências', icon: 'shield' },
-  { id: 'diario', label: 'Diário', icon: 'scroll' },
+  { id: 'diario', label: 'Diário', icon: 'book2' },
   { id: 'efeitos', label: 'Efeitos', icon: 'flame' }
 ]);
 const BLOCK_IDS = FICHA_BLOCKS.map(b => b.id);
@@ -216,3 +216,32 @@ export const barPct = (value, max) => {
 
 /** Cor própria: só #rrggbb. */
 export const validAccent = c => /^#[0-9a-f]{6}$/i.test(String(c ?? '').trim()) ? String(c).trim().toLowerCase() : null;
+
+/* ---------------------------------------------------------------------- */
+/*  Painel lateral (Figma "Painel lateral da ficha" 306:1970, Direção B)  */
+/* ---------------------------------------------------------------------- */
+
+/** Blocos que sobem para o painel lateral quando são seção do Resumo (acima de 1080px). */
+export const SIDE_BLOCKS = Object.freeze(['atributos', 'pericias', 'favoritos']);
+
+/**
+ * Blocos do painel lateral, na ordem do layout: os de SIDE_BLOCKS que são seção do Resumo. `only` diz se o Resumo
+ * não tem mais nada (aí a aba Resumo some acima de 1080px, porque tudo dela já está no painel).
+ */
+export function sideBlocks(layout) {
+  const resumo = layoutTabs(layout)[0].sections;
+  const ids = resumo.filter(id => SIDE_BLOCKS.includes(id));
+  return { ids, only: ids.length === resumo.length };
+}
+
+/**
+ * Números do topo da aba Magias (Figma Aba=Magias 17:1340): CD de magia = 10 + metade do nível + atributo-chave;
+ * limite por magia = nível do personagem (JdA, Magias). Sem atributo-chave (system.attributes.conjuracao), null.
+ */
+export function spellCasting({ nivel = 0, key = '', atributos = {} } = {}) {
+  const k = String(key ?? '').trim();
+  const mod = Number(atributos?.[k]?.value);
+  if (!k || !Number.isFinite(mod)) return null;
+  const n = Number(nivel) || 0;
+  return { key: k, cd: 10 + Math.floor(n / 2) + mod, limit: n };
+}
