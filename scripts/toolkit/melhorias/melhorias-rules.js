@@ -295,18 +295,25 @@ const CUSTOM = 0;
  * - Mitral: arma com margem de ameaça +1; esotérico +2 PM para CD +2 (opção ao lançar). Penalidade, Destreza na
  *   armadura pesada e espaço mudam no próprio item (materialItemPatch).
  * O que o sistema não tem onde pôr fica como lembrete (materialNotes).
- * Ameaças de Arton p. 399–401 e JdA p. 312 (o que depende de escolha, de alvo ou de momento fica como lembrete:
- * prata, casco de monstro, couraça de kaiju, cristal de sol, pena de kraken, o sopro do couro de dragão):
- * - Lanajuste: armadura leve e escudo redução de corte 5, pesada 10.
- * - Couro de bulette: armadura leve redução de ácido 5, pesada 10.
- * - Quitina razza: armadura leve e escudo +2 em Percepção e Defesa +1; pesada +5 e +2.
- * - Couro de dragão: armadura leve e escudo Defesa +1; pesada +2.
+ * Ameaças de Arton p. 399–401 e JdA p. 312 (o que depende de alvo ou de momento fica como lembrete):
+ * - Casco de monstro: penalidade −1 e Destreza 1 na pesada, no próprio item (materialItemPatch).
+ * - Couraça de kaiju: arma +1 passo de dano; armadura leve e escudo RD 10, pesada RD 20 (o "/mágico" fica como
+ *   lembrete: o sistema não tem RD com exceção de mágico).
+ * - Couro de bulette: armadura leve redução de ácido 5, pesada 10; esotérico rola de novo os 1 (ácido, opção).
+ * - Couro de dragão: armadura leve e escudo Defesa +1 e redução 10 do tipo do sopro; pesada +2 e 20. O tipo do sopro
+ *   é escolhido na aba (flags.t20-toolkit.sopro). Esotérico: +1 PM para +1 por dado (opção).
+ * - Cristal de sol: arma +2 de dano de fogo; esotérico +1 PM para deixar em chamas (opção, o efeito é lembrete).
+ * - Lanajuste: armadura leve e escudo redução de corte 5, pesada 10; esotérico rola de novo os 1 (corte, opção).
+ * - Prata: arma e esotérico +2 de dano contra espíritos e mortos-vivos (opção no uso).
+ * - Quitina razza: arma explode os dados do dano básico (`x`); armadura leve e escudo +2 em Percepção e Defesa +1;
+ *   pesada +5 e +2; esotérico explode os dados (opção).
+ * - Cera de abelha-grifo (Bestiário p. 19): Furtividade sem penalidade de armadura.
  * - Carapaça de ankthyr: armadura leve e escudo RD 1, pesada RD 2. Chifre de monstro: multiplicador de crítico +1.
  *   Hajalbar: +2 de dano de essência. Tixonessica: vestuário com Defesa +2.
  * Devolve { use, actor, options }: `options` são efeitos de uso à parte, que o jogador marca ao atacar ou lançar
  * ({ id, label, changes, custo, spell }).
  */
-export function materialChanges(cat, material) {
+export function materialChanges(cat, material, { breath = '' } = {}) {
   const use = [];
   const actor = [];
   const options = [];
@@ -343,15 +350,36 @@ export function materialChanges(cat, material) {
       break;
     case 'iron-coral':
       if (armor) actor.push(change('system.tracos.resistencias.corte.value', heavy ? 10 : 5));
+      if (eso) opt('lanajuste', 'Lanajuste: rolar de novo os 1 (magia de corte)', [change('dano', 'r1', CUSTOM)]);
       break;
     case 'bulette-leather':
       if (cat === 'leve' || heavy) actor.push(change('system.tracos.resistencias.acido.value', heavy ? 10 : 5));
+      if (eso) opt('bulette', 'Couro de bulette: rolar de novo os 1 (magia de ácido)', [change('dano', 'r1', CUSTOM)]);
       break;
     case 'razza-chitin':
+      if (weapon) use.push(change('dano', 'x', CUSTOM));
       if (armor) actor.push(change('system.pericias.perc.bonus', heavy ? 5 : 2), change('system.attributes.defesa.bonus', heavy ? 2 : 1));
+      if (eso) opt('razza', 'Quitina razza: dados no máximo rolam de novo (dano básico)', [change('dano', 'x', CUSTOM)]);
       break;
     case 'dragon-leather':
       if (armor) actor.push(change('system.attributes.defesa.bonus', heavy ? 2 : 1));
+      if (armor && BREATH_TYPES.includes(breath)) actor.push(change(`system.tracos.resistencias.${breath}.value`, heavy ? 20 : 10));
+      if (eso) opt('couro-de-dragao', `Couro de dragão: +1 por dado${BREATH_TYPES.includes(breath) ? ` (magia de ${breath})` : ' (tipo do sopro)'}`, [change('dano', 'd*1', CUSTOM)], '1');
+      break;
+    case 'kaiju-plating':
+      if (weapon) use.push(change('passos', 1, CUSTOM));
+      if (armor) actor.push(change('system.tracos.resistencias.dano.value', heavy ? 20 : 10));
+      break;
+    case 'sun-crystal':
+      if (weapon) use.push(change('dano', '2[fogo]'));
+      if (eso) opt('cristal-de-sol', 'Cristal de sol: quem falhar fica em chamas (magia de fogo)', [], '1');
+      break;
+    case 'silver':
+      if (weapon) options.push({ id: 'prata', label: 'Prata: +2 contra espíritos e mortos-vivos', changes: [change('dano', 2)], custo: '', spell: false });
+      if (eso) opt('prata', 'Prata: +2 contra espíritos e mortos-vivos', [change('dano', 2)]);
+      break;
+    case 'bib-cera-de-abelha-grifo':
+      if (armor) actor.push(change('system.pericias.furt.pda', 'false', 5));
       break;
     // Bestiário de Arton p. 25; Dragão Brasil #183 p. 46 e 49; Revista Tormenta20 #16 p. 11.
     case 'bib-carapaca-de-ankthyr':
@@ -371,22 +399,28 @@ export function materialChanges(cat, material) {
   return { use, actor, options };
 }
 
+/** Tipos de dano que o sopro de um dragão pode ter (couro de dragão). */
+export const BREATH_TYPES = Object.freeze(['acido', 'eletricidade', 'fogo', 'frio', 'luz', 'trevas', 'essencia', 'psiquico']);
+
 /**
- * Mitral no próprio item (JdA p. 167): ocupa −1 espaço (mínimo 1); armadura e escudo com penalidade de armadura
- * diminuída em 2 (o sistema guarda a penalidade negativa: −4 vira −2, sem passar de 0); armadura pesada aplica até
- * 2 de Destreza na Defesa. `orig` = valores sem o material { espacos, penalidade, maxAtr }. Devolve os valores que o
- * item deve ter ({} se o material não muda nada).
+ * Materiais que mudam o próprio item. Mitral (JdA p. 167): ocupa −1 espaço (mínimo 1); armadura e escudo com
+ * penalidade de armadura diminuída em 2; armadura pesada aplica até 2 de Destreza na Defesa. Casco de monstro (Ameaças
+ * p. 399): penalidade diminuída em 1; armadura pesada aplica 1 de Destreza. O sistema guarda a penalidade negativa
+ * (−4 vira −2, sem passar de 0). `orig` = valores sem o material { espacos, penalidade, maxAtr }. Devolve os valores
+ * que o item deve ter ({} se o material não muda nada).
  */
+const ITEM_FX = Object.freeze({ mithril: { espaco: true, pen: 2, dex: 2 }, 'monster-hull': { pen: 1, dex: 1 } });
 export function materialItemPatch(cat, material, orig = {}) {
-  if (material !== 'mithril' || !cat) return {};
+  const fx = ITEM_FX[material];
+  if (!fx || !cat) return {};
   const out = {};
   const esp = Number(orig.espacos) || 0;
-  if (esp > 1) out.espacos = Math.max(1, esp - 1);
+  if (fx.espaco && esp > 1) out.espacos = Math.max(1, esp - 1);
   if (['leve', 'pesada', 'escudo'].includes(cat)) {
     const pen = -Math.abs(Number(orig.penalidade) || 0);
-    if (pen < 0) out.penalidade = Math.min(0, pen + 2);
+    if (pen < 0) out.penalidade = Math.min(0, pen + fx.pen);
   }
-  if (cat === 'pesada') out.maxAtr = Math.max(Number(orig.maxAtr) || 0, 2);
+  if (cat === 'pesada') out.maxAtr = Math.max(Number(orig.maxAtr) || 0, fx.dex);
   return out;
 }
 
@@ -405,6 +439,67 @@ export function materialNotes(cat, material) {
     case 'dark-wood':
       if (weapon) out.push('Madeira Tollon: conta como mágica para vencer redução de dano.');
       if (cat === 'escudo' || eso) out.push('Madeira Tollon: resistência a magia +2.');
+      break;
+    case 'monster-hull':
+      out.push('Casco de monstro: item mundano sofre 1 ponto a mais por dado de dano de impacto.');
+      if (weapon) out.push('Casco de monstro: conta como arma primitiva para Armamento da Natureza e efeitos semelhantes.');
+      if (eso) out.push('Casco de monstro: ao lançar uma magia, RD 5 contra o próximo dano até sua próxima rodada.');
+      break;
+    case 'kaiju-plating':
+      if (weapon) out.push('Couraça de kaiju: 2 PM para ignorar um efeito do alvo que reduz o dano do ataque (como Durão), exceto RD.');
+      if (armor) out.push('Couraça de kaiju: a RD é "/mágico": ataques mágicos a ignoram (desconte à mão).');
+      if (eso) out.push('Couraça de kaiju: 2 PM para ignorar efeitos dos alvos que reduzem o dano da magia (como Durão ou Evasão), exceto RD e passar no teste.');
+      break;
+    case 'bulette-leather':
+      if (cat === 'leve' || cat === 'pesada') out.push('Couro de bulette: deslocamento de escavação igual à metade do seu deslocamento.');
+      break;
+    case 'dragon-leather':
+      if (armor) out.push(`Couro de dragão: resistência a magia +${cat === 'pesada' ? 5 : 2}. Escolha abaixo o tipo do sopro para a redução de dano.`);
+      if (eso) out.push('Couro de dragão: a opção vale só para magia do mesmo tipo do sopro.');
+      break;
+    case 'sun-crystal':
+      if (weapon) out.push('Cristal de sol: só armas de corte ou perfuração.');
+      if (armor) out.push('Cristal de sol: em testes de resistência contra frio, role dois dados e use o melhor.');
+      if (eso) out.push('Cristal de sol: se a magia já deixa em chamas, o dano das chamas aumenta em +1d6 cumulativo.');
+      break;
+    case 'iron-coral':
+      if (weapon) out.push('Lanajuste: ignora penalidades por combate submerso; devotos do Oceano podem usar.');
+      break;
+    case 'kraken-feather':
+      if (weapon) out.push('Pena de kraken: no acerto crítico, o dano aumenta dois passos (antes de multiplicar).');
+      if (armor) out.push(`Pena de kraken: quem erra um ataque corpo a corpo contra você perde ${cat === 'pesada' ? 10 : 5} PV.`);
+      if (eso) out.push('Pena de kraken: bônus numéricos do item aumentam em +1.');
+      break;
+    case 'silver':
+      if (weapon) out.push('Prata: conta como mágica para atacar espíritos e mortos-vivos.');
+      if (armor) out.push(`Prata: RD ${cat === 'pesada' ? 10 : 5} contra dano de espíritos e mortos-vivos.`);
+      out.push('Prata pode ser combinada com um segundo material (cada um conta como uma melhoria).');
+      break;
+    case 'razza-chitin':
+      if (eso) out.push('Quitina razza: só os dados do dano básico da magia, sem aprimoramentos.');
+      break;
+    case 'rainbow-metal':
+      if (weapon) out.push('Metal arco-íris: +1 de dano de um elemento ao qual o alvo seja vulnerável (ácido, eletricidade, fogo, frio, luz ou trevas); se nenhum, role 1d6 ignorando resistências e imunidades. Lefeu sofrem esse dano.');
+      break;
+    case 'bib-hajalbar':
+      out.push('Hajalbar: conta como mágica para RD e imunidades.');
+      break;
+    case 'bib-vidro-selentino':
+      if (weapon) out.push('Vidro selentino: +5 em Enganação para fintar.');
+      if (cat === 'escudo') out.push('Vidro selentino: +1 na margem de ameaça contra quem o atacou corpo a corpo nesta rodada ou na anterior.');
+      if (eso) out.push('Vidro selentino: +5 em Misticismo para detectar magia.');
+      break;
+    case 'bib-fio-de-aco':
+      out.push('Fio-de-aço: +2 em manobras e em Atletismo para escalar.');
+      break;
+    case 'bib-goradio':
+      out.push('Gorádio: comer a arma (ação de movimento) dá os benefícios de um gorad quente; metade dos PV e vulnerável a fogo.');
+      break;
+    case 'bib-aco-sillariano':
+      out.push('Aço sillariano: cada 10 estilhas fullgori compram uma qualidade antidivina; só funciona com o portador para quem foi feito.');
+      break;
+    case 'bib-vitarium':
+      out.push('Vitarium: magias de cura de luz curam +1 PV por dado.');
       break;
     case 'red-matter':
       if (weapon) out.push('Matéria vermelha: lefou e lefeu são imunes ao dano extra e à perda de vida.');

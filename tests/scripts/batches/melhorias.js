@@ -297,6 +297,19 @@ export function melhoriasBatch(context) {
       const r = MR.materialChanges('pesada', 'razza-chitin');
       assert.deepEqual(r.actor.map(c => [c.key, c.value]), [['system.pericias.perc.bonus', '5'], ['system.attributes.defesa.bonus', '2']]);
       assert.deepEqual(MR.materialChanges('leve', 'iron-coral').actor.map(c => c.value), ['5']);
+      // O resto do Ameaças (p. 399–401) e do JdA p. 312.
+      assert.deepEqual(MR.materialChanges('arma', 'razza-chitin').use.map(c => [c.key, c.value, c.mode]), [['dano', 'x', 0]], 'Quitina razza: dados no máximo explodem');
+      assert.deepEqual(MR.materialChanges('arma', 'kaiju-plating').use.map(c => c.key), ['passos'], 'Couraça de kaiju: +1 passo');
+      assert.equal(MR.materialChanges('pesada', 'kaiju-plating').actor[0].value, '20');
+      assert.deepEqual(MR.materialChanges('arma', 'sun-crystal').use.map(c => c.value), ['2[fogo]']);
+      const dragon = MR.materialChanges('escudo', 'dragon-leather', { breath: 'fogo' }).actor.map(c => [c.key, c.value]);
+      assert.deepEqual(dragon, [['system.attributes.defesa.bonus', '1'], ['system.tracos.resistencias.fogo.value', '10']], 'Couro de dragão: Defesa +1 e redução 10 do sopro');
+      assert.lengthOf(MR.materialChanges('escudo', 'dragon-leather').actor, 1, 'sem o sopro escolhido, só a Defesa');
+      assert.deepEqual(MR.materialChanges('esoterico', 'dragon-leather').options.map(o => [o.custo, o.changes[0].value]), [['1', 'd*1']]);
+      assert.deepEqual(MR.materialChanges('arma', 'silver').options.map(o => [o.spell, o.changes[0].value]), [[false, '2']], 'Prata: opção contra espíritos e mortos-vivos');
+      assert.deepEqual(MR.materialChanges('esoterico', 'iron-coral').options.map(o => o.changes[0].value), ['r1']);
+      assert.deepEqual(MR.materialItemPatch('pesada', 'monster-hull', { espacos: 5, penalidade: -5, maxAtr: 0 }), { penalidade: -4, maxAtr: 1 }, 'Casco de monstro: penalidade −1 e Destreza 1');
+      for (const k of ['kraken-feather', 'rainbow-metal', 'monster-hull']) assert.isNotEmpty(MR.materialNotes('arma', k), `lembrete de ${k}`);
     });
 
     it('materiais que o sistema não tem (Revista T20, Bestiário, DB, Só Aventuras) entram na aba e na Forja', async () => {
@@ -308,6 +321,8 @@ export function melhoriasBatch(context) {
       assert.deepEqual(Fr.forgeProblems('traje', { upgrades: ['specialmaterial'], material: 'bib-tixonessica', enchants: [] }), []);
       assert.isTrue(Fr.materialNotSold('bib-aco-sillariano', 'arma'));
       assert.deepEqual(MR.materialChanges('pesada', 'bib-carapaca-de-ankthyr').actor.map(c => c.value), ['2']);
+      assert.deepEqual(MR.materialChanges('leve', 'bib-cera-de-abelha-grifo').actor.map(c => [c.key, c.value, c.mode]), [['system.pericias.furt.pda', 'false', 5]], 'Cera de abelha-grifo: Furtividade sem penalidade');
+      for (const k of ['bib-vidro-selentino', 'bib-hajalbar', 'bib-fio-de-aco', 'bib-goradio']) assert.isNotEmpty(MR.materialNotes('arma', k), `lembrete de ${k}`);
     });
 
     it('lê melhorias e encantos do texto da Biblioteca', () => {
