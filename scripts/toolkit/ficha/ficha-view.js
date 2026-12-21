@@ -7,7 +7,7 @@ import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
 import { plural } from '../ui/components.js';
 import {
   layoutTabs, blockLabel, FICHA_BLOCKS, GROUPINGS, DENSITIES, hostChoices, groupPowers, powerAction, isActive,
-  powerCost, shortDescription, barPct, ACTION_GROUPS, NO_FOLDER, sideBlocks, spellCasting
+  powerCost, shortDescription, barPct, ACTION_GROUPS, NO_FOLDER, sideBlocks, spellCasting, usesBadge, usesNote
 } from './ficha-rules.js';
 
 /** HTML do texto do item (já enriquecido pelo sistema no getData) limpo pelo Foundry: tira scripts e eventos (onerror…). */
@@ -44,8 +44,19 @@ function tempHTML(label, key, temp, lines = [], clearable = false) {
   return `<small class="t20tk-fc-temp" data-tooltip="${tip}">+${temp}</small>${clear}`;
 }
 
+/** Dano e cura rápidos (Figma Proposta 11/12, melhoria 5): campo "−7 ou +5" e os dois botões sob a barra. */
+const QUICK = { pv: ['Dano', 'Cura', 'Mudança em PV'], pm: ['Gastar', 'Recuperar', 'Mudança em PM'] };
+function quickHTML(key) {
+  const [down, up, what] = QUICK[key];
+  return `<div class="t20tk-fc-quick" role="group" aria-label="${what}">
+      <input type="text" inputmode="numeric" class="t20tk-fc-quick-input" data-fc-quick="${key}" placeholder="−7 ou +5" aria-label="${what} (ex.: 7 ou +5)" autocomplete="off">
+      <button type="button" class="t20tk-fc-btn" data-fc="quick" data-key="${key}" data-dir="-1">${down}</button>
+      <button type="button" class="t20tk-fc-btn" data-fc="quick" data-key="${key}" data-dir="1">${up}</button>
+    </div>`;
+}
+
 /** Barra PV/PM (Figma "Barra PV"): rótulo em caixa alta à esquerda, "atual / máximo" à direita, trilho de 8px. */
-function bar(label, key, res = {}, editable, temps = null) {
+function bar(label, key, res = {}, editable, temps = null, quick = false) {
   const value = Number(res.value) || 0, max = Number(res.max) || 0;
   const temp = Number(res.temp) || 0;
   const input = editable
@@ -54,6 +65,7 @@ function bar(label, key, res = {}, editable, temps = null) {
   return `<div class="t20tk-fc-bar" data-res="${key}">
     <div class="t20tk-fc-bar-top"><span>${label}</span><span class="t20tk-fc-bar-val">${input}<span>/ ${max}</span>${tempHTML(label, key, temp, temps?.[key] ?? [], !!temps?.clearable)}</span></div>
     <div class="t20tk-fc-bar-track"><span style="width:${barPct(value, max)}%"></span></div>
+    ${quick ? quickHTML(key) : ''}
   </div>`;
 }
 
@@ -61,7 +73,30 @@ function bar(label, key, res = {}, editable, temps = null) {
 const stat = (value, label, short = label) =>
   `<div class="t20tk-fc-stat"><b>${escapeHtml(value)}</b><span><span class="t20tk-fc-stat-long">${label}</span><span class="t20tk-fc-stat-short" aria-hidden="true">${short}</span></span></div>`;
 
-export function headerHTML(data, { editable = false, temps = null } = {}) {
+/**
+ * Condições no painel (Figma Proposta 11/12, melhoria 1): selo com nome, duração e × para tirar; contorno de aviso
+ * para as ruins (condições do sistema) e de sucesso para as boas (efeitos temporários, como Bênção).
+ * `conds`: { list: [{ id, kind: 'status'|'effect', name, dur, good }], canEdit }.
+ */
+function condsHTML(conds) {
+  if (!conds) return '';
+  const list = conds.list ?? [];
+  const chips = list.map(c => {
+    const name = escapeHtml(c.name);
+    const x = conds.canEdit
+      ? `<button type="button" class="t20tk-fc-cond-x" data-fc="cond-remove" data-key="${escapeHtml(c.id)}" data-kind="${c.kind}" aria-label="Tirar ${name}" data-tooltip="Tirar">${ico('x')}</button>` : '';
+    return `<li class="t20tk-fc-cond ${c.good ? 'is-good' : 'is-bad'}">${ico('clock')}<b>${name}</b>${c.dur ? `<span class="t20tk-fc-cond-dur"> · ${escapeHtml(c.dur)}</span>` : ''}${x}</li>`;
+  }).join('');
+  const add = conds.canEdit ? '<button type="button" class="t20tk-fc-btn is-accent t20tk-fc-cond-add" data-fc="cond-add">+ Condição</button>' : '';
+  const empty = !list.length ? '<p class="t20tk-fc-empty">Nenhuma condição.</p>' : '';
+  return `<section class="t20tk-fc-conds" aria-label="Condições">${sectionHead('Condições', { count: list.length || null })}${chips ? `<ul class="t20tk-fc-cond-list">${chips}</ul>` : empty}${add}</section>`;
+}
+
+/** "Último: −7 PV (45 → 38) Desfazer" sob as barras. */
+const lastHTML = last => last
+  ? `<p class="t20tk-fc-last" role="status">Último: ${escapeHtml(last)} <button type="button" class="t20tk-fc-link" data-fc="quick-undo">Desfazer</button></p>` : '';
+
+export function headerHTML(data, { editable = false, temps = null, quick = false, last = null, conds = null } = {}) {
   const a = data.actor ?? {};
   const sys = data.system ?? {};
   const at = sys.attributes ?? {};
@@ -81,7 +116,8 @@ export function headerHTML(data, { editable = false, temps = null } = {}) {
         <p class="t20tk-fc-sub">${subtitle(data) || '&nbsp;'}</p>
       </div>
     </div>
-    <div class="t20tk-fc-bars">${bar('PV', 'pv', at.pv, editable, temps)}${bar('PM', 'pm', at.pm, editable, temps)}</div>
+    <div class="t20tk-fc-bars">${bar('PV', 'pv', at.pv, editable, temps, quick)}${bar('PM', 'pm', at.pm, editable, temps, quick)}${quick ? lastHTML(last) : ''}</div>
+    ${condsHTML(conds)}
     <div class="t20tk-fc-stats">${stat(at.defesa?.value ?? '—', 'Defesa', 'Def')}${stat(walk, 'Desloc.')}${stat(at.nivel?.value ?? '—', 'Nível')}</div>
   </header>`;
 }
@@ -114,6 +150,47 @@ function thumbHTML(item) {
     : `<span class="t20tk-fc-thumb is-empty" aria-hidden="true">${escapeHtml(String(item.name ?? '?').trim().charAt(0).toUpperCase())}</span>`;
 }
 
+/** Custo da magia sem aprimoramentos: o do sistema (ativacao.custo + modificador), senão a tabela por círculo. */
+function spellBase(item, ctx = {}) {
+  const plan = ctx.spell?.(item);
+  if (plan && Number.isFinite(plan.base)) return plan.truque && !plan.base ? 0 : plan.base;
+  const c = Number(item.system?.circulo) || 1;
+  return SPELL_COST[c] ?? c;
+}
+
+/** Texto do botão de lançar: o total com os aprimoramentos escolhidos. */
+function castText(item, ctx = {}) {
+  const plan = ctx.spell?.(item);
+  if (!plan) return `${spellBase(item, ctx)} PM`;
+  return plan.truque ? 'Truque' : `${plan.total} PM`;
+}
+
+/**
+ * Aprimoramentos da magia (Figma Aba=Magias, melhoria 3): "Aprimoramento: texto [− ×1 +] +2 PM". Os que estão em
+ * ×0 só aparecem com a linha aberta (clique no nome); no limite por magia o + apaga e o aviso explica.
+ */
+function upgradesHTML(item, ctx) {
+  const plan = ctx.spell?.(item);
+  if (!plan?.upgrades?.length) return '';
+  const rows = plan.upgrades.map(u => {
+    const name = escapeHtml(u.name);
+    const n = Number(u.cost);
+    const cost = u.truque ? 'Truque' : Number.isFinite(n) && n ? `${n > 0 ? '+' : '−'}${Math.abs(n * Math.max(1, u.qty))} PM` : '';
+    const plus = u.add ? '' : ` aria-disabled="true" data-tooltip="${u.max ? 'Não se repete' : 'Passaria do limite de PM por magia'}"`;
+    return `<li class="t20tk-fc-upg${u.qty ? ' is-on' : ''}" data-upg="${escapeHtml(u.id)}">
+        <span class="t20tk-fc-upg-name">Aprimoramento: ${name}</span>
+        <span class="t20tk-fc-stepper" role="group" aria-label="Vezes: ${name}">
+          <button type="button" class="t20tk-fc-step" data-fc="upg" data-dir="-1" aria-label="Menos ${name}"${u.qty ? '' : ' aria-disabled="true"'}>${ico('minus')}</button>
+          <output aria-live="polite">×${u.qty}</output>
+          <button type="button" class="t20tk-fc-step" data-fc="upg" data-dir="1" aria-label="Mais ${name}"${plus}>${ico('plus')}</button>
+        </span>
+        ${cost ? `<span class="t20tk-fc-upg-cost">${cost}</span>` : ''}
+      </li>`;
+  }).join('');
+  const note = plan.note ? `<p class="t20tk-fc-upg-note" role="status">${ico('alert')}${escapeHtml(plan.note)}</p>` : '';
+  return `<ul class="t20tk-fc-upgs">${rows}</ul>${note}`;
+}
+
 /** Custo e meta da linha 1: selo de custo e "Tipo · Ação · Nv N" em texto pequeno. */
 function rowMeta(item, ctx) {
   const { levelTag = () => null, typeLabel = t => t, actionChip = false } = ctx;
@@ -122,14 +199,17 @@ function rowMeta(item, ctx) {
   if (item.type === 'poder') {
     const c = powerCost(item);
     cost = chip(c ? `${c} PM` : '—', 'is-cost');
+    const u = ctx.uses?.(item);
+    if (u) cost += `<span class="t20tk-fc-chip is-uses${u.left > 0 ? '' : ' is-spent'}" data-tooltip="Usos: ${escapeHtml(u.text ?? '')}">${ico('clock')}${escapeHtml(usesBadge(u))}</span>`;
     meta.push(typeLabel(item.system?.tipo || 'geral'));
     if (actionChip) meta.push(actionLabel(item));
   } else if (item.type === 'magia') {
-    const c = Number(item.system?.circulo) || 1;
-    cost = chip(`${SPELL_COST[c] ?? c} PM`, 'is-cost');
+    cost = chip(`${spellBase(item, ctx)} PM`, 'is-cost');
     const school = SPELL_SCHOOLS[item.system?.escola];
     if (school) meta.push(school);
     meta.push(actionLabel(item));
+    const n = ctx.spell?.(item)?.upgrades?.length ?? 0;
+    if (n) meta.push(plural(n, 'aprimoramento', 'aprimoramentos'));
   } else {
     if (Number(item.system?.qtd) > 1) meta.push(`×${item.system.qtd}`);
     meta.push(item.type === 'arma' ? 'Arma' : 'Item');
@@ -154,19 +234,27 @@ export function rowHTML(item, ctx = {}) {
   // FA3: trocar de pasta sem arrastar.
   const move = ctx.folderMove && owner && item.type === 'poder'
     ? `<button type="button" class="t20tk-fc-icon-btn" data-fc="move-folder" aria-label="Mover ${name} para outra pasta" data-tooltip="Mover para outra pasta">${ico('right')}</button>` : '';
-  // Magias: o botão diz o custo (Figma Aba=Magias, "Lançar · 1 PM").
+  // Magias: o botão diz o custo com os aprimoramentos escolhidos (Figma Aba=Magias, "Lançar · 5 PM").
   const spell = item.type === 'magia';
-  const useText = spell ? `Lançar · ${SPELL_COST[Number(item.system?.circulo) || 1] ?? ''} PM` : 'Usar';
+  const plan = spell ? ctx.spell?.(item) : null;
+  const useText = spell ? `Lançar · ${castText(item, ctx)}` : 'Usar';
+  // Usos esgotados (melhoria 2): contorno de aviso no selo, linha explicando e Usar apagado.
+  const uses = item.type === 'poder' ? ctx.uses?.(item) : null;
+  const spent = !!uses && uses.left <= 0;
+  const blocked = spent && ctx.usesBlock;
   const use = owner && usable
-    ? `<button type="button" class="t20tk-fc-use" data-fc="use" aria-label="${spell ? 'Lançar' : 'Usar'} ${name}">${useText}</button>`
+    ? `<button type="button" class="t20tk-fc-use${plan?.picked ? ' is-primary' : ''}${spent ? ' is-spent' : ''}" data-fc="use" aria-label="${spell ? `Lançar ${name}, ${castText(item, ctx)}` : `Usar ${name}`}"${blocked ? ` aria-disabled="true" data-tooltip="${escapeHtml(usesNote(uses))}"` : ''}>${useText}</button>`
     : '<span class="t20tk-fc-use-gap"></span>';
-  return `<li class="item t20tk-fc-row" data-item-id="${escapeHtml(item._id)}" data-fc-name="${escapeHtml(String(item.name).toLowerCase())}">
+  const note = spent ? `<p class="t20tk-fc-row-note">${escapeHtml(usesNote(uses))}</p>` : '';
+  const open = !!ctx.open?.has?.(item._id);
+  return `<li class="item t20tk-fc-row${open ? ' is-open' : ''}${spent ? ' is-spent' : ''}" data-item-id="${escapeHtml(item._id)}" data-fc-name="${escapeHtml(String(item.name).toLowerCase())}">
     <span class="t20tk-fc-grip" aria-hidden="true">⋮⋮</span>
     ${thumbHTML(item)}
     <div class="t20tk-fc-row-main">
-      <div class="t20tk-fc-row-line"><button type="button" class="t20tk-fc-row-name" data-fc="summary" aria-expanded="false">${name}</button><span class="t20tk-fc-chips">${rowMeta(item, ctx)}</span></div>
+      <div class="t20tk-fc-row-line"><button type="button" class="t20tk-fc-row-name" data-fc="summary" aria-expanded="${open}">${name}</button><span class="t20tk-fc-chips">${rowMeta(item, ctx)}</span></div>
       ${desc ? `<p class="t20tk-fc-row-desc">${escapeHtml(shortDescription(desc))}</p>` : ''}
-      <div class="t20tk-fc-row-full" hidden>${safeHtml(desc)}</div>
+      ${note}${spell && owner ? upgradesHTML(item, ctx) : ''}
+      <div class="t20tk-fc-row-full"${open ? '' : ' hidden'}>${safeHtml(desc)}</div>
     </div>
     ${prep}${move}
     ${use}
@@ -229,7 +317,7 @@ function favoritosHTML(data, ctx) {
   const rows = items.map(i => {
     const name = escapeHtml(i.name);
     const active = i.type !== 'poder' || isActive(i);
-    const c = i.type === 'magia' ? (SPELL_COST[Number(i.system?.circulo) || 1] ?? 0) : i.type === 'poder' ? powerCost(i) : 0;
+    const c = i.type === 'magia' ? spellBase(i, ctx) : i.type === 'poder' ? powerCost(i) : 0;
     const right = !active ? '<span class="t20tk-fc-fav-note">Passivo</span>'
       : `${c ? `<span class="t20tk-fc-fav-cost">${c} PM</span>` : ''}${ctx.owner !== false ? `<button type="button" class="t20tk-fc-use" data-fc="use" aria-label="${i.type === 'magia' ? 'Lançar' : 'Usar'} ${name}">${i.type === 'magia' ? 'Lançar' : 'Usar'}</button>` : ''}`;
     return `<li class="item t20tk-fc-favrow" data-item-id="${escapeHtml(i._id)}"><span class="t20tk-fc-favrow-name">${name}</span>${right}</li>`;
@@ -304,7 +392,7 @@ export function blockHTML(id, data, ctx, asTab, { dup = false } = {}) {
 export function sideHTML(data, ctx) {
   const side = sideBlocks(ctx.layout);
   return `<aside class="t20tk-fc-side" aria-label="Personagem">
-    ${headerHTML(data, { editable: ctx.editable, temps: ctx.temps })}
+    ${headerHTML(data, { editable: ctx.editable, temps: ctx.temps, quick: !!ctx.quick, last: ctx.last ?? null, conds: ctx.conds ?? null })}
     ${side.ids.map(id => blockHTML(id, data, ctx, false)).join('')}
   </aside>`;
 }

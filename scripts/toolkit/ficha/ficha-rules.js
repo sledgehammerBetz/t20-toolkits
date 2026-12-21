@@ -4,6 +4,8 @@
  * densidade. O Resumo é sempre a primeira aba e recebe as seções sem aba válida.
  */
 
+import { castCost } from '../magias/magias-rules.js';
+
 export const FICHA_BLOCKS = Object.freeze([
   { id: 'atributos', label: 'Atributos', icon: 'str' },
   { id: 'pericias', label: 'Perícias', icon: 'target' },
@@ -244,4 +246,102 @@ export function spellCasting({ nivel = 0, key = '', atributos = {} } = {}) {
   if (!k || !Number.isFinite(mod)) return null;
   const n = Number(nivel) || 0;
   return { key: k, cd: 10 + Math.floor(n / 2) + mod, limit: n };
+}
+
+/* ---------------------------------------------------------------------- */
+/*  Melhorias de 11/12 (Figma "Proposta · Ficha (11/12)" 351:4082)        */
+/* ---------------------------------------------------------------------- */
+
+/** Campo rápido de PV/PM: "−7", "-7", "+5" ou "5" → número (sem sinal = positivo); vazio ou texto → null. */
+export function parseQuick(text) {
+  const s = String(text ?? '').replace(/[−–]/g, '-').replace(/\s+/g, '');
+  if (!/^[+-]?\d+$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n !== 0 ? n : null;
+}
+
+/**
+ * Aplica uma mudança rápida em PV ou PM. `delta` < 0 = dano/gasto (os temporários saem primeiro, como no sistema);
+ * > 0 = cura/recuperação (até o máximo; quem já está acima do máximo não perde). Devolve { value, temp }.
+ */
+export function applyQuick({ value = 0, max = 0, temp = 0 } = {}, delta = 0) {
+  let v = Number(value) || 0, t = Math.max(0, Number(temp) || 0);
+  const d = Math.trunc(Number(delta) || 0);
+  if (d < 0) {
+    const fromTemp = Math.min(t, -d);
+    t -= fromTemp;
+    v -= (-d - fromTemp);
+  } else if (d > 0) {
+    const m = Number(max) || 0;
+    v = v >= m ? v : Math.min(m, v + d);
+  }
+  return { value: v, temp: t };
+}
+
+/** "−7 PV (45 → 38)": linha da última mudança (o sinal é o da mudança pedida). */
+export const quickText = ({ label = 'PV', delta = 0, from = 0, to = 0 } = {}) =>
+  `${delta < 0 ? '−' : '+'}${Math.abs(delta)} ${label} (${from} → ${to})`;
+
+const PER_LABEL = { rodada: 'rodada', cena: 'cena', dia: 'dia' };
+/** Selo de usos: "1/1 por cena" (restam/máximo). */
+export const usesBadge = s => s ? `${Math.max(0, s.left)}/${s.max} por ${PER_LABEL[s.per] ?? s.per}` : '';
+/** Aviso de usos esgotados na linha do poder. */
+export function usesNote(s) {
+  if (!s || s.left > 0) return '';
+  return { rodada: 'Já usado nesta rodada. Volta na próxima rodada.', cena: 'Já usado nesta cena. Volta na próxima cena.', dia: 'Já usado hoje. Volta amanhã.' }[s.per] ?? 'Sem usos agora.';
+}
+
+/**
+ * Aviso do limite de PM por magia (Figma Aba=Magias, "Total 5 PM de 5 PM: no limite por magia").
+ * Vazio abaixo do limite ou sem limite.
+ */
+export function spellLimitNote(total, limit) {
+  const t = Number(total) || 0, l = Number(limit);
+  if (!Number.isFinite(l) || l <= 0 || t < l) return '';
+  if (t === l) return `Total ${t} PM de ${l} PM: no limite por magia. Mais um aprimoramento passaria do limite.`;
+  return `Total ${t} PM passa do limite de ${l} PM por magia.`;
+}
+
+/**
+ * Duração de um efeito em texto curto para o selo de condição ("2 rodadas", "cena", "fim do turno").
+ * `rounds`/`turns`/`seconds` vêm de effect.duration; `scene` = flags.tormenta20.durationScene; `untilTurn` = o
+ * Toolkit marcou "até o fim do turno"; `dia` = acaba no dia n.
+ */
+export function effectDuration({ rounds = 0, turns = 0, seconds = 0, scene = false, untilTurn = false, dia = null } = {}) {
+  const n = v => Math.max(0, Math.floor(Number(v) || 0));
+  if (untilTurn) return 'fim do turno';
+  if (n(rounds) && n(rounds) < 999) return `${n(rounds)} ${n(rounds) === 1 ? 'rodada' : 'rodadas'}`;
+  if (n(turns)) return `${n(turns)} ${n(turns) === 1 ? 'turno' : 'turnos'}`;
+  if (scene) return 'cena';
+  if (dia !== null && dia !== undefined && dia !== '') return 'até amanhã';
+  const s = n(seconds);
+  if (s >= 86400) return `${Math.floor(s / 86400)} ${s >= 172800 ? 'dias' : 'dia'}`;
+  if (s >= 3600) return `${Math.floor(s / 3600)} h`;
+  if (s >= 60) return `${Math.floor(s / 60)} min`;
+  if (s) return `${Math.max(1, Math.round(s / 6))} ${s > 6 ? 'rodadas' : 'rodada'}`;
+  return '';
+}
+
+/**
+ * Custo real ao lançar (Figma Aba=Magias, melhoria 3). `upgrades`: [{ id, name, cost, repeat }] (cost = o texto do
+ * sistema em flags.tormenta20.custo; repeat = flags.tormenta20.aumenta); `picks`: { [id]: qty }.
+ * Devolve { upgrades: [{ ...u, qty, add, max }], total, truque, picked, note } — `add` = dá para somar mais um sem
+ * passar do limite; `max` = o aprimoramento não se repete e já está marcado.
+ */
+export function spellPlan({ base = 0, custoPM = 0, upgrades = [], picks = {}, limit = null } = {}) {
+  const rows = upgrades.map(u => {
+    const qty = Math.max(0, Math.floor(Number(picks?.[u.id]) || 0));
+    return { ...u, qty: u.repeat ? qty : Math.min(1, qty) };
+  });
+  const cost = list => castCost({ base, custoPM, rows: list.filter(r => r.qty).map(r => ({ cost: r.cost, qty: r.qty })) });
+  const now = cost(rows);
+  const lim = Number(limit);
+  const capped = Number.isFinite(lim) && lim > 0;
+  const out = rows.map(r => {
+    const max = !r.repeat && r.qty >= 1;
+    const next = cost(rows.map(x => (x.id === r.id ? { ...x, qty: x.qty + 1 } : x)));
+    return { ...r, max, add: !max && !(capped && !next.truque && next.total > lim) };
+  });
+  const picked = rows.some(r => r.qty);
+  return { upgrades: out, total: now.total, truque: now.truque, picked, note: picked && !now.truque && capped ? spellLimitNote(now.total, lim) : '' };
 }
