@@ -24,7 +24,7 @@ import { forgeCategory, currentUpgrades, forgeProblems, CATEGORIES, MATERIALS } 
 import { baseItemPrice, enchantLabel, upgradeLabel, isSpecificMagic } from '../fabricacao/forja-actions.js';
 import {
   touchesUpgrades, mergedUpgrades, stateOf, repriceUpgrades, priceBreakdown, extrasPrice, BOOK, enchantChanges, automatedEnchants, changesKey,
-  materialChanges, automatedMaterial, materialItemPatch, materialNotes
+  materialChanges, automatedMaterial, materialItemPatch, materialNotes, BREATH_TYPES
 } from './melhorias-rules.js';
 
 const tib = v => `T$ ${(Number(v) || 0).toLocaleString('pt-BR')}`;
@@ -58,13 +58,18 @@ export function onPreUpdateItem(item, changes, options) {
 const FX_FLAG = 'encantos';
 const KIND_LABEL = { uso: 'Encantos e material', ficha: 'Encantos e material' };
 
+/** Tipo do sopro do dragão do couro de dragão (escolhido na aba). */
+const BREATH_FLAG = 'sopro';
+export const breathOf = item => item?.flags?.[MODULE_ID]?.[BREATH_FLAG] ?? '';
+const DMG_LABEL = { acido: 'ácido', eletricidade: 'eletricidade', fogo: 'fogo', frio: 'frio', luz: 'luz', trevas: 'trevas', essencia: 'essência', psiquico: 'psíquico' };
+
 /** Mudanças que o item deveria ter agora: { uso, ficha }. */
 export function wantedEnchantChanges(item) {
   const cat = forgeCategory(item);
   if (!cat || !item.system?.enableAutoUpgrades) return { uso: [], ficha: [] };
   const st = currentUpgrades(item);
   const e = enchantChanges(cat, st.enchants, { crit: item.system?.criticoM });
-  const m = materialChanges(cat, st.material);
+  const m = materialChanges(cat, st.material, { breath: breathOf(item) });
   return { uso: [...e.use, ...m.use], ficha: [...e.actor, ...m.actor] };
 }
 
@@ -72,7 +77,7 @@ export function wantedEnchantChanges(item) {
 export function wantedMaterialOptions(item) {
   const cat = forgeCategory(item);
   if (!cat || !item.system?.enableAutoUpgrades) return {};
-  return Object.fromEntries(materialChanges(cat, currentUpgrades(item).material).options.map(o => [`opcao-${o.id}`, o]));
+  return Object.fromEntries(materialChanges(cat, currentUpgrades(item).material, { breath: breathOf(item) }).options.map(o => [`opcao-${o.id}`, o]));
 }
 
 const optionSig = o => `${changesKey(o.changes)}|${o.custo}|${o.spell}`;
@@ -198,7 +203,7 @@ export async function syncEnchantEffects(item) {
   return made;
 }
 
-const ENCHANT_PATHS = ['system.upgrades', 'system.enableAutoUpgrades', 'system.criticoM'];
+const ENCHANT_PATHS = ['system.upgrades', 'system.enableAutoUpgrades', 'system.criticoM', `flags.${MODULE_ID}.${BREATH_FLAG}`];
 function onUpdateItem(item, changes, options, userId) {
   if (userId !== game.user?.id || !forgeCategory(item)) return;
   const keys = Object.keys(flat(changes));
@@ -261,11 +266,20 @@ export function panelHTML(item, { editable = false } = {}) {
     ${facts ? `<p class="t20tk-mel-note">${facts}</p>` : ''}
     ${d.automated.length && d.auto ? `<p class="t20tk-mel-note"><i class="fa-solid fa-wand-magic-sparkles" inert></i> Efeito automático: ${d.automated.map(escapeHtml).join(', ')}.</p>` : ''}
     ${d.reminders.map(r => `<p class="t20tk-mel-note"><i class="fa-solid fa-circle-info" inert></i> Lembrete: ${escapeHtml(r)}</p>`).join('')}
+    ${breathHTML(item, d, editable)}
     ${d.problems.map(p => `<p class="t20tk-mel-warn"><i class="fa-solid fa-triangle-exclamation" inert></i> ${escapeHtml(p)}</p>`).join('')}
     ${d.differs ? `<p class="t20tk-mel-note">Preço na ficha: ${tib(d.price)}.${editable ? ` <button type="button" data-t20tk-price>Usar ${tib(d.total)}</button>` : ''}</p>` : ''}
     ${casterHTML(item, d, editable)}
     <p class="t20tk-mel-note">${d.rule ? 'O preço acompanha as trocas desta aba' : 'Preço automático desligado em Regras da mesa'} (${BOOK}).${d.auto ? '' : ' Automação de melhorias desligada: as escolhas ficam gravadas, mas sem efeitos.'} ${CATEGORIES[d.cat]?.label ?? ''}.</p>
   </fieldset>`;
+}
+
+/** Couro de dragão: o tipo do sopro (redução de dano da armadura e opção do esotérico). */
+function breathHTML(item, d, editable) {
+  if (d.state.material !== 'dragon-leather' || !['leve', 'pesada', 'escudo', 'esoterico'].includes(d.cat)) return '';
+  const cur = breathOf(item);
+  if (!editable) return cur ? `<p class="t20tk-mel-note">Sopro do dragão: ${escapeHtml(DMG_LABEL[cur] ?? cur)}.</p>` : '';
+  return `<p class="t20tk-mel-note">Sopro do dragão: <select data-t20tk-breath aria-label="Tipo do sopro do dragão"><option value="">—</option>${BREATH_TYPES.map(t => `<option value="${t}" ${cur === t ? 'selected' : ''}>${escapeHtml(DMG_LABEL[t] ?? t)}</option>`).join('')}</select></p>`;
 }
 
 /** Conjuradora: a magia guardada e o seletor para guardar uma da ficha. */
@@ -299,6 +313,7 @@ export function onRenderItemSheet(app, html) {
   box?.querySelector('[data-t20tk-base]')?.addEventListener('change', ev => { ev.stopPropagation(); setBasePrice(item, ev.currentTarget.value); });
   box?.querySelector('[data-t20tk-base]')?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } });
   box?.querySelector('[data-t20tk-price]')?.addEventListener('click', ev => { ev.preventDefault(); applyUpgradePrice(item); });
+  box?.querySelector('[data-t20tk-breath]')?.addEventListener('change', ev => { ev.stopPropagation(); item.setFlag(MODULE_ID, BREATH_FLAG, ev.currentTarget.value); });
   box?.querySelector('[data-t20tk-caster-clear]')?.addEventListener('click', ev => { ev.preventDefault(); clearStored(item); });
   box?.querySelector('[data-t20tk-caster-store]')?.addEventListener('click', ev => {
     ev.preventDefault();
