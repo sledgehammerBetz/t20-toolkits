@@ -11,7 +11,7 @@
  *   Equipamento: 1d6 → 1–3 arma, 4–5 armadura ou escudo, 6 esotérico.
  * - Tabela 8-5 (p. 332): melhorias de itens superiores, uma rolagem por melhoria. Pungente, Atroz e Sob Medida contam
  *   como duas (se o item não tiver vaga para duas, rola de novo); Material especial: 1d6 para o material.
- *   Preço (Tabela 3-7, p. 164): +T$ 300 / 3.000 / 9.000 / 18.000 para 1 a 4 melhorias.
+ *   Preço (Tabela 3-7, p. 164): +T$ 300 / 3.000 / 9.000 / 18.000 para 1 a 4 melhorias, mais o material (Tabela 3-9).
  * - Mágico (p. 330): 1d6 → 1–2 arma, 3 armadura/escudo, 4–6 acessório. Armas e armaduras: um encanto (menor), dois
  *   (médio) ou três (maior) nas tabelas do sistema; "específico" troca tudo por um item específico.
  *   Preço dos encantos (Tabela 8-7, p. 334): +T$ 18.000 / 36.000 / 72.000.
@@ -20,6 +20,7 @@
  *
  * Funções puras: as rolagens, a busca de itens e o sorteio nas tabelas do sistema chegam por `deps`.
  */
+import { forgeCategory, materialPrice } from '../fabricacao/forja-rules.js';
 
 export const NDS = Object.freeze(['1/4', '1/2', ...Array.from({ length: 20 }, (_, i) => String(i + 1))]);
 export const KINDS = Object.freeze([
@@ -113,8 +114,8 @@ const T85 = {
     [42, 'Energético', 'energetic'], [57, 'Harmonizado', 'harmonized'], [60, 'Macabro', 'macabre'], [69, 'Material especial', 'specialmaterial'],
     [85, 'Poderoso', 'powerful'], [100, 'Vigilante', 'vigilant']]
 };
-/** Materiais especiais (1d6). `key` = `system.upgrades.material` quando o sistema tem o material. */
-export const MATERIALS = Object.freeze([['Aço-rubi', ''], ['Adamante', 'adamant'], ['Gelo eterno', ''], ['Madeira Tollon', ''], ['Matéria vermelha', ''], ['Mitral', 'mithril']]);
+/** Materiais especiais (1d6). `key` = `system.upgrades.material` (chaves de CONFIG.T20.specialMaterials). */
+export const MATERIALS = Object.freeze([['Aço-rubi', 'ruby-steel'], ['Adamante', 'adamant'], ['Gelo eterno', 'everlasting-ice'], ['Madeira Tollon', 'dark-wood'], ['Matéria vermelha', 'red-matter'], ['Mitral', 'mithril']]);
 
 /** Tabela 3-7 (melhorias) e 8-7 (encantos): aumento no preço. */
 export const UPGRADE_PRICE = Object.freeze([0, 300, 3000, 9000, 18000]);
@@ -321,7 +322,10 @@ export async function superiorItem(type, count, deps) {
   chosen.forEach((c, i) => { upgrades[`melhoria${i + 1}`] = c.key; });
   const material = chosen.find(c => c.material !== undefined);
   if (material?.material) upgrades.material = material.material;
-  return { ...base, superior: count, upgrades, labels: chosen.map(c => c.label), priceAdd: UPGRADE_PRICE[count] ?? 0, keys: chosen.map(c => c.key) };
+  // Preço extra do material (Tabela 3-9), quando serve para o item.
+  const cat = material?.material ? forgeCategory({ type: base.type, system: { tipo: base.tipo } }) : null;
+  const matPrice = cat ? materialPrice(material.material, cat) ?? 0 : 0;
+  return { ...base, superior: count, upgrades, labels: chosen.map(c => c.label), priceAdd: (UPGRADE_PRICE[count] ?? 0) + matPrice, keys: chosen.map(c => c.key) };
 }
 
 /** Arma ou armadura mágica: item base e encantos; "específico" troca tudo por um item específico. */

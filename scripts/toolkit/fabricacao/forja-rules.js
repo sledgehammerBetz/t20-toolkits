@@ -170,7 +170,7 @@ export const MATERIALS = Object.freeze({
   'ruby-steel': M('Aço-rubi', 6000, 3000, 6000, 3000, 6000),
   adamant: M('Adamante', 3000, 6000, 18000, 6000, 3000),
   'everlasting-ice': M('Gelo eterno', 600, 1500, 3000, 1500, 3000),
-  'dark-wood': M('Madeira Tollon', 1500, null, null, 1500, 1500),
+  'dark-wood': M('Madeira Tollon', 1500, null, null, 1500, 1500, { note: 'Só armas de madeira (arcos, bordões, clavas, lanças, piques e tacapes), escudos leves e esotéricos.' }),
   'red-matter': M('Matéria vermelha', 1500, 6000, 18000, 6000, 3000),
   mithril: M('Mitral', 1500, 1500, 12000, 1500, 3000),
   'monster-hull': M('Casco de monstro', 750, 750, 6000, 750, 6000, { source: 'Ameaças de Arton p. 399' }),
@@ -195,6 +195,14 @@ export const MATERIALS = Object.freeze({
   'bib-hajalbar': M('Hajalbar', 3000, null, null, null, null, { prices: { municao: null }, source: 'Dragão Brasil #183 p. 49', note: 'Só espadas de corte. Conta como mágica para RD e imunidades.' }),
   'bib-vitarium': M('Vitarium', null, null, null, null, 4500, { source: 'Só Aventuras p. 151', note: 'Magias de cura de luz curam +1 PV por dado.' })
 });
+
+/** Madeira Tollon (JdA p. 167): só armas de madeira, escudos leves e esotéricos. Pelo nome do item. */
+const WOODEN_WEAPON = /\b(arco|bord[ãa]o|clava|lan[çc]a|pique|tacape)/i;
+export function woodenOk(cat, name = '') {
+  if (cat === 'arma' || cat === 'municao') return WOODEN_WEAPON.test(name);
+  if (cat === 'escudo') return /\bleve\b/i.test(name);
+  return true;
+}
 
 /** Materiais do Toolkit que o sistema não tem, para pôr em CONFIG.T20.specialMaterials: { chave: nome }. */
 export const EXTRA_MATERIALS = Object.freeze(Object.fromEntries(Object.entries(MATERIALS).filter(([k]) => k.startsWith('bib-')).map(([k, m]) => [k, m.label])));
@@ -318,7 +326,7 @@ const pricedCount = n => Math.min(MAX_UPGRADES, Math.max(0, n));
  * @param {{ upgrades: string[], material: string, enchants: string[] }} pick (estado final do item)
  * @param {{ upgradeMax?: number, enchantMax?: number, specific?: boolean, label?: (key:string)=>string }} limits (label: nome do encanto)
  */
-export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax = MAX_ENCHANTS, specific = false, label = k => k } = {}) {
+export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax = MAX_ENCHANTS, specific = false, label = k => k, itemName = '' } = {}) {
   const out = [];
   const ups = pick.upgrades ?? [];
   const set = new Set(ups);
@@ -336,6 +344,7 @@ export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax
   if (pick.material && !set.has('specialmaterial')) out.push('Material especial exige a melhoria material especial.');
   if (set.has('specialmaterial') && !pick.material) out.push('Escolha o material especial.');
   if (pick.material && materialPrice(pick.material, cat) === null && MATERIALS[pick.material]) out.push(`${MATERIALS[pick.material].label} não serve para ${CATEGORIES[cat]?.label.toLowerCase() ?? 'este item'}.`);
+  if (pick.material === 'dark-wood' && itemName && !woodenOk(cat, itemName)) out.push('Madeira Tollon só serve para armas de madeira (arcos, bordões, clavas, lanças, piques e tacapes), escudos leves e esotéricos (JdA p. 167).');
   const ench = pick.enchants ?? [];
   if (ench.length) {
     if (!CATEGORIES[cat]?.enchant) out.push('Este tipo de item não recebe encantos.');
