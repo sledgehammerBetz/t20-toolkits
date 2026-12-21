@@ -25,6 +25,8 @@ import { tempLines, clearTemp } from '../core/temporarios.js';
 import { offerUndo, mountUndo } from '../ui/undo-toast.js';
 
 export const FICHA_PREFS_SETTING = 'fichaPrefs';
+/** Tipos de item contados na aba Inventário. */
+const INVENTORY_TYPES = ['arma', 'armadura', 'equipamento', 'consumivel', 'tesouro'];
 export const FICHA_SHEET_LABEL = 'Ficha modular (T20 Toolkit)';
 const BASE_SHEET = 'tormenta20.ActorSheetT20CharacterTabbed';
 const STYLE_HREF = `modules/${MODULE_ID}/styles/toolkit-ficha.css`;
@@ -104,10 +106,11 @@ export function makeFichaSheet(Base) {
     static get defaultOptions() {
       return foundry.utils.mergeObject(super.defaultOptions, {
         classes: ['tormenta20', 'sheet', 'actor', 'character', 't20tk-ficha-app'],
-        width: 1000, height: 820,
+        // Acima de 1080px a ficha mostra o painel lateral (Direção B); abaixo, o cabeçalho do tablet.
+        width: 1200, height: 860,
         tabs: [{ navSelector: '.t20tk-fc-tabs', contentSelector: '.t20tk-fc-body', initial: 'resumo' }],
         // Quem rola é a aba (.tab ganha overflow do CSS do sistema), não só o corpo.
-        scrollY: ['.t20tk-fc-body', '.t20tk-fc-pane', '.t20tk-fc-panel']
+        scrollY: ['.t20tk-fc-side', '.t20tk-fc-body', '.t20tk-fc-pane', '.t20tk-fc-panel']
       });
     }
 
@@ -214,11 +217,39 @@ export function makeFichaSheet(Base) {
         levelTag: p => { const t = originTag(p.flags?.[MODULE_ID] ?? {}, history); return t ? `Nv ${t.text.replace('º', '')}` : null; },
         typeLabel, folder: p => powerFolder(p, MODULE_ID),
         collapsed: this._fcCollapsed, filter: this._fcFilter, showAllSkills: this._fcAllSkills,
+        counts: this._fcCounts(),
         panel: { presets: TOOLKIT_PRESETS.filter(p => p.group === 'base'), preset: getToolkitPreset(), mode: getToolkitThemeChoice() || 'foundry', open: this._fcPanel }
       };
       const html = $(fichaHTML(data, ctx));
       this.form = html.filter((_i, el) => el instanceof HTMLFormElement)[0] ?? html.find('form')[0];
       return html;
+    }
+
+    /** Contadores das abas (Figma "Aba"): itens do inventário e efeitos ativos; poderes e magias vêm do getData. */
+    _fcCounts() {
+      const items = [...(this.actor.items ?? [])];
+      return {
+        inventario: items.filter(i => INVENTORY_TYPES.includes(i.type)).length,
+        efeitos: [...(this.actor.effects ?? [])].filter(e => !e.disabled).length
+      };
+    }
+
+    /**
+     * A aba Resumo some acima de 1080px quando tudo dela está no painel lateral (CSS). Se ela era a ativa, passa
+     * para a primeira aba visível; abaixo de 1080px ela volta e a ativa não muda.
+     */
+    _fcVisibleTab(root = this.element?.[0]?.querySelector?.('.t20tk-ficha')) {
+      const tabs = this._tabs?.[0];
+      if (!tabs || !root?.isConnected) return;
+      const active = root.querySelector(`.t20tk-fc-tab[data-tab="${tabs.active}"]`);
+      if (active && active.getClientRects().length) return;
+      const first = [...root.querySelectorAll('.t20tk-fc-tab')].find(t => t.getClientRects().length);
+      if (first) { tabs.activate(first.dataset.tab); this._fcSyncTabs(root); }
+    }
+
+    async close(options) {
+      this._fcResize?.disconnect();
+      return super.close(options);
     }
 
     activateListeners(html) {
@@ -228,6 +259,12 @@ export function makeFichaSheet(Base) {
       const tabs = this._tabs?.[0];
       if (tabs && !root.querySelector(`.t20tk-fc-pane[data-tab="${tabs.active}"]`)) tabs.activate('resumo');
       this._fcSyncTabs(root);
+      this._fcResize?.disconnect();
+      if (globalThis.ResizeObserver) {
+        this._fcResize = new ResizeObserver(() => this._fcVisibleTab(root));
+        this._fcResize.observe(root);
+      }
+      requestAnimationFrame(() => this._fcVisibleTab(root));
       root.addEventListener('click', ev => this._fcOnClick(ev));
       root.addEventListener('change', ev => this._fcOnChange(ev));
       root.addEventListener('keydown', ev => {

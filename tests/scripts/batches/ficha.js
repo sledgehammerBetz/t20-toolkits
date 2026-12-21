@@ -80,6 +80,19 @@ export function fichaBatch(context) {
       assert.equal(R.validAccent('#A41D2C'), '#a41d2c');
       assert.isNull(R.validAccent('red'));
     });
+
+    it('painel lateral (Direção B): Atributos, Perícias e Favoritos do Resumo; a aba Resumo some só se não sobrar nada', () => {
+      assert.deepEqual(R.sideBlocks(R.DEFAULT_LAYOUT), { ids: ['atributos', 'pericias', 'favoritos'], only: true });
+      const com = R.setBlockHost(R.DEFAULT_LAYOUT, 'proficiencias', 'resumo');
+      assert.deepEqual(R.sideBlocks(com), { ids: ['atributos', 'pericias', 'favoritos'], only: false });
+      const pericias = R.setBlockMode(R.DEFAULT_LAYOUT, 'pericias', 'aba');
+      assert.deepEqual(R.sideBlocks(pericias).ids, ['atributos', 'favoritos'], 'Perícias como aba sai do painel');
+    });
+
+    it('topo da aba Magias: CD = 10 + metade do nível + atributo-chave; limite = nível', () => {
+      assert.deepEqual(R.spellCasting({ nivel: 5, key: 'sab', atributos: { sab: { value: 3 } } }), { key: 'sab', cd: 15, limit: 5 });
+      assert.isNull(R.spellCasting({ nivel: 5, key: '', atributos: { sab: { value: 3 } } }), 'sem atributo-chave');
+    });
   });
 
   describe('Ficha modular: ficha aberta', function () {
@@ -128,8 +141,9 @@ export function fichaBatch(context) {
       assert.include(r.querySelector('.t20tk-fc-name').textContent, 'Ficha modular');
       assert.include(r.querySelector('.t20tk-fc-sub').textContent, 'Guerreiro 5');
       assert.ok(r.querySelector('input[name="system.attributes.pv.value"]'), 'PV editável');
-      assert.equal(r.querySelectorAll('.t20tk-fc-stat').length, 3);
-      assert.equal(r.querySelector('.t20tk-fc-stat:last-child b').textContent.trim(), '5');
+      assert.equal(r.querySelectorAll('.t20tk-fc-stats .t20tk-fc-stat').length, 3);
+      assert.equal(r.querySelector('.t20tk-fc-stats .t20tk-fc-stat:last-child b').textContent.trim(), '5');
+      assert.ok(r.querySelector('.t20tk-fc-side .t20tk-fc-header'), 'cabeçalho dentro do painel lateral');
     });
 
     it('abas do layout padrão e Resumo com atributos e perícias treinadas', () => {
@@ -138,6 +152,23 @@ export function fichaBatch(context) {
       assert.equal(r.querySelectorAll('[data-tab="resumo"] .t20tk-fc-attr').length, 6);
       assert.equal(r.querySelector('[data-fc="attr"][data-key="for"] b').textContent, '+4');
       assert.ok(r.querySelector('[data-tab="inventario"] [data-fc-block="proficiencias"]'), 'Proficiências dentro do Inventário');
+    });
+
+    it('painel lateral acima de 1080px: Atributos no painel, aba Resumo escondida e outra aba ativa', async () => {
+      sheet.setPosition({ width: 1200 });
+      await wait(200);
+      const r = root();
+      assert.equal(r.querySelectorAll('.t20tk-fc-side .t20tk-fc-attr').length, 6);
+      const resumo = r.querySelector('.t20tk-fc-tab[data-tab="resumo"]');
+      assert.isTrue(resumo.classList.contains('is-side-only'));
+      assert.equal(getComputedStyle(resumo).display, 'none');
+      assert.notEqual(sheet._tabs[0].active, 'resumo', 'a aba ativa passou para uma visível');
+      assert.equal(r.querySelector('.t20tk-fc-tab[data-tab="poderes"] .t20tk-fc-tab-count')?.textContent, '3', 'contador de poderes');
+      sheet.setPosition({ width: 820 });
+      await wait(200);
+      assert.notEqual(getComputedStyle(resumo).display, 'none', 'no tablet a aba Resumo volta');
+      assert.equal(getComputedStyle(r.querySelector('.t20tk-fc-side [data-fc-block="pericias"]')).display, 'none', 'perícias saem do cabeçalho');
+      sheet.setPosition({ width: 1200 });
     });
 
     it('Poderes por ação: Usar só nos ativos, custo em PM e nível do Planejador', () => {
