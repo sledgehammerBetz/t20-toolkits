@@ -238,7 +238,7 @@ export function automatedEnchants(cat, enchants = []) {
 }
 
 const maxOf = (list, k) => Math.max(0, ...list.map(fx => Number(fx[k]) || 0));
-const change = (key, value) => ({ key, value: String(value), mode: 2, priority: 0 });
+const change = (key, value, mode = 2) => ({ key, value: String(value), mode, priority: 0 });
 
 /**
  * Mudanças dos encantos de um item: { use: [...] (no uso da arma), actor: [...] (em quem tem o item) }.
@@ -277,16 +277,24 @@ export function enchantChanges(cat, enchants = [], { crit = 20 } = {}) {
 /** Assinatura das mudanças (para não recriar o efeito à toa). */
 export const changesKey = list => JSON.stringify((list ?? []).map(c => [c.key, String(c.value)]));
 
-/* ---------- materiais especiais com bônus fixo (JdA p. 166–167) ---------- */
+/* ---------- materiais especiais (JdA p. 166–167) ---------- */
 
 const CHA_SKILLS = ['ades', 'atua', 'dipl', 'enga', 'joga'];
+const CUSTOM = 0;
 /**
- * Bônus fixos dos materiais (somam com os encantos: são melhoria, JdA p. 334). Aço-rubi, Madeira Tollon, a chance de
- * falha da matéria vermelha, a penalidade de armadura do mitral e os efeitos de esotéricos ficam como lembrete.
- * - Adamante: armadura leve e escudo RD 2, pesada RD 5.
- * - Gelo eterno: arma +2 de dano de frio; armadura leve e escudo redução de fogo 5, pesada 10.
- * - Matéria vermelha: arma +1d6 de dano; −2 nas perícias de Carisma, exceto Intimidação (qualquer item).
- * - Mitral: arma com margem de ameaça +1.
+ * Efeitos dos materiais (somam com os encantos: são melhoria, JdA p. 334). Chaves de uso do sistema 1.5.015
+ * (apps/ability-use.mjs): `ignoraRD` (soma, ignora RD no dano), `passos` (personalizado, passo de dano), `dano` com
+ * `r1` (personalizado, rola de novo os 1), `cd` (soma na CD da magia) e a flag `custo` (PM a mais ou a menos).
+ * - Aço-rubi: arma ignora 10 de RD; esotérico, magias de dano ignoram 10 de RD (opção ao lançar).
+ * - Adamante: arma +1 passo de dano; armadura leve e escudo RD 2, pesada RD 5; esotérico +1 PM para rolar de novo os 1.
+ * - Gelo eterno: arma +2 de dano de frio; armadura leve e escudo redução de fogo 5, pesada 10; esotérico rola de novo
+ *   os 1 de magia de frio (opção ao lançar).
+ * - Madeira Tollon: arma, habilidades ativadas ao atacar custam −1 PM (opção no uso, como a Harmonizada).
+ * - Matéria vermelha: arma +1d6 de dano (e o botão "Perder 1 PV" no cartão do ataque); −2 nas perícias de Carisma,
+ *   exceto Intimidação (qualquer item).
+ * - Mitral: arma com margem de ameaça +1; esotérico +2 PM para CD +2 (opção ao lançar). Penalidade, Destreza na
+ *   armadura pesada e espaço mudam no próprio item (materialItemPatch).
+ * O que o sistema não tem onde pôr fica como lembrete (materialNotes).
  * Ameaças de Arton p. 399–401 e JdA p. 312 (o que depende de escolha, de alvo ou de momento fica como lembrete:
  * prata, casco de monstro, couraça de kaiju, cristal de sol, pena de kraken, o sopro do couro de dragão):
  * - Lanajuste: armadura leve e escudo redução de corte 5, pesada 10.
@@ -295,20 +303,35 @@ const CHA_SKILLS = ['ades', 'atua', 'dipl', 'enga', 'joga'];
  * - Couro de dragão: armadura leve e escudo Defesa +1; pesada +2.
  * - Carapaça de ankthyr: armadura leve e escudo RD 1, pesada RD 2. Chifre de monstro: multiplicador de crítico +1.
  *   Hajalbar: +2 de dano de essência. Tixonessica: vestuário com Defesa +2.
+ * Devolve { use, actor, options }: `options` são efeitos de uso à parte, que o jogador marca ao atacar ou lançar
+ * ({ id, label, changes, custo, spell }).
  */
 export function materialChanges(cat, material) {
   const use = [];
   const actor = [];
+  const options = [];
   const weapon = cat === 'arma' || cat === 'municao';
   const heavy = cat === 'pesada';
   const armor = ['leve', 'pesada', 'escudo'].includes(cat);
+  const eso = cat === 'esoterico';
+  const opt = (id, label, changes = [], custo = '') => options.push({ id, label, changes, custo, spell: eso });
   switch (material) {
+    case 'ruby-steel':
+      if (weapon) use.push(change('ignoraRD', 10));
+      if (eso) opt('aco-rubi', 'Aço-rubi: ignora 10 de RD', [change('ignoraRD', 10)]);
+      break;
     case 'adamant':
+      if (weapon) use.push(change('passos', 1, CUSTOM));
       if (armor) actor.push(change('system.tracos.resistencias.dano.value', heavy ? 5 : 2));
+      if (eso) opt('adamante', 'Adamante: rolar de novo os 1 do dano', [change('dano', 'r1', CUSTOM)], '1');
       break;
     case 'everlasting-ice':
       if (weapon) use.push(change('dano', '2[frio]'));
       if (armor) actor.push(change('system.tracos.resistencias.fogo.value', heavy ? 10 : 5));
+      if (eso) opt('gelo-eterno', 'Gelo eterno: rolar de novo os 1 (magia de frio)', [change('dano', 'r1', CUSTOM)]);
+      break;
+    case 'dark-wood':
+      if (weapon) options.push({ id: 'tollon', label: 'Madeira Tollon: −1 PM na habilidade do ataque', changes: [], custo: '-1', spell: false });
       break;
     case 'red-matter':
       if (weapon) use.push(change('dano', '1d6'));
@@ -316,6 +339,7 @@ export function materialChanges(cat, material) {
       break;
     case 'mithril':
       if (weapon) use.push(change('criticoM', -1));
+      if (eso) opt('mitral', 'Mitral: CD +2', [change('cd', 2)], '2');
       break;
     case 'iron-coral':
       if (armor) actor.push(change('system.tracos.resistencias.corte.value', heavy ? 10 : 5));
@@ -344,14 +368,64 @@ export function materialChanges(cat, material) {
       break;
     default:
   }
-  return { use, actor };
+  return { use, actor, options };
+}
+
+/**
+ * Mitral no próprio item (JdA p. 167): ocupa −1 espaço (mínimo 1); armadura e escudo com penalidade de armadura
+ * diminuída em 2 (o sistema guarda a penalidade negativa: −4 vira −2, sem passar de 0); armadura pesada aplica até
+ * 2 de Destreza na Defesa. `orig` = valores sem o material { espacos, penalidade, maxAtr }. Devolve os valores que o
+ * item deve ter ({} se o material não muda nada).
+ */
+export function materialItemPatch(cat, material, orig = {}) {
+  if (material !== 'mithril' || !cat) return {};
+  const out = {};
+  const esp = Number(orig.espacos) || 0;
+  if (esp > 1) out.espacos = Math.max(1, esp - 1);
+  if (['leve', 'pesada', 'escudo'].includes(cat)) {
+    const pen = -Math.abs(Number(orig.penalidade) || 0);
+    if (pen < 0) out.penalidade = Math.min(0, pen + 2);
+  }
+  if (cat === 'pesada') out.maxAtr = Math.max(Number(orig.maxAtr) || 0, 2);
+  return out;
+}
+
+/** Lembretes do material: o que o sistema não tem onde aplicar (JdA p. 166–167). */
+export function materialNotes(cat, material) {
+  const weapon = cat === 'arma' || cat === 'municao';
+  const armor = ['leve', 'pesada', 'escudo'].includes(cat);
+  const eso = cat === 'esoterico';
+  const out = [];
+  switch (material) {
+    case 'ruby-steel':
+      if (weapon) out.push('Aço-rubi: ignora a imunidade a crítico de lefeu.');
+      if (armor) out.push(`Aço-rubi: ${cat === 'pesada' ? '50% (qualquer valor par em qualquer dado)' : '25% (1 em 1d4)'} de chance de ignorar o dano extra de acertos críticos e ataques furtivos (cumulativo com escudo/armadura).`);
+      if (eso) out.push('Aço-rubi: a magia também ignora as imunidades a dano de lefeu.');
+      break;
+    case 'dark-wood':
+      if (weapon) out.push('Madeira Tollon: conta como mágica para vencer redução de dano.');
+      if (cat === 'escudo' || eso) out.push('Madeira Tollon: resistência a magia +2.');
+      break;
+    case 'red-matter':
+      if (weapon) out.push('Matéria vermelha: lefou e lefeu são imunes ao dano extra e à perda de vida.');
+      if (armor) out.push(`Matéria vermelha: ${cat === 'pesada' ? '25%' : '10%'} de chance de falha para cada ataque contra você (cumulativas; lefeu ignoram).`);
+      if (eso) out.push('Matéria vermelha: você e todos os inimigos em alcance curto sofrem −2 em testes de resistência contra efeitos mágicos.');
+      break;
+    default:
+  }
+  return out;
 }
 
 /** Materiais com algum efeito automático na categoria. */
 export const automatedMaterial = (cat, material) => {
   const r = materialChanges(cat, material);
-  return r.use.length + r.actor.length > 0;
+  return r.use.length + r.actor.length + r.options.length > 0 || Object.keys(materialItemPatch(cat, material, { espacos: 2, penalidade: -1 })).length > 0;
 };
+
+/** Matéria vermelha: quem acerta com a arma perde 1 PV (JdA p. 167). */
+export const MATERIAL_CHAT = Object.freeze({
+  'red-matter': Object.freeze({ action: 'perderpv', label: 'Perder 1 PV', pm: 0, self: true, loss: 1, when: 'acerto', note: 'Matéria vermelha: se acertou, você perde 1 PV (lefou e lefeu não perdem).' })
+});
 
 /* ---------- encantos com ação no chat (fase c) ---------- */
 
@@ -375,11 +449,19 @@ export const CHAT_ENCHANTS = Object.freeze({
   caster: Object.freeze({ action: 'soltar', label: 'Soltar a magia', pm: 0, self: true, when: 'guardada', note: 'Se acertou: ação livre, sem pagar o custo; o alvo é a criatura atingida (ou o ponto de origem da área).' })
 });
 
-/** Ações que o ataque oferece: [{ key, ...CHAT_ENCHANTS[key] }]. Drenante só no crítico; Conjuradora só com magia guardada. */
-export function chatEnchantActions(enchants = [], { crit = false, stored = false } = {}) {
+/**
+ * Ações que o ataque oferece: [{ key, ...CHAT_ENCHANTS[key] }]. Drenante só no crítico; Conjuradora só com magia
+ * guardada. O material da arma entra no fim (MATERIAL_CHAT, chave = a do material).
+ */
+export function chatEnchantActions(enchants = [], { crit = false, stored = false, material = '' } = {}) {
   const ok = k => CHAT_ENCHANTS[k] && (CHAT_ENCHANTS[k].when !== 'critico' || crit) && (CHAT_ENCHANTS[k].when !== 'guardada' || stored);
-  return enchants.filter(ok).map(k => ({ key: k, ...CHAT_ENCHANTS[k] }));
+  const out = enchants.filter(ok).map(k => ({ key: k, ...CHAT_ENCHANTS[k] }));
+  if (MATERIAL_CHAT[material]) out.push({ key: material, ...MATERIAL_CHAT[material] });
+  return out;
 }
+
+/** Definição de uma ação do cartão (encanto ou material). */
+export const chatActionDef = key => CHAT_ENCHANTS[key] ?? MATERIAL_CHAT[key] ?? null;
 
 /**
  * Arma dançarina, duração sustentada (JdA p. 227): no início de cada turno seu, 1 PM (ação livre) para manter; quem

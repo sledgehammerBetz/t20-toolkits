@@ -302,7 +302,7 @@ Uma ficha a mais para personagens, opcional; a do sistema continua a padrão. Pa
 
 ## Melhorias e encantos
 
-Na ficha de uma arma, armadura ou escudo, a aba de melhorias ganha a conta do preço (preço base, melhorias, material especial e encantos), a CD extra de fabricação, os PM sacrificados e o que não fecha com as regras. Encantos e materiais de bônus fixo viram efeitos na ficha. Flamejante, Elétrica, Drenante e Sanguinária põem um cartão no chat depois do ataque. A lista completa está no [README](../README.md#ferramentas).
+Na ficha de uma arma, armadura ou escudo, a aba de melhorias ganha a conta do preço (preço base, melhorias, material especial e encantos), a CD extra de fabricação, os PM sacrificados e o que não fecha com as regras. Encantos e materiais especiais viram efeitos na ficha; nos esotéricos, o material vira uma opção ao lançar magia, e o que o sistema não tem onde aplicar aparece como lembrete. Flamejante, Elétrica, Drenante e Sanguinária põem um cartão no chat depois do ataque. A lista completa está no [README](../README.md#ferramentas).
 
 ![Aba de melhorias do item](img/melhorias-aba-do-item.webp)
 

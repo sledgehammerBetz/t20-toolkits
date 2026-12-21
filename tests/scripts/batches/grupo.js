@@ -97,6 +97,9 @@ export function grupoBatch(context) {
       const [e3] = await R.resolveItem('Superior (2 melhorias)', fakeDeps([4, 1, 41, 2, 41, 52]));
       assert.deepEqual(e3.upgrades, { melhoria1: 'specialmaterial', melhoria2: 'polished', material: 'adamant' });
       assert.match(e3.labels[0], /Adamante/);
+      assert.isAbove(e3.priceAdd, 3000, 'soma o preço do material (Tabela 3-9)');
+      // Os seis materiais da tabela têm chave no sistema (Aço-rubi, Gelo eterno, Madeira Tollon e Matéria vermelha saíam sem).
+      for (const [name, key] of R.MATERIALS) assert.exists(CONFIG.T20.specialMaterials[key], name);
     });
 
     it('2D: dois tipos diferentes viram uma escolha', async () => {

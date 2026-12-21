@@ -10,6 +10,9 @@
  *   o Toolkit grava.
  * - Encantos e materiais de bônus fixo (Formidável, Flamejante, Defensor, Adamante, Mitral...): um efeito no uso da arma
  *   e/ou um na ficha de quem tem o item, refeitos quando os encantos mudam (só com a automação de melhorias do item).
+ *   Materiais com opção (esotéricos, Madeira Tollon na arma): um efeito de uso à parte por opção, que o jogador marca
+ *   ao atacar ou lançar. Mitral muda o próprio item (espaço, penalidade, Destreza): os valores sem o material ficam em
+ *   `flags.t20-toolkit.materialBase` e voltam quando o material sai.
  * - Flamejante, Elétrica, Drenante, Sanguinária, Dançarina e Conjuradora: cartão com botões depois do ataque
  *   (encantos-chat.js); a magia da Conjuradora é guardada pela aba de melhorias.
  */
@@ -21,7 +24,7 @@ import { forgeCategory, currentUpgrades, forgeProblems, CATEGORIES, MATERIALS } 
 import { baseItemPrice, enchantLabel, upgradeLabel, isSpecificMagic } from '../fabricacao/forja-actions.js';
 import {
   touchesUpgrades, mergedUpgrades, stateOf, repriceUpgrades, priceBreakdown, extrasPrice, BOOK, enchantChanges, automatedEnchants, changesKey,
-  materialChanges, automatedMaterial
+  materialChanges, automatedMaterial, materialItemPatch, materialNotes
 } from './melhorias-rules.js';
 
 const tib = v => `T$ ${(Number(v) || 0).toLocaleString('pt-BR')}`;
@@ -65,17 +68,36 @@ export function wantedEnchantChanges(item) {
   return { uso: [...e.use, ...m.use], ficha: [...e.actor, ...m.actor] };
 }
 
+/** Opções do material (efeitos de uso à parte): { 'opcao-<id>': option }. */
+export function wantedMaterialOptions(item) {
+  const cat = forgeCategory(item);
+  if (!cat || !item.system?.enableAutoUpgrades) return {};
+  return Object.fromEntries(materialChanges(cat, currentUpgrades(item).material).options.map(o => [`opcao-${o.id}`, o]));
+}
+
+const optionSig = o => `${changesKey(o.changes)}|${o.custo}|${o.spell}`;
+
 /** Efeitos do Toolkit no próprio item (qualquer origem: o item pode ter vindo de outra ficha) ou no personagem (origem = o item). */
 const ownFx = (doc, item, kind) => (doc?.effects?.filter(e => e.flags?.[MODULE_ID]?.[FX_FLAG] === kind && (doc === item || e.origin === item.uuid)) ?? []);
+const optionKinds = doc => (doc?.effects ?? []).map(e => e.flags?.[MODULE_ID]?.[FX_FLAG]).filter(k => typeof k === 'string' && k.startsWith('opcao-'));
 
-/** Os efeitos do Toolkit batem com os encantos? */
+/** Os efeitos do Toolkit batem com os encantos e o material? */
 export function enchantEffectsInSync(item) {
   const want = wantedEnchantChanges(item);
-  return Object.entries(want).every(([kind, changes]) => {
+  const fixed = Object.entries(want).every(([kind, changes]) => {
     const have = ownFx(item, item, kind);
     if (!changes.length) return !have.length && !ownFx(item.actor, item, kind).length;
     return have.length === 1 && have[0].flags[MODULE_ID].sig === changesKey(changes);
   });
+  if (!fixed) return false;
+  const opts = wantedMaterialOptions(item);
+  const kinds = new Set([...Object.keys(opts), ...optionKinds(item)]);
+  for (const kind of kinds) {
+    const have = ownFx(item, item, kind);
+    if (!opts[kind]) { if (have.length) return false; continue; }
+    if (have.length !== 1 || have[0].flags[MODULE_ID].sig !== optionSig(opts[kind])) return false;
+  }
+  return materialItemInSync(item);
 }
 
 function effectData(item, kind, changes, names) {
@@ -87,10 +109,63 @@ function effectData(item, kind, changes, names) {
   };
 }
 
+/** Opção do material: na arma, como a Harmonizada (no uso dela); no esotérico, como o Energético (ao lançar magia). */
+function optionData(item, kind, o) {
+  const tf = { onuse: true, durationScene: false, self: !o.spell };
+  if (o.custo) tf.custo = o.custo;
+  if (o.spell) tf.spell = true;
+  return {
+    name: o.label, img: item.img, origin: item.uuid, changes: o.changes, disabled: false, transfer: !!o.spell,
+    description: `Opção do material especial (JdA p. 166–167, T20 Toolkit).${o.custo ? ` Custo: ${Number(o.custo) > 0 ? '+' : ''}${o.custo} PM.` : ''}`,
+    flags: { tormenta20: tf, [MODULE_ID]: { [FX_FLAG]: kind, sig: optionSig(o) } }
+  };
+}
+
 /** Nomes dos encantos e do material com efeito automático. */
 function automatedNames(item, cat) {
   const st = currentUpgrades(item);
   return [...automatedEnchants(cat, st.enchants).map(k => enchantLabel(cat, k)), ...(automatedMaterial(cat, st.material) ? [MATERIALS[st.material]?.label ?? st.material] : [])];
+}
+
+/* ---------- material no próprio item (Mitral) ---------- */
+
+const BASE_FLAG = 'materialBase';
+const ITEM_PATHS = { espacos: 'system.espacos', penalidade: 'system.armadura.penalidade', maxAtr: 'system.armadura.maxAtr' };
+const itemValues = item => ({ espacos: item.system?.espacos, penalidade: item.system?.armadura?.penalidade, maxAtr: item.system?.armadura?.maxAtr });
+
+/** Valores que o item deve ter agora e a base guardada: { want, base, orig }. */
+function materialItemState(item) {
+  const base = item.flags?.[MODULE_ID]?.[BASE_FLAG] ?? null;
+  const orig = base ?? itemValues(item);
+  const cat = forgeCategory(item);
+  const want = cat && item.system?.enableAutoUpgrades ? materialItemPatch(cat, currentUpgrades(item).material, orig) : {};
+  return { want, base, orig };
+}
+
+/** O item tem os valores do material (ou os originais, sem material)? */
+export function materialItemInSync(item) {
+  const { want, base } = materialItemState(item);
+  const now = itemValues(item);
+  if (!Object.keys(want).length) return !base;
+  return !!base && Object.entries(want).every(([k, v]) => Number(now[k]) === v);
+}
+
+/** Põe no item os valores do material, ou devolve os originais quando o material sai. */
+export async function syncMaterialItem(item) {
+  if (!item?.isOwner || materialItemInSync(item)) return false;
+  const { want, base, orig } = materialItemState(item);
+  const upd = {};
+  if (Object.keys(want).length) {
+    const keep = base ?? Object.fromEntries(Object.keys(ITEM_PATHS).filter(k => orig[k] !== undefined).map(k => [k, orig[k]]));
+    for (const [k, v] of Object.entries(want)) upd[ITEM_PATHS[k]] = v;
+    for (const k of Object.keys(ITEM_PATHS)) if (!(k in want) && base && base[k] !== undefined) upd[ITEM_PATHS[k]] = base[k];
+    upd[`flags.${MODULE_ID}.${BASE_FLAG}`] = keep;
+  } else {
+    for (const [k, v] of Object.entries(base ?? {})) if (ITEM_PATHS[k] && v !== undefined && v !== null) upd[ITEM_PATHS[k]] = v;
+    upd[`flags.${MODULE_ID}.-=${BASE_FLAG}`] = null;
+  }
+  await item.update(upd, { t20tkPrice: false });
+  return true;
 }
 
 /** Refaz os efeitos dos encantos do item (no item e, se transfere, no personagem). Devolve quantos criou. */
@@ -100,18 +175,26 @@ export async function syncEnchantEffects(item) {
   const cat = forgeCategory(item);
   const names = automatedNames(item, cat).join(', ');
   let made = 0;
-  for (const [kind, changes] of Object.entries(want)) {
+  const redo = async (kind, data, same) => {
     const have = ownFx(item, item, kind);
-    if (changes.length && have.length === 1 && have[0].flags[MODULE_ID].sig === changesKey(changes)) continue;
+    if (data && have.length === 1 && same(have[0])) return;
     const onActor = ownFx(item.actor, item, kind);
     if (onActor.length) await item.actor.deleteEmbeddedDocuments('ActiveEffect', onActor.map(e => e.id), { render: false });
     if (have.length) await item.deleteEmbeddedDocuments('ActiveEffect', have.map(e => e.id), { render: false });
-    if (!changes.length) continue;
-    const data = effectData(item, kind, changes, names);
+    if (!data) return;
     if (data.transfer && item.actor) await item.actor.createEmbeddedDocuments('ActiveEffect', [data], { render: false });
     await item.createEmbeddedDocuments('ActiveEffect', [data]);
     made++;
+  };
+  for (const [kind, changes] of Object.entries(want)) {
+    await redo(kind, changes.length ? effectData(item, kind, changes, names) : null, fx => fx.flags[MODULE_ID].sig === changesKey(changes));
   }
+  const opts = wantedMaterialOptions(item);
+  for (const kind of new Set([...Object.keys(opts), ...optionKinds(item)])) {
+    const o = opts[kind];
+    await redo(kind, o ? optionData(item, kind, o) : null, fx => fx.flags[MODULE_ID].sig === optionSig(o));
+  }
+  await syncMaterialItem(item);
   return made;
 }
 
@@ -148,10 +231,11 @@ export function panelData(item) {
   const state = currentUpgrades(item);
   const base = baseItemPrice(item);
   const b = priceBreakdown({ cat, base, state });
-  const problems = forgeProblems(cat, state, { specific: isSpecificMagic(item), label: k => enchantLabel(cat, k) });
+  const problems = forgeProblems(cat, state, { specific: isSpecificMagic(item), label: k => enchantLabel(cat, k), itemName: item.name });
   const price = Number(item.system?.preco) || 0;
   const automated = automatedNames(item, cat);
-  return { cat, state, base, ...b, price, differs: price !== b.total, problems, auto: !!item.system?.enableAutoUpgrades, rule: getTableRules().upgradePrice, automated };
+  const reminders = materialNotes(cat, state.material);
+  return { cat, state, base, ...b, price, differs: price !== b.total, problems, auto: !!item.system?.enableAutoUpgrades, rule: getTableRules().upgradePrice, automated, reminders };
 }
 
 export function panelHTML(item, { editable = false } = {}) {
@@ -176,6 +260,7 @@ export function panelHTML(item, { editable = false } = {}) {
     ${names.length ? `<p class="t20tk-mel-note">${names.map(escapeHtml).join(', ')}</p>` : ''}
     ${facts ? `<p class="t20tk-mel-note">${facts}</p>` : ''}
     ${d.automated.length && d.auto ? `<p class="t20tk-mel-note"><i class="fa-solid fa-wand-magic-sparkles" inert></i> Efeito automático: ${d.automated.map(escapeHtml).join(', ')}.</p>` : ''}
+    ${d.reminders.map(r => `<p class="t20tk-mel-note"><i class="fa-solid fa-circle-info" inert></i> Lembrete: ${escapeHtml(r)}</p>`).join('')}
     ${d.problems.map(p => `<p class="t20tk-mel-warn"><i class="fa-solid fa-triangle-exclamation" inert></i> ${escapeHtml(p)}</p>`).join('')}
     ${d.differs ? `<p class="t20tk-mel-note">Preço na ficha: ${tib(d.price)}.${editable ? ` <button type="button" data-t20tk-price>Usar ${tib(d.total)}</button>` : ''}</p>` : ''}
     ${casterHTML(item, d, editable)}

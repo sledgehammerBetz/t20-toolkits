@@ -206,7 +206,8 @@ export function forgePlan(info, src, pick, c = {}) {
     upgradeMax: newUps ? upMax : Math.max(upMax, after.upgrades.length),
     enchantMax: newEnch ? ench.max : Math.max(ench.max, after.enchants.length),
     specific: existing && isSpecificMagic(base),
-    label: k => enchantLabel(cat, k)
+    label: k => enchantLabel(cat, k),
+    itemName: base?.name ?? src.entry?.name ?? ''
   });
   if (!newUps && !newEnch && existing) problems.push('Escolha ao menos uma melhoria ou encanto novo.');
   if (newEnch && info.pm < quote.pm) problems.push(`Encantar sacrifica ${quote.pm} PM e você tem ${info.pm}.`);

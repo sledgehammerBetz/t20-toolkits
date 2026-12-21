@@ -132,6 +132,50 @@ export function melhoriasBatch(context) {
       await MA.setBasePrice(sword, 15);
     });
 
+    it('materiais do JdA (p. 166–167): Aço-rubi, Adamante na arma, Madeira Tollon, Mitral e esotéricos', () => {
+      const key = list => list.map(c => [c.key, c.value, c.mode]);
+      assert.deepEqual(key(M.materialChanges('arma', 'ruby-steel').use), [['ignoraRD', '10', 2]], 'Aço-rubi: ignora 10 de RD');
+      assert.deepEqual(key(M.materialChanges('arma', 'adamant').use), [['passos', '1', 0]], 'Adamante: +1 passo de dano');
+      const tollon = M.materialChanges('arma', 'dark-wood').options;
+      assert.deepEqual(tollon.map(o => [o.custo, o.spell]), [['-1', false]], 'Madeira Tollon: −1 PM, como a Harmonizada');
+      assert.deepEqual(M.materialChanges('esoterico', 'mithril').options.map(o => [o.custo, o.changes[0].key, o.changes[0].value]), [['2', 'cd', '2']], 'Mitral: +2 PM, CD +2');
+      assert.deepEqual(M.materialChanges('esoterico', 'adamant').options.map(o => [o.custo, o.changes[0].value]), [['1', 'r1']], 'Adamante: +1 PM, rola de novo os 1');
+      assert.isTrue(M.materialChanges('esoterico', 'ruby-steel').options[0].spell);
+      assert.deepEqual(M.materialItemPatch('pesada', 'mithril', { espacos: 5, penalidade: -5, maxAtr: 0 }), { espacos: 4, penalidade: -3, maxAtr: 2 });
+      assert.deepEqual(M.materialItemPatch('escudo', 'mithril', { espacos: 1, penalidade: -1 }), { penalidade: 0 }, 'mínimo 1 espaço; penalidade não passa de 0');
+      assert.deepEqual(M.materialItemPatch('leve', 'adamant', { espacos: 2, penalidade: -1 }), {});
+      assert.lengthOf(M.materialNotes('pesada', 'red-matter'), 1);
+      assert.deepEqual(M.chatEnchantActions([], { material: 'red-matter' }).map(a => a.action), ['perderpv']);
+      assert.isNotEmpty(Fr.forgeProblems('arma', { upgrades: ['specialmaterial'], material: 'dark-wood', enchants: [] }, { itemName: 'Espada longa' }));
+      assert.isEmpty(Fr.forgeProblems('arma', { upgrades: ['specialmaterial'], material: 'dark-wood', enchants: [] }, { itemName: 'Arco longo' }));
+    });
+
+    it('Mitral muda o próprio item e volta ao tirar; esotérico ganha a opção ao lançar', async () => {
+      const src = await compendiumItem('Cota de Malha', { type: 'equipamento' });
+      const [mail] = await addItems(smith, [game.items.fromCompendium(src)]);
+      await mail.update({ 'system.enableAutoUpgrades': true });
+      const orig = { espacos: mail.system.espacos, penalidade: mail.system.armadura.penalidade, maxAtr: mail.system.armadura.maxAtr };
+      await mail.update({ 'system.upgrades.melhoria1': 'specialmaterial', 'system.upgrades.material': 'mithril' });
+      await waitFor(() => mail.flags?.['t20-toolkit']?.materialBase, { what: 'Mitral guardar os valores do item' });
+      assert.equal(mail.system.espacos, Math.max(1, orig.espacos - 1));
+      assert.equal(mail.system.armadura.penalidade, Math.min(0, -Math.abs(orig.penalidade) + 2));
+      assert.equal(mail.system.armadura.maxAtr, Math.max(orig.maxAtr, 2));
+      assert.isTrue(MA.enchantEffectsInSync(mail));
+      await mail.update({ 'system.upgrades.melhoria1': '', 'system.upgrades.material': '' });
+      await waitFor(() => !mail.flags?.['t20-toolkit']?.materialBase, { what: 'tirar o Mitral' });
+      assert.deepEqual({ espacos: mail.system.espacos, penalidade: mail.system.armadura.penalidade, maxAtr: mail.system.armadura.maxAtr }, orig);
+      await mail.delete();
+      const wand = await compendiumItem('Varinha Arcana', { type: 'equipamento' });
+      const [eso] = await addItems(smith, [game.items.fromCompendium(wand)]);
+      await eso.update({ 'system.enableAutoUpgrades': true, 'system.upgrades.melhoria1': 'specialmaterial', 'system.upgrades.material': 'mithril' });
+      await waitFor(() => eso.effects.some(e => e.flags?.['t20-toolkit']?.encantos === 'opcao-mitral'), { what: 'a opção do Mitral no esotérico' });
+      const fx = eso.effects.find(e => e.flags['t20-toolkit'].encantos === 'opcao-mitral');
+      assert.include(fx.flags.tormenta20, { onuse: true, spell: true, custo: '2' });
+      await eso.update({ 'system.upgrades.melhoria1': '', 'system.upgrades.material': '' });
+      await waitFor(() => !eso.effects.some(e => e.flags?.['t20-toolkit']?.encantos?.startsWith?.('opcao-')), { what: 'tirar a opção' });
+      await eso.delete();
+    });
+
     it('encantos no chat: Flamejante paga 2 PM, rola 6d6 e aplica metade; Sanguinária deixa sangrando', async () => {
       const C = await tk('melhorias/encantos-chat.js');
       assert.deepEqual(M.chatEnchantActions(['flaming', 'draining', 'bloodthirsty']).map(a => a.action), ['bola', 'sangrar'], 'Drenante só no crítico');

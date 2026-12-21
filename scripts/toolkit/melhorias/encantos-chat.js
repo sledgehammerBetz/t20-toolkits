@@ -1,5 +1,6 @@
 /**
  * Encantos com ação no chat: Flamejante, Elétrica, Drenante e Sanguinária (fase c); Dançarina e Conjuradora (fase d).
+ * Arma de matéria vermelha: botão "Perder 1 PV" para quem acertou (JdA p. 167).
  * Dançarina vira um efeito sustentado no personagem: no início de cada turno dele, um cartão pede 1 PM para manter
  * (JdA p. 227); sem pagar até o turno seguinte, a arma cai. Conjuradora: a magia guardada (flag do item, aba de
  * melhorias) sai sem custo ao acertar.
@@ -10,14 +11,15 @@
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, messageItem, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
-import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
+import { forgeCategory, currentUpgrades, MATERIALS } from '../fabricacao/forja-rules.js';
 import { enchantLabel } from '../fabricacao/forja-actions.js';
 import { isCriticalRoll } from '../poderes/poderes-rules.js';
 import { isActiveGM } from '../core/socket.js';
 import { grantTemp } from '../core/temporarios.js';
-import { chatEnchantActions, CHAT_ENCHANTS, forDesCD, danceUpkeep } from './melhorias-rules.js';
+import { chatEnchantActions, chatActionDef, forDesCD, danceUpkeep } from './melhorias-rules.js';
 
 const FLAG = 'encantoAcoes';
+const CHAT_MATERIAL_KEYS = new Set(['red-matter']);
 export const STORED = 'conjuradora';
 export const DANCE = 'danca';
 const DANCE_CARD = 'dancaManter';
@@ -34,20 +36,21 @@ export function encantoData(actor, item, message, targets = targetsNow()) {
   if (!roll) return null;
   const crit = isCriticalRoll(roll);
   const stored = storedSpell(item);
-  const actions = chatEnchantActions(currentUpgrades(item).enchants, { crit, stored: !!stored });
+  const st = currentUpgrades(item);
+  const actions = chatEnchantActions(st.enchants, { crit, stored: !!stored, material: st.material });
   if (!actions.length) return null;
   const s = actor.system ?? {};
   const cd = forDesCD({ cd: s.attributes?.cd, forca: s.atributos?.for?.value, des: s.atributos?.des?.value });
   return {
     actorUuid: actor.uuid, itemUuid: item.uuid, itemName: item.name, crit, cd, attack: roll.total, targets,
-    actions: actions.map(a => ({ key: a.key, action: a.action, label: enchantLabel('arma', a.key) + (a.action === 'soltar' ? `: ${stored.name}` : ''), state: 'open', total: null, targets: [] }))
+    actions: actions.map(a => ({ key: a.key, action: a.action, label: (CHAT_MATERIAL_KEYS.has(a.key) ? MATERIALS[a.key]?.label ?? a.key : enchantLabel('arma', a.key)) + (a.action === 'soltar' ? `: ${stored.name}` : ''), state: 'open', total: null, targets: [] }))
   };
 }
 
 export async function postEncantoCard(actor, data) {
   return ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
-    content: chatCard({ tool: 'fabricacao', title: 'Encantos', subtitle: `${data.itemName}${data.crit ? ' · acerto crítico' : ''}`, html: '<div class="t20tk-encantos"></div>', note: 'Use só o que valer neste ataque (JdA p. 335–337).' }),
+    content: chatCard({ tool: 'fabricacao', title: 'Encantos', subtitle: `${data.itemName}${data.crit ? ' · acerto crítico' : ''}`, html: '<div class="t20tk-encantos"></div>', note: 'Use só o que valer neste ataque (JdA p. 167 e 335–337).' }),
     flags: { [MODULE_ID]: { [FLAG]: data } }
   });
 }
@@ -72,7 +75,7 @@ export async function rollEncanto(message, action) {
   const actor = actorOf(data?.actorUuid);
   if (!a || a.state !== 'open' || !actor) return null;
   if (!actor.isOwner) { ui.notifications.warn('Só quem atacou usa o encanto.'); return null; }
-  const def = CHAT_ENCHANTS[a.key];
+  const def = chatActionDef(a.key);
   let targets = data.targets;
   if (action === 'raio') {
     targets = targetsNow().filter(t => !data.targets.some(x => x.uuid === t.uuid));
@@ -82,6 +85,11 @@ export async function rollEncanto(message, action) {
   if (action === 'soltar') {
     const item = fromUuidSync(data.itemUuid);
     if (!await dischargeSpell(actor, item)) return null;
+    await update(message, withAction(data, action, { state: 'done' }));
+    return { ...a, state: 'done' };
+  }
+  if (action === 'perderpv') {
+    await loseHP(actor, def.loss);
     await update(message, withAction(data, action, { state: 'done' }));
     return { ...a, state: 'done' };
   }
@@ -103,6 +111,14 @@ export async function rollEncanto(message, action) {
   const next = withAction(data, action, { state: action === 'drenar' && !targets.length ? 'done' : 'rolled', total, targets });
   await update(message, next);
   return next.actions.find(x => x.action === action);
+}
+
+/** Perda de vida (não é dano: sem RD), dos PV temporários primeiro, como o sistema faz. */
+export async function loseHP(actor, n = 1) {
+  const pv = actor.system?.attributes?.pv ?? {};
+  const temp = Number(pv.temp) || 0;
+  const fromTemp = Math.min(temp, n);
+  return actor.update({ 'system.attributes.pv.temp': temp - fromTemp, 'system.attributes.pv.value': (Number(pv.value) || 0) - (n - fromTemp) });
 }
 
 /* ---------- Conjuradora ---------- */
@@ -195,7 +211,7 @@ export async function applyEncanto(message, action, { half = false } = {}) {
   const data = message.getFlag(MODULE_ID, FLAG);
   const a = data?.actions?.find(x => x.action === action);
   if (!a || a.state === 'done') return [];
-  const def = CHAT_ENCHANTS[a.key];
+  const def = chatActionDef(a.key);
   const list = a.targets?.length ? a.targets : data.targets;
   const actors = list.map(t => actorOf(t.uuid));
   if (!actors.length) { ui.notifications.info(`${a.label}: o ataque não tinha alvo marcado.`); return []; }
@@ -224,7 +240,7 @@ function bodyHtml(message, data) {
   const mine = !!actor?.isOwner;
   const who = data.targets.length ? data.targets.map(t => escapeHtml(t.name)).join(', ') : '<em>sem alvo</em>';
   const rows = data.actions.map(a => {
-    const def = CHAT_ENCHANTS[a.key];
+    const def = chatActionDef(a.key);
     const name = `<b>${escapeHtml(a.label)}</b>${def.pm ? ` <small>${def.pm} PM</small>` : ''}`;
     let ctrl = '';
     if (a.state === 'done') ctrl = `<span class="t20tk-chat-note">${a.total !== null && def.action !== 'drenar' ? `${a.half ? Math.floor(a.total / 2) : a.total} aplicado` : 'aplicado'}</span>`;
