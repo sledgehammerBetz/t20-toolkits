@@ -52,7 +52,7 @@ export class EscribaApp extends ApplicationV2 {
     if (!this.index || !this.catalog) {
       [this.index, this.catalog] = await Promise.all([getSpellIndex(), getSpellCatalog()]);
       // Listas que só dependem dos compêndios: montadas uma vez, não a cada redesenho.
-      this.arcane = this.catalog.spells.filter(s => ['arc', 'uni'].includes(s.type));
+      this.arcane = this.catalog.spells.filter(s => ['arc', 'uni', ...(hasPower(this.actor, 'Teurgista Místico') ? ['div'] : [])].includes(s.type));
       this.sfOptions = filterOptions(this.arcane, this.catalog.packs);
       this.byUuid = new Map(this.index.spells.map(s => [s.uuid, s]));
       this.byKey = new Map(this.index.spells.map(s => [s.key, s]));
@@ -74,6 +74,7 @@ export class EscribaApp extends ApplicationV2 {
       .map(i => ({ item: i, spell: this.#scrollSpell(i, this.byUuid, this.byKey) }));
     this.ctxData = {
       arc, req, scrolls,
+      divine: hasPower(actor, 'Teurgista Místico'),
       maxCircle: arc?.maxCircle ?? 0,
       ownedKeys: new Set(owned.map(s => s.key)),
       // Carteira inteira em TC (ouro, prata e cobre), como na Loja e na Fabricação.

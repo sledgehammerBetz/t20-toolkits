@@ -1,6 +1,6 @@
 /**
  * Dragão Brasil: regras opcionais (iniciativa simplificada, sucesso custoso, pontos heroicos, vínculos, reputação),
- * condições novas, tabelas de improviso, masmorra de cartas, Oráculo dos Deuses e classes variantes.
+ * condições novas, tabelas de improviso, masmorra de cartas, Oráculo dos Deuses, classes variantes, índole, superação, epitáfio e perigos complexos.
  */
 import { tk, makeActor, cleanup, wait } from '../helpers.js';
 
@@ -79,6 +79,56 @@ export function dragaoBatch(context) {
       await KA.cardStep(message, 'encerrar');
       await wait(100);
       assert.isFalse([...bia.effects].some(e => e.flags?.['t20-toolkit']?.oraculo));
+    });
+
+    it('índole: tabu na ficha, ponto ganho e perdido', async () => {
+      const I = await tk('dragao/indole-actions.js'), IR = await tk('dragao/indole-rules.js');
+      await T.setTableRules({ ...T.getTableRules(), indole: true });
+      const id = Object.keys(IR.INDOLES).find(k => IR.tabooChanges(k).length);
+      const [[key]] = IR.tabooChanges(id);
+      assert.isTrue(foundry.utils.hasProperty(bia, key.replace(/\.bonus$/, '')), key);
+      await I.setIndole(bia, id);
+      assert.lengthOf([...bia.effects].filter(e => e.flags?.['t20-toolkit']?.tabu), 1);
+      const { pontos } = await I.indoleVirtue(bia);
+      assert.equal(pontos, 1);
+      assert.equal((await I.indoleViolation(bia)).pontos, 0);
+      await I.setIndole(bia, '');
+      assert.lengthOf([...bia.effects].filter(e => e.flags?.['t20-toolkit']?.tabu), 0);
+    });
+
+    it('superação de complicação só a partir do 11º nível', async () => {
+      const IR = await tk('dragao/indole-rules.js');
+      assert.isOk(IR.overcomeProblem({ level: 10, complications: 1 }));
+      assert.isNotOk(IR.overcomeProblem({ level: 11, complications: 1 }));
+    });
+
+    it('epitáfio: em combate, segura a morte até o fim do turno', async () => {
+      const I = await tk('dragao/indole-actions.js');
+      await T.setTableRules({ ...T.getTableRules(), epitaph: true });
+      assert.isFalse(await I.holdEpitaph(bia), 'fora de combate não segura');
+      const combat = await Combat.create({});
+      try {
+        await combat.createEmbeddedDocuments('Combatant', [{ actorId: bia.id }]);
+        await combat.startCombat();
+        assert.isTrue(await I.holdEpitaph(bia));
+        assert.isTrue(I.inEpitaph(bia));
+      } finally { await bia.unsetFlag('t20-toolkit', 'epitafio'); await combat.delete(); }
+    });
+
+    it('Teurgista Místico copia magia divina; sem ele, não', async () => {
+      const { canCopy } = await tk('escriba/escriba-rules.js');
+      const spell = { key: 'x', type: 'div', circle: 1 }, base = { maxCircle: 1, ownedKeys: new Set() };
+      assert.isFalse(canCopy(spell, base).ok);
+      assert.isTrue(canCopy(spell, { ...base, divine: true }).ok);
+    });
+
+    it('os cinco perigos complexos começam', async () => {
+      const M = await tk('perigos/complexos-dragao-rules.js'), X = await tk('perigos/complexos-actions.js');
+      for (const id of Object.keys(M.MAGAZINE)) {
+        const message = await X.startComplexHazard([bia.uuid], id);
+        assert.isOk(X.complexOf(message), id);
+        await message.delete();
+      }
     });
 
     it('Aura de Cura fere mortos-vivos e osteon', () => {

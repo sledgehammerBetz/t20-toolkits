@@ -153,6 +153,7 @@ Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', 
 | `grupo.objetivo` | objetivo(actor, acao?) abre o objetivo heroico (regra opcional) ou faz a ação: 'beneficio', 'penalidade', 'fimDaAventura'. |
 | `grupo.heroico` | heroico(actor, acao?) abre os pontos heroicos (regra opcional) ou faz a ação: 'ponto', 'protecao', 'pv', 'pm'. heroico(null, 'sessao') começa a sessão. |
 | `grupo.vinculos` | vinculos(actor, lista?) abre os vínculos (regra opcional) ou grava [{ nome, emocoes }]. |
+| `grupo.indole` | indole(actor, acao?, id?) abre a índole (regra opcional) ou faz a ação: 'escolher' (com o id), 'virtude', 'violacao', 'pm', 'especial', 'premio' (1 PM por interpretação, mestre); indole(null, 'sessao') começa a sessão. |
 | `grupo.reputacao` | reputacao(alvo?, { valor, hostil }?) abre a reputação do grupo (regra opcional) ou cria uma entrada. **mestre** |
 | `grupo.add` | add(actor) põe no grupo. **mestre** |
 | `grupo.remove` | remove(actor) tira do grupo. **mestre** |

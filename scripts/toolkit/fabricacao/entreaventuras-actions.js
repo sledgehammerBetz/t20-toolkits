@@ -3,6 +3,7 @@
  * Treinamento e castigos viram efeitos na ficha: o treino sai ao subir de nível; Abalo e Ferimento, no fim da aventura.
  */
 import { MODULE_ID } from '../../constants.js';
+import { overcomeProblem } from '../dragao/indole-rules.js';
 import { actorClasses, actorLevel, escapeHtml, hasPower } from '../core/t20.js';
 import { clock } from '../core/events.js';
 import { sheetSkills } from '../core/sheet-skills.js';
@@ -83,6 +84,41 @@ const askBenefit = choices => toolkitDialog().prompt({
   ok: { label: 'Receber', callback: (_e, button) => button.form.elements.b.value }, rejectClose: false
 });
 
+/** Os três testes do treinamento. Devolve os sucessos. */
+async function trainingTests(actor, attr, level) {
+  const label = game.i18n?.localize?.(CONFIG.T20?.atributos?.[attr]) ?? attr;
+  let wins = 0;
+  for (let i = 1; i <= 3; i++) if ((await plainRoll(actor, actor.system?.atributos?.[attr]?.value, `Treinamento, teste ${i} de 3`, label, trainingDC(level))).ok) wins += 1;
+  return wins;
+}
+
+/** Complicações na ficha que ainda não foram superadas. */
+export const openComplications = actor => [...(actor?.items ?? [])].filter(i => i.type === 'poder' && i.system?.tipo === 'complicacao' && !i.flags?.[MODULE_ID]?.superada);
+
+/**
+ * Superação (Dragão Brasil 206 p. 74, regra opcional): no 11º nível ou mais, T$ 100 por nível e um treinamento com dois
+ * sucessos. A complicação fica na ficha, marcada e sem efeitos; o poder que ela deu continua.
+ */
+export async function overcomeComplication(actor, itemId, { attr = 'for', advance = false } = {}) {
+  if (!getTableRules().overcome) throw new Error('T20 Toolkit: a regra Superação de complicação está desligada nas Regras da mesa.');
+  if (!canAct(actor)) return null;
+  const level = actorLevel(actor), list = openComplications(actor), item = list.find(i => i.id === itemId) ?? list[0];
+  const problem = overcomeProblem({ level, complications: list.length });
+  if (problem) { ui.notifications.warn(`${actor.name}: ${problem}`); return null; }
+  if (!(await charge(actor, toTC(TRAINING_COST * level)))) return null;
+  const wins = await trainingTests(actor, attr, level), ok = wins >= 2, name = item.name;
+  if (ok) {
+    await item.update({ name: `${name} (superada)`, [`flags.${MODULE_ID}.superada`]: true });
+    const live = [...item.effects].filter(e => !e.disabled).map(e => ({ _id: e.id, disabled: true }));
+    if (live.length) await item.updateEmbeddedDocuments('ActiveEffect', live);
+    const copies = [...actor.effects].filter(e => !e.disabled && e.origin === item.uuid).map(e => ({ _id: e.id, disabled: true }));
+    if (copies.length) await actor.updateEmbeddedDocuments('ActiveEffect', copies);
+  }
+  await postCard(actor, { tool: 'fabricacao', tone: ok ? 'success' : 'error', title: ok ? `${name}: complicação superada` : `${name}: ainda não foi desta vez`, subtitle: actor.name, rows: [['Sucessos', `${wins} de 3`], ['Custo', `T$ ${TRAINING_COST * level}`]], note: ok ? 'O poder que ela deu continua na ficha.' : 'A superação também pede uma ação marcante em jogo, combinada com o mestre.' });
+  await advanceMonth(advance);
+  return ok;
+}
+
 /** Treinamento: três testes do atributo `attr`, CD 10 + metade do nível; dois sucessos dão o benefício. */
 export async function train(actor, { attr = 'for', paid = false, advance = false, benefit = null } = {}) {
   if (!canAct(actor)) return null;
@@ -90,9 +126,7 @@ export async function train(actor, { attr = 'for', paid = false, advance = false
   const choices = trainingChoices(level, trainedBenefits(actor));
   if (!choices.length) { ui.notifications.warn(`${actor.name} já tem todos os benefícios de treinamento deste nível.`); return null; }
   if (paid && !(await charge(actor, toTC(TRAINING_COST * level)))) return null;
-  const label = game.i18n?.localize?.(CONFIG.T20?.atributos?.[attr]) ?? attr;
-  let wins = 0;
-  for (let i = 1; i <= 3; i++) if ((await plainRoll(actor, actor.system?.atributos?.[attr]?.value, `Treinamento, teste ${i} de 3`, label, trainingDC(level))).ok) wins += 1;
+  const wins = await trainingTests(actor, attr, level);
   const ok = wins >= 2;
   const id = ok ? benefit ?? (await askBenefit(choices)) ?? choices[0][0] : null;
   const text = ok ? await grantBenefit(actor, id) : '';

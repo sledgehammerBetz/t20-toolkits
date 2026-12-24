@@ -112,6 +112,8 @@ async function applyEffects(effects, state, lines) {
         const hits = natural === 20 || (natural !== 1 && roll.total >= defense);
         lines.push(`${e.label} contra ${actor.name}: ${roll.total}, ${hits ? 'acertou' : 'errou'}.`);
         if (!hits) continue;
+        // Acertou por 10 ou mais: dano maior, nos perigos que dizem isso.
+        if (e.damage10 && roll.total >= defense + 10) e = { ...e, damage: e.damage10 };
       } else if (e.test) {
         const r = await rollAsOwner(actor, { formula: `1d20 ${signed(Number(actor.system?.pericias?.[e.test]?.value) || 0)}`, tool: 'mestre', title: e.label, label: sheetSkills(actor).find(s => s.key === e.test)?.label ?? e.test, dc: e.cd });
         if (!r.success) await tire(actor);

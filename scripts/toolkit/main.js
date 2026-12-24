@@ -209,6 +209,7 @@ if (globalThis.Hooks?.once) {
     import('./core/money-monitor.js').then(m=>m.installMoneyMonitor()).catch(error=>console.error('[T20 Toolkit] Monitor de dinheiro:',error));
     import('./condicoes/condicoes-db-actions.js').then(m=>m.installCondicoesDB()).catch(error=>console.error('[T20 Toolkit] Condições da Dragão Brasil:',error));
     import('./dragao/opcionais-actions.js').then(m=>m.installOpcionaisDB()).catch(error=>console.error('[T20 Toolkit] Dragão Brasil:',error));
+    import('./dragao/indole-actions.js').then(m=>m.installIndole()).catch(error=>console.error('[T20 Toolkit] Índole:',error));
     import('./encontros/encontros-actions.js').then(m=>m.installEncontros()).catch(error=>console.error('[T20 Toolkit] Encontros:',error));
     installOriginTags();
     import('./planner/prereq-watch.js').then(m=>m.installPrereqWatch()).catch(error=>console.error('[T20 Toolkit] Pré-requisitos perdidos:',error));

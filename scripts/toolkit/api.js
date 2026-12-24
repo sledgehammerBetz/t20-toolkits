@@ -117,6 +117,13 @@ const grupoHeroico = async (actor, acao = '') => {
 };
 const grupoVinculos = async (actor, lista) => { const D = await load(DB); return lista ? D.setBonds(resolveActor(actor), lista) : D.openBonds(resolveActor(actor)); };
 const grupoReputacao = async (alvo = '', opts) => { const D = await load(DB); return alvo && opts ? D.addReputation(alvo, opts) : D.openReputation(); };
+const grupoIndole = async (actor, acao = '', id = '') => {
+  const X = await load('./dragao/indole-actions.js');
+  if (acao === 'sessao') return X.indoleSession();
+  const a = resolveActor(actor), run = { '': X.openIndole, escolher: x => X.setIndole(x, id), virtude: X.indoleVirtue, violacao: X.indoleViolation, pm: X.indoleMana, especial: X.indoleSpecial, premio: X.rewardRoleplay }[acao];
+  if (!run) throw new Error("T20 Toolkit: use 'escolher', 'virtude', 'violacao', 'pm', 'especial', 'premio', 'sessao' ou nada.");
+  return ['virtude', 'violacao'].includes(acao) ? run(a, id) : run(a);
+};
 const grupoLevel = async () => { const g = await load(G); return g.groupLevel(g.groupMembers()); };
 const grupoStash = async () => (await load(G)).getStash();
 const grupoSkills = async () => (await load(G)).groupSkills();
@@ -501,6 +508,7 @@ export function apiEntries(base = {}) {
     ['grupo.objetivo', grupoObjetivo, "objetivo(actor, acao?) abre o objetivo heroico (regra opcional) ou faz a ação: 'beneficio', 'penalidade', 'fimDaAventura'."],
     ['grupo.heroico', grupoHeroico, "heroico(actor, acao?) abre os pontos heroicos (regra opcional) ou faz a ação: 'ponto', 'protecao', 'pv', 'pm'; heroico(null, 'sessao') começa a sessão."],
     ['grupo.vinculos', grupoVinculos, 'vinculos(actor, lista?) abre os vínculos (regra opcional) ou grava [{ nome, emocoes }].'],
+    ['grupo.indole', grupoIndole, "indole(actor, acao?, id?) abre a índole (regra opcional) ou faz a ação: 'escolher' (com o id), 'virtude', 'violacao', 'pm', 'especial', 'premio' (1 PM por interpretação, mestre); indole(null, 'sessao') começa a sessão."],
     ['grupo.reputacao', grupoReputacao, 'reputacao(alvo?, { valor, hostil }?) abre a reputação do grupo (regra opcional) ou cria uma entrada.', true],
     ['grupo.add', grupoAdd, 'add(actor) põe no grupo.', true],
     ['grupo.remove', grupoRemove, 'remove(actor) tira do grupo.', true],

@@ -23,9 +23,10 @@ import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upg
 import { damageOf, damageItem, DAMAGE_LABELS } from './avaria-actions.js';
 import { BETS, VENUES, GAMBLES, TITLE_GOLD, WYRT } from './trabalho-rules.js';
 import { LIFESTYLES, TRAINING_COST, trainingDC, questDC } from './entreaventuras-rules.js';
+import { OVERCOME_LEVEL } from '../dragao/indole-rules.js';
 import { divineOf, statusNow, ascendQuest, giftQuest, rollChallenge, editDivine } from '../devocao/ascensao-actions.js';
 import { NATURES, giftOf, giftSlots } from '../devocao/ascensao-rules.js';
-import { payLifestyle, train, quest, trainedBenefits } from './entreaventuras-actions.js';
+import { payLifestyle, train, quest, trainedBenefits, openComplications, overcomeComplication } from './entreaventuras-actions.js';
 import { TREATS, STAYS, FARES, HEALER_PRICE, serviceQuote } from './servicos-rules.js';
 import { hireService } from './servicos-actions.js';
 import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet, workWyrt, thiefSkill, workThief, workGamble, workWealth, workTitle, wealthLevel, titleLevel, usedThisAdventure, resetAdventure } from './trabalho-actions.js';
@@ -374,6 +375,8 @@ export class FabricacaoApp extends ApplicationV2 {
       `<label class="t20tk-pl-field">Padrão ${select('life', LIFESTYLES.map(l => [l.id, `${l.label} (T$ ${l.cost}, descanso em condição ${l.rest})`]), o.life)}</label>`, button('life', 'Pagar o mês', true))
       + block('Treinamento', `Um mês. Três testes do atributo, CD ${trainingDC(level)}: com dois sucessos, recebe um benefício do próximo nível, que sai ao subir de nível (JdA p. 277).`,
         `<label class="t20tk-pl-field">Atributo ${select('attr', attrs, o.attr)}</label>${check('paid', `Treino pago (T$ ${TRAINING_COST * level}, se o mestre cobrar)`)}${have ? `<p class="t20tk-bz-meta">${have} benefício${have === 1 ? '' : 's'} neste nível.</p>` : ''}`, button('train', 'Treinar', attrs.length))
+      + (getTableRules().overcome && level >= OVERCOME_LEVEL && openComplications(a).length ? block('Superar complicação', `Um mês, T$ ${TRAINING_COST * level} e os testes do treinamento, com o atributo escolhido acima. Pede também uma ação marcante em jogo, combinada com o mestre (Dragão Brasil 206 p. 74).`,
+        `<label class="t20tk-pl-field">Complicação ${select('complication', openComplications(a).map(i => [i.id, i.name]), o.complication)}</label>`, button('overcome', 'Superar', attrs.length)) : '')
       + block('Busca', `Um mês. A perícia do jogador, a do mestre e uma da tabela, CD ${questDC(level, o.bold)}: dois sucessos conseguem o objetivo; três rendem mais; nenhum traz um castigo (JdA p. 278).`,
         `<label class="t20tk-pl-field">Perícia do jogador ${select('first', skills, o.first)}</label><label class="t20tk-pl-field">Perícia do mestre ${select('second', skills, o.second)}</label>
         <label class="t20tk-pl-field">Bônus por boa ideia <input type="number" name="bonus" min="0" max="5" value="${Number(o.bonus) || 0}"></label>${check('bold', 'Busca ousada (+5 na CD, uma recompensa a mais)')}`, button('quest', 'Fazer a busca', skills.length))
@@ -503,6 +506,7 @@ export class FabricacaoApp extends ApplicationV2 {
       else if (['stay', 'fare', 'healer', 'spell', 'treat'].includes(target.dataset.kind)) await hireService(this.actor, target.dataset.kind, o);
       else if (target.dataset.kind === 'life') await payLifestyle(this.actor, o.life);
       else if (target.dataset.kind === 'train') await train(this.actor, { attr: o.attr, paid: o.paid, advance: o.advance });
+      else if (target.dataset.kind === 'overcome') await overcomeComplication(this.actor, o.complication, { attr: o.attr, advance: o.advance });
       else if (target.dataset.kind === 'quest') await quest(this.actor, { first: o.first, second: o.second, bold: o.bold, bonus: o.bonus, advance: o.advance });
       else if (target.dataset.kind === 'divineEdit') await editDivine(this.actor);
       else if (target.dataset.kind === 'divineStatus') await ascendQuest(this.actor, o);

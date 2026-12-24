@@ -29,10 +29,13 @@ export function checkRequirements({ isMago, hasPower, scribeSkill }) {
   return { status, items };
 }
 
-/** Pode copiar esta magia? Precisa ser arcana/universal e de um círculo que o Mago já lança. */
-export function canCopy(spell, { maxCircle, ownedKeys }) {
+/**
+ * Pode copiar esta magia? Precisa ser arcana/universal e de um círculo que o Mago já lança.
+ * `divine`: com Teurgista Místico o mago aprende magias divinas, então também as copia (STR, Dragão Brasil 224 p. 17).
+ */
+export function canCopy(spell, { maxCircle, ownedKeys, divine = false }) {
   if (ownedKeys.has(spell.key)) return { ok: false, reason: 'Já está na ficha.' };
-  if (!['arc', 'uni'].includes(spell.type)) return { ok: false, reason: 'Só magias arcanas ou universais.' };
+  if (!['arc', 'uni', ...(divine ? ['div'] : [])].includes(spell.type)) return { ok: false, reason: 'Só magias arcanas ou universais.' };
   if (!spell.circle || spell.circle > maxCircle) return { ok: false, reason: `${spell.circle ?? '?'}º círculo: o Mago lança até o ${maxCircle}º.` };
   return { ok: true, reason: '' };
 }

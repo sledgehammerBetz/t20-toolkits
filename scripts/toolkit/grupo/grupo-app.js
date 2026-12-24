@@ -6,6 +6,8 @@
 import { ROLES, GOALS } from './papeis-rules.js';
 import { roleOf, goalOf, chooseRole, openGoal } from './papeis-actions.js';
 import { bondsOf, heroOf, openBonds, openHero, openReputation, reputationList, startSession } from '../dragao/opcionais-actions.js';
+import { indoleOf, indoleSession, openIndole, rewardRoleplay } from '../dragao/indole-actions.js';
+import { INDOLES, maxIndole } from '../dragao/indole-rules.js';
 import { intensity, maxHeroPoints, reputationTier, MOTIVATIONS } from '../dragao/opcionais-rules.js';
 import { getTableRules } from '../core/table-rules.js';
 import { replaceKeepingPlace } from '../ui/render.js';
@@ -146,6 +148,9 @@ export class GrupoApp extends ApplicationV2 {
       dbBonds: GrupoApp.#onDbBonds,
       heroSession: GrupoApp.#onHeroSession,
       reputation: GrupoApp.#onReputation,
+      indole: GrupoApp.#onIndole,
+      indoleSession: GrupoApp.#onIndoleSession,
+      roleplay: GrupoApp.#onRoleplay,
       openSheet: GrupoApp.#onOpenSheet
     }
   };
@@ -267,6 +272,14 @@ export class GrupoApp extends ApplicationV2 {
         return `<li><span><b>${escapeHtml(m.name)}</b><small>${escapeHtml(text)}</small></span><span>${rules.heroPoints ? button('hero', 'Heroicos…') : ''} ${rules.bonds ? button('dbBonds', 'Vínculos…') : ''}</span></li>`;
       });
       out += `<section class="t20tk-fab-section">${sectionHead('star', [rules.heroPoints ? 'Pontos heroicos' : '', rules.bonds ? 'Vínculos' : ''].filter(Boolean).join(' e '))}<ol class="t20tk-ms-mini">${rows.join('')}</ol>${rules.heroPoints && gm ? `<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="heroSession">Sessão nova: 1 PH para cada</button></div>` : ''}</section>`;
+    }
+    if (rules.indole || (rules.roleplayPM && gm)) {
+      const rows = members.map(m => {
+        const s = indoleOf(m), button = (action, label) => `<button type="button" class="t20tk-ui-button" data-action="${action}" data-id="${m.id}">${label}</button>`;
+        const text = !rules.indole ? '' : s.id ? `${INDOLES[s.id].label}: ${s.pontos} de ${maxIndole(actorLevel(m))}${s.violou ? ' (violou)' : ''}` : 'sem índole';
+        return `<li><span><b>${escapeHtml(m.name)}</b><small>${escapeHtml(text)}</small></span><span>${rules.indole && m.isOwner ? button('indole', 'Índole…') : ''} ${rules.roleplayPM && gm ? button('roleplay', '+1 PM') : ''}</span></li>`;
+      });
+      out += `<section class="t20tk-fab-section">${sectionHead('star', [rules.indole ? 'Índole' : '', rules.roleplayPM && gm ? 'PM por interpretação' : ''].filter(Boolean).join(' e '))}<ol class="t20tk-ms-mini">${rows.join('')}</ol>${rules.indole && gm ? '<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="indoleSession">Sessão nova da índole</button></div>' : ''}</section>`;
     }
     if (rules.reputation) {
       const rows = reputationList().map(r => {
@@ -837,6 +850,9 @@ export class GrupoApp extends ApplicationV2 {
   static async #onHero(event, target) { await this.#run(() => openHero(game.actors.get(target.dataset.id))); this.render(); }
   static async #onDbBonds(event, target) { await this.#run(() => openBonds(game.actors.get(target.dataset.id))); this.render(); }
   static async #onHeroSession() { await this.#run(() => startSession()); this.render(); }
+  static async #onIndole(event, target) { await this.#run(() => openIndole(game.actors.get(target.dataset.id))); this.render(); }
+  static async #onIndoleSession() { await this.#run(() => indoleSession()); this.render(); }
+  static async #onRoleplay(event, target) { await this.#run(() => rewardRoleplay(game.actors.get(target.dataset.id))); }
   static async #onReputation(event, target) { await this.#run(() => openReputation(target.dataset.id ?? '')); this.render(); }
 
   static async #onRest() { await this.#run(() => restGroup()); }

@@ -71,6 +71,10 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   bonds: false,                 // Vínculos (DB #215)
   dbConditions: false,          // Condições novas (DB #219)
   reputation: false,            // Reputação (DB #226)
+  indole: false,                // Índole (DB #193)
+  overcome: false,              // Superação de complicação (DB #206)
+  epitaph: false,               // Epitáfio: um último turno (DB #174)
+  roleplayPM: false,            // 1 PM temporário por interpretação (DB #164)
   // Dinheiro
   realChange: true,             // troco realista: prata no dia a dia, ouro a partir do limiar
   goldThreshold: 1000,          // limiar do ouro, em T$
@@ -174,6 +178,10 @@ export function normalizeRules(raw = {}) {
     bonds: !!(raw.bonds ?? d.bonds),
     dbConditions: !!(raw.dbConditions ?? d.dbConditions),
     reputation: !!(raw.reputation ?? d.reputation),
+    indole: !!(raw.indole ?? d.indole),
+    overcome: !!(raw.overcome ?? d.overcome),
+    epitaph: !!(raw.epitaph ?? d.epitaph),
+    roleplayPM: !!(raw.roleplayPM ?? d.roleplayPM),
     realChange: !!(raw.realChange ?? d.realChange),
     goldThreshold: Number.isFinite(Number(raw.goldThreshold)) && raw.goldThreshold !== null && raw.goldThreshold !== '' ? Math.max(0, Math.min(1000000, Math.round(Number(raw.goldThreshold)))) : d.goldThreshold,
     moneyMonitor: MONEY_MONITOR_MODES.includes(raw.moneyMonitor) ? raw.moneyMonitor : d.moneyMonitor

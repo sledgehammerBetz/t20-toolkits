@@ -57,14 +57,14 @@ export async function fillInitiative(combat = game.combat, { todos = false } = {
 /* ---------- testes no chat ---------- */
 
 const testIndex = message => (message?.rolls ?? []).findIndex(r => d20Info(r));
-const testActor = message => message?.speakerActor ?? null;
+export const testActor = message => message?.speakerActor ?? null;
 const marks = message => message?.flags?.[MODULE_ID]?.[TEST_FLAG] ?? {};
 const mark = (message, key) => message.update({ [`flags.${MODULE_ID}.${TEST_FLAG}.${key}`]: true });
 /** Teste de d20 de um personagem que este usuário pode mudar (autor da mensagem ou mestre). */
-const editableTest = message => testIndex(message) >= 0 && testActor(message)?.type === 'character' && (game.user.isGM || message.isAuthor) && testActor(message).isOwner;
+export const editableTest = message => testIndex(message) >= 0 && testActor(message)?.type === 'character' && (game.user.isGM || message.isAuthor) && testActor(message).isOwner;
 
 /** Soma `formula` ao teste da mensagem e anota no histórico. Devolve { value, total }. */
-async function boostTest(message, formula, label) {
+export async function boostTest(message, formula, label) {
   const i = testIndex(message), old = message.rolls[i];
   const { roll, value } = await addToRoll(old, formula);
   await replaceRoll(message, i, roll, { kind: 'bonus', user: game.user.name, title: old.options?.title || '', from: old.total, to: roll.total, label, die: value });

@@ -14,6 +14,7 @@ import { patamar } from '../bases/bases-rules.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { chatCard, postCard } from '../ui/chat.js';
 import { installAmeacasMorte } from './ameacas-morte.js';
+import { holdEpitaph } from '../dragao/indole-actions.js';
 import { dyingState, fallDown, deathDC, deathOutcome, OUTCOME_TEXT, injuryChanges, healInjuries, woundAttr, DEFY, BOOK } from './morte-rules.js';
 
 export const DEATH_FLAG = 'morte';
@@ -83,6 +84,7 @@ async function settleDeath(actor, before, after) {
     await postCard(actor, { tool: 'mesa', tone: 'warning', title: `${actor.name} está fora da cena`, rows: [['PV', `${before} → ${after}`]], note: `Não morre: fica fora do jogo até a próxima cena, mesmo se for curado. O mestre pode tirar 1 ponto permanente de um atributo (${BOOK.desafio}).` });
     return;
   }
+  if (await holdEpitaph(actor)) return;
   await applyCondition(actor, 'morto');
   await postCard(actor, { tool: 'mesa', tone: 'error', title: `${actor.name} morreu`, rows: [['PV', `${before} → ${after}`]] });
 }
@@ -93,7 +95,7 @@ async function settleDeath(actor, before, after) {
  */
 export async function onDown(actor, { before, after, dead = false } = {}) {
   const rules = getTableRules();
-  if (actor?.type !== 'character' || !(rules.altDeath || rules.defyDeath || rules.injuries !== 'off')) return false;
+  if (actor?.type !== 'character' || !(rules.altDeath || rules.defyDeath || rules.injuries !== 'off' || rules.epitaph)) return false;
   if (rules.altDeath) {
     const state = stateOf(actor);
     if (after > 0) { if (state.ativo) await saveState(actor, { ...state, ativo: false }); return false; }
@@ -115,6 +117,7 @@ export async function onDown(actor, { before, after, dead = false } = {}) {
     await postCard(actor, { tool: 'mesa', tone: 'warning', title: `${actor.name} se feriu ao cair`, note: text });
   }
   if (rules.defyDeath && dead) { await settleDeath(actor, before, after); return true; }
+  if (dead && await holdEpitaph(actor)) return true;
   return false;
 }
 

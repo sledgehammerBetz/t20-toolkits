@@ -8,9 +8,10 @@
  * Efeitos que as regras devolvem para o mestre aplicar: { uuid, damage, type } ou { uuid, cond }.
  *
  * Os perigos de Deuses de Arton têm eventos no início da rodada e ficam em divinos-rules.js (`begin` e `resolve`);
- * os de Ameaças de Arton, em complexos-ameacas-rules.js.
+ * os de Ameaças de Arton, em complexos-ameacas-rules.js; os da Dragão Brasil, em complexos-dragao-rules.js.
  */
 import { DIVINE } from './divinos-rules.js';
+import { MAGAZINE } from './complexos-dragao-rules.js';
 import { THREATS, BLOCK_ACTIONS, resolveBlock } from './complexos-ameacas-rules.js';
 
 // `tests`: perícias que servem ('for' = teste de Força; '*' = qualquer uma que o jogador justifique).
@@ -35,7 +36,8 @@ export const COMPLEX = Object.freeze({
     actions: [act('navegar', 'Navegar', ['pilo'], 25, { max: 1 }), act('ajudar', 'Ajudar o piloto', ['*'], 10), act('esconder', 'Esconder-se', [], 0), act('voltar', 'Voltar para o navio', ['atle'], 25, { sea: true })]
   }),
   ...DIVINE,
-  ...THREATS
+  ...THREATS,
+  ...MAGAZINE
 });
 
 export function startComplex(id, parts, { d6 = 1, wave = 0, extra = [], size = 0 } = {}) {
