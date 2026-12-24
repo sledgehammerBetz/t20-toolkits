@@ -10,11 +10,15 @@ import { isEnemy } from './aura-rules.js';
 export const FLAG = 'auraModelo';
 export const WHO = Object.freeze({ aliados: 'Aliados', inimigos: 'Inimigos', todos: 'Todos' });
 
-/** Configuração lida da flag. Raio 0 (ou inválido) = não é aura. */
+/**
+ * Configuração lida da flag. Raio 0 (ou inválido) = não é aura. `outros`: mudanças só para quem está em volta (o dono
+ * fica sem elas); sem isso, os outros recebem as do próprio efeito.
+ */
 export function modelConfig(raw) {
   const radius = Math.max(0, Number(raw?.radius) || 0);
   const who = Object.hasOwn(WHO, raw?.who) ? raw.who : 'aliados';
-  return { radius, who, enabled: radius > 0 };
+  const outros = Array.isArray(raw?.outros) && raw.outros.length ? raw.outros.map(c => ({ key: String(c.key), mode: Number(c.mode) || 2, value: String(c.value), priority: null })) : null;
+  return { radius, who, enabled: radius > 0, outros };
 }
 
 /** O token alvo entra nesta aura pela disposição? */

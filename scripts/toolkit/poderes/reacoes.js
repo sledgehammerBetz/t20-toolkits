@@ -92,11 +92,23 @@ export function actorReactions(actor) {
   return out;
 }
 
+/** Personagens da cena com o mesmo poder de grupo (sem `actor`). Só personagens contam, não NPCs (Heróis de Arton p. 92). */
+export function groupMates(actor, name, scene = canvas?.scene) {
+  const has = a => [...(a?.items ?? [])].some(i => i.type === 'poder' && fold(i.name) === fold(name));
+  const out = new Map();
+  for (const t of scene?.tokens ?? []) if (t.actor?.type === 'character' && t.actor.uuid !== actor?.uuid && has(t.actor)) out.set(t.actor.uuid, t);
+  return [...out.values()];
+}
+
+/** Limite da entrada; em Uma Mão Lava a Outra, é o número de personagens com o poder. */
+const limitOf = (actor, item, entry) => (entry.limite && entry.reacao.usosDoGrupo ? { ...entry.limite, max: groupMates(actor, item.name).length + 1 } : entry.limite);
+
 /** O poder ainda tem uso (limite do item e limite da entrada)? */
 function hasUse(actor, item, entry) {
+  const limite = limitOf(actor, item, entry);
   const s = useState(actor, item);
   if (s && s.left <= 0) return false;
-  if (entry.limite && usesUsed(actor, `reg-${entry.id}`, entry.limite.per) >= entry.limite.max) return false;
+  if (limite && usesUsed(actor, `reg-${entry.id}`, limite.per) >= limite.max) return false;
   return true;
 }
 
@@ -127,11 +139,16 @@ export async function offerReactions(actor, ev = {}, { send = sendToUsers } = {}
   if (!actor || mode() === 'off' || !automationOn()) return [];
   const offered = [];
   for (const { item, entry } of actorReactions(actor)) {
-    if (!reactionApplies(entry.reacao, ev) || !hasUse(actor, item, entry)) continue;
+    if (!reactionApplies(entry.reacao, { ...ev, emCombate: !!game.combat?.started }) || !hasUse(actor, item, entry)) continue;
+    if (entry.reacao.grupo) {
+      const mates = groupMates(actor, item.name);
+      if (!mates.length || (ev.allyUuid && !mates.some(t => t.actor.uuid === ev.allyUuid))) continue;
+    }
     if (!fresh(offerKey({ actor: actor.uuid, entry: entry.id, trigger: ev.trigger, ref: ev.ref ?? '' }))) continue;
     const { what, ask } = promptText(entry, ev);
     const payload = {
       id: foundry.utils.randomID(), actorUuid: actor.uuid, itemId: item.id, trigger: ev.trigger, loss: Number(ev.loss) || 0,
+      ref: ev.ref ?? '', allyUuid: ev.allyUuid ?? '', targetUuid: ev.targetUuid ?? '', pericia: ev.pericia ?? '',
       what, ask, title: `${actor.name}: ${item.name}`, seconds: promptSeconds(setting(SETTING_REACTION_TIME, 20))
     };
     const user = reactionUser(actor);
@@ -147,7 +164,7 @@ const tokenActor = doc => doc?.actor ?? null;
 const sceneOf = doc => doc?.parent ?? canvas?.scene ?? null;
 
 /** Distância em metros entre dois tokens (null quando o mapa não deixa medir). */
-function distance(a, b) {
+export function distance(a, b) {
   try {
     const pa = a?.object?.center ?? a?.center, pb = b?.object?.center ?? b?.center;
     if (!pa || !pb || !canvas?.grid?.measurePath) return null;
@@ -156,7 +173,7 @@ function distance(a, b) {
 }
 
 /** Tokens do mesmo lado de `doc` na cena (sem ele e sem `except`). */
-function alliesOf(doc, except = null) {
+export function alliesOf(doc, except = null) {
   const scene = sceneOf(doc);
   if (!scene || doc?.disposition === undefined) return [];
   return [...scene.tokens].filter(t => t !== doc && t.id !== except?.id && t.actor && t.disposition === doc.disposition && t.actor !== doc.actor);
@@ -194,7 +211,7 @@ async function onAttackMessage(message) {
     if (hit === true) {
       for (const ally of alliesOf(doc, attackerDoc)) {
         if (ally.actor === attacker) continue;
-        await offerReactions(ally.actor, { ...base, trigger: 'aliadoAtingido', ally: victim.name, dist: distance(ally, attackerDoc) });
+        await offerReactions(ally.actor, { ...base, trigger: 'aliadoAtingido', ally: victim.name, allyUuid: victim.uuid, dist: distance(ally, attackerDoc) });
       }
     }
   }
@@ -229,13 +246,13 @@ async function onOwnAttack(message, rows, { attacker, attackerDoc, melee, weapon
     const doc = globalThis.fromUuidSync?.(row.uuid, { strict: false }) ?? null;
     const victim = tokenActor(doc);
     if (!victim || victim === attacker) continue;
-    const base = { melee, arma, weapon, ref: message.id, attacker: attacker.name, victim: victim.name };
+    const base = { melee, arma, weapon, ref: message.id, attacker: attacker.name, victim: victim.name, targetUuid: doc.uuid };
     await offerReactions(attacker, { ...base, trigger: 'acerto' });
     if (!attackerDoc) continue;
     for (const ally of alliesOf(attackerDoc, doc)) {
       if (ally.actor === victim) continue;
-      await offerReactions(ally.actor, { ...base, trigger: 'aliadoAcertou', ally: attacker.name, dist: distance(ally, doc) });
-      if (critical) await offerReactions(ally.actor, { ...base, trigger: 'aliadoCritico', ally: attacker.name, dist: distance(ally, attackerDoc) });
+      await offerReactions(ally.actor, { ...base, trigger: 'aliadoAcertou', ally: attacker.name, allyUuid: attacker.uuid, dist: distance(ally, doc) });
+      if (critical) await offerReactions(ally.actor, { ...base, trigger: 'aliadoCritico', ally: attacker.name, allyUuid: attacker.uuid, dist: distance(ally, attackerDoc) });
     }
   }
 }
@@ -294,7 +311,7 @@ async function onPoolChanged(p) {
   await offerReactions(actor, { trigger: 'danoSofrido', loss, victim: actor.name, ref });
   if (Number(p.before?.pv?.value) > 0 && pvAfter <= 0) await offerReactions(actor, { trigger: 'queda', pv: pvAfter, victim: actor.name, ref });
   const doc = actor.token ?? actor.getActiveTokens?.()[0]?.document ?? null;
-  for (const ally of alliesOf(doc)) await offerReactions(ally.actor, { trigger: 'aliadoDano', loss, ally: actor.name, ref, dist: distance(ally, doc) });
+  for (const ally of alliesOf(doc)) await offerReactions(ally.actor, { trigger: 'aliadoDano', loss, ally: actor.name, allyUuid: actor.uuid, ref, dist: distance(ally, doc) });
 }
 
 /* ---------- responder (quem foi perguntado) ---------- */
@@ -356,7 +373,7 @@ export async function answerPrompt(id, choice = 'usar', { dialog = true } = {}) 
 }
 
 /** Usa a reação: rola o poder pelo sistema; se o poder reduz o dano, devolve os PV. */
-export async function useReaction({ actorUuid, itemId, trigger, loss = 0 }, { dialog = true } = {}) {
+export async function useReaction({ actorUuid, itemId, trigger, loss = 0, ref = '', allyUuid = '', targetUuid = '', pericia = '' }, { dialog = true } = {}) {
   const actor = await fromUuid(actorUuid);
   const doc = actor?.documentName === 'Actor' ? actor : actor?.actor;
   const item = doc?.items?.get(itemId);
@@ -365,7 +382,7 @@ export async function useReaction({ actorUuid, itemId, trigger, loss = 0 }, { di
   const entry = actorReactions(doc).find(r => r.item.id === item.id)?.entry;
   if (!entry) throw new Error(`Reação: ${item.name} não reage a isso.`);
   if (entry.limite) {
-    const r = await spendActorUse(doc, `reg-${entry.id}`, entry.limite);
+    const r = await spendActorUse(doc, `reg-${entry.id}`, limitOf(doc, item, entry));
     if (!r.ok) { ui.notifications?.warn?.(`${item.name}: sem usos.`); return { used: false }; }
   }
   const hasOptions = !!item.validOnUseEffects?.length || !!item.system?.rolls?.length;
@@ -391,7 +408,7 @@ export async function useReaction({ actorUuid, itemId, trigger, loss = 0 }, { di
       flags: { [MODULE_ID]: { reacao: { entry: entry.id, reduced } } }
     }).catch(log);
   }
-  emit('reactionUsed', { actor: doc, item, entry, trigger, reduced, writer: true });
+  emit('reactionUsed', { actor: doc, item, entry, trigger, reduced, loss, ref, allyUuid, targetUuid, pericia, writer: true });
   return { used: true, reduced };
 }
 

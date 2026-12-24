@@ -83,7 +83,9 @@ export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false
     const extra = (n, name) => { out[prefere === 'pm' ? 'modPM' : 'modPV'] += n; out.sources.push(`${name}, nos ${prefere === 'pm' ? 'PM' : 'PV'}`); };
     if (!fixed && at >= NORMAL && at < LUXURY && has('Sono Reparador')) extra(MODIFIERS[at + 1] - MODIFIERS[at], 'Sono Reparador');
     if (lar) extra(1, 'Igual ao Lar');
-    if (lugar) { out.modPV += lugar.pv; out.modPM += lugar.pm; out.sources.push(`${lugar.label}, +${lugar.pv} PV e +${lugar.pm} PM por nível`); }
+    // Área desencantada (Ameaças de Arton p. 358): a recuperação de PM é sempre ruim, independente do resto.
+    if (lugar?.pmRuim) { out.modPM = MODIFIERS[BAD] - out.modificador; out.sources.push(`${lugar.label}, PM em condição ruim`); }
+    else if (lugar) { out.modPV += lugar.pv; out.modPM += lugar.pm; out.sources.push(`${lugar.label}, +${lugar.pv} PV e +${lugar.pm} PM por nível`); }
     if (has('Rainha da Selva')) { out.modPV += 1; out.sources.push('Rainha da Selva, nos PV'); }
   }
   return out;

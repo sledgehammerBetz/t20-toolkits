@@ -29,6 +29,7 @@ import {
 import { kindOf } from './poderes-rules.js';
 import { registerReacoesSettings, installReacoes } from './reacoes.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { firstAttack, hurtThisRound, installAlvos } from './alvos.js';
 
 export const SETTING_USES = 'poderesUsos';
 export const SETTING_REGISTRY = 'poderesRegistro';
@@ -179,11 +180,13 @@ export async function unregisterEntry(id) {
 const powerNames = actor => [...(actor?.items ?? [])].filter(i => i.type === 'poder').map(i => i.name);
 
 /** Contexto das condições. */
-async function contextOf(actor) {
+async function contextOf(actor, target = null) {
   const { inFury } = await import('./poderes-actions.js');
   const a = actor?.system?.attributes ?? {};
   const c = game.combat?.started ? game.combat : null;
-  return { inFury: inFury(actor), round: c ? Number(c.round) || 0 : 0, pv: a.pv?.value, pvMax: a.pv?.max, pm: a.pm?.value, pmMax: a.pm?.max };
+  return { inFury: inFury(actor), round: c ? Number(c.round) || 0 : 0, pv: a.pv?.value, pvMax: a.pv?.max, pm: a.pm?.value, pmMax: a.pm?.max,
+    torcida: [...(actor?.effects ?? [])].some(e => !e.disabled && !e.flags?.tormenta20?.onuse && e.name.toLowerCase().startsWith('torcida')),
+    primeiroAtaque: firstAttack(actor, target), alvoFerido: hurtThisRound(target) };
 }
 
 async function apply(entry, actor, { target = null } = {}) {
@@ -211,7 +214,7 @@ async function apply(entry, actor, { target = null } = {}) {
  */
 export async function fireTrigger(trigger, actor, { target = null, usedPower = '', post = true } = {}) {
   if (!actor?.isOwner || !automationOn() || !TRIGGERS[trigger]) return [];
-  const ctx = await contextOf(actor);
+  const ctx = await contextOf(actor, target);
   const list = firing(registryEntries(), { trigger, powers: powerNames(actor), ctx, usedPower });
   const lines = [];
   for (const entry of list) {
@@ -325,6 +328,7 @@ export function installRegistro() {
   Hooks.on('renderAbilityUseDialog', (app, html) => { onAbilityDialog(app, html).catch(log); });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorateUse(message, html); } catch (error) { log(error); } });
   installReacoes();
+  installAlvos();
 }
 
 export { REGISTRY_EVENTS, TRIGGERS, CONDITIONS, EFFECT_TYPES, REACTION_TRIGGERS, DECISIONS, messageItem };

@@ -22,14 +22,15 @@ export const modelSources = actor => [...(actor?.effects ?? [])].filter(e => !e.
 /** Grava a configuração (a janela do efeito faz o mesmo pelo formulário). */
 export const setAuraModel = (effect, { radius = 0, who = 'aliados' } = {}) => effect.update({ [`flags.${MODULE_ID}.${FLAG}`]: { radius: Number(radius) || 0, who } });
 
+const changesOf = s => s.outros ?? s.effect.changes;
 const keyOf = s => `${s.token}.${s.effect.id}`;
 
 function copyData(s) {
   return {
     name: `${s.effect.name} (${s.tokenName})`, img: s.effect.img || 'icons/svg/aura.svg', type: 'base', disabled: false, transfer: false,
     origin: s.actorUuid, description: `Dentro da aura de ${s.tokenName} (${s.radius} m).`,
-    changes: s.effect.changes.map(c => ({ key: c.key, mode: c.mode, value: c.value, priority: c.priority })),
-    flags: { [MODULE_ID]: { [COPY]: { key: keyOf(s), sig: changesSig(s.effect.changes) } } }
+    changes: changesOf(s).map(c => ({ key: c.key, mode: c.mode, value: c.value, priority: c.priority })),
+    flags: { [MODULE_ID]: { [COPY]: { key: keyOf(s), sig: changesSig(changesOf(s)) } } }
   };
 }
 
@@ -44,7 +45,7 @@ export async function syncModels(scene = canvas?.scene) {
   for (const t of tokens) {
     const wanted = new Map((plan.get(t.id) ?? []).map(s => [keyOf(s), s]));
     const existing = [...t.actor.effects].filter(e => copyFlag(e));
-    const remove = existing.filter(e => { const w = wanted.get(copyFlag(e).key); return !w || copyFlag(e).sig !== changesSig(w.effect.changes); }).map(e => e.id);
+    const remove = existing.filter(e => { const w = wanted.get(copyFlag(e).key); return !w || copyFlag(e).sig !== changesSig(changesOf(w)); }).map(e => e.id);
     const keep = new Set(existing.filter(e => !remove.includes(e.id)).map(e => copyFlag(e).key));
     const add = [...wanted].filter(([k]) => !keep.has(k)).map(([, s]) => copyData(s));
     if (remove.length) await t.actor.deleteEmbeddedDocuments('ActiveEffect', remove);

@@ -176,7 +176,39 @@ export const REACTION_CATALOG = Object.freeze([
   r('Infusão Distante', { gatilho: 'manual' }, 'Item alquímico ou poção de alvo adjacente: 1 PM, alvo em alcance curto (médio com Granadeiro).'),
   r('Mestre Envenenador', { gatilho: 'manual' }, 'Afetar uma criatura com veneno: +2 PM por modificador (mais um dado, CD +5, ignora imunidade).'),
   r('Forçar a Calibragem', { gatilho: 'manual' }, 'Teste de ativar engenhoca: –5 no teste para CD +2 (decidir antes de rolar).'),
-  r('Herói dos Reinos', { gatilho: 'manual' }, 'Habilidade usada contra um efeito da Tormenta: –1 PM no custo (1 vez por rodada). PM temporários na 1ª rodada.')
+  r('Herói dos Reinos', { gatilho: 'manual' }, 'Habilidade usada contra um efeito da Tormenta: –1 PM no custo (1 vez por rodada). PM temporários na 1ª rodada.'),
+  /* ---------- raças, origens e distinções que faltavam ---------- */
+  r('Roedor', { gatilho: 'ataque', corpo: true, exceto: 'mordida', pergunta: 'Agredir com outra arma: gastar 1 PM para um ataque extra com a mordida (1d6, corte)?' },
+    'Uma vez por rodada, agredir com outra arma: 1 PM, ataque extra com a mordida.', { livro: 'Ameaças de Arton p. 162', limite: { per: 'rodada', max: 1 } }),
+  r('Rendição', { gatilho: 'manual' }, 'Inimigo se rende: use o poder para ganhar 1d4 PM temporários (o Toolkit rola e soma). Com um quarto dos PV ou menos, lutar deixa alquebrado.', { livro: 'Ameaças de Arton p. 115' }),
+  r('Trazemos a Luz', { gatilho: 'manual' }, 'Uma vez por combate, ação de movimento e 3 PM: Guerra; o Toolkit põe os PV temporários e o bônus.', { livro: 'Heróis de Arton p. 141', limite: { per: 'cena', max: 1 } }),
+  r('Etiqueta a Toda Hora', { gatilho: 'manual' }, 'Uma vez por cena, ação de movimento e 1 PM: Nobreza para ajudar; cada aliado em alcance curto usa o bônus num teste de perícia.', { livro: 'Guia de Deuses Menores p. 29', limite: { per: 'cena', max: 1 } }),
+
+  /* ---------- poderes de grupo (só com outro personagem com o mesmo poder na cena) ---------- */
+  r('Abrir a Guarda', { gatilho: 'aliadoManobra', grupo: true, alcance: 9, pergunta: 'Aliado agarrou ou derrubou o inimigo: gastar 2 PM para fazer um ataque contra ele?' },
+    'Aliado com o poder agarra ou derruba um inimigo em alcance curto: 2 PM, um ataque contra ele, um por rodada.', { livro: 'Heróis de Arton p. 92', limite: { per: 'rodada', max: 1 } }),
+  r('Apontar Fraqueza', { gatilho: 'aliadoCritico', grupo: true, pergunta: 'Aliado fez um crítico: gastar 2 PM no seu primeiro ataque contra o mesmo alvo nesta rodada? Se acertar, é crítico.' },
+    'Crítico de um aliado com o poder: 2 PM, seu primeiro ataque contra o mesmo alvo na rodada, se acertar, é crítico.', { livro: 'Heróis de Arton p. 92', limite: { per: 'cena', max: 1 } }),
+  r('Defesa do Mártir', { gatilho: 'aliadoDano', grupo: true, alcance: 9, pergunta: 'Gastar 2 PM para sofrer esse dano no lugar do aliado?' },
+    'Aliado com o poder em alcance curto sofre dano: 2 PM, você sofre no lugar dele.', { livro: 'Heróis de Arton p. 94', limite: { per: 'rodada', max: 1 } }),
+  r('Escudo Vivo', { gatilho: 'aliadoDano', grupo: true, alcance: 9, pergunta: 'O dano foi em área e afetou mais de um de vocês? Gastar 2 PM para sofrer o dano no lugar do aliado?' },
+    'Dano em área em mais de um personagem com o poder: 2 PM, você sofre o dano deles.', { livro: 'Heróis de Arton p. 94' }),
+  r('Magia Comunitária', { gatilho: 'magia', grupo: true, pergunta: 'Magia com alvo você ou 1 criatura? Pague o custo outra vez para cada aliado com o poder em alcance curto que também receba o efeito.' },
+    'Magia com alvo você ou 1 criatura: pague o custo de novo por aliado em alcance curto com o poder.', { livro: 'Heróis de Arton p. 95', limite: { per: 'rodada', max: 1 } }),
+  r('Uma Mão Lava a Outra', { gatilho: 'pericia', grupo: true, foraDeCombate: true, usosDoGrupo: true, pergunta: 'Gastar 1 PM para rolar este teste de novo?' },
+    'Teste de perícia fora de combate: 1 PM para rolar de novo; por cena, um uso por personagem com o poder.', { livro: 'Heróis de Arton p. 95', limite: { per: 'cena', max: 1 } }),
+  r('Ajuda do Amador', { gatilho: 'manual' }, 'Ação padrão: use o poder com o inimigo marcado; o bônus de ajuda vai para o ataque dos aliados com o poder, por 1 rodada.', { livro: 'Heróis de Arton p. 92' }),
+  r('Barragem de Golpes', { gatilho: 'manual' }, 'Automático: cada vez que você causa dano, os aliados com o poder ganham +1 de dano contra o mesmo alvo (limite: o nível deles).', { livro: 'Heróis de Arton p. 92' }),
+  r('Bode Expiatório', { gatilho: 'manual' }, 'A atitude de um NPC piora em relação a um aliado com o poder: você assume a culpa e ela piora só para você.', { livro: 'Heróis de Arton p. 93' }),
+  r('Bote Coletivo', { gatilho: 'manual' }, 'Automático no combate: + o número de aliados com o poder em Iniciativa e, na 1ª rodada, em perícias e na CD.', { livro: 'Heróis de Arton p. 93' }),
+  r('Conselhos Salvadores', { gatilho: 'manual' }, '2 PM antes de um teste de resistência: use o poder para ver o melhor valor entre os aliados com o poder em alcance curto e rolar com ele.', { livro: 'Heróis de Arton p. 93' }),
+  r('Corrente de Corpos', { gatilho: 'manual' }, 'Uma vez por rodada, ação livre: entrega um item empunhado a um aliado com o poder em alcance curto.', { livro: 'Heróis de Arton p. 94', limite: { per: 'rodada', max: 1 } }),
+  r('Espírito de União', { gatilho: 'manual' }, 'Início da rodada, 2 PM de cada: use o poder em cada ficha; o Toolkit reparte os PV como um total só até o fim da cena.', { livro: 'Heróis de Arton p. 94' }),
+  r('Exército de Um Grupo Só', { gatilho: 'manual' }, 'Ação padrão e 2 PM de cada: quem ataca usa o poder e marca quem formou o bando: +2 no ataque por aliado.', { livro: 'Heróis de Arton p. 95' }),
+  r('Mão Amiga', { gatilho: 'manual' }, 'Ação de mais de uma semana: cada aliado com o poder que gasta uma semana junto adiciona uma semana ao trabalho.', { livro: 'Heróis de Arton p. 95' }),
+  r('Parede de Escudos', { gatilho: 'manual' }, 'Ação de movimento, com escudo: use o poder; você e os aliados adjacentes com escudo e o poder ganham +5 na Defesa e RD 5 enquanto ficarem juntos.', { livro: 'Heróis de Arton p. 95' }),
+  r('Presença Luminosa', { gatilho: 'manual' }, '2 PM de cada: use o poder em cada ficha; até o fim da cena, todos usam o maior valor de cada perícia de Carisma.', { livro: 'Heróis de Arton p. 95' }),
+  r('Saúde Coletiva', { gatilho: 'manual' }, 'Automático no cartão de cura: +2 PV por dado quando quem cura e quem é curado têm o poder.', { livro: 'Heróis de Arton p. 95' })
 ]);
 
 /**

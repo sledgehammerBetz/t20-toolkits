@@ -82,13 +82,15 @@ export function reactionOf({ name = '', execucao = '', description = '', flag = 
  * @param {{ trigger, melee?: boolean|null, dist?: number|null }} ev  melee: o ataque foi corpo a corpo (null = não sei);
  *   dist: metros entre quem reage e quem atacou (null = não sei)
  */
-export function reactionApplies(reacao, { trigger, melee = null, dist = null, arma = null, pericia = null, poder = '', teste = null, passed = null } = {}) {
+export function reactionApplies(reacao, { trigger, melee = null, dist = null, arma = null, pericia = null, poder = '', teste = null, passed = null, weapon = '', emCombate = false } = {}) {
   if (!reacao || reacao.gatilho === 'manual' || reacao.gatilho !== trigger) return false;
   if (reacao.corpo && melee === false) return false;
   if (reacao.distancia && melee === true) return false;
   if (reacao.alcance && dist !== null && Number.isFinite(Number(dist)) && Number(dist) > reacao.alcance) return false;
   // Filtros dos gatilhos de ação (o arquivo não diz = não vale, para não perguntar à toa).
   if (reacao.arma?.length && !(arma && reacao.arma.some(k => arma[k]))) return false;
+  if (reacao.exceto && fold(weapon).startsWith(fold(reacao.exceto))) return false;
+  if (reacao.foraDeCombate && emCombate) return false;
   if (reacao.pericias?.length && !reacao.pericias.includes(pericia)) return false;
   if (reacao.poderUsado?.length && !reacao.poderUsado.some(p => fold(poder).startsWith(fold(p)))) return false;
   if (reacao.teste && teste !== reacao.teste) return false;
@@ -131,6 +133,7 @@ const WHAT = Object.freeze({
   ataque: ev => `${ev.attacker || 'Você'} atacou${ev.weapon ? ` com ${ev.weapon}` : ''}.`,
   acerto: ev => `${ev.attacker || 'Você'} acertou ${ev.victim || 'o alvo'}${ev.weapon ? ` com ${ev.weapon}` : ''}.`,
   aliadoAcertou: ev => `${ev.ally || 'Um aliado'} acertou ${ev.victim || 'um inimigo'}.`,
+  aliadoManobra: ev => `${ev.ally || 'Um aliado'} agarrou ou derrubou ${ev.victim || 'um inimigo'}.`,
   aliadoCritico: ev => `${ev.ally || 'Um aliado'} fez um acerto crítico em ${ev.victim || 'um inimigo'}.`,
   magia: ev => `${ev.attacker || 'Você'} lançou ${ev.spell || 'uma magia'}.`,
   magiaInimiga: ev => `${ev.attacker || 'Um inimigo'} lançou ${ev.spell || 'uma magia'}.`,

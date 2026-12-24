@@ -93,7 +93,10 @@ export const CONDITIONS = Object.freeze({
   combate: { text: 'em combate', test: c => num(c.round) > 0 },
   primeiraRodada: { text: 'na primeira rodada do combate', test: c => num(c.round) === 1 },
   metadePv: { text: 'com metade dos PV ou menos', test: c => num(c.pvMax) > 0 && num(c.pv) <= num(c.pvMax) / 2 },
-  semPm: { text: 'sem PM', test: c => num(c.pm) <= 0 }
+  semPm: { text: 'sem PM', test: c => num(c.pm) <= 0 },
+  torcida: { text: 'com a torcida a favor', test: c => !!c.torcida },
+  primeiroAtaque: { text: 'no primeiro ataque contra esse oponente na cena', test: c => !!c.primeiroAtaque },
+  alvoFerido: { text: 'contra quem já sofreu dano nesta rodada', test: c => !!c.alvoFerido }
 });
 
 /**
@@ -111,6 +114,7 @@ export const REACTION_TRIGGERS = Object.freeze({
   ataque: 'Você fez um ataque (filtros: arma, corpo, distancia).',
   acerto: 'Um ataque seu acertou (filtros: arma, corpo, distancia).',
   aliadoAcertou: 'Um aliado acertou um inimigo (alcance: de você até o inimigo).',
+  aliadoManobra: 'Um aliado agarrou ou derrubou um inimigo num teste oposto do Toolkit (alcance: de você até o inimigo).',
   aliadoCritico: 'Um aliado fez um acerto crítico (alcance: de você até o aliado).',
   magia: 'Você lançou uma magia.',
   magiaInimiga: 'Um inimigo na cena lançou uma magia (alcance: de você até ele).',
@@ -184,7 +188,9 @@ export function normalizeEntry(def = {}) {
       reacao: Object.freeze({
         gatilho, corpo: !!r.corpo, distancia: !!r.distancia, alcance: num(r.alcance) > 0 ? num(r.alcance) : null, reduzir, pergunta: String(r.pergunta ?? ''),
         arma: Object.freeze(arma), pericias: Object.freeze(list(r.pericias).map(String)), poderUsado: Object.freeze(list(r.poderUsado).map(String)),
-        teste, resultado
+        teste, resultado,
+        // Poder de grupo: outro personagem com o mesmo poder na cena (e quem causou o gatilho também o tem).
+        grupo: !!r.grupo, foraDeCombate: !!r.foraDeCombate, usosDoGrupo: !!r.usosDoGrupo, exceto: r.exceto ? String(r.exceto) : ''
       })
     });
   }
@@ -220,6 +226,22 @@ export const BUILTIN = Object.freeze([
   normalizeEntry({
     id: 'furacao-de-laminas', poder: 'Furacão de Lâminas', gatilho: 'erro', limite: { per: 'rodada', max: 1 }, livro: 'Guia de Deuses Menores p. 32',
     efeito: { tipo: 'nota', texto: 'Errou corpo a corpo? 2 PM para atacar outra criatura ao alcance com a mesma arma.' }
+  }),
+  normalizeEntry({
+    id: 'bala-nas-costas', poder: 'Bala nas Costas', quando: ['primeiroAtaque'], livro: 'Heróis de Arton p. 147',
+    janela: { efeito: 'Bala nas Costas', nota: 'Bala nas Costas: só no primeiro ataque contra o oponente na cena.' }
+  }),
+  normalizeEntry({
+    id: 'pestes-oportunistas', poder: 'Pestes Oportunistas', gatilho: 'acerto', quando: ['alvoFerido'], limite: { per: 'rodada', max: 1 }, livro: 'Ameaças de Arton p. 183',
+    efeito: { tipo: 'nota', texto: 'O alvo já sofreu dano nesta rodada: +1d6 do mesmo tipo (1d8 veterano, 1d10 campeão, 1d12 lenda).' }
+  }),
+  normalizeEntry({
+    id: 'competidor-do-circuito', poder: 'Competidor do Circuito', gatilho: 'abate', quando: ['torcida'], livro: 'Atlas de Arton p. 472',
+    efeito: { tipo: 'recuperar', pm: 1 }, texto: 'Sob efeito de Torcida, reduzir um inimigo a 0 PV com ataque corpo a corpo: recupera 1 PM.'
+  }),
+  normalizeEntry({
+    id: 'roedor-critico', poder: 'Roedor', gatilho: 'critico', livro: 'Ameaças de Arton p. 162',
+    efeito: { tipo: 'nota', texto: 'Se o crítico foi com a mordida: a armadura do alvo fica avariada; sem armadura, +1 no multiplicador.' }
   }),
   // As decisões que eram de poderes-actions.js (um ouvinte só para a janela de uso, em registro.js).
   ...Object.entries(DECISIONS).map(([decisao, d]) => normalizeEntry({ id: `janela-${decisao}`, poder: d.poder, janela: { decisao } })),
