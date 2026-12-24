@@ -107,6 +107,25 @@ export function testesBatch(context) {
       assert.isTrue(refused);
     });
 
+    it('manobras: tamanho, distância do empurrão e condição de cada uma (JdA p. 106 e 234)', () => {
+      const t = R.normalizeOpposed({ maneuver: 'derrubar', a: { name: 'A', mod: 2 }, b: { name: 'B', mod: -5 }, results: { a: { total: 20 }, b: { total: 14 } } });
+      assert.equal(t.a.mod, 2);
+      assert.equal(t.b.mod, -5);
+      assert.include(R.opposedOutcome(t), { on: 'b', apply: 'caido' });
+      assert.match(R.opposedOutcome(t).text, /empurrado 1,5 m/);
+      assert.match(R.maneuverOutcome('empurrar', 'a', 11).text, /4,5 m/);
+      assert.include(R.maneuverOutcome('soltar', 'a', 1), { on: 'a', remove: 'agarrado' });
+      assert.isNull(R.maneuverOutcome('agarrar', 'b', -3).on);
+      // Poder, arma e tamanho somam; poderes da Tormenta contam de dois em dois.
+      const bonus = R.maneuverBonus('derrubar', { size: 2, powers: [{ name: 'Derrubar Aprimorado' }], weapon: { name: 'Chicote', balanced: true } });
+      assert.equal(bonus.mod, 8);
+      assert.match(bonus.follow, /ataque extra/);
+      const rubros = ['Mãos Membranosas', 'Antenas', 'Carapaça'].map(name => ({ name, tormenta: true }));
+      assert.equal(R.maneuverBonus('agarrar', { powers: rubros }).mod, 2);
+      assert.equal(R.maneuverBonus('derrubar', { powers: rubros }).mod, 0);
+      assert.equal(R.maneuverBonus('agarrar', { role: 'b', powers: [{ name: 'Desejo de Liberdade' }] }).mod, 5);
+    });
+
     it('teste oposto: empate com o mesmo bônus pede nova rolagem; depois, vence o maior', async () => {
       const msg = await A.requestOpposed({ actor: maga, target: npcs[0], skill: 'enga', targetSkill: 'intu' });
       const id = msg.id;

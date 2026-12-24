@@ -444,7 +444,7 @@ export function apiEntries(base = {}) {
     ['testes.pedirResistencia', call(TS, 'requestSaveFromMessage'), 'pedirResistencia(mensagem?, { alvos? }) põe no chat o pedido de resistência do cartão do item (sem nada: o último com resistência).'],
     ['testes.rolarNpcs', call(TS, 'rollNpcSaves'), 'rolarNpcs(idDaMensagem) rola a resistência dos alvos sem dono jogador.', true],
     ['testes.aplicarTodos', call(TS, 'applyAll'), 'aplicarTodos(idDaMensagem) aplica dano e efeitos em quem já rolou.', true],
-    ['testes.oposto', testesOposto, "oposto({ actor?, target?, pair: 'enganar' } ou { skill: 'furt', targetSkill: 'perc' }) posta um teste oposto."],
+    ['testes.oposto', testesOposto, "oposto({ actor?, target?, pair: 'enganar' } ou { skill: 'furt', targetSkill: 'perc' } ou { maneuver: 'derrubar' }) posta um teste oposto."],
     ['testes.capanga', async (actor, on = true) => (await load(TS)).setMinion(resolveActor(actor), on), 'capanga(actor, true|false|null) marca a ficha como capanga (falha automática em resistência e teste oposto, STR DB #219); null volta a valer o nome ("capanga" no nome já conta).'],
     ['testes.pares', testesPares, 'pares() → pares comuns de teste oposto (ids para oposto({ pair })).'],
     ['testes.eventos', testesEventos, 'eventos() → ganchos t20Toolkit.* desta fase (saveRequest, saveResult, saveApplied, opposedResult).'],

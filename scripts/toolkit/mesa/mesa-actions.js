@@ -544,6 +544,7 @@ export function halfCostRefundFor(actor, item, message) {
  */
 async function onHalfCost(message, userId) {
   if (userId !== game.user.id || !rules().halfCostFix || isToolkitMessage(message)) return;
+  if (message.flags?.[MODULE_ID]?.ritual) return;   // o cartão do ritual já acerta os PM (magias-actions.js)
   if (!game.settings.get('tormenta20', 'automaticManaSpend')) return;
   const actor = ChatMessage.getSpeakerActor(message.speaker);
   if (!actor?.isOwner) return;

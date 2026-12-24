@@ -64,6 +64,12 @@ export function conjuracaoBatch(context) {
       assert.strictEqual(R.castCost({ base: 3, rows: [{ cost: '2', qty: 2 }], custoPM: 1 }).total, 8);
       assert.isTrue(R.castCost({ base: 1, rows: [{ cost: 'T', qty: 1 }] }).truque);
       assert.strictEqual(R.castCost({ base: 5, half: true }).total, 2);
+      // Celebrar Ritual: T$ 10 por PM, limite dobrado; na regra opcional da 1ª edição, metade dos PM.
+      assert.deepEqual(R.ritualPlan({ cost: 16 }), { pm: 16, tibares: 160 });
+      assert.deepEqual(R.ritualPlan({ cost: 16, half: true }), { pm: 8, tibares: 160 });
+      assert.isTrue(R.ritualCheck({ cost: 16, pm: 20, limit: 8, tibares: 160 }).ok);
+      assert.isTrue(R.ritualCheck({ cost: 17, pm: 20, limit: 8 }).over);
+      assert.isTrue(R.ritualCheck({ cost: 16, pm: 20, limit: 8, tibares: 100 }).poor);
       const c = R.pmCheck({ cost: 4, pm: 6, limit: 3 });
       assert.isTrue(c.over && !c.short && !c.ok);
       // Ameaças: limite de PM padrão = ND (fracionário vira 1); sem ND, sem limite.

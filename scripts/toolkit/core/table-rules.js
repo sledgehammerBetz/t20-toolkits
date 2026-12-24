@@ -29,6 +29,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   rangeRuler: false,            // régua de medir conta a diagonal como 1,5 m
   areaResize: true,             // Alt + roda muda o tamanho do molde de área ao posicionar
   halfCostFix: true,            // Alta Arcana e Artista Completo: devolve o PM que o sistema cobra a mais
+  ritualHalf: false,            // Celebrar Ritual pela metade dos PM (Tormenta20 1ª edição, p. 130)
   testPopup: true,              // teste pedido pelo mestre abre uma janela na tela do jogador
   // Janela de uso
   maneuver: true,               // linha Manobra (modificador de tamanho) nas armas corpo a corpo
@@ -88,6 +89,7 @@ export function normalizeRules(raw = {}) {
     rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler),
     areaResize: !!(raw.areaResize ?? d.areaResize),
     halfCostFix: !!(raw.halfCostFix ?? d.halfCostFix),
+    ritualHalf: !!(raw.ritualHalf ?? d.ritualHalf),
     testPopup: !!(raw.testPopup ?? d.testPopup),
     maneuver: !!(raw.maneuver ?? d.maneuver),
     autoFlank: !!(raw.autoFlank ?? d.autoFlank),

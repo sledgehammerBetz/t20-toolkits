@@ -14,15 +14,17 @@
  * (poderes/veneno.js), para não pedir o teste duas vezes.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml } from '../core/t20.js';
+import { escapeHtml, actorPowers, fold } from '../core/t20.js';
 import { isActiveGM, registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
 import { hookName, d20Info } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
+import { maneuverModifier } from '../mesa/janela-rules.js';
+import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { devotoKind } from '../poderes/aura-rules.js';
 import { poisonByName } from '../poderes/veneno-rules.js';
 import {
   SAVES, SAVE_EFFECTS, parseSave, saveDC, normalizeSaveRequest, withSaveResult, withApplied, summarizeSave,
-  targetConsequence, needsChoice, nothingToApply, damageText, OPPOSED_PAIRS, normalizeOpposed, withOpposedResult, isMinion
+  targetConsequence, needsChoice, nothingToApply, damageText, OPPOSED_PAIRS, MANEUVERS, maneuverBonus, opposedOutcome, normalizeOpposed, withOpposedResult, isMinion
 } from './testes-rules.js';
 
 export const SAVE_FLAG = 'saveRequest';
@@ -404,6 +406,15 @@ async function onSaveClick(message, button, ev) {
 /* ---------- teste oposto ---------- */
 
 const docActor = doc => (doc?.documentName === 'Actor' ? doc : doc?.actor ?? null);
+/** Bônus da manobra de um lado, com os poderes da ficha e a arma usada (rules.maneuverBonus). */
+function maneuverSide(actor, id, role, weapon = null) {
+  const powers = actorPowers(actor).map(p => ({ name: p.name, tormenta: fold(p.system?.subtipo) === 'tormenta' }));
+  const balanced = Object.values(weapon?.system?.upgrades ?? {}).includes('balanced');
+  return maneuverBonus(id, {
+    role, size: maneuverModifier(actor.system?.tracos?.tamanho), powers, weapon: weapon ? { name: weapon.name, balanced } : null
+  });
+}
+
 const sideOf = (doc, skill) => {
   const actor = docActor(doc);
   if (!actor) throw new Error('T20 Toolkit: personagem do teste oposto não encontrado.');
@@ -417,18 +428,31 @@ const sideOf = (doc, skill) => {
 /**
  * Posta um teste oposto. `actor` e `target`: ficha ou token (sem `actor`: o token selecionado; sem `target`: o
  * primeiro alvo marcado). `pair`: id de OPPOSED_PAIRS ("enganar", "esconder"...) ou `skill` e `targetSkill`.
+ * `maneuver`: id de MANEUVERS (agarrar, derrubar...): Luta contra Luta com o tamanho e os poderes dos dois.
+ * `weapon`: arma usada na manobra (item), para Equilibrada e as armas versáteis.
  */
-export async function requestOpposed({ actor = null, target = null, pair = null, skill = null, targetSkill = null, title = '' } = {}) {
+export async function requestOpposed({ actor = null, target = null, pair = null, skill = null, targetSkill = null, maneuver = null, weapon = null, title = '' } = {}) {
+  if (maneuver && !MANEUVERS[maneuver]) throw new Error(`T20 Toolkit: manobra desconhecida "${maneuver}". Use: ${Object.keys(MANEUVERS).join(', ')}.`);
   const p = pair ? OPPOSED_PAIRS.find(x => x.id === pair) : null;
   if (pair && !p) throw new Error(`T20 Toolkit: par desconhecido "${pair}". Use: ${OPPOSED_PAIRS.map(x => x.id).join(', ')}.`);
   const a = actor ?? canvas?.tokens?.controlled?.[0]?.document ?? game.user?.character ?? null;
   const b = target ?? [...(game.user?.targets ?? [])][0]?.document ?? null;
   if (!a || !b) throw new Error('T20 Toolkit: selecione quem testa e marque o oponente.');
+  const man = maneuver ?? p?.maneuver ?? '';
+  if (man) { skill ??= 'luta'; targetSkill ??= 'luta'; }
   const ka = skill ?? p?.a, kb = targetSkill ?? p?.b ?? ka;
   if (!ka) throw new Error('T20 Toolkit: escolha a perícia (skill) ou um par (pair).');
   const sa = sideOf(a, ka), sb = sideOf(b, kb);
+  let follow = '';
+  if (man) {
+    for (const [side, doc, role] of [[sa, a, 'a'], [sb, b, 'b']]) {
+      const r = maneuverSide(docActor(doc), man, role, role === 'a' ? weapon : null);
+      Object.assign(side, { mod: r.mod, modText: r.parts.map(p => `${sign(p.value)} ${p.label}`).join(', ') });
+      follow ||= r.follow;
+    }
+  }
   if (!game.user.isGM && !docActor(a)?.isOwner) throw new Error(`T20 Toolkit: você não controla ${sa.name}.`);
-  const test = normalizeOpposed({ title: title || p?.label || `${sa.label} × ${sb.label}`, a: sa, b: sb });
+  const test = normalizeOpposed({ title: title || (maneuver ? MANEUVERS[maneuver].label : p?.label) || `${sa.label} × ${sb.label}`, a: sa, b: sb, maneuver: man, follow });
   const html = `<p class="t20tk-chat-sub">${escapeHtml(`${sa.name} (${sa.label}) × ${sb.name} (${sb.label})`)}</p><div class="t20tk-test-list" data-t20tk-opposed-list></div>`;
   const message = await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor: docActor(a) }),
@@ -451,13 +475,31 @@ export async function rollOpposed(messageId, which, event = null) {
   if (!actor.isOwner) { ui.notifications.warn(`Só o dono de ${s.name} (ou o mestre) rola este lado.`); return null; }
   const roll = await actor.rollPericia(s.skill, { message: false, event: { shiftKey: !!event?.shiftKey } });
   if (!roll) return null;
-  const bonus = Number(actor.system?.pericias?.[s.skill]?.value) || 0;
+  // Manobra: tamanho, poderes e arma entram no total e no bônus de desempate (JdA p. 106 e 234).
+  const bonus = (Number(actor.system?.pericias?.[s.skill]?.value) || 0) + s.mod;
   await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor }),
-    flavor: `${s.label}: teste oposto (${t.title})`,
+    flavor: `${s.label}: teste oposto (${t.title})${s.mod ? `; ${s.modText || sign(s.mod)}, total ${roll.total + s.mod}` : ''}`,
     flags: { [MODULE_ID]: { roll: { kind: 'pericia', key: s.skill }, opposedFor: messageId } }
   });
-  return gmCall('testes.oposto', { messageId, which, total: roll.total, bonus });
+  return gmCall('testes.oposto', { messageId, which, total: roll.total + s.mod, bonus });
+}
+
+/** Aplica o fim da manobra: põe caído ou agarrado no alvo, ou tira o agarrado de quem se soltou. Só o mestre. */
+export async function applyManeuver(messageId) {
+  if (!game.user?.isGM) return null;
+  const message = game.messages.get(messageId);
+  const t = opposedOf(message);
+  const out = opposedOutcome(t);
+  if (!out?.on || t.applied) return null;
+  const actor = docActor(await fromUuid(t[out.on].uuid));
+  if (!actor) throw new Error(`${t[out.on].name} não foi encontrado.`);
+  if (out.apply) {
+    const res = await applyCondition(actor, out.apply, { origem: docActor(await fromUuid(t.a.uuid))?.uuid ?? null });
+    if (res?.immune) ui.notifications.info(`${t[out.on].name} é imune a essa condição.`);
+  } else await removeCondition(actor, out.remove);
+  await message.update({ [`flags.${MODULE_ID}.==${OPPOSED_FLAG}`]: { ...t, applied: true } });
+  return out;
 }
 
 async function recordOpposed({ messageId, which, total, bonus }, user) {
@@ -497,7 +539,11 @@ function opposedRows(t) {
     return `<div class="t20tk-test-row"><span>${escapeHtml(s.name)} (${escapeHtml(s.label)})</span><span class="t20tk-test-status" data-state="${state}">${escapeHtml(label)}</span></div>`;
   };
   const tie = t.ties && !t.results.a && !t.results.b ? `<p class="t20tk-chat-note">Empate com o mesmo bônus: rolem de novo (rodada ${t.round}).</p>` : '';
-  return row('a') + row('b') + tie;
+  const out = opposedOutcome(t);
+  const end = out ? `<p class="t20tk-chat-note">${escapeHtml(out.text)}</p>${isGM && out.on ? `<div class="t20tk-test-row">${t.applied
+    ? '<span class="t20tk-test-status" data-state="done">aplicado</span>'
+    : `<button type="button" data-t20tk-maneuver><i class="fa-solid fa-check" inert></i> ${out.apply ? 'Aplicar em' : 'Soltar'} ${escapeHtml(t[out.on].name)}</button>`}</div>` : ''}` : '';
+  return row('a') + row('b') + tie + end;
 }
 
 /* ---------- decorar cartões e instalar ---------- */
@@ -528,6 +574,7 @@ function decorate(message, html) {
   if (opList) {
     opList.innerHTML = opposedRows(t);
     bindButtons(opList, '[data-t20tk-opposed]', (button, ev) => rollOpposed(message.id, button.dataset.t20tkOpposed, ev));
+    bindButtons(opList, '[data-t20tk-maneuver]', () => applyManeuver(message.id));
   }
 }
 

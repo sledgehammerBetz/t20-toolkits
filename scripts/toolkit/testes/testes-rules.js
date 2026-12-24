@@ -242,14 +242,105 @@ export const OPPOSED_PAIRS = Object.freeze([
   Object.freeze({ id: 'enganar', label: 'Enganação × Intuição', a: 'enga', b: 'intu' }),
   Object.freeze({ id: 'esconder', label: 'Furtividade × Percepção', a: 'furt', b: 'perc' }),
   Object.freeze({ id: 'intimidar', label: 'Intimidação × Vontade', a: 'inti', b: 'vont' }),
-  Object.freeze({ id: 'manobra', label: 'Manobra: Luta × Luta', a: 'luta', b: 'luta' }),
-  Object.freeze({ id: 'agarrar', label: 'Escapar: Acrobacia × Luta', a: 'acro', b: 'luta' }),
+  Object.freeze({ id: 'manobra', label: 'Manobra: Luta × Luta', a: 'luta', b: 'luta', maneuver: 'manobra' }),
+  Object.freeze({ id: 'agarrar', label: 'Soltar-se: Luta × Luta', a: 'luta', b: 'luta', maneuver: 'soltar' }),
+  Object.freeze({ id: 'passar', label: 'Passar por inimigo: Acrobacia × Luta', a: 'acro', b: 'luta' }),
   Object.freeze({ id: 'disfarce', label: 'Disfarce: Enganação × Percepção', a: 'enga', b: 'perc' }),
   Object.freeze({ id: 'fintar', label: 'Fintar: Enganação × Reflexos', a: 'enga', b: 'refl' }),
   Object.freeze({ id: 'impressionar', label: 'Impressionar: Atuação × Vontade', a: 'atua', b: 'vont' }),
   Object.freeze({ id: 'atitude', label: 'Mudar atitude: Diplomacia × Vontade', a: 'dipl', b: 'vont' }),
   Object.freeze({ id: 'ocultar', label: 'Ocultar: Ladinagem × Percepção', a: 'ladi', b: 'perc' })
 ]);
+
+/**
+ * Manobras de combate (JdA p. 233–234): teste de Luta oposto, e cada lado soma o modificador de tamanho (Tabela 1-21,
+ * p. 106). `apply`/`remove`: condição que entra ou sai do alvo (em `soltar`, de quem testa) quando o lado A vence.
+ * Os bônus de tamanho, poder e arma saem de `maneuverBonus`; o resto (Foco em Arma, arma mágica) entra na janela da rolagem.
+ */
+export const MANEUVERS = Object.freeze({
+  agarrar: Object.freeze({ label: 'Agarrar', apply: 'agarrado', hint: 'ataque desarmado ou arma natural' }),
+  derrubar: Object.freeze({ label: 'Derrubar', apply: 'caido' }),
+  desarmar: Object.freeze({ label: 'Desarmar' }),
+  empurrar: Object.freeze({ label: 'Empurrar' }),
+  quebrar: Object.freeze({ label: 'Quebrar' }),
+  atropelar: Object.freeze({ label: 'Atropelar', apply: 'caido' }),
+  soltar: Object.freeze({ label: 'Soltar-se', remove: 'agarrado' }),
+  manobra: Object.freeze({ label: 'Manobra' })
+});
+
+/** Armas do livro com +2 numa manobra (JdA p. 146–149). Vale o começo do nome ("Chicote certeiro"). */
+const VERSATILE = Object.freeze({
+  chicote: ['derrubar', 'desarmar'], 'corrente de espinhos': ['derrubar', 'desarmar'], mangual: ['desarmar'], tridente: ['derrubar']
+});
+const IMPROVED = Object.freeze({
+  derrubar: ['derrubar aprimorado', 'Derrubar Aprimorado', 'gaste 1 PM para um ataque extra contra o alvo.'],
+  desarmar: ['desarmar aprimorado', 'Desarmar Aprimorado', 'gaste 1 PM para arremessar a arma longe (1d8 para a direção, 1d6 quadrados).'],
+  quebrar: ['quebrar aprimorado', 'Quebrar Aprimorado', 'se a arma quebrar, gaste 1 PM para um ataque extra contra quem a usa.']
+});
+
+/**
+ * Bônus de um lado numa manobra: { mod, parts: [{ label, value }], follow }. `role`: 'a' (quem testa) ou 'b'.
+ * `powers`: [{ name, tormenta }]; `weapon`: { name, balanced } da arma usada (só do lado A). `size`: modificador de tamanho.
+ * `follow`: o que o poder "Aprimorado" deixa fazer depois de vencer.
+ */
+export function maneuverBonus(id, { role = 'a', size = 0, powers = [], weapon = null } = {}) {
+  const parts = [];
+  const add = (label, value) => { if (value) parts.push({ label, value }); };
+  const have = name => powers.some(p => fold(p.name).trim() === name);
+  // "+1, mais +1 para cada dois outros poderes da Tormenta".
+  const rubra = 1 + Math.floor(Math.max(0, powers.filter(p => p.tormenta).length - 1) / 2);
+  const attacking = role === 'a' && id !== 'soltar';
+  const grapple = id === 'agarrar' || id === 'soltar';
+  let follow = '';
+  add('tamanho', int(size) || 0);
+  const [key, label, after] = IMPROVED[id] ?? [];
+  if (attacking && key && have(key)) { add(label, 2); follow = `${label}: ${after}`; }
+  if (attacking && weapon && !grapple) {
+    if (weapon.balanced) add('Equilibrada', 2);
+    const name = fold(weapon.name).trim();
+    const versatile = Object.keys(VERSATILE).find(k => name.startsWith(k));
+    if (versatile && VERSATILE[versatile].includes(id)) add('arma versátil', 2);
+  }
+  const holding = id === 'agarrar' ? role === 'a' : id === 'soltar' && role === 'b';
+  if (holding && have('maos membranosas')) add('Mãos Membranosas', rubra);
+  const resisting = id === 'soltar' ? role === 'a' : role === 'b';
+  if (resisting && grapple && have('desejo de liberdade')) add('Desejo de Liberdade', 5);
+  if (resisting && have('legiao aberrante')) add('Legião Aberrante', rubra);
+  return { mod: parts.reduce((s, p) => s + p.value, 0), parts, follow };
+}
+
+const meters = n => `${n.toLocaleString('pt-BR')} m`;
+
+/**
+ * O que acontece no fim de uma manobra: { text, on: 'a'|'b'|null, apply, remove }.
+ * `diff`: total de quem testou menos o do oponente (null quando um capanga perdeu sem rolar).
+ */
+export function maneuverOutcome(id, winner, diff = null) {
+  const m = MANEUVERS[id];
+  if (!m || !winner) return null;
+  const none = { on: null, apply: '', remove: '' };
+  if (winner !== 'a') return { ...none, text: id === 'atropelar' ? 'O alvo continua de pé e detém o avanço.' : id === 'soltar' ? 'Continua agarrado.' : 'A manobra falhou.' };
+  const by5 = Math.max(0, Math.floor((Number(diff) || 0) / 5));
+  const text = {
+    agarrar: 'O alvo fica agarrado: desprevenido, imóvel, −2 no ataque e só ataca com armas leves.',
+    derrubar: `O alvo fica caído${by5 ? ` e é empurrado ${meters(1.5)} na direção escolhida` : ''}.`,
+    desarmar: `O item cai no chão${by5 ? ` e vai parar a ${meters(1.5)}, na direção escolhida` : ', no lugar do alvo'}.`,
+    empurrar: `O alvo é empurrado ${meters(1.5 * (1 + by5))}. Com uma ação de movimento, dá para avançar junto.`,
+    quebrar: 'O ataque atinge o item: role o dano e desconte a RD do objeto (JdA p. 239).',
+    atropelar: 'O alvo fica caído e o avanço continua.',
+    soltar: 'Soltou-se: não está mais agarrado.',
+    manobra: 'A manobra deu certo.'
+  }[id];
+  return { text, on: m.apply ? 'b' : m.remove ? 'a' : null, apply: m.apply ?? '', remove: m.remove ?? '' };
+}
+
+/** Fim da manobra de um teste oposto já normalizado (ou null). */
+export function opposedOutcome(test) {
+  if (!test?.maneuver || !test.winner) return null;
+  const { a, b } = test.results;
+  const out = maneuverOutcome(test.maneuver, test.winner, a && b ? a.total - b.total : null);
+  return test.follow && test.winner === 'a' ? { ...out, text: `${out.text} ${test.follow}` } : out;
+}
 
 /**
  * Quem vence um teste oposto. Lados { total, bonus }. Maior total; empate, maior bônus; igual, 'reroll'.
@@ -267,11 +358,11 @@ export function resolveOpposed(a = {}, b = {}) {
 
 const side = s => ({
   name: str(s?.name) || '?', uuid: str(s?.uuid), skill: str(s?.skill), label: str(s?.label) || str(s?.skill),
-  img: str(s?.img), player: !!s?.player, autoFail: !!s?.autoFail
+  img: str(s?.img), player: !!s?.player, autoFail: !!s?.autoFail, mod: int(s?.mod) || 0, modText: str(s?.modText)
 });
 const sideResult = v => (v && Number.isFinite(Number(v.total)) ? { total: Number(v.total), bonus: Number(v.bonus) || 0, userId: str(v.userId) || null } : null);
 
-/** Teste oposto limpo: { title, a, b, results: { a, b }, round, winner }. Um lado capanga (`autoFail`) perde já na criação. */
+/** Teste oposto limpo: { title, a, b, results: { a, b }, round, winner, maneuver, follow, applied } (`mod` do lado: bônus da manobra; `modText`: de onde vem). Um lado capanga (`autoFail`) perde já na criação. */
 export function normalizeOpposed(raw = {}) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const results = { a: sideResult(r.results?.a), b: sideResult(r.results?.b) };
@@ -283,7 +374,7 @@ export function normalizeOpposed(raw = {}) {
     const w = resolveOpposed(results.a, results.b);
     winner = w === 'reroll' ? null : w;
   }
-  return { title: str(r.title), a, b, results, round, winner, ties: Math.max(0, int(r.ties) || 0) };
+  return { title: str(r.title), a, b, results, round, winner, ties: Math.max(0, int(r.ties) || 0), maneuver: MANEUVERS[r.maneuver] ? r.maneuver : '', follow: str(r.follow), applied: !!r.applied };
 }
 
 /**

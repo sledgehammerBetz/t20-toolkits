@@ -119,6 +119,29 @@ export function pmCheck({ cost = 0, pm = 0, temp = 0, limit = null, basis = 'o s
   return { ok: !short && !over, short, over, cost: c, available, limit: limit ?? null, text: parts.join('; ') };
 }
 
+/** Celebrar Ritual: T$ por PM do custo (JdA p. 131). */
+export const RITUAL_TS = 10;
+
+/**
+ * O que um ritual cobra: { pm, tibares }. `cost`: custo da magia já com as outras reduções. `half`: regra opcional da
+ * 1ª edição (p. 130), que cobra só metade dos PM e mantém os T$ pelo custo total.
+ */
+export function ritualPlan({ cost = 0, half = false } = {}) {
+  const c = Math.max(0, num(cost));
+  return { pm: half && c > 0 ? Math.max(1, Math.floor(c / 2)) : c, tibares: c * RITUAL_TS };
+}
+
+/** `pmCheck` de um ritual: limite dobrado, PM do custo cheio e dinheiro (`tibares`: quanto a ficha tem; null não confere). */
+export function ritualCheck({ cost = 0, pm = 0, temp = 0, limit = null, basis = 'o seu nível', half = false, tibares = null } = {}) {
+  const plan = ritualPlan({ cost, half });
+  const doubled = limit === null || limit === undefined ? null : num(limit) * 2;
+  const mana = pmCheck({ cost, pm, temp });   // o sistema só lança com o custo cheio na ficha; a metade volta depois
+  const over = doubled !== null && num(cost) > doubled;
+  const poor = tibares !== null && num(tibares) < plan.tibares;
+  const text = [mana.text, over ? `passa do limite de ${doubled} PM do ritual (o dobro d${basis})` : '', poor ? `faltam T$: o ritual custa T$ ${plan.tibares}` : ''].filter(Boolean).join('; ');
+  return { ...mana, ok: mana.ok && !over && !poor, over, poor, limit: doubled, tibares: plan.tibares, due: plan.pm, text };
+}
+
 /** Linha curta para a janela de uso: "Custo 4 PM · tem 10 · limite 5". */
 export function costLine(check) {
   const bits = [`Custo ${check.cost} PM`, `tem ${check.available}`];
