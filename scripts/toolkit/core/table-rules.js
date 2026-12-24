@@ -58,6 +58,10 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   aimedAttacks: false,          // Ataques mirados
   fumbles: 'off',               // 'off' | 'first' (só o primeiro ataque da rodada) | 'all' — falhas críticas (d%)
   opportunity: false,           // Ataques de oportunidade
+  positioning: false,           // Posicionamento: fronte, flancos e retaguarda (Heróis p. 304)
+  coverReflex: false,           // Cobertura leve dá +5 em Reflexos (Heróis p. 297)
+  climbCreatures: false,        // Escalando criaturas (Heróis p. 300)
+  moreAgile: false,             // Azagaia, bordão e lança são ágeis (Heróis p. 304)
   altDeath: false,              // Morte alternativa: sem PV negativos, teste de Constituição
   injuries: 'off',              // 'off' | 'lesao' (−2 em perícias) | 'permanente' (−1 num atributo) ao cair
   defyDeath: false,             // Desafiando a Morte
@@ -173,6 +177,10 @@ export function normalizeRules(raw = {}) {
     aimedAttacks: !!(raw.aimedAttacks ?? d.aimedAttacks),
     fumbles: FUMBLE_RULES.includes(raw.fumbles) ? raw.fumbles : d.fumbles,
     opportunity: !!(raw.opportunity ?? d.opportunity),
+    positioning: !!(raw.positioning ?? d.positioning),
+    coverReflex: !!(raw.coverReflex ?? d.coverReflex),
+    climbCreatures: !!(raw.climbCreatures ?? d.climbCreatures),
+    moreAgile: !!(raw.moreAgile ?? d.moreAgile),
     altDeath: !!(raw.altDeath ?? d.altDeath),
     injuries: INJURY_RULES.includes(raw.injuries) ? raw.injuries : d.injuries,
     defyDeath: !!(raw.defyDeath ?? d.defyDeath),

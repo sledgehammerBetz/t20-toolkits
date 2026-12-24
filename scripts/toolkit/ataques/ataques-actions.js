@@ -86,15 +86,27 @@ export function registerAtaquesSettings() {
 
 /* ---------- alvos gravados na rolagem ---------- */
 
-function targetRow(tokenDoc) {
+const defenseModifiers = [];
+/**
+ * Ajuste de Defesa que depende de quem ataca (posição, escalar). `fn({ attacker, target, item })` recebe os
+ * TokenDocuments e devolve [{ value, label }].
+ */
+export const registerDefenseModifier = fn => { defenseModifiers.push(fn); };
+function defenseAdjust(attacker, target, item) {
+  return defenseModifiers.flatMap(fn => { try { return fn({ attacker, target, item }) ?? []; } catch (error) { log(error); return []; } });
+}
+const attackerToken = actor => actor?.token ?? actor?.getActiveTokens?.(true, true)?.[0] ?? null;
+
+function targetRow(tokenDoc, { attacker = null, item = null } = {}) {
   const token = tokenDoc?.documentName === 'Token' ? tokenDoc : tokenDoc?.document ?? null;
   const actor = token?.actor;
   if (!actor) return null;
   const defesa = Number(actor.system?.attributes?.defesa?.value);
-  return { id: token.id, uuid: token.uuid, name: token.name, actor: actor.uuid, player: !!actor.hasPlayerOwner, defesa: Number.isFinite(defesa) ? defesa : null };
+  const mods = attacker ? defenseAdjust(attacker, token, item) : [];
+  return { id: token.id, uuid: token.uuid, name: token.name, actor: actor.uuid, player: !!actor.hasPlayerOwner, defesa: Number.isFinite(defesa) ? defesa + mods.reduce((n, m) => n + m.value, 0) : null, ajuste: mods.map(m => `${m.value > 0 ? '+' : '−'}${Math.abs(m.value)} ${m.label}`).join(', ') };
 }
 
-const currentTargets = () => [...(game.user?.targets ?? [])].map(t => targetRow(t.document)).filter(Boolean);
+const currentTargets = (actor = null, item = null) => { const attacker = attackerToken(actor); return [...(game.user?.targets ?? [])].map(t => targetRow(t.document, { attacker, item })).filter(Boolean); };
 
 /** O item tem automação própria de dano por alvo? */
 const handledElsewhere = item => { try { return !!item && isSeta(item); } catch { return false; } };
@@ -112,7 +124,7 @@ function stampAttack(message, _data, _options, userId) {
   if (handledElsewhere(item)) return;
   const info = classifyMessage({ t20, tk: {}, rolls: message.rolls ?? [], itemType: item?.type ?? null });
   if (!info?.attack && !info?.damage) return;
-  const card = normalizeAttackCard({ targets: currentTargets(), save: saveHandlesDamage(t20.itemData) });
+  const card = normalizeAttackCard({ targets: currentTargets(actor, info.attack ? item : null), save: saveHandlesDamage(t20.itemData) });
   message.updateSource({ [`flags.${MODULE_ID}.${ATTACK_FLAG}`]: card });
 }
 
@@ -210,7 +222,8 @@ export async function setTargetsNow(messageOrId) {
   if (!card) throw new Error('Cartão de ataque não encontrado.');
   if (!(game.user.isGM || message.isAuthor)) throw new Error('Só quem atacou (ou o mestre) escolhe os alvos.');
   if (Object.keys(card.applied).length) throw new Error('Este cartão já aplicou dano; marque os alvos antes de aplicar.');
-  const rows = currentTargets();
+  const speaker = message.speakerActor ?? game.actors?.get(message.speaker?.actor);
+  const rows = currentTargets(speaker, messageItem(speaker, message));
   if (!rows.length) throw new Error('Marque os alvos no mapa (tecla T) e clique de novo.');
   await message.update({ [`flags.${MODULE_ID}.==${ATTACK_FLAG}`]: normalizeAttackCard({ ...card, targets: rows, applied: {} }) });
   return rows.length;
@@ -242,7 +255,7 @@ function defenseVisible(target) {
 
 function rowHtml(message, card, row, { hasDamage, heal, attack }) {
   const showDef = defenseVisible(row);
-  const def = attack && showDef && row.defesa !== null ? `<span class="t20tk-atk-def" title="Defesa">Def ${row.defesa}</span>` : '';
+  const def = attack && showDef && row.defesa !== null ? `<span class="t20tk-atk-def" title="${escapeHtml(row.ajuste ? `Defesa: ${row.ajuste}` : 'Defesa')}">Def ${row.defesa}${row.ajuste ? '*' : ''}</span>` : '';
   const verdict = row.verdict
     ? `<span class="t20tk-test-status" data-state="${verdictState(row.verdict)}" title="${escapeHtml(row.verdict.margin === null || !showDef ? '' : `${row.verdict.margin >= 0 ? '+' : ''}${row.verdict.margin} sobre a Defesa`)}">${escapeHtml(verdictText(row.verdict))}</span>`
     : '';
