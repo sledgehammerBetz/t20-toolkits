@@ -107,6 +107,16 @@ const grupoObjetivo = async (actor, acao = '') => {
   if (!run) throw new Error("T20 Toolkit: use 'beneficio', 'penalidade', 'fimDaAventura' ou nada.");
   return run(actor);
 };
+const DB = './dragao/opcionais-actions.js';
+const grupoHeroico = async (actor, acao = '') => {
+  const D = await load(DB);
+  if (acao === 'sessao') return D.startSession();
+  const a = resolveActor(actor), run = { '': D.openHero, ponto: x => D.heroGain(x), protecao: D.heroProtection, pv: x => D.heroRecovery(x, 'pv'), pm: x => D.heroRecovery(x, 'pm') }[acao];
+  if (!run) throw new Error("T20 Toolkit: use 'ponto', 'protecao', 'pv', 'pm', 'sessao' ou nada.");
+  return run(a);
+};
+const grupoVinculos = async (actor, lista) => { const D = await load(DB); return lista ? D.setBonds(resolveActor(actor), lista) : D.openBonds(resolveActor(actor)); };
+const grupoReputacao = async (alvo = '', opts) => { const D = await load(DB); return alvo && opts ? D.addReputation(alvo, opts) : D.openReputation(); };
 const grupoLevel = async () => { const g = await load(G); return g.groupLevel(g.groupMembers()); };
 const grupoStash = async () => (await load(G)).getStash();
 const grupoSkills = async () => (await load(G)).groupSkills();
@@ -398,6 +408,8 @@ const msComplexo = async (refs, id = '', opts = {}) => {
   return id ? C.startComplexHazard(msRefs(refs), id, { extra: opts.percebeu ? msRefs(opts.percebeu) : [], size: Number(opts.tamanho) || 0 }) : C.setupComplex(msRefs(refs));
 };
 const msMasmorra = async (refs, opts = {}) => (await load('./perigos/masmorra-actions.js')).startDungeon(msRefs(refs), opts);
+const msCartas = async (refs, opts) => { const C = await load('./perigos/cartas-actions.js'); return opts ? C.startCards(msRefs(refs), opts) : C.openCards(msRefs(refs)); };
+const msTabela = async (id = 'nome') => (await load('./mestre/tabelas-rules.js')).drawTable(id);
 const msInteligente = async categoria => (await load('./mestre/itens-actions.js')).rollSmartItem(categoria);
 const msAmaldicoar = async (item, id = '') => { const X = await load('./mestre/itens-actions.js'); return id === false ? X.liftCurses(item) : X.curseItem(item, id); };
 const cbActor = ref => { const a = ref?.actor ?? ref; if (!a) throw new Error('T20 Toolkit: informe o personagem.'); return a; };
@@ -487,6 +499,9 @@ export function apiEntries(base = {}) {
     ['grupo.skills', grupoSkills, 'skills() → perícias que algum membro tem.'],
     ['grupo.papel', grupoPapel, "papel(actor, 'xerife', pericia?) dá um papel do grupo (regra opcional); '' tira, sem nada abre a janela."],
     ['grupo.objetivo', grupoObjetivo, "objetivo(actor, acao?) abre o objetivo heroico (regra opcional) ou faz a ação: 'beneficio', 'penalidade', 'fimDaAventura'."],
+    ['grupo.heroico', grupoHeroico, "heroico(actor, acao?) abre os pontos heroicos (regra opcional) ou faz a ação: 'ponto', 'protecao', 'pv', 'pm'; heroico(null, 'sessao') começa a sessão."],
+    ['grupo.vinculos', grupoVinculos, 'vinculos(actor, lista?) abre os vínculos (regra opcional) ou grava [{ nome, emocoes }].'],
+    ['grupo.reputacao', grupoReputacao, 'reputacao(alvo?, { valor, hostil }?) abre a reputação do grupo (regra opcional) ou cria uma entrada.', true],
     ['grupo.add', grupoAdd, 'add(actor) põe no grupo.', true],
     ['grupo.remove', grupoRemove, 'remove(actor) tira do grupo.', true],
     ['grupo.rest', grupoRest, 'rest() abre o descanso do sistema com todo o grupo.', true],
@@ -584,6 +599,8 @@ export function apiEntries(base = {}) {
     ['mestre.perigoComplexo', msComplexo, "perigoComplexo(alvos, 'avalanche'|'sala'|'tempestade'|'vento'|'pantano'|'cataclismo'|'biblioteca'|'briga'|'ciclone'|'construcao'|'grama'|'esgoto'|'labirinto'|'naufragio'|'pesquisa'|'areia', { percebeu: alvos, tamanho: 0 }) posta o perigo por rodadas; tamanho é a posição na lista de tamanhos; sem o nome abre a janela.", true],
     ['mestre.lugar', async (id = '') => (await load('./mestre/lugares-actions.js')).setPlace(id), "lugar('caos'|'vectora'|'salistick'|'galrasia') marca o lugar na cena vista (Atlas de Arton); lugar() tira.", true],
     ['mestre.masmorra', msMasmorra, 'masmorra(alvos, { nome }) posta o cartão de exploração: encontro, barulho, tempo e noite de sono.', true],
+    ['mestre.cartas', msCartas, "cartas(alvos, { naipes, camaras }) posta a masmorra de cartas; sem opções abre a janela. Naipes: copas, ouros, espadas, paus.", true],
+    ['mestre.tabela', msTabela, "tabela('taverna') sorteia uma tabela de improviso → { label, text }. 'nome' é o nome da taverna.", true],
     ['mestre.itemInteligente', msInteligente, "itemInteligente('menor'|'medio'|'maior'|'artefato') sorteia atributos, sentidos, poderes, PM e ego.", true],
     ['mestre.amaldicoar', msAmaldicoar, "amaldicoar(item, 'temeraria'?) põe uma maldição no item (sem nome: sorteia); amaldicoar(item, false) tira todas.", true],
     ['combate.critico', cbCritico, "critico(alvo, { mirar: 'perna'|'braco'|'tronco'|'cabeca', tipos: ['corte'], mult: 2 }) sorteia um efeito crítico."],

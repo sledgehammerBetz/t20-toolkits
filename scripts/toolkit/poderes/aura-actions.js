@@ -13,7 +13,7 @@ import { isActiveGM } from '../core/socket.js';
 import { enabled, sceneKey } from './poderes-actions.js';
 import { installDevoto, syncMedo } from './aura-devoto.js';
 import { installAuraModelo } from './aura-modelo.js';
-import { AURA_NAME, isAuraSource, auraRadius, auraAmount, burnsIn, planAura, diffMirrors, isDamage } from './aura-rules.js';
+import { AURA_NAME, isAuraSource, auraRadius, auraAmount, burnsIn, healHurts, planAura, diffMirrors, isDamage } from './aura-rules.js';
 
 const auraFlag = e => e?.flags?.[MODULE_ID]?.aura ?? null;
 const car = actor => Number(actor?.system?.atributos?.car?.value) || 0;
@@ -94,6 +94,10 @@ export function queueSync() {
 /* ---------- início do turno do paladino ---------- */
 
 const isAlly = (source, t) => t.disposition === source.disposition;
+const hurtByHeal = a => healHurts({
+  tipo: a?.system?.detalhes?.tipo, race: a?.system?.detalhes?.raca,
+  powers: [...(a?.items ?? [])].filter(i => i.type === 'poder').map(i => i.name)
+});
 
 /** Cartão do início do turno. Devolve null se não houver nada a fazer. */
 export function turnCardData(source) {
@@ -112,7 +116,7 @@ async function postTurnCard(source) {
   if (!d) return;
   const btn = (kind, t, label) => `<button type="button" data-t20tk-aura="${kind}" data-token="${escapeHtml(t.uuid)}" data-amount="${d.amount}"><i class="fa-solid ${kind === 'heal' ? 'fa-heart' : 'fa-sun'}" inert></i> ${escapeHtml(label)}</button>`;
   const html = [
-    d.heal.length ? `<p class="t20tk-chat-sub">Aura de Cura (${d.amount} PV)</p>${d.heal.map(t => btn('heal', t, t.name)).join('')}` : '',
+    d.heal.length ? `<p class="t20tk-chat-sub">Aura de Cura (${d.amount} PV)</p>${d.heal.map(t => (hurtByHeal(t.actor) ? btn('burn', t, `${t.name} (sofre dano de luz)`) : btn('heal', t, t.name))).join('')}` : '',
     d.burn.length ? `<p class="t20tk-chat-sub">Aura Ardente (${d.amount} de luz)</p>${d.burn.map(t => btn('burn', t, t.name)).join('')}` : '',
     d.notes.map(n => `<p class="t20tk-chat-note">${escapeHtml(n)}</p>`).join('')
   ].join('');

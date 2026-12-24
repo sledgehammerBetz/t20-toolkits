@@ -151,6 +151,9 @@ Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', 
 | `grupo.skills` | skills() → perícias que algum membro tem. |
 | `grupo.papel` | papel(actor, 'xerife', pericia?) dá um papel do grupo (regra opcional). '' tira; sem nada abre a janela. |
 | `grupo.objetivo` | objetivo(actor, acao?) abre o objetivo heroico (regra opcional) ou faz a ação: 'beneficio', 'penalidade', 'fimDaAventura'. |
+| `grupo.heroico` | heroico(actor, acao?) abre os pontos heroicos (regra opcional) ou faz a ação: 'ponto', 'protecao', 'pv', 'pm'. heroico(null, 'sessao') começa a sessão. |
+| `grupo.vinculos` | vinculos(actor, lista?) abre os vínculos (regra opcional) ou grava [{ nome, emocoes }]. |
+| `grupo.reputacao` | reputacao(alvo?, { valor, hostil }?) abre a reputação do grupo (regra opcional) ou cria uma entrada. **mestre** |
 | `grupo.add` | add(actor) põe no grupo. **mestre** |
 | `grupo.remove` | remove(actor) tira do grupo. **mestre** |
 | `grupo.rest` | rest() abre o descanso do sistema com todo o grupo. **mestre** |
@@ -338,6 +341,8 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.perigoComplexo` | perigoComplexo(alvos, 'avalanche' \| 'sala' \| 'tempestade' \| 'vento' \| 'pantano' \| 'cataclismo' \| 'biblioteca' \| 'briga' \| 'ciclone' \| 'construcao' \| 'grama' \| 'esgoto' \| 'labirinto' \| 'naufragio' \| 'pesquisa' \| 'areia', { percebeu: alvos, tamanho: 0 }): perigo por rodadas; `tamanho` é a posição na lista de tamanhos (0 é o menor). Sem o nome abre a janela. |
 | `mestre.lugar` | lugar('caos' \| 'vectora' \| 'salistick' \| 'galrasia') marca o lugar na cena vista (Atlas de Arton); lugar() tira. |
 | `mestre.masmorra` | masmorra(alvos, { nome }): cartão de exploração com encontro, barulho, tempo e noite de sono. |
+| `mestre.cartas` | cartas(alvos, { naipes: ['copas', 'paus'], camaras: 6 }) posta a masmorra de cartas; sem opções abre a janela. **mestre** |
+| `mestre.tabela` | tabela('taverna') sorteia uma tabela de improviso → { label, text }. 'nome' é o nome da taverna. **mestre** |
 | `mestre.itemInteligente` | itemInteligente('menor' \| 'medio' \| 'maior' \| 'artefato'): sorteia o item e mostra só ao mestre. |
 | `mestre.amaldicoar` | amaldicoar(item, 'temeraria'?): põe uma maldição no item; sem o nome, sorteia. amaldicoar(item, false) tira todas. |
 | `mestre.vectora` | vectora(alvos) abre a janela; vectora(alvos, 'milicia'\|'catedral'\|'garganta') rola a incursão com as melhores chances; vectora([], 'encontro', { force }) rola o encontro do dia (Uma Visita a Vectora). **mestre** |

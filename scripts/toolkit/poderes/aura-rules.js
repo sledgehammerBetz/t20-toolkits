@@ -26,6 +26,9 @@ export const auraAmount = car => 5 + (Number(car) || 0);
 /** Criaturas afetadas pela Aura Ardente. */
 export const burnsIn = tipo => ['esp', 'mor'].includes(tipo);
 
+/** A Aura de Cura é um efeito mágico de luz: fere mortos-vivos e osteon, até o próprio paladino (STR, Dragão Brasil 213). */
+export const healHurts = ({ tipo = '', race = '', powers = [] } = {}) => tipo === 'mor' || fold(race).startsWith('osteon') || powers.some(p => fold(p) === 'natureza esqueletica');
+
 /**
  * Quem deve ter a cópia de cada aura.
  * @param {Array<{id, disposition, radius}>} sources   tokens de paladino com a aura ativa

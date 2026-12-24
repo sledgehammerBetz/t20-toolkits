@@ -359,6 +359,8 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Visita a Vectora:** com o lugar da cena em Vectora, o botão rola o encontro do dia (p. 37), as incursões de cinco testes (Milícia, Catedral Invertida e Garganta do Caos: o grupo escolhe quem faz cada teste, as perdas de PV e PM máximos vão para a ficha e o tesouro abre no Grupo), o torneio do Circo da Verdade e a audiência com o Conselho.
 - **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), e dez de Ameaças de Arton (biblioteca em ruínas, briga de taverna, ciclone arcano, construção em colapso, grama carnívora, inundação de esgoto, labirinto, naufrágio, pesquisa e tempestade de areia, alguns com escolha de tamanho), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
 - **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
+- **Masmorra de cartas** (Dragão Brasil 224): escolha quem mora ali (cultistas, bandidos, kobolds ou mortos-vivos) e quantas câmaras. O cartão, só do mestre, puxa a carta de cada corredor e câmara. **Oráculo dos Deuses** (Dragão Brasil 225) sorteia a divindade e a bênção ou maldição, que entra na ficha dos marcados e sai ao encerrar.
+- **Improviso** (Dragão Brasil 218): nome e detalhes de taverna, rumor, problema, viagem, câmara, tesouro e habitante de masmorra.
 - **Itens estranhos:** sorteia um item inteligente (atributos, sentidos, poderes, PM e ego) ou põe até três maldições num item de quem está marcado (Heróis de Arton p. 269 e 271). O cartão vai só para o mestre; Temerária, Desleixado, Exaustivo e Desengonçado mudam os números da ficha, e as outras são lembretes.
 - **Aventura:** sorteia um enredo e as cartas que ele pede, como no Baralho de Aventuras. Dá para escolher o enredo e mandar o resultado ao chat só para o mestre.
 - **Nomes:** sorteia nomes por raça e gênero (12 raças) e, com **Dar aos marcados**, renomeia os tokens de NPC marcados.
@@ -394,6 +396,14 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 - **Morte alternativa**, **Lesões** e **Desafiando a Morte:** trocam a queda a 0 PV dos personagens; os cartões trazem o teste de Constituição e os primeiros socorros.
 - **Ameaças e morte** (Ameaças de Arton p. 375): inimigos a 0 PV não sangram; no fim do combate, lacaios morrem e solos e especiais têm 50% de chance de estar vivos.
 - **Defesa Épica**, **Armas leves e ágeis** e **Lancinante revisado:** o sistema já faz, mas escondia a opção.
+
+**Dragão Brasil**, cada regra com a sua chave, todas desligadas de início:
+
+- **Iniciativa simplificada** (DB 213): valor fixo ao entrar no combate, Iniciativa mais três vezes a Destreza; no empate, o personagem age antes.
+- **Sucesso custoso** (DB 213): quem falha por 5 ou menos pode pagar 3 PM para passar, uma vez por cena. O custo pode subir por patamar.
+- **Pontos heroicos** (DB 214) e **Vínculos** (DB 215): botões na janela Grupo e, no menu da rolagem no chat, as opções de gastar o ponto ou evocar o vínculo no teste.
+- **Condições novas** (DB 219): 21 condições, com as reações entre elas, no menu do token. Pede para recarregar o mundo.
+- **Reputação** (DB 226): a lista de quem conhece o grupo, com o valor e o título, na janela Grupo.
 
 **Magia de deus rival** (Deuses de Arton p. 64), desligada de início: avisa o mestre quando um devoto lança uma magia com o nome de outro deus, com o botão que pede o teste de Religião.
 

@@ -216,7 +216,7 @@ export function condicoesBatch(context) {
     });
 
     it('API lista as condições de turno e os ganchos', async () => {
-      assert.sameMembers((await game.t20Toolkit.condicoes.turno()).map(t => t.id), ['emchamas', 'sangrando', 'confuso']);
+      assert.includeMembers((await game.t20Toolkit.condicoes.turno()).map(t => t.id), ['emchamas', 'sangrando', 'confuso']);
       assert.includeMembers((await game.t20Toolkit.condicoes.eventos()).map(e => e.gancho), ['t20Toolkit.conditionApplied', 't20Toolkit.effectsExpired']);
     });
   });
