@@ -35,6 +35,7 @@ import {
   pendingSustain, SUSTAIN_MODES, BOOK
 } from './magias-rules.js';
 
+import { askCastChecks, installDificil } from './dificil-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 export const SETTING_PM = 'magiasPM';
@@ -493,6 +494,7 @@ async function onRoll(payload) {
   const castId = message?.flags?.[MODULE_ID]?.[CAST_FLAG];
   const actor = payload.actor;
   if (message?.flags?.[MODULE_ID]?.[RITUAL_FLAG] && actor?.isOwner && payload.item) await settleRitual(actor, payload.item, message).catch(log);
+  if (actor?.isOwner && payload.item && isSpell(payload.item)) await askCastChecks(actor, payload.item, message, castId ?? '').catch(log);
   if (!castId || !actor?.isOwner || activeOf(actor)[castId]) return;
   const itemData = message.flags?.tormenta20?.itemData ?? {};
   const rec = castingRecord({
@@ -730,6 +732,7 @@ export function installMagias() {
   if (installed) return;
   installed = true;
   registerUseGate('magias', pmGate);
+  installDificil();
   try { wrapTemplate(); } catch (error) { log(error); }
   Hooks.once('ready', () => { try { wrapTemplate(); } catch (error) { log(error); } });
   Hooks.on('renderAbilityUseDialog', (app, html) => { try { onAbilityDialog(app, html); } catch (error) { log(error); } });

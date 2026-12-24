@@ -17,6 +17,7 @@
  *   (encantos-chat.js); a magia da Conjuradora é guardada pela aba de melhorias.
  */
 import { MODULE_ID } from '../../constants.js';
+import { installAcessorios, isEquipped as equipped } from './acessorios.js';
 import { installEncantosChat, storedSpell, storeSpell, clearStored } from './encantos-chat.js';
 import { escapeHtml } from '../core/t20.js';
 import { isActiveGM } from '../core/socket.js';
@@ -333,7 +334,6 @@ export function onRenderItemSheet(app, html) {
 
 /** Limite de itens mágicos entre armaduras, escudos e acessórios (Tormenta20 1ª edição, p. 319). */
 export const MAGIC_LIMIT = 3;
-const equipped = item => !!(item?.system?.equipado || item?.system?.equipado2?.slot > 0);
 
 /** Itens mágicos equipados que contam no limite (armas, poções e pergaminhos não contam). */
 export const magicWorn = actor => [...(actor?.items ?? [])]
@@ -389,4 +389,5 @@ export function installMelhorias() {
   Hooks.on('updateItem', onUpdateItem);
   Hooks.on('createItem', onCreateItem);
   installEncantosChat();
+  installAcessorios();
 }

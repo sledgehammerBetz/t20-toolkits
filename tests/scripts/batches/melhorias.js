@@ -353,6 +353,20 @@ export function melhoriasBatch(context) {
       assert.equal(CR.missingRequirement('bib-x', req, ['bib-x'], k => k), 'bib-x exige golden ou gems.');
     });
 
+    it('Medalhão de Lena cura 100 PV ao cair, uma vez por dia (JdA p. 345); demora de uso é lida do texto', async () => {
+      const L = await tk('melhorias/acessorios.js');
+      const actor = await Actor.create({ name: 'Teste Lena', type: 'character' });
+      try {
+        await actor.createEmbeddedDocuments('Item', [{ name: 'Medalhão de Lena', type: 'equipamento', system: { equipado: 1 } }]);
+        const max = actor.system.attributes.pv.max;
+        await actor.update({ 'system.attributes.pv.value': max });
+        assert.isNull(await L.lenaRescue(actor, max), 'sem queda não há uso');
+        assert.equal(L.wearDelay('Você recebe +5 PM (somente após um dia de uso).'), 'dia');
+        assert.equal(L.wearDelay('Os efeitos só se ativam após uma semana de uso.'), 'semana');
+        assert.equal(L.wearDelay('Só funciona uma vez por dia.'), '');
+      } finally { await actor.delete(); }
+    });
+
     it('com a Biblioteca ativa, as melhorias e encantos de Heróis entram na aba e na Forja', async function () {
       if (!game.modules.get('biblioteca-de-arton')?.active) this.skip();
       const A = await tk('melhorias/compendio-actions.js');

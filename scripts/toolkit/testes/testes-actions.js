@@ -409,12 +409,13 @@ const docActor = doc => (doc?.documentName === 'Actor' ? doc : doc?.actor ?? nul
 /** Bônus da manobra de um lado, com os poderes da ficha e a arma usada (rules.maneuverBonus). */
 function maneuverSide(actor, id, role, weapon = null) {
   const powers = actorPowers(actor).map(p => ({ name: p.name, tormenta: fold(p.system?.subtipo) === 'tormenta' }));
-  const balanced = Object.values(weapon?.system?.upgrades ?? {}).includes('balanced');
-  const thorny = [...(actor.items ?? [])].some(i => i.type === 'equipamento' && ['leve', 'pesada'].includes(i.system?.tipo) && (i.system?.equipado || i.system?.equipado2?.slot > 0)
-    && Object.values(i.system?.upgrades ?? {}).includes('thorny'));
+  const upgrades = item => Object.values(item?.system?.upgrades ?? {});
+  const worn = [...(actor.items ?? [])].filter(i => i.type === 'equipamento' && (i.system?.equipado || i.system?.equipado2?.slot > 0));
+  const thorny = worn.some(i => ['leve', 'pesada'].includes(i.system?.tipo) && upgrades(i).includes('thorny'));
   return maneuverBonus(id, {
     thorny: thorny ? Number(actor.system?.atributos?.for?.value) || 0 : 0,
-    role, size: maneuverModifier(actor.system?.tracos?.tamanho), powers, weapon: weapon ? { name: weapon.name, balanced } : null
+    slick: worn.some(i => upgrades(i).includes('slick')),
+    role, size: maneuverModifier(actor.system?.tracos?.tamanho), powers, weapon: weapon ? { name: weapon.name, balanced: upgrades(weapon).includes('balanced'), destructive: upgrades(weapon).includes('destructive') } : null
   });
 }
 
@@ -443,7 +444,12 @@ export async function requestOpposed({ actor = null, target = null, pair = null,
   if (!a || !b) throw new Error('T20 Toolkit: selecione quem testa e marque o oponente.');
   const man = maneuver ?? p?.maneuver ?? '';
   if (man) { skill ??= 'luta'; targetSkill ??= 'luta'; }
-  const ka = skill ?? p?.a, kb = targetSkill ?? p?.b ?? ka;
+  const ka = skill ?? p?.a;
+  let kb = targetSkill ?? p?.b ?? ka;
+  if (!targetSkill && p?.bOr) {
+    const value = k => Number(docActor(b)?.system?.pericias?.[k]?.value) || 0;
+    if (value(p.bOr) > value(kb)) kb = p.bOr;
+  }
   if (!ka) throw new Error('T20 Toolkit: escolha a perícia (skill) ou um par (pair).');
   const sa = sideOf(a, ka), sb = sideOf(b, kb);
   let follow = '';

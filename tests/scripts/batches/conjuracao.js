@@ -195,6 +195,23 @@ export function conjuracaoBatch(context) {
       await waitFor(() => !M.activeCastings(maga).some(c => c.id === id2), { what: 'limpar a segunda' });
     });
 
+    it('conjurar em dificuldade: CD por condição e armadura, e o cartão dos testes (JdA p. 170–171)', async () => {
+      const D = await tk('magias/dificil-rules.js');
+      const A = await tk('magias/dificil-actions.js');
+      assert.deepEqual(D.castChecks({ cost: 3, statuses: ['caido'] }).map(c => [c.skill, c.dc]), [['vont', 18]]);
+      assert.deepEqual(D.castChecks({ cost: 3, statuses: ['caido', 'agarrado'] }).map(c => c.dc), [23], 'vale só a pior condição');
+      assert.deepEqual(D.castChecks({ cost: 1, arcane: true, armor: 'pesada', penalty: 5 }).map(c => [c.skill, c.dc, c.mod]), [['mist', 21, -5]]);
+      assert.isEmpty(D.castChecks({ cost: 1, arcane: true, armor: 'leve', bard: true }), 'bardo de armadura leve');
+      assert.isEmpty(D.castChecks({ cost: 1, arcane: true, armor: 'pesada', exempt: true }));
+      await maga.toggleStatusEffect('caido', { active: true });
+      try {
+        const card = await A.askCastChecks(maga, spell, { flags: { tormenta20: { itemData: { ativacao: { custo: 1 } } } } });
+        assert.exists(card, 'caída: o cartão sai');
+        const next = await A.rollCastCheck(card.id, 'concentracao', { shiftKey: true });
+        assert.include(['perdida', 'lancada'], D.castOutcome(next));
+      } finally { await maga.toggleStatusEffect('caido', { active: false }); }
+    });
+
     it('Painel de Automações abre com a ficha', async () => {
       const app = await P.openPainel({ actor: maga });
       await waitFor(() => app.rendered, { what: 'o painel' });

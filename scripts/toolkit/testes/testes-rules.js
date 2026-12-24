@@ -237,7 +237,7 @@ export function damageText(total, mult) {
 
 /* ---------- teste oposto (flags.t20-toolkit.opposedTest) ---------- */
 
-/** Pares comuns (o primeiro testa, o segundo resiste). */
+/** Pares comuns (o primeiro testa, o segundo resiste). `bOr`: quem resiste usa esta perícia quando ela é maior. */
 export const OPPOSED_PAIRS = Object.freeze([
   Object.freeze({ id: 'enganar', label: 'Enganação × Intuição', a: 'enga', b: 'intu' }),
   Object.freeze({ id: 'esconder', label: 'Furtividade × Percepção', a: 'furt', b: 'perc' }),
@@ -249,7 +249,8 @@ export const OPPOSED_PAIRS = Object.freeze([
   Object.freeze({ id: 'fintar', label: 'Fintar: Enganação × Reflexos', a: 'enga', b: 'refl' }),
   Object.freeze({ id: 'impressionar', label: 'Impressionar: Atuação × Vontade', a: 'atua', b: 'vont' }),
   Object.freeze({ id: 'atitude', label: 'Mudar atitude: Diplomacia × Vontade', a: 'dipl', b: 'vont' }),
-  Object.freeze({ id: 'ocultar', label: 'Ocultar: Ladinagem × Percepção', a: 'ladi', b: 'perc' })
+  Object.freeze({ id: 'ocultar', label: 'Ocultar: Ladinagem × Percepção', a: 'ladi', b: 'perc' }),
+  Object.freeze({ id: 'contramagica', label: 'Contramágica (Dissipar Magia): Misticismo × Misticismo ou Vontade', a: 'mist', b: 'mist', bOr: 'vont' })
 ]);
 
 /**
@@ -281,10 +282,11 @@ const IMPROVED = Object.freeze({
 /**
  * Bônus de um lado numa manobra: { mod, parts: [{ label, value }], follow }. `role`: 'a' (quem testa) ou 'b'.
  * `powers`: [{ name, tormenta }]; `weapon`: { name, balanced } da arma usada (só do lado A). `size`: modificador de tamanho.
+ * `destructive`: a arma tem Destruidora (JdA p. 335); `slick`: armadura ou escudo Escorregadio (JdA p. 338).
  * `thorny`: Força de quem veste armadura Espinhosa (0 sem ela): fere quem agarra ou é agarrado (JdA p. 165).
  * `follow`: o que o poder "Aprimorado" deixa fazer depois de vencer.
  */
-export function maneuverBonus(id, { role = 'a', size = 0, powers = [], weapon = null, thorny = 0 } = {}) {
+export function maneuverBonus(id, { role = 'a', size = 0, powers = [], weapon = null, thorny = 0, slick = false } = {}) {
   const parts = [];
   const add = (label, value) => { if (value) parts.push({ label, value }); };
   const have = name => powers.some(p => fold(p.name).trim() === name);
@@ -298,6 +300,7 @@ export function maneuverBonus(id, { role = 'a', size = 0, powers = [], weapon = 
   if (attacking && key && have(key)) { add(label, 2); follow = `${label}: ${after}`; }
   if (attacking && weapon && !grapple) {
     if (weapon.balanced) add('Equilibrada', 2);
+    if (weapon.destructive && id === 'quebrar') add('Destruidora', 2);
     const name = fold(weapon.name).trim();
     const versatile = Object.keys(VERSATILE).find(k => name.startsWith(k));
     if (versatile && VERSATILE[versatile].includes(id)) add('arma versátil', 2);
@@ -306,6 +309,7 @@ export function maneuverBonus(id, { role = 'a', size = 0, powers = [], weapon = 
   if (holding && have('maos membranosas')) add('Mãos Membranosas', rubra);
   const resisting = id === 'soltar' ? role === 'a' : role === 'b';
   if (resisting && grapple && have('desejo de liberdade')) add('Desejo de Liberdade', 5);
+  if (resisting && grapple && slick) add('Escorregadio', 10);
   if (resisting && have('legiao aberrante')) add('Legião Aberrante', rubra);
   if (id === 'agarrar' && thorny > 0) follow = `Armadura Espinhosa: ${int(thorny)} de dano de perfuração no outro agora e no início de cada turno de quem a veste, enquanto durar.`;
   return { mod: parts.reduce((s, p) => s + p.value, 0), parts, follow };
