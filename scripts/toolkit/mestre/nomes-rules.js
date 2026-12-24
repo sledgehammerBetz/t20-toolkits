@@ -21,13 +21,25 @@ export const NAME_TABLES = Object.freeze({
   trog: { label: 'Trog', f: list('Arxsa Bakzha Chask Darsza Jacha Shuruh Thuji Urla'), m: list('Atszo Bhaz Crosk Drurg Glulg Orzok Qrux Truusz') }
 });
 
+/** Mais nomes, sem coluna de gênero (Heróis de Arton p. 96–97): entram quando o gênero é "Qualquer". */
+export const MORE_NAMES = Object.freeze({
+  humano: list('Hekker Dinlana Mouvo Khalmyrian Pidder Baziare Vikkander Andara Darezio Natuwa Orsen Kevan Tariana Valk Ergol Rilena Neria Vosser Zilth Xandara Belazio Egriana Molden Nilga Phadra Riales Portina Holdavir Yohll Astri Merthik Zasdre Agnigg Shivar'),
+  anao: list('Bobrum Arthoram Dharumm Dharva Khodharann Thyrmah Movadhimm Kharadhan Vosthanum Dhenomm Khetradann Vorthrerem Theratra Mondhom Dhozardhum Hiradramm Ghoridri Mondharum Dhervadhara Heredrimatrim Dhorelonn Khedrurenn Thovattor Mortherimm Vothramin Gaudrimm Darandor Vormmir Dondarann Thammira Gadhara Rhommar Drovathir Bovidharimm'),
+  dahllan: list('Calixta Tulipa Briara Nalia Íris Lily Suyane Rennia Asteria Dahl Ione Estrelícia Fresia Ianth Gardenia Ninfania Zandedia Dianthia Calen Neruma Flora Gerbera Hortensia Ixare Choe Trelitzia Echaea Alpinia Limeria Crisântemo Ergilla Hedera Ocarya Lisana'),
+  elfo: list('Assalan Dandalla Thissalorian Yollaria Mivandre Aerillodala Phasdalian Govandar Morvalane Cissalia Erhamadoren Tallamasser Nielerendalan Yavallan Manalliare Ellanva Gillianare Narallandan Ansalloron Ollarandhan Gandolarane Glorillaniavar Nidallarian Denore Allava Ceris Mantalla Dallantalla Talleslena Allarandre Vallissaris Nillandra Missariel Yanara'),
+  goblin: list('Molon Kralik Tarak Blakon Xismo Zakor Takor Tuzu Tapak Kinika Tavog Golak Bogg Zitt Vulma Karcar Gogola Gork Pakkug Dondon Raska Digg Pottak Kazunk Bink Fahuk Matran Xesto Kovvo Badum Geria Kekke Orgg Nithuk'),
+  hynne: list('Dulla Donatto Minna Colita Melano Ortho Guévio Lelia Diggo Bolim Everla Nando Moringa Basil Tenga Malvio Tom Dida Gelisa Binoto Tutu Lanito Aggario Prilla Poltan Bilda Moira Vanne Gombo Erdesta Lazzo Pimb Orrs Ollir'),
+  minotauro: list('Caius Lorcus Crassis Tissius Mantorio Astilus Khoskar Blarandus Taelio Cradus Zhabur Halssinos Ianaris Iosalis Tarkan Erius Eradorio Ocretio Maxandus Issius Lekariu Pallis Ghandor Quindalio Spurtius Pondus Sarius Tenalidis Lortamus Gaellio Daxidus Flanattus Maxxius Avenius'),
+  qareen: list('Narav Quedan Sarid Ahtan Alzon Maquet Arid Bihalla Tahid Ubb Rahllira Jehel Murad Zilla Hesan Pharid Narud Suhed Dazalid Zorima Quotora Ynari Jolid Tazif Palan Zaldonay Alnari Jeddar Ishazar Belnira Haddan Olara Persite Razzi')
+});
+
 export const GENDERS = Object.freeze({ '': 'Qualquer', f: 'Feminino', m: 'Masculino' });
 
 /** Todos os nomes possíveis de uma raça e coluna ('' = as duas; coluna que não existe cai na outra). */
 export function namePool(race, gender = '') {
   const t = NAME_TABLES[race] ?? NAME_TABLES.humano;
   if (t.nouns) return t.nouns.flatMap(([noun, g]) => t.epithets.map(([f, m]) => `${noun} ${g === 'm' ? m ?? f : f}`));
-  return gender && t[gender] ? [...t[gender]] : [...(t.f ?? []), ...(t.m ?? [])];
+  return gender && t[gender] ? [...t[gender]] : [...new Set([...(t.f ?? []), ...(t.m ?? []), ...(MORE_NAMES[race] ?? [])])];
 }
 
 /** `count` nomes sorteados, sem repetir enquanto houver, fora os de `used`. `random`: () => [0, 1). */

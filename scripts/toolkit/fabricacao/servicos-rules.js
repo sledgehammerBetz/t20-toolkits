@@ -16,11 +16,28 @@ export const FARES = Object.freeze([
 ]);
 export const HEALER_PRICE = 5;
 
+/**
+ * Pequenos luxos (Heróis de Arton p. 229 e 239). `days`: por quantos dias vale (1 = hoje); sem ele, até o fim da aventura.
+ * `use`: bônus que aparece desmarcado na janela de uso; `dice`: quantos dados de auxílio; `pm`: PM máximos.
+ */
+export const TREATS = Object.freeze([
+  Object.freeze({ id: 'banho', label: 'Banho quente', price: 10, days: 2, use: 'skill', key: 'roll', value: '1d6', text: '+1d6 no próximo teste de resistência, até o fim de amanhã.' }),
+  Object.freeze({ id: 'bigode', label: 'Bigode encerado', price: 20, days: 1, text: 'A primeira criatura inteligente que usar contra você um efeito com teste de Vontade faz antes um teste de Vontade (CD Car) ou perde a ação. Uma vez por cena.' }),
+  Object.freeze({ id: 'instrucao', label: 'Instrução marcial', price: 300, dice: '1d4', use: 'attack', key: 'ataque', value: '1d4', text: 'Gaste 1d4 para somar num teste de ataque, até o fim da aventura.' }),
+  Object.freeze({ id: 'maquiagem', label: 'Maquiagem profissional', price: 30, days: 1, text: 'No primeiro teste de Diplomacia para mudar atitude de cada cena, role dois dados e use o melhor.' }),
+  Object.freeze({ id: 'opera', label: 'Ópera', price: 200, pm: '1d4', skills: ['atua', 'conh'], text: '+1d4 PM até o fim da aventura, para quem é treinado em Atuação ou Conhecimento.' }),
+  Object.freeze({ id: 'sarau', label: 'Sarau informativo', price: 150, dice: '1d4', use: 'skill', key: 'roll', value: '1d4', text: 'Gaste 1d4 para somar num teste de Conhecimento ou Nobreza, até o fim da aventura.' })
+]);
+
 const whole = (v, min = 1) => Math.max(min, Math.floor(Number(v) || 0));
 const money = v => Math.round(v * 100) / 100;
 
 /** Orçamento: { title, price, detail, note?, rest?, care? } ou null. */
-export function serviceQuote(kind, { stay = 'comum', care = false, fare = 'terrestre', km = 1, pm = 1 } = {}) {
+export function serviceQuote(kind, { stay = 'comum', care = false, fare = 'terrestre', km = 1, pm = 1, treat = 'banho' } = {}) {
+  if (kind === 'treat') {
+    const t = TREATS.find(x => x.id === treat);
+    return t ? { title: t.label, price: t.price, detail: t.label.toLowerCase(), note: t.text, treat: t } : null;
+  }
   if (kind === 'stay') {
     const s = STAYS.find(x => x.id === stay);
     return s ? { title: `Estadia ${s.label.toLowerCase()}`, price: money(s.price + (care ? HEALER_PRICE : 0)), detail: care ? 'uma noite, com curandeiro' : 'uma noite', rest: s.rest, care: !!care } : null;

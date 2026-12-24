@@ -1,6 +1,7 @@
 /**
  * Combate avançado e campanha avançada (Heróis de Arton cap. 4): efeitos críticos, falhas críticas, morte alternativa,
- * lesões, Desafiando a Morte, ataques de oportunidade, masmorra, papéis, objetivos heroicos e culinária.
+ * lesões, Desafiando a Morte, ataques de oportunidade, masmorra, papéis, objetivos heroicos, culinária, itens
+ * inteligentes e amaldiçoados, pequenos luxos e estilos de jogo.
  * Personagem: Con 2. As regras da mesa voltam ao que eram no fim.
  */
 import { tk, makeActor, cleanup } from '../helpers.js';
@@ -121,6 +122,26 @@ export function combateBatch(context) {
       await PA.endGoalAdventure(bia);
       assert.isFalse(bia.statuses.has('vulneravel'));
       assert.equal(P.benefitBlock(PA.goalOf(bia)), '');
+    });
+
+    it('itens inteligentes, maldições e estilos de jogo', async () => {
+      const I = await tk('mestre/itens-rules.js'), X = await tk('mestre/itens-actions.js');
+      const high = I.smartItem('artefato', n => n);
+      assert.deepEqual([high.int, high.sab, high.car], [7, 8, 6], '18 dá +4');
+      assert.equal(high.ego, 50, '20 + 21 dos atributos + 3 menores + 2 maiores (4) + telepatia (2)');
+      const [sword] = await bia.createEmbeddedDocuments('Item', [{ name: 'Espada Estranha', type: 'arma' }]);
+      const base = bia.system.attributes.defesa.value;
+      await X.curseItem(sword, 'temeraria');
+      assert.equal(bia.system.attributes.defesa.value, base - 2);
+      await X.liftCurses(sword);
+      assert.equal(bia.system.attributes.defesa.value, base);
+      assert.isTrue(T.stylePatch('tatica').rules.opportunity);
+      assert.throws(() => T.stylePatch('outro'));
+    });
+
+    it('pequenos luxos: preço e PM da ópera', async () => {
+      const S = await tk('fabricacao/servicos-rules.js');
+      assert.deepEqual(S.TREATS.map(t => S.serviceQuote('treat', { treat: t.id }).price), [10, 20, 300, 30, 200, 150]);
     });
 
     it('culinária: custo, CD, tempero e bônus fixos do prato', () => {

@@ -387,6 +387,8 @@ const msComplexo = async (refs, id = '', opts = {}) => {
   return id ? C.startComplexHazard(msRefs(refs), id, { extra: opts.percebeu ? msRefs(opts.percebeu) : [] }) : C.setupComplex(msRefs(refs));
 };
 const msMasmorra = async (refs, opts = {}) => (await load('./perigos/masmorra-actions.js')).startDungeon(msRefs(refs), opts);
+const msInteligente = async categoria => (await load('./mestre/itens-actions.js')).rollSmartItem(categoria);
+const msAmaldicoar = async (item, id = '') => { const X = await load('./mestre/itens-actions.js'); return id === false ? X.liftCurses(item) : X.curseItem(item, id); };
 const cbActor = ref => { const a = ref?.actor ?? ref; if (!a) throw new Error('T20 Toolkit: informe o personagem.'); return a; };
 const cbCritico = async (ref, opts = {}) => (await load('./combate/criticos-actions.js')).postCritical(cbActor(ref), opts);
 const cbFalha = async (ref, valor = null) => (await load('./combate/criticos-actions.js')).postFumble(cbActor(ref), valor);
@@ -563,6 +565,8 @@ export function apiEntries(base = {}) {
     ['mestre.jornada', msJornada, "jornada(alvos, { need: 3|5|7, cd: 15|20|25|30 }) posta a Jornada pelos ermos (teste estendido aberto); sem opções abre a janela.", true],
     ['mestre.perigoComplexo', msComplexo, "perigoComplexo(alvos, 'avalanche'|'sala'|'tempestade', { percebeu: alvos }) posta o perigo por rodadas; sem o nome abre a janela.", true],
     ['mestre.masmorra', msMasmorra, 'masmorra(alvos, { nome }) posta o cartão de exploração: encontro, barulho, tempo e noite de sono.', true],
+    ['mestre.itemInteligente', msInteligente, "itemInteligente('menor'|'medio'|'maior'|'artefato') sorteia atributos, sentidos, poderes, PM e ego.", true],
+    ['mestre.amaldicoar', msAmaldicoar, "amaldicoar(item, 'temeraria'?) põe uma maldição no item (sem nome: sorteia); amaldicoar(item, false) tira todas.", true],
     ['combate.critico', cbCritico, "critico(alvo, { mirar: 'perna'|'braco'|'tronco'|'cabeca', tipos: ['corte'], mult: 2 }) sorteia um efeito crítico."],
     ['combate.falha', cbFalha, 'falha(actor, valor?) rola (ou usa o valor 1 a 100) na tabela de falhas críticas.'],
     ['combate.desafiar', cbDesafiar, 'desafiar(actor) desafia a morte até o fim da cena (regra opcional).'],

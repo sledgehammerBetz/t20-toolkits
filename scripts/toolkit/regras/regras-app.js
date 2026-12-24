@@ -7,7 +7,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { getTableRules, setTableRules, ATTRIBUTE_METHODS } from '../core/table-rules.js';
+import { getTableRules, setTableRules, ATTRIBUTE_METHODS, PLAY_STYLES, stylePatch } from '../core/table-rules.js';
 import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
 import { SETUP_SETTING, SETUP_OPTIONS, SETUP_STEPS, IMPACT, CREATION_PRESETS, PERFORMANCE_PROFILES, initialDraft, parseOptionValue,
   buildSetupPatch, overallImpact, profileValues, shouldAutoOpen } from '../core/setup-rules.js';
@@ -78,8 +78,10 @@ const ONOFF = [{ value: 'true', label: 'Ligada', tone: 'on' }, { value: 'false',
 /** Regras opcionais que o sistema Tormenta20 já faz, mas guarda numa configuração escondida. */
 const SYSTEM_OPTIONS = ['progressiveDefense', 'lightFinesseWeapons', 'lancinatingVersion'];
 
+const hasSystemOption = key => SYSTEM_OPTIONS.includes(key) && game.settings.settings.has(`tormenta20.${key}`);
+
 function systemPolicy(o) {
-  if (!game.settings.settings.has(`tormenta20.${o.key}`)) return '';
+  if (!hasSystemOption(o.key)) return '';
   return policy({ ...o, value: game.settings.get('tormenta20', o.key), action: 'setSystem' });
 }
 
@@ -96,6 +98,7 @@ export class RegrasApp extends ApplicationV2 {
       toggleAge: RegrasApp.#onToggleAge,
       setSetting: RegrasApp.#onSetSetting,
       setSystem: RegrasApp.#onSetSystem,
+      playStyle: RegrasApp.#onPlayStyle,
       setupOpen: RegrasApp.#onSetupOpen,
       setupNext: RegrasApp.#onSetupNext,
       setupBack: RegrasApp.#onSetupBack,
@@ -188,6 +191,9 @@ export class RegrasApp extends ApplicationV2 {
       ${policy({ key: 'polishedRound', title: 'Polida só na primeira rodada', source: 'JdA p. 166', text: 'A melhoria Polida dá +5 na Defesa apenas na primeira rodada de combate, mas o sistema deixa o bônus sempre ligado. Com isto, o Toolkit liga o efeito na rodada 1 e desliga nas outras e fora de combate. Em ambiente escuro, desligue o efeito à mão.', value: rules.polishedRound, gm, options: ONOFF })}
       ${policy({ key: 'upgradePrice', title: 'Preço das melhorias e encantos', source: 'JdA p. 164–167 e 334', text: 'Na aba de melhorias do item, trocar uma melhoria, o material especial ou um encanto refaz o preço: preço base + T$ 300 / 3.000 / 9.000 / 18.000 pelas melhorias, o material e T$ 18.000 / 36.000 / 72.000 pelos encantos. O preço base fica guardado no item e pode ser corrigido lá. A aba ganha um quadro com a conta, a CD extra de fabricação e os PM sacrificados.', value: rules.upgradePrice, gm, options: ONOFF })}
       <p class="t20tk-eyebrow">Combate avançado</p>
+      <section class="t20tk-policy"><header><h4>Estilos de jogo</h4><span class="t20tk-policy-src">Heróis p. 328</span></header>
+        <p class="t20tk-bz-note">Ligam de uma vez as regras que o livro sugere, e trocam os métodos de atributos quando ele pede. O que já estava ligado continua.</p>
+        <div class="t20tk-chips">${Object.entries(PLAY_STYLES).map(([id, s]) => `<button type="button" class="t20tk-chip" data-action="playStyle" data-style="${id}" title="${escapeHtml(s.text)}" ${gm ? '' : 'disabled'}>${escapeHtml(s.label)}</button>`).join('')}</div></section>
       ${policy({ key: 'critEffects', title: 'Efeitos críticos', source: 'Heróis p. 298', text: 'Acerto crítico de arma ganha um efeito extra, sorteado pelo tipo de dano e pela parte do corpo atingida. O cartão mostra o efeito e o mestre aplica.', value: rules.critEffects, gm, options: ONOFF })}
       ${policy({ key: 'aimedAttacks', title: 'Ataques mirados', source: 'Heróis p. 297', text: 'A janela do ataque ganha a linha <b>Mirar</b>: −5 para uma parte do corpo ou −10 para a cabeça, com o efeito da tabela se acertar.', value: rules.aimedAttacks, gm, options: ONOFF })}
       ${policy({ key: 'fumbles', title: 'Falhas críticas', source: 'Heróis p. 300', text: 'Um 1 natural no ataque rola na tabela de falhas críticas (d%), e o cartão traz o botão que aplica o efeito. <b>Primeiro ataque:</b> só o primeiro da rodada conta, para não punir quem ataca várias vezes.', value: rules.fumbles, gm,
@@ -251,11 +257,24 @@ export class RegrasApp extends ApplicationV2 {
     this.render();
   }
 
+  async #saveSystem(key, value) {
+    if (!game.user?.isGM || !hasSystemOption(key) || game.settings.get('tormenta20', key) === value) return;
+    await game.settings.set('tormenta20', key, value);
+    if (key === 'progressiveDefense') foundry.applications.settings.SettingsConfig.reloadConfirm({ world: true });
+  }
+
   static async #onSetSystem(event, target) {
     const { key, value } = target.dataset;
-    if (!game.user?.isGM || !SYSTEM_OPTIONS.includes(key)) return;
-    await game.settings.set('tormenta20', key, value === 'true' ? true : value === 'false' ? false : value);
-    if (key === 'progressiveDefense') foundry.applications.settings.SettingsConfig.reloadConfirm({ world: true });
+    await this.#saveSystem(key, value === 'true' ? true : value === 'false' ? false : value);
+    this.render();
+  }
+
+  static async #onPlayStyle(event, target) {
+    if (!game.user?.isGM) return;
+    const { rules, system } = stylePatch(target.dataset.style, getTableRules());
+    await this.#save(rules);
+    for (const [key, value] of Object.entries(system)) await this.#saveSystem(key, value);
+    ui.notifications.info(`Estilo ${PLAY_STYLES[target.dataset.style].label}: regras ligadas.`);
     this.render();
   }
 

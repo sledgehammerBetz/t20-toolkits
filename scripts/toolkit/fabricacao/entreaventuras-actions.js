@@ -12,9 +12,9 @@ import { DAY_FLAG } from '../condicoes/condicoes-actions.js';
 import { startingMoney } from '../planner/starting-gear.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
-import { LIFESTYLES, TRAINING_COST, TRAINING_BENEFITS, trainingDC, trainingChoices, nextLevelGain, questDC, QUEST_CHALLENGES, questOutcome, REWARDS, PUNISHMENTS, ruinValue } from './entreaventuras-rules.js';
+import { ADVENTURE_EFFECT, LIFESTYLES, TRAINING_COST, TRAINING_BENEFITS, trainingDC, trainingChoices, nextLevelGain, questDC, QUEST_CHALLENGES, questOutcome, REWARDS, PUNISHMENTS, ruinValue } from './entreaventuras-rules.js';
 
-const TRAINING = 'treino', PUNISH = 'castigo', LIFE = 'custoDeVida';
+const TRAINING = 'treino', PUNISH = ADVENTURE_EFFECT, LIFE = 'custoDeVida';
 const MONTH = 30;
 const tag = (e, key) => e.flags?.[MODULE_ID]?.[key];
 const effectsWith = (actor, key) => [...(actor?.effects ?? [])].filter(e => tag(e, key));
@@ -161,7 +161,7 @@ export async function quest(actor, { first, second, bold = false, bonus = 0, adv
 
 /* ---------- fim do efeito ---------- */
 
-/** Fim da aventura: Abalo e Ferimento saem. */
+/** Fim da aventura: saem Abalo, Ferimento e os serviços que valiam a aventura toda (ópera, instrução marcial, sarau). */
 export async function clearPunishments(actor) {
   const ids = effectsWith(actor, PUNISH).map(e => e.id);
   if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids);

@@ -73,6 +73,20 @@ export const FUMBLE_RULES = Object.freeze(['off', 'first', 'all']);
 
 export const INJURY_RULES = Object.freeze(['off', 'lesao', 'permanente']);
 
+/** Estilos de jogo (Heróis de Arton p. 328): o que cada um liga. `system`: opções do sistema Tormenta20. */
+export const PLAY_STYLES = Object.freeze({
+  tatica: Object.freeze({ label: 'Tática', text: 'As minúcias do combate.', rules: { opportunity: true, aimedAttacks: true, critEffects: true, fumbles: 'first', altDeath: true }, system: { lancinatingVersion: 'revised' } }),
+  epica: Object.freeze({ label: 'Épica', text: 'O mais exagerado: dragões, deuses e a Tormenta.', rules: { defyDeath: true, pointBudget: 15 }, methods: ['points', 'epic'], system: { progressiveDefense: true } }),
+  velhaGuarda: Object.freeze({ label: 'Velha Guarda', text: 'Baixo poder e bem punitiva.', rules: { groupRoles: true, critEffects: true, fumbles: 'all', injuries: 'permanente' }, methods: ['classic'] })
+});
+/** Mudanças de um estilo sobre as regras atuais. Só liga: o que já estava ligado continua. */
+export function stylePatch(id, rules = TABLE_RULES_DEFAULTS) {
+  const s = PLAY_STYLES[id];
+  if (!s) throw new Error(`Estilo desconhecido: ${id}.`);
+  const methods = s.methods ? Object.fromEntries(Object.keys(rules.methods).map(m => [m, s.methods.includes(m)])) : rules.methods;
+  return { rules: { ...s.rules, methods }, system: s.system ?? {} };
+}
+
 export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
 
 export const RETRAIN_MODES = Object.freeze(['off', 'levelUp', 'free']);

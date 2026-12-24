@@ -1,6 +1,9 @@
 /**
  * Tempo entre aventuras — regras puras (JdA p. 276–279): custo de vida, treinamento e busca.
  */
+/** Marca dos efeitos que saem em *Fim da aventura* (castigos, ópera, dados de auxílio). */
+export const ADVENTURE_EFFECT = 'castigo';
+
 export const LIFESTYLES = Object.freeze([
   Object.freeze({ id: 'pobre', label: 'Pobre', cost: 10, rest: 'ruim', charisma: -2 }),
   Object.freeze({ id: 'medio', label: 'Médio', cost: 50, rest: 'normal', charisma: 0 }),

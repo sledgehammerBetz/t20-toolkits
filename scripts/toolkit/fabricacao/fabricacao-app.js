@@ -23,7 +23,7 @@ import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upg
 import { BETS, VENUES, GAMBLES, TITLE_GOLD } from './trabalho-rules.js';
 import { LIFESTYLES, TRAINING_COST, trainingDC, questDC } from './entreaventuras-rules.js';
 import { payLifestyle, train, quest, trainedBenefits } from './entreaventuras-actions.js';
-import { STAYS, FARES, HEALER_PRICE, serviceQuote } from './servicos-rules.js';
+import { TREATS, STAYS, FARES, HEALER_PRICE, serviceQuote } from './servicos-rules.js';
 import { hireService } from './servicos-actions.js';
 import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet, thiefSkill, workThief, workGamble, workWealth, workTitle, wealthLevel, titleLevel, usedThisAdventure, resetAdventure } from './trabalho-actions.js';
 
@@ -69,7 +69,7 @@ export class FabricacaoApp extends ApplicationV2 {
     this.recipes = null;
     this.forgeCatalog = null;
     this.plan = [];
-    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', gamble: '0', advance: false, life: 'medio', attr: 'for', paid: false, first: '', second: '', bold: false, bonus: 0, stay: 'comum', care: false, fare: 'terrestre', km: 10, pm: 1 };
+    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', gamble: '0', advance: false, life: 'medio', attr: 'for', paid: false, first: '', second: '', bold: false, bonus: 0, stay: 'comum', care: false, fare: 'terrestre', km: 10, pm: 1, treat: 'banho' };
     this.planOpts = { pay: true, advance: false };
     this._hooks = [];
   }
@@ -349,7 +349,9 @@ export class FabricacaoApp extends ApplicationV2 {
       + block('Viagem e mensagens', 'Preço por quilômetro. O balão pode cair: 1 chance em 20 a cada 100 km.',
         `<label class="t20tk-pl-field">Serviço ${select('fare', FARES.map(f => [f.id, f.label]), o.fare)}</label><label class="t20tk-pl-field">Quilômetros <input type="number" name="km" min="1" value="${escapeHtml(o.km)}"></label>`, button('fare', `Pagar ${price('fare')}`, true))
       + block('Curandeiro e magia encomendada', 'Curandeiro: tratamento de doença ou veneno. Magia: T$ 10 vezes o quadrado dos PM, já com aprimoramentos. Achar quem lance o 4º círculo ou mais depende do mestre.',
-        `<label class="t20tk-pl-field">PM da magia <input type="number" name="pm" min="1" value="${escapeHtml(o.pm)}"></label>`, `${button('healer', `Curandeiro (${price('healer')})`, true)}${button('spell', `Magia (${price('spell')})`, true)}`);
+        `<label class="t20tk-pl-field">PM da magia <input type="number" name="pm" min="1" value="${escapeHtml(o.pm)}"></label>`, `${button('healer', `Curandeiro (${price('healer')})`, true)}${button('spell', `Magia (${price('spell')})`, true)}`)
+      + block('Pequenos luxos', `${escapeHtml(TREATS.find(t => t.id === o.treat)?.text ?? '')} (Heróis de Arton p. 239)`,
+        `<label class="t20tk-pl-field">Serviço ${select('treat', TREATS.map(t => [t.id, t.label]), o.treat)}</label>`, button('treat', `Pagar ${price('treat')}`, true));
   }
 
   /** Custo de vida, treinamento e busca: uma ação por mês. */
@@ -466,7 +468,7 @@ export class FabricacaoApp extends ApplicationV2 {
       else if (target.dataset.kind === 'gamble') await workGamble(this.actor, { table: o.gamble, advance: o.advance });
       else if (target.dataset.kind === 'wealth') await workWealth(this.actor);
       else if (target.dataset.kind === 'title') await workTitle(this.actor);
-      else if (['stay', 'fare', 'healer', 'spell'].includes(target.dataset.kind)) await hireService(this.actor, target.dataset.kind, o);
+      else if (['stay', 'fare', 'healer', 'spell', 'treat'].includes(target.dataset.kind)) await hireService(this.actor, target.dataset.kind, o);
       else if (target.dataset.kind === 'life') await payLifestyle(this.actor, o.life);
       else if (target.dataset.kind === 'train') await train(this.actor, { attr: o.attr, paid: o.paid, advance: o.advance });
       else if (target.dataset.kind === 'quest') await quest(this.actor, { first: o.first, second: o.second, bold: o.bold, bonus: o.bonus, advance: o.advance });

@@ -156,7 +156,7 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 **Trabalho:** ganhar dinheiro com perícias. **Sustento** (uma semana, Ofício), **Apresentação** (um dia, Atuação) e **Apostar** (uma noite, Jogatina) fazem o teste, calculam o ganho pela tabela do livro e mexem no dinheiro da ficha. Quem tem **Punguista**, **Apostador**, **Riqueza** (nobre) ou **Título** ganha o quadro do poder; Riqueza e Título valem uma vez por aventura.
 
-**Serviços**, na mesma aba: **Estadia** (paga a noite, com ou sem curandeiro, e já faz o descanso na condição do quarto), **Viagem e mensagens** (preço por quilômetro), **Curandeiro** e **Magia encomendada** (T$ 10 × PM²). Quem descansa de armadura pesada equipada fica fatigado por um dia.
+**Serviços**, na mesma aba: **Estadia** (paga a noite, com ou sem curandeiro, e já faz o descanso na condição do quarto), **Viagem e mensagens** (preço por quilômetro), **Curandeiro** e **Magia encomendada** (T$ 10 × PM²). **Pequenos luxos** (Heróis de Arton p. 239), como banho quente, instrução marcial e ópera, cobram o preço e põem o benefício na ficha pelo prazo certo. Quem descansa de armadura pesada equipada fica fatigado por um dia.
 
 **Tempo entre aventuras**, na mesma aba, um mês cada: **Custo de vida**, **Treinamento** (três testes de atributo; o benefício sai ao subir de nível) e **Busca** (três perícias, com recompensas e castigos sorteados; Abalo e Ferimento saem em *Fim da aventura*).
 
@@ -238,7 +238,7 @@ O mestre escolhe quanto cada jogador vê de **PV e PM dos colegas** (números, s
 
 ![Grupo, laços](img/grupo-lacos.webp)
 
-**Tesouro:** escolha o ND, o tipo e quantas criaturas, e role a Tabela 8-1 (JdA p. 328). O resultado vai para o estoque ou para uma ficha.
+**Tesouro:** escolha o ND, o tipo e quantas criaturas, e role a Tabela 8-1 (JdA p. 328). O resultado vai para o estoque ou para uma ficha. **Dinheiro Atrai Dinheiro** soma 5% por membro com o poder, a partir de dois (Heróis de Arton p. 94).
 
 O mestre escolhe **como rolar**: tudo de uma vez ou **passo a passo**, um dado por vez (dinheiro, itens, tipo, melhorias, riquezas). No passo a passo, quem rola pode ser o mestre, na própria janela, ou um jogador: ele recebe uma janela com o botão Rolar e a rolagem aparece no chat. O mestre pode rolar no lugar de quem demorar ou cancelar.
 
@@ -345,6 +345,7 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Jornada:** a viagem resolvida em poucos testes (JdA p. 320). Escolha o tamanho e o terreno. A cada falha, todos perdem 2d6 PV; com três, todos ficam com −1 PM máximo por nível até *Fim da aventura*.
 - **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar, por rodadas (JdA p. 319). Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
 - **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
+- **Itens estranhos:** sorteia um item inteligente (atributos, sentidos, poderes, PM e ego) ou põe até três maldições num item de quem está marcado (Heróis de Arton p. 269 e 271). O cartão vai só para o mestre; Temerária, Desleixado, Exaustivo e Desengonçado mudam os números da ficha, e as outras são lembretes.
 - **Aventura:** sorteia um enredo e as cartas que ele pede, como no Baralho de Aventuras. Dá para escolher o enredo e mandar o resultado ao chat só para o mestre.
 - **Nomes:** sorteia nomes por raça e gênero (12 raças) e, com **Dar aos marcados**, renomeia os tokens de NPC marcados.
 - **Ritmo:** Encerrar cena, Descanso e Passar os dias.
@@ -368,6 +369,8 @@ Só o mestre. Crie cômodos e mobílias de base, construções de domínio, ativ
 Só o mestre. Na seção Mesa: o cartão de dano tem **Desfazer** e, depois de desfeito, **Refazer**; a rolagem trocada pelo chat ganha o resultado original riscado; e, ao posicionar a área de uma magia, **Alt + roda do mouse** aumenta ou diminui o molde.
 
 As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
+
+**Estilos de jogo** (Heróis de Arton p. 328): **Tática**, **Épica** e **Velha Guarda** ligam de uma vez as regras que o livro sugere para cada um. Nada do que já estava ligado é desligado, fora os métodos de atributos, que Épica e Velha Guarda trocam.
 
 **Combate avançado** (Heróis de Arton, cap. 4), cada regra com a sua chave, todas desligadas de início:
 

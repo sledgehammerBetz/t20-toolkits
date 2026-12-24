@@ -11,7 +11,7 @@
  * mexe na ficha de outro jogador (dividir o dinheiro), o pedido vai para o mestre pelo socket (core/socket.js).
  */
 import { MODULE_ID } from '../../constants.js';
-import { fold, actorClasses, actorLevel, escapeHtml } from '../core/t20.js';
+import { fold, actorClasses, actorLevel, escapeHtml, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
@@ -21,6 +21,7 @@ import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { normalizeBonds, setBond } from './lacos-rules.js';
 import { normalizeVitals, needsAcceptance, normalizeOffer, offerRights } from './entrega-rules.js';
 import { registerTreasureBooksSetting } from './tesouro-livros.js';
+import { grantTemp } from '../core/temporarios.js';
 import { installTreasureSteps } from './tesouro-passo.js';
 import { rollTreasure as rollTreasureRules, finalEntries, treasureTotals, KINDS } from './tesouro-rules.js';
 
@@ -38,6 +39,7 @@ export function registerGrupoSetting() {
   registerGmAction('grupo.stash', (payload, user) => stashOp(payload, user));
   registerGmAction('grupo.transfer', (payload, user) => transferOp(payload, user));
   registerGmAction('grupo.offer', (payload, user) => resolveOffer(payload, user));
+  Hooks.on('t20Toolkit.nightRest', p => { familiarComfort(p).catch(error => console.error('[T20 Toolkit] Conforto Familiar:', error)); });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorateOffer(message, html); } catch (error) { console.error('[T20 Toolkit] Grupo:', error); } });
   installTestRequests();
   registerTreasureBooksSetting();
@@ -467,9 +469,25 @@ export const treasureDeps = ({ roll = null, extras = null } = {}) => {
   };
 };
 
+/** Membros com um poder de grupo (Heróis de Arton p. 92). Só conta com dois ou mais: sozinho, o poder não tem efeito. */
+export function withGroupPower(name) {
+  const have = groupMembers().filter(a => a.type === 'character' && hasPower(a, name));
+  return have.length > 1 ? have : [];
+}
+
+/** Conforto Familiar (p. 93): cada aliado com o poder dá 3 PV e 1 PM temporários por patamar a quem dormiu perto dele. */
+async function familiarComfort({ actor }) {
+  const have = withGroupPower('Conforto Familiar');
+  if (!have.some(a => a.id === actor?.id)) return;
+  const n = have.length - 1, level = actorLevel(actor), tier = level >= 17 ? 4 : level >= 11 ? 3 : level >= 5 ? 2 : 1;
+  const got = await grantTemp(actor, { id: 'conforto-familiar', nome: 'Conforto Familiar', pv: 3 * n * tier, pm: n * tier, expira: 'dia' });
+  if (got.pv || got.pm) await postCard(actor, { tool: 'grupo', title: 'Conforto Familiar', subtitle: actor.name, rows: [['PV temporários', `+${got.pv}`], ['PM temporários', `+${got.pm}`]], note: `${n} aliado${n > 1 ? 's' : ''} com o poder. Se algum dormiu longe, ajuste.` });
+}
+
 /**
  * Rola o tesouro. Sem `deps` (uso normal), soma o bônus da Sala do Tesouro de uma base onde algum membro mora
- * (Heróis de Arton, p. 249: +5% em todo d% de tesouro aleatório, no máximo 100). `bonus` força outro valor.
+ * (Heróis de Arton, p. 249: +5% em todo d% de tesouro aleatório, no máximo 100) e +5% por personagem com o poder de
+ * grupo Dinheiro Atrai Dinheiro (p. 94). `bonus` força outro valor.
  */
 export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = null, homebrew = null, roll = null, books = null }, deps = null) {
   const auto = !deps;
@@ -490,9 +508,11 @@ export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = nul
   if (bonus === null && auto) {
     try { b = (await import('../bases/bases-actions.js')).groupTreasureBonus(); } catch (e) { console.warn('[T20 Toolkit] Bases:', e); b = 0; }
   }
+  const luck = bonus === null && auto ? withGroupPower('Dinheiro Atrai Dinheiro').length * 5 : 0;
+  b += luck;
   const d = b ? { ...deps, roll: async (f, label) => { const v = await deps.roll(f, label); return f === '1d100' ? Math.min(100, v + b) : v; } } : deps;
   const result = await rollTreasureRules({ nd, kind, count, homebrew }, d);
-  if (b) result.bonus = b;
+  if (b) Object.assign(result, { bonus: b, luck });
   return result;
 }
 
@@ -520,7 +540,7 @@ export async function postTreasure(result, { actor = null } = {}) {
       name: `${r.column === 'dinheiro' ? 'Dinheiro' : 'Itens'} (d% ${r.d}): ${r.text}`,
       note: r.entries.map(entryLabel).join('; ')
     })),
-    note: `${result.rolls.every(r => !r.entries.length) ? 'Nada de valor.' : 'Tabela 8-1 (Tormenta20 JdA, p. 328).'}${result.bonus ? ` Sala do Tesouro: +${result.bonus}% nos d%.` : ''}`
+    note: `${result.rolls.every(r => !r.entries.length) ? 'Nada de valor.' : 'Tabela 8-1 (Tormenta20 JdA, p. 328).'}${result.bonus ? ` +${result.bonus}% nos d% (${[result.bonus > (result.luck ?? 0) && 'Sala do Tesouro', result.luck && 'Dinheiro Atrai Dinheiro'].filter(Boolean).join(' e ')}).` : ''}`
   });
 }
 
