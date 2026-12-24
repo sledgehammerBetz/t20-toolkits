@@ -23,6 +23,8 @@ import { isEquipped } from '../melhorias/acessorios.js';
 import { getTableRules } from '../core/table-rules.js';
 import { FAST_PENALTY } from './tempo-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { currentPlace } from '../mestre/lugares-actions.js';
+import { placeRest } from '../mestre/lugares-rules.js';
 import { applyCondition } from '../condicoes/condicoes-actions.js';
 import { grantTemp } from '../core/temporarios.js';
 import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
@@ -674,7 +676,7 @@ function wrapRest() {
     const plan = restPlan({
       modificador, modPV, modPM, curaCP: !!curaCP, nivel: Number(this.system?.attributes?.nivel?.value) || 1,
       has: name => hasPower(this, name) || (name === 'Paróquia' && hasParish) || (name === 'Ar saturado' && !!this.flags?.[MODULE_ID]?.perigos?.['ar-saturado']), camisolao: onlyNightgown(this), food: bonus,
-      lar: await homeAwayFromHome(this), prefere: lacksPm(this, modificador) ? 'pm' : 'pv'
+      lar: await homeAwayFromHome(this), lugar: placeRest(currentPlace()), prefere: lacksPm(this, modificador) ? 'pm' : 'pv'
     });
     let result = await original.call(this, plan.modificador, plan.modPV, plan.modPM, plan.curaCP, ...rest);
     // Quem recupera algo por noite de sono (lesões) precisa saber dos cuidados prolongados.

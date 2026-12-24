@@ -495,6 +495,14 @@ async function chooseColumn(column, pair) {
   return Number(pick) || 0;
 }
 
+/** Sucateiro de Batalhas (Atlas de Arton p. 478): rolar a coluna de novo? */
+async function askAgain(column, r) {
+  return !!await toolkitDialog().confirm({
+    window: { title: 'Sucateiro de Batalhas' },
+    content: `<p>Coluna <b>${column === 'dinheiro' ? 'Dinheiro' : 'Itens'}</b>: ${r.text} (d% ${r.d}).</p><p>Rolar de novo? Vale o segundo resultado.</p>`, rejectClose: false
+  });
+}
+
 /**
  * Rola o tesouro. Sem `deps` (uso normal), soma o bônus da Sala do Tesouro de uma base onde algum membro mora
  * (Heróis de Arton, p. 249: +5% em todo d% de tesouro aleatório, no máximo 100) e +5% por personagem com o poder de
@@ -524,6 +532,7 @@ export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = nul
   // Guia de Deuses Menores p. 17 e 19: um personagem do grupo com o poder basta.
   const has = name => bonus === null && auto && groupMembers().some(a => a.type === 'character' && hasPower(a, name));
   if (has('Armas e Espólios')) deps = { ...deps, choose: chooseColumn };
+  if (has('Sucateiro de Batalhas')) deps = { ...deps, again: askAgain };
   if (has('Toque de Esmeralda')) deps = { ...deps, wealthTwice: true };
   const d = b ? { ...deps, roll: async (f, label) => { const v = await deps.roll(f, label); return f === '1d100' ? Math.min(100, v + b) : v; } } : deps;
   const result = await rollTreasureRules({ nd, kind, count, homebrew }, d);

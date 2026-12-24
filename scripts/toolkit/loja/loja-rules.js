@@ -64,6 +64,7 @@ export const DEFAULT_SHOP = Object.freeze({
   barganha: true,          // o negociante aceita barganhar
   will: 2,                 // bônus de Vontade do negociante
   intense: false,          // barganha intensa (Aslavi, Coração de Rubi p. 49): 15% ou 30%, e quem perde feio é enganado
+  search: false,           // procurar itens raros (Compras em Vectora, Atlas de Arton p. 169): Investigação antes de comprar
   magic: false,            // vende itens mágicos permanentes
   potions: true,           // vende poções e pergaminhos
   spells: true,            // faz pergaminhos e poções de qualquer magia (aba Magias)
@@ -106,6 +107,7 @@ export function normalizeShop(raw = {}) {
     barganha: s.barganha !== false,
     will: clampPct(s.will, -10, 40, DEFAULT_SHOP.will),
     intense: !!s.intense,
+    search: !!s.search,
     magic: !!s.magic,
     potions: s.potions !== false,
     spells: s.spells !== false,
@@ -396,6 +398,21 @@ export function upgradeQuote({ cat, before, add, basePrice }) {
   if (a.upgrades.length === b.upgrades.length && a.enchants.length === b.enchants.length && a.material === b.material) return null;
   const q = forgeQuote({ basePrice, cat, before: b, after: a });
   return { cat, before: b, after: a, basePrice, price: q.price, oldPrice: q.oldPrice, diff: Math.max(0, q.price - q.oldPrice) };
+}
+
+/**
+ * CD de Investigação para achar um item raro (Compras em Vectora, Atlas de Arton p. 169), ou 0 se está à mostra.
+ * Acessório mágico pelo preço das Tabelas 8-13 a 8-15: menor até T$ 9.000, maior a partir de T$ 30.000.
+ */
+export function searchDC(entry) {
+  const pick = entry?.forge?.pick;
+  if (pick?.enchants?.length) return [30, 35, 40][Math.min(3, pick.enchants.length) - 1];
+  if (pick) return (pick.upgrades?.length ?? 0) > 2 ? 30 : 25;
+  if (entry?.category === 'magicos') {
+    if (entry.type === 'arma' || ['leve', 'pesada', 'escudo'].includes(entry.tipo)) return 40;
+    return n(entry.price) >= 30000 ? 40 : n(entry.price) > 9000 ? 35 : 30;
+  }
+  return buyTags(entry).firearm ? 20 : 0;
 }
 
 /** Uma semana em segundos (negociante ofendido). */

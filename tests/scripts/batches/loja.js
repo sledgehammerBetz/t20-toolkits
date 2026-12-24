@@ -55,6 +55,15 @@ export function lojaBatch(context) {
       assert.equal(R.sellUnitTC(0.5, shop), 2);
     });
 
+    it('procurar itens raros: CD de Investigação (Atlas de Arton p. 169)', async () => {
+      const L = await tk('loja/loja-rules.js');
+      const magic = { type: 'equipamento', tipo: 'acessorio', category: 'magicos' };
+      assert.deepEqual([4500, 25500, 30000].map(price => L.searchDC({ ...magic, price })), [30, 35, 40]);
+      assert.equal(L.searchDC({ name: 'Pistola', type: 'arma', proficiencia: 'fogo', category: 'armas' }), 20);
+      assert.equal(L.searchDC({ name: 'Corda', category: 'aventura' }), 0);
+      assert.isFalse(L.normalizeShop({}).search, 'desligado de início');
+    });
+
     it('barganha: 10%, 20%, ofensa e empate', () => {
       assert.include(R.barganhaResult({ total: 15, willTotal: 14 }), { pct: 10, offended: false });
       assert.include(R.barganhaResult({ total: 24, willTotal: 14 }), { pct: 20 });

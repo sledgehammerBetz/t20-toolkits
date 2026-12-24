@@ -21,6 +21,8 @@ import { triggerHazard, endHazard, activeHazards, setupChase } from '../perigos/
 import { setupExtended, setupJourney } from '../perigos/estendido-actions.js';
 import { setupComplex } from '../perigos/complexos-actions.js';
 import { openStrangeItems } from './itens-actions.js';
+import { PLACES } from './lugares-rules.js';
+import { currentPlace, setPlace } from './lugares-actions.js';
 import { startDungeon } from '../perigos/masmorra-actions.js';
 import { PLOTS, drawAdventure } from './aventura-rules.js';
 import { NAME_TABLES, GENDERS, DIFFICULTIES, rollNames } from './nomes-rules.js';
@@ -206,6 +208,8 @@ export class MestreApp extends ApplicationV2 {
           <button type="button" class="t20tk-ui-button" data-action="journey" ${chosen ? '' : 'disabled'} data-tooltip="Viagem resolvida em poucos testes (JdA p. 320)">${ico('map')}Jornada</button>
           <button type="button" class="t20tk-ui-button" data-action="dungeon" ${chosen ? '' : 'disabled'} data-tooltip="Dado de encontro, barulho, segmentos de tempo e noite de sono (Heróis de Arton p. 310)">${ico('map')}Masmorra</button>
           <button type="button" class="t20tk-ui-button" data-action="strangeItems" data-tooltip="Sorteia um item inteligente ou amaldiçoa um item dos marcados (Heróis de Arton p. 269 e 271)">${ico('star')}Itens estranhos</button></div>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field" data-tooltip="Atlas de Arton: o lugar vale para magias e descanso nesta cena">Lugar da cena <select name="lugar"><option value="">Comum</option>${Object.entries(PLACES).map(([k, x]) => `<option value="${k}" ${sel(k, currentPlace())}>${escapeHtml(x.label)}</option>`).join('')}</select></label></div>
+        ${currentPlace() ? `<p class="t20tk-bz-note">${escapeHtml(PLACES[currentPlace()].text)}</p>` : ''}
         ${running.length ? `<ol class="t20tk-ms-mini">${running.map(x => `<li><span><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.text)}</small></span>
           <button type="button" class="t20tk-ui-button" data-action="endHazard" data-uuid="${escapeHtml(x.uuid)}" data-id="${x.id}" data-tooltip="Acabou: tira o andamento e as condições dele">${ico('check')}Encerrar</button></li>`).join('')}</ol>` : ''}
       </section>`;
@@ -249,6 +253,7 @@ export class MestreApp extends ApplicationV2 {
     for (const input of el.querySelectorAll('.t20tk-ms-side [name]')) {
       const save = () => { this.ui[input.name] = input.type === 'checkbox' ? input.checked : input.value; };
       input.addEventListener('input', save);
+      if (input.name === 'lugar') { input.addEventListener('change', () => setPlace(input.value).then(() => this.render()).catch(error => ui.notifications.error(error.message))); continue; }
       input.addEventListener('change', () => { save(); if (['dias', 'perigo'].includes(input.name)) this.render(); });
     }
   }

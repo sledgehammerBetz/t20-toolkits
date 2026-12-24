@@ -333,6 +333,7 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.testeEstendido` | testeEstendido(alvos, { title, cd, need, skills: ['sobr'] ou [{ key, need }], step, failStep, damage, damageType, maxFails, secret }): posta o teste estendido. Sem opções abre a janela; sem `skills` é aberto. |
 | `mestre.jornada` | jornada(alvos, { need: 3, 5 ou 7, cd: 15, 20, 25 ou 30 }): Jornada pelos ermos, um teste estendido aberto. Sem opções abre a janela. |
 | `mestre.perigoComplexo` | perigoComplexo(alvos, 'avalanche' \| 'sala' \| 'tempestade' \| 'vento' \| 'pantano' \| 'cataclismo' \| 'biblioteca' \| 'briga' \| 'ciclone' \| 'construcao' \| 'grama' \| 'esgoto' \| 'labirinto' \| 'naufragio' \| 'pesquisa' \| 'areia', { percebeu: alvos, tamanho: 0 }): perigo por rodadas; `tamanho` é a posição na lista de tamanhos (0 é o menor). Sem o nome abre a janela. |
+| `mestre.lugar` | lugar('caos' \| 'vectora' \| 'salistick' \| 'galrasia') marca o lugar na cena vista (Atlas de Arton); lugar() tira. |
 | `mestre.masmorra` | masmorra(alvos, { nome }): cartão de exploração com encontro, barulho, tempo e noite de sono. |
 | `mestre.itemInteligente` | itemInteligente('menor' \| 'medio' \| 'maior' \| 'artefato'): sorteia o item e mostra só ao mestre. |
 | `mestre.amaldicoar` | amaldicoar(item, 'temeraria'?): põe uma maldição no item; sem o nome, sorteia. amaldicoar(item, false) tira todas. |

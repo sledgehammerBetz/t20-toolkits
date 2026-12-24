@@ -155,6 +155,20 @@ export function mestreBatch(context) {
       }
     });
 
+    it('lugar da cena: magia em caos arcano, Vectora, Salistick e Galrasia', async function () {
+      const L = await tk('mestre/lugares-rules.js'), A = await tk('mestre/lugares-actions.js');
+      assert.strictEqual(L.placeSpell('caos', { type: 'arc', cost: 3 }).cd, 28);
+      assert.isNull(L.placeSpell('caos', { type: 'div' }));
+      assert.strictEqual(L.placeSpell('vectora', { school: 'enc', cost: 1 }).cd, 26);
+      assert.strictEqual(L.placeSpell('salistick', { type: 'div' }).pm, 1);
+      assert.strictEqual(L.placeSpell('galrasia', { negative: true, cost: 3 }).cd, 23);
+      if (!game.scenes.viewed && !game.scenes.active) this.skip();
+      const before = A.currentPlace();
+      await A.setPlace('galrasia');
+      assert.strictEqual(A.currentPlace(), 'galrasia');
+      await A.setPlace(before);
+    });
+
     it('item avariado: −5, destruído na segunda vez e restaurado', async () => {
       const V = await tk('fabricacao/avaria-actions.js');
       const [arma] = await ana.createEmbeddedDocuments('Item', [{ name: '[Teste] Espada avariada', type: 'arma' }]);

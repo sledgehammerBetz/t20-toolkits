@@ -422,6 +422,7 @@ export async function resolveMoney(text, deps, { kind = 'padrao' } = {}) {
  * `homebrew`: tesouros próprios do mestre que valem nesse ND ({ id, name, uuid, value, chance, reminder }); cada um
  * tem `chance`% (d% ≤ chance) de sair a cada rolagem, numa linha à parte.
  * `deps.choose(coluna, [a, b])`: cada coluna rolada duas vezes, devolve o índice da escolhida (Armas e Espólios);
+ * `deps.again(coluna, a)`: true rola a coluna de novo e fica com o segundo resultado (Sucateiro de Batalhas);
  * `deps.wealthTwice`: cada riqueza rolada duas vezes, fica a de maior valor (Toque de Esmeralda).
  * Devolve { nd, kind, count, rolls: [{ column, d, text, entries }] }.
  */
@@ -435,8 +436,9 @@ export async function rollTreasure({ nd, kind = 'padrao', count = 1, homebrew = 
     const pick = async (column, label, result) => {
       const draw = async () => { const d = await deps.roll('1d100', `${label}${who} (Tabela 8-1, ND ${nd})`); return { d, text: result(nd, d) }; };
       const a = await draw();
-      if (!deps.choose) return a;
+      if (!deps.choose && !(deps.again && await deps.again(column, a))) return a;
       const b = await draw();
+      if (!deps.choose) return b;
       return a.text === b.text ? a : [a, b][await deps.choose(column, [a, b])] ?? a;
     };
     const m = await pick('dinheiro', 'Dinheiro', moneyResult);

@@ -214,6 +214,8 @@ Com o **troco realista** (Regras da mesa, ligado por padrão) o dia a dia é em 
 
 ![Loja, vender](img/loja-vender.webp)
 
+**Procurar itens raros** (aba Mestre, desligado de início): arma de fogo, item superior ou mágico pede Investigação CD 20 a 40 antes de ir ao balcão. Quem falha não acha o item até o fim da aventura (Atlas de Arton p. 169).
+
 **Balcão:** compras e vendas juntas, com o saldo. **Barganhar** faz o teste de Diplomacia contra a Vontade do negociante. O mestre pode ligar a **Barganha intensa** na aba Mestre (regra da cidade de Aslavi, em Coração de Rubi): o preço muda 15% ou 30%, mas quem perde por 5 ou mais é enganado.
 
 ![Loja, balcão](img/loja-balcao.webp)
@@ -349,6 +351,7 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Perseguição:** escolha quem foge e quem persegue. O cartão no chat rola a corrida de todos a cada rodada, com ou sem evento da tabela, cobra o fôlego e diz quem foi alcançado ou escapou.
 - **Teste estendido:** marque quem participa e diga a tarefa, a complexidade (3, 5 ou 7 sucessos antes de três falhas) e a CD. Escolha até três perícias, com os sucessos exigidos em cada, ou nenhuma para o teste aberto, em que cada perícia só vale uma vez. Se quiser, a CD sobe a cada teste ou a cada falha e quem falha sofre dano. O cartão no chat tem um botão por participante, um teste por rodada, e se fecha no sucesso ou na falha total.
 - **Jornada:** a viagem resolvida em poucos testes (JdA p. 320). Escolha o tamanho e o terreno. A cada falha, todos perdem 2d6 PV; com três, todos ficam com −1 PM máximo por nível até *Fim da aventura*.
+- **Lugar da cena:** marque se a cena fica em área de caos arcano, em Vectora, em Salistick ou em Galrasia (Atlas de Arton p. 114, 168, 229 e 352). Quem conjura ali recebe o cartão com o teste de Misticismo ou o custo a mais, com o efeito colateral sorteado no caos arcano, e o descanso em Galrasia rende mais. Cura em dobro e +5 contra doenças ficam como lembrete.
 - **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), e dez de Ameaças de Arton (biblioteca em ruínas, briga de taverna, ciclone arcano, construção em colapso, grama carnívora, inundação de esgoto, labirinto, naufrágio, pesquisa e tempestade de areia, alguns com escolha de tamanho), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
 - **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
 - **Itens estranhos:** sorteia um item inteligente (atributos, sentidos, poderes, PM e ego) ou põe até três maldições num item de quem está marcado (Heróis de Arton p. 269 e 271). O cartão vai só para o mestre; Temerária, Desleixado, Exaustivo e Desengonçado mudam os números da ficha, e as outras são lembretes.

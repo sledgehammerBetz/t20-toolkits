@@ -16,6 +16,7 @@
  * - Paranoico e Sono Ruim (Heróis de Arton): uma categoria abaixo; pior que ruim, 1 PV e 1 PM. Com Sono Ruim e já
  *   em 1 PV e 1 PM, nada.
  * - Rato das Ruas (goblin, JdA p. 23), Vida Rústica (p. 94) e Atrás das Linhas Inimigas (Heróis de Arton): nunca menos que o nível.
+ * - Cria da Favela (Atlas de Arton p. 472): nunca menos que o nível. Galrasia (p. 352): +1 PV e +1 PM por nível para todos.
  * - Cuidados prolongados (JdA p. 117): +1 PV por nível. O sistema dobra a recuperação, o que só dá certo em condição
  *   normal; aqui vira o +1 por nível.
  * - Dormir de armadura pesada deixa fatigado pelo dia (JdA p. 153); quem não dorme (golem, osteon) não conta.
@@ -31,7 +32,7 @@ const MODIFIERS = Object.freeze({ [BAD]: 0.5, [NORMAL]: 1, [COMFORT]: 2, [LUXURY
 const FIXED = Object.freeze(['Criatura Artificial', 'Preço da Não Vida', 'Híbrido Mecânico']);
 const UP = Object.freeze(['Pajem', 'Estoico', 'Paróquia']);
 const DOWN = Object.freeze(['Paranoico', 'Sono Ruim', 'Ar saturado']);
-const FLOOR = Object.freeze(['Rato das Ruas', 'Vida Rústica', 'Atrás das Linhas Inimigas']);
+const FLOOR = Object.freeze(['Rato das Ruas', 'Vida Rústica', 'Atrás das Linhas Inimigas', 'Cria da Favela']);
 const NO_FOOD = Object.freeze(['Criatura Artificial', 'Preço da Não Vida', 'Híbrido Mecânico', 'Natureza Esquelética', 'Paladar infantil']);
 
 /** Habilidade que impede de aproveitar comida, ou ''. `has(nome)` diz se a ficha tem a habilidade. */
@@ -43,12 +44,12 @@ export const tiredByArmor = (worn, has) => worn.includes('pesada') && !FIXED.som
 /**
  * Descanso de um personagem.
  * @param {{ modificador?:number, modPV?:number, modPM?:number, curaCP?:boolean, nivel?:number, has:(nome:string)=>boolean,
- *   camisolao?:boolean, food?:{pv:number, pm:number}, lar?:boolean, prefere?:'pv'|'pm' }} o  `modificador` é o da janela do sistema (0,5, 1, 2 ou 3);
+ *   camisolao?:boolean, food?:{pv:number, pm:number}, lar?:boolean, lugar?:{pv:number, pm:number, label:string}|null, prefere?:'pv'|'pm' }} o  `modificador` é o da janela do sistema (0,5, 1, 2 ou 3);
  *   `lar`: alguém do grupo fez um lar provisório; `prefere`: o que receber quando o poder deixa escolher.
  * @returns {{ modificador:number, modPV:number, modPM:number, curaCP:false, condicao:string, sources:string[], foodUsed:boolean }}
  *   `sources` = o que mudou a condição escolhida (vazio: nada mudou).
  */
-export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false, nivel = 1, has, camisolao = false, food = { pv: 0, pm: 0 }, lar = false, prefere = 'pv' }) {
+export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false, nivel = 1, has, camisolao = false, food = { pv: 0, pm: 0 }, lar = false, lugar = null, prefere = 'pv' }) {
   const m = Number(modificador);
   const start = VALUES[m];
   const eats = !noFoodReason(has);
@@ -82,6 +83,7 @@ export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false
     const extra = (n, name) => { out[prefere === 'pm' ? 'modPM' : 'modPV'] += n; out.sources.push(`${name}, nos ${prefere === 'pm' ? 'PM' : 'PV'}`); };
     if (!fixed && at >= NORMAL && at < LUXURY && has('Sono Reparador')) extra(MODIFIERS[at + 1] - MODIFIERS[at], 'Sono Reparador');
     if (lar) extra(1, 'Igual ao Lar');
+    if (lugar) { out.modPV += lugar.pv; out.modPM += lugar.pm; out.sources.push(`${lugar.label}, +${lugar.pv} PV e +${lugar.pm} PM por nível`); }
     if (has('Rainha da Selva')) { out.modPV += 1; out.sources.push('Rainha da Selva, nos PV'); }
   }
   return out;

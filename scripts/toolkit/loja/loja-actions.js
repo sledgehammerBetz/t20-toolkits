@@ -12,7 +12,7 @@ import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORY, PHYSICAL_TYPES, normalizeShop, packKind, classifyItem, shopSells, buyUnitTC, sellUnitTC,
   barganhaResult, traderPerks, buyTags, natoPct, settle, lineAdjText, coinDelta, sellUnits, OFFENDED_SECONDS, sellsSpells, catalogSpell, spellOffer,
-  forgeOffer, upgradeQuote, upgradeKey, shopForgeProblems, pickLabel
+  forgeOffer, searchDC, upgradeQuote, upgradeKey, shopForgeProblems, pickLabel
 } from './loja-rules.js';
 import { forgeCategory, currentUpgrades, upgradeFields } from '../fabricacao/forja-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
@@ -315,6 +315,25 @@ export async function rollPerkTest(actor, kind, { shop = getShop() } = {}) {
     : (ok ? `Diplomacia ${roll.total} contra CD 20: 10% de desconto nesta cidade (soma com barganha)` : `Diplomacia ${roll.total} contra CD 20: sem desconto`);
   await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'loja', title: `${title} em ${shop.name}`, result, tone: ok ? 'success' : 'info' }) });
   return { total: roll.total, ok, pct };
+}
+
+const searchKey = entry => String(entry.uuid).replace(/[^\w-]/g, '_');
+/** O item raro já foi procurado nesta aventura? true (achou), false (não há) ou null. */
+export const searched = (actor, entry) => actor?.flags?.[MODULE_ID]?.aventura?.procura?.[searchKey(entry)] ?? null;
+
+/**
+ * Procura um item raro (Atlas de Arton p. 169): Investigação contra a CD, 1d4+1 horas. O resultado vale até o fim da
+ * aventura. Devolve true se o item está à venda.
+ */
+export async function searchItem(actor, entry) {
+  const cd = searchDC(entry), known = searched(actor, entry);
+  if (!cd || known !== null) return known ?? true;
+  const roll = await actor.rollPericia('inve', { message: false, event: { shiftKey: false } });
+  if (!roll) return false;
+  const ok = roll.total >= cd, hours = (await new Roll('1d4 + 1').evaluate()).total;
+  await actor.update({ [`flags.${MODULE_ID}.aventura.procura.${searchKey(entry)}`]: ok });
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'loja', title: `Procurar ${entry.name}`, result: `Investigação CD ${cd}, ${hours} horas: ${ok ? 'achou' : 'não há nesta aventura'}`, tone: ok ? 'success' : 'error' }) });
+  return ok;
 }
 
 /** Mestre: desfaz a ofensa. */

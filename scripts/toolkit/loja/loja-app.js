@@ -13,7 +13,7 @@ import { CATEGORIES, CATEGORY, buyUnitTC, settle, shopRates, lineAdjText, sellsS
 import { upgradesFor, MATERIALS, materialPrice, CATEGORIES as FORGE_CATS, forgeQuote } from '../fabricacao/forja-rules.js';
 import { enchantsFor, enchantLabel } from '../fabricacao/forja-actions.js';
 import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, rollPerkTest, checkout, forgive, toStock,
-  shopSpells, addSpellToCart, extraGoods, addForgeToCart, upgradeable, addUpgradeToCart } from './loja-actions.js';
+  shopSpells, addSpellToCart, extraGoods, addForgeToCart, searchItem, upgradeable, addUpgradeToCart } from './loja-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { offerUndo, mountUndo } from '../ui/undo-toast.js';
 
@@ -588,6 +588,7 @@ export class LojaApp extends ApplicationV2 {
         ${field('sun', 'Templo de (deus)', `<input type="text" name="temple" value="${escapeHtml(s.temple)}" placeholder="não é templo">`)}
         ${field('dice', 'Aceita barganha', toggle('barganha', s.barganha))}
         ${field('dice', '<span title="Regra opcional de Aslavi (Coração de Rubi p. 49): 15% ou 30%; perder por 5 ou mais é ser enganado e comprar algo sem valor">Barganha intensa</span>', toggle('intense', s.intense, s.barganha ? '' : 'disabled'))}
+        ${field('eye', '<span title="Compras em Vectora (Atlas de Arton p. 169): Investigação CD 20 a 40 antes de comprar arma de fogo, item superior ou mágico. Quem falha não acha o item nesta aventura.">Procurar itens raros</span>', toggle('search', s.search))}
         ${field('flask', 'Poções e pergaminhos', toggle('potions', s.potions))}
         ${field('wand', 'Itens mágicos', toggle('magic', s.magic))}
         ${field('scroll', 'Aba Magias', `${toggle('spells', s.spells, s.potions ? '' : 'disabled')}<select name="spellCircle" aria-label="Círculo máximo">${[1, 2, 3, 4, 5].map(c => `<option value="${c}" ${s.spellCircle === c ? 'selected' : ''}>até ${c}º</option>`).join('')}</select>`)}
@@ -694,7 +695,7 @@ export class LojaApp extends ApplicationV2 {
       },
       problems: p => shopForgeProblems(this.shop, cat, p, { label })
     });
-    if (!pick) return;
+    if (!pick || !await this.#found(forgeOffer(entry, pick, { label }))) return;
     if (!await addForgeToCart(this.cart, entry, pick, this.shop)) ui.notifications.warn('A loja não faz este item assim.');
     this.render();
   }
@@ -764,8 +765,17 @@ export class LojaApp extends ApplicationV2 {
     this.render();
   }
 
-  static #onAddBuy(event, target) {
+  /** Com "Procurar itens raros" ligado, o personagem precisa achar o item antes. */
+  async #found(entry) {
+    if (!entry || !this.shop.search || !this.actor) return true;
+    if (await searchItem(this.actor, entry)) return true;
+    ui.notifications.warn(`${entry.name} não está à venda por aqui nesta aventura.`);
+    return false;
+  }
+
+  static async #onAddBuy(event, target) {
     const uuid = target.dataset.uuid;
+    if (!this.cart.buy[uuid] && !await this.#found(this.goods.find(g => g.uuid === uuid))) return;
     this.cart.buy[uuid] = (this.cart.buy[uuid] ?? 0) + 1;
     this.render();
   }
