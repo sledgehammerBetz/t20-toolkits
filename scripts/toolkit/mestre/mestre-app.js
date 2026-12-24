@@ -71,7 +71,7 @@ export class MestreApp extends ApplicationV2 {
       openRow: MestreApp.#onOpenRow, batch: MestreApp.#onBatch, condition: MestreApp.#onCondition, test: MestreApp.#onTest,
       endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
       runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
-      hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase, complex: MestreApp.#onComplex, dungeon: MestreApp.#onDungeon, strangeItems: MestreApp.#onStrangeItems, journey: MestreApp.#onJourney, extended: MestreApp.#onExtended,
+      hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase, complex: MestreApp.#onComplex, dungeon: MestreApp.#onDungeon, strangeItems: MestreApp.#onStrangeItems, vectora: MestreApp.#onVectora, journey: MestreApp.#onJourney, extended: MestreApp.#onExtended,
       adventure: MestreApp.#onAdventure, adventureChat: MestreApp.#onAdventureChat, names: MestreApp.#onNames, rename: MestreApp.#onRename,
       undo: MestreApp.#onUndo, removeCond: MestreApp.#onRemoveCond
     }
@@ -208,7 +208,7 @@ export class MestreApp extends ApplicationV2 {
           <button type="button" class="t20tk-ui-button" data-action="journey" ${chosen ? '' : 'disabled'} data-tooltip="Viagem resolvida em poucos testes (JdA p. 320)">${ico('map')}Jornada</button>
           <button type="button" class="t20tk-ui-button" data-action="dungeon" ${chosen ? '' : 'disabled'} data-tooltip="Dado de encontro, barulho, segmentos de tempo e noite de sono (Heróis de Arton p. 310)">${ico('map')}Masmorra</button>
           <button type="button" class="t20tk-ui-button" data-action="strangeItems" data-tooltip="Sorteia um item inteligente ou amaldiçoa um item dos marcados (Heróis de Arton p. 269 e 271)">${ico('star')}Itens estranhos</button></div>
-        <div class="t20tk-ms-btns"><label class="t20tk-ms-field" data-tooltip="Atlas de Arton: o lugar vale para magias e descanso nesta cena">Lugar da cena <select name="lugar"><option value="">Comum</option>${Object.entries(PLACES).map(([k, x]) => `<option value="${k}" ${sel(k, currentPlace())}>${escapeHtml(x.label)}</option>`).join('')}</select></label></div>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field" data-tooltip="Atlas de Arton: o lugar vale para magias e descanso nesta cena">Lugar da cena <select name="lugar"><option value="">Comum</option>${Object.entries(PLACES).map(([k, x]) => `<option value="${k}" ${sel(k, currentPlace())}>${escapeHtml(x.label)}</option>`).join('')}</select></label>${currentPlace() === 'vectora' ? `<button type="button" class="t20tk-ui-button" data-action="vectora" data-tooltip="Encontro do dia, incursões, torneio e audiência (Uma Visita a Vectora)">${ico('map')}Visita a Vectora</button>` : ''}</div>
         ${currentPlace() ? `<p class="t20tk-bz-note">${escapeHtml(PLACES[currentPlace()].text)}</p>` : ''}
         ${running.length ? `<ol class="t20tk-ms-mini">${running.map(x => `<li><span><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.text)}</small></span>
           <button type="button" class="t20tk-ui-button" data-action="endHazard" data-uuid="${escapeHtml(x.uuid)}" data-id="${x.id}" data-tooltip="Acabou: tira o andamento e as condições dele">${ico('check')}Encerrar</button></li>`).join('')}</ol>` : ''}
@@ -335,6 +335,7 @@ export class MestreApp extends ApplicationV2 {
   }
   static #onComplex() { return this.#run(() => setupComplex([...this.selected])); }
   static #onStrangeItems() { return this.#run(() => openStrangeItems([...this.selected])); }
+  static #onVectora() { return this.#run(async () => (await import('./vectora-actions.js')).openVectora([...this.selected])); }
   static #onDungeon() { return this.#run(() => startDungeon([...this.selected])); }
   static #onJourney() { return this.#run(() => setupJourney([...this.selected])); }
   static #onChase() { return this.#run(() => setupChase([...this.selected])); }

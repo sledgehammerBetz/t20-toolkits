@@ -340,6 +340,7 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.masmorra` | masmorra(alvos, { nome }): cartão de exploração com encontro, barulho, tempo e noite de sono. |
 | `mestre.itemInteligente` | itemInteligente('menor' \| 'medio' \| 'maior' \| 'artefato'): sorteia o item e mostra só ao mestre. |
 | `mestre.amaldicoar` | amaldicoar(item, 'temeraria'?): põe uma maldição no item; sem o nome, sorteia. amaldicoar(item, false) tira todas. |
+| `mestre.vectora` | vectora(alvos) abre a janela; vectora(alvos, 'milicia'\|'catedral'\|'garganta') rola a incursão com as melhores chances; vectora([], 'encontro', { force }) rola o encontro do dia (Uma Visita a Vectora). **mestre** |
 | `mestre.aventura` | aventura(enredo?) → enredo e cartas sorteadas (trabalho, jornada, resgate, perseguicao, conflito, diplomacia, misterio). |
 | `mestre.teste` | teste(alvos, { skill, cd, secret }) pede o teste. |
 | `mestre.descanso` | descanso(alvos?) abre o descanso do sistema. |

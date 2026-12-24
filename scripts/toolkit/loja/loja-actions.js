@@ -3,6 +3,7 @@
  * barganha (Diplomacia contra a Vontade do negociante) e o acerto do balcão (paga, recebe, entrega e tira itens).
  * O jogador mexe só na própria ficha (dinheiro e itens): não precisa do mestre conectado.
  */
+import { toolkitDialog } from '../ui/dialog.js';
 import { MODULE_ID } from '../../constants.js';
 import { fold, actorPowers } from '../core/t20.js';
 import { getCompendiumIndex, magicFolderIds } from '../core/spell-index.js';
@@ -12,7 +13,7 @@ import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORY, PHYSICAL_TYPES, normalizeShop, packKind, classifyItem, shopSells, buyUnitTC, sellUnitTC,
   barganhaResult, traderPerks, buyTags, natoPct, settle, lineAdjText, coinDelta, sellUnits, OFFENDED_SECONDS, sellsSpells, catalogSpell, spellOffer,
-  forgeOffer, searchDC, upgradeQuote, upgradeKey, shopForgeProblems, pickLabel
+  forgeOffer, searchDC, sectorBonus, priceDie, pricePct, upgradeQuote, upgradeKey, shopForgeProblems, pickLabel
 } from './loja-rules.js';
 import { forgeCategory, currentUpgrades, upgradeFields } from '../fabricacao/forja-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
@@ -318,22 +319,51 @@ export async function rollPerkTest(actor, kind, { shop = getShop() } = {}) {
 }
 
 const searchKey = entry => String(entry.uuid).replace(/[^\w-]/g, '_');
-/** O item raro já foi procurado nesta aventura? true (achou), false (não há) ou null. */
+/** O item raro já foi procurado nesta aventura? true (achou), false (não há), número (achou com esse ajuste em %, em Vectora) ou null. */
 export const searched = (actor, entry) => actor?.flags?.[MODULE_ID]?.aventura?.procura?.[searchKey(entry)] ?? null;
 
 /**
  * Procura um item raro (Atlas de Arton p. 169): Investigação contra a CD, 1d4+1 horas. O resultado vale até o fim da
- * aventura. Devolve true se o item está à venda.
+ * aventura. Devolve true se o item está à venda. Com setor de Vectora, veja `searchVectora`.
  */
-export async function searchItem(actor, entry) {
+export async function searchItem(actor, entry, shop = getShop()) {
+  if (shop.sector) return searchVectora(actor, entry, shop);
   const cd = searchDC(entry), known = searched(actor, entry);
-  if (!cd || known !== null) return known ?? true;
+  if (!cd || known !== null) return !cd || known !== false;
   const roll = await actor.rollPericia('inve', { message: false, event: { shiftKey: false } });
   if (!roll) return false;
   const ok = roll.total >= cd, hours = (await new Roll('1d4 + 1').evaluate()).total;
   await actor.update({ [`flags.${MODULE_ID}.aventura.procura.${searchKey(entry)}`]: ok });
   await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'loja', title: `Procurar ${entry.name}`, result: `Investigação CD ${cd}, ${hours} horas: ${ok ? 'achou' : 'não há nesta aventura'}`, tone: ok ? 'success' : 'error' }) });
   return ok;
+}
+
+/**
+ * Procura em Vectora (Uma Visita a Vectora p. 9): Investigação com o bônus do setor. Quem acha recebe um ajuste de preço de
+ * (1d10 − 4) × 10%; quem falha, ou não gosta do preço, gasta outra ação e procura de novo.
+ */
+async function searchVectora(actor, entry, shop) {
+  const cd = searchDC(entry, shop.sector), known = searched(actor, entry);
+  if (!cd) return true;
+  if (typeof known === 'number') {
+    const keep = await toolkitDialog().confirm({ window: { title: entry.name }, content: `<p>Já achou, com ${known >= 0 ? '+' : ''}${known}% no preço. Fica com esse preço? Não: gasta outra ação de exploração e procura de novo.</p>`, rejectClose: false });
+    if (keep === null) return false;
+    if (keep) return true;
+  }
+  const bonus = sectorBonus(shop.sector, entry);
+  const roll = await actor.rollPericia('inve', { message: false, event: { shiftKey: false } });
+  if (!roll) return false;
+  const total = roll.total + bonus, ok = total >= cd;
+  const die = priceDie(total, cd), pct = ok ? pricePct((await new Roll(`1d${die}`).evaluate()).total) : null;
+  await actor.update({ [`flags.${MODULE_ID}.aventura.procura.${searchKey(entry)}`]: pct });
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'loja', title: `Procurar ${entry.name}`, result: `Investigação ${total}${bonus ? ` (${bonus > 0 ? '+' : ''}${bonus} do setor)` : ''} contra CD ${cd}: ${ok ? `achou, ${pct >= 0 ? '+' : ''}${pct}% no preço (1d${die})` : 'não achou; pode gastar outra ação'}`, tone: ok ? 'success' : 'error' }) });
+  return ok;
+}
+
+/** Ajuste em % do preço que o personagem achou em Vectora para `entry` (0 fora de lá). */
+export function foundPct(actor, entry, shop = getShop()) {
+  const known = shop.search && shop.sector ? searched(actor, entry) : null;
+  return typeof known === 'number' ? known : 0;
 }
 
 /** Mestre: desfaz a ofensa. */
@@ -349,7 +379,7 @@ export function cartLines(actor, cart, goods, shop = getShop()) {
   const lines = [];
   for (const [uuid, qty] of Object.entries(cart.buy ?? {})) {
     const g = goods.find(x => x.uuid === uuid);
-    if (g && qty > 0) lines.push({ side: 'buy', uuid, name: g.name, img: g.img, qty: g.upgrade ? 1 : qty, unitTC: buyUnitTC(g.price, shop), mundane: g.mundane, ...buyTags(g), pack: g.qty, entry: g, ...(g.upgrade ? { max: 1 } : {}) });
+    if (g && qty > 0) lines.push({ side: 'buy', uuid, name: g.name, img: g.img, qty: g.upgrade ? 1 : qty, unitTC: Math.ceil(buyUnitTC(g.price, shop) * (100 + foundPct(actor, g, shop)) / 100), mundane: g.mundane, ...buyTags(g), pack: g.qty, entry: g, ...(g.upgrade ? { max: 1 } : {}) });
   }
   const mine = sellable(actor, shop);
   for (const [id, qty] of Object.entries(cart.sell ?? {})) {

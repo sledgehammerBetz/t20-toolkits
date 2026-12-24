@@ -58,6 +58,16 @@ export function betResult(bet, total) {
   return { paid, back, net: back - paid };
 }
 
+/** Noite de wyrt na Véu Escarlate (Uma Visita a Vectora p. 34): aposta 3d6 × `unit` (T$), CD do dado + 20. */
+export const WYRT = Object.freeze([
+  Object.freeze({ id: 'salao', label: 'Salão comunal', unit: 10, dc: '1d10 + 20', text: '3d6 × T$ 10, CD 1d10+20' }),
+  Object.freeze({ id: 'privada', label: 'Sala privada', unit: 100, dc: '2d10 + 20', text: '3d6 × TO 10, CD 2d10+20' })
+]);
+/** Bônus em Jogatina pelo truque: blefar (Enganação CD 20) dá +2 e +1 a cada 5 acima, ou −5; trapacear (Ladinagem CD 25), +10. */
+export const wyrtTrick = (kind, total) => (kind === 'blefar' ? (total >= 20 ? 2 + Math.floor((total - 20) / 5) : -5) : kind === 'trapacear' && total >= 25 ? 10 : 0);
+/** Quantas vezes a aposta entra (negativo: sai) no fim da noite. */
+export const wyrtNet = (total, dc) => (total >= dc + 10 ? 4 : total >= dc ? 1 : -1);
+
 /** Punguista: sustento de Ladinagem, em um dia e com o dobro do ganho. */
 export const thiefGain = total => livingGain(total) * 2;
 

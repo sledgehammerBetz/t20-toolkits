@@ -357,6 +357,9 @@ export function fabricacaoBatch(context) {
       assert.include(T.betResult(7, 12), { paid: 70, back: 35, net: -35 });
       assert.deepEqual([14, 15, 20].map(T.thiefGain), [0, 2, 12], 'Punguista: o dobro');
       assert.deepEqual(T.GAMBLES.slice(0, 5).map(g => [g.stake, g.dc]), [[100, 15], [200, 20], [400, 25], [800, 30], [1600, 35]]);
+      assert.deepEqual([19, 20, 24, 25, 40].map(t => T.wyrtTrick('blefar', t)), [-5, 2, 2, 3, 6], 'Uma Visita a Vectora p. 34');
+      assert.deepEqual([24, 25].map(t => T.wyrtTrick('trapacear', t)), [0, 10]);
+      assert.deepEqual([24, 25, 34, 35].map(t => T.wyrtNet(t, 25)), [-1, 1, 1, 4]);
       const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: cook, view: 'trabalho' }));
       assert.match(app.element.textContent, /Trabalhar uma semana/);
       await app.close();

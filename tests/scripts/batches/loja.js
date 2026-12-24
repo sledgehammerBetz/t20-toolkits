@@ -62,6 +62,11 @@ export function lojaBatch(context) {
       assert.equal(L.searchDC({ name: 'Pistola', type: 'arma', proficiencia: 'fogo', category: 'armas' }), 20);
       assert.equal(L.searchDC({ name: 'Corda', category: 'aventura' }), 0);
       assert.isFalse(L.normalizeShop({}).search, 'desligado de início');
+      assert.equal(L.normalizeShop({ sector: 'xx' }).sector, '');
+      assert.equal(L.searchDC({ category: 'pocoes' }, 'magus'), 25, 'Uma Visita a Vectora p. 9');
+      assert.deepEqual(['mucro', 'numen', 'avaris'].map(k => L.sectorBonus(k, { type: 'arma', category: 'magicos' })), [5, -5, 0]);
+      assert.deepEqual([30, 34, 35, 45, 90].map(t => L.priceDie(t, 30)), [10, 10, 8, 4, 4]);
+      assert.deepEqual([1, 4, 10].map(L.pricePct), [-30, 0, 60]);
     });
 
     it('barganha: 10%, 20%, ofensa e empate', () => {

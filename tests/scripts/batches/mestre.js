@@ -262,6 +262,19 @@ export function mestreBatch(context) {
       assert.include(card.content, 'sofreu 9');
     });
 
+    it('Uma Visita a Vectora: opções dos testes, resultado e perdas na ficha', async () => {
+      const V = await tk('mestre/vectora-rules.js'), X = await tk('mestre/vectora-actions.js');
+      assert.lengthOf(V.ENCOUNTERS, 20);
+      const team = [{ uuid: 'a', name: 'A', caster: false, skills: [{ key: 'luta', label: 'Luta', value: 12 }, { key: 'mist', label: 'Misticismo', value: 20 }, { key: 'pont', label: 'Pontaria', value: 9 }] }];
+      assert.deepEqual(V.incursionOptions(V.INCURSIONS.catedral.tests[1], team).map(o => [o.key, o.bonus]), [['pont', 9], ['luta', 7]], 'sem magia, sem Misticismo');
+      assert.deepEqual([0, 2, 3, 4, 5].map(w => V.incursionResult('garganta', w).loot), [0, 0, 11, 11, 13]);
+      assert.include(V.arenaTest(12), { cd: 32, need: 5, damage: '6d12' });
+      const r = await X.runIncursion([npc.uuid], 'garganta');
+      const hurt = npc.effects.find(e => e.flags?.[MODULE_ID]?.vectora === 'garganta');
+      assert.equal(!!hurt, r.wins < 5);
+      if (hurt) await hurt.delete();
+    });
+
     it('a janela abre, lista a cena e marca todos', async function () {
       const app = await openApp(() => game.t20Toolkit.mestre.open(), { selector: '.t20tk-mestre' });
       try {

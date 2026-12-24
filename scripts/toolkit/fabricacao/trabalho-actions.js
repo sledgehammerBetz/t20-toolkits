@@ -9,7 +9,7 @@ import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
 import { RATES, coinsOf, totalTC, formatTC, toTC, pay, receive } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { NO_TOOLS_PENALTY } from './fabricacao-rules.js';
-import { LIVING_DC, SHOW_DC, LIVING_EXTRA, VENUES, BETS, betMax, livingGain, showDice, showGain, betResult, thiefGain, GAMBLES, TITLE_GOLD } from './trabalho-rules.js';
+import { LIVING_DC, SHOW_DC, LIVING_EXTRA, VENUES, BETS, betMax, livingGain, showDice, showGain, betResult, thiefGain, GAMBLES, WYRT, wyrtTrick, wyrtNet, TITLE_GOLD } from './trabalho-rules.js';
 
 const isCraft = s => /^oficio\b/.test(fold(s.label));
 
@@ -133,6 +133,33 @@ export async function workBet(actor, { bet = 'comum' } = {}) {
     rows: [['Teste', String(total)], ['Aposta', formatTC(r.paid)], ['Recebeu', formatTC(r.back)], ['Tempo', 'uma noite']]
   });
   return r.net;
+}
+
+/**
+ * Noite de wyrt em Vectora. `trick`: '' | 'blefar' | 'trapacear'. A aposta é rolada e paga antes do teste; a CD só
+ * aparece no fim. Devolve o saldo em TC, ou null se cancelou antes de apostar.
+ */
+export async function workWyrt(actor, { table = 'salao', trick = '' } = {}) {
+  if (!canWork(actor)) return null;
+  const def = WYRT.find(w => w.id === table) ?? WYRT[0], skill = betSkill(actor);
+  if (!skill?.trained && !game.user?.isGM) { ui.notifications.warn('Jogatina só pode ser usada por quem é treinado.'); return null; }
+  if (totalTC(coinsOf(actor)) < toTC(18 * def.unit)) { ui.notifications.warn(`Para esta mesa é preciso ter ${formatTC(toTC(18 * def.unit))}, a maior aposta possível.`); return null; }
+  const extra = trick ? sheetSkills(actor).find(s => s.key === (trick === 'blefar' ? 'enga' : 'ladi')) : null;
+  if (trick === 'trapacear' && !extra?.trained) { ui.notifications.warn('Ladinagem só pode ser usada por quem é treinado.'); return null; }
+  const first = extra ? await rollWork(actor, extra, { title: `Wyrt: ${trick}`, describe: `contra CD ${trick === 'blefar' ? 20 : 25}` }) : 0;
+  if (first === null) return null;
+  const bonus = extra ? wyrtTrick(trick, first) : 0;
+  const total = await rollWork(actor, skill, { title: 'Noite de wyrt' });
+  if (total === null) return null;
+  const stake = toTC((await new Roll('3d6').evaluate()).total * def.unit), dc = (await new Roll(def.dc).evaluate()).total;
+  const net = stake * wyrtNet(total + bonus, dc);
+  if (net > 0) await receive(actor, net); else await pay(actor, -net);
+  await postCard(actor, {
+    tool: 'fabricacao', tone: net > 0 ? 'success' : 'error', title: `${net > 0 ? 'Lucro' : 'Prejuízo'} de ${formatTC(Math.abs(net))}`, subtitle: actor.name,
+    rows: [['Jogatina', `${total}${bonus ? ` ${bonus > 0 ? '+' : '−'} ${Math.abs(bonus)} de ${trick}` : ''} contra CD ${dc}`], ['Aposta', formatTC(stake)]],
+    note: `${trick === 'trapacear' ? 'Os outros jogadores rolam Percepção contra a Ladinagem: se um passar, nota a trapaça. ' : ''}(Uma Visita a Vectora p. 34)`
+  });
+  return net;
 }
 
 /** Punguista: um dia de furtos, Ladinagem CD 15, o dobro do sustento. Devolve os TC ganhos, ou null se cancelou. */

@@ -590,6 +590,7 @@ export function apiEntries(base = {}) {
     ['combate.falha', cbFalha, 'falha(actor, valor?) rola (ou usa o valor 1 a 100) na tabela de falhas críticas.'],
     ['combate.desafiar', cbDesafiar, 'desafiar(actor) desafia a morte até o fim da cena (regra opcional).'],
     ['combate.lesoes', cbLesoes, 'lesoes(actor, n?) → quantas lesões tem; com n, deixa a ficha com n lesões.'],
+    ['mestre.vectora', async (refs, id = '', opts = {}) => { const V = await load('./mestre/vectora-actions.js'); return id === 'encontro' ? V.dayEncounter(opts) : id ? V.runIncursion(msRefs(refs), id) : V.openVectora(msRefs(refs)); }, "vectora(alvos) abre a janela; vectora(alvos, 'milicia'|'catedral'|'garganta') rola a incursão com as melhores chances; vectora([], 'encontro', { force }) rola o encontro do dia (Uma Visita a Vectora).", true],
     ['mestre.aventura', msAventura, "aventura(enredo?) → enredo e cartas sorteadas. Enredos: trabalho, jornada, resgate, perseguicao, conflito, diplomacia, misterio."],
     ['mestre.descanso', msDescanso, 'descanso(alvos?) abre o descanso do sistema com os personagens (sem nada: o grupo).', true],
     ['mestre.fila', call(MS, 'pendingQueue'), 'fila() → pedidos que os jogadores fizeram sem mestre conectado.'],

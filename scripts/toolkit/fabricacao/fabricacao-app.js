@@ -21,14 +21,14 @@ import { MODULE_ID } from '../../constants.js';
 import { CATEGORIES, FORGE_SKILLS, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit, canForgeCommon } from './forja-rules.js';
 import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
 import { damageOf, damageItem, DAMAGE_LABELS } from './avaria-actions.js';
-import { BETS, VENUES, GAMBLES, TITLE_GOLD } from './trabalho-rules.js';
+import { BETS, VENUES, GAMBLES, TITLE_GOLD, WYRT } from './trabalho-rules.js';
 import { LIFESTYLES, TRAINING_COST, trainingDC, questDC } from './entreaventuras-rules.js';
 import { divineOf, statusNow, ascendQuest, giftQuest, rollChallenge, editDivine } from '../devocao/ascensao-actions.js';
 import { NATURES, giftOf, giftSlots } from '../devocao/ascensao-rules.js';
 import { payLifestyle, train, quest, trainedBenefits } from './entreaventuras-actions.js';
 import { TREATS, STAYS, FARES, HEALER_PRICE, serviceQuote } from './servicos-rules.js';
 import { hireService } from './servicos-actions.js';
-import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet, thiefSkill, workThief, workGamble, workWealth, workTitle, wealthLevel, titleLevel, usedThisAdventure, resetAdventure } from './trabalho-actions.js';
+import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet, workWyrt, thiefSkill, workThief, workGamble, workWealth, workTitle, wealthLevel, titleLevel, usedThisAdventure, resetAdventure } from './trabalho-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['receitas', 'Receitas'], ['magicos', 'Poções e pergaminhos'], ['forja', 'Forja'], ['lista', 'Lista'], ['refeicoes', 'Refeições'], ['trabalho', 'Trabalho']];
@@ -73,7 +73,7 @@ export class FabricacaoApp extends ApplicationV2 {
     this.recipes = null;
     this.forgeCatalog = null;
     this.plan = [];
-    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', gamble: '0', advance: false, life: 'medio', attr: 'for', paid: false, first: '', second: '', bold: false, bonus: 0, stay: 'comum', care: false, fare: 'terrestre', km: 10, pm: 1, treat: 'banho' };
+    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', wyrt: 'salao', trick: '', gamble: '0', advance: false, life: 'medio', attr: 'for', paid: false, first: '', second: '', bold: false, bonus: 0, stay: 'comum', care: false, fare: 'terrestre', km: 10, pm: 1, treat: 'banho' };
     this.planOpts = { pay: true, advance: false };
     this._hooks = [];
   }
@@ -338,6 +338,9 @@ export class FabricacaoApp extends ApplicationV2 {
       ${block('Apostar', 'Uma noite de jogatina. Total 9 ou menos perde tudo; 10 a 14, metade; 15 a 19 empata; 20, o dobro; 30, o triplo; 40, o quíntuplo da aposta (JdA p. 120).',
         `<p class="t20tk-bz-meta">${line(bet)}</p><label class="t20tk-pl-field">Mesa ${select('bet', BETS.map(b => [b.id, `${b.label} (T$ ${b.formula.replace(' * 1000', ' × 1.000')})`]), o.bet)}</label>`,
         button('bet', 'Apostar', bet?.trained || (gm && bet)))}
+      ${block('Noite de wyrt', 'Na Véu Escarlate, em Vectora: passou, ganha a aposta; por 10 ou mais, quatro vezes; falhou, perde. Blefar dá +2 ou mais (ou −5), trapacear dá +10 (Uma Visita a Vectora p. 34).',
+        `<p class="t20tk-bz-meta">${line(bet)}</p><label class="t20tk-pl-field">Mesa ${select('wyrt', WYRT.map(w => [w.id, `${w.label} (${w.text})`]), o.wyrt)}</label><label class="t20tk-pl-field">Truque ${select('trick', [['', 'nenhum'], ['blefar', 'Blefar (Enganação CD 20)'], ['trapacear', 'Trapacear (Ladinagem CD 25)']], o.trick)}</label>`,
+        button('wyrt', 'Jogar', bet?.trained || (gm && bet)))}
       ${this.#renderWorkPowers({ block, button, select, line, bet, gm })}
       ${this.#renderServices({ block, button, select })}
       ${this.#renderDowntime({ block, button, select })}
@@ -494,6 +497,7 @@ export class FabricacaoApp extends ApplicationV2 {
       else if (target.dataset.kind === 'show') await workShow(this.actor, { venue: o.venue, take: o.take, advance: o.advance });
       else if (target.dataset.kind === 'thief') await workThief(this.actor, { take: o.take, advance: o.advance });
       else if (target.dataset.kind === 'gamble') await workGamble(this.actor, { table: o.gamble, advance: o.advance });
+      else if (target.dataset.kind === 'wyrt') await workWyrt(this.actor, { table: o.wyrt, trick: o.trick });
       else if (target.dataset.kind === 'wealth') await workWealth(this.actor);
       else if (target.dataset.kind === 'title') await workTitle(this.actor);
       else if (['stay', 'fare', 'healer', 'spell', 'treat'].includes(target.dataset.kind)) await hireService(this.actor, target.dataset.kind, o);
