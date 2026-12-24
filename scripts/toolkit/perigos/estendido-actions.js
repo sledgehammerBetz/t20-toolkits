@@ -4,7 +4,7 @@
  * janela do sistema; o mestre anota (ação `mestre.estendido`), aplica o dano da falha e o cartão se fecha sozinho.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml } from '../core/t20.js';
+import { escapeHtml, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
 import { chatCard, chatFlavor } from '../ui/chat.js';
@@ -116,8 +116,9 @@ export async function rollExtended(message, uuid, { key = null, event = null } =
   const roll = await actor.rollPericia(skill.key, { message: false, event: { shiftKey: !!event?.shiftKey } });
   if (!roll) return null;
   // O cartão já diz se passou: a CD pode ter mudado enquanto a janela estava aberta.
-  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'mestre', title: t.title, result: skill.label }) });
-  return gmCall('mestre.estendido', { messageId: message.id, uuid, key: skill.key, total: roll.total });
+  const sora = hasPower(actor, 'Herança de Sora') ? 2 : 0;
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'mestre', title: t.title, result: sora ? `${skill.label}, +2 pela Herança de Sora` : skill.label }) });
+  return gmCall('mestre.estendido', { messageId: message.id, uuid, key: skill.key, total: roll.total + sora });
 }
 
 // Uma gravação por cartão de cada vez: dois jogadores rolando juntos leriam o mesmo estado e um apagaria o outro.

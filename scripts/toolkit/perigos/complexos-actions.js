@@ -4,7 +4,7 @@
  * Toolkit conta os sucessos e aplica o dano e as condições. A Jornada pelos ermos fica em estendido-actions.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold } from '../core/t20.js';
+import { escapeHtml, fold, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { naturalOf } from '../core/system-roll.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
@@ -154,7 +154,7 @@ export async function setupComplex(uuids = []) {
 /* ---------- agir ---------- */
 
 /** Testes de atributo que alguns perigos pedem. */
-const ATTRS = { for: 'Força', des: 'Destreza' };
+const ATTRS = { for: 'Força', des: 'Destreza', int: 'Inteligência' };
 const attribute = (actor, key) => Number(actor.system?.atributos?.[key]?.value) || 0;
 
 /** Opções da janela: uma por ação e perícia, a melhor primeiro. */
@@ -185,9 +185,11 @@ async function pickAction(actor, state, part) {
 async function rollTest(actor, key, title, bonus = 0, why = 'pelo deslocamento') {
   const roll = ATTRS[key] ? await new Roll(`1d20 ${signed(attribute(actor, key))}`).evaluate() : await actor.rollPericia(key, { message: false, event: { shiftKey: false } });
   if (!roll) return null;
-  const label = ATTRS[key] ?? sheetSkills(actor).find(s => s.key === key)?.label ?? key;
-  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'mestre', title, result: bonus ? `${label}, ${bonus > 0 ? '+' : '−'}${Math.abs(bonus)} ${why}` : label }) });
-  return { total: roll.total + bonus, natural: naturalOf(roll) };
+  // Herança de Sora: +2 em testes de perícia contra perigos complexos (Deuses de Arton p. 37).
+  const sora = !ATTRS[key] && hasPower(actor, 'Herança de Sora') ? 2 : 0;
+  const label = [ATTRS[key] ?? sheetSkills(actor).find(s => s.key === key)?.label ?? key, bonus ? `${bonus > 0 ? '+' : '−'}${Math.abs(bonus)} ${why}` : '', sora ? '+2 pela Herança de Sora' : ''].filter(Boolean).join(', ');
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'mestre', title, result: label }) });
+  return { total: roll.total + bonus + sora, natural: naturalOf(roll) };
 }
 
 /** O dono do personagem escolhe a ação e rola. `pick`: { action, key, target, value, flag } pula a janela. */

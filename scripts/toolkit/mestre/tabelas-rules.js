@@ -2,6 +2,8 @@
  * Tabelas para o mestre (Dragão Brasil #218 p. 46–53): sorteios para improvisar. Regras puras.
  * Os resultados estão resumidos; a descrição completa está na revista.
  */
+import { HERO_TABLES, weighted } from './tabelas-herois.js';
+
 export const BOOK = 'Dragão Brasil 218 p. 46–53';
 const T = (label, rows) => Object.freeze({ label, rows: Object.freeze(rows) });
 
@@ -54,7 +56,8 @@ export const TABLES = Object.freeze({
   habitante: T('Habitante não hostil', [
     'Ogro que pinta com sangue e frutas: ataca só quem critica a arte.', 'Goblin velho e cego que acredita ser um dragão.', 'Pamgra que só deixa passar quem arrumar os escombros numa sequência harmônica.', 'Kobold de toga de mago e 0 PM, que blefa com fogos de artifício.',
     'Espírito de luz que guia o grupo a armadilhas por diversão.', 'Glop inteligente que quer debater filosofia.', 'Esqueleto bardo que só quer um público.', 'Clérigo morto-vivo que quer converter o grupo a Lena.'
-  ])
+  ]),
+  ...HERO_TABLES
 });
 
 /** Nomes de taverna: d20 em cada parte. */
@@ -76,6 +79,6 @@ export function drawTable(id, { random = Math.random } = {}) {
   if (id === 'nome') return { id, label: 'Nome de taverna', text: tavernName(die(20), die(20)) };
   const t = TABLES[id];
   if (!t) throw new Error(`Tabela desconhecida: ${id}. Use: nome, ${Object.keys(TABLES).join(', ')}.`);
-  const roll = die(t.rows.length);
-  return { id, label: t.label, roll, sides: t.rows.length, text: t.rows[roll - 1] };
+  const sides = t.weights ? t.weights.reduce((a, b) => a + b, 0) : t.rows.length, roll = die(sides);
+  return { id, label: t.label, book: t.book ?? BOOK, roll, sides, text: t.weights ? weighted(t.rows, t.weights, roll) : t.rows[roll - 1] };
 }

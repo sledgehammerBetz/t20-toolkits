@@ -1,5 +1,5 @@
 /**
- * Perigos complexos da Dragão Brasil (#170, #193, #197, #199 e #207) — regras puras no formato de
+ * Perigos complexos da Dragão Brasil (#170, #174, #178, #184, #186, #193, #197, #199 e #207) — regras puras no formato de
  * complexos-ameacas-rules.js, pelo mesmo cartão. Por personagem: `esc` (bônus guardado para o próximo teste de escapar)
  * e `aid` (motivação acumulada para quem exorciza).
  */
@@ -101,6 +101,82 @@ function minionResolve(state, rows, d, effects, lines) {
   if (state.round % 4 === 0) for (const p of on(state)) effects.push({ uuid: p.uuid, tire: true });
 }
 
+/* ---------- interrogatório ---------- */
+
+function questionResolve(state, rows, d, effects) {
+  for (const { p, ok } of rows) {
+    if (ok) { state.total += 1; continue; }
+    state.fails = (state.fails ?? 0) + 1;
+    effects.push({ uuid: p.uuid, pm: '1' });
+  }
+  if (state.total >= state.need) end(state, 'sucesso', 'O suspeito conta a verdade.');
+  else if (state.fails >= 3) end(state, 'falha', 'O suspeito conta a verdade mesmo assim, mas fica hostil ao grupo.');
+}
+
+/* ---------- resgate nas chamas ---------- */
+
+const SMOKE = [10, 1];
+function fireBegin(state) {
+  const effects = on(state).filter(p => p.inside).map(p => { p.smoke = (p.smoke ?? 0) + 1; return { uuid: p.uuid, tests: ['fort'], cd: SMOKE[0] + (p.smoke - 1) * SMOKE[1], label: 'Resistir à fumaça', fail: { set: { skip: true }, damage: '1d6', type: 'perda' } }; });
+  return { state, effects, lines: [`Restam ${Math.max(0, state.limit - state.round)} rodadas até o salão cair; ${8 - (state.total ?? 0)} pessoas lá dentro.`] };
+}
+function fireResolve(state, rows, d, effects, lines) {
+  for (const { a, p, ok } of rows) {
+    if (a.id === 'apagar' && ok) { state.limit += 1; lines.push('O fogo recuou: mais uma rodada.'); }
+    if (a.id === 'procurar') {
+      p.inside = true;
+      if (ok && (p.carry ?? 0) < 2 && (state.found ?? 0) < 8) { p.carry = (p.carry ?? 0) + 1; state.found = (state.found ?? 0) + 1; lines.push(`${p.name} achou alguém (carrega ${p.carry}).`); }
+    }
+    if (a.id === 'sair') {
+      if (p.carry) { state.total += p.carry; lines.push(`${p.name} tirou ${p.carry} do salão: ${state.total} a salvo.`); }
+      Object.assign(p, { inside: false, carry: 0, smoke: 0, heat: 0 });
+    }
+  }
+  for (const p of on(state)) if (p.inside && (p.heat = (p.heat ?? 0) + 1) >= 2) effects.push(hurt(p, '1d6', 'fogo'));
+  if (state.total >= 8) { end(state, 'sucesso', 'Todos saíram a tempo.'); return; }
+  if (state.round < state.limit) return;
+  for (const p of on(state)) if (p.inside) { effects.push({ ...hurt(p, '8d6', 'fogo') }, { uuid: p.uuid, conds: ['emchamas', 'imovel'] }); p.out = 'soterrado'; }
+  end(state, state.total ? 'fim' : 'falha', `O salão desabou: ${state.total} de 8 a salvo. Soltar um soterrado pede três sucessos em Força CD 15.`);
+}
+
+/* ---------- entreter a bruxa ---------- */
+
+function witchResolve(state, rows, d, effects, lines) {
+  for (const { a, p, to, ok } of rows) {
+    if (a.id === 'presente') {
+      const who = to ?? p;
+      if (who.fails) { who.fails -= 1; if (who.pudding) { who.pudding = false; lines.push(`${who.name} volta à forma normal.`); } else effects.push({ uuid: who.uuid, uncond: ['frustrado'] }); }
+      continue;
+    }
+    if (ok) { state.total += 1; continue; }
+    p.fails = (p.fails ?? 0) + 1;
+    if (p.fails >= 2) { p.pudding = true; lines.push(`${p.name} virou um pudim de ameixa. Um presente desfaz.`); }
+    else effects.push({ uuid: p.uuid, conds: ['frustrado'], duracao: '1 dia' });
+  }
+  if (state.total >= state.need) end(state, 'sucesso', 'A bruxa se divertiu e vai ajudar.');
+  else if (state.parts.every(p => p.pudding)) { for (const p of state.parts) effects.push({ uuid: p.uuid, conds: ['esmorecido', 'fatigado'] }); end(state, 'falha', 'Todos viraram pudim e acordam no meio da mata, até dormirem oito horas.'); }
+}
+
+/* ---------- cavilan de marujo ---------- */
+
+function cardsResolve(state, rows, d, effects, lines) {
+  const aid = rows.filter(r => r.a.id === 'ajudar' && r.ok).length * 2;
+  for (const { a, p, total, natural, cd } of rows) {
+    if (a.id === 'ajudar') continue;
+    if (a.id === 'ofender') { if (p.lost && total >= cd) { p.edge = 2; lines.push(`${p.name} acusou um marujo: +2 no próximo teste.`); } continue; }
+    const bet = Math.min(a.id === 'alta' ? 30 : 10, p.coins ?? 50), pot = Math.min(bet * 3, 150 - state.total);
+    if (!bet) { lines.push(`${p.name} está sem tibares.`); continue; }
+    const win = natural === 20 || (natural !== 1 && total + aid + (p.edge ?? 0) >= cd);
+    p.edge = 0;
+    p.lost = !win;
+    p.coins = (p.coins ?? 50) + (win ? pot : -bet);
+    if (win) state.total += pot; else { state.total -= bet; if (a.id === 'trapacear') effects.push(hurt(p, '1d3+2', 'impacto')); }
+    lines.push(`${p.name} ${win ? `ganhou T$ ${pot}` : `perdeu T$ ${bet}`} (tem T$ ${p.coins} da aposta).`);
+  }
+  if (state.total >= 150) end(state, 'sucesso', 'O dinheiro dos piratas acabou: eles voltam ao barco. Acerte os tibares de quem jogou.');
+  else if (on(state).every(p => (p.coins ?? 50) <= 0)) end(state, 'falha', 'O grupo ficou sem o dinheiro da aposta.');
+}
+
 const BOOK = (n, page) => `Dragão Brasil ${n} p. ${page}`;
 export const MAGAZINE = Object.freeze({
   capangas: Object.freeze({
@@ -127,6 +203,29 @@ export const MAGAZINE = Object.freeze({
     goal: 'Cinco sucessos ao exorcizar, um personagem por rodada. No início de cada rodada, Vontade CD 20 contra o medo; no fim, 2d6 de trevas em todos.',
     bonus: (a, p) => (a.id === 'exorcizar' ? p.aid ?? 0 : 0), status: p => (p.aid ? `motivação +${p.aid}` : ''),
     actions: [act('exorcizar', 'Exorcizar', ['reli'], 16, { helped: true }), act('interpor', 'Interpor-se', ['vont'], 16, { target: 'any' }), act('motivar', 'Motivar', ['*'], 10, { helps: true })]
+  }),
+  interrogatorio: Object.freeze({
+    label: 'Interrogar suspeito', nd: 3, book: BOOK(178, 28), need: 3, limit: () => 0, begin: quiet, resolve: questionResolve,
+    goal: 'Três sucessos para o suspeito falar. Cada falha custa 1 PM; com três falhas ele fala, mas fica hostil ao grupo.',
+    actions: [act('interrogar', 'Interrogar', ['dipl', 'enga', 'inti'], 15)]
+  }),
+  chamas: Object.freeze({
+    label: 'Resgate nas chamas', nd: 2, book: BOOK(174, 32), need: 8, limit: () => 5, begin: fireBegin, resolve: fireResolve,
+    goal: 'O prédio cai em cinco rodadas, com oito pessoas dentro. Lá dentro há fumaça (Fortitude CD 10, +1 por teste) e, depois de dois turnos, 1d6 de fogo. Quem estiver dentro na queda sofre 8d6, em chamas e soterrado. Pano molhado no rosto: +2 contra a fumaça.',
+    status: p => (p.inside ? `dentro${p.carry ? `, carrega ${p.carry}` : ''}` : 'fora'), can: (a, p) => (a.id === 'apagar' ? !p.inside : a.id === 'sair' ? !!p.inside : true),
+    actions: [act('procurar', 'Entrar e procurar alguém', ['perc', 'inve'], 15), act('sair', 'Sair com quem achou', [], 0), act('apagar', 'Apagar o incêndio, de fora', ['des', 'int'], 10)]
+  }),
+  bruxa: Object.freeze({
+    label: 'Entreter a bruxa', nd: 4, book: BOOK(184, 28), need: 5, limit: () => 0, begin: quiet, resolve: witchResolve,
+    goal: 'Cinco sucessos do grupo para a bruxa ajudar. Uma falha deixa frustrado; duas transformam em pudim. Um presente de T$ 300 ou mais desfaz uma falha.',
+    status: p => (p.pudding ? 'pudim de ameixa' : p.fails ? 'julgado' : ''), can: (a, p) => !p.pudding,
+    actions: [act('apresentacao', 'Apresentação', ['atua'], 22), act('brincadeira', 'Brincadeiras', ['joga'], 22), act('quitute', 'Quitutes', ['cozi'], 24), act('outra', 'Outra perícia (uma vez cada)', ['*'], 25, { main: '' }), act('presente', 'Dar um presente (T$ 300)', [], 0, { target: 'any' })]
+  }),
+  cavilan: Object.freeze({
+    label: 'Cavilan de marujo', nd: 2, book: BOOK(186, 39), need: 150, limit: () => 0, begin: quiet, resolve: cardsResolve,
+    goal: 'Cada jogador entra com T$ 50 e aposta T$ 10 por rodada, e os piratas cobrem com o triplo. Eles têm T$ 150: acabou o dinheiro, voltam ao barco. O cartão conta os tibares; acerte as fichas no fim.',
+    status: p => `T$ ${p.coins ?? 50}`,
+    actions: [act('jogada', 'Jogada simples', ['joga'], 16), act('blefe', 'Blefe', ['enga'], 18), act('trapacear', 'Trapacear', ['ladi'], 16), act('ofender', 'Ofender (+2 no próximo, se perdeu antes)', ['inti'], 18), act('alta', 'Jogada simples, apostando T$ 30', ['joga'], 16), act('ajudar', 'Ajudar ou atrapalhar (+2 a quem joga)', ['*'], 20, { main: '' })]
   }),
   banquete: Object.freeze({
     label: 'Influência no banquete', nd: 2, book: BOOK(197, 37), need: 5, limit: () => 3, begin: quiet, resolve: banquetResolve,

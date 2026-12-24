@@ -73,4 +73,21 @@ export const arenaTest = level => {
   const tier = l < 5 ? 1 : l < 11 ? 2 : l < 17 ? 3 : 4;
   return { title: 'Circo da Verdade', cd: 20 + l, step: 2, need: 5, damage: `${2 * tier}d12`, damageType: 'perda' };
 };
+/** Estadia (p. 8): taxa por dia de quem não mora lá, e a multa de quem é pego sem os papéis. */
+export const STAY = Object.freeze({ day: 10, fine: 300, cd: 25, skills: Object.freeze(['enga', 'furt']) });
+export function stayCost(days = 1, { caught = false } = {}) { return STAY.day * Math.max(1, Math.floor(Number(days) || 1)) + (caught ? STAY.fine : 0); }
+
+/** Rodadas de exploração (p. 7): três por dia. `spend`: rodadas gastas. Devolve { dia, rodada, novos: dias que viraram }. */
+export function exploreClock({ dia = 1, rodada = 1 } = {}, spend = 1) {
+  const n = (Math.max(1, dia) - 1) * 3 + (Math.min(3, Math.max(1, rodada)) - 1) + Math.max(0, Math.floor(spend));
+  const next = { dia: Math.floor(n / 3) + 1, rodada: (n % 3) + 1 };
+  return { ...next, novos: next.dia - Math.max(1, dia) };
+}
+
+/** Audiência com Lorde Vectorius (p. 17): três testes, com perícias diferentes nos dois primeiros. */
+export const VECTORIUS = Object.freeze({ price: 5000, steps: Object.freeze([Object.freeze({ cd: 40, label: 'Guichê' }), Object.freeze({ cd: 50, label: 'Atrair o interesse' }), Object.freeze({ opposed: 46, label: 'Mostrar visão' })]) });
+
+/** Invadir as alas restritas do Castelo Vectorius (p. 17): teste estendido aberto. */
+export const vaultTest = () => ({ title: 'Alas restritas do Castelo Vectorius', cd: 35, step: 2, need: 3 });
+
 export const councilTest = () => ({ title: 'Audiência com o Conselho', cd: 30, step: 2, need: 5 });

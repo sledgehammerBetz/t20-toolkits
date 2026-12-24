@@ -212,6 +212,7 @@ if (globalThis.Hooks?.once) {
     import('./combate/criticos-actions.js').then(m=>m.installCriticos()).catch(error=>console.error('[T20 Toolkit] Críticos:',error));
     import('./combate/morte-actions.js').then(m=>m.installMorte()).catch(error=>console.error('[T20 Toolkit] Morte:',error));
     import('./combate/posicao-actions.js').then(m=>m.installPosicao()).catch(error=>console.error('[T20 Toolkit] Posição em combate:',error));
+    import('./mestre/cenario-actions.js').then(m=>m.installCenario()).catch(error=>console.error('[T20 Toolkit] Cenário:',error));
     import('./combate/oportunidade-actions.js').then(m=>m.installOportunidade()).catch(error=>console.error('[T20 Toolkit] Ataque de oportunidade:',error));
     import('./core/money-monitor.js').then(m=>m.installMoneyMonitor()).catch(error=>console.error('[T20 Toolkit] Monitor de dinheiro:',error));
     import('./condicoes/condicoes-db-actions.js').then(m=>m.installCondicoesDB()).catch(error=>console.error('[T20 Toolkit] Condições da Dragão Brasil:',error));
