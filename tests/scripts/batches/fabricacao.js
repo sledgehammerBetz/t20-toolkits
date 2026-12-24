@@ -274,6 +274,46 @@ export function fabricacaoBatch(context) {
       await app.close();
     });
 
+    it('Fabricação acelerada: −5 desce um degrau de tempo, só com a regra ligada (Tormenta20 1ª edição, p. 121)', async () => {
+      const TR = await tk('core/table-rules.js');
+      assert.isFalse(TR.normalizeRules({}).fastCraft, 'desligada por padrão');
+      const bomba = (await A.getRecipeCatalog()).find(r => r.name === 'Bomba' && r.core);
+      assert.equal(R.craftTime(bomba, { fast: true }), '1 hora');
+      assert.equal(A.craftTest(cook, bomba, {}).bonus - A.craftTest(cook, bomba, { fast: true }).bonus, 5);
+      const info = A.crafterInfo(cook);
+      const off = A.planLine(cook, { uuid: bomba.uuid, fast: true }, { recipes: [bomba], info: { ...info, fastCraft: false } });
+      const on = A.planLine(cook, { uuid: bomba.uuid, fast: true }, { recipes: [bomba], info: { ...info, fastCraft: true } });
+      assert.equal(off.hours, 8);
+      assert.equal(on.hours, 1);
+      const none = { upgrades: [], material: '', enchants: [] };
+      assert.equal(F.forgeQuote({ basePrice: 15, cat: 'arma', after: none, fast: true }).time, '1 dia');
+      assert.equal(F.forgeQuote({ basePrice: 15, cat: 'arma', after: { ...none, upgrades: ['cruel'] }, fast: true }).time, '1 semana');
+    });
+
+    it('forja: treinado no Ofício fabrica o item comum sem poder; consertar custa um décimo do preço', async () => {
+      const smith = await makeActor('Armeiro comum', { system: { pericias: { arme: { treinado: true } } }, items: [classData('Guerreiro', 1)] });
+      const info = Fo.forgeInfo(smith);
+      assert.isTrue(F.canForgeCommon(info.trained, 'arma'));
+      assert.isFalse(F.canForgeCommon(info.trained, 'traje'));
+      const src = { entry: { cat: 'arma', price: 15, dc: 20, name: 'Espada Longa' } };
+      assert.isEmpty(Fo.forgePlan(info, src, { upgrades: [], material: '', enchants: [] }).problems);
+      assert.isNotEmpty(Fo.forgePlan(info, src, { upgrades: ['cruel'], material: '', enchants: [] }).problems);
+      const [sword] = await addItems(smith, [game.items.fromCompendium(await compendiumItem('Espada Longa', { type: 'arma' }))]);
+      assert.include(Fo.repairPlan(info, sword), { dc: 20, cost: 15 });
+    });
+
+    it('trabalho: sustento, apresentação e apostas pelas tabelas do livro (JdA p. 116, 120 e 122)', async () => {
+      const T = await tk('fabricacao/trabalho-rules.js');
+      assert.deepEqual([14, 15, 20].map(T.livingGain), [0, 1, 6]);
+      assert.deepEqual([19, 20, 25].map(T.showDice), [0, 1, 2]);
+      assert.equal(T.showGain(7, 'ruim'), 35);
+      assert.deepEqual([9, 10, 15, 20, 30, 40].map(T.betMultiplier), [0, 0.5, 1, 2, 3, 5]);
+      assert.include(T.betResult(7, 12), { paid: 70, back: 35, net: -35 });
+      const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: cook, view: 'trabalho' }));
+      assert.match(app.element.textContent, /Trabalhar uma semana/);
+      await app.close();
+    });
+
     it('a aba de poções e pergaminhos abre sem erro', async () => {
       const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: mage, view: 'magicos' }));
       assert.match(app.element.textContent, /Curar Ferimentos/);

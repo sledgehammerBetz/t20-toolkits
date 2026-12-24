@@ -1,0 +1,59 @@
+/**
+ * Trabalho: ganhar dinheiro com perícias e consertar itens. Funções puras.
+ *
+ * - Sustento (Ofício, JdA p. 122): uma semana de trabalho, CD 15; ganha T$ 1, mais T$ 1 por ponto que passar da CD.
+ *   "De acordo com o mestre, outras perícias podem ser usadas para sustento, como Adestramento, Cura ou Sobrevivência."
+ *   Sem os instrumentos do Ofício, −5.
+ * - Apresentação (Atuação, só treinado, JdA p. 116): um dia, CD 20; T$ 1d6, mais T$ 1d6 para cada 5 pontos acima da CD.
+ *   Lugar inadequado: metade; especialmente propício: o dobro.
+ * - Apostar (Jogatina, só treinado, JdA p. 120): paga a aposta (T$ 1d10; o mestre pode mudar) e recebe pela tabela.
+ * - Consertar (Ofício, JdA p. 121): CD de fabricar o item, uma hora e um décimo do preço por tentativa; na falha,
+ *   perde o tempo e o dinheiro.
+ */
+import { toTC } from '../core/wallet.js';
+
+export const LIVING_DC = 15;
+export const SHOW_DC = 20;
+
+/** Perícias que o livro cita para sustento além de Ofício. */
+export const LIVING_EXTRA = Object.freeze(['ades', 'cura', 'sobr']);
+
+/** Sustento: T$ ganhos com o total do teste (0 na falha). */
+export const livingGain = total => (Number(total) >= LIVING_DC ? 1 + Math.floor(Number(total) - LIVING_DC) : 0);
+
+export const VENUES = Object.freeze([
+  Object.freeze({ id: 'comum', label: 'Lugar propício', factor: 1 }),
+  Object.freeze({ id: 'ruim', label: 'Inadequado (metade)', factor: 0.5 }),
+  Object.freeze({ id: 'otimo', label: 'Especialmente propício (dobro)', factor: 2 })
+]);
+
+/** Apresentação: quantos d6 de T$ (0 na falha). */
+export const showDice = total => (Number(total) >= SHOW_DC ? 1 + Math.floor((Number(total) - SHOW_DC) / 5) : 0);
+/** Apresentação: TC recebidos pelo valor dos dados e pelo lugar. */
+export const showGain = (dice, venue = 'comum') => Math.floor((Number(dice) || 0) * 10 * (VENUES.find(v => v.id === venue)?.factor ?? 1));
+
+/** Apostas básicas do livro. */
+export const BETS = Object.freeze([
+  Object.freeze({ id: 'porto', label: 'Taverna no porto', formula: '1d3' }),
+  Object.freeze({ id: 'comum', label: 'Aposta comum', formula: '1d10' }),
+  Object.freeze({ id: 'cassino', label: 'Cassino de luxo', formula: '1d10 * 1000' })
+]);
+/** Maior aposta possível, em T$: precisa caber na carteira antes de rolar. */
+export const betMax = id => ({ porto: 3, comum: 10, cassino: 10000 })[id] ?? 10;
+
+/** Jogatina: multiplicador da aposta que volta para a mão, pela tabela do livro (15 a 19 empata). */
+export function betMultiplier(total) {
+  const t = Number(total) || 0;
+  return t >= 40 ? 5 : t >= 30 ? 3 : t >= 20 ? 2 : t >= 15 ? 1 : t >= 10 ? 0.5 : 0;
+}
+
+/** Aposta em T$ e total do teste → { paid, back, net } em TC. */
+export function betResult(bet, total) {
+  const paid = toTC(bet);
+  const back = Math.floor(paid * betMultiplier(total));
+  return { paid, back, net: back - paid };
+}
+
+export const REPAIR_TIME = '1 hora';
+/** Consertar: matéria-prima em TC, um décimo do preço do item. */
+export const repairCost = price => toTC((Number(price) || 0) / 10);

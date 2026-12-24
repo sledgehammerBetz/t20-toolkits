@@ -23,6 +23,7 @@
  */
 import { toTC } from '../core/wallet.js';
 import { missingRequirement } from '../melhorias/compendio-rules.js';
+import { fasterTime } from './tempo-rules.js';
 
 export const UPGRADE_PRICE = Object.freeze([0, 300, 3000, 9000, 18000]);
 export const UPGRADE_DC = Object.freeze([0, 5, 10, 15, 20]);
@@ -284,6 +285,9 @@ export function upgradeLimit(rights, cat) {
   return max + (rights?.genio && inventor ? 1 : 0);
 }
 
+/** Item comum, sem melhorias: basta ser treinado no Ofício da categoria (JdA p. 121). */
+export const canForgeCommon = (trained, cat) => !!trained?.[CATEGORIES[cat]?.skill];
+
 /** Maior número de encantos (e se só vale para item já existente, e com quais perícias). */
 export function enchantLimit(rights, { existing = false } = {}) {
   let best = { max: 0, skills: null, label: '' };
@@ -361,10 +365,10 @@ export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax
 /**
  * Preço, CD, matéria-prima (TC), PM e tempo da forja.
  * @param {{ basePrice:number, cat:string, baseDC:number, before?:{upgrades,material,enchants}, after:{upgrades,material,enchants},
- *   quarter?: boolean, forjador?: boolean }} o
+ *   quarter?: boolean, forjador?: boolean, fast?: boolean }} o (fast: regra opcional Fabricação acelerada)
  * `before` = o que o item já tinha (adicionar melhorias a um item existente paga só a diferença).
  */
-export function forgeQuote({ basePrice = 0, cat, baseDC: dc0 = 15, before = null, after, quarter = false, forjador = false }) {
+export function forgeQuote({ basePrice = 0, cat, baseDC: dc0 = 15, before = null, after, quarter = false, forjador = false, fast = false }) {
   const priceOf = st => {
     const n = pricedCount(st?.upgrades?.length ?? 0);
     const m = Math.min(MAX_ENCHANTS, st?.enchants?.length ?? 0);
@@ -381,8 +385,10 @@ export function forgeQuote({ basePrice = 0, cat, baseDC: dc0 = 15, before = null
   const dc = dc0 + UPGRADE_DC[now.n] + ENCHANT_DC[now.m];
   const pm = Math.max(0, ENCHANT_PM[now.m] - (old ? ENCHANT_PM[old.m] : 0));
   const special = now.n > 0 || now.m > 0;
-  const time = special ? (forjador && cat === 'arma' && !now.m ? '2 semanas (Virtude do Forjador)' : TIME_SUPERIOR) : TIME_COMMON;
-  return { price: now.total, oldPrice: old?.total ?? null, cost, dc, pm, time, upgrades: now.n, enchants: now.m, tier: ENCHANT_TIER[now.m] };
+  const full = special ? (forjador && cat === 'arma' && !now.m ? '2 semanas (Virtude do Forjador)' : TIME_SUPERIOR) : TIME_COMMON;
+  const faster = fasterTime(full);
+  const time = fast && faster ? faster : full;
+  return { price: now.total, oldPrice: old?.total ?? null, cost, dc, pm, time, faster, upgrades: now.n, enchants: now.m, tier: ENCHANT_TIER[now.m] };
 }
 
 /** Estragou? (só ao melhorar um item que já existe; JdA p. 167) */

@@ -11,12 +11,14 @@ import { skillSubstitutes, textBonuses, testParts, fixedBonus, allFixed, testFor
 import { coinsOf, totalTC, formatTC, pay } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
-  CRAFT_SKILLS, craftTime, craftSeconds, UNSTABLE, classifyRecipe, materialCost, craftCheck, canUnstable, craftedName,
+  CRAFT_SKILLS, craftTime, craftSeconds, canFast, UNSTABLE, classifyRecipe, materialCost, craftCheck, canUnstable, craftedName,
   foodBenefit, isSpecialFood, benefitLines, foodEffects, foodFlag, expiredFood, restBonus, tempAfter,
   canQuickSynthesis, craftUnits, magicRights, magicRecipe, magicAllowed, magicMaterialCost, augmentTag, bakeDamage,
   planHours, planTotals, planTimeText, planSeconds, planTake
 } from './fabricacao-rules.js';
 import { mealBatch, MAX_MEALS } from './forja-rules.js';
+import { getTableRules } from '../core/table-rules.js';
+import { FAST_PENALTY } from './tempo-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { grantTemp } from '../core/temporarios.js';
 import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
@@ -89,6 +91,7 @@ export function crafterInfo(actor) {
     meal: mealPowers(actor),
     rights: magicRights(actorPowers(actor).map(p => p.name)),
     level: actorLevel(actor) || 1,
+    fastCraft: !!getTableRules().fastCraft,
     money: totalTC(coinsOf(actor)),
     pm: pmNow(actor)
   };
@@ -118,7 +121,7 @@ const SKILL_PATTERN = {
 };
 
 /**
- * Teste de fabricação com as escolhas `c` = { skill, text: {id: bool}, extra, units, tools }.
+ * Teste de fabricação com as escolhas `c` = { skill, text: {id: bool}, extra, units, tools, fast }.
  * Devolve { skill, options, texts, parts, bonus, fixed, formula, dc }.
  */
 export function craftTest(actor, recipe, c = {}) {
@@ -129,7 +132,7 @@ export function craftTest(actor, recipe, c = {}) {
   const options = [{ ...main, label: CRAFT_SKILLS[recipe.skill].label, source: '' }, ...[...fromPowers, ...fromText].filter((s, i, a) => s.key !== main.key && a.findIndex(x => x.key === s.key) === i).map(s => ({ ...skills.find(x => x.key === s.key), source: s.source }))];
   const skill = options.find(o => o.key === c.skill) ?? options[0];
   const texts = textBonuses(sheetPowers(actor, skill.key), skill.key === main.key ? CRAFT_SKILLS[recipe.skill].short : skill.label);
-  const { dc, mods } = craftCheck(recipe, { units: c.units ?? 1, tools: c.tools ?? true, meal: mealPowers(actor) });
+  const { dc, mods } = craftCheck(recipe, { units: c.units ?? 1, tools: c.tools ?? true, meal: mealPowers(actor), fast: !!c.fast });
   const extras = [...mods];
   for (const t of texts) if (c.text?.[t.id] && !t.onSheet) extras.push({ label: t.source, value: t.value });
   if (c.extra) extras.push({ label: 'Outros', value: Number(c.extra) || 0 });
@@ -168,7 +171,7 @@ function craftAmount(recipe, info, c) {
  * Catalisador Instável. Devolve as escolhas ou null.
  */
 async function confirmCraft(actor, base, info, spell = null) {
-  const c = { skill: null, text: {}, extra: 0, units: 1, synthesis: info.sintese, tools: info.tools[base.skill], take: 'ten', pay: true, unstable: false, aug: {} };
+  const c = { skill: null, text: {}, extra: 0, units: 1, synthesis: info.sintese, tools: info.tools[base.skill], take: 'ten', pay: true, unstable: false, fast: false, aug: {} };
   const gm = !!game.user?.isGM;
   const body = () => {
     const recipe = currentRecipe(base, spell, c);
@@ -207,12 +210,13 @@ async function confirmCraft(actor, base, info, spell = null) {
           ? `<label class="t20tk-pl-field">Pratos <select name="meals">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(c.units) === n ? 'selected' : ''}>${n}</option>`).join('')}</select> <small>(mais de um: −5 no teste, paga todos${info.meal?.gororoba ? '; Gororoba: dois sem −5' : ''}${info.meal?.feijao ? '; Água no Feijão: cinco sem −5, pelo custo de um' : ''})</small></label>`
           : `<label class="t20tk-bz-check"><input type="checkbox" name="two" ${c.units > 1 ? 'checked' : ''} ${unstable ? 'disabled' : ''}> Duas unidades (−5 no teste, paga as duas)</label>`}
         ${info.sintese && canQuickSynthesis(recipe) ? `<label class="t20tk-bz-check"><input type="checkbox" name="synthesis" ${c.synthesis ? 'checked' : ''} ${unstable ? 'disabled' : ''}> Síntese Rápida (o dobro de doses, paga cada uma)</label>` : ''}
+        ${info.fastCraft && canFast(recipe) ? `<label class="t20tk-bz-check" title="Regra opcional: Fabricação acelerada (Tormenta20 1ª edição, p. 121)"><input type="checkbox" name="fast" ${c.fast ? 'checked' : ''} ${unstable ? 'disabled' : ''}> Tempo menor: ${craftTime(recipe, { fast: true })} em vez de ${craftTime(recipe)} (${sign(FAST_PENALTY)} no teste)</label>` : ''}
         <label class="t20tk-bz-check"><input type="checkbox" name="tools" ${c.tools ? 'checked' : ''} ${unstable ? 'disabled' : ''}> Tenho os instrumentos de ofício${info.tools[recipe.skill] ? '' : ' <small>(não achei na ficha: −5)</small>'}</label>
         ${info.instavel && canUnstable(recipe) ? `<label class="t20tk-bz-check"><input type="checkbox" name="unstable" ${c.unstable ? 'checked' : ''}> Catalisador Instável (${UNSTABLE.pm} PM, você tem ${info.pm})</label>` : ''}
       </div>
-      <p>Matéria-prima: <b>${escapeHtml(formatTC(cost))}</b>${units > 1 ? ` (${units} unidades)` : ''}${recipe.kind === 'pergaminho' && info.rights.scrollHalf ? ' <small>(metade: Tinta do Mago e Escrever Pergaminho)</small>' : ''} · tempo: <b>${unstable ? 'ação completa' : craftTime(recipe)}</b> · você tem ${escapeHtml(formatTC(info.money))}</p>
+      <p>Matéria-prima: <b>${escapeHtml(formatTC(cost))}</b>${units > 1 ? ` (${units} unidades)` : ''}${recipe.kind === 'pergaminho' && info.rights.scrollHalf ? ' <small>(metade: Tinta do Mago e Escrever Pergaminho)</small>' : ''} · tempo: <b>${unstable ? 'ação completa' : craftTime(recipe, c)}</b> · você tem ${escapeHtml(formatTC(info.money))}</p>
       <label class="t20tk-bz-check"><input type="checkbox" name="pay" ${c.pay && enough ? 'checked' : ''} ${enough ? '' : 'disabled'}> Descontar a matéria-prima do dinheiro (é gasta mesmo se o teste falhar)${enough ? '' : ' <small>(dinheiro insuficiente: acerte com o mestre)</small>'}</label>
-      ${gm && !unstable ? `<label class="t20tk-bz-check"><input type="checkbox" name="advance" ${c.advance ? 'checked' : ''}> Avançar ${craftTime(recipe)} no relógio do mundo</label>` : ''}`;
+      ${gm && !unstable ? `<label class="t20tk-bz-check"><input type="checkbox" name="advance" ${c.advance ? 'checked' : ''}> Avançar ${craftTime(recipe, c)} no relógio do mundo</label>` : ''}`;
   };
   const read = el => {
     const name = el.name;
@@ -391,8 +395,8 @@ export async function craftRecipe(actor, base, { spell = null } = {}) {
     await payNow();
     total = r.total;
     if (!r.success) {
-      await postCard(actor, { tool: 'fabricacao', tone: 'error', title: 'Fabricação falhou', subtitle: recipe.name, rows: [['Teste', `${r.total} contra CD ${choice.test.dc}`], costRow(), ['Tempo', craftTime(recipe)]], note: 'A matéria-prima e o tempo foram gastos.' });
-      if (choice.advance && game.user.isGM) await game.time.advance(craftSeconds(recipe));
+      await postCard(actor, { tool: 'fabricacao', tone: 'error', title: 'Fabricação falhou', subtitle: recipe.name, rows: [['Teste', `${r.total} contra CD ${choice.test.dc}`], costRow(), ['Tempo', craftTime(recipe, choice)]], note: 'A matéria-prima e o tempo foram gastos.' });
+      if (choice.advance && game.user.isGM) await game.time.advance(craftSeconds(recipe, choice));
       return null;
     }
   } else {
@@ -411,7 +415,7 @@ export async function craftRecipe(actor, base, { spell = null } = {}) {
   const item = existing
     ? (await existing.update({ 'system.qtd': (Number(existing.system?.qtd) || 0) + units }), existing)
     : (await actor.createEmbeddedDocuments('Item', [data]))[0];
-  if (choice.advance && game.user.isGM && !unstable) await game.time.advance(craftSeconds(recipe));
+  if (choice.advance && game.user.isGM && !unstable) await game.time.advance(craftSeconds(recipe, choice));
   const benefit = recipe.kind === 'prato' ? benefitLines(foodBenefit(recipe.description, { mestreCuca: info.mestreCuca })) : [];
   const augs = recipe.kind === 'pocao' && recipe.chosen?.length ? recipe.chosen.map(a => `${a.name}${a.times > 1 ? ` ×${a.times}` : ''}`).join('; ') : '';
   await postCard(actor, {
@@ -420,7 +424,7 @@ export async function craftRecipe(actor, base, { spell = null } = {}) {
       ['Teste', unstable ? 'sem teste (Catalisador Instável)' : `${choice.take === 'zero' ? 'escolheu 0' : total} contra CD ${choice.test.dc}`],
       ['Unidades', String(units)],
       costRow(),
-      ['Tempo', unstable ? 'ação completa' : craftTime(recipe)],
+      ['Tempo', unstable ? 'ação completa' : craftTime(recipe, choice)],
       ...(augs ? [['Aprimoramentos', augs]] : [])
     ],
     items: [{ name: item?.name ?? data.name, img: data.img, note: benefit.join('; ') }],
@@ -436,7 +440,8 @@ export async function craftRecipe(actor, base, { spell = null } = {}) {
 
 /**
  * Uma linha da lista pronta para mostrar e fabricar. `entry` = { uuid } (receita do catálogo) ou { spellId, kind }
- * (poção ou pergaminho de uma magia da ficha), mais { two } (duas unidades com −5).
+ * (poção ou pergaminho de uma magia da ficha), mais { two } (duas unidades com −5) e { fast } (tempo menor com −5, só
+ * com a regra opcional Fabricação acelerada ligada).
  * Devolve { entry, recipe, spell, units, cost, test, take, chance, hours, ok, reason } ou null.
  */
 export function planLine(actor, entry, { recipes = [], info = crafterInfo(actor) } = {}) {
@@ -447,7 +452,8 @@ export function planLine(actor, entry, { recipes = [], info = crafterInfo(actor)
     recipe = magicRecipe(spell, entry.kind);
   } else recipe = recipes.find(r => r.uuid === entry.uuid) ?? null;
   if (!recipe) return null;
-  const c = { units: entry.two && recipe.kind !== 'prato' ? 2 : 1, tools: info.tools[recipe.skill], aug: {} };
+  const fast = !!(entry.fast && info.fastCraft && canFast(recipe));
+  const c = { units: entry.two && recipe.kind !== 'prato' ? 2 : 1, tools: info.tools[recipe.skill], fast, aug: {} };
   const { units, cost } = craftAmount(recipe, info, c);
   const test = craftTest(actor, recipe, c);
   const take = planTake(test.dc, test.bonus);
@@ -456,7 +462,7 @@ export function planLine(actor, entry, { recipes = [], info = crafterInfo(actor)
   const trained = test.skill.key !== test.options[0].key || test.skill.trained;
   const ok = allowed.ok && trained && (recipe.priced !== false);
   const reason = !allowed.ok ? allowed.reason : !trained ? `${CRAFT_SKILLS[recipe.skill].label} não está treinado.` : recipe.priced === false ? 'Sem preço no compêndio.' : '';
-  return { entry, recipe, spell, units, cost, test, take, chance, hours: planHours(recipe), ok, reason };
+  return { entry, recipe, spell, units, cost, test, take, chance, fast, hours: planHours(recipe, { fast }), ok, reason };
 }
 
 /** Totais da lista: { cost, hours, days, rest, expected, text }. */

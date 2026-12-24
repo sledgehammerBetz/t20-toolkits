@@ -130,7 +130,7 @@ Teste de Ofício e matéria-prima (um terço do preço). O topo mostra os Ofíci
 
 ![Fabricação, receitas](img/fabricacao-receitas.webp)
 
-Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance de passar), a quantidade, a penalidade sem instrumentos, o custo e o tempo.
+Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance de passar), a quantidade, a penalidade sem instrumentos, o custo e o tempo. Com a regra opcional **Fabricação acelerada** ligada (Regras da mesa), aparece também **Tempo menor**: −5 no teste para um dia virar uma hora. Na Forja, uma semana vira um dia e um mês vira uma semana.
 
 ![Diálogo de fabricar](img/fabricacao-dialogo-fabricar.webp)
 
@@ -138,7 +138,7 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 ![Fabricação, poções e pergaminhos](img/fabricacao-pocoes-e-pergaminhos.webp)
 
-**Forja:** aprimore um item da ficha ou forje um novo, escolhendo melhorias (Fabricar Item Superior), material especial e encantos (Fabricar Item Mágico). Com a Biblioteca de Arton, entram os materiais do Ameaças de Arton, o metal arco-íris e os que o sistema não tem (aço sillariano, vidro selentino, gorádio e outros). Vestuário também aceita material especial.
+**Forja:** aprimore um item da ficha ou forje um novo, escolhendo melhorias (Fabricar Item Superior), material especial e encantos (Fabricar Item Mágico). Com a Biblioteca de Arton, entram os materiais do Ameaças de Arton, o metal arco-íris e os que o sistema não tem (aço sillariano, vidro selentino, gorádio e outros). Vestuário também aceita material especial. Quem é treinado no Ofício do item fabrica a versão comum, sem melhorias, sem precisar de poder. **Consertar…** faz o teste para recuperar um item destruído (uma hora e um décimo do preço por tentativa).
 
 ![Fabricação, forja](img/fabricacao-forja.webp)
 
@@ -151,6 +151,8 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 **Refeições:** os pratos especiais do inventário com o benefício de cada um. **Comer** aplica o efeito do dia; **Novo dia** encerra as refeições.
 
 ![Fabricação, refeições](img/fabricacao-refeicoes.webp)
+
+**Trabalho:** ganhar dinheiro com perícias. **Sustento** (uma semana, Ofício), **Apresentação** (um dia, Atuação) e **Apostar** (uma noite, Jogatina) fazem o teste, calculam o ganho pela tabela do livro e mexem no dinheiro da ficha.
 
 ## Automações
 

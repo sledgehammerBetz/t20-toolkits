@@ -244,7 +244,11 @@ export const OPPOSED_PAIRS = Object.freeze([
   Object.freeze({ id: 'intimidar', label: 'Intimidação × Vontade', a: 'inti', b: 'vont' }),
   Object.freeze({ id: 'manobra', label: 'Manobra: Luta × Luta', a: 'luta', b: 'luta' }),
   Object.freeze({ id: 'agarrar', label: 'Escapar: Acrobacia × Luta', a: 'acro', b: 'luta' }),
-  Object.freeze({ id: 'disfarce', label: 'Disfarce: Enganação × Percepção', a: 'enga', b: 'perc' })
+  Object.freeze({ id: 'disfarce', label: 'Disfarce: Enganação × Percepção', a: 'enga', b: 'perc' }),
+  Object.freeze({ id: 'fintar', label: 'Fintar: Enganação × Reflexos', a: 'enga', b: 'refl' }),
+  Object.freeze({ id: 'impressionar', label: 'Impressionar: Atuação × Vontade', a: 'atua', b: 'vont' }),
+  Object.freeze({ id: 'atitude', label: 'Mudar atitude: Diplomacia × Vontade', a: 'dipl', b: 'vont' }),
+  Object.freeze({ id: 'ocultar', label: 'Ocultar: Ladinagem × Percepção', a: 'ladi', b: 'perc' })
 ]);
 
 /**

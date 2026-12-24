@@ -383,7 +383,7 @@ export function apiEntries(base = {}) {
     ['fabricacao.foods', foods, 'foods(actor?) → comidas no inventário e o benefício de cada uma.'],
     ['fabricacao.eat', eat, 'eat(actor, item) come uma unidade (nome, id ou item).'],
     ['fabricacao.clearFood', clearFood, 'clearFood(actor?) encerra as refeições do dia.'],
-    ['fabricacao.craftList', craftList, 'craftList(actor, [{ uuid } | { spellId, kind: pergaminho|pocao }, two?], { pay, advance }) fabrica a lista e posta um cartão.'],
+    ['fabricacao.craftList', craftList, 'craftList(actor, [{ uuid } | { spellId, kind: pergaminho|pocao }, two?, fast?], { pay, advance }) fabrica a lista e posta um cartão.'],
 
     ['golpe.open', opener('./golpe/golpe-app.js', 'openGolpe'), 'Golpe Pessoal.'],
     ['missas.open', opener('./missas/missas-app.js', 'openMissas'), "Celebrar Missa ({ actor, pick: 'bencao' })."],

@@ -4,6 +4,7 @@
  * a matéria-prima (um terço do preço) e o tempo (JdA, Ofício).
  * Poções e pergaminhos: as magias da ficha viram itens de uso único (JdA p. 333): preço 30 × PM², CD 20 + PM.
  * Refeições: comidas da ficha, comer (refeição do dia, efeito de 1 dia) e encerrar o dia.
+ * Trabalho: sustento, apresentação e apostas (JdA, Ofício, Atuação e Jogatina).
  * Lista: vários itens a fabricar de uma vez, com custo, tempo, CD e chance de cada um somados; um cartão no fim.
  */
 import { watchActor } from '../ui/live-refresh.js';
@@ -13,14 +14,16 @@ import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC } from '../core/wallet.js';
-import { KINDS, CRAFT_SKILLS, craftTime, materialCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
+import { KINDS, CRAFT_SKILLS, canFast, craftTime, materialCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
 import { getRecipeCatalog, crafterInfo, craftRecipe, spellRecipes, sheetFoods, eatFood, activeFood, clearFood, planLine, planSummary, craftPlan } from './fabricacao-actions.js';
 import { MODULE_ID } from '../../constants.js';
-import { CATEGORIES, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit } from './forja-rules.js';
-import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
+import { CATEGORIES, FORGE_SKILLS, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit, canForgeCommon } from './forja-rules.js';
+import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
+import { BETS, VENUES } from './trabalho-rules.js';
+import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet } from './trabalho-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const VIEWS = [['receitas', 'Receitas'], ['magicos', 'Poções e pergaminhos'], ['forja', 'Forja'], ['lista', 'Lista'], ['refeicoes', 'Refeições']];
+const VIEWS = [['receitas', 'Receitas'], ['magicos', 'Poções e pergaminhos'], ['forja', 'Forja'], ['lista', 'Lista'], ['refeicoes', 'Refeições'], ['trabalho', 'Trabalho']];
 const RECIPE_KINDS = Object.values(KINDS).filter(k => !k.magic);
 const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -36,6 +39,8 @@ export class FabricacaoApp extends ApplicationV2 {
       craft: FabricacaoApp.#onCraft,
       craftSpell: FabricacaoApp.#onCraftSpell,
       forge: FabricacaoApp.#onForge,
+      repair: FabricacaoApp.#onRepair,
+      work: FabricacaoApp.#onWork,
       forgeCat: FabricacaoApp.#onForgeCat,
       eat: FabricacaoApp.#onEat,
       endFood: FabricacaoApp.#onEndFood,
@@ -43,6 +48,7 @@ export class FabricacaoApp extends ApplicationV2 {
       planAdd: FabricacaoApp.#onPlanAdd,
       planRemove: FabricacaoApp.#onPlanRemove,
       planTwo: FabricacaoApp.#onPlanTwo,
+      planFast: FabricacaoApp.#onPlanFast,
       planClear: FabricacaoApp.#onPlanClear,
       planCraft: FabricacaoApp.#onPlanCraft,
       t20nav: onNavigate,
@@ -58,6 +64,7 @@ export class FabricacaoApp extends ApplicationV2 {
     this.recipes = null;
     this.forgeCatalog = null;
     this.plan = [];
+    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', advance: false };
     this.planOpts = { pay: true, advance: false };
     this._hooks = [];
   }
@@ -81,10 +88,10 @@ export class FabricacaoApp extends ApplicationV2 {
 
   async _renderHTML() {
     const info = this.actor ? crafterInfo(this.actor) : null;
-    const ICO = { receitas: 'flask', magicos: 'scroll', forja: 'hammer', lista: 'checkc', refeicoes: 'flame' };
+    const ICO = { receitas: 'flask', magicos: 'scroll', forja: 'hammer', lista: 'checkc', refeicoes: 'flame', trabalho: 'coins' };
     const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${ico(ICO[id] ?? 'flask')}${label}${id === 'lista' && this.plan.length ? ` <span class="t20tk-count">${this.plan.length}</span>` : ''}${id === 'refeicoes' && this.actor ? ` <span class="t20tk-count">${activeFood(this.actor).filter(e => e.flags?.[MODULE_ID]?.food?.day).length}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span>
       ${this.ui.view === 'refeicoes' && this.actor ? `<button type="button" class="t20tk-ui-button t20tk-eng-new" data-action="newDay" title="Encerra as refeições do dia">${ico('sun')}Novo dia</button>` : ''}</div>`;
-    const body = this.ui.view === 'lista' ? this.#renderPlan(info) : this.ui.view === 'refeicoes' ? this.#renderMeals() : this.ui.view === 'magicos' ? this.#renderMagic(info) : this.ui.view === 'forja' ? this.#renderForge() : this.#renderRecipes(info);
+    const body = this.ui.view === 'lista' ? this.#renderPlan(info) : this.ui.view === 'refeicoes' ? this.#renderMeals() : this.ui.view === 'trabalho' ? this.#renderWork() : this.ui.view === 'magicos' ? this.#renderMagic(info) : this.ui.view === 'forja' ? this.#renderForge() : this.#renderRecipes(info);
     const frame = {
       tool: 'fabricacao', extra: 't20tk-eng t20tk-fab', actor: this.actor, who: '',
       eyebrow: 'Ofício', title: 'Fabricação',
@@ -185,12 +192,13 @@ export class FabricacaoApp extends ApplicationV2 {
     const gm = !!game.user?.isGM;
     return rows.slice(0, 200).map(r => {
       const max = f ? upgradeLimit(f.rights, r.cat) : 0;
-      const ok = max > 0 || (f && enchantLimit(f.rights).max > 0 && CATEGORIES[r.cat].enchant);
+      const special = max > 0 || (f && enchantLimit(f.rights).max > 0 && CATEGORIES[r.cat].enchant);
+      const ok = special || canForgeCommon(f?.trained, r.cat);
       const can = this.actor?.isOwner && (ok || gm);
       return cardHTML({
         img: r.img, status: ok ? 'allowed' : 'blocked', name: r.name,
         metaHtml: `${escapeHtml(CATEGORIES[r.cat].label)} • ${escapeHtml(CATEGORIES[r.cat].skill === 'arme' ? 'armeiro' : CATEGORIES[r.cat].skill === 'arte' ? 'artesão' : 'alfaiate')} • <b>CD ${r.dc}</b>`,
-        sub: ok ? `Até ${max} melhoria(s)` : 'Precisa de Fabricar Item Superior (ou poder que fabrique este tipo).', source: r.book || r.packLabel,
+        sub: special ? `Até ${max} melhoria(s)` : ok ? 'Item comum, sem melhorias' : `Precisa de ${FORGE_SKILLS[CATEGORIES[r.cat].skill]} treinado.`, source: r.book || r.packLabel,
         side: `<span class="t20tk-pill">T$ ${r.price.toLocaleString('pt-BR')}</span>${can ? `<button type="button" class="t20tk-ui-button ${ok ? 't20tk-ui-button--primary' : ''}" data-action="forge" data-uuid="${escapeHtml(r.uuid)}">Forjar…</button>` : ''}`
       });
     }).join('') + (rows.length > 200 ? `<li class="t20tk-bz-empty">Mais ${rows.length - 200} itens: refine a busca.</li>` : '');
@@ -215,7 +223,7 @@ export class FabricacaoApp extends ApplicationV2 {
         img: item.img, status: 'allowed', name: item.name,
         meta: `${CATEGORIES[cat].label}${st.enchants.length ? ` · item mágico ${ENCHANT_TIER[Math.min(3, st.enchants.length)]}` : st.upgrades.length ? ' · superior' : ''}${specific ? ' · específico' : ''}`,
         sub: lines.join(' · ') || 'Sem melhorias.',
-        side: this.actor.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="forge" data-id="${item.id}">Aprimorar…</button>` : ''
+        side: this.actor.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="forge" data-id="${item.id}">Aprimorar…</button><button type="button" class="t20tk-ui-button" data-action="repair" data-id="${item.id}" title="Item destruído: 1 hora e um décimo do preço">Consertar…</button>` : ''
       });
     }).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhuma arma, armadura, escudo, esotérico, ferramenta ou vestuário na ficha.</p>';
     const counts = Object.fromEntries(Object.keys(CATEGORIES).map(k => [k, (this.forgeCatalog ?? []).filter(r => r.cat === k).length]));
@@ -243,9 +251,9 @@ export class FabricacaoApp extends ApplicationV2 {
     const sum = planSummary(rows.map(r => r.line).filter(l => l.ok || gm));
     const list = rows.map(({ i, line: l }) => cardHTML({
       img: l.recipe.img, status: l.ok ? (l.chance >= 100 ? 'allowed' : 'review') : 'blocked', name: `${l.units > 1 ? `${l.units}× ` : ''}${l.recipe.name}`,
-      metaHtml: `${escapeHtml(l.recipe.kindLabel)} • <b>CD ${l.test.dc}</b> • ${escapeHtml(l.test.skill.label)} ${escapeHtml(sign(l.test.bonus))} • ${l.take === 'ten' ? 'Escolher 10' : 'rolar'} (${l.chance}%) • matéria-prima <b>${escapeHtml(formatTC(l.cost))}</b> • ${l.hours === 1 ? '1 hora' : '1 dia'}`,
+      metaHtml: `${escapeHtml(l.recipe.kindLabel)} • <b>CD ${l.test.dc}</b> • ${escapeHtml(l.test.skill.label)} ${escapeHtml(sign(l.test.bonus))} • ${l.take === 'ten' ? 'Escolher 10' : 'rolar'} (${l.chance}%) • matéria-prima <b>${escapeHtml(formatTC(l.cost))}</b> • ${l.hours === 1 ? '1 hora' : '1 dia'}${l.fast ? ' (tempo menor, −5)' : ''}`,
       sub: l.reason,
-      side: `${l.recipe.kind === 'prato' ? '' : `<button type="button" class="t20tk-ui-button ${l.units > 1 ? 't20tk-ui-button--primary' : ''}" data-action="planTwo" data-index="${i}" title="Duas unidades no mesmo tempo, com −5 no teste">2×</button>`}<button type="button" class="t20tk-ui-button" data-action="planRemove" data-index="${i}" aria-label="Tirar da lista"><i class="fa-solid fa-xmark" inert></i></button>`
+      side: `${l.recipe.kind === 'prato' ? '' : `<button type="button" class="t20tk-ui-button ${l.units > 1 ? 't20tk-ui-button--primary' : ''}" data-action="planTwo" data-index="${i}" title="Duas unidades no mesmo tempo, com −5 no teste">2×</button>`}${info.fastCraft && canFast(l.recipe) ? `<button type="button" class="t20tk-ui-button ${l.fast ? 't20tk-ui-button--primary' : ''}" data-action="planFast" data-index="${i}" title="Uma hora em vez de um dia, com −5 no teste (Fabricação acelerada)">1 h</button>` : ''}<button type="button" class="t20tk-ui-button" data-action="planRemove" data-index="${i}" aria-label="Tirar da lista"><i class="fa-solid fa-xmark" inert></i></button>`
     })).join('');
     const short = this.planOpts.pay && sum.cost > info.money;
     return `${head}<ol class="t20tk-bz-list">${list}</ol>
@@ -293,9 +301,43 @@ export class FabricacaoApp extends ApplicationV2 {
       <p class="t20tk-bz-note">Os benefícios de um prato especial duram um dia. Prato do Aventureiro e Sopa de Peixe somam no próximo descanso do sistema; o bônus em teste (Batata Ambiciosa) aparece desmarcado na janela de rolagem.</p></section>`;
   }
 
+  /* ---------- trabalho ---------- */
+
+  #renderWork() {
+    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para trabalhar.</p>';
+    const o = this.workOpts;
+    const gm = !!game.user?.isGM;
+    const own = !!this.actor.isOwner;
+    const select = (name, list, value) => `<select name="${name}">${list.map(([v, label]) => `<option value="${escapeHtml(v)}" ${v === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}</select>`;
+    const button = (kind, label, ok) => `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="work" data-kind="${kind}" ${own && ok ? '' : 'disabled'}>${label}</button>`;
+    const block = (title, text, fields, foot) => `<section class="t20tk-fab-section"><h3>${title}</h3><p class="t20tk-bz-note">${text}</p>${fields}<div class="t20tk-wz-chips">${foot}</div></section>`;
+    const living = livingSkills(this.actor);
+    const chosen = living.find(s => s.key === o.living) ?? living[0];
+    const show = showSkill(this.actor), bet = betSkill(this.actor);
+    const line = s => (s ? `${escapeHtml(s.label)} ${sign(s.value)}${s.trained ? '' : ' (não treinado)'}` : 'Perícia não encontrada na ficha');
+    const noTools = chosen?.craft && !hasSkillTools(this.actor, chosen);
+    return `<div data-work-opts>
+      <div class="t20tk-wz-chips"><label class="t20tk-pl-field">Sustento e apresentação ${select('take', [['roll', 'Rolar'], ['ten', 'Escolher 10']], o.take)}</label>
+        ${gm ? `<label class="t20tk-bz-check"><input type="checkbox" name="advance" ${o.advance ? 'checked' : ''}> Avançar o relógio do mundo</label>` : ''}</div>
+      ${block('Sustento', 'Uma semana de trabalho, CD 15: T$ 1, mais T$ 1 por ponto acima da CD (JdA p. 122). Adestramento, Cura e Sobrevivência dependem do mestre.',
+        living.length ? `<label class="t20tk-pl-field">Perícia ${select('living', living.map(s => [s.key, `${s.label} ${sign(s.value)}`]), chosen.key)}</label>${noTools ? '<p class="t20tk-bz-warn">Não achei os instrumentos deste Ofício na ficha: −5 no teste.</p>' : ''}` : '<p class="t20tk-bz-warn">Nenhum Ofício treinado na ficha.</p>',
+        button('living', 'Trabalhar uma semana', living.length))}
+      ${block('Apresentação', 'Um dia, CD 20: T$ 1d6, mais T$ 1d6 para cada 5 pontos acima da CD (JdA p. 116).',
+        `<p class="t20tk-bz-meta">${line(show)}</p><label class="t20tk-pl-field">Lugar ${select('venue', VENUES.map(v => [v.id, v.label]), o.venue)}</label>`,
+        button('show', 'Apresentar-se', show?.trained || (gm && show)))}
+      ${block('Apostar', 'Uma noite de jogatina. Total 9 ou menos perde tudo; 10 a 14, metade; 15 a 19 empata; 20, o dobro; 30, o triplo; 40, o quíntuplo da aposta (JdA p. 120).',
+        `<p class="t20tk-bz-meta">${line(bet)}</p><label class="t20tk-pl-field">Mesa ${select('bet', BETS.map(b => [b.id, `${b.label} (T$ ${b.formula.replace(' * 1000', ' × 1.000')})`]), o.bet)}</label>`,
+        button('bet', 'Apostar', bet?.trained || (gm && bet)))}
+    </div>`;
+  }
+
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
 
   _onRender() {
+    this.element.querySelector('[data-work-opts]')?.addEventListener('change', ev => {
+      const el = ev.target;
+      if (el.name in this.workOpts) { this.workOpts[el.name] = el.type === 'checkbox' ? el.checked : el.value; this.render(); }
+    });
     this.element.querySelector('[data-plan-opts]')?.addEventListener('change', ev => {
       if (ev.target.name in this.planOpts) { this.planOpts[ev.target.name] = ev.target.checked; this.render(); }
     });
@@ -349,6 +391,31 @@ export class FabricacaoApp extends ApplicationV2 {
     }
   }
 
+  static async #onRepair(event, target) {
+    const item = this.actor?.items.get(target.dataset.id);
+    if (!item) return;
+    try { await repairItem(this.actor, item); }
+    catch (error) {
+      console.error('[T20 Toolkit] Conserto:', error);
+      ui.notifications.error(`Não foi possível consertar: ${error.message}`);
+    }
+  }
+
+  static async #onWork(event, target) {
+    if (!this.actor) return;
+    const o = this.workOpts;
+    target.disabled = true;
+    try {
+      if (target.dataset.kind === 'living') await workLiving(this.actor, { key: o.living, take: o.take, advance: o.advance });
+      else if (target.dataset.kind === 'show') await workShow(this.actor, { venue: o.venue, take: o.take, advance: o.advance });
+      else await workBet(this.actor, { bet: o.bet });
+    } catch (error) {
+      console.error('[T20 Toolkit] Trabalho:', error);
+      ui.notifications.error(`Não foi possível trabalhar: ${error.message}`);
+    }
+    this.render();
+  }
+
   static async #onCraft(event, target) {
     if (!this.actor) return ui.notifications.warn('Abra a Fabricação pela ficha do personagem.');
     const recipe = this.recipes?.find(r => r.uuid === target.dataset.uuid);
@@ -394,6 +461,7 @@ export class FabricacaoApp extends ApplicationV2 {
   }
   static #onPlanRemove(event, target) { this.plan.splice(Number(target.dataset.index), 1); this.render(); }
   static #onPlanTwo(event, target) { const e = this.plan[Number(target.dataset.index)]; if (e) e.two = !e.two; this.render(); }
+  static #onPlanFast(event, target) { const e = this.plan[Number(target.dataset.index)]; if (e) e.fast = !e.fast; this.render(); }
   static #onPlanClear() { this.plan = []; this.render(); }
 
   static async #onPlanCraft(event, target) {

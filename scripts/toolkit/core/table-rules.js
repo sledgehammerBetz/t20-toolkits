@@ -36,6 +36,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   damageExtremes: true,         // linhas Dano máximo e Dano mínimo
   takeChoice: true,             // Escolher 0/10/20 na janela de teste de perícia
   // Itens
+  fastCraft: false,             // Fabricação acelerada (Tormenta20 1ª edição, p. 121): −5 para uma categoria de tempo menor
   upgradePrice: true,           // preço do item acompanha melhorias, material e encantos (aba de melhorias)
   // Dinheiro
   realChange: true,             // troco realista: prata no dia a dia, ouro a partir do limiar
@@ -92,6 +93,7 @@ export function normalizeRules(raw = {}) {
     autoFlank: !!(raw.autoFlank ?? d.autoFlank),
     damageExtremes: !!(raw.damageExtremes ?? d.damageExtremes),
     takeChoice: !!(raw.takeChoice ?? d.takeChoice),
+    fastCraft: !!(raw.fastCraft ?? d.fastCraft),
     upgradePrice: !!(raw.upgradePrice ?? d.upgradePrice),
     realChange: !!(raw.realChange ?? d.realChange),
     goldThreshold: Number.isFinite(Number(raw.goldThreshold)) && raw.goldThreshold !== null && raw.goldThreshold !== '' ? Math.max(0, Math.min(1000000, Math.round(Number(raw.goldThreshold)))) : d.goldThreshold,

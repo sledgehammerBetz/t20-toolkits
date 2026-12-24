@@ -83,7 +83,7 @@ Voltar ao [guia](GUIA.md).
 | `fabricacao.foods` | foods(actor?) → comidas no inventário e o benefício de cada uma. |
 | `fabricacao.eat` | eat(actor, item) come uma unidade (nome, id ou item). |
 | `fabricacao.clearFood` | clearFood(actor?) encerra as refeições do dia. |
-| `fabricacao.craftList` | craftList(actor, [{ uuid } \| { spellId, kind: pergaminho\|pocao }, two?], { pay, advance }) fabrica a lista e posta um cartão. |
+| `fabricacao.craftList` | craftList(actor, [{ uuid } \| { spellId, kind: pergaminho\|pocao }, two?, fast?], { pay, advance }) fabrica a lista e posta um cartão. |
 
 ## Golpe Pessoal
 

@@ -13,6 +13,7 @@
  */
 import { toTC } from '../core/wallet.js';
 import { mealBatch, MEAL_TIME } from './forja-rules.js';
+import { FAST_LABEL, FAST_PENALTY, fasterTime, timeSeconds } from './tempo-rules.js';
 
 export const CRAFT_SKILLS = Object.freeze({
   cozi: Object.freeze({ key: 'cozi', label: 'Ofício (cozinheiro)', short: 'cozinheiro' }),
@@ -37,8 +38,11 @@ export const TWO_UNITS_PENALTY = -5;
 export const NO_TOOLS_PENALTY = -5;
 export const CRAFT_TIME = '1 dia';
 /** Tempo de trabalho da receita: pratos especiais levam 1 hora (JdA p. 162); outros consumíveis, 1 dia. */
-export const craftTime = recipe => (recipe?.kind === 'prato' ? MEAL_TIME : CRAFT_TIME);
-export const craftSeconds = recipe => (recipe?.kind === 'prato' ? 3600 : 86400);
+const baseTime = recipe => (recipe?.kind === 'prato' ? MEAL_TIME : CRAFT_TIME);
+/** A receita pode ser feita em uma categoria de tempo menor (Fabricação acelerada)? Pratos já levam uma hora. */
+export const canFast = recipe => !!fasterTime(baseTime(recipe));
+export const craftTime = (recipe, { fast = false } = {}) => (fast && fasterTime(baseTime(recipe))) || baseTime(recipe);
+export const craftSeconds = (recipe, { fast = false } = {}) => timeSeconds(craftTime(recipe, { fast }));
 
 const ACCENT = { acute: '́', grave: '̀', circ: '̂', tilde: '̃', uml: '̈', cedil: '̧' };
 const NAMED = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ndash: '–', mdash: '—', ordm: 'º', ordf: 'ª', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
@@ -100,16 +104,17 @@ export function materialCost(price, { units = 1, half = false } = {}) {
 /**
  * CD e modificadores do teste de fabricação.
  * @param {{dc:number}} recipe
- * @param {{units?:number, tools?:boolean}} o
+ * @param {{units?:number, tools?:boolean, fast?:boolean}} o (fast: regra opcional Fabricação acelerada)
  * @returns {{ dc:number, mods: Array<{label:string, value:number}> }}
  */
-export function craftCheck(recipe, { units = 1, tools = true, meal = {} } = {}) {
+export function craftCheck(recipe, { units = 1, tools = true, meal = {}, fast = false } = {}) {
   const mods = [];
   if (recipe?.kind === 'prato') {
     // Pratos especiais (JdA p. 162): até cinco pratos com −5; Gororoba e Água no Feijão tiram a penalidade.
     const { penalty } = mealBatch(units, meal);
     if (penalty) mods.push({ label: `${units} pratos`, value: penalty });
   } else if (units > 1) mods.push({ label: 'Duas unidades', value: TWO_UNITS_PENALTY });
+  if (fast && canFast(recipe)) mods.push({ label: FAST_LABEL, value: FAST_PENALTY });
   if (!tools) mods.push({ label: 'Sem instrumentos de ofício', value: NO_TOOLS_PENALTY });
   return { dc: recipe.dc, mods };
 }
@@ -405,7 +410,7 @@ export function bakeDamage(rolls = [], effects = [], chosen = []) {
 
 /** Horas de trabalho de uma linha da lista: pratos 1 hora, o resto 1 dia (8 horas de trabalho). */
 export const WORKDAY_HOURS = 8;
-export const planHours = recipe => (recipe?.kind === 'prato' ? 1 : WORKDAY_HOURS);
+export const planHours = (recipe, { fast = false } = {}) => (craftSeconds(recipe, { fast }) <= 3600 ? 1 : WORKDAY_HOURS);
 
 /**
  * Totais da lista: `rows` = [{ cost (TC), hours, chance (0–100) }].
