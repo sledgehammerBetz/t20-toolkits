@@ -1,42 +1,23 @@
 /**
- * Poderes de distinção do compêndio do sistema (tormenta20.poderes-distincao, 1.5.015) — regras puras, sem Foundry.
+ * Correções de itens dos compêndios do sistema (1.5.015) — regras puras, sem Foundry. As do Livro Básico estão em
+ * fixes-lb.js, fixes-magias.js e fixes-magicos.js; aqui ficam as distinções (tormenta20.poderes-distincao) e quem aplica todas.
  *
- * O compêndio traz os poderes da edição original (Tormenta20: Distinções). Alguns efeitos não batem com o texto do
+ * O compêndio de distinções traz os poderes da edição original (Tormenta20: Distinções). Alguns efeitos não batem com o texto do
  * próprio item: bônus um ponto menor, chave que não existe, efeito temporário que fica ligado para sempre.
  * `FIXES` lista cada correção pela marca do erro (nome do poder, distinção, chave e valor errados). Sem a marca o item
  * não muda: poderes da Biblioteca de Arton, das versões do Jogo do Ano e itens já arrumados pelo mestre ficam como estão.
  */
 import { fold } from '../core/t20.js';
+import { FLAGS_ONUSE as ONUSE, SAVES, bonus, change, changes, add, set, oneSave, temporary, use, create, fix as fixOf } from './fix-ops.js';
+import { POWER_FIXES, GEAR_FIXES, RACE_FIXES } from './fixes-lb.js';
+import { SPELL_FIXES } from './fixes-magias.js';
+import { MAGIC_FIXES } from './fixes-magicos.js';
 
 /** Aumente quando `FIXES` ganhar correções: as fichas já conferidas são conferidas de novo. */
-export const FIX_VERSION = 1;
+export const FIX_VERSION = 2;
 
-const ONUSE = Object.freeze({
-  onuse: true, self: false, attack: false, skill: false, ability: false, power: false, spell: false, consumable: false, equipment: false,
-  items: '', aumenta: false, custo: '', durationScene: false
-});
-const SAVES = ['fort', 'refl', 'vont'];
-const bonus = k => `system.pericias.${k}.bonus`;
-/** Troca o valor (e, com `to`, a chave ou o modo) de uma mudança que tenha exatamente `key` e `value`. */
-const change = (key, value, to) => ({ op: 'mudanca', key, value, to: typeof to === 'string' ? { value: to } : to });
-const changes = (keys, value, to) => keys.map(k => change(k, value, to));
-/** Soma uma mudança ao efeito `effect`, se ele ainda não mexe nessa chave com esse valor. */
-const add = (effect, key, value, mode = 2) => ({ op: 'soma', effect, change: { key, mode, value, priority: null } });
-/** Troca campos de um efeito que esteja como em `when`. */
-const set = (effect, when, to) => ({ op: 'efeito', effect, when, to });
-/**
- * Bônus nos três testes de resistência que se marca na janela do teste: a janela soma todas as mudanças do efeito, seja
- * qual for a perícia, então três linhas dariam o bônus triplicado. Vira uma linha só, no teste (`roll`).
- */
-const oneSave = (effect, value, result) => ({ op: 'resistencia', effect, value, result });
-/** Efeito temporário que passava para a ficha e ficava sempre ligado. */
-const temporary = effect => set(effect, { transfer: true, onuse: false }, { transfer: false });
-/** Custo e execução em branco no item, escritos no texto. */
-const use = (custo, execucao = null) => ({ op: 'uso', custo, execucao });
-/** Efeito que falta (o item não tem nenhum com essa chave). */
-const create = (name, list, flags = null) => ({ op: 'novo', name, changes: list.map(([key, value, mode = 2]) => ({ key, mode, value, priority: null })), flags });
-
-const fix = (power, sub, text, ...ops) => Object.freeze({ power, sub, text, ops: Object.freeze(ops.flat()) });
+const SYSTEM_PACK = 'tormenta20.poderes-distincao';
+const fix = (power, sub, text, ...ops) => fixOf({ name: power, power, sub, type: 'poder', pack: SYSTEM_PACK, text }, ...ops);
 
 export const FIXES = Object.freeze([
   fix('Combate Aéreo', 'Aeronauta Goblin', 'bônus começa em +1',
@@ -99,37 +80,76 @@ export const FIXES = Object.freeze([
     change('system.modificadores.pericias.geral', '2', { key: 'system.modificadores.pericias.semataque' }))
 ]);
 
-const SYSTEM_PACK = 'tormenta20.poderes-distincao';
 const clean = v => String(v ?? '').replace(/\s+/g, '');
 const flagsOf = e => e?.flags?.tormenta20 ?? {};
 
-/** O item pode ter vindo do compêndio do sistema? Só um item com origem em outro compêndio é descartado. */
-export function fromSystemPack(source) {
+/** O item pode ter vindo deste compêndio do sistema? Só um item com origem em outro compêndio é descartado. */
+export function fromSystemPack(source, pack = SYSTEM_PACK) {
   const s = String(source ?? '');
-  return !s.startsWith('Compendium.') || s.startsWith(`Compendium.${SYSTEM_PACK}.`);
+  return !s.startsWith('Compendium.') || s.startsWith(`Compendium.${pack}.`);
 }
 
-/** Correção que cabe a este poder ou null. `item`: { name, type, system, source }. */
+/** Correções do Livro Básico (poderes, equipamentos, magias, itens mágicos, poções e parceiros). */
+export const BOOK_FIXES = Object.freeze([...POWER_FIXES, ...GEAR_FIXES, ...SPELL_FIXES, ...MAGIC_FIXES]);
+
+let byName = null;
+const candidates = name => {
+  byName ??= [...FIXES, ...BOOK_FIXES].reduce((m, f) => m.set(fold(f.name), [...(m.get(fold(f.name)) ?? []), f]), new Map());
+  return byName.get(fold(name)) ?? [];
+};
+export const hasFix = name => candidates(name).length > 0;
+
+/** Correção que cabe a este item ou null. `item`: { name, type, system, source }. Distinção confere também o subtipo. */
 export function fixFor({ name = '', type = 'poder', system = {}, source = '' } = {}) {
-  if (type !== 'poder' || !fromSystemPack(source)) return null;
-  const key = fold(name), sub = fold(system.subtipo ?? '');
-  return FIXES.find(f => fold(f.power) === key && fold(f.sub) === sub) ?? null;
+  return candidates(name).find(f => f.type === type && fromSystemPack(source, f.pack)
+    && (f.sub ? fold(f.sub) === fold(system.subtipo ?? '') : system.tipo !== 'distincao')) ?? null;
+}
+
+/** Correção dos atributos de um item de raça: { text, to } ou null. */
+export function raceFix({ name = '', type = '', system = {}, source = '' } = {}) {
+  if (type !== 'race') return null;
+  return RACE_FIXES.find(f => fold(f.name) === fold(name) && fromSystemPack(source, f.pack)
+    && Object.entries(f.when).every(([k, v]) => Number(system.atributos?.[k]) === v)) ?? null;
 }
 
 function matches(effect, when) {
   const f = flagsOf(effect);
   return Object.entries(when).every(([k, v]) => {
-    if (k === 'transfer') return !!effect.transfer === v;
+    if (k === 'transfer' || k === 'disabled') return !!effect[k] === v;
+    if (k === 'repetida') return (effect.changes ?? []).filter(c => c.key === v).length > 1;
     if (k === 'onuse') return !!f.onuse === v;
     return clean(f[k]) === clean(v);
   });
 }
 
+/** Operações por id do efeito: mudam `e` e dizem se mudou. */
+const byId = {
+  custo(e, op) {
+    if (Number(flagsOf(e).custo) !== op.from) return false;
+    e.flags = { ...e.flags, tormenta20: { ...flagsOf(e), custo: op.to } };
+    if (op.name) e.name = op.name;
+    return true;
+  },
+  troca(e, op) {
+    const [key, mode, value] = op.from;
+    const at = (e.changes ?? []).findIndex(c => c.key === key && Number(c.mode) === mode && clean(c.value) === clean(value));
+    if (at < 0) return false;
+    e.changes = e.changes.toSpliced(at, 1, ...op.to.map(([k, m, v]) => ({ key: k, mode: m, value: v, priority: null })));
+    return true;
+  },
+  mais(e, op) {
+    if ((e.changes ?? []).some(c => c.key === op.change.key && clean(c.value) === clean(op.change.value))) return false;
+    e.changes = [...(e.changes ?? []), { ...op.change }];
+    return true;
+  }
+};
+
 /**
  * Aplica a correção aos dados de um poder, sem mudar o que recebeu.
  * @param {{name, type, system, source, effects: object[]}} item  effects em dados simples (toObject)
- * @returns {{fix, effects, touched:number[], created:object[], system:object|null}|null}  null = nada a corrigir;
- *   touched: posições dos efeitos mudados; created: efeitos novos; system: { custo?, execucao? } de ativação
+ * @returns {{fix, effects, touched:number[], created:object[], system:object|null, rolls:object[]|null}|null}  null = nada a corrigir;
+ *   touched: posições dos efeitos mudados; created: efeitos novos; system: { custo?, execucao? } de ativação;
+ *   rolls: rolagens do item, se a fórmula mudou
  */
 export function fixPower(item) {
   const f = fixFor(item);
@@ -137,7 +157,7 @@ export function fixPower(item) {
   const effects = JSON.parse(JSON.stringify(item.effects ?? []));
   const touched = new Set();
   const created = [];
-  let system = null;
+  let system = null, rolls = null;
   for (const op of f.ops) {
     if (op.op === 'mudanca') {
       effects.forEach((e, i) => {
@@ -157,7 +177,7 @@ export function fixPower(item) {
       effects.forEach((e, i) => {
         if (fold(e.name) !== fold(op.effect) || !matches(e, op.when)) return;
         const { flags, rounds, ...rest } = op.to;
-        Object.assign(e, rest);
+        Object.assign(e, JSON.parse(JSON.stringify(rest)));
         if (flags) e.flags = { ...e.flags, tormenta20: { ...flagsOf(e), ...flags } };
         if (rounds !== undefined) e.duration = { ...e.duration, rounds };
         touched.add(i);
@@ -172,16 +192,32 @@ export function fixPower(item) {
       });
     } else if (op.op === 'novo') {
       const keys = op.changes.map(c => c.key);
-      if (effects.some(e => (e.changes ?? []).some(c => keys.includes(c.key)))) continue;
-      created.push({ name: op.name, type: 'base', transfer: true, disabled: false, changes: op.changes.map(c => ({ ...c })), flags: { tormenta20: { onuse: false, durationScene: false, ...op.flags } } });
+      // Efeito sem mudanças (só desconto de PM) se reconhece pelo nome.
+      if (effects.some(e => (keys.length ? (e.changes ?? []).some(c => keys.includes(c.key)) : fold(e.name) === fold(op.name)))) continue;
+      created.push({ name: op.name, type: 'base', transfer: true, disabled: !!op.flags?.onuse, changes: op.changes.map(c => ({ ...c })), flags: { tormenta20: { onuse: false, durationScene: false, ...op.flags } } });
+    } else if (op.op === 'custo' || op.op === 'troca' || op.op === 'mais') {
+      const i = effects.findIndex(e => e._id === op.id);
+      if (i >= 0 && byId[op.op](effects[i], op)) touched.add(i);
+    } else if (op.op === 'rolagem') {
+      const next = JSON.parse(JSON.stringify(rolls ?? item.system?.rolls ?? []));
+      const part = next.flatMap(r => r.parts ?? []).find(p => clean(p[0]) === clean(op.from));
+      if (!part) continue;
+      part[0] = op.to;
+      rolls = next;
+    } else if (op.op === 'parte') {
+      const next = JSON.parse(JSON.stringify(rolls ?? item.system?.rolls ?? []));
+      const p = next.find(r => r.type === op.type)?.parts?.[op.index];
+      if (!p || !op.from.every((v, i) => clean(p[i]) === clean(v))) continue;
+      op.to.forEach((v, i) => { p[i] = v; });
+      rolls = next;
     } else if (op.op === 'uso') {
       const at = item.system?.ativacao ?? {};
       if (Number(at.custo) || String(at.execucao ?? '')) continue;
       system = { custo: op.custo, ...(op.execucao ? { execucao: op.execucao } : {}) };
     }
   }
-  if (!touched.size && !created.length && !system) return null;
-  return { fix: f, effects, touched: [...touched], created, system };
+  if (!touched.size && !created.length && !system && !rolls) return null;
+  return { fix: f, effects, touched: [...touched], created, system, rolls };
 }
 
 /* ---------- distinções da edição original ---------- */

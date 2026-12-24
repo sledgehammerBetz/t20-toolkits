@@ -38,6 +38,34 @@ export function distincoesBatch(context) {
       assert.deepEqual(D.FIXES.map(f => f.power).filter(p => !found.has(p)), [], 'correções sem alvo');
     });
 
+    it('Livro Básico: cada correção de poder, magia, item, poção e parceiro acha o erro e não se repete', async () => {
+      const found = new Set();
+      for (const pack of new Set(D.BOOK_FIXES.map(f => f.pack))) {
+        for (const d of await game.packs.get(pack).getDocuments()) {
+          const src = d.toObject();
+          const data = { name: d.name, type: d.type, system: src.system, source: d.uuid, effects: src.effects };
+          const r = D.fixPower(data);
+          if (!r) continue;
+          found.add(r.fix);
+          const system = { ...src.system, ...(r.rolls ? { rolls: r.rolls } : {}) };
+          assert.isNull(D.fixPower({ ...data, effects: [...r.effects, ...r.created], system }), `${d.name} corrigido duas vezes`);
+        }
+      }
+      assert.deepEqual(D.BOOK_FIXES.filter(f => !found.has(f)).map(f => f.name), [], 'correções sem alvo');
+    });
+
+    it('magia, item mágico e raça entram na ficha já corrigidos', async () => {
+      const raio = await itemData('Relâmpago', { pack: 'tormenta20.magias' });
+      const anel = await itemData('Anel da Vitalidade', { pack: 'tormenta20.equipamentos-magicos' });
+      const espada = await itemData('Vingadora Sagrada', { pack: 'tormenta20.equipamentos-magicos' });
+      const [r, a, e] = await addItems(heroi, [raio, anel, espada]);
+      assert.isTrue(r.effects.some(x => x.changes.some(c => c.key === 'dano' && c.mode === 5 && c.value === '6d6')));
+      assert.isTrue(a.effects.some(x => x.changes.some(c => c.key === 'system.attributes.pv.bonus.total' && c.value === '10')));
+      assert.equal(e._source.system.rolls.find(x => x.type === 'dano').parts[0][1], 'corte');
+      const mino = await itemData('Minotauro', { pack: 'tormenta20.racas' });
+      assert.deepEqual(D.raceFix({ ...mino, source: '' })?.to, { des: 0, con: 1 });
+    });
+
     it('item de outro compêndio ou de outra distinção não muda', async () => {
       const data = await power('Coração Duro');
       assert.isNull(D.fixPower({ ...data, source: 'Compendium.biblioteca-de-arton.distincoes.Item.x' }));

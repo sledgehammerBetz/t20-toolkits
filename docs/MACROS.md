@@ -287,7 +287,7 @@ await game.t20Toolkit.poderes.registrar({ id: 'aparar', poder: 'Aparar', reacao:
 | `poderes.eventos` | eventos() → ganchos do registro. |
 | `poderes.reacoes` | reacoes(actor) → poderes de Reação da ficha e o gatilho acompanhado. |
 | `poderes.reacao` | reacao(actor, poder, { gatilho, corpo, alcance, reduzir }) troca o gatilho (false: não perguntar; null: volta ao texto). |
-| `poderes.corrigirDistincoes` | corrigirDistincoes(actor) → confere os poderes de distinção do compêndio do sistema e corrige os efeitos que não batem com o texto. |
+| `poderes.corrigirDistincoes` | corrigirDistincoes(actor) → confere os poderes, magias, itens e a raça vindos dos compêndios do sistema e corrige o que não bate com o texto: [{ item, texto }]. |
 | `poderes.reagir` | reagir(actor, { trigger, loss }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido. |
 
 | Gancho | Quando | Dados principais | `writer` |

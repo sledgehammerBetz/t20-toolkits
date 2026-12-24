@@ -529,7 +529,7 @@ export function apiEntries(base = {}) {
     ['poderes.eventos', rgEventos, 'eventos() → ganchos t20Toolkit.* do registro (powerTriggered, reactionOffered, reactionUsed).'],
     ['poderes.reacoes', rcLista, 'reacoes(actor) → poderes de Reação da ficha e o gatilho que o Toolkit acompanha (atacado, atingido, danoSofrido, acerto, magia, resistencia...; manual = lembrete, com o texto de quando usar).'],
     ['poderes.reacao', rcDefinir, "reacao(actor, poder, { gatilho: 'atingido', corpo, alcance, reduzir: 'metade' }) troca o gatilho lido do texto (false: não perguntar; null: volta ao texto)."],
-    ['poderes.corrigirDistincoes', dtCorrigir, 'corrigirDistincoes(actor) → confere os poderes de distinção do compêndio do sistema e corrige os efeitos que não batem com o texto: [{ item, texto }].'],
+    ['poderes.corrigirDistincoes', dtCorrigir, 'corrigirDistincoes(actor) → confere os poderes, magias, itens e a raça vindos dos compêndios do sistema e corrige o que não bate com o texto: [{ item, texto }].'],
     ['poderes.reagir', rcReagir, "reagir(actor, { trigger: 'danoSofrido', loss: 8 }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido."],
     ['mestre.open', opener('./mestre/mestre-app.js', 'openMestre'), 'Painel do Mestre: todos da cena, lote, ritmo, pedidos e Desfazer.', true],
     ['mestre.criaturas', call(MS, 'panelRows'), 'criaturas() → linhas do painel (tokens da cena e membros do grupo fora dela) com PV, PM, Defesa e condições.'],

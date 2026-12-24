@@ -370,6 +370,8 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 
 **Distinções:** o compêndio do sistema traz os poderes de distinção da edição anterior ao Jogo do Ano. Quando a versão atual da mesma distinção está nos compêndios do mundo, o Planejador mostra só ela; a regra opcional **Distinções da edição original** mostra as duas. Alguns poderes desse compêndio têm efeito diferente do próprio texto (bônus menor, efeito que nunca desliga, PM cobrados em dobro): o Toolkit corrige o poder ao entrar na ficha e, nas fichas que já tinham, uma vez, com um cartão só para o mestre dizendo o que mudou.
 
+**Itens do compêndio do sistema:** o mesmo vale para o Livro Básico. Poderes, magias, equipamentos, itens mágicos, poções, parceiros e a raça minotauro cujo efeito não bate com o texto do Jogo do Ano são corrigidos ao entrar na ficha: por exemplo, os vários relâmpagos de *Relâmpago* causam 6d6 (não 12d6), *Tentáculos de Trevas* cobra +2 PM pelo dano e o *Anel da Vitalidade* dá os +10 PV. O compêndio não muda, itens de outros módulos também não, e um item que o mestre já arrumou fica como está.
+
 ![Regras da mesa](img/regras-da-mesa.webp)
 
 A configuração guiada tem uma tela de boas-vindas e três passos: estilo de criação, ferramentas de jogo e desempenho (perfil Completo ou Leve), e o resumo.
