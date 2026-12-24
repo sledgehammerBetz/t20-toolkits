@@ -38,7 +38,7 @@ import { toolkitDialog } from '../ui/dialog.js';
 const FLAG = `flags.${MODULE_ID}.plan.creation`;
 const CORE_CRAFTS = ['alfa', 'alqu', 'arme', 'arte', 'cozi', 'enge'];
 const craftKeys = labels => [...CORE_CRAFTS, ...Object.keys(labels).filter(isExtraCraft)];
-const KEY_BY_CLASS = { bardo: 'car', clerigo: 'sab', druida: 'sab', mistico: 'sab' };
+const KEY_BY_CLASS = { bardo: 'car', clerigo: 'sab', cruzado: 'sab', sentinela: 'int', druida: 'sab', mistico: 'sab' };
 const PATH_KEY = { mago: 'int', bruxo: 'int', feiticeiro: 'car' };
 
 /** Rótulos das perícias do sistema (chave → "Misticismo", "Ofício: Alquimista"). */

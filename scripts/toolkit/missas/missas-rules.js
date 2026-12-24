@@ -136,7 +136,7 @@ export const ATTR_SHORT = Object.freeze({ sab: 'Sab', car: 'Car' });
  */
 export function missaAttribute({ classes = [], choice = '' } = {}) {
   const lv = keys => classes.filter(c => keys.includes(fold(c.key ?? c.name))).reduce((s, c) => s + int(c.level), 0);
-  const usurp = lv(['usurpador']), cleric = lv(['clerigo', 'frade']);
+  const usurp = lv(['usurpador']), cleric = lv(['clerigo', 'cruzado', 'frade']);
   if (!usurp) return { key: 'sab', options: ['sab'], reason: '' };
   const reason = 'Usurpador: Carisma no lugar de Sabedoria nos poderes de clérigo (Heróis de Arton p. 41).';
   if (!cleric) return { key: 'car', options: ['car'], reason };

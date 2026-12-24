@@ -48,7 +48,14 @@ export const CLASS_PROFICIENCIES = Object.freeze({
   frade: P(),
   miragem: P(true, false, true),
   mistico: P(true),
-  samurai: P(true, true, false)
+  samurai: P(true, true, false),
+  // Dragão Brasil #222, #223 e #231, e Almanaque Dragão Brasil (Dobrador)
+  comandante: P(true, true, true),         // como o nobre
+  sentinela: P(true),                      // Caminho do Sentinela: começa com armadura leve
+  capanga: P(),                            // como o ladino
+  cruzado: P(true, true, true),
+  'miragem (cacador)': P(true, false, true), // como o caçador
+  dobrador: P()
 });
 
 export const KIT_ITEMS = Object.freeze(['Mochila', 'Saco de Dormir', 'Traje de viajante']);

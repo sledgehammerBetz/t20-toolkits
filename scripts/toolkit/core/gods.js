@@ -73,12 +73,15 @@ export const ALT_DEVOTIONS = Object.freeze({
   'Arton': { cls: 'Druida', label: 'Druida de Arton', note: 'Sem poder concedido. Nunca matar ou destruir seres que não ameacem a sobrevivência sua ou dos aliados. Arma preferida: foice (Deuses de Arton p. 27).' }
 });
 
+/** Cruzado: devoto como o clérigo, menos destes deuses e do Panteão (Dragão Brasil 223 p. 66). */
+const CRUSADER_BANNED = Object.freeze(['Lena', 'Marah', 'Sszzaas', 'Wynna']);
+
 const classNames = classes => classes.flatMap(c => [c.name, c.variantOf].filter(Boolean)).map(fold);
 
 /** Devoções sem deus que as classes permitem. */
 export function altDevotionsFor(classes = []) {
   const names = classNames(classes);
-  return Object.keys(ALT_DEVOTIONS).filter(k => names.includes(fold(ALT_DEVOTIONS[k].cls)));
+  return Object.keys(ALT_DEVOTIONS).filter(k => names.includes(fold(ALT_DEVOTIONS[k].cls)) && !(k === 'Panteão' && names.includes('cruzado')));
 }
 
 /** Quantos poderes concedidos a devoção dá: 0 sem deus, 2 para clérigo/druida/paladino, 1 para os outros. */
@@ -102,6 +105,7 @@ export function devotionCheck({ god, race = '', classes = [], rules = null }) {
   if (!god) return { ok: true, level: 'ok', reason: '' };
   const alt = ALT_DEVOTIONS[god];
   if (alt) {
+    if (god === 'Panteão' && classNames(classes).includes('cruzado')) return { ok: false, level: 'block', reason: 'Cruzado não pode cultuar o Panteão (Dragão Brasil 223 p. 66).' };
     return classNames(classes).includes(fold(alt.cls))
       ? { ok: true, level: 'ok', reason: `${alt.label}: ${alt.note}` }
       : { ok: false, level: 'block', reason: `${alt.label} é só para ${alt.cls.toLowerCase()}.` };
@@ -109,6 +113,7 @@ export function devotionCheck({ god, race = '', classes = [], rules = null }) {
   if (!g) return { ok: true, level: 'warn', reason: `${god} não está na tabela do livro básico: confira com o mestre.` };
   const names = classNames(classes);
   if (names.includes(fold('Usurpador'))) return { ok: false, level: 'block', reason: 'Usurpador (Inimigo dos Deuses) não pode ter devoção.' };
+  if (names.includes('cruzado') && CRUSADER_BANNED.includes(god)) return { ok: false, level: 'block', reason: `Cruzado não pode ser devoto de ${CRUSADER_BANNED.join(', ')} nem do Panteão (Dragão Brasil 223 p. 66).` };
   const mode = rules?.openDevotions === true ? 'both' : (rules?.openDevotions || 'off');
   // A classe devota restringe o deus em qualquer modo, inclusive com Devoções Abertas (STR, DB #217 p. 15).
   // Deus menor: clérigos e frades sempre; druidas e paladinos só se estiverem na lista (GdDM p. 3).

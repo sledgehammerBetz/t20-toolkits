@@ -18,6 +18,8 @@ export const CASTER_CLASSES = Object.freeze({
   arcanista:       { label: 'Arcanista', tradition: 'arc', table: FULL, key: 'int', known: knownFull, source: 'JdA p. 36' },
   necromante:      { label: 'Necromante', tradition: 'arc', table: FULL, key: 'int', known: knownFull, necromancer: true, source: 'Heróis de Arton p. 34' },
   clerigo:         { label: 'Clérigo', tradition: 'div', table: FULL, key: 'sab', known: knownFull, source: 'JdA p. 56' },
+  sentinela:       { label: 'Sentinela', tradition: 'arc', table: FULL, key: 'int', known: knownFull, source: 'Dragão Brasil 222 p. 60' },
+  cruzado:         { label: 'Cruzado', tradition: 'div', table: FULL, key: 'sab', known: knownFull, source: 'Dragão Brasil 223 p. 65' },
   frade:           { label: 'Frade', tradition: 'div', table: FULL, key: 'sab', known: knownFull, source: 'Deuses de Arton p. 38' },
   usurpador:       { label: 'Usurpador', tradition: 'div', table: FULL, key: 'car', known: () => 0, usurper: true, source: 'Heróis de Arton p. 40' },
   bardo:           { label: 'Bardo', tradition: 'arc', table: HALF, key: 'car', known: knownHalf, schools: 3, source: 'JdA p. 43' },

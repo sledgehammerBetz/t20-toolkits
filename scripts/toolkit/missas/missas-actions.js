@@ -64,7 +64,7 @@ export function registerMissasSettings() {
 
 const attrOf = (actor, key) => num(actor?.system?.atributos?.[key]?.value);
 // Variantes contam como clérigo (Heróis de Arton p. 21): o Usurpador também chega a Compartilhar Milagre no 17º.
-const clericLevel = actor => actorClasses(actor).filter(c => ['clerigo', 'frade', 'usurpador'].includes(c.key)).reduce((s, c) => s + c.level, 0);
+const clericLevel = actor => actorClasses(actor).filter(c => ['clerigo', 'cruzado', 'frade', 'usurpador'].includes(c.key)).reduce((s, c) => s + c.level, 0);
 const powerNames = actor => actorPowers(actor).map(p => p.name);
 const findItem = (actor, match) => [...(actor?.items ?? [])].find(i => fold(i.name) === match || fold(i.name).startsWith(`${match} `));
 const qtyOf = item => Math.max(0, num(item?.system?.qtd ?? 1));
