@@ -11,6 +11,7 @@
  * Alguns itens mudam a regra no próprio texto ("A CD para fabricar ... aumenta em +5", "Ofício (cozinheiro) com CD 20",
  * "pode usar Sobrevivência no lugar de Ofício (cozinheiro)"): isso é lido da descrição.
  */
+import { PSICO_DC, oneCreature } from './frade-rules.js';
 import { toTC } from '../core/wallet.js';
 import { mealBatch, MEAL_TIME } from './forja-rules.js';
 import { FAST_LABEL, FAST_PENALTY, fasterTime, timeSeconds } from './tempo-rules.js';
@@ -117,14 +118,14 @@ export function materialCost(price, { units = 1, half = false } = {}) {
  * @param {{units?:number, tools?:boolean, fast?:boolean}} o (fast: regra opcional Fabricação acelerada)
  * @returns {{ dc:number, mods: Array<{label:string, value:number}> }}
  */
-export function craftCheck(recipe, { units = 1, tools = true, meal = {}, fast = false } = {}) {
+export function craftCheck(recipe, { units = 1, tools = true, meal = {}, fast = false, freeDouble = false } = {}) {
   const mods = [];
   if (recipe?.kind === 'prato') {
     // Pratos especiais (JdA p. 162): até cinco pratos com −5; Gororoba e Água no Feijão tiram a penalidade.
     // Culinária avançada (`group`): uma fornada já serve o grupo.
     const { penalty } = recipe.group ? { penalty: 0 } : mealBatch(units, meal);
     if (penalty) mods.push({ label: `${units} pratos`, value: penalty });
-  } else if (units > 1) mods.push({ label: 'Duas unidades', value: TWO_UNITS_PENALTY });
+  } else if (units > 1 && !(freeDouble && recipe?.kind === 'pergaminho')) mods.push({ label: 'Duas unidades', value: TWO_UNITS_PENALTY });
   if (fast && canFast(recipe)) mods.push({ label: FAST_LABEL, value: FAST_PENALTY });
   if (!tools) mods.push({ label: 'Sem instrumentos de ofício', value: NO_TOOLS_PENALTY });
   return { dc: recipe.dc, mods };
@@ -322,6 +323,10 @@ export function magicRights(powers = []) {
   return {
     scroll: escrever || tinta || copista,
     scrollHalf: escrever && tinta,
+    scrollDouble: escrever && copista, // Deuses de Arton p. 40: o dobro ao mesmo tempo, sem a penalidade
+    psicografia: has('psicografia'),
+    zelador: has('zelador dos vinhedos'),
+    abadia: has('cozinheiro da abadia'),
     potionCircle,
     sources: { scroll: [escrever ? 'Escrever Pergaminho' : '', tinta ? 'Tinta do Mago' : '', copista ? 'Copista' : ''].filter(Boolean), potion: potionSources }
   };
@@ -361,26 +366,36 @@ export function augmentedPM(basePM, augments = [], chosen = {}) {
  * Receita de poção ou pergaminho a partir de uma magia da ficha ({ id, uuid, name, img, system, effects }).
  * `kind`: 'pocao' | 'pergaminho'. `chosen`: aprimoramentos (só poção).
  */
-export function magicRecipe(spell, kind, { chosen = {} } = {}) {
+export function magicRecipe(spell, kind, { chosen = {}, psico = false, drink = false } = {}) {
   const k = KINDS[kind];
   if (!k?.magic) return null;
   const system = spell?.system ?? {};
   const basePM = spellPM(system);
   const augments = kind === 'pocao' ? spellAugments(spell?.effects) : [];
   const aug = augmentedPM(basePM, augments, kind === 'pocao' ? chosen : {});
-  const label = kind === 'pocao' ? potionLabel(system) : 'Pergaminho';
+  const label = drink ? 'Bebida' : kind === 'pocao' ? potionLabel(system) : 'Pergaminho';
   const price = magicPrice(aug.pm);
   return {
-    kind, kindLabel: kind === 'pocao' ? label : k.label, skill: k.skill, dc: magicDC(aug.pm), notes: [], substitutes: [],
+    kind, kindLabel: kind === 'pocao' ? label : k.label, skill: drink ? 'cozi' : k.skill, dc: magicDC(aug.pm) + (psico ? PSICO_DC : 0), notes: psico ? ['Psicografia: magia que você não conhece, CD +5.'] : drink ? ['Zelador dos Vinhedos: beber é uma ação padrão.'] : [], substitutes: [], psico, drink,
     price, priced: true, spellId: spell?.id ?? spell?._id ?? null, spellName: spell?.name ?? '', circle: Number(system.circulo) || 1,
     basePM, pm: aug.pm, augments, chosen: aug.list,
     name: `${label} de ${spell?.name ?? ''}`, img: spell?.img ?? '', description: system?.description?.value ?? '',
-    potionOk: potionAllowed(system)
+    potionOk: potionAllowed(system), oneCreature: oneCreature(system), divine: ['div', 'uni'].includes(system.tipo)
   };
 }
 
 /** Pode fabricar esta receita mágica com estes direitos? Devolve { ok, reason }. */
 export function magicAllowed(recipe, rights) {
+  if (recipe.psico) {
+    if (!rights.psicografia) return { ok: false, reason: 'Precisa de Psicografia.' };
+    if (!recipe.divine) return { ok: false, reason: 'Psicografia só serve para magias divinas.' };
+    if (rights.divineCircle !== undefined && recipe.circle > rights.divineCircle) return { ok: false, reason: `Você tem acesso a magias até o ${rights.divineCircle}º círculo.` };
+    return { ok: true, reason: '' };
+  }
+  if (recipe.drink) {
+    if (!rights.zelador) return { ok: false, reason: 'Precisa de Zelador dos Vinhedos.' };
+    return recipe.oneCreature ? { ok: true, reason: '' } : { ok: false, reason: 'Zelador dos Vinhedos só serve para magias com alvo 1 criatura.' };
+  }
   if (recipe.kind === 'pergaminho') {
     return rights.scroll ? { ok: true, reason: '' } : { ok: false, reason: 'Precisa de Escrever Pergaminho (ou Tinta do Mago, ou Copista).' };
   }

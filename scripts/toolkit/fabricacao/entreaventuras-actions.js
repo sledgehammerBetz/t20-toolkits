@@ -80,7 +80,7 @@ async function grantBenefit(actor, id) {
 
 const askBenefit = choices => toolkitDialog().prompt({
   window: { title: 'Treinamento' },
-  content: `<p>Escolha o benefício. Ele vale até o próximo nível.</p><div class="form-group"><label>Benefício</label><select name="b">${choices.map(([id, label]) => `<option value="${id}">${escapeHtml(label)}</option>`).join('')}</select></div>`,
+  content: `<p>Escolha o benefício. ${getTableRules().keepTraining ? 'O mestre deixou o treinamento valer entre os níveis: conte este benefício ao subir.' : 'Ele vale até o próximo nível.'}</p><div class="form-group"><label>Benefício</label><select name="b">${choices.map(([id, label]) => `<option value="${id}">${escapeHtml(label)}</option>`).join('')}</select></div>`,
   ok: { label: 'Receber', callback: (_e, button) => button.form.elements.b.value }, rejectClose: false
 });
 
@@ -130,7 +130,7 @@ export async function train(actor, { attr = 'for', paid = false, advance = false
   const ok = wins >= 2;
   const id = ok ? benefit ?? (await askBenefit(choices)) ?? choices[0][0] : null;
   const text = ok ? await grantBenefit(actor, id) : '';
-  await postCard(actor, { tool: 'fabricacao', tone: ok ? 'success' : 'error', title: ok ? 'Treinamento concluído' : 'O treinamento não rendeu', subtitle: actor.name, rows: [['Sucessos', `${wins} de 3`], ['Benefício', text], ['Custo', paid ? `T$ ${TRAINING_COST * level}` : ''], ['Tempo', '1 mês']], note: ok ? 'Sai da ficha sozinho ao subir de nível.' : '' });
+  await postCard(actor, { tool: 'fabricacao', tone: ok ? 'success' : 'error', title: ok ? 'Treinamento concluído' : 'O treinamento não rendeu', subtitle: actor.name, rows: [['Sucessos', `${wins} de 3`], ['Benefício', text], ['Custo', paid ? `T$ ${TRAINING_COST * level}` : ''], ['Tempo', '1 mês']], note: !ok ? '' : getTableRules().keepTraining ? 'Fica na ficha mesmo ao subir de nível (regra da mesa).' : 'Sai da ficha sozinho ao subir de nível.' });
   await advanceMonth(advance);
   return id;
 }
@@ -239,6 +239,7 @@ async function onClassChange(item, userId) {
   const actor = item?.actor;
   if (userId !== game.user?.id || item?.type !== 'classe' || !actor) return;
   const level = actorLevel(actor);
+  if (getTableRules().keepTraining) return;
   const old = effectsWith(actor, TRAINING).filter(e => level > tag(e, TRAINING).level);
   if (!old.length) return;
   await actor.deleteEmbeddedDocuments('ActiveEffect', old.map(e => e.id));

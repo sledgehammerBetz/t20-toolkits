@@ -196,6 +196,7 @@ if (globalThis.Hooks?.once) {
     import('./devocao/ascensao-actions.js').then(m=>m.installAscensao()).catch(error=>console.error('[T20 Toolkit] Ascensão:',error));
     import('./devocao/devocao-actions.js').then(m=>m.installDevocao()).catch(error=>console.error('[T20 Toolkit] Devoção:',error));
     import('./perigos/perigos-actions.js').then(m=>m.installPerigos()).catch(error=>console.error('[T20 Toolkit] Perigos:',error));
+    import('./fabricacao/ajudas-actions.js').then(m=>m.installAjudas()).catch(error=>console.error('[T20 Toolkit] Ajudas entre aventuras:',error));
     import('./fabricacao/entreaventuras-actions.js').then(m=>m.installEntreAventuras()).catch(error=>console.error('[T20 Toolkit] Tempo entre aventuras:',error));
     import('./melhorias/melhorias-actions.js').then(m=>m.installMelhorias()).catch(error=>console.error('[T20 Toolkit] Melhorias:',error));
     import('./golpe/golpe-actions.js').then(m=>m.installGolpe()).catch(error=>console.error('[T20 Toolkit] Golpe Pessoal:',error));

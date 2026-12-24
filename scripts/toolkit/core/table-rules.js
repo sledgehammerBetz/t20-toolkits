@@ -46,6 +46,8 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   // Perigos e tempo entre aventuras
   hungerWeak: false,            // Fome e sede: fraco e debilitado (Tormenta20 1ª edição, p. 303), em vez de fatigado e exausto
   lifestyleCharisma: false,     // Custo de vida muda as perícias de Carisma: −2, 0, +1, +2 (Tormenta20 1ª edição, p. 263)
+  oldSkillUses: false,          // Rastrear e interrogar com as CDs da edição original (p. 120 e 123)
+  keepTraining: false,          // Benefícios de treinamento não saem ao subir de nível (JdA p. 277, a critério do mestre)
   // Itens
   fastCraft: false,             // Fabricação acelerada (Tormenta20 1ª edição, p. 121): −5 para uma categoria de tempo menor
   magicLimit: false,            // Até 3 itens mágicos entre armaduras, escudos e acessórios (Tormenta20 1ª edição, p. 319)
@@ -161,6 +163,8 @@ export function normalizeRules(raw = {}) {
     kallyHalf: !!(raw.kallyHalf ?? d.kallyHalf),
     hungerWeak: !!(raw.hungerWeak ?? d.hungerWeak),
     lifestyleCharisma: !!(raw.lifestyleCharisma ?? d.lifestyleCharisma),
+    oldSkillUses: !!(raw.oldSkillUses ?? d.oldSkillUses),
+    keepTraining: !!(raw.keepTraining ?? d.keepTraining),
     fastCraft: !!(raw.fastCraft ?? d.fastCraft),
     magicLimit: !!(raw.magicLimit ?? d.magicLimit),
     polishedRound: !!(raw.polishedRound ?? d.polishedRound),

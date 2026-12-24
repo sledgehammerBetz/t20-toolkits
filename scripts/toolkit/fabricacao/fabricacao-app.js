@@ -16,10 +16,10 @@ import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC } from '../core/wallet.js';
 import { KINDS, CRAFT_SKILLS, canFast, craftTime, recipeCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
-import { getRecipeCatalog, crafterInfo, tableRecipe, craftRecipe, spellRecipes, sheetFoods, eatFood, activeFood, clearFood, planLine, planSummary, craftPlan } from './fabricacao-actions.js';
+import { getRecipeCatalog, crafterInfo, tableRecipe, craftRecipe, spellRecipes, sheetFoods, eatFood, psicografia, activeFood, clearFood, planLine, planSummary, craftPlan } from './fabricacao-actions.js';
 import { MODULE_ID } from '../../constants.js';
 import { CATEGORIES, FORGE_SKILLS, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit, canForgeCommon } from './forja-rules.js';
-import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
+import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, artistOfArms, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
 import { damageOf, damageItem, DAMAGE_LABELS } from './avaria-actions.js';
 import { BETS, VENUES, GAMBLES, TITLE_GOLD, WYRT } from './trabalho-rules.js';
 import { LIFESTYLES, TRAINING_COST, trainingDC, questDC } from './entreaventuras-rules.js';
@@ -30,6 +30,7 @@ import { payLifestyle, train, quest, trainedBenefits, openComplications, overcom
 import { ACTIVITIES, activityChoices, doActivity } from '../campanha/campanha-actions.js';
 import { TREATS, STAYS, FARES, HEALER_PRICE, serviceQuote } from './servicos-rules.js';
 import { hireService } from './servicos-actions.js';
+import { helpList, runHelp } from './ajudas-actions.js';
 import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet, workWyrt, thiefSkill, workThief, workGamble, workWealth, workTitle, wealthLevel, titleLevel, usedThisAdventure, resetAdventure } from './trabalho-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -48,7 +49,9 @@ export class FabricacaoApp extends ApplicationV2 {
       kind: FabricacaoApp.#onKind,
       craft: FabricacaoApp.#onCraft,
       craftSpell: FabricacaoApp.#onCraftSpell,
+      psico: FabricacaoApp.#onPsico,
       forge: FabricacaoApp.#onForge,
+      artist: FabricacaoApp.#onArtist,
       repair: FabricacaoApp.#onRepair,
       damageItem: FabricacaoApp.#onDamageItem,
       work: FabricacaoApp.#onWork,
@@ -176,8 +179,10 @@ export class FabricacaoApp extends ApplicationV2 {
       rights.scroll ? `Pergaminhos: ${rights.sources.scroll.join(' e ')}${rights.scrollHalf ? ' (matéria-prima pela metade)' : ''}` : 'Pergaminhos: precisa de Escrever Pergaminho',
       rights.potionCircle ? `Poções até o ${rights.potionCircle}º círculo: ${rights.sources.potion.join(', ')}` : 'Poções: precisa de Preparar Poção ou Alquimista Iniciado'
     ];
-    const head = `<p class="t20tk-bz-note">${escapeHtml(who.join(' · '))}. Preço T$ 30 × PM², CD 20 + PM, matéria-prima um terço do preço, um dia. Poções aceitam aprimoramentos ao fabricar; pergaminhos, ao ativar.</p>`;
+    let head = `<p class="t20tk-bz-note">${escapeHtml(who.join(' · '))}. Preço T$ 30 × PM², CD 20 + PM, matéria-prima um terço do preço, um dia. Poções aceitam aprimoramentos ao fabricar; pergaminhos, ao ativar.</p>`;
+    const psico = rights.psicografia && this.actor.isOwner ? `<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="psico">Psicografia: magia divina que não conheço (até o ${rights.divineCircle}º círculo)…</button></div>` : '';
     const list = spellRecipes(this.actor, info);
+    head += psico;
     if (!list.length) return `${head}<p class="t20tk-bz-empty">Nenhuma magia na ficha. Poções e pergaminhos usam magias (ou fórmulas) que você conhece.</p>`;
     const line = o => {
       const r = o.recipe;
@@ -185,11 +190,11 @@ export class FabricacaoApp extends ApplicationV2 {
     };
     const button = (o, kind, label) => (this.actor.isOwner && (o.ok || gm)
       ? `<button type="button" class="t20tk-ui-button ${o.ok ? 't20tk-ui-button--primary' : ''}" data-action="craftSpell" data-id="${escapeHtml(o.recipe.spellId)}" data-kind="${kind}"${o.ok ? '' : ' title="Só o mestre pode fabricar sem o poder"'}>${label}</button>` : '');
-    return `${head}<ol class="t20tk-bz-list t20tk-fab-magic" data-region="results">${list.map(({ spell, scroll, potion }) => cardHTML({
+    return `${head}<ol class="t20tk-bz-list t20tk-fab-magic" data-region="results">${list.map(({ spell, scroll, potion, drink }) => cardHTML({
       img: spell.img, status: scroll.ok || potion.ok ? 'allowed' : 'blocked', name: spell.name,
       metaHtml: `${Number(spell.system?.circulo) || 1}º círculo • ${scroll.recipe.basePM} PM`,
       metaExtra: `<span class="t20tk-card-sub">${line(scroll)}</span><span class="t20tk-card-sub">${line(potion)}</span>${spell.system?.source ? `<span class="t20tk-card-source">${escapeHtml(spell.system.source)}</span>` : ''}`,
-      side: `${button(scroll, 'pergaminho', '<i class="fa-solid fa-scroll" inert></i> Pergaminho…')}${button(potion, 'pocao', '<i class="fa-solid fa-flask-vial" inert></i> Poção…')}${this.actor.isOwner ? `${scroll.ok || gm ? `<button type="button" class="t20tk-ui-button" data-action="planAdd" data-id="${escapeHtml(spell.id)}" data-kind="pergaminho" title="Pergaminho na lista de fabricação"><i class="fa-solid fa-list-check" inert></i> Pergaminho</button>` : ''}${potion.ok || gm ? `<button type="button" class="t20tk-ui-button" data-action="planAdd" data-id="${escapeHtml(spell.id)}" data-kind="pocao" title="Poção na lista (sem aprimoramentos)"><i class="fa-solid fa-list-check" inert></i> Poção</button>` : ''}` : ''}`
+      side: `${button(scroll, 'pergaminho', '<i class="fa-solid fa-scroll" inert></i> Pergaminho…')}${button(potion, 'pocao', '<i class="fa-solid fa-flask-vial" inert></i> Poção…')}${rights.zelador ? button(drink, 'bebida', '<i class="fa-solid fa-wine-glass" inert></i> Bebida…') : ''}${this.actor.isOwner ? `${scroll.ok || gm ? `<button type="button" class="t20tk-ui-button" data-action="planAdd" data-id="${escapeHtml(spell.id)}" data-kind="pergaminho" title="Pergaminho na lista de fabricação"><i class="fa-solid fa-list-check" inert></i> Pergaminho</button>` : ''}${potion.ok || gm ? `<button type="button" class="t20tk-ui-button" data-action="planAdd" data-id="${escapeHtml(spell.id)}" data-kind="pocao" title="Poção na lista (sem aprimoramentos)"><i class="fa-solid fa-list-check" inert></i> Poção</button>` : ''}` : ''}`
     })).join('')}</ol>`;
   }
 
@@ -235,7 +240,7 @@ export class FabricacaoApp extends ApplicationV2 {
         img: item.img, status: 'allowed', name: item.name,
         meta: `${CATEGORIES[cat].label}${st.enchants.length ? ` · item mágico ${ENCHANT_TIER[Math.min(3, st.enchants.length)]}` : st.upgrades.length ? ' · superior' : ''}${specific ? ' · específico' : ''}${damageOf(item) ? ` · ${DAMAGE_LABELS[damageOf(item)].toLowerCase()}` : ''}`,
         sub: lines.join(' · ') || 'Sem melhorias.',
-        side: this.actor.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="forge" data-id="${item.id}">Aprimorar…</button><button type="button" class="t20tk-ui-button" data-action="repair" data-id="${item.id}" title="Item avariado ou destruído: 1 hora e um décimo do preço">Consertar…</button>${damageOf(item) === 'destruido' ? '' : `<button type="button" class="t20tk-ui-button" data-action="damageItem" data-id="${item.id}" title="−5 nos testes ou na Defesa; avariar de novo destrói (Ameaças de Arton p. 375)">${damageOf(item) ? 'Destruir' : 'Avariar'}</button>`}` : ''
+        side: this.actor.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="forge" data-id="${item.id}">Aprimorar…</button>${rights.artista && cat === 'arma' ? `<button type="button" class="t20tk-ui-button" data-action="artist" data-id="${item.id}" title="1 semana, T$ 100: arma mágica com uma melhoria fora do limite (Guia de Deuses Menores p. 38)">Artista das Armas…</button>` : ''}<button type="button" class="t20tk-ui-button" data-action="repair" data-id="${item.id}" title="Item avariado ou destruído: 1 hora e um décimo do preço">Consertar…</button>${damageOf(item) === 'destruido' ? '' : `<button type="button" class="t20tk-ui-button" data-action="damageItem" data-id="${item.id}" title="−5 nos testes ou na Defesa; avariar de novo destrói (Ameaças de Arton p. 375)">${damageOf(item) ? 'Destruir' : 'Avariar'}</button>`}` : ''
       });
     }).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhuma arma, armadura, escudo, esotérico, ferramenta ou vestuário na ficha.</p>';
     const counts = Object.fromEntries(Object.keys(CATEGORIES).map(k => [k, (this.forgeCatalog ?? []).filter(r => r.cat === k).length]));
@@ -344,6 +349,7 @@ export class FabricacaoApp extends ApplicationV2 {
         `<p class="t20tk-bz-meta">${line(bet)}</p><label class="t20tk-pl-field">Mesa ${select('wyrt', WYRT.map(w => [w.id, `${w.label} (${w.text})`]), o.wyrt)}</label><label class="t20tk-pl-field">Truque ${select('trick', [['', 'nenhum'], ['blefar', 'Blefar (Enganação CD 20)'], ['trapacear', 'Trapacear (Ladinagem CD 25)']], o.trick)}</label>`,
         button('wyrt', 'Jogar', bet?.trained || (gm && bet)))}
       ${this.#renderWorkPowers({ block, button, select, line, bet, gm })}
+      ${helpList(this.actor).map(h => block(escapeHtml(h.title), escapeHtml(h.text), '', h.buttons.map(([id, label, ok]) => button(`help:${id}`, escapeHtml(label), ok)).join(''))).join('')}
       ${this.#renderServices({ block, button, select })}
       ${this.#renderDowntime({ block, button, select })}
     </div>`;
@@ -506,7 +512,8 @@ export class FabricacaoApp extends ApplicationV2 {
     const o = this.workOpts;
     target.disabled = true;
     try {
-      if (target.dataset.kind === 'living') await workLiving(this.actor, { key: o.living, take: o.take, advance: o.advance });
+      if (target.dataset.kind.startsWith('help:')) await runHelp(this.actor, target.dataset.kind.slice(5));
+      else if (target.dataset.kind === 'living') await workLiving(this.actor, { key: o.living, take: o.take, advance: o.advance });
       else if (target.dataset.kind === 'show') await workShow(this.actor, { venue: o.venue, take: o.take, advance: o.advance });
       else if (target.dataset.kind === 'thief') await workThief(this.actor, { take: o.take, advance: o.advance });
       else if (target.dataset.kind === 'gamble') await workGamble(this.actor, { table: o.gamble, advance: o.advance });
@@ -547,12 +554,24 @@ export class FabricacaoApp extends ApplicationV2 {
     if (!this.actor) return;
     const entry = spellRecipes(this.actor).find(e => e.spell.id === target.dataset.id);
     if (!entry) return;
-    const recipe = target.dataset.kind === 'pocao' ? entry.potion.recipe : entry.scroll.recipe;
+    const recipe = target.dataset.kind === 'bebida' ? entry.drink.recipe : target.dataset.kind === 'pocao' ? entry.potion.recipe : entry.scroll.recipe;
     try { await craftRecipe(this.actor, recipe, { spell: entry.spell }); }
     catch (error) {
       console.error('[T20 Toolkit] Fabricação:', error);
       ui.notifications.error(`Não foi possível fabricar: ${error.message}`);
     }
+  }
+
+  static async #onArtist(event, target) {
+    const item = this.actor?.items.get(target.dataset.id);
+    if (!item) return;
+    try { await artistOfArms(this.actor, item); this.render(); }
+    catch (error) { console.error('[T20 Toolkit] Artista das Armas:', error); ui.notifications.error(`Não foi possível infundir: ${error.message}`); }
+  }
+
+  /** Psicografia (Deuses de Arton p. 40): escolhe a magia divina no compêndio e fabrica o pergaminho. */
+  static async #onPsico() {
+    if (this.actor) await psicografia(this.actor).catch(error => ui.notifications.error(`Não foi possível fabricar: ${error.message}`));
   }
 
   static async #onEat(event, target) {

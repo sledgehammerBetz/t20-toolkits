@@ -336,7 +336,7 @@ export function onRenderItemSheet(app, html) {
 export const MAGIC_LIMIT = 3;
 
 /** Item permanente com encanto, ou mágico específico. */
-export const isMagicItem = i => ['arma', 'equipamento'].includes(i.type) && (!!currentUpgrades(i).enchants.length || isSpecificMagic(i));
+export const isMagicItem = i => ['arma', 'equipamento'].includes(i.type) && (!!i.flags?.[MODULE_ID]?.forged?.artista || !!currentUpgrades(i).enchants.length || isSpecificMagic(i));
 
 /** Itens mágicos equipados que contam no limite (armas, poções e pergaminhos não contam). */
 export const magicWorn = actor => [...(actor?.items ?? [])]

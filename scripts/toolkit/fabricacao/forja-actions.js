@@ -15,7 +15,8 @@ import { coinsOf, totalTC, formatTC, pay } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CATEGORIES, FORGE_SKILLS, MATERIALS, ENCHANT_TIER, compendiumEnchantsFor, forgeCategory, baseDC, upgradesFor, materialPrice, materialPriceLabel, materialNotSold, forgeRights,
-  upgradeLimit, enchantLimit, canForgeCommon, quarterUpgrades, currentUpgrades, forgeProblems, forgeQuote, ruined, upgradeFields, extraUpgrades, added
+  upgradeLimit, enchantLimit, canForgeCommon, quarterUpgrades, currentUpgrades, forgeProblems, forgeQuote, ruined, upgradeFields, extraUpgrades, added,
+  GIFT_COST, EMERALD_UPGRADES, freeUpgrades, artistChoices
 } from './forja-rules.js';
 
 import { getTableRules } from '../core/table-rules.js';
@@ -206,7 +207,12 @@ export function forgePlan(info, src, pick, c = {}) {
   // Preço base: o do catálogo; na ficha, o preço gravado menos o que já foi somado pelas melhorias e encantos.
   const basePrice = existing ? baseItemPrice(base) : src.entry.price;
   const dc0 = existing ? baseDC(base) : src.entry.dc;
-  const quote = forgeQuote({ basePrice, cat, baseDC: dc0, before, after, quarter: !!quarterUpgrades(info.rights, cat), forjador: info.rights.forjador, fast: !!(c.fast && info.fastCraft) });
+  const canGold = !existing && !!info.rights.esmeralda && upgradesFor(cat).some(u => EMERALD_UPGRADES.includes(u.key));
+  const gift = canGold && EMERALD_UPGRADES.includes(c.gift) && !(before?.upgrades ?? []).includes(c.gift) ? c.gift : '';
+  if (gift && !after.upgrades.includes(gift)) after.upgrades = [...after.upgrades, gift];
+  const free = [...(base ? freeUpgrades(base) : []), ...(gift ? [gift] : [])];
+  const quote = forgeQuote({ basePrice, cat, baseDC: dc0, before, after, free, quarter: !!quarterUpgrades(info.rights, cat), forjador: info.rights.forjador, fast: !!(c.fast && info.fastCraft) });
+  if (gift) quote.cost += GIFT_COST * 10;
   const fast = !!(c.fast && info.fastCraft && quote.faster);
   const newUps = (after.upgrades.length - (before?.upgrades.length ?? 0)) > 0 || after.material !== (before?.material ?? '');
   const newEnch = after.enchants.length > (before?.enchants.length ?? 0);
@@ -215,14 +221,15 @@ export function forgePlan(info, src, pick, c = {}) {
     enchantMax: newEnch ? ench.max : Math.max(ench.max, after.enchants.length),
     specific: existing && isSpecificMagic(base),
     label: k => enchantLabel(cat, k),
-    itemName: base?.name ?? src.entry?.name ?? ''
+    itemName: base?.name ?? src.entry?.name ?? '',
+    free
   });
   if (!newUps && !newEnch && existing) problems.push('Escolha ao menos uma melhoria ou encanto novo.');
   if (newEnch && info.pm < quote.pm) problems.push(`Encantar sacrifica ${quote.pm} PM e você tem ${info.pm}.`);
   // Encantar Itens (HA) só encanta: sem o Fabricar Item Mágico, a perícia passa a ser Misticismo ou Religião.
   const enchantSkills = newEnch && ench.skills ? ench.skills : null;
   const test = forgeTest(info, { cat, dc: quote.dc, skill: c.skill, tools: c.tools ?? info.tools[CATEGORIES[cat].skill], extra: c.extra, fast, enchantSkills, other: c.other });
-  return { cat, fast, before, after, existing, quote, problems, test, upMax, enchMax: ench.max, enchSource: ench.label, quarter: quarterUpgrades(info.rights, cat) };
+  return { cat, fast, before, after, canGold, gift, free, existing, quote, problems, test, upMax, enchMax: ench.max, enchSource: ench.label, quarter: quarterUpgrades(info.rights, cat) };
 }
 
 /** Preço do item sem melhorias nem encantos (o sistema não guarda o preço base): usa a marca da forja, se houver. */
@@ -235,7 +242,7 @@ export function baseItemPrice(item) {
   }
   const price = Number(item?.system?.preco) || 0;
   const st = currentUpgrades(item);
-  const q = forgeQuote({ basePrice: 0, cat: forgeCategory(item), after: st });
+  const q = forgeQuote({ basePrice: 0, cat: forgeCategory(item), after: st, free: freeUpgrades(item) });
   return Math.max(0, price - q.price);
 }
 
@@ -244,7 +251,7 @@ async function confirmForge(actor, src, info) {
   const cat = base ? forgeCategory(base) : src.entry.cat;
   const start = base ? currentUpgrades(base) : { upgrades: [], material: '', enchants: [] };
   const pick = { upgrades: [...start.upgrades], material: start.material, enchants: [...start.enchants] };
-  const c = { skill: null, other: '', tools: info.tools[CATEGORIES[cat].skill], extra: 0, take: 'ten', pay: true, fast: false };
+  const c = { skill: null, other: '', tools: info.tools[CATEGORIES[cat].skill], extra: 0, take: 'ten', pay: true, fast: false, gift: '' };
   const gm = !!game.user?.isGM;
   const name = base?.name ?? src.entry.name;
   const body = () => {
@@ -273,6 +280,7 @@ async function confirmForge(actor, src, info) {
     return `<p class="t20tk-bz-note">${CATEGORIES[cat].label}${base ? ' da ficha' : ''} · preço base T$ ${(base ? baseItemPrice(base) : src.entry.price).toLocaleString('pt-BR')}. ${lim}</p>
       <div class="t20tk-wz-field"><span>Melhorias</span><div class="t20tk-fab-augs">${ups}</div>
         ${pick.upgrades.includes('specialmaterial') ? `<label class="t20tk-pl-field">Material especial <select name="material" ${start.material ? 'disabled' : ''}><option value="">—</option>${mats}</select></label>${matNote}` : ''}</div>
+      ${plan.canGold ? `<label class="t20tk-pl-field">Toque de Esmeralda (T$ ${GIFT_COST}, sem CD e fora do limite) <select name="gift"><option value="">não usar</option>${EMERALD_UPGRADES.filter(k => !start.upgrades.includes(k)).map(k => `<option value="${k}" ${c.gift === k ? 'selected' : ''}>${escapeHtml(upgradeLabel(cat, k))}</option>`).join('')}</select></label>` : ''}
       ${enchs ? `<div class="t20tk-wz-field"><span>Encantos</span><div class="t20tk-fab-augs">${enchs}</div></div>` : ''}
       ${plan.problems.length ? `<ul class="t20tk-bz-warn">${plan.problems.map(p => `<li>${escapeHtml(p)}</li>`).join('')}</ul>` : ''}
       <p>Preço final <b>T$ ${quote.price.toLocaleString('pt-BR')}</b>${quote.oldPrice !== null ? ` <small>(era T$ ${quote.oldPrice.toLocaleString('pt-BR')})</small>` : ''} · <b>CD ${test.dc}</b> · tempo <b>${escapeHtml(quote.time)}</b>${quote.pm ? ` · sacrifica <b>${quote.pm} PM</b> para sempre` : ''}</p>
@@ -300,7 +308,7 @@ async function confirmForge(actor, src, info) {
     else if (nm === 'material') pick.material = el.value;
     else if (nm === 'skill') { c.skill = el.value; c.other = ''; }
     else if (nm === 'other') { c.other = el.value; c.skill = el.value || null; }
-    else if (nm === 'take') c.take = el.value;
+    else if (nm === 'take' || nm === 'gift') c[nm] = el.value;
     else if (nm === 'extra') c.extra = Number(el.value) || 0;
     else c[nm] = el.checked;
   };
@@ -361,13 +369,13 @@ async function rollForge(actor, name, test, take, verb = 'Forjar') {
 }
 
 /** Grava as melhorias e encantos no item (já na ficha) e cria os efeitos do sistema das novas. */
-export async function applyForge(item, { before, after, price, basePrice, actorName = '', makerId = null }) {
+export async function applyForge(item, { before, after, price, basePrice, actorName = '', makerId = null, free = null }) {
   const prev = item.flags?.[MODULE_ID]?.forged ?? {};
   await item.update({
     'system.upgrades': upgradeFields(after),
     'system.preco': price,
     [`flags.${MODULE_ID}.basePrice`]: basePrice,
-    [`flags.${MODULE_ID}.forged`]: { ...prev, basePrice, by: prev.by || actorName, makerId: prev.makerId || makerId, upgrades: after.upgrades.length, enchants: after.enchants.length, extra: extraUpgrades(after) }
+    [`flags.${MODULE_ID}.forged`]: { ...prev, basePrice, by: prev.by || actorName, makerId: prev.makerId || makerId, upgrades: after.upgrades.length, enchants: after.enchants.length, extra: extraUpgrades(after), ...(free?.length ? { free } : {}) }
   });
   await addUpgradeEffects(item, added(before, after));
   return item;
@@ -377,6 +385,40 @@ export async function applyForge(item, { before, after, price, basePrice, actorN
  * Forja: `src` = { item } (da ficha: adicionar melhorias/encantos) ou { entry } (do catálogo: fabricar um item novo).
  * Devolve o item, ou null.
  */
+/** Artista das Armas (Guia de Deuses Menores p. 38): uma semana, T$ 100 e Ofício (armeiro) na CD da arma. */
+export async function artistOfArms(actor, item) {
+  if (!actor?.isOwner) { ui.notifications.warn('Você não pode alterar esta ficha.'); return null; }
+  const info = forgeInfo(actor), cat = forgeCategory(item);
+  if (!info.rights.artista && !game.user?.isGM) { ui.notifications.warn('Precisa de Artista das Armas.'); return null; }
+  if (cat !== 'arma') { ui.notifications.warn('Artista das Armas só serve para armas.'); return null; }
+  const forged = item.flags?.[MODULE_ID]?.forged ?? {};
+  if (forged.artista) { ui.notifications.warn(`${item.name} já recebeu Artista das Armas.`); return null; }
+  const before = currentUpgrades(item), dc = baseDC(item), cost = GIFT_COST * 10;
+  const list = artistChoices(cat, before.upgrades, item.name);
+  if (!list.length) { ui.notifications.warn('Nenhuma melhoria disponível para esta arma.'); return null; }
+  if (info.money < cost) { ui.notifications.warn(`${actor.name} não tem ${formatTC(cost)}.`); return null; }
+  const pick = await DialogV2().wait({
+    window: { title: `Artista das Armas: ${item.name}`, icon: 'fa-solid fa-hammer' }, rejectClose: false,
+    content: `<p>Uma semana, ${formatTC(cost)} e Ofício (armeiro) CD ${dc}. A arma fica mágica e ganha uma melhoria fora do limite.</p><label class="t20tk-pl-field">Melhoria <select name="up">${list.map(u => `<option value="${u.key}">${escapeHtml(u.label)}</option>`).join('')}</select></label>`,
+    buttons: [{ action: 'go', label: 'Infundir', default: true, callback: (event, button) => button.form.elements.up.value }, { action: 'cancel', label: 'Cancelar', callback: () => null }]
+  });
+  if (!pick || pick === 'cancel') return null;
+  const r = await rollForge(actor, item.name, forgeTest(info, { cat, dc, skill: 'arme', tools: info.tools.arme }), 'roll', 'Infundir');
+  if (!r) return null;
+  await pay(actor, cost);
+  if (r.success) {
+    const after = { ...before, upgrades: [...before.upgrades, pick] };
+    await applyForge(item, { before, after, price: Number(item.system?.preco) || 0, basePrice: baseItemPrice(item), actorName: actor.name, makerId: actor.id, free: [...freeUpgrades(item), pick] });
+    await item.update({ [`flags.${MODULE_ID}.forged.artista`]: true });
+  }
+  await postCard(actor, {
+    tool: 'fabricacao', tone: r.success ? 'success' : 'error', title: r.success ? 'Arma infundida' : 'Artista das Armas: falhou', subtitle: item.name,
+    rows: [['Teste', `${r.total} contra CD ${dc}`], ...(r.success ? [['Melhoria', upgradeLabel(cat, pick)]] : []), ['Pago', formatTC(cost)], ['Tempo', '1 semana']],
+    note: r.success ? 'A arma agora conta como mágica.' : ''
+  });
+  return r.success;
+}
+
 export async function forgeItem(actor, src) {
   if (!actor?.isOwner) return ui.notifications.warn('Você não pode alterar esta ficha.');
   const info = forgeInfo(actor);
@@ -415,7 +457,7 @@ export async function forgeItem(actor, src) {
     foundry.utils.setProperty(data, 'system.qtd', Number(data.system?.qtd) || 1);
     [item] = await actor.createEmbeddedDocuments('Item', [data]);
   }
-  await applyForge(item, { before: plan.before, after: plan.after, price: quote.price, basePrice, actorName: actor.name, makerId: actor.id });
+  await applyForge(item, { before: plan.before, after: plan.after, price: quote.price, basePrice, actorName: actor.name, makerId: actor.id, free: plan.free });
   if (quote.pm) {
     await actor.createEmbeddedDocuments('ActiveEffect', [sacrificeEffect({ item, pm: quote.pm, actor })]);
     const pm = actor.system?.attributes?.pm;

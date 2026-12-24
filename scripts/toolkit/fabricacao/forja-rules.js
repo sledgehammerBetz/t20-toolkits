@@ -270,7 +270,7 @@ export function forgeRights({ powers = [], inventorLevel = 0, trained = {} } = {
   // Heróis de Arton p. 82: encantar um item que já possui, com Misticismo (arcanas) ou Religião (divinas) no lugar de Ofício.
   const enc = has('Encantar Itens Maiores') ? 3 : has('Encantar Itens Medios') ? 2 : has('Encantar Itens Menores') ? 1 : 0;
   if (enc) magic.push({ label: ['', 'Encantar Itens Menores', 'Encantar Itens Médios', 'Encantar Itens Maiores'][enc], max: enc, onlyExisting: true, skills: ['mist', 'reli'] });
-  return { superior, magic, genio: has('Gênio Inovador'), golpe: has('Golpe de Gênio'), forjador: has('Virtude do Forjador'), quarter };
+  return { superior, magic, esmeralda: has('Toque de Esmeralda'), artista: has('Artista das Armas'), genio: has('Gênio Inovador'), golpe: has('Golpe de Gênio'), forjador: has('Virtude do Forjador'), quarter };
 }
 
 /** Maior número de melhorias que a ficha fabrica nesta categoria (Gênio Inovador: +1 gratuita, só pelo Inventor). */
@@ -330,13 +330,28 @@ const pricedCount = n => Math.min(MAX_UPGRADES, Math.max(0, n));
  * @param {{ upgrades: string[], material: string, enchants: string[] }} pick (estado final do item)
  * @param {{ upgradeMax?: number, enchantMax?: number, specific?: boolean, label?: (key:string)=>string }} limits (label: nome do encanto)
  */
-export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax = MAX_ENCHANTS, specific = false, label = k => k, itemName = '' } = {}) {
+/**
+ * Melhorias dadas por um poder, fora do limite, da CD e do preço por quantidade: Toque de Esmeralda (Deuses Menores p. 18,
+ * banhado a ouro ou cravejado de gemas por T$ 100) e Artista das Armas (p. 38). Ficam em `flags.<módulo>.forged.free`.
+ */
+export const GIFT_COST = 100;
+export const EMERALD_UPGRADES = Object.freeze(['golden', 'gems']);
+export const freeUpgrades = (item, moduleId = 't20-toolkit') => [...(item?.flags?.[moduleId]?.forged?.free ?? [])];
+
+/** O que Artista das Armas pode dar a uma arma que já tem `upgrades`: os pré-requisitos têm de estar cumpridos. */
+export function artistChoices(cat, upgrades = [], itemName = '') {
+  const have = new Set(upgrades);
+  return upgradesFor(cat).filter(u => u.key !== 'specialmaterial' && !have.has(u.key)
+    && !forgeProblems(cat, { upgrades: [...upgrades, u.key], material: upgrades.includes('specialmaterial') ? 'x' : '', enchants: [] }, { upgradeMax: 99, itemName }).length);
+}
+
+export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax = MAX_ENCHANTS, specific = false, label = k => k, itemName = '', free = [] } = {}) {
   const out = [];
   const ups = pick.upgrades ?? [];
   const set = new Set(ups);
   const known = new Map(upgradesFor(cat).map(u => [u.key, u]));
   if (set.size !== ups.length) out.push('Cada melhoria só pode ser aplicada uma vez.');
-  if (ups.length > upgradeMax) out.push(`Você fabrica itens com até ${upgradeMax} melhoria(s) nesta categoria.`);
+  if (ups.filter(k => !free.includes(k)).length > upgradeMax) out.push(`Você fabrica itens com até ${upgradeMax} melhoria(s) nesta categoria.`);
   for (const k of ups) {
     const u = known.get(k);
     if (!u) continue;
@@ -368,9 +383,10 @@ export function forgeProblems(cat, pick, { upgradeMax = MAX_UPGRADES, enchantMax
  *   quarter?: boolean, forjador?: boolean, fast?: boolean }} o (fast: regra opcional Fabricação acelerada)
  * `before` = o que o item já tinha (adicionar melhorias a um item existente paga só a diferença).
  */
-export function forgeQuote({ basePrice = 0, cat, baseDC: dc0 = 15, before = null, after, quarter = false, forjador = false, fast = false }) {
+export function forgeQuote({ basePrice = 0, cat, baseDC: dc0 = 15, before = null, after, quarter = false, forjador = false, fast = false, free = [] }) {
+  const gift = new Set(free);
   const priceOf = st => {
-    const n = pricedCount(st?.upgrades?.length ?? 0);
+    const n = pricedCount((st?.upgrades ?? []).filter(k => !gift.has(k)).length);
     const m = Math.min(MAX_ENCHANTS, st?.enchants?.length ?? 0);
     const mat = st?.material ? (materialPrice(st.material, cat) ?? 0) : 0;
     return { upgrades: UPGRADE_PRICE[n], material: mat, enchants: ENCHANT_PRICE[m], total: (Number(basePrice) || 0) + UPGRADE_PRICE[n] + mat + ENCHANT_PRICE[m], n, m };

@@ -236,6 +236,11 @@ async function eat(ref, item) {
   return (await load(F)).eatFood(actor, resolveItem(actor, item, { type: 'consumivel' }));
 }
 const servico = async (ref, kind, opts = {}) => (await load('./fabricacao/servicos-actions.js')).hireService(owned(resolveActor(ref)), kind, opts);
+const HELP = './fabricacao/ajudas-actions.js';
+const ajuda = async (ref, id) => (await load(HELP)).runHelp(owned(resolveActor(ref)), id);
+const ajudas = async ref => (await load(HELP)).helpList(resolveActor(ref)).flatMap(h => h.buttons.map(([id, label, ok]) => ({ id, title: h.title, label, ok })));
+const parceiroCena = async (ref, opts = {}) => (await load(HELP)).scenePartner(owned(resolveActor(ref)), opts);
+const psicografia = async ref => (await load(F)).psicografia(owned(resolveActor(ref)));
 const clearFood = async (ref, opts = {}) => (await load(F)).clearFood(owned(resolveActor(ref)), opts);
 const recipes = async (opts = {}) => (await load(F)).getRecipeCatalog(opts);
 const craftList = async (ref, entries, opts = {}) => (await load(F)).craftPlan(owned(resolveActor(ref)), entries, opts);
@@ -491,6 +496,10 @@ export function apiEntries(base = {}) {
     ['fabricacao.restaurar', async item => (await load('./fabricacao/avaria-actions.js')).restoreItem(item), 'restaurar(item) tira a condição avariado ou destruído.'],
     ['fabricacao.clearFood', clearFood, 'clearFood(actor?) encerra as refeições do dia.'],
     ['fabricacao.servico', servico, "servico(actor, 'stay'|'fare'|'healer'|'spell', { stay: 'comum'|'confortavel'|'luxuosa', care, fare: 'terrestre'|'maritima'|'aerea'|'mensageiro', km, pm }) paga o serviço; a estadia já faz o descanso."],
+    ['fabricacao.ajudas', ajudas, "ajudas(actor) lista os contatos e preparos da aba Trabalho: [{ id, title, label, ok }]."],
+    ['fabricacao.ajuda', ajuda, "ajuda(actor, id) executa um deles: 'hire', 'extract', 'gossip', 'track', 'medicine', 'marry', 'wedding' e os dos poderes da ficha."],
+    ['fabricacao.parceiro', parceiroCena, "parceiro(actor, { type: 'combatente', level: 'iniciante'|'veterano'|'mestre', skills }) dá um parceiro até o fim da cena; sem type, pergunta."],
+    ['fabricacao.psicografia', psicografia, "psicografia(actor) escolhe uma magia divina desconhecida e fabrica o pergaminho (CD +5)."],
     ['fabricacao.craftList', craftList, 'craftList(actor, [{ uuid } | { spellId, kind: pergaminho|pocao }, two?, fast?], { pay, advance }) fabrica a lista e posta um cartão.'],
 
     ['golpe.open', opener('./golpe/golpe-app.js', 'openGolpe'), 'Golpe Pessoal.'],
