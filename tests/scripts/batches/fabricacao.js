@@ -309,6 +309,8 @@ export function fabricacaoBatch(context) {
       assert.equal(T.showGain(7, 'ruim'), 35);
       assert.deepEqual([9, 10, 15, 20, 30, 40].map(T.betMultiplier), [0, 0.5, 1, 2, 3, 5]);
       assert.include(T.betResult(7, 12), { paid: 70, back: 35, net: -35 });
+      assert.deepEqual([14, 15, 20].map(T.thiefGain), [0, 2, 12], 'Punguista: o dobro');
+      assert.deepEqual(T.GAMBLES.slice(0, 5).map(g => [g.stake, g.dc]), [[100, 15], [200, 20], [400, 25], [800, 30], [1600, 35]]);
       const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: cook, view: 'trabalho' }));
       assert.match(app.element.textContent, /Trabalhar uma semana/);
       await app.close();

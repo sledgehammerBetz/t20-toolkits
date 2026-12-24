@@ -9,6 +9,10 @@
  * - Apostar (Jogatina, só treinado, JdA p. 120): paga a aposta (T$ 1d10; o mestre pode mudar) e recebe pela tabela.
  * - Consertar (Ofício, JdA p. 121): CD de fabricar o item, uma hora e um décimo do preço por tentativa; na falha,
  *   perde o tempo e o dinheiro.
+ * - Punguista (origem criminoso, JdA p. 89): sustento com Ladinagem em um dia e com o dobro do dinheiro.
+ * - Apostador (bucaneiro, JdA p. 47): um dia; T$ 100 com CD 15, e o valor dobra a cada +5 na CD. Passou ganha, falhou perde.
+ * - Riqueza (nobre, JdA p. 80): uma vez por aventura, 1d20 + Carisma + nível de nobre em Tibares de ouro.
+ * - Título (cavaleiro ou nobre, JdA p. 55 e 80): no início de cada aventura, 20 TO por nível da classe.
  */
 import { toTC } from '../core/wallet.js';
 
@@ -53,6 +57,15 @@ export function betResult(bet, total) {
   const back = Math.floor(paid * betMultiplier(total));
   return { paid, back, net: back - paid };
 }
+
+/** Punguista: sustento de Ladinagem, em um dia e com o dobro do ganho. */
+export const thiefGain = total => livingGain(total) * 2;
+
+/** Mesas do Apostador: T$ 100 (CD 15), 200 (20), 400 (25)... */
+export const GAMBLES = Object.freeze(Array.from({ length: 8 }, (_, i) => Object.freeze({ id: String(i), stake: 100 * 2 ** i, dc: 15 + 5 * i })));
+
+/** Tibares de ouro por nível no poder Título. */
+export const TITLE_GOLD = 20;
 
 export const REPAIR_TIME = '1 hora';
 /** Consertar: matéria-prima em TC, um décimo do preço do item. */

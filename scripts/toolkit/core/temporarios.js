@@ -149,9 +149,13 @@ export async function sweepTemp(motivo) {
   return n;
 }
 
-/** Mestre: fim da aventura (Ala dos Criados e o que mais durar "até o fim da aventura"). */
+/** Mestre: fim da aventura (Ala dos Criados e o que mais durar "até o fim da aventura"). Riqueza e Título voltam a render. */
 export async function endAdventure() {
   if (!game.user?.isGM) throw new Error('Só o mestre encerra a aventura.');
+  for (const a of game.actors ?? []) {
+    if (!a.flags?.[MODULE_ID]?.aventura) continue;
+    try { await a.update({ [`flags.${MODULE_ID}.-=aventura`]: null }); } catch (error) { log(error); }
+  }
   return sweepTemp('aventura');
 }
 

@@ -152,7 +152,7 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 ![Fabricação, refeições](img/fabricacao-refeicoes.webp)
 
-**Trabalho:** ganhar dinheiro com perícias. **Sustento** (uma semana, Ofício), **Apresentação** (um dia, Atuação) e **Apostar** (uma noite, Jogatina) fazem o teste, calculam o ganho pela tabela do livro e mexem no dinheiro da ficha.
+**Trabalho:** ganhar dinheiro com perícias. **Sustento** (uma semana, Ofício), **Apresentação** (um dia, Atuação) e **Apostar** (uma noite, Jogatina) fazem o teste, calculam o ganho pela tabela do livro e mexem no dinheiro da ficha. Quem tem **Punguista**, **Apostador**, **Riqueza** (nobre) ou **Título** ganha o quadro do poder; Riqueza e Título valem uma vez por aventura.
 
 ## Automações
 

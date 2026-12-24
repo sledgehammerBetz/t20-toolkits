@@ -9,7 +9,7 @@
  */
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { escapeHtml, fold } from '../core/t20.js';
+import { escapeHtml, fold, hasPower } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
@@ -19,8 +19,8 @@ import { getRecipeCatalog, crafterInfo, craftRecipe, spellRecipes, sheetFoods, e
 import { MODULE_ID } from '../../constants.js';
 import { CATEGORIES, FORGE_SKILLS, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit, canForgeCommon } from './forja-rules.js';
 import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
-import { BETS, VENUES } from './trabalho-rules.js';
-import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet } from './trabalho-actions.js';
+import { BETS, VENUES, GAMBLES, TITLE_GOLD } from './trabalho-rules.js';
+import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet, thiefSkill, workThief, workGamble, workWealth, workTitle, wealthLevel, titleLevel, usedThisAdventure, resetAdventure } from './trabalho-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['receitas', 'Receitas'], ['magicos', 'Poções e pergaminhos'], ['forja', 'Forja'], ['lista', 'Lista'], ['refeicoes', 'Refeições'], ['trabalho', 'Trabalho']];
@@ -64,7 +64,7 @@ export class FabricacaoApp extends ApplicationV2 {
     this.recipes = null;
     this.forgeCatalog = null;
     this.plan = [];
-    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', advance: false };
+    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', gamble: '0', advance: false };
     this.planOpts = { pay: true, advance: false };
     this._hooks = [];
   }
@@ -328,7 +328,23 @@ export class FabricacaoApp extends ApplicationV2 {
       ${block('Apostar', 'Uma noite de jogatina. Total 9 ou menos perde tudo; 10 a 14, metade; 15 a 19 empata; 20, o dobro; 30, o triplo; 40, o quíntuplo da aposta (JdA p. 120).',
         `<p class="t20tk-bz-meta">${line(bet)}</p><label class="t20tk-pl-field">Mesa ${select('bet', BETS.map(b => [b.id, `${b.label} (T$ ${b.formula.replace(' * 1000', ' × 1.000')})`]), o.bet)}</label>`,
         button('bet', 'Apostar', bet?.trained || (gm && bet)))}
+      ${this.#renderWorkPowers({ block, button, select, line, bet, gm })}
     </div>`;
+  }
+
+  /** Poderes que rendem dinheiro: só aparecem para quem tem. */
+  #renderWorkPowers({ block, button, select, line, bet, gm }) {
+    const a = this.actor;
+    const thief = thiefSkill(a), wealth = wealthLevel(a), title = titleLevel(a);
+    const out = [];
+    if (thief) out.push(block('Punguista', 'Um dia de furtos, Ladinagem CD 15: o dobro do sustento. Na falha, pode haver problemas com a lei (JdA p. 89).', `<p class="t20tk-bz-meta">${line(thief)}</p>`, button('thief', 'Passar o dia furtando', true)));
+    if (bet && hasPower(a, 'Apostador')) out.push(block('Apostador', 'Um dia numa mesa de valor alto. Passou na CD, ganha o valor; falhou, perde o mesmo valor (JdA p. 47).',
+      `<p class="t20tk-bz-meta">${line(bet)}</p><label class="t20tk-pl-field">Mesa ${select('gamble', GAMBLES.map(g => [g.id, `T$ ${g.stake.toLocaleString('pt-BR')} (CD ${g.dc})`]), this.workOpts.gamble)}</label>`, button('gamble', 'Jogar o dia todo', true)));
+    const used = id => usedThisAdventure(a, id);
+    if (wealth) out.push(block('Riqueza', 'Uma vez por aventura: 1d20 + Carisma + nível de nobre em Tibares de ouro, se a família ou os negócios alcançam você (JdA p. 80).', used('riqueza') ? '<p class="t20tk-bz-meta">Já usada nesta aventura.</p>' : '', button('wealth', 'Receber', !used('riqueza'))));
+    if (title) out.push(block('Título', `No início de cada aventura: ${TITLE_GOLD * title} TO de rendimentos, ou a ajuda de um parceiro veterano (JdA p. 55 e 80).`, used('titulo') ? '<p class="t20tk-bz-meta">Já recebido nesta aventura.</p>' : '', button('title', 'Receber', !used('titulo'))));
+    if (gm && (used('riqueza') || used('titulo'))) out.push(`<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="work" data-kind="adventure">Aventura nova: liberar de novo</button></div>`);
+    return out.join('');
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
@@ -408,6 +424,11 @@ export class FabricacaoApp extends ApplicationV2 {
     try {
       if (target.dataset.kind === 'living') await workLiving(this.actor, { key: o.living, take: o.take, advance: o.advance });
       else if (target.dataset.kind === 'show') await workShow(this.actor, { venue: o.venue, take: o.take, advance: o.advance });
+      else if (target.dataset.kind === 'thief') await workThief(this.actor, { take: o.take, advance: o.advance });
+      else if (target.dataset.kind === 'gamble') await workGamble(this.actor, { table: o.gamble, advance: o.advance });
+      else if (target.dataset.kind === 'wealth') await workWealth(this.actor);
+      else if (target.dataset.kind === 'title') await workTitle(this.actor);
+      else if (target.dataset.kind === 'adventure') await resetAdventure(this.actor);
       else await workBet(this.actor, { bet: o.bet });
     } catch (error) {
       console.error('[T20 Toolkit] Trabalho:', error);

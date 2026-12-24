@@ -1,15 +1,15 @@
 /**
- * Trabalho — ações na ficha: sustento, apresentação e apostas (regras em trabalho-rules.js).
+ * Trabalho — ações na ficha: sustento, apresentação, apostas e os poderes que rendem dinheiro (regras em trabalho-rules.js).
  * O teste abre a janela de perícia do sistema, para entrarem poderes e aprimoramentos; fechar a janela cancela tudo.
  */
 import { MODULE_ID } from '../../constants.js';
-import { fold } from '../core/t20.js';
+import { fold, actorClasses, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
-import { coinsOf, totalTC, formatTC, pay, receive } from '../core/wallet.js';
+import { RATES, coinsOf, totalTC, formatTC, toTC, pay, receive } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { NO_TOOLS_PENALTY } from './fabricacao-rules.js';
-import { LIVING_DC, SHOW_DC, LIVING_EXTRA, VENUES, BETS, betMax, livingGain, showDice, showGain, betResult } from './trabalho-rules.js';
+import { LIVING_DC, SHOW_DC, LIVING_EXTRA, VENUES, BETS, betMax, livingGain, showDice, showGain, betResult, thiefGain, GAMBLES, TITLE_GOLD } from './trabalho-rules.js';
 
 const isCraft = s => /^oficio\b/.test(fold(s.label));
 
@@ -30,6 +30,22 @@ export function hasSkillTools(actor, skill) {
 
 export const showSkill = actor => sheetSkills(actor).find(s => s.key === 'atua') ?? null;
 export const betSkill = actor => sheetSkills(actor).find(s => s.key === 'joga') ?? null;
+
+export const thiefSkill = actor => (hasPower(actor, 'Punguista') ? sheetSkills(actor).find(s => s.key === 'ladi') ?? null : null);
+
+/* ---------- uma vez por aventura ---------- */
+
+const ADVENTURE_FLAG = 'aventura';
+export const usedThisAdventure = (actor, id) => !!actor?.flags?.[MODULE_ID]?.[ADVENTURE_FLAG]?.[id];
+const spendAdventure = (actor, id) => actor.update({ [`flags.${MODULE_ID}.${ADVENTURE_FLAG}.${id}`]: true });
+/** Aventura nova: Riqueza e Título voltam a render. */
+export const resetAdventure = actor => actor.update({ [`flags.${MODULE_ID}.-=${ADVENTURE_FLAG}`]: null });
+
+const classLevel = (actor, key) => actorClasses(actor).filter(c => c.key === key).reduce((s, c) => s + c.level, 0);
+/** Nível de nobre para Riqueza (a partir do 3º), ou 0. */
+export const wealthLevel = actor => { const n = classLevel(actor, 'nobre'); return n >= 3 ? n : 0; };
+/** Nível da classe que dá o Título: a maior entre nobre e cavaleiro; 0 sem o poder. */
+export const titleLevel = actor => (hasPower(actor, 'Título') ? Math.max(classLevel(actor, 'nobre'), classLevel(actor, 'cavaleiro')) : 0);
 
 /** Rola a perícia e posta. `extra`: ajuste somado depois. Devolve o total, ou null se a janela foi fechada. */
 async function rollWork(actor, skill, { title, extra = 0, extraLabel = '', take = 'roll', describe }) {
@@ -117,4 +133,69 @@ export async function workBet(actor, { bet = 'comum' } = {}) {
     rows: [['Teste', String(total)], ['Aposta', formatTC(r.paid)], ['Recebeu', formatTC(r.back)], ['Tempo', 'uma noite']]
   });
   return r.net;
+}
+
+/** Punguista: um dia de furtos, Ladinagem CD 15, o dobro do sustento. Devolve os TC ganhos, ou null se cancelou. */
+export async function workThief(actor, { take = 'roll', advance = false } = {}) {
+  if (!canWork(actor)) return null;
+  const skill = thiefSkill(actor);
+  if (!skill) { ui.notifications.warn('Precisa do poder Punguista.'); return null; }
+  const total = await rollWork(actor, skill, { title: 'Punguista', take, describe: `contra CD ${LIVING_DC}` });
+  if (total === null) return null;
+  const tc = thiefGain(total) * RATES.tp;
+  if (tc) await receive(actor, tc);
+  await postCard(actor, {
+    tool: 'fabricacao', tone: tc ? 'success' : 'error', title: tc ? `Punguista: ${formatTC(tc)}` : 'Punguista: pode haver problemas com a lei', subtitle: actor.name,
+    rows: [['Teste', `${total} contra CD ${LIVING_DC}`], ['Tempo', '1 dia']]
+  });
+  await advanceTime(86400, advance);
+  return tc;
+}
+
+/** Apostador: um dia numa mesa de valor escolhido. Devolve o saldo em TC, ou null se cancelou. */
+export async function workGamble(actor, { table = '0', advance = false } = {}) {
+  if (!canWork(actor)) return null;
+  const def = GAMBLES.find(g => g.id === table) ?? GAMBLES[0];
+  const skill = betSkill(actor);
+  if (!skill || !hasPower(actor, 'Apostador')) { ui.notifications.warn('Precisa do poder Apostador.'); return null; }
+  const stake = toTC(def.stake);
+  if (totalTC(coinsOf(actor)) < stake) { ui.notifications.warn(`Para esta mesa é preciso ter ${formatTC(stake)}, o valor perdido na falha.`); return null; }
+  const total = await rollWork(actor, skill, { title: 'Apostador', describe: `contra CD ${def.dc}` });
+  if (total === null) return null;
+  const won = total >= def.dc;
+  if (won) await receive(actor, stake); else await pay(actor, stake);
+  await postCard(actor, {
+    tool: 'fabricacao', tone: won ? 'success' : 'error', title: `${won ? 'Lucro' : 'Prejuízo'} de ${formatTC(stake)}`, subtitle: actor.name,
+    rows: [['Teste', `${total} contra CD ${def.dc}`], ['Tempo', '1 dia']]
+  });
+  await advanceTime(86400, advance);
+  return won ? stake : -stake;
+}
+
+/** Riqueza do nobre: uma vez por aventura. Devolve os TC recebidos, ou null. */
+export async function workWealth(actor) {
+  if (!canWork(actor)) return null;
+  const level = wealthLevel(actor);
+  if (!level) { ui.notifications.warn('Riqueza é do nobre de 3º nível ou mais.'); return null; }
+  if (usedThisAdventure(actor, 'riqueza')) { ui.notifications.warn('Riqueza já foi usada nesta aventura.'); return null; }
+  const roll = await new Roll(`1d20 + ${Number(actor.system?.atributos?.car?.value) || 0} + ${level}`).evaluate();
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'fabricacao', title: 'Riqueza', result: `Carisma + nível de nobre: ${roll.total}` }) });
+  const tc = Math.max(0, roll.total) * RATES.to;
+  await spendAdventure(actor, 'riqueza');
+  if (tc) await receive(actor, tc);
+  await postCard(actor, { tool: 'fabricacao', tone: 'success', title: `Riqueza: ${formatTC(tc)}`, subtitle: actor.name, rows: [['Recebeu', `${Math.max(0, roll.total)} TO`], ['Próximo uso', 'na próxima aventura']] });
+  return tc;
+}
+
+/** Título: rendimentos do início da aventura. Devolve os TC recebidos, ou null. */
+export async function workTitle(actor) {
+  if (!canWork(actor)) return null;
+  const level = titleLevel(actor);
+  if (!level) { ui.notifications.warn('Precisa do poder Título.'); return null; }
+  if (usedThisAdventure(actor, 'titulo')) { ui.notifications.warn('Os rendimentos do Título já foram recebidos nesta aventura.'); return null; }
+  const gold = TITLE_GOLD * level;
+  await spendAdventure(actor, 'titulo');
+  await receive(actor, gold * RATES.to);
+  await postCard(actor, { tool: 'fabricacao', tone: 'success', title: `Título: ${gold} TO`, subtitle: actor.name, rows: [['Rendimentos', `${TITLE_GOLD} TO × ${level}º nível`], ['No lugar', 'da ajuda de um parceiro veterano da corte']] });
+  return gold * RATES.to;
 }
