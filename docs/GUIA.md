@@ -154,6 +154,8 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 **Trabalho:** ganhar dinheiro com perícias. **Sustento** (uma semana, Ofício), **Apresentação** (um dia, Atuação) e **Apostar** (uma noite, Jogatina) fazem o teste, calculam o ganho pela tabela do livro e mexem no dinheiro da ficha. Quem tem **Punguista**, **Apostador**, **Riqueza** (nobre) ou **Título** ganha o quadro do poder; Riqueza e Título valem uma vez por aventura.
 
+**Tempo entre aventuras**, na mesma aba, um mês cada: **Custo de vida**, **Treinamento** (três testes de atributo; o benefício sai ao subir de nível) e **Busca** (três perícias, com recompensas e castigos sorteados; Abalo e Ferimento saem em *Fim da aventura*).
+
 ## Automações
 
 Os contadores das automações e os efeitos temporários que o Toolkit pôs: Marca da Presa, Sangue dos Inimigos, Sanguinário, Combinações, PM do Golpe Pessoal na rodada, venenos, usos por rodada, cena ou dia, e as magias com duração ou sustentadas. Tudo some sozinho no turno certo.
@@ -331,6 +333,8 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Em lote:** dano, metade, dobro, cura (com a RD do tipo), gastar ou recuperar PM.
 - **Condição:** aplicar ou tirar.
 - **Pedir teste:** de perícia ou resistência, para os marcados.
+- **Perigos:** armadilhas, perigos do ambiente (queda, fogo, lava, clima, fome e sede, sono, altitude, sufocamento, Tormenta) e doenças. **Disparar nos marcados** pede o teste, aplica o dano e a condição. Nos que se repetem, a CD sobe sozinha e o andamento fica na lista até você **Encerrar**. Quem está doente recebe o teste a cada dia que passa. Atributo perdido e morte por doença ou fome ficam com você.
+- **Perseguição:** escolha quem foge e quem persegue. O cartão no chat rola a corrida de todos a cada rodada, com ou sem evento da tabela, cobra o fôlego e diz quem foi alcançado ou escapou.
 - **Ritmo:** Encerrar cena, Descanso e Passar os dias.
 - **Pedidos sem mestre:** o que os jogadores pediram com você desconectado (estoque, entregas, testes, dano, efeitos de magia, Bases, Negócios, Domínios). Faça um a um ou **Fazer todos**.
 - **Registro do combate**, com o resumo no fim, e **Desfazer** das últimas 30 mudanças de PV, PM e efeitos.

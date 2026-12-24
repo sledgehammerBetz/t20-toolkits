@@ -9,7 +9,8 @@
  */
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { escapeHtml, fold, hasPower } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
+import { sheetSkills } from '../core/sheet-skills.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
@@ -20,6 +21,8 @@ import { MODULE_ID } from '../../constants.js';
 import { CATEGORIES, FORGE_SKILLS, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit, canForgeCommon } from './forja-rules.js';
 import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
 import { BETS, VENUES, GAMBLES, TITLE_GOLD } from './trabalho-rules.js';
+import { LIFESTYLES, TRAINING_COST, trainingDC, questDC } from './entreaventuras-rules.js';
+import { payLifestyle, train, quest, trainedBenefits } from './entreaventuras-actions.js';
 import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet, thiefSkill, workThief, workGamble, workWealth, workTitle, wealthLevel, titleLevel, usedThisAdventure, resetAdventure } from './trabalho-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -64,7 +67,7 @@ export class FabricacaoApp extends ApplicationV2 {
     this.recipes = null;
     this.forgeCatalog = null;
     this.plan = [];
-    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', gamble: '0', advance: false };
+    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', gamble: '0', advance: false, life: 'medio', attr: 'for', paid: false, first: '', second: '', bold: false, bonus: 0 };
     this.planOpts = { pay: true, advance: false };
     this._hooks = [];
   }
@@ -329,7 +332,26 @@ export class FabricacaoApp extends ApplicationV2 {
         `<p class="t20tk-bz-meta">${line(bet)}</p><label class="t20tk-pl-field">Mesa ${select('bet', BETS.map(b => [b.id, `${b.label} (T$ ${b.formula.replace(' * 1000', ' × 1.000')})`]), o.bet)}</label>`,
         button('bet', 'Apostar', bet?.trained || (gm && bet)))}
       ${this.#renderWorkPowers({ block, button, select, line, bet, gm })}
+      ${this.#renderDowntime({ block, button, select })}
     </div>`;
+  }
+
+  /** Custo de vida, treinamento e busca: uma ação por mês. */
+  #renderDowntime({ block, button, select }) {
+    const a = this.actor, o = this.workOpts, level = actorLevel(a);
+    const check = (name, label) => `<label class="t20tk-bz-check"><input type="checkbox" name="${name}" ${o[name] ? 'checked' : ''}> ${label}</label>`;
+    const attrs = Object.keys(CONFIG.T20?.atributos ?? {}).map(k => [k, `${game.i18n.localize(CONFIG.T20.atributos[k])} ${sign(Number(a.system?.atributos?.[k]?.value) || 0)}`]);
+    const skills = sheetSkills(a).map(s => [s.key, `${s.label} ${sign(s.value)}`]);
+    o.first ||= skills[0]?.[0] ?? '';
+    o.second ||= skills[0]?.[0] ?? '';
+    const have = trainedBenefits(a).length;
+    return block('Custo de vida', 'Um mês de moradia, comida, roupas e transporte. Define a condição de descanso padrão (JdA p. 277).',
+      `<label class="t20tk-pl-field">Padrão ${select('life', LIFESTYLES.map(l => [l.id, `${l.label} (T$ ${l.cost}, descanso em condição ${l.rest})`]), o.life)}</label>`, button('life', 'Pagar o mês', true))
+      + block('Treinamento', `Um mês. Três testes do atributo, CD ${trainingDC(level)}: com dois sucessos, recebe um benefício do próximo nível, que sai ao subir de nível (JdA p. 277).`,
+        `<label class="t20tk-pl-field">Atributo ${select('attr', attrs, o.attr)}</label>${check('paid', `Treino pago (T$ ${TRAINING_COST * level}, se o mestre cobrar)`)}${have ? `<p class="t20tk-bz-meta">${have} benefício${have === 1 ? '' : 's'} neste nível.</p>` : ''}`, button('train', 'Treinar', attrs.length))
+      + block('Busca', `Um mês. A perícia do jogador, a do mestre e uma da tabela, CD ${questDC(level, o.bold)}: dois sucessos conseguem o objetivo; três rendem mais; nenhum traz um castigo (JdA p. 278).`,
+        `<label class="t20tk-pl-field">Perícia do jogador ${select('first', skills, o.first)}</label><label class="t20tk-pl-field">Perícia do mestre ${select('second', skills, o.second)}</label>
+        <label class="t20tk-pl-field">Bônus por boa ideia <input type="number" name="bonus" min="0" max="5" value="${Number(o.bonus) || 0}"></label>${check('bold', 'Busca ousada (+5 na CD, uma recompensa a mais)')}`, button('quest', 'Fazer a busca', skills.length));
   }
 
   /** Poderes que rendem dinheiro: só aparecem para quem tem. */
@@ -428,6 +450,9 @@ export class FabricacaoApp extends ApplicationV2 {
       else if (target.dataset.kind === 'gamble') await workGamble(this.actor, { table: o.gamble, advance: o.advance });
       else if (target.dataset.kind === 'wealth') await workWealth(this.actor);
       else if (target.dataset.kind === 'title') await workTitle(this.actor);
+      else if (target.dataset.kind === 'life') await payLifestyle(this.actor, o.life);
+      else if (target.dataset.kind === 'train') await train(this.actor, { attr: o.attr, paid: o.paid, advance: o.advance });
+      else if (target.dataset.kind === 'quest') await quest(this.actor, { first: o.first, second: o.second, bold: o.bold, bonus: o.bonus, advance: o.advance });
       else if (target.dataset.kind === 'adventure') await resetAdventure(this.actor);
       else await workBet(this.actor, { bet: o.bet });
     } catch (error) {

@@ -88,8 +88,10 @@ function casterData(actor) {
   return { type: actor?.type ?? '', cd: Number(s.attributes?.cd) || 0, nivel: Number(s.attributes?.nivel?.value) || 0, atributos };
 }
 
-function targetRow(uuid) {
+/** Linha de alvo do pedido a partir do uuid de um token (ou de uma ficha fora da cena). */
+export function targetRow(uuid) {
   const doc = globalThis.fromUuidSync?.(uuid, { strict: false }) ?? null;
+  if (doc?.documentName === 'Actor') return { id: doc.id, uuid: doc.uuid, name: doc.name, actor: doc.uuid, img: doc.img ?? '', player: !!doc.hasPlayerOwner, autoFail: minionOf(doc) };
   const token = doc?.documentName === 'Token' ? doc : doc?.document?.documentName === 'Token' ? doc.document : null;
   if (!token?.actor) return null;
   return { id: token.id, uuid: token.uuid, name: token.name, actor: token.actor.uuid, img: token.texture?.src ?? token.actor.img ?? '', player: !!token.actor.hasPlayerOwner, autoFail: minionOf(token.actor, token.name) };
@@ -181,7 +183,7 @@ export async function requestSaveFromMessage(message = null, { alvos = null } = 
 
 /* ---------- rolar a resistência ---------- */
 
-const tokenActor = async uuid => (await fromUuid(uuid))?.actor ?? null;
+const tokenActor = async uuid => docActor(await fromUuid(uuid));
 
 /** Rola a resistência de um alvo do pedido pela rolagem do sistema e manda o total ao mestre. */
 export async function rollSave(messageId, targetId, event = null) {
@@ -197,7 +199,8 @@ export async function rollSave(messageId, targetId, event = null) {
   const roll = await actor.rollPericia(r.key, { message: false, event: { shiftKey: !!event?.shiftKey } });
   if (!roll) return null;
   const natural = d20Info(roll)?.natural ?? null;
-  const token = await fromUuid(target.uuid);
+  const doc = await fromUuid(target.uuid);
+  const token = doc?.documentName === 'Actor' ? undefined : doc;
   await roll.toMessage({
     speaker: ChatMessage.getSpeaker({ actor, token }),
     flavor: `${r.label}${r.cd ? ` (CD ${r.cd})` : ''} contra ${r.itemName || 'o efeito'}${r.sourceName ? ` de ${r.sourceName}` : ''}`,

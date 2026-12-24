@@ -40,6 +40,9 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   // Devoção
   devoteeOmens: true,           // d6 de Aharadak e de Nimb no início do combate (JdA p. 96 e 102)
   kallyHalf: false,             // Oferenda a Kallyadranoch pela metade da diferença (Tormenta20 1ª edição, p. 99)
+  // Perigos e tempo entre aventuras
+  hungerWeak: false,            // Fome e sede: fraco e debilitado (Tormenta20 1ª edição, p. 303), em vez de fatigado e exausto
+  lifestyleCharisma: false,     // Custo de vida muda as perícias de Carisma: −2, 0, +1, +2 (Tormenta20 1ª edição, p. 263)
   // Itens
   fastCraft: false,             // Fabricação acelerada (Tormenta20 1ª edição, p. 121): −5 para uma categoria de tempo menor
   magicLimit: false,            // Até 3 itens mágicos entre armaduras, escudos e acessórios (Tormenta20 1ª edição, p. 319)
@@ -104,6 +107,8 @@ export function normalizeRules(raw = {}) {
     takeChoice: !!(raw.takeChoice ?? d.takeChoice),
     devoteeOmens: !!(raw.devoteeOmens ?? d.devoteeOmens),
     kallyHalf: !!(raw.kallyHalf ?? d.kallyHalf),
+    hungerWeak: !!(raw.hungerWeak ?? d.hungerWeak),
+    lifestyleCharisma: !!(raw.lifestyleCharisma ?? d.lifestyleCharisma),
     fastCraft: !!(raw.fastCraft ?? d.fastCraft),
     magicLimit: !!(raw.magicLimit ?? d.magicLimit),
     polishedRound: !!(raw.polishedRound ?? d.polishedRound),

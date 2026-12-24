@@ -37,6 +37,14 @@ export function fabricacaoBatch(context) {
     });
     after(cleanup);
 
+    it('tempo entre aventuras: CD, benefícios e resultado da busca', async () => {
+      const E = await tk('fabricacao/entreaventuras-rules.js');
+      assert.strictEqual(E.trainingDC(5), 12);
+      assert.strictEqual(E.questDC(5, true), 27);
+      assert.deepEqual(E.trainingChoices(4, ['pv']).map(c => c[0]), ['pm', 'habilidade']);
+      assert.deepEqual(E.questOutcome(2, true), { got: true, rewards: 2, punishments: 0 });
+    });
+
     it('carteira: paga com cobre, prata e ouro e devolve o troco', () => {
       assert.deepEqual(W.payCoins({ tc: 0, tp: 0, to: 2 }, 167), { tc: 3, tp: 3, to: 0 });
       assert.isNull(W.payCoins({ tc: 0, tp: 1, to: 0 }, 11));

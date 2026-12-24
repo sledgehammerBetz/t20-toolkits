@@ -314,6 +314,9 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.criaturas` | criaturas() → linhas do painel com PV, PM, Defesa e condições. |
 | `mestre.lote` | lote(alvos, { modo, valor, tipo }) — modo: dano, metade, dobro, cura, pmMenos, pmMais; valor: número ou fórmula. |
 | `mestre.condicao` | condicao(alvos, id, { acao: 'aplicar'\|'remover', duracao }). |
+| `mestre.perigo` | perigo(alvos, 'queda', { metros: 9 }): armadilha, perigo do ambiente ou doença. |
+| `mestre.encerrarPerigo` | encerrarPerigo(alvos, 'fome'): o perigo ou a doença acabou. |
+| `mestre.perseguicao` | perseguicao(alvos): monta uma perseguição. |
 | `mestre.teste` | teste(alvos, { skill, cd, secret }) pede o teste. |
 | `mestre.descanso` | descanso(alvos?) abre o descanso do sistema. |
 | `mestre.fila` | fila() → pedidos feitos sem mestre. |

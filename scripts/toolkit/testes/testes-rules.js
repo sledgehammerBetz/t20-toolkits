@@ -157,6 +157,7 @@ const str = v => (typeof v === 'string' ? v : '');
  * Pedido limpo. Resultados por id do token (uuid tem pontos e não serve de chave de flag).
  * { key, label, effect, text, cd, item (uuid), itemName, source (uuid de quem usou), sourceName,
  *   origin (id da mensagem do item, de onde saem o dano e os efeitos), damage: { total } | null, effects (quantos),
+ *   hazard (id de perigos/perigos-rules.js; a condição de quem falha fica com perigos-actions.js),
  *   targets: [{ id, uuid, name, actor, img, player }], results: { [id]: { total, natural, passed, userId, applied } } }
  */
 export function normalizeSaveRequest(raw = {}) {
@@ -186,7 +187,7 @@ export function normalizeSaveRequest(raw = {}) {
     key, label: SAVES[key], effect, text: str(r.text), cd,
     item: str(r.item), itemName: str(r.itemName), source: str(r.source), sourceName: str(r.sourceName), origin: str(r.origin),
     damage: r.damage && typeof r.damage === 'object' ? { total: Number(r.damage.total) || 0 } : null,
-    effects: Math.max(0, int(r.effects) || 0),
+    effects: Math.max(0, int(r.effects) || 0), hazard: str(r.hazard),
     targets, results
   };
 }

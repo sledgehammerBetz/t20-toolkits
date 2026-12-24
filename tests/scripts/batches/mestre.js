@@ -126,6 +126,23 @@ export function mestreBatch(context) {
       assert.isTrue(new socket.QueuedRequest({ label: 'x' }).queued);
     });
 
+    it('perigos: queda, fome que se agrava e encerrar', async () => {
+      const P = await tk('perigos/perigos-actions.js');
+      const R2 = await tk('perigos/perigos-rules.js');
+      const pv = Number(ana.system.attributes.pv.value);
+      await P.triggerHazard([ana.uuid], 'queda', { metros: 3 });
+      assert.isBelow(Number(ana.system.attributes.pv.value), pv);
+      assert.strictEqual(R2.fallDice(300), 40);
+      const fome = R2.hazard('fome');
+      const one = R2.nextTrack(fome, null, false);
+      assert.strictEqual(one.effect.cond, 'fatigado');
+      assert.strictEqual(R2.nextTrack(fome, one.state, false).clear, 'fatigado');
+      await ana.update({ 'flags.t20-toolkit.perigos.fome': one.state });
+      assert.lengthOf(P.activeHazards(ana), 1);
+      assert.strictEqual(await P.endHazard([ana.uuid], 'fome'), 1);
+      assert.lengthOf(P.activeHazards(ana), 0);
+    });
+
     it('registro do combate: soma dano e cura por personagem e posta o resumo no fim', async function () {
       if (!scene() || !tokenOf(npc) || !tokenOf(ana)) this.skip();
       await npc.update({ 'system.attributes.pv.value': 60 });

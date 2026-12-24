@@ -15,6 +15,8 @@ import {
   panelRows, applyBatch, conditionBatch, requestBatchTest, restBatch, pendingQueue, runQueue, runAllQueues,
   historyList, undoLast, combatLog, REFRESH_HOOK
 } from './mestre-actions.js';
+import { GROUPS, hazard } from '../perigos/perigos-rules.js';
+import { triggerHazard, endHazard, activeHazards, setupChase } from '../perigos/perigos-actions.js';
 import { PANEL_FILTERS, BATCH_MODES, filterRows, hpTone, clockText, combatLine } from './mestre-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -60,6 +62,7 @@ export class MestreApp extends ApplicationV2 {
       openRow: MestreApp.#onOpenRow, batch: MestreApp.#onBatch, condition: MestreApp.#onCondition, test: MestreApp.#onTest,
       endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
       runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
+      hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase,
       undo: MestreApp.#onUndo, removeCond: MestreApp.#onRemoveCond
     }
   };
@@ -69,7 +72,7 @@ export class MestreApp extends ApplicationV2 {
     this.actor = actor;
     this._hooks = [];
     this.selected = new Set();
-    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1 };
+    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3 };
   }
 
   async _renderHTML() {
@@ -152,6 +155,7 @@ export class MestreApp extends ApplicationV2 {
           <label class="t20tk-bz-check"><input type="checkbox" name="secret" ${this.ui.secret ? 'checked' : ''}> CD secreta</label></div>
         <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="test" ${chosen ? '' : 'disabled'}>${ico('dice')}Pedir aos marcados</button>
       </section>
+      ${this.#hazardHTML(all, chosen)}
       ${queueHTML}${fightHTML}${histHTML}`;
 
     const inScene = all.filter(r => !r.offScene).length;
@@ -161,6 +165,31 @@ export class MestreApp extends ApplicationV2 {
       chips: [{ ico: 'map', text: viewedSceneName() }, { ico: 'clock', text: clockText(c) }],
       stats: [{ ico: 'users', label: 'Na cena', value: inScene }, { ico: 'checkc', label: 'Marcados', value: chosen }, { ico: 'bell', label: 'Pedidos', value: queue.length, tone: queue.length ? 'gold' : '' }]
     }, `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-ms-col">${main}</div><aside class="t20tk-gr-side t20tk-ms-side">${side}</aside></div>`);
+  }
+
+  /** Armadilhas, ambiente, doenças e perseguição para os marcados. */
+  #hazardHTML(all, chosen) {
+    const h = hazard(this.ui.perigo) ?? GROUPS[0][1][0];
+    const save = h.save ?? (h.track ? { key: h.track.key, cd: h.track.cd } : null);
+    const saveName = save ? SAVES.find(([k]) => k === save.key)[1] : '';
+    const facts = [
+      h.nd ? `ND ${h.nd}` : '', save ? `${saveName} CD ${save.cd}${h.track?.step ? ` (+${h.track.step} por teste anterior)` : ''}` : 'Sem teste', h.via ?? '', h.per ? `um teste por ${h.per}` : '',
+      h.find ? `Investigação CD ${h.find}, Ladinagem CD ${h.disarm}` : '', h.magic ? 'mágica' : ''
+    ].filter(Boolean).join(' · ');
+    const option = x => `<option value="${x.id}" ${sel(x.id, h.id)}>${escapeHtml(x.label)}${x.nd ? ` (ND ${x.nd})` : ''}</option>`;
+    const running = all.flatMap(r => {
+      const doc = globalThis.fromUuidSync?.(r.uuid);
+      return activeHazards(doc?.documentName === 'Actor' ? doc : doc?.actor).map(x => ({ ...x, uuid: r.uuid, name: r.name }));
+    });
+    return `<section class="t20tk-ms-sect" data-ms="perigos"><h4 class="t20tk-gr-sidehead">${ico('flame')}Perigos</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Perigo <select name="perigo">${GROUPS.map(([label, list]) => `<optgroup label="${label}">${list.map(option).join('')}</optgroup>`).join('')}</select></label>
+          ${h.meters ? `<label class="t20tk-ms-field">Altura (m) <input type="number" name="metros" min="1.5" step="1.5" value="${escapeHtml(this.ui.metros)}"></label>` : ''}</div>
+        <p class="t20tk-bz-note">${escapeHtml([facts, h.note ?? ''].filter(Boolean).join('. '))}</p>
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="hazard" ${chosen ? '' : 'disabled'}>${ico('flame')}Disparar nos marcados</button>
+          <button type="button" class="t20tk-ui-button" data-action="chase" ${chosen > 1 ? '' : 'disabled'} data-tooltip="Monta uma perseguição com os marcados">${ico('target')}Perseguição</button></div>
+        ${running.length ? `<ol class="t20tk-ms-mini">${running.map(x => `<li><span><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.text)}</small></span>
+          <button type="button" class="t20tk-ui-button" data-action="endHazard" data-uuid="${escapeHtml(x.uuid)}" data-id="${x.id}" data-tooltip="Acabou: tira o andamento e as condições dele">${ico('check')}Encerrar</button></li>`).join('')}</ol>` : ''}
+      </section>`;
   }
 
   _replaceHTML(result, content) { content.innerHTML = result; }
@@ -176,7 +205,7 @@ export class MestreApp extends ApplicationV2 {
     for (const input of el.querySelectorAll('.t20tk-ms-side [name]')) {
       const save = () => { this.ui[input.name] = input.type === 'checkbox' ? input.checked : input.value; };
       input.addEventListener('input', save);
-      input.addEventListener('change', () => { save(); if (input.name === 'dias') this.render(); });
+      input.addEventListener('change', () => { save(); if (['dias', 'perigo'].includes(input.name)) this.render(); });
     }
   }
 
@@ -239,6 +268,12 @@ export class MestreApp extends ApplicationV2 {
     return this.#run(() => requestBatchTest([...this.selected], { skill: this.ui.skill, cd: this.ui.cd, secret: this.ui.secret, rollMode: this.ui.rollMode }),
       r => `Teste pedido a ${r.count}${r.skipped ? ` (${r.skipped} NPC sem ficha própria ficou de fora)` : ''}.`);
   }
+  static #onHazard() {
+    return this.#run(() => triggerHazard([...this.selected], this.ui.perigo, { metros: this.ui.metros }),
+      r => `${hazard(this.ui.perigo).label}: ${r.count} atingido${r.count === 1 ? '' : 's'}.${r.skipped.length ? ` De fora: ${r.skipped.join(', ')}.` : ''}`);
+  }
+  static #onEndHazard(_e, target) { return this.#run(() => endHazard([target.dataset.uuid], target.dataset.id)); }
+  static #onChase() { return this.#run(() => setupChase([...this.selected])); }
   static #onEndScene() { return this.#run(() => endScene(), 'Cena encerrada.'); }
   static #onRest() { return this.#run(() => restBatch([...this.selected])); }
   static #onPassDays() {

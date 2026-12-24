@@ -337,6 +337,10 @@ const msRefs = refs => [].concat(refs ?? []).map(r => {
   const a = tokenOrActor(r);
   return a?.uuid ?? r;
 });
+const PG = './perigos/perigos-actions.js';
+const msPerigo = async (refs, id, opts = {}) => (await load(PG)).triggerHazard(msRefs(refs), id, opts);
+const msFimPerigo = async (refs, id) => (await load(PG)).endHazard(msRefs(refs), id);
+const msPerseguir = async refs => (await load(PG)).setupChase(msRefs(refs));
 const msLote = async (refs, opts = {}) => (await load(MS)).applyBatch(msRefs(refs), opts);
 const msCondicao = async (refs, id, opts = {}) => (await load(MS)).conditionBatch(msRefs(refs), id, opts);
 const msTeste = async (refs, opts = {}) => (await load(MS)).requestBatchTest(msRefs(refs), opts);
@@ -489,6 +493,9 @@ export function apiEntries(base = {}) {
     ['mestre.lote', msLote, "lote(alvos, { modo: 'dano'|'metade'|'dobro'|'cura'|'pmMenos'|'pmMais', valor: '12' ou '2d6+3', tipo: 'fogo' }) aplica em todos (uma rolagem só).", true],
     ['mestre.condicao', msCondicao, "condicao(alvos, 'abalado', { acao: 'aplicar'|'remover', duracao: '1d4 rodadas' }) em lote.", true],
     ['mestre.teste', msTeste, "teste(alvos, { skill: 'vont', cd: 15, secret }) pede o teste (perícia ou resistência) às fichas.", true],
+    ['mestre.perigo', msPerigo, "perigo(alvos, 'queda', { metros: 9 }) dispara uma armadilha, um perigo do ambiente ou uma doença (ids em perigos/perigos-rules.js).", true],
+    ['mestre.encerrarPerigo', msFimPerigo, "encerrarPerigo(alvos, 'fome') apaga o andamento e as condições de um perigo que se repete ou de uma doença.", true],
+    ['mestre.perseguicao', msPerseguir, 'perseguicao(alvos) monta uma perseguição com as criaturas.', true],
     ['mestre.descanso', msDescanso, 'descanso(alvos?) abre o descanso do sistema com os personagens (sem nada: o grupo).', true],
     ['mestre.fila', call(MS, 'pendingQueue'), 'fila() → pedidos que os jogadores fizeram sem mestre conectado.'],
     ['mestre.executarFila', call(MS, 'runQueue'), 'executarFila(userId, ids?, { recusar }) faz (ou recusa) os pedidos de um jogador.', true],
