@@ -17,11 +17,12 @@ import {
   planHours, planTotals, planTimeText, planSeconds, planTake
 } from './fabricacao-rules.js';
 import { mealBatch, MAX_MEALS } from './forja-rules.js';
-import { restPlan, noFoodReason } from './descanso-rules.js';
+import { restPlan, noFoodReason, tiredByArmor } from './descanso-rules.js';
 import { isEquipped } from '../melhorias/acessorios.js';
 import { getTableRules } from '../core/table-rules.js';
 import { FAST_PENALTY } from './tempo-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { applyCondition } from '../condicoes/condicoes-actions.js';
 import { grantTemp } from '../core/temporarios.js';
 import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
 
@@ -624,11 +625,15 @@ function onlyNightgown(actor) {
   return worn.length === 1 && fold(worn[0].name).startsWith('camisolao');
 }
 
+/** Tipos (leve, pesada) das armaduras vestidas. */
+const wornArmor = actor => [...(actor.items ?? [])].filter(i => i.type === 'equipamento' && isEquipped(i)).map(i => i.system?.tipo);
+
 /**
  * Descanso do sistema (`Actor#descanso(modificador, modPV, modPM, curaCP, curaAC, toChat)`):
  * - ajusta a condição pelas habilidades da ficha (`restPlan`: golem, osteon, Pajem, Estoico, Descanso Natural...);
  * - soma a recuperação extra das comidas do dia (Prato do Aventureiro, Sopa de Peixe...) e marca que já foi usada
- *   ("na próxima noite de sono").
+ *   ("na próxima noite de sono");
+ * - quem dormiu de armadura pesada fica fatigado por um dia.
  */
 function wrapRest() {
   const proto = CONFIG.Actor?.documentClass?.prototype;
@@ -646,6 +651,11 @@ function wrapRest() {
       const why = `Descanso: ${plan.condicao} (${plan.sources.join(', ')}).`;
       if (typeof result === 'string') result = `${result} <em>${why}</em>`;
       else await postCard(this, { tool: 'fabricacao', title: 'Condição de descanso', subtitle: this.name, note: why }).catch(() => null);
+    }
+    if (this.isOwner && tiredByArmor(wornArmor(this), name => hasPower(this, name))) {
+      await applyCondition(this, 'fatigado', { duracao: '1 dia' }).catch(error => console.error('[T20 Toolkit] Descanso:', error));
+      if (typeof result === 'string') result = `${result} <em>Dormiu de armadura pesada: fatigado pelo dia.</em>`;
+      else await postCard(this, { tool: 'fabricacao', tone: 'warning', title: 'Dormiu de armadura pesada', subtitle: this.name, note: 'Fatigado pelo dia. Se tirou a armadura para dormir, tire a condição.' }).catch(() => null);
     }
     if (plan.foodUsed && bonus.ids.length && this.isOwner) {
       await this.updateEmbeddedDocuments('ActiveEffect', bonus.ids.map(id => ({ _id: id, [`flags.${MODULE_ID}.food.restUsed`]: true }))).catch(() => null);

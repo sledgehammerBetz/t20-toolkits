@@ -12,6 +12,7 @@
  * - Rato das Ruas (goblin, JdA p. 23), Vida Rústica (p. 94) e Atrás das Linhas Inimigas (Heróis de Arton): nunca menos que o nível.
  * - Cuidados prolongados (JdA p. 117): +1 PV por nível. O sistema dobra a recuperação, o que só dá certo em condição
  *   normal; aqui vira o +1 por nível.
+ * - Dormir de armadura pesada deixa fatigado pelo dia (JdA p. 153); quem não dorme (golem, osteon) não conta.
  * - Quem não se beneficia de alimentação (golem, osteon, Paladar infantil) não recebe o bônus dos pratos.
  */
 
@@ -29,6 +30,9 @@ const NO_FOOD = Object.freeze(['Criatura Artificial', 'Preço da Não Vida', 'Na
 
 /** Habilidade que impede de aproveitar comida, ou ''. `has(nome)` diz se a ficha tem a habilidade. */
 export const noFoodReason = has => NO_FOOD.find(has) ?? '';
+
+/** Dormiu de armadura pesada? `worn`: tipos das armaduras vestidas. */
+export const tiredByArmor = (worn, has) => worn.includes('pesada') && !FIXED.some(has);
 
 /**
  * Descanso de um personagem.

@@ -10,7 +10,7 @@ import { registerGmAction, gmCall } from '../core/socket.js';
 import { chatCard, chatFlavor } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import {
-  COMPLEXITIES, normalizeExtended, successes, failures, currentDC, roundOf, playedThisRound, skillBlock, recordTest, undoLast, extendedNotes
+  COMPLEXITIES, JOURNEYS, TERRAINS, journeyTest, normalizeExtended, successes, failures, currentDC, roundOf, playedThisRound, skillBlock, recordTest, undoLast, extendedNotes
 } from './estendido-rules.js';
 
 export const EXTENDED_FLAG = 'estendido';
@@ -55,9 +55,24 @@ export async function setupExtended(uuids = []) {
   return startExtended(uuids, { ...data, secret: !!data.secret, skills: picked });
 }
 
+/** Janela da Jornada pelos ermos: o tamanho e o terreno. Devolve a mensagem, ou null se cancelou. */
+export async function setupJourney(uuids = []) {
+  requireGM();
+  const who = await participants(uuids);
+  const data = await toolkitDialog().prompt({
+    window: { title: 'Jornada pelos ermos' },
+    content: `<p>${who.map(w => escapeHtml(w.name)).join(', ')}</p>
+      <div class="form-group"><label>Viagem</label><select name="need">${JOURNEYS.map(j => `<option value="${j.need}">${j.label}</option>`).join('')}</select></div>
+      <div class="form-group"><label>Terreno</label><select name="cd">${TERRAINS.map(t => `<option value="${t.cd}">${t.label}</option>`).join('')}</select></div>
+      <p class="hint">O grupo chega ao destino de qualquer jeito. A cada falha, todos perdem 2d6 PV; com três falhas, −1 PM máximo por nível até o fim da aventura.</p>`,
+    ok: { label: 'Começar', callback: (_e, button) => Object.fromEntries(new FormData(button.form)) }, rejectClose: false
+  });
+  return data ? startExtended(uuids, journeyTest(data)) : null;
+}
+
 /**
  * Começa sem a janela. `opts`: { title, need: 5, cd: 20, skills: ['sobr'] ou [{ key, need }], step, failStep, damage: '3d6',
- * damageType, maxFails: 3, secret }. Sem `skills`, o teste é aberto.
+ * damageType, maxFails: 3, secret, reuse: ['sobr'], damageAll, shake }. Sem `skills`, o teste é aberto.
  */
 export async function startExtended(uuids = [], opts = {}) {
   requireGM();
@@ -128,11 +143,19 @@ function writeTest({ messageId, uuid, key, total }, user) {
     const passed = next.log.at(-1).passed;
     if (!passed && t.damage) {
       const { applyBatch } = await import('../mestre/mestre-actions.js');
-      const hit = await applyBatch([uuid], { modo: 'dano', valor: t.damage, tipo: t.damageType });
-      await ChatMessage.create({ speaker: { alias: 'Mestre' }, content: chatCard({ tool: 'mestre', tone: 'warning', title: `${t.title}: falha`, rows: [[actor.name, `${hit.total} de dano (${t.damage})`]] }) });
+      const hit = await applyBatch(t.damageAll ? t.actors.map(a => a.uuid) : [uuid], { modo: 'dano', valor: t.damage, tipo: t.damageType });
+      await ChatMessage.create({ speaker: { alias: 'Mestre' }, content: chatCard({ tool: 'mestre', tone: 'warning', title: `${t.title}: falha`, rows: [[t.damageAll ? 'Todos' : actor.name, `${hit.total} ${t.damageType === 'perda' ? 'de perda de vida' : 'de dano'} (${t.damage})`]] }) });
     }
+    if (t.shake && next.ended === 'falha') await shakeAll(next);
     return { passed, ended: next.ended };
   });
+}
+
+/** Falha total numa jornada: todos perdem PM máximo até o fim da aventura. */
+async function shakeAll(t) {
+  const { shake } = await import('../fabricacao/entreaventuras-actions.js');
+  for (const a of t.actors) { const actor = await actorOf(a.uuid); if (actor) await shake(actor, `${t.title}: exaustão`); }
+  await ChatMessage.create({ speaker: { alias: 'Mestre' }, content: chatCard({ tool: 'mestre', tone: 'warning', title: `${t.title}: três falhas`, note: 'Todos com −1 PM máximo por nível. Sai em Fim da aventura.' }) });
 }
 
 /** Mestre: tira o último teste ou encerra sem resultado. */

@@ -113,6 +113,21 @@ export function fabricacaoBatch(context) {
       assert.lengthOf(A.activeFood(golem.actor), 0, 'golem não se beneficia de alimentação');
     });
 
+    it('serviços: a estadia cobra e descansa; dormir de armadura pesada deixa fatigado', async () => {
+      const S = await tk('fabricacao/servicos-actions.js');
+      const guest = await makeActor('Hóspede', { system: { dinheiro: { tp: 100 } }, items: [await classData('Inventor', 4)] });
+      const plate = await compendiumItem('Brunea', { type: 'equipamento' });
+      await guest.update({ 'system.attributes.pv.value': 1 });
+      await S.hireService(guest, 'stay', { stay: 'confortavel' });
+      assert.equal(guest.system.attributes.pv.value, 1 + 8);
+      assert.equal(W.totalTC(W.coinsOf(guest)), 960);
+      assert.isFalse(guest.statuses.has('fatigado'));
+      const [armor] = await addItems(guest, [game.items.fromCompendium(plate)]);
+      await armor.update({ 'system.equipado': true, 'system.equipado2.slot': 1 });
+      await guest.descanso(1, 0, 0, false, false, false);
+      assert.isTrue(guest.statuses.has('fatigado'));
+    });
+
     it('a janela abre sem erro', async () => {
       const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: cook }));
       assert.match(app.element.textContent, /Bomba/);

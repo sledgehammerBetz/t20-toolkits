@@ -83,6 +83,7 @@ Voltar ao [guia](GUIA.md).
 | `fabricacao.foods` | foods(actor?) → comidas no inventário e o benefício de cada uma. |
 | `fabricacao.eat` | eat(actor, item) come uma unidade (nome, id ou item). |
 | `fabricacao.clearFood` | clearFood(actor?) encerra as refeições do dia. |
+| `fabricacao.servico` | servico(actor, 'stay' \| 'fare' \| 'healer' \| 'spell', { stay: 'comum' \| 'confortavel' \| 'luxuosa', care, fare: 'terrestre' \| 'maritima' \| 'aerea' \| 'mensageiro', km, pm }): paga o serviço. A estadia já faz o descanso. |
 | `fabricacao.craftList` | craftList(actor, [{ uuid } \| { spellId, kind: pergaminho\|pocao }, two?, fast?], { pay, advance }) fabrica a lista e posta um cartão. |
 
 ## Golpe Pessoal
@@ -324,6 +325,8 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.encerrarPerigo` | encerrarPerigo(alvos, 'fome'): o perigo ou a doença acabou. |
 | `mestre.perseguicao` | perseguicao(alvos): monta uma perseguição. |
 | `mestre.testeEstendido` | testeEstendido(alvos, { title, cd, need, skills: ['sobr'] ou [{ key, need }], step, failStep, damage, damageType, maxFails, secret }): posta o teste estendido. Sem opções abre a janela; sem `skills` é aberto. |
+| `mestre.jornada` | jornada(alvos, { need: 3, 5 ou 7, cd: 15, 20, 25 ou 30 }): Jornada pelos ermos, um teste estendido aberto. Sem opções abre a janela. |
+| `mestre.perigoComplexo` | perigoComplexo(alvos, 'avalanche' \| 'sala' \| 'tempestade', { percebeu: alvos }): perigo por rodadas. Sem o nome abre a janela. |
 | `mestre.aventura` | aventura(enredo?) → enredo e cartas sorteadas (trabalho, jornada, resgate, perseguicao, conflito, diplomacia, misterio). |
 | `mestre.teste` | teste(alvos, { skill, cd, secret }) pede o teste. |
 | `mestre.descanso` | descanso(alvos?) abre o descanso do sistema. |

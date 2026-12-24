@@ -5,6 +5,7 @@
  * penalidade por falha: −2 cumulativo (aqui, CD +2 por falha, que dá no mesmo) ou dano em quem falhou.
  *
  * Estado (flag da mensagem): { title, need, maxFails, cd, step, failStep, damage, damageType, secret, open,
+ *   reuse: [chaves que o teste aberto deixa repetir], damageAll: o dano pega todos, shake: na falha total, −1 PM por nível,
  *   skills: [{ key, label, need }], actors: [{ uuid, name }], log: [{ uuid, name, key, label, total, cd, passed }], ended }.
  */
 export const COMPLEXITIES = Object.freeze([
@@ -13,6 +14,20 @@ export const COMPLEXITIES = Object.freeze([
   Object.freeze({ need: 7, label: 'Alta (7 sucessos)' })
 ]);
 export const MAX_FAILS = 3;
+
+/** Jornada pelos ermos (JdA p. 320): perigo complexo que é um teste estendido aberto; só Sobrevivência se repete. */
+export const JOURNEYS = Object.freeze([
+  Object.freeze({ need: 3, label: 'Curta: até outro reino da região (3 sucessos)' }),
+  Object.freeze({ need: 5, label: 'Média: até outra região (5 sucessos)' }),
+  Object.freeze({ need: 7, label: 'Longa: até região longínqua ou outro continente (7 sucessos)' })
+]);
+export const TERRAINS = Object.freeze([
+  Object.freeze({ cd: 15, label: 'Planícies e colinas (CD 15)' }), Object.freeze({ cd: 20, label: 'Florestas e pântanos (CD 20)' }),
+  Object.freeze({ cd: 25, label: 'Desertos ou montanhas (CD 25)' }), Object.freeze({ cd: 30, label: 'Planos perigosos ou áreas de Tormenta (CD 30)' })
+]);
+export const journeyTest = ({ need = 3, cd = 15 } = {}) => ({
+  title: 'Jornada pelos ermos', need: Number(need), cd: Number(cd), open: true, reuse: ['sobr'], damage: '2d6', damageType: 'perda', damageAll: true, shake: true
+});
 
 const int = (v, min, max, fallback) => { const n = Math.floor(Number(v)); return v !== '' && v !== null && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; };
 
@@ -31,6 +46,7 @@ export function normalizeExtended(raw = {}) {
     maxFails: int(r.maxFails, 1, 20, MAX_FAILS), cd: int(r.cd, 1, 99, 20),
     step: int(r.step, 0, 20, 0), failStep: int(r.failStep, 0, 20, 0),
     damage: String(r.damage ?? '').trim(), damageType: String(r.damageType ?? ''), secret: !!r.secret,
+    reuse: (Array.isArray(r.reuse) ? r.reuse : []).map(String), damageAll: !!r.damageAll, shake: !!r.shake,
     actors: (Array.isArray(r.actors) ? r.actors : []).filter(a => a?.uuid).map(a => ({ uuid: String(a.uuid), name: String(a.name ?? '') })),
     log: (Array.isArray(r.log) ? r.log : []).map(e => ({ ...e })),
     ended: ['sucesso', 'falha', 'encerrado'].includes(r.ended) ? r.ended : ''
@@ -49,7 +65,7 @@ export const playedThisRound = (t, uuid) => turns(t, uuid) >= roundOf(t);
 
 /** Por que a perícia não serve agora, ou ''. */
 export function skillBlock(t, key) {
-  if (t.open) return t.log.some(e => e.key === key) ? 'já foi usada neste teste' : '';
+  if (t.open) return !t.reuse.includes(key) && t.log.some(e => e.key === key) ? 'já foi usada neste teste' : '';
   const s = t.skills.find(x => x.key === key);
   if (!s) return 'não faz parte deste teste';
   return s.need && successes(t, key) >= s.need ? 'já tem os sucessos exigidos' : '';
@@ -79,7 +95,7 @@ export const undoLast = t => settle({ ...t, log: t.log.slice(0, -1) });
 /** Linhas de regra do cartão. */
 export function extendedNotes(t) {
   return [
-    t.open ? 'aberto: cada perícia só uma vez' : '', t.step ? `CD +${t.step} a cada teste` : '', t.failStep ? `CD +${t.failStep} por falha` : '',
-    t.damage ? `quem falha sofre ${t.damage}` : ''
+    t.open ? `aberto: cada perícia só uma vez${t.reuse.includes('sobr') ? ', menos Sobrevivência' : ''}` : '', t.step ? `CD +${t.step} a cada teste` : '', t.failStep ? `CD +${t.failStep} por falha` : '',
+    t.damage ? `${t.damageAll ? 'a cada falha, todos sofrem' : 'quem falha sofre'} ${t.damage}` : ''
   ].filter(Boolean);
 }

@@ -103,11 +103,15 @@ export async function train(actor, { attr = 'for', paid = false, advance = false
 
 /* ---------- busca ---------- */
 
+/** Abalo: −1 PM máximo por nível até *Fim da aventura*. Também é o castigo da Jornada pelos ermos (JdA p. 320). */
+export const shake = (actor, name) => addEffect(actor, name, [change('system.attributes.pm.bonus.total', -actorLevel(actor))], { [PUNISH]: true }, 'icons/svg/downgrade.svg');
+
 /** Castigo com efeito na ficha ou no dinheiro. Devolve o texto do cartão. */
 async function punish(actor, [id, label, text]) {
   const level = actorLevel(actor);
   if (id === 'abalo' || id === 'ferimento') {
-    await addEffect(actor, `Busca: ${label}`, [change(`system.attributes.${id === 'abalo' ? 'pm' : 'pv'}.bonus.total`, -level)], { [PUNISH]: true }, 'icons/svg/downgrade.svg');
+    if (id === 'abalo') await shake(actor, `Busca: ${label}`);
+    else await addEffect(actor, `Busca: ${label}`, [change('system.attributes.pv.bonus.total', -level)], { [PUNISH]: true }, 'icons/svg/downgrade.svg');
     return `${label}. ${text}`;
   }
   if (!id.startsWith('ruina')) return `${label}. ${text}`;

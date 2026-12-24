@@ -23,6 +23,8 @@ import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upg
 import { BETS, VENUES, GAMBLES, TITLE_GOLD } from './trabalho-rules.js';
 import { LIFESTYLES, TRAINING_COST, trainingDC, questDC } from './entreaventuras-rules.js';
 import { payLifestyle, train, quest, trainedBenefits } from './entreaventuras-actions.js';
+import { STAYS, FARES, HEALER_PRICE, serviceQuote } from './servicos-rules.js';
+import { hireService } from './servicos-actions.js';
 import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet, thiefSkill, workThief, workGamble, workWealth, workTitle, wealthLevel, titleLevel, usedThisAdventure, resetAdventure } from './trabalho-actions.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -67,7 +69,7 @@ export class FabricacaoApp extends ApplicationV2 {
     this.recipes = null;
     this.forgeCatalog = null;
     this.plan = [];
-    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', gamble: '0', advance: false, life: 'medio', attr: 'for', paid: false, first: '', second: '', bold: false, bonus: 0 };
+    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', gamble: '0', advance: false, life: 'medio', attr: 'for', paid: false, first: '', second: '', bold: false, bonus: 0, stay: 'comum', care: false, fare: 'terrestre', km: 10, pm: 1 };
     this.planOpts = { pay: true, advance: false };
     this._hooks = [];
   }
@@ -332,8 +334,21 @@ export class FabricacaoApp extends ApplicationV2 {
         `<p class="t20tk-bz-meta">${line(bet)}</p><label class="t20tk-pl-field">Mesa ${select('bet', BETS.map(b => [b.id, `${b.label} (T$ ${b.formula.replace(' * 1000', ' × 1.000')})`]), o.bet)}</label>`,
         button('bet', 'Apostar', bet?.trained || (gm && bet)))}
       ${this.#renderWorkPowers({ block, button, select, line, bet, gm })}
+      ${this.#renderServices({ block, button, select })}
       ${this.#renderDowntime({ block, button, select })}
     </div>`;
+  }
+
+  /** Serviços da Tabela 3-6: estadia com o descanso, condução, curandeiro e magia encomendada. */
+  #renderServices({ block, button, select }) {
+    const o = this.workOpts;
+    const price = kind => formatTC(toTC(serviceQuote(kind, o).price));
+    return block('Estadia', 'Paga a noite e já faz o descanso do sistema na condição dela (JdA p. 163).',
+      `<label class="t20tk-pl-field">Quarto ${select('stay', STAYS.map(s => [s.id, s.label]), o.stay)}</label><label class="t20tk-bz-check"><input type="checkbox" name="care" ${o.care ? 'checked' : ''}> Curandeiro: cuidados prolongados (T$ ${HEALER_PRICE})</label>`, button('stay', `Pagar ${price('stay')} e dormir`, true))
+      + block('Viagem e mensagens', 'Preço por quilômetro. O balão pode cair: 1 chance em 20 a cada 100 km.',
+        `<label class="t20tk-pl-field">Serviço ${select('fare', FARES.map(f => [f.id, f.label]), o.fare)}</label><label class="t20tk-pl-field">Quilômetros <input type="number" name="km" min="1" value="${escapeHtml(o.km)}"></label>`, button('fare', `Pagar ${price('fare')}`, true))
+      + block('Curandeiro e magia encomendada', 'Curandeiro: tratamento de doença ou veneno. Magia: T$ 10 vezes o quadrado dos PM, já com aprimoramentos. Achar quem lance o 4º círculo ou mais depende do mestre.',
+        `<label class="t20tk-pl-field">PM da magia <input type="number" name="pm" min="1" value="${escapeHtml(o.pm)}"></label>`, `${button('healer', `Curandeiro (${price('healer')})`, true)}${button('spell', `Magia (${price('spell')})`, true)}`);
   }
 
   /** Custo de vida, treinamento e busca: uma ação por mês. */
@@ -450,6 +465,7 @@ export class FabricacaoApp extends ApplicationV2 {
       else if (target.dataset.kind === 'gamble') await workGamble(this.actor, { table: o.gamble, advance: o.advance });
       else if (target.dataset.kind === 'wealth') await workWealth(this.actor);
       else if (target.dataset.kind === 'title') await workTitle(this.actor);
+      else if (['stay', 'fare', 'healer', 'spell'].includes(target.dataset.kind)) await hireService(this.actor, target.dataset.kind, o);
       else if (target.dataset.kind === 'life') await payLifestyle(this.actor, o.life);
       else if (target.dataset.kind === 'train') await train(this.actor, { attr: o.attr, paid: o.paid, advance: o.advance });
       else if (target.dataset.kind === 'quest') await quest(this.actor, { first: o.first, second: o.second, bold: o.bold, bonus: o.bonus, advance: o.advance });

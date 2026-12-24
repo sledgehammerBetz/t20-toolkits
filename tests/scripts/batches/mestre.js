@@ -175,6 +175,24 @@ export function mestreBatch(context) {
       assert.match(R3.skillBlock(open, 'luta'), /já foi usada/);
     });
 
+    it('perigo complexo: anota a ação, fecha a rodada e tira PV; jornada fere todos', async () => {
+      const C = await tk('perigos/complexos-actions.js');
+      const message = await C.startComplexHazard([ana.uuid], 'sala');
+      const act = total => socket.gmCall('mestre.complexo', { messageId: message.id, uuid: ana.uuid, action: 'porta', total, natural: 10 });
+      const pv = Number(ana.system.attributes.pv.value);
+      for (let i = 0; i < 3; i++) { await act(30); await C.closeRound(message); }
+      assert.strictEqual(C.complexOf(message).ended, 'sucesso', 'três sucessos derrubam a porta');
+      assert.strictEqual(Number(ana.system.attributes.pv.value), pv);
+      const R4 = await tk('perigos/complexos-rules.js');
+      let s = R4.startComplex('avalanche', [{ uuid: 'a', name: 'A' }]), out;
+      for (let i = 0; i < 5; i++) { out = R4.resolveRound(s); s = out.state; }
+      assert.deepEqual(out.effects.map(e => e.damage ?? e.cond), ['16d6', 'imovel']);
+      const R3 = await tk('perigos/estendido-rules.js');
+      const trip = R3.normalizeExtended({ ...R3.journeyTest({ need: 5, cd: 20 }), log: [{ key: 'sobr', passed: true }, { key: 'luta', passed: true }] });
+      assert.strictEqual(R3.skillBlock(trip, 'sobr'), '');
+      assert.match(R3.skillBlock(trip, 'luta'), /já foi usada/);
+    });
+
     it('aventura: o enredo sai com as cartas que ele pede, sem repetir', async () => {
       const A = await tk('mestre/aventura-rules.js');
       const a = A.drawAdventure('resgate');
