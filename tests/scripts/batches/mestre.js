@@ -158,6 +158,30 @@ export function mestreBatch(context) {
       await token.update({ name: before });
     });
 
+    it('teste estendido: anota os testes, sobe a CD, tira PV de quem falha e fecha', async () => {
+      const E = await tk('perigos/estendido-actions.js');
+      const message = await E.startExtended([ana.uuid], { title: 'Travessia', cd: 1, need: 2, skills: ['sobr'], step: 50, damage: '1', maxFails: 2 });
+      const send = total => socket.gmCall('mestre.estendido', { messageId: message.id, uuid: ana.uuid, key: 'sobr', total });
+      const pv = Number(ana.system.attributes.pv.value);
+      assert.isTrue((await send(10)).passed, 'CD 1');
+      assert.isFalse((await send(10)).passed, 'CD 51');
+      assert.strictEqual(Number(ana.system.attributes.pv.value), pv - 1);
+      assert.strictEqual((await send(10)).ended, 'falha');
+      assert.strictEqual(E.extendedOf(message).log.length, 3);
+      await E.editExtended(message, { desfazer: true });
+      assert.strictEqual(E.extendedOf(message).ended, '');
+      const R3 = await tk('perigos/estendido-rules.js');
+      const open = R3.recordTest(R3.normalizeExtended({ open: true, cd: 5, need: 3, actors: [{ uuid: 'a' }] }), { uuid: 'a', key: 'luta', total: 9 });
+      assert.match(R3.skillBlock(open, 'luta'), /já foi usada/);
+    });
+
+    it('aventura: o enredo sai com as cartas que ele pede, sem repetir', async () => {
+      const A = await tk('mestre/aventura-rules.js');
+      const a = A.drawAdventure('resgate');
+      assert.deepEqual(a.cards.slice(1).map(c => c.type), ['local', 'local', 'ameaca', 'ameaca', 'ameaca', 'ameaca']);
+      assert.lengthOf(new Set(a.cards.map(c => c.card)), a.cards.length);
+    });
+
     it('registro do combate: soma dano e cura por personagem e posta o resumo no fim', async function () {
       if (!scene() || !tokenOf(npc) || !tokenOf(ana)) this.skip();
       await npc.update({ 'system.attributes.pv.value': 60 });

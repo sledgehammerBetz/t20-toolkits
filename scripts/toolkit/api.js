@@ -361,6 +361,15 @@ const msNomes = async (raca = 'humano', { genero = '', quantos = 1 } = {}) => {
 const msRenomear = async (refs, opts = {}) => (await load(MS)).renameTokens(msRefs(refs), opts);
 const msFimPerigo = async (refs, id) => (await load(PG)).endHazard(msRefs(refs), id);
 const msPerseguir = async refs => (await load(PG)).setupChase(msRefs(refs));
+const msEstendido = async (refs, opts = null) => {
+  const E = await load('./perigos/estendido-actions.js');
+  return opts ? E.startExtended(msRefs(refs), opts) : E.setupExtended(msRefs(refs));
+};
+const msAventura = async (enredo = '') => {
+  const A = await load('./mestre/aventura-rules.js');
+  if (enredo && !A.PLOTS[enredo]) throw new Error(`T20 Toolkit: enredo desconhecido: ${enredo}. Use: ${Object.keys(A.PLOTS).join(', ')}.`);
+  return A.drawAdventure(enredo);
+};
 const msLote = async (refs, opts = {}) => (await load(MS)).applyBatch(msRefs(refs), opts);
 const msCondicao = async (refs, id, opts = {}) => (await load(MS)).conditionBatch(msRefs(refs), id, opts);
 const msTeste = async (refs, opts = {}) => (await load(MS)).requestBatchTest(msRefs(refs), opts);
@@ -520,6 +529,8 @@ export function apiEntries(base = {}) {
     ['mestre.renomear', msRenomear, "renomear(alvos, { raca: 'goblin', genero }) dá um nome sorteado a cada token de NPC.", true],
     ['mestre.encerrarPerigo', msFimPerigo, "encerrarPerigo(alvos, 'fome') apaga o andamento e as condições de um perigo que se repete ou de uma doença.", true],
     ['mestre.perseguicao', msPerseguir, 'perseguicao(alvos) monta uma perseguição com as criaturas.', true],
+    ['mestre.testeEstendido', msEstendido, "testeEstendido(alvos, { title, cd: 20, need: 5, skills: ['sobr'], step, failStep, damage: '3d6' }) posta o teste estendido; sem opções abre a janela; sem skills é aberto.", true],
+    ['mestre.aventura', msAventura, "aventura(enredo?) → enredo e cartas sorteadas. Enredos: trabalho, jornada, resgate, perseguicao, conflito, diplomacia, misterio."],
     ['mestre.descanso', msDescanso, 'descanso(alvos?) abre o descanso do sistema com os personagens (sem nada: o grupo).', true],
     ['mestre.fila', call(MS, 'pendingQueue'), 'fila() → pedidos que os jogadores fizeram sem mestre conectado.'],
     ['mestre.executarFila', call(MS, 'runQueue'), 'executarFila(userId, ids?, { recusar }) faz (ou recusa) os pedidos de um jogador.', true],

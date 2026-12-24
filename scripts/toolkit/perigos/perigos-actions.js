@@ -18,6 +18,7 @@ import { postSaveRequest, targetRow } from '../testes/testes-actions.js';
 import { chatCard, chatFlavor } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { hazard as findHazard, fallDice, trackState, trackDC, nextTrack, trackText } from './perigos-rules.js';
+import { installEstendido } from './estendido-actions.js';
 import { chaseEvent, runModifier, chaseMove, needsBreath, toSquares, metersText, settleChase } from './perseguicao-rules.js';
 
 const FLAG = 'perigos';
@@ -325,6 +326,7 @@ let installed = false;
 export function installPerigos() {
   if (installed) return;
   installed = true;
+  installEstendido();
   Hooks.on(hookName('saveResult'), p => { try { onSaveResult(p); } catch (error) { log(error); } });
   Hooks.on(hookName('dayPass'), p => { onDayPass(p).catch(log); });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorateChase(message, html); } catch (error) { log(error); } });

@@ -293,9 +293,9 @@ export async function rollBarganha(actor, { extra = 0, shop = getShop() } = {}) 
   const bonus = (Number(dipl.value) || 0) + (Number(extra) || 0);
   const mine = await new Roll(`1d20 + ${bonus}`).evaluate();
   const theirs = await new Roll(`1d20 + ${shop.will}`).evaluate();
-  const r = barganhaResult({ total: mine.total, bonus, willTotal: theirs.total, willBonus: shop.will });
-  const text = r.pct ? `preço ${r.pct}% a seu favor` : r.offended ? 'negociante ofendido' : 'sem mudança';
-  await mine.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'loja', title: `Barganha com ${shop.name}`, result: `Diplomacia ${mine.total} contra Vontade ${theirs.total}: ${text}`, tone: r.pct ? 'success' : r.offended ? 'error' : 'info' }) });
+  const r = barganhaResult({ total: mine.total, bonus, willTotal: theirs.total, willBonus: shop.will, intense: shop.intense });
+  const text = r.pct ? `preço ${r.pct}% a seu favor` : r.offended ? 'negociante ofendido' : r.cheated ? 'enganado: o que comprar aqui não tem valor real' : 'sem mudança';
+  await mine.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'loja', title: `Barganha com ${shop.name}`, result: `Diplomacia ${mine.total} contra Vontade ${theirs.total}: ${text}`, tone: r.pct ? 'success' : r.offended || r.cheated ? 'error' : 'info' }) });
   if (r.offended) await actor.setFlag(MODULE_ID, 'loja', { offended: { shop: shop.name, until: (game.time?.worldTime ?? 0) + OFFENDED_SECONDS } });
   return { ...r, total: mine.total, willTotal: theirs.total };
 }

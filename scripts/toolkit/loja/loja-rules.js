@@ -63,6 +63,7 @@ export const DEFAULT_SHOP = Object.freeze({
   sell: 50,                // % do preço que a loja paga
   barganha: true,          // o negociante aceita barganhar
   will: 2,                 // bônus de Vontade do negociante
+  intense: false,          // barganha intensa (Aslavi, Coração de Rubi p. 49): 15% ou 30%, e quem perde feio é enganado
   magic: false,            // vende itens mágicos permanentes
   potions: true,           // vende poções e pergaminhos
   spells: true,            // faz pergaminhos e poções de qualquer magia (aba Magias)
@@ -104,6 +105,7 @@ export function normalizeShop(raw = {}) {
     sell: clampPct(s.sell, 0, 100, DEFAULT_SHOP.sell),
     barganha: s.barganha !== false,
     will: clampPct(s.will, -10, 40, DEFAULT_SHOP.will),
+    intense: !!s.intense,
     magic: !!s.magic,
     potions: s.potions !== false,
     spells: s.spells !== false,
@@ -154,13 +156,16 @@ export const sellUnitTC = (price, shop = DEFAULT_SHOP) => Math.floor(toTC(n(pric
 
 /**
  * Resultado da barganha (teste oposto). Empate: vence quem tem o maior bônus; persistindo, nada muda.
- * Devolve { pct: 0|10|20, offended, margin, won }.
+ * `intense` (opcional, por loja): 15% ou 30%; perder por 5 ou mais não ofende, engana (`cheated`): o que foi comprado
+ * não tem valor real.
+ * Devolve { pct: 0|10|20|15|30, offended, cheated, margin, won }.
  */
-export function barganhaResult({ total, bonus = 0, willTotal, willBonus = 0 }) {
+export function barganhaResult({ total, bonus = 0, willTotal, willBonus = 0, intense = false }) {
   const margin = n(total) - n(willTotal);
   const won = margin > 0 || (margin === 0 && n(bonus) > n(willBonus));
-  const pct = won ? (margin >= 10 ? 20 : 10) : 0;
-  return { pct, offended: margin <= -5, margin, won };
+  const pct = won ? (margin >= 10 ? 20 : 10) * (intense ? 1.5 : 1) : 0;
+  const lost = margin <= -5;
+  return { pct, offended: lost && !intense, cheated: lost && intense, margin, won };
 }
 
 /** Nome sem acento, minúsculo. */

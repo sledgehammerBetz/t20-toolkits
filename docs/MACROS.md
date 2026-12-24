@@ -323,6 +323,8 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.perigo` | perigo(alvos, 'queda', { metros: 9 }): armadilha, perigo do ambiente ou doença. |
 | `mestre.encerrarPerigo` | encerrarPerigo(alvos, 'fome'): o perigo ou a doença acabou. |
 | `mestre.perseguicao` | perseguicao(alvos): monta uma perseguição. |
+| `mestre.testeEstendido` | testeEstendido(alvos, { title, cd, need, skills: ['sobr'] ou [{ key, need }], step, failStep, damage, damageType, maxFails, secret }): posta o teste estendido. Sem opções abre a janela; sem `skills` é aberto. |
+| `mestre.aventura` | aventura(enredo?) → enredo e cartas sorteadas (trabalho, jornada, resgate, perseguicao, conflito, diplomacia, misterio). |
 | `mestre.teste` | teste(alvos, { skill, cd, secret }) pede o teste. |
 | `mestre.descanso` | descanso(alvos?) abre o descanso do sistema. |
 | `mestre.fila` | fila() → pedidos feitos sem mestre. |

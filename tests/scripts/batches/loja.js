@@ -61,6 +61,8 @@ export function lojaBatch(context) {
       assert.include(R.barganhaResult({ total: 9, willTotal: 14 }), { pct: 0, offended: true });
       assert.include(R.barganhaResult({ total: 12, willTotal: 14 }), { pct: 0, offended: false });
       assert.equal(R.barganhaResult({ total: 14, bonus: 6, willTotal: 14, willBonus: 2 }).pct, 10);
+      assert.include(R.barganhaResult({ total: 24, willTotal: 14, intense: true }), { pct: 30, cheated: false }, 'barganha intensa');
+      assert.include(R.barganhaResult({ total: 9, willTotal: 14, intense: true }), { pct: 0, offended: false, cheated: true });
       assert.equal(R.barganhaResult({ total: 14, bonus: 2, willTotal: 14, willBonus: 2 }).pct, 0);
     });
 

@@ -5,6 +5,7 @@
  * combate e Desfazer geral. Ações em mestre-actions.js; regras em mestre-rules.js. Só o mestre abre.
  */
 import { escapeHtml } from '../core/t20.js';
+import { postCard } from '../ui/chat.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { clock, endScene, passDays } from '../core/events.js';
@@ -17,6 +18,8 @@ import {
 } from './mestre-actions.js';
 import { GROUPS, hazard } from '../perigos/perigos-rules.js';
 import { triggerHazard, endHazard, activeHazards, setupChase } from '../perigos/perigos-actions.js';
+import { setupExtended } from '../perigos/estendido-actions.js';
+import { PLOTS, drawAdventure } from './aventura-rules.js';
 import { NAME_TABLES, GENDERS, DIFFICULTIES, rollNames } from './nomes-rules.js';
 import { PANEL_FILTERS, BATCH_MODES, filterRows, hpTone, clockText, combatLine } from './mestre-rules.js';
 
@@ -63,8 +66,8 @@ export class MestreApp extends ApplicationV2 {
       openRow: MestreApp.#onOpenRow, batch: MestreApp.#onBatch, condition: MestreApp.#onCondition, test: MestreApp.#onTest,
       endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
       runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
-      hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase,
-      names: MestreApp.#onNames, rename: MestreApp.#onRename,
+      hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase, extended: MestreApp.#onExtended,
+      adventure: MestreApp.#onAdventure, adventureChat: MestreApp.#onAdventureChat, names: MestreApp.#onNames, rename: MestreApp.#onRename,
       undo: MestreApp.#onUndo, removeCond: MestreApp.#onRemoveCond
     }
   };
@@ -74,8 +77,9 @@ export class MestreApp extends ApplicationV2 {
     this.actor = actor;
     this._hooks = [];
     this.selected = new Set();
-    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3, nomeRaca: 'humano', nomeGenero: '' };
+    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3, nomeRaca: 'humano', nomeGenero: '', enredo: '' };
     this.names = [];
+    this.adventure = null;
   }
 
   async _renderHTML() {
@@ -157,10 +161,12 @@ export class MestreApp extends ApplicationV2 {
           <datalist id="t20tk-ms-cds">${DIFFICULTIES.map(([cd, label]) => `<option value="${cd}" label="${label}"></option>`).join('')}</datalist></div>
         <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Quem vê <select name="rollMode">${ROLL_MODES.map(m => `<option value="${m.value}" ${sel(m.value, this.ui.rollMode)}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
           <label class="t20tk-bz-check"><input type="checkbox" name="secret" ${this.ui.secret ? 'checked' : ''}> CD secreta</label></div>
-        <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="test" ${chosen ? '' : 'disabled'}>${ico('dice')}Pedir aos marcados</button>
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="test" ${chosen ? '' : 'disabled'}>${ico('dice')}Pedir aos marcados</button>
+          <button type="button" class="t20tk-ui-button" data-action="extended" ${chosen ? '' : 'disabled'} data-tooltip="Vários sucessos antes de três falhas (JdA p. 222)">${ico('target')}Teste estendido</button></div>
       </section>
       ${this.#hazardHTML(all, chosen)}
       ${this.#namesHTML(chosen)}
+      ${this.#adventureHTML()}
       ${queueHTML}${fightHTML}${histHTML}`;
 
     const inScene = all.filter(r => !r.offScene).length;
@@ -207,6 +213,18 @@ export class MestreApp extends ApplicationV2 {
         ${this.names.length ? `<p class="t20tk-bz-meta">${this.names.map(escapeHtml).join(', ')}</p>` : ''}
         <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="names">${ico('dice')}Sortear</button>
           <button type="button" class="t20tk-ui-button" data-action="rename" ${chosen ? '' : 'disabled'} data-tooltip="Cada token de NPC marcado recebe um nome sorteado">${ico('check')}Dar aos marcados</button></div>
+      </section>`;
+  }
+
+  /** Enredo e cartas sorteadas (Baralho de Aventuras). */
+  #adventureHTML() {
+    const a = this.adventure;
+    return `<section class="t20tk-ms-sect" data-ms="aventura"><h4 class="t20tk-gr-sidehead">${ico('book2')}Aventura</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Enredo <select name="enredo"><option value="">Sortear</option>${Object.entries(PLOTS).map(([k, p]) => `<option value="${k}" ${sel(k, this.ui.enredo)}>${escapeHtml(p.label)}</option>`).join('')}</select></label></div>
+        ${a ? `<p class="t20tk-bz-meta"><b>${escapeHtml(a.label)}.</b> ${escapeHtml([a.text, a.note].filter(Boolean).join(' '))}</p>
+        <ol class="t20tk-ms-mini">${a.cards.map(c => `<li><span><b>${escapeHtml(c.card)}</b><small>${escapeHtml(`${c.typeLabel} · ${c.role}`)}</small></span></li>`).join('')}</ol>` : ''}
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="adventure">${ico('dice')}Sortear</button>
+          <button type="button" class="t20tk-ui-button" data-action="adventureChat" ${a ? '' : 'disabled'} data-tooltip="Só o mestre vê">${ico('check')}Mandar ao chat</button></div>
       </section>`;
   }
 
@@ -295,6 +313,12 @@ export class MestreApp extends ApplicationV2 {
   static #onRename() {
     return this.#run(() => renameTokens([...this.selected], { raca: this.ui.nomeRaca, genero: this.ui.nomeGenero }),
       r => (r.length ? r.map(x => `${x.antes}: ${x.nome}`).join(' · ') : 'Nenhum token de NPC entre os marcados.'));
+  }
+  static #onExtended() { return this.#run(() => setupExtended([...this.selected])); }
+  static #onAdventure() { this.adventure = drawAdventure(this.ui.enredo); this.render(); }
+  static #onAdventureChat() {
+    const a = this.adventure;
+    return a ? this.#run(() => postCard(null, { whisper: 'gm', tool: 'mestre', title: `Aventura: ${a.label}`, items: a.cards.map(c => ({ name: c.card, note: `${c.typeLabel} · ${c.role}` })), note: [a.text, a.note].filter(Boolean).join(' ') })) : null;
   }
   static #onChase() { return this.#run(() => setupChase([...this.selected])); }
   static #onEndScene() { return this.#run(() => endScene(), 'Cena encerrada.'); }

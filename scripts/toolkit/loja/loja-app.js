@@ -547,7 +547,7 @@ export class LojaApp extends ApplicationV2 {
     const bargain = !this.shop.barganha
       ? `<p class="t20tk-bz-note">${escapeHtml(this.shop.name)} não baixa os preços.</p>`
       : b
-        ? `<ul class="t20tk-gr-kv">${kv('dice', 'Diplomacia', String(b.total))}${kv('target', 'Vontade da loja', String(b.willTotal))}${kv('check', 'Desconto', b.pct ? `−${b.pct}%` : b.offended ? 'ofendido' : 'nenhum', b.pct ? 'ok' : b.offended ? 'error' : '')}</ul>`
+        ? `<ul class="t20tk-gr-kv">${kv('dice', 'Diplomacia', String(b.total))}${kv('target', 'Vontade da loja', String(b.willTotal))}${kv('check', 'Desconto', b.pct ? `−${b.pct}%` : b.offended ? 'ofendido' : b.cheated ? 'enganado' : 'nenhum', b.pct ? 'ok' : b.offended || b.cheated ? 'error' : '')}</ul>`
         : `<ul class="t20tk-gr-kv">${kv('dice', 'Diplomacia', sign(info.dipl.value + (Number(deal.extra) || 0)))}${kv('target', 'Vontade da loja', sign(this.shop.will))}<li>${ico('plus')}<span>Bônus extra</span><input type="number" name="extra" value="${Number(deal.extra) || 0}" step="1"></li></ul>
           <button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="barganha">${ico('dice')}Barganhar</button>`;
     const side = `<div class="t20tk-loja-counter t20tk-gr-sidebox"><h4 class="t20tk-gr-sidehead">${ico('dice')}Barganha</h4>${bargain}</div>
@@ -587,6 +587,7 @@ export class LojaApp extends ApplicationV2 {
         ${field('target', 'Vontade do negociante', `<input type="number" name="will" min="-10" max="40" step="1" value="${s.will}">`)}
         ${field('sun', 'Templo de (deus)', `<input type="text" name="temple" value="${escapeHtml(s.temple)}" placeholder="não é templo">`)}
         ${field('dice', 'Aceita barganha', toggle('barganha', s.barganha))}
+        ${field('dice', '<span title="Regra opcional de Aslavi (Coração de Rubi p. 49): 15% ou 30%; perder por 5 ou mais é ser enganado e comprar algo sem valor">Barganha intensa</span>', toggle('intense', s.intense, s.barganha ? '' : 'disabled'))}
         ${field('flask', 'Poções e pergaminhos', toggle('potions', s.potions))}
         ${field('wand', 'Itens mágicos', toggle('magic', s.magic))}
         ${field('scroll', 'Aba Magias', `${toggle('spells', s.spells, s.potions ? '' : 'disabled')}<select name="spellCircle" aria-label="Círculo máximo">${[1, 2, 3, 4, 5].map(c => `<option value="${c}" ${s.spellCircle === c ? 'selected' : ''}>até ${c}º</option>`).join('')}</select>`)}

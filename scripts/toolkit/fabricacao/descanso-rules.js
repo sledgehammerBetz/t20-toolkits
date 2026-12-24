@@ -9,7 +9,7 @@
  * - Pajem (JdA p. 54) e Estoico (p. 94): uma categoria acima, até luxuosa.
  * - Paranoico e Sono Ruim (Heróis de Arton): uma categoria abaixo; pior que ruim, 1 PV e 1 PM. Com Sono Ruim e já
  *   em 1 PV e 1 PM, nada.
- * - Vida Rústica (JdA p. 94) e Atrás das Linhas Inimigas (Heróis de Arton): nunca menos que o nível.
+ * - Rato das Ruas (goblin, JdA p. 23), Vida Rústica (p. 94) e Atrás das Linhas Inimigas (Heróis de Arton): nunca menos que o nível.
  * - Cuidados prolongados (JdA p. 117): +1 PV por nível. O sistema dobra a recuperação, o que só dá certo em condição
  *   normal; aqui vira o +1 por nível.
  * - Quem não se beneficia de alimentação (golem, osteon, Paladar infantil) não recebe o bônus dos pratos.
@@ -24,7 +24,7 @@ const MODIFIERS = Object.freeze({ [BAD]: 0.5, [NORMAL]: 1, [COMFORT]: 2, [LUXURY
 const FIXED = Object.freeze(['Criatura Artificial', 'Preço da Não Vida']);
 const UP = Object.freeze(['Pajem', 'Estoico']);
 const DOWN = Object.freeze(['Paranoico', 'Sono Ruim']);
-const FLOOR = Object.freeze(['Vida Rústica', 'Atrás das Linhas Inimigas']);
+const FLOOR = Object.freeze(['Rato das Ruas', 'Vida Rústica', 'Atrás das Linhas Inimigas']);
 const NO_FOOD = Object.freeze(['Criatura Artificial', 'Preço da Não Vida', 'Natureza Esquelética', 'Paladar infantil']);
 
 /** Habilidade que impede de aproveitar comida, ou ''. `has(nome)` diz se a ficha tem a habilidade. */
