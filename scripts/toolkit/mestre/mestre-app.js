@@ -20,6 +20,7 @@ import { GROUPS, hazard } from '../perigos/perigos-rules.js';
 import { triggerHazard, endHazard, activeHazards, setupChase } from '../perigos/perigos-actions.js';
 import { setupExtended, setupJourney } from '../perigos/estendido-actions.js';
 import { setupComplex } from '../perigos/complexos-actions.js';
+import { startDungeon } from '../perigos/masmorra-actions.js';
 import { PLOTS, drawAdventure } from './aventura-rules.js';
 import { NAME_TABLES, GENDERS, DIFFICULTIES, rollNames } from './nomes-rules.js';
 import { PANEL_FILTERS, BATCH_MODES, filterRows, hpTone, clockText, combatLine } from './mestre-rules.js';
@@ -67,7 +68,7 @@ export class MestreApp extends ApplicationV2 {
       openRow: MestreApp.#onOpenRow, batch: MestreApp.#onBatch, condition: MestreApp.#onCondition, test: MestreApp.#onTest,
       endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
       runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
-      hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase, complex: MestreApp.#onComplex, journey: MestreApp.#onJourney, extended: MestreApp.#onExtended,
+      hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase, complex: MestreApp.#onComplex, dungeon: MestreApp.#onDungeon, journey: MestreApp.#onJourney, extended: MestreApp.#onExtended,
       adventure: MestreApp.#onAdventure, adventureChat: MestreApp.#onAdventureChat, names: MestreApp.#onNames, rename: MestreApp.#onRename,
       undo: MestreApp.#onUndo, removeCond: MestreApp.#onRemoveCond
     }
@@ -200,7 +201,8 @@ export class MestreApp extends ApplicationV2 {
         <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="hazard" ${chosen ? '' : 'disabled'}>${ico('flame')}Disparar nos marcados</button>
           <button type="button" class="t20tk-ui-button" data-action="chase" ${chosen > 1 ? '' : 'disabled'} data-tooltip="Monta uma perseguição com os marcados">${ico('target')}Perseguição</button></div>
         <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="complex" ${chosen ? '' : 'disabled'} data-tooltip="Avalanche, sala esmagadora ou tempestade em alto mar, por rodadas (JdA p. 319)">${ico('flame')}Perigo complexo</button>
-          <button type="button" class="t20tk-ui-button" data-action="journey" ${chosen ? '' : 'disabled'} data-tooltip="Viagem resolvida em poucos testes (JdA p. 320)">${ico('map')}Jornada</button></div>
+          <button type="button" class="t20tk-ui-button" data-action="journey" ${chosen ? '' : 'disabled'} data-tooltip="Viagem resolvida em poucos testes (JdA p. 320)">${ico('map')}Jornada</button>
+          <button type="button" class="t20tk-ui-button" data-action="dungeon" ${chosen ? '' : 'disabled'} data-tooltip="Dado de encontro, barulho, segmentos de tempo e noite de sono (Heróis de Arton p. 310)">${ico('map')}Masmorra</button></div>
         ${running.length ? `<ol class="t20tk-ms-mini">${running.map(x => `<li><span><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.text)}</small></span>
           <button type="button" class="t20tk-ui-button" data-action="endHazard" data-uuid="${escapeHtml(x.uuid)}" data-id="${x.id}" data-tooltip="Acabou: tira o andamento e as condições dele">${ico('check')}Encerrar</button></li>`).join('')}</ol>` : ''}
       </section>`;
@@ -324,6 +326,7 @@ export class MestreApp extends ApplicationV2 {
     return a ? this.#run(() => postCard(null, { whisper: 'gm', tool: 'mestre', title: `Aventura: ${a.label}`, items: a.cards.map(c => ({ name: c.card, note: `${c.typeLabel} · ${c.role}` })), note: [a.text, a.note].filter(Boolean).join(' ') })) : null;
   }
   static #onComplex() { return this.#run(() => setupComplex([...this.selected])); }
+  static #onDungeon() { return this.#run(() => startDungeon([...this.selected])); }
   static #onJourney() { return this.#run(() => setupJourney([...this.selected])); }
   static #onChase() { return this.#run(() => setupChase([...this.selected])); }
   static #onEndScene() { return this.#run(() => endScene(), 'Cena encerrada.'); }

@@ -14,6 +14,7 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { MANEUVERS } from '../testes/testes-rules.js';
+import { aimRow } from '../combate/criticos-actions.js';
 import { d20Status } from './mesa-rules.js';
 import {
   TOOL_KINDS, TOOL_EFFECTS, toolEffectData, relevantKinds, maneuverModifier, naturalReach, weaponReach,
@@ -52,14 +53,14 @@ export async function ensureToolEffects(actor, kinds) {
 const ALIVE_BLOCK = ['morto', 'inconsciente', 'dead', 'unconscious'];
 
 /** Retângulo do token em quadrados: { x, y, w, h }. */
-function rectOf(token) {
+export function rectOf(token) {
   const doc = token.document ?? token;
   const grid = canvas.grid;
   const { i, j } = grid.getOffset({ x: doc.x + 1, y: doc.y + 1 });
   return { x: j, y: i, w: Math.max(1, Math.round(Number(doc.width) || 1)), h: Math.max(1, Math.round(Number(doc.height) || 1)) };
 }
 
-const standing = token => {
+export const standing = token => {
   const a = token.actor;
   if (!a) return false;
   if (ALIVE_BLOCK.some(s => a.statuses?.has?.(s))) return false;
@@ -174,6 +175,7 @@ async function onAbilityDialog(app, html) {
     list.insertAdjacentHTML('beforeend', rowHtml(e, notes[k]));
   }
   if (kinds.includes('manobra')) maneuverRow(app, list, item);
+  if (have.mira && have.miraCabeca && kinds.includes('mira')) aimRow(app, list, { actor, limb: inputFor(form, have.mira), head: inputFor(form, have.miraCabeca) });
   // Dano máximo e mínimo não andam juntos.
   const maxIn = have.max && inputFor(form, have.max), minIn = have.min && inputFor(form, have.min);
   if (maxIn && minIn) {

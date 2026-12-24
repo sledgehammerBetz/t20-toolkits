@@ -102,6 +102,9 @@ export function classifyRecipe(entry) {
   };
 }
 
+/** Matéria-prima (TC) de uma receita: os ingredientes da Culinária avançada (`material`), ou um terço do preço. */
+export const recipeCost = (recipe, o = {}) => (Number.isFinite(recipe?.material) ? toTC(recipe.material) : materialCost(recipe?.price, o));
+
 /** Matéria-prima em TC: um terço do preço (T$) de cada unidade. `half` = Catalisador Instável. */
 export function materialCost(price, { units = 1, half = false } = {}) {
   const tc = toTC(((Number(price) || 0) * Math.max(1, units)) / 3);
@@ -118,7 +121,8 @@ export function craftCheck(recipe, { units = 1, tools = true, meal = {}, fast = 
   const mods = [];
   if (recipe?.kind === 'prato') {
     // Pratos especiais (JdA p. 162): até cinco pratos com −5; Gororoba e Água no Feijão tiram a penalidade.
-    const { penalty } = mealBatch(units, meal);
+    // Culinária avançada (`group`): uma fornada já serve o grupo.
+    const { penalty } = recipe.group ? { penalty: 0 } : mealBatch(units, meal);
     if (penalty) mods.push({ label: `${units} pratos`, value: penalty });
   } else if (units > 1) mods.push({ label: 'Duas unidades', value: TWO_UNITS_PENALTY });
   if (fast && canFast(recipe)) mods.push({ label: FAST_LABEL, value: FAST_PENALTY });
@@ -199,14 +203,14 @@ export const FOOD_FLAG = 'food';
  * - um efeito "do dia", que guarda o benefício (o descanso lê `restPV`/`restPM` dele);
  * - se houver dado de bônus, um efeito opcional "no uso" para testes, que aparece desmarcado na janela de rolagem do sistema.
  */
-export function foodEffects({ name, img = '', description = '', benefit, worldTime = 0, origin = null, moduleId = 't20-toolkit' }) {
+export function foodEffects({ name, img = '', description = '', benefit, changes = [], worldTime = 0, origin = null, moduleId = 't20-toolkit' }) {
   const until = worldTime + DAY_SECONDS;
   const duration = { seconds: DAY_SECONDS, startTime: worldTime };
   const flag = extra => ({ [moduleId]: { [FOOD_FLAG]: { name, until, ...extra } } });
   const lines = benefitLines(benefit);
   const out = [{
     name: `Refeição do dia: ${name}`, img: img || 'icons/consumables/food/bowl-stew-brown.webp', origin, disabled: false, transfer: false,
-    duration, changes: [], description: `${lines.length ? `<p><b>${lines.join('; ')}.</b></p>` : ''}${description}`,
+    duration, changes, description: `${lines.length ? `<p><b>${lines.join('; ')}.</b></p>` : ''}${description}`,
     flags: flag({ day: true, restPV: benefit?.restPV || 0, restPM: benefit?.restPM || 0, tempPV: benefit?.tempPV || 0, tempPM: benefit?.tempPM || 0 })
   }];
   if (benefit?.testDie) {

@@ -447,12 +447,11 @@ export async function requestOpposed({ actor = null, target = null, pair = null,
   if (!a || !b) throw new Error('T20 Toolkit: selecione quem testa e marque o oponente.');
   const man = maneuver ?? p?.maneuver ?? '';
   if (man) { skill ??= 'luta'; targetSkill ??= 'luta'; }
-  const ka = skill ?? p?.a;
+  const value = (doc, k) => Number(docActor(doc)?.system?.pericias?.[k]?.value) || 0;
+  let ka = skill ?? p?.a;
+  if (!skill && p?.aOr && value(a, p.aOr) > value(a, ka)) ka = p.aOr;
   let kb = targetSkill ?? p?.b ?? ka;
-  if (!targetSkill && p?.bOr) {
-    const value = k => Number(docActor(b)?.system?.pericias?.[k]?.value) || 0;
-    if (value(p.bOr) > value(kb)) kb = p.bOr;
-  }
+  if (!targetSkill && p?.bOr && value(b, p.bOr) > value(b, kb)) kb = p.bOr;
   if (!ka) throw new Error('T20 Toolkit: escolha a perícia (skill) ou um par (pair).');
   const sa = sideOf(a, ka), sb = sideOf(b, kb);
   let follow = '';

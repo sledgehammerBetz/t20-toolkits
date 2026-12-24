@@ -1,0 +1,134 @@
+/**
+ * Combate avançado e campanha avançada (Heróis de Arton cap. 4): efeitos críticos, falhas críticas, morte alternativa,
+ * lesões, Desafiando a Morte, ataques de oportunidade, masmorra, papéis, objetivos heroicos e culinária.
+ * Personagem: Con 2. As regras da mesa voltam ao que eram no fim.
+ */
+import { tk, makeActor, cleanup } from '../helpers.js';
+
+const last = flag => game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.[flag]);
+
+export function combateBatch(context) {
+  const { describe, it, assert, before, after } = context;
+
+  describe('Combate avançado', function () {
+    this.timeout(30000);
+    let C, CA, M, MA, O, D, DA, P, PA, K, T, bia, saved;
+
+    before(async () => {
+      [C, CA, M, MA, O, D, DA, P, PA, K, T] = await Promise.all(['combate/criticos-rules.js', 'combate/criticos-actions.js', 'combate/morte-rules.js', 'combate/morte-actions.js',
+        'combate/oportunidade-rules.js', 'perigos/masmorra-rules.js', 'perigos/masmorra-actions.js', 'grupo/papeis-rules.js', 'grupo/papeis-actions.js', 'fabricacao/culinaria-rules.js', 'core/table-rules.js'].map(tk));
+      saved = game.settings.get('t20-toolkit', T.TABLE_RULES_SETTING);
+      bia = await makeActor('Bia', { attrs: { con: 2 }, system: { attributes: { pv: { value: 20, max: 20 } } } });
+    });
+    after(async () => {
+      await game.settings.set('t20-toolkit', T.TABLE_RULES_SETTING, saved);
+      await cleanup();
+    });
+
+    it('tabelas: 100 falhas críticas e efeito em toda combinação', () => {
+      assert.lengthOf(C.FUMBLES, 100);
+      for (let n = 1; n <= 100; n++) assert.ok(C.fumbleAt(n)?.text, `falha ${n}`);
+      for (const col of Object.keys(C.DAMAGE_COLUMNS)) for (const part of Object.keys(C.PARTS)) for (let r = 0; r <= 5; r++) assert.isNotEmpty(C.critEffects(col, part, r), `${col} ${part} ${r}`);
+      assert.isNull(C.resolveCritical({ crit: true }), 'crítico comum, sem a regra e sem mirar');
+    });
+
+    it('cartões de crítico e de falha crítica', async () => {
+      const crit = await CA.postCritical(bia, { mirar: 'braco', tipos: ['corte'], mult: 3 });
+      assert.equal(CA.hitCardOf(crit).rows[0].part, 'braco');
+      const fumble = await CA.postFumble(bia, 50);
+      assert.equal(CA.hitCardOf(fumble).rows[0].lines[0].n, 50);
+    });
+
+    it('morte: CD e resultados da tabela', () => {
+      const s = M.fallDown(M.dyingState({}, 1));
+      assert.equal(M.deathDC(s), 10);
+      assert.equal(M.deathDC({ ...M.fallDown(s), testes: 2 }), 16);
+      assert.deepEqual([0, 5, 9, 10, 15].map(n => M.deathOutcome(n, 10)), ['morre', 'lesao', 'continua', 'estavel', 'acorda']);
+      assert.equal(M.dyingState({ cena: 1, quedas: 3 }, 2).quedas, 0, 'cena nova zera');
+    });
+
+    it('morte alternativa: para em 0 PV, cai inconsciente e o dano pede o teste', async () => {
+      await T.setTableRules({ altDeath: true, injuries: 'lesao', defyDeath: false });
+      await bia.update({ 'system.attributes.pv.value': 0 }, { [MA.OPT]: true });
+      assert.isTrue(await MA.onDown(bia, { before: 8, after: -3 }));
+      assert.equal(bia.system.attributes.pv.value, 0);
+      assert.isTrue(bia.statuses.has('inconsciente'));
+      assert.isTrue(await MA.onDown(bia, { before: 0, after: -3 }));
+      assert.equal(last('morteCartao').flags['t20-toolkit'].morteCartao.cd, 10);
+    });
+
+    it('lesões: −2 por lesão, e a noite recupera', async () => {
+      const base = bia.system.pericias.atle.value;
+      await MA.setInjuries(bia, 2);
+      assert.equal(bia.system.pericias.atle.value, base - 4);
+      assert.equal(bia.effects.filter(e => e.flags['t20-toolkit']?.lesoes).length, 1, 'um efeito só, com contador');
+      await MA.setInjuries(bia, M.healInjuries(MA.injuriesOf(bia), { care: true }));
+      assert.equal(MA.injuriesOf(bia), 0);
+      assert.equal(bia.system.pericias.atle.value, base);
+    });
+
+    it('Desafiando a Morte: fora da cena, ou +2 no limite de PM', async () => {
+      await T.setTableRules({ altDeath: false, injuries: 'off', defyDeath: true });
+      assert.isTrue(await MA.onDown(bia, { before: 5, after: -20, dead: true }));
+      assert.isFalse(bia.statuses.has('morto'), 'não morre');
+      assert.equal(MA.defyLimit(bia), 0);
+      await MA.defyDeath(bia);
+      assert.equal(MA.defyLimit(bia), 2);
+    });
+
+    it('oportunidade: quem provoca, alcance e usos', () => {
+      assert.equal(O.provokes({ type: 'arma', system: { proposito: 'disparo' } }), 'distancia');
+      assert.equal(O.provokes({ type: 'arma', system: { proposito: 'disparo' } }, ['Disparo Preciso']), '');
+      assert.equal(O.provokes({ type: 'magia', system: { ativacao: { execucao: 'reaction' } } }), '');
+      const sq = (x, y) => ({ x, y, w: 1, h: 1 }), enemy = [{ id: 'a', rect: sq(5, 5), reach: 1 }];
+      assert.lengthOf(O.threatsAt(sq(6, 6), enemy), 1);
+      assert.lengthOf(O.threatsAt(sq(7, 6), enemy), 0);
+      assert.lengthOf(O.threatsLeft([sq(6, 6), sq(7, 6), sq(8, 6)], enemy), 1, 'saiu');
+      assert.lengthOf(O.threatsLeft([sq(8, 6), sq(7, 6), sq(6, 6)], enemy), 0, 'só entrou');
+      assert.deepEqual([4, 5, 11, 17].map(nd => O.attacksPerRound({ type: 'npc', nd })), [1, 2, 3, 4]);
+    });
+
+    it('masmorra: dado, tempo e cartão', async () => {
+      assert.deepEqual(Object.keys(D.NOISES).map(D.noiseDie), [8, 6, 4, 3]);
+      assert.equal(D.nightDie({ openings: 3 }), 3);
+      const message = await DA.startDungeon([bia.uuid]);
+      await DA.dungeonStep(message, { op: 'barulho', id: 'barulhento' });
+      await DA.dungeonStep(message, { op: 'entrar' });
+      const s = await DA.dungeonStep(message, { op: 'tempo', id: 'muitoLonga' });
+      assert.equal(s.noise, 'padrao', 'volta ao padrão');
+      assert.equal(s.due, 1, 'seis segmentos: uma cena');
+    });
+
+    it('papel: um por personagem, com o bônus na ficha', async () => {
+      await T.setTableRules({ groupRoles: true, heroicGoals: true });
+      const base = bia.system.pericias.inic.value;
+      await PA.setRole(bia, 'xerife');
+      assert.equal(bia.system.pericias.inic.value, base + 1);
+      await PA.setRole(bia, 'advogado');
+      assert.equal(bia.system.pericias.inic.value, base);
+      await PA.setRole(bia, '');
+      assert.equal(PA.roleOf(bia), '');
+    });
+
+    it('objetivo heroico: benefício uma vez por aventura e penalidade até o fim dela', async () => {
+      const base = bia.system.attributes.defesa.value;
+      await PA.setGoal(bia, { tipo: 'salvacao', texto: 'Libertar o irmão' });
+      await PA.goalBenefit(bia);
+      assert.equal(bia.system.attributes.defesa.value, base + 2);
+      assert.include(P.benefitBlock(PA.goalOf(bia)), 'já foi usado');
+      await PA.goalPenalty(bia);
+      assert.isTrue(bia.statuses.has('vulneravel'));
+      await PA.endGoalAdventure(bia);
+      assert.isFalse(bia.statuses.has('vulneravel'));
+      assert.equal(P.benefitBlock(PA.goalOf(bia)), '');
+    });
+
+    it('culinária: custo, CD, tempero e bônus fixos do prato', () => {
+      const r = K.dishRecipe({ kind: 'prato', name: 'Assado de Carnes', price: 60, dc: 15 }, { spice: true });
+      assert.deepEqual([r.dc, r.material, r.group], [30, 156, true]);
+      assert.equal(K.dishChanges('Bolo de Cenoura', { plus: 1 })[0].value, '3');
+      assert.equal(K.dishOf('Batata Ambiciosa').dc, 15, 'nome do sistema');
+      assert.equal(K.spiceBenefit({ tempPV: 10 }).tempPV, 15);
+    });
+  });
+}

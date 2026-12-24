@@ -148,7 +148,7 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 ![Fabricação, lista](img/fabricacao-lista.webp)
 
-**Refeições:** os pratos especiais do inventário com o benefício de cada um. **Comer** aplica o efeito do dia; **Novo dia** encerra as refeições.
+**Refeições:** os pratos especiais do inventário com o benefício de cada um. **Comer** aplica o efeito do dia (os bônus fixos, como +2 em Percepção do bolo de cenoura, entram na ficha); **Bom de Garfo** permite dois pratos; **Novo dia** encerra as refeições.
 
 **Descanso:** o descanso do sistema (na ficha, no Grupo ou no Painel do Mestre) passa a olhar as habilidades de cada um. Golem e osteon ficam sempre em condição normal e não aproveitam comida; **Pajem** e **Estoico** sobem uma categoria; **Descanso Natural** faz o relento valer como confortável; **Vida Rústica** e **Rato das Ruas** (goblin) nunca ficam abaixo do nível; **Paranoico** e **Sono Ruim** descem uma categoria; dormir só de **Camisolão** vira luxuosa. Escolha a condição do lugar, sem compensar à mão: o cartão diz o que mudou. Cuidados prolongados somam 1 PV por nível, como no livro (o sistema dobrava a recuperação).
 
@@ -344,6 +344,7 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Teste estendido:** marque quem participa e diga a tarefa, a complexidade (3, 5 ou 7 sucessos antes de três falhas) e a CD. Escolha até três perícias, com os sucessos exigidos em cada, ou nenhuma para o teste aberto, em que cada perícia só vale uma vez. Se quiser, a CD sobe a cada teste ou a cada falha e quem falha sofre dano. O cartão no chat tem um botão por participante, um teste por rodada, e se fecha no sucesso ou na falha total.
 - **Jornada:** a viagem resolvida em poucos testes (JdA p. 320). Escolha o tamanho e o terreno. A cada falha, todos perdem 2d6 PV; com três, todos ficam com −1 PM máximo por nível até *Fim da aventura*.
 - **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar, por rodadas (JdA p. 319). Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
+- **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
 - **Aventura:** sorteia um enredo e as cartas que ele pede, como no Baralho de Aventuras. Dá para escolher o enredo e mandar o resultado ao chat só para o mestre.
 - **Nomes:** sorteia nomes por raça e gênero (12 raças) e, com **Dar aos marcados**, renomeia os tokens de NPC marcados.
 - **Ritmo:** Encerrar cena, Descanso e Passar os dias.
@@ -367,6 +368,16 @@ Só o mestre. Crie cômodos e mobílias de base, construções de domínio, ativ
 Só o mestre. Na seção Mesa: o cartão de dano tem **Desfazer** e, depois de desfeito, **Refazer**; a rolagem trocada pelo chat ganha o resultado original riscado; e, ao posicionar a área de uma magia, **Alt + roda do mouse** aumenta ou diminui o molde.
 
 As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
+
+**Combate avançado** (Heróis de Arton, cap. 4), cada regra com a sua chave, todas desligadas de início:
+
+- **Efeitos críticos** e **Ataques mirados:** o crítico sorteia parte do corpo e severidade; a linha **Mirar** na janela do ataque escolhe a parte. O cartão tem o botão que aplica a condição ou o ferimento.
+- **Falhas críticas:** o 1 natural rola na tabela de d%, em todo ataque ou só no primeiro da rodada.
+- **Ataques de oportunidade:** o chat avisa quem pode atacar quando alguém ao alcance atira, conjura, se levanta, usa um item complexo ou sai de um quadrado ameaçado, e conta os usos da rodada. O ataque é rolado na ficha.
+- **Morte alternativa**, **Lesões** e **Desafiando a Morte:** trocam a queda a 0 PV dos personagens; os cartões trazem o teste de Constituição e os primeiros socorros.
+- **Defesa Épica**, **Armas leves e ágeis** e **Lancinante revisado:** o sistema já faz, mas escondia a opção.
+
+**Campanha avançada:** **Papéis no grupo** e **Objetivos heroicos** (botões na janela Grupo, aba Membros) e **Culinária avançada** (custo, CD e Tempero especial por prato, na Fabricação).
 
 **Distinções:** o compêndio do sistema traz os poderes de distinção da edição anterior ao Jogo do Ano. Quando a versão atual da mesma distinção está nos compêndios do mundo, o Planejador mostra só ela; a regra opcional **Distinções da edição original** mostra as duas. Alguns poderes desse compêndio têm efeito diferente do próprio texto (bônus menor, efeito que nunca desliga, PM cobrados em dobro): o Toolkit corrige o poder ao entrar na ficha e, nas fichas que já tinham, uma vez, com um cartão só para o mestre dizendo o que mudou.
 

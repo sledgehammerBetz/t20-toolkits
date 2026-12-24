@@ -129,6 +129,36 @@ export async function applyCondition(ref, id, opts = {}) {
   return applyNow(actor, id, opts);
 }
 
+/** Duração escrita (ou já lida), com os dados rolados. Sem duração: null. */
+async function readDuration(duracao) {
+  const parsed = typeof duracao === 'string' ? parseDuration(duracao) : duracao;
+  if (duracao && !parsed) throw new Error(`T20 Toolkit: não entendi a duração "${duracao}".`);
+  if (!parsed?.formula) return parsed;
+  const roll = await new Roll(parsed.formula).evaluate();
+  return { ...parsed, formula: undefined, n: Math.max(1, roll.total) * (parsed.per ?? 1) };
+}
+
+/** Põe a duração nos dados de um efeito. `owner`: de quem é o "próximo turno". */
+async function writeDuration(data, parsed, owner) {
+  const d = durationData(parsed, nowState());
+  data.duration = { ...(data.duration ?? {}), rounds: null, turns: null, seconds: null, ...d.duration };
+  data.flags = foundry.utils.mergeObject(data.flags ?? {}, { tormenta20: { durationScene: d.scene } });
+  if (d.dia !== null) foundry.utils.setProperty(data, `flags.${MODULE_ID}.${DAY_FLAG}`, d.dia);
+  if (d.turn) data.flags = foundry.utils.mergeObject(data.flags, expiryFlags(untilNext(turnOf(owner), d.turn)));
+  return data;
+}
+
+/** Cria um efeito qualquer (não é condição) com uma duração escrita como a das condições. Só o dono da ficha ou o mestre. */
+export async function applyTimedEffect(ref, data, duracao) {
+  const actor = await actorFrom(ref);
+  if (!actor) throw new Error('T20 Toolkit: personagem não encontrado.');
+  const effect = foundry.utils.mergeObject({ flags: { tormenta20: { onuse: false } } }, data);
+  const parsed = await readDuration(duracao);
+  if (parsed) await writeDuration(effect, parsed, actor);
+  const [created] = await actor.createEmbeddedDocuments('ActiveEffect', [effect]);
+  return created ?? null;
+}
+
 async function applyNow(actor, id, { duracao = null, origem = null, turnoDe = null, ignorarImunidade = false } = {}) {
   const status = statusEffect(id);
   if (!ignorarImunidade) {
@@ -136,28 +166,13 @@ async function applyNow(actor, id, { duracao = null, origem = null, turnoDe = nu
     if (systemImmune(actor.system?.tracos?.ic?.value, id, category)) return { applied: false, immune: 'sistema' };
     if (isTemporarilyImmune(actor, id)) return { applied: false, immune: 'temporaria' };
   }
-  let parsed = typeof duracao === 'string' ? parseDuration(duracao) : duracao;
-  if (duracao && !parsed) throw new Error(`T20 Toolkit: não entendi a duração "${duracao}".`);
-  if (parsed?.formula) {
-    const roll = await new Roll(parsed.formula).evaluate();
-    parsed = { ...parsed, formula: undefined, n: Math.max(1, roll.total) * (parsed.per ?? 1) };
-  }
+  const parsed = await readDuration(duracao);
   if (!parsed && actor.statuses?.has?.(id)) return { applied: false, already: true };
   const effect = await ActiveEffect.implementation.fromStatusEffect(id);
   const data = effect.toObject();
   delete data._id;
   if (origem) data.origin = origem;
-  const now = nowState();
-  const d = durationData(parsed, now);
-  if (parsed) {
-    data.duration = { ...(data.duration ?? {}), rounds: null, turns: null, seconds: null, ...d.duration };
-    data.flags = foundry.utils.mergeObject(data.flags ?? {}, { tormenta20: { durationScene: d.scene } });
-    if (d.dia !== null) foundry.utils.setProperty(data, `flags.${MODULE_ID}.${DAY_FLAG}`, d.dia);
-    if (d.turn) {
-      const owner = turnoDe ? (await actorFrom(turnoDe)) ?? actor : actor;
-      data.flags = foundry.utils.mergeObject(data.flags, expiryFlags(untilNext(turnOf(owner), d.turn)));
-    }
-  }
+  if (parsed) await writeDuration(data, parsed, turnoDe ? (await actorFrom(turnoDe)) ?? actor : actor);
   const [created] = await actor.createEmbeddedDocuments('ActiveEffect', [data]);
   emit('conditionApplied', { actor, id, effect: created ?? null, duration: parsed ?? null, writer: true });
   return { applied: !!created, effect: created?.uuid ?? null, duration: parsed ?? null };

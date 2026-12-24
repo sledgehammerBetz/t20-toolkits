@@ -11,12 +11,13 @@ import { skillSubstitutes, textBonuses, testParts, fixedBonus, allFixed, testFor
 import { coinsOf, totalTC, formatTC, pay } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
-  CRAFT_SKILLS, craftTime, craftSeconds, canFast, UNSTABLE, classifyRecipe, materialCost, craftCheck, canUnstable, craftedName,
+  CRAFT_SKILLS, craftTime, craftSeconds, canFast, UNSTABLE, classifyRecipe, materialCost, recipeCost, craftCheck, canUnstable, craftedName,
   foodBenefit, isSpecialFood, benefitLines, foodEffects, foodFlag, expiredFood, restBonus, tempAfter,
   canQuickSynthesis, craftUnits, magicRights, magicRecipe, magicAllowed, magicMaterialCost, augmentTag, bakeDamage,
   planHours, planTotals, planTimeText, planSeconds, planTake
 } from './fabricacao-rules.js';
 import { mealBatch, MAX_MEALS } from './forja-rules.js';
+import { SPICE, dishOf, dishRecipe, dishChanges, spiceBenefit } from './culinaria-rules.js';
 import { restPlan, noFoodReason, tiredByArmor } from './descanso-rules.js';
 import { isEquipped } from '../melhorias/acessorios.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -95,6 +96,7 @@ export function crafterInfo(actor) {
     rights: magicRights(actorPowers(actor).map(p => p.name)),
     level: actorLevel(actor) || 1,
     fastCraft: !!getTableRules().fastCraft,
+    cooking: !!getTableRules().advancedCooking,
     money: totalTC(coinsOf(actor)),
     pm: pmNow(actor)
   };
@@ -151,7 +153,10 @@ const chanceFor = (take, dc, bonus) => (take === 'zero' ? 100 : take === 'ten' ?
 /* ---------- fabricar ---------- */
 
 /** Receita como está agora no diálogo: poções recalculam preço e CD com os aprimoramentos escolhidos. */
-const currentRecipe = (base, spell, c) => (base.spellId && spell ? magicRecipe(spell, base.kind, { chosen: c.aug }) : base);
+const currentRecipe = (base, spell, c, info) => (base.spellId && spell ? magicRecipe(spell, base.kind, { chosen: c.aug }) : tableRecipe(base, info, { spice: c.spice }));
+
+/** Receita pelas regras da mesa: com a Culinária avançada, custo e CD de cada prato (Heróis de Arton p. 307). */
+export const tableRecipe = (recipe, info, o = {}) => (info?.cooking ? dishRecipe(recipe, o) : recipe);
 
 /** Unidades e matéria-prima (TC) com as escolhas `c`. */
 function craftAmount(recipe, info, c) {
@@ -159,6 +164,7 @@ function craftAmount(recipe, info, c) {
   if (recipe.kind === 'prato') {
     // Até cinco pratos; com Água no Feijão, cinco pelo custo de um (JdA p. 90 e 162).
     const units = Math.max(1, Math.min(MAX_MEALS, Number(c.units) || 1));
+    if (recipe.group) return { unstable: false, units, cost: recipeCost(recipe) };
     const { paidUnits } = mealBatch(units, info.meal ?? {});
     return { unstable: false, units, cost: materialCost(recipe.price, { units: paidUnits }) };
   }
@@ -174,10 +180,10 @@ function craftAmount(recipe, info, c) {
  * Catalisador Instável. Devolve as escolhas ou null.
  */
 async function confirmCraft(actor, base, info, spell = null) {
-  const c = { skill: null, text: {}, extra: 0, units: 1, synthesis: info.sintese, tools: info.tools[base.skill], take: 'ten', pay: true, unstable: false, fast: false, aug: {} };
+  const c = { skill: null, text: {}, extra: 0, units: tableRecipe(base, info).group ? MAX_MEALS : 1, spice: false, synthesis: info.sintese, tools: info.tools[base.skill], take: 'ten', pay: true, unstable: false, fast: false, aug: {} };
   const gm = !!game.user?.isGM;
   const body = () => {
-    const recipe = currentRecipe(base, spell, c);
+    const recipe = currentRecipe(base, spell, c, info);
     const { unstable, units, cost } = craftAmount(recipe, info, c);
     const test = craftTest(actor, recipe, c);
     const enough = info.money >= cost;
@@ -210,7 +216,8 @@ async function confirmCraft(actor, base, info, spell = null) {
       ${augs}
       <div class="t20tk-wz-chips">
         ${recipe.kind === 'prato'
-          ? `<label class="t20tk-pl-field">Pratos <select name="meals">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(c.units) === n ? 'selected' : ''}>${n}</option>`).join('')}</select> <small>(mais de um: −5 no teste, paga todos${info.meal?.gororoba ? '; Gororoba: dois sem −5' : ''}${info.meal?.feijao ? '; Água no Feijão: cinco sem −5, pelo custo de um' : ''})</small></label>`
+          ? `<label class="t20tk-pl-field">Pratos <select name="meals">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(c.units) === n ? 'selected' : ''}>${n}</option>`).join('')}</select> <small>(${recipe.group ? `uma fornada serve até cinco pessoas: Culinária avançada, Heróis de Arton p. 307)</small></label>
+            <label class="t20tk-bz-check"><input type="checkbox" name="spice" ${c.spice ? 'checked' : ''}> Tempero especial (CD +${SPICE.dc}, T$ ${SPICE.price} de especiarias)</label>` : `mais de um: −5 no teste, paga todos${info.meal?.gororoba ? '; Gororoba: dois sem −5' : ''}${info.meal?.feijao ? '; Água no Feijão: cinco sem −5, pelo custo de um' : ''})</small></label>`}`
           : `<label class="t20tk-bz-check"><input type="checkbox" name="two" ${c.units > 1 ? 'checked' : ''} ${unstable ? 'disabled' : ''}> Duas unidades (−5 no teste, paga as duas)</label>`}
         ${info.sintese && canQuickSynthesis(recipe) ? `<label class="t20tk-bz-check"><input type="checkbox" name="synthesis" ${c.synthesis ? 'checked' : ''} ${unstable ? 'disabled' : ''}> Síntese Rápida (o dobro de doses, paga cada uma)</label>` : ''}
         ${info.fastCraft && canFast(recipe) ? `<label class="t20tk-bz-check" title="Regra opcional: Fabricação acelerada (Tormenta20 1ª edição, p. 121)"><input type="checkbox" name="fast" ${c.fast ? 'checked' : ''} ${unstable ? 'disabled' : ''}> Tempo menor: ${craftTime(recipe, { fast: true })} em vez de ${craftTime(recipe)} (${sign(FAST_PENALTY)} no teste)</label>` : ''}
@@ -240,7 +247,7 @@ async function confirmCraft(actor, base, info, spell = null) {
     rejectClose: false,
     buttons: [
       { action: 'go', label: 'Fabricar', default: true, callback: () => {
-        const recipe = currentRecipe(base, spell, c);
+        const recipe = currentRecipe(base, spell, c, info);
         if (recipe.kind === 'pocao' && recipe.pm > info.level && !gm) { ui.notifications.warn(`A poção passa do seu limite de gasto de PM (${info.level}).`); return null; }
         return { ...c, recipe, ...craftAmount(recipe, info, c), test: craftTest(actor, recipe, c) };
       } },
@@ -283,13 +290,13 @@ async function rollCraft(actor, recipe, test, take, { quietTen = false, system =
  * Dados do item fabricado. Comidas perdem o efeito "no uso" transferido do compêndio (o bônus só vale depois de comer,
  * e aí vem da refeição do dia); quem tem Mestre Cuca deixa a marca no prato.
  */
-export function craftedItemData(source, recipe, { units = 1, mestreCuca = false, unstable = false, actorName = '' } = {}) {
+export function craftedItemData(source, recipe, { units = 1, mestreCuca = false, tempero = false, unstable = false, actorName = '' } = {}) {
   const data = foundry.utils.deepClone(source);
   delete data._id;
   data.name = craftedName(data.name, { unstable });
   foundry.utils.setProperty(data, 'system.qtd', units);
   if (recipe.kind === 'prato') data.effects = (data.effects ?? []).filter(e => !(e.transfer && e.flags?.tormenta20?.onuse));
-  foundry.utils.setProperty(data, `flags.${MODULE_ID}.crafted`, { by: actorName, kind: recipe.kind, mestreCuca: recipe.kind === 'prato' && mestreCuca, unstable });
+  foundry.utils.setProperty(data, `flags.${MODULE_ID}.crafted`, { by: actorName, kind: recipe.kind, mestreCuca: recipe.kind === 'prato' && mestreCuca, tempero: recipe.kind === 'prato' && tempero, unstable });
   return data;
 }
 
@@ -360,7 +367,7 @@ export function magicItemData(spell, recipe, { units = 1, unstable = false, acto
 
 /** Mesmo item já na ficha (mesmo nome, mesma marca de Mestre Cuca e mesmos aprimoramentos), para empilhar. */
 function stackTarget(actor, data) {
-  const mark = d => { const f = d?.flags?.[MODULE_ID]?.crafted ?? {}; return `${!!f.mestreCuca}|${f.augments ?? ''}`; };
+  const mark = d => { const f = d?.flags?.[MODULE_ID]?.crafted ?? {}; return `${!!f.mestreCuca}|${!!f.tempero}|${f.augments ?? ''}`; };
   const want = mark(data);
   return [...actor.items].find(i => i.type === 'consumivel' && i.name === data.name && mark(i) === want) ?? null;
 }
@@ -371,7 +378,7 @@ function stackTarget(actor, data) {
  */
 export async function craftRecipe(actor, base, { spell = null } = {}) {
   if (!actor?.isOwner) return ui.notifications.warn('Você não pode alterar esta ficha.');
-  if (!base.priced && !game.user.isGM) return ui.notifications.warn(`${base.name} não tem preço no compêndio: combine o custo com o mestre.`);
+  if (!base.priced && !game.user.isGM && !(getTableRules().advancedCooking && dishOf(base.name))) return ui.notifications.warn(`${base.name} não tem preço no compêndio: combine o custo com o mestre.`);
   const info = crafterInfo(actor);
   if (base.spellId) {
     spell ??= actor.items.get(base.spellId);
@@ -412,14 +419,14 @@ export async function craftRecipe(actor, base, { spell = null } = {}) {
   else {
     const source = await fromUuid(recipe.uuid);
     if (!source) return ui.notifications.error(`Não encontrei ${recipe.name} no compêndio.`);
-    data = craftedItemData(game.items.fromCompendium(source), recipe, { units, mestreCuca: info.mestreCuca, unstable, actorName: actor.name });
+    data = craftedItemData(game.items.fromCompendium(source), recipe, { units, mestreCuca: info.mestreCuca, tempero: !!choice.spice && !!recipe.group, unstable, actorName: actor.name });
   }
   const existing = stackTarget(actor, data);
   const item = existing
     ? (await existing.update({ 'system.qtd': (Number(existing.system?.qtd) || 0) + units }), existing)
     : (await actor.createEmbeddedDocuments('Item', [data]))[0];
   if (choice.advance && game.user.isGM && !unstable) await game.time.advance(craftSeconds(recipe, choice));
-  const benefit = recipe.kind === 'prato' ? benefitLines(foodBenefit(recipe.description, { mestreCuca: info.mestreCuca })) : [];
+  const benefit = recipe.kind === 'prato' ? benefitLines(foodOf(data).benefit) : [];
   const augs = recipe.kind === 'pocao' && recipe.chosen?.length ? recipe.chosen.map(a => `${a.name}${a.times > 1 ? ` ×${a.times}` : ''}`).join('; ') : '';
   await postCard(actor, {
     tool: 'fabricacao', tone: 'success', title: 'Fabricação concluída', subtitle: `${actor.name} · ${recipe.kindLabel}`,
@@ -432,6 +439,7 @@ export async function craftRecipe(actor, base, { spell = null } = {}) {
     ],
     items: [{ name: item?.name ?? data.name, img: data.img, note: benefit.join('; ') }],
     note: unstable ? 'Instável: só dura até o fim da cena.' : [
+      data.flags?.[MODULE_ID]?.crafted?.tempero ? 'Tempero especial: +1 nos bônus numéricos e +50% nos PV e PM temporários.' : '',
       data.flags?.[MODULE_ID]?.crafted?.mestreCuca ? 'Mestre Cuca: os bônus numéricos deste prato aumentam em +1.' : '',
       recipe.kind === 'prato' && benefit.length ? 'Prato especial: deve ser consumido logo depois de pronto, e cada pessoa recebe um bônus de alimentação por dia.' : ''
     ].filter(Boolean).join(' ')
@@ -453,10 +461,10 @@ export function planLine(actor, entry, { recipes = [], info = crafterInfo(actor)
     spell = actor.items.get(entry.spellId);
     if (!spell) return null;
     recipe = magicRecipe(spell, entry.kind);
-  } else recipe = recipes.find(r => r.uuid === entry.uuid) ?? null;
+  } else recipe = tableRecipe(recipes.find(r => r.uuid === entry.uuid) ?? null, info);
   if (!recipe) return null;
   const fast = !!(entry.fast && info.fastCraft && canFast(recipe));
-  const c = { units: entry.two && recipe.kind !== 'prato' ? 2 : 1, tools: info.tools[recipe.skill], fast, aug: {} };
+  const c = { units: recipe.group ? MAX_MEALS : entry.two && recipe.kind !== 'prato' ? 2 : 1, tools: info.tools[recipe.skill], fast, aug: {} };
   const { units, cost } = craftAmount(recipe, info, c);
   const test = craftTest(actor, recipe, c);
   const take = planTake(test.dc, test.bonus);
@@ -542,7 +550,12 @@ export const activeFood = actor => [...(actor?.effects ?? [])].filter(e => foodF
 /** Comida no inventário: benefício, já com Mestre Cuca se foi o cozinheiro que fez. */
 export function foodOf(item) {
   const cuca = !!item?.flags?.[MODULE_ID]?.crafted?.mestreCuca;
-  const benefit = foodBenefit(item?.system?.description?.value ?? '', { mestreCuca: cuca });
+  const tempero = !!item?.flags?.[MODULE_ID]?.crafted?.tempero;
+  const read = foodBenefit(item?.system?.description?.value ?? '', { mestreCuca: cuca });
+  const benefit = tempero ? spiceBenefit(read) : read;
+  // Bônus fixos do prato (tabela em culinaria-rules.js). Item que já traz efeito próprio fica com o dele.
+  const own = [...(item?.effects ?? [])].some(e => e.changes?.length);
+  benefit.changes = own ? [] : dishChanges(item?.name, { plus: Number(cuca) + Number(tempero) });
   return { item, benefit, special: isSpecialFood(benefit), mestreCuca: cuca };
 }
 
@@ -562,7 +575,9 @@ export async function eatFood(actor, item) {
     const current = activeFood(actor).filter(e => foodFlag(e, MODULE_ID)?.day);
     if (current.length) {
       const names = [...new Set(current.map(e => foodFlag(e, MODULE_ID).name))].join(', ');
-      const pick = await DialogV2().wait({
+      // Bom de Garfo (Heróis de Arton p. 309): dois pratos por dia.
+      const second = current.length === 1 && hasPower(actor, 'Bom de Garfo') && names !== item.name;
+      const pick = second ? 'keep' : await DialogV2().wait({
         window: { title: `Comer ${item.name}` },
         content: `<p>Hoje você já comeu <b>${escapeHtml(names)}</b>. Só se recebe um bônus de alimentação por dia (JdA p. 162).</p><p>Trocar pela refeição nova?</p>`,
         rejectClose: false,
@@ -581,7 +596,7 @@ export async function eatFood(actor, item) {
   if (food.special) {
     // Origem no ator, não no item: com a transferência antiga do sistema, apagar o item (última unidade comida)
     // apagaria junto os efeitos que apontam para ele, e a refeição do dia sumiria.
-    const fx = foodEffects({ name: item.name, img: item.img, description: item.system?.description?.value ?? '', benefit: b, worldTime: game.time.worldTime, origin: actor.uuid, moduleId: MODULE_ID });
+    const fx = foodEffects({ name: item.name, img: item.img, description: item.system?.description?.value ?? '', benefit: b, changes: b.changes, worldTime: game.time.worldTime, origin: actor.uuid, moduleId: MODULE_ID });
     const created = await actor.createEmbeddedDocuments('ActiveEffect', fx);
     // Temporários da refeição (fica o maior) presos ao efeito do dia: saem quando a refeição acaba.
     if (b.tempPV || b.tempPM) {
@@ -646,6 +661,8 @@ function wrapRest() {
       has: name => hasPower(this, name), camisolao: onlyNightgown(this), food: bonus
     });
     let result = await original.call(this, plan.modificador, plan.modPV, plan.modPM, plan.curaCP, ...rest);
+    // Quem recupera algo por noite de sono (lesões) precisa saber dos cuidados prolongados.
+    Hooks.callAll('t20Toolkit.nightRest', { actor: this, modificador: Number(plan.modificador), cuidados: !!curaCP });
     // A janela do sistema junta uma linha por personagem num cartão só: a explicação vai na linha dele.
     if (plan.sources.length) {
       const why = `Descanso: ${plan.condicao} (${plan.sources.join(', ')}).`;

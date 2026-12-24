@@ -49,6 +49,18 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   magicLimit: false,            // Até 3 itens mágicos entre armaduras, escudos e acessórios (Tormenta20 1ª edição, p. 319)
   polishedRound: true,          // Polida: +5 na Defesa só na primeira rodada (o efeito do sistema fica sempre ligado)
   upgradePrice: true,           // preço do item acompanha melhorias, material e encantos (aba de melhorias)
+  // Combate avançado (Heróis de Arton p. 296–304)
+  critEffects: false,           // Efeitos críticos por tipo de dano e parte do corpo
+  aimedAttacks: false,          // Ataques mirados
+  fumbles: 'off',               // 'off' | 'first' (só o primeiro ataque da rodada) | 'all' — falhas críticas (d%)
+  opportunity: false,           // Ataques de oportunidade
+  altDeath: false,              // Morte alternativa: sem PV negativos, teste de Constituição
+  injuries: 'off',              // 'off' | 'lesao' (−2 em perícias) | 'permanente' (−1 num atributo) ao cair
+  defyDeath: false,             // Desafiando a Morte
+  // Campanha avançada (Heróis de Arton p. 292–309)
+  groupRoles: false,            // Papéis no grupo
+  heroicGoals: false,           // Objetivos heroicos
+  advancedCooking: false,       // Culinária avançada
   // Dinheiro
   realChange: true,             // troco realista: prata no dia a dia, ouro a partir do limiar
   goldThreshold: 1000,          // limiar do ouro, em T$
@@ -56,6 +68,10 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
 });
 
 export const MONEY_MONITOR_MODES = Object.freeze(['off', 'players', 'all']);
+
+export const FUMBLE_RULES = Object.freeze(['off', 'first', 'all']);
+
+export const INJURY_RULES = Object.freeze(['off', 'lesao', 'permanente']);
 
 export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
 
@@ -115,6 +131,16 @@ export function normalizeRules(raw = {}) {
     magicLimit: !!(raw.magicLimit ?? d.magicLimit),
     polishedRound: !!(raw.polishedRound ?? d.polishedRound),
     upgradePrice: !!(raw.upgradePrice ?? d.upgradePrice),
+    critEffects: !!(raw.critEffects ?? d.critEffects),
+    aimedAttacks: !!(raw.aimedAttacks ?? d.aimedAttacks),
+    fumbles: FUMBLE_RULES.includes(raw.fumbles) ? raw.fumbles : d.fumbles,
+    opportunity: !!(raw.opportunity ?? d.opportunity),
+    altDeath: !!(raw.altDeath ?? d.altDeath),
+    injuries: INJURY_RULES.includes(raw.injuries) ? raw.injuries : d.injuries,
+    defyDeath: !!(raw.defyDeath ?? d.defyDeath),
+    groupRoles: !!(raw.groupRoles ?? d.groupRoles),
+    heroicGoals: !!(raw.heroicGoals ?? d.heroicGoals),
+    advancedCooking: !!(raw.advancedCooking ?? d.advancedCooking),
     realChange: !!(raw.realChange ?? d.realChange),
     goldThreshold: Number.isFinite(Number(raw.goldThreshold)) && raw.goldThreshold !== null && raw.goldThreshold !== '' ? Math.max(0, Math.min(1000000, Math.round(Number(raw.goldThreshold)))) : d.goldThreshold,
     moneyMonitor: MONEY_MONITOR_MODES.includes(raw.moneyMonitor) ? raw.moneyMonitor : d.moneyMonitor

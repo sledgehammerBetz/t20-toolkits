@@ -97,6 +97,16 @@ const walletFormat = async tibares => (await load(W)).formatTC(await tibaresToTC
 
 const G = './grupo/grupo-actions.js';
 const grupoMembers = async () => (await load(G)).groupMembers();
+const grupoPapel = async (actor, id, pericia = '') => {
+  const PP = await load('./grupo/papeis-actions.js');
+  return id === undefined ? PP.chooseRole(actor) : PP.setRole(actor, id, pericia);
+};
+const grupoObjetivo = async (actor, acao = '') => {
+  const PP = await load('./grupo/papeis-actions.js');
+  const run = { '': PP.openGoal, beneficio: PP.goalBenefit, penalidade: PP.goalPenalty, fimDaAventura: PP.endGoalAdventure }[acao];
+  if (!run) throw new Error("T20 Toolkit: use 'beneficio', 'penalidade', 'fimDaAventura' ou nada.");
+  return run(actor);
+};
 const grupoLevel = async () => { const g = await load(G); return g.groupLevel(g.groupMembers()); };
 const grupoStash = async () => (await load(G)).getStash();
 const grupoSkills = async () => (await load(G)).groupSkills();
@@ -376,6 +386,12 @@ const msComplexo = async (refs, id = '', opts = {}) => {
   const C = await load('./perigos/complexos-actions.js');
   return id ? C.startComplexHazard(msRefs(refs), id, { extra: opts.percebeu ? msRefs(opts.percebeu) : [] }) : C.setupComplex(msRefs(refs));
 };
+const msMasmorra = async (refs, opts = {}) => (await load('./perigos/masmorra-actions.js')).startDungeon(msRefs(refs), opts);
+const cbActor = ref => { const a = ref?.actor ?? ref; if (!a) throw new Error('T20 Toolkit: informe o personagem.'); return a; };
+const cbCritico = async (ref, opts = {}) => (await load('./combate/criticos-actions.js')).postCritical(cbActor(ref), opts);
+const cbFalha = async (ref, valor = null) => (await load('./combate/criticos-actions.js')).postFumble(cbActor(ref), valor);
+const cbDesafiar = async ref => (await load('./combate/morte-actions.js')).defyDeath(cbActor(ref));
+const cbLesoes = async (ref, n) => { const X = await load('./combate/morte-actions.js'); return n === undefined ? X.injuriesOf(cbActor(ref)) : X.setInjuries(cbActor(ref), n); };
 const msAventura = async (enredo = '') => {
   const A = await load('./mestre/aventura-rules.js');
   if (enredo && !A.PLOTS[enredo]) throw new Error(`T20 Toolkit: enredo desconhecido: ${enredo}. Use: ${Object.keys(A.PLOTS).join(', ')}.`);
@@ -454,6 +470,8 @@ export function apiEntries(base = {}) {
     ['grupo.level', grupoLevel, 'level() → nível médio do grupo.'],
     ['grupo.stash', grupoStash, 'stash() → ficha do estoque comum (ou null).'],
     ['grupo.skills', grupoSkills, 'skills() → perícias que algum membro tem.'],
+    ['grupo.papel', grupoPapel, "papel(actor, 'xerife', pericia?) dá um papel do grupo (regra opcional); '' tira, sem nada abre a janela."],
+    ['grupo.objetivo', grupoObjetivo, "objetivo(actor, acao?) abre o objetivo heroico (regra opcional) ou faz a ação: 'beneficio', 'penalidade', 'fimDaAventura'."],
     ['grupo.add', grupoAdd, 'add(actor) põe no grupo.', true],
     ['grupo.remove', grupoRemove, 'remove(actor) tira do grupo.', true],
     ['grupo.rest', grupoRest, 'rest() abre o descanso do sistema com todo o grupo.', true],
@@ -544,6 +562,11 @@ export function apiEntries(base = {}) {
     ['mestre.testeEstendido', msEstendido, "testeEstendido(alvos, { title, cd: 20, need: 5, skills: ['sobr'], step, failStep, damage: '3d6' }) posta o teste estendido; sem opções abre a janela; sem skills é aberto.", true],
     ['mestre.jornada', msJornada, "jornada(alvos, { need: 3|5|7, cd: 15|20|25|30 }) posta a Jornada pelos ermos (teste estendido aberto); sem opções abre a janela.", true],
     ['mestre.perigoComplexo', msComplexo, "perigoComplexo(alvos, 'avalanche'|'sala'|'tempestade', { percebeu: alvos }) posta o perigo por rodadas; sem o nome abre a janela.", true],
+    ['mestre.masmorra', msMasmorra, 'masmorra(alvos, { nome }) posta o cartão de exploração: encontro, barulho, tempo e noite de sono.', true],
+    ['combate.critico', cbCritico, "critico(alvo, { mirar: 'perna'|'braco'|'tronco'|'cabeca', tipos: ['corte'], mult: 2 }) sorteia um efeito crítico."],
+    ['combate.falha', cbFalha, 'falha(actor, valor?) rola (ou usa o valor 1 a 100) na tabela de falhas críticas.'],
+    ['combate.desafiar', cbDesafiar, 'desafiar(actor) desafia a morte até o fim da cena (regra opcional).'],
+    ['combate.lesoes', cbLesoes, 'lesoes(actor, n?) → quantas lesões tem; com n, deixa a ficha com n lesões.'],
     ['mestre.aventura', msAventura, "aventura(enredo?) → enredo e cartas sorteadas. Enredos: trabalho, jornada, resgate, perseguicao, conflito, diplomacia, misterio."],
     ['mestre.descanso', msDescanso, 'descanso(alvos?) abre o descanso do sistema com os personagens (sem nada: o grupo).', true],
     ['mestre.fila', call(MS, 'pendingQueue'), 'fila() → pedidos que os jogadores fizeram sem mestre conectado.'],

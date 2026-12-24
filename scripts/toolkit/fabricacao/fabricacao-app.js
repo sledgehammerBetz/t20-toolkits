@@ -15,8 +15,8 @@ import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC } from '../core/wallet.js';
-import { KINDS, CRAFT_SKILLS, canFast, craftTime, materialCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
-import { getRecipeCatalog, crafterInfo, craftRecipe, spellRecipes, sheetFoods, eatFood, activeFood, clearFood, planLine, planSummary, craftPlan } from './fabricacao-actions.js';
+import { KINDS, CRAFT_SKILLS, canFast, craftTime, recipeCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
+import { getRecipeCatalog, crafterInfo, tableRecipe, craftRecipe, spellRecipes, sheetFoods, eatFood, activeFood, clearFood, planLine, planSummary, craftPlan } from './fabricacao-actions.js';
 import { MODULE_ID } from '../../constants.js';
 import { CATEGORIES, FORGE_SKILLS, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit, canForgeCommon } from './forja-rules.js';
 import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
@@ -144,8 +144,9 @@ export class FabricacaoApp extends ApplicationV2 {
     const rows = this.rows();
     if (!rows.length) return '<li class="t20tk-bz-empty">Nenhuma receita encontrada.</li>';
     const gm = !!game.user?.isGM;
-    return rows.map(r => {
-      const cost = materialCost(r.price);
+    return rows.map(base => {
+      const r = tableRecipe(base, info);
+      const cost = recipeCost(r);
       const skill = info?.skills?.[r.skill];
       const trained = !!skill?.trained || r.substitutes.length > 0;
       const status = !r.priced ? 'review' : trained ? 'allowed' : 'blocked';
@@ -297,7 +298,7 @@ export class FabricacaoApp extends ApplicationV2 {
     const foods = sheetFoods(this.actor);
     const pantry = foods.length ? `<ol class="t20tk-bz-list">${foods.map(({ item, benefit, special, mestreCuca }) => cardHTML({
       img: item.img, status: special ? 'allowed' : 'review', name: item.name,
-      meta: `${Number(item.system?.qtd) || 0} unidade(s)${mestreCuca ? ' · Mestre Cuca' : ''}${special ? ' · prato especial' : ''}`,
+      meta: `${Number(item.system?.qtd) || 0} unidade(s)${mestreCuca ? ' · Mestre Cuca' : ''}${item.flags?.[MODULE_ID]?.crafted?.tempero ? ' · Tempero especial' : ''}${special ? ' · prato especial' : ''}`,
       sub: benefitLines(benefit).join('; '),
       side: this.actor.isOwner ? `<button type="button" class="t20tk-ui-button ${special ? 't20tk-ui-button--primary' : ''}" data-action="eat" data-id="${item.id}">Comer</button>` : ''
     })).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhuma comida no inventário. Fabrique uma em Receitas ou compre.</p>';

@@ -21,6 +21,7 @@ import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
 import { hookName, classifyMessage } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
+import { onDown, OPT as DEATH_OPT } from '../combate/morte-actions.js';
 import { isSeta } from '../poderes/seta-rules.js';
 import {
   ATTACK_EVENTS, MULTIPLIERS, multLabel, verdictText, verdictState, damageParts, mergeParts, estimateDamage, estimateText,
@@ -337,13 +338,15 @@ function rememberPv(actor, change) {
 const downedText = { caido: 'caiu: inconsciente e sangrando', morto: 'morreu', recuperou: 'voltou a ter PV', estabilizou: 'estabilizou com a cura', sangrando: 'perdeu mais PV e voltou a sangrar' };
 const TONE = { recuperou: 'success', estabilizou: 'success' };
 
-async function onPvChange(actor, _change, _options, userId) {
+async function onPvChange(actor, _change, options, userId) {
   if (userId !== game.user?.id) return;
   const snap = pvBefore.get(actor?.uuid);
   pvBefore.delete(actor?.uuid);
-  if (!snap || Date.now() - snap.at > 10000 || !downOn()) return;
+  if (!snap || options?.[DEATH_OPT] || Date.now() - snap.at > 10000 || !downOn()) return;
   const pv = actor.system?.attributes?.pv ?? {};
   const t = downTransition({ before: snap.pv, after: Number(pv.value), min: pv.min, npc: actor.type !== 'character', npcMode: npcMode() });
+  // Regras opcionais de morte (Heróis de Arton) resolvem a queda do jeito delas.
+  if (Number(pv.value) !== snap.pv && await onDown(actor, { before: snap.pv, after: Number(pv.value), dead: t?.state === 'morto' })) return;
   if (!t) return;
   const ref = actor.token ?? actor;
   const had = t.remove.filter(id => actor.statuses?.has?.(id));

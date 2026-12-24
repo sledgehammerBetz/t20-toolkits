@@ -238,7 +238,7 @@ export function damageText(total, mult) {
 
 /* ---------- teste oposto (flags.t20-toolkit.opposedTest) ---------- */
 
-/** Pares comuns (o primeiro testa, o segundo resiste). `bOr`: quem resiste usa esta perícia quando ela é maior. */
+/** Pares comuns (o primeiro testa, o segundo resiste). `aOr` e `bOr`: o lado usa esta perícia quando ela é maior. */
 export const OPPOSED_PAIRS = Object.freeze([
   Object.freeze({ id: 'enganar', label: 'Enganação × Intuição', a: 'enga', b: 'intu' }),
   Object.freeze({ id: 'esconder', label: 'Furtividade × Percepção', a: 'furt', b: 'perc' }),
@@ -246,6 +246,7 @@ export const OPPOSED_PAIRS = Object.freeze([
   Object.freeze({ id: 'manobra', label: 'Manobra: Luta × Luta', a: 'luta', b: 'luta', maneuver: 'manobra' }),
   Object.freeze({ id: 'agarrar', label: 'Soltar-se: Luta × Luta', a: 'luta', b: 'luta', maneuver: 'soltar' }),
   Object.freeze({ id: 'passar', label: 'Passar por inimigo: Acrobacia × Luta', a: 'acro', b: 'luta' }),
+  Object.freeze({ id: 'escalar', label: 'Escalar criatura: Acrobacia ou Atletismo × Reflexos', a: 'acro', aOr: 'atle', b: 'refl' }),
   Object.freeze({ id: 'disfarce', label: 'Disfarce: Enganação × Percepção', a: 'enga', b: 'perc' }),
   Object.freeze({ id: 'fintar', label: 'Fintar: Enganação × Reflexos', a: 'enga', b: 'refl' }),
   Object.freeze({ id: 'impressionar', label: 'Impressionar: Atuação × Vontade', a: 'atua', b: 'vont' }),

@@ -40,13 +40,13 @@
 .t20tk-mestre .t20tk-ms-btns .t20tk-ui-button { flex: 1 1 auto; }
 .t20tk-mestre .t20tk-ms-field { display: flex; flex: 1 1 120px; flex-direction: column; gap: var(--t20-space-2); min-width: 0; color: var(--t20-text-secondary); font-size: var(--t20-fs-md); font-weight: 600; }
 .t20tk-mestre .t20tk-ms-field input, .t20tk-mestre .t20tk-ms-field select { width: 100%; height: 32px; }
-.t20tk-mestre .t20tk-ms-mini { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--t20-space-2); }
-.t20tk-mestre .t20tk-ms-mini li { display: flex; align-items: center; gap: var(--t20-space-2); padding: var(--t20-space-2) var(--t20-space-3); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-window); }
-.t20tk-mestre .t20tk-ms-mini li.is-done { opacity: .6; }
-.t20tk-mestre .t20tk-ms-mini li > span { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
-.t20tk-mestre .t20tk-ms-mini b { overflow: hidden; color: var(--t20-text-primary); font-size: var(--t20-fs-md); text-overflow: ellipsis; }
-.t20tk-mestre .t20tk-ms-mini small { color: var(--t20-text-secondary); font-size: var(--t20-fs-md); }
-.t20tk-mestre .t20tk-ms-mini .t20tk-ui-button { flex: 0 0 auto; }
+:is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--t20-space-2); }
+:is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini li { display: flex; align-items: center; gap: var(--t20-space-2); padding: var(--t20-space-2) var(--t20-space-3); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-window); }
+:is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini li.is-done { opacity: .6; }
+:is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini li > span { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+:is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini b { overflow: hidden; color: var(--t20-text-primary); font-size: var(--t20-fs-md); text-overflow: ellipsis; }
+:is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini small { color: var(--t20-text-secondary); font-size: var(--t20-fs-md); }
+:is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini .t20tk-ui-button { flex: 0 0 auto; }
 
 @container (max-width: 1080px) {
   .t20tk-mestre .t20tk-ms-row { grid-template-columns: 24px 40px minmax(100px, 1fr) minmax(100px, 1fr) 56px; }

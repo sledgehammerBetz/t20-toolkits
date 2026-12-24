@@ -75,6 +75,14 @@ export async function maybeOpenSetup(gameRef = globalThis.game) {
 
 const ONOFF = [{ value: 'true', label: 'Ligada', tone: 'on' }, { value: 'false', label: 'Desligada', tone: 'off' }];
 
+/** Regras opcionais que o sistema Tormenta20 já faz, mas guarda numa configuração escondida. */
+const SYSTEM_OPTIONS = ['progressiveDefense', 'lightFinesseWeapons', 'lancinatingVersion'];
+
+function systemPolicy(o) {
+  if (!game.settings.settings.has(`tormenta20.${o.key}`)) return '';
+  return policy({ ...o, value: game.settings.get('tormenta20', o.key), action: 'setSystem' });
+}
+
 export class RegrasApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
     id: 't20tk-regras',
@@ -87,6 +95,7 @@ export class RegrasApp extends ApplicationV2 {
       toggleMethod: RegrasApp.#onToggleMethod,
       toggleAge: RegrasApp.#onToggleAge,
       setSetting: RegrasApp.#onSetSetting,
+      setSystem: RegrasApp.#onSetSystem,
       setupOpen: RegrasApp.#onSetupOpen,
       setupNext: RegrasApp.#onSetupNext,
       setupBack: RegrasApp.#onSetupBack,
@@ -178,6 +187,24 @@ export class RegrasApp extends ApplicationV2 {
       ${policy({ key: 'magicLimit', title: 'Limite de três itens mágicos', source: 'Tormenta20 1ª edição, p. 319', text: 'Regra da edição anterior ao Jogo do Ano. Fora as armas, um personagem usa até <b>três itens mágicos</b> entre armaduras, escudos e acessórios; o quarto não tem efeito. O Toolkit avisa quem equipa além do limite, sem impedir. Desligado, vale o Jogo do Ano (p. 333): os itens mágicos só contam no limite normal de itens vestidos.', value: rules.magicLimit, gm, options: ONOFF })}
       ${policy({ key: 'polishedRound', title: 'Polida só na primeira rodada', source: 'JdA p. 166', text: 'A melhoria Polida dá +5 na Defesa apenas na primeira rodada de combate, mas o sistema deixa o bônus sempre ligado. Com isto, o Toolkit liga o efeito na rodada 1 e desliga nas outras e fora de combate. Em ambiente escuro, desligue o efeito à mão.', value: rules.polishedRound, gm, options: ONOFF })}
       ${policy({ key: 'upgradePrice', title: 'Preço das melhorias e encantos', source: 'JdA p. 164–167 e 334', text: 'Na aba de melhorias do item, trocar uma melhoria, o material especial ou um encanto refaz o preço: preço base + T$ 300 / 3.000 / 9.000 / 18.000 pelas melhorias, o material e T$ 18.000 / 36.000 / 72.000 pelos encantos. O preço base fica guardado no item e pode ser corrigido lá. A aba ganha um quadro com a conta, a CD extra de fabricação e os PM sacrificados.', value: rules.upgradePrice, gm, options: ONOFF })}
+      <p class="t20tk-eyebrow">Combate avançado</p>
+      ${policy({ key: 'critEffects', title: 'Efeitos críticos', source: 'Heróis p. 298', text: 'Acerto crítico de arma ganha um efeito extra, sorteado pelo tipo de dano e pela parte do corpo atingida. O cartão mostra o efeito e o mestre aplica.', value: rules.critEffects, gm, options: ONOFF })}
+      ${policy({ key: 'aimedAttacks', title: 'Ataques mirados', source: 'Heróis p. 297', text: 'A janela do ataque ganha a linha <b>Mirar</b>: −5 para uma parte do corpo ou −10 para a cabeça, com o efeito da tabela se acertar.', value: rules.aimedAttacks, gm, options: ONOFF })}
+      ${policy({ key: 'fumbles', title: 'Falhas críticas', source: 'Heróis p. 300', text: 'Um 1 natural no ataque rola na tabela de falhas críticas (d%), e o cartão traz o botão que aplica o efeito. <b>Primeiro ataque:</b> só o primeiro da rodada conta, para não punir quem ataca várias vezes.', value: rules.fumbles, gm,
+        options: [{ value: 'off', label: 'Desligada', tone: 'off' }, { value: 'first', label: 'Primeiro ataque', tone: 'on' }, { value: 'all', label: 'Todos', tone: 'on' }] })}
+      ${policy({ key: 'opportunity', title: 'Ataques de oportunidade', source: 'Heróis p. 296', text: 'Em combate, com cena de grade quadrada, quem ataca à distância, se levanta, lança uma magia, usa um item complexo ou sai de um quadrado ameaçado provoca um ataque corpo a corpo de cada inimigo ao alcance. O chat avisa e conta os usos da rodada: um para personagens e de um a quatro para ameaças, pelo ND.', value: rules.opportunity, gm, options: ONOFF })}
+      ${policy({ key: 'altDeath', title: 'Morte alternativa', source: 'Heróis p. 300', text: 'Personagens não têm PV negativos. A 0 PV ficam inconscientes e moribundos, e fazem Constituição (CD 10, +2 por queda e por teste na cena) no início do turno e ao sofrer dano. Falhar por 5 dá uma lesão, e por 10 mata. Cura, na mesma CD, estabiliza.', value: rules.altDeath, gm, options: ONOFF })}
+      ${policy({ key: 'injuries', title: 'Lesões ao cair', source: 'Heróis p. 301 e 304', text: '<b>Lesão:</b> cair a 0 PV dá −2 em testes de perícia (cumulativo), e cada noite de sono recupera uma, ou duas com cuidados prolongados. <b>Permanente:</b> −1 num atributo sorteado. Com a Morte alternativa, vale na falha por 5 ou mais.', value: rules.injuries, gm,
+        options: [{ value: 'off', label: 'Desligada', tone: 'off' }, { value: 'lesao', label: 'Lesão', tone: 'on' }, { value: 'permanente', label: 'Permanente', tone: 'on' }] })}
+      ${policy({ key: 'defyDeath', title: 'Desafiando a Morte', source: 'Heróis p. 297', text: 'Personagens não morrem: ficam fora da cena. No início do combate, cada jogador pode desafiar a morte: +2 no limite de PM e 2d6 PM temporários por patamar até o fim da cena, e aí a morte vale.', value: rules.defyDeath, gm, options: ONOFF })}
+      ${systemPolicy({ key: 'progressiveDefense', title: 'Defesa Épica', source: 'Heróis p. 297 · opção do sistema', text: 'O sistema Tormenta20 já faz esta regra, mas não mostra a opção. O Foundry pede para recarregar.', gm, options: ONOFF })}
+      ${systemPolicy({ key: 'lightFinesseWeapons', title: 'Armas leves e ágeis', source: 'Heróis p. 296 · opção do sistema', text: 'O sistema Tormenta20 já faz esta regra, mas não mostra a opção.', gm, options: ONOFF })}
+      ${systemPolicy({ key: 'lancinatingVersion', title: 'Lancinante', source: 'Heróis p. 304 · opção do sistema', text: 'Versão do encanto Lancinante que o sistema usa.', gm, options: [{ value: 'default', label: 'Livro Básico', tone: 'off' }, { value: 'revised', label: 'Revisado', tone: 'on' }] })}
+      <p class="t20tk-bz-note">O capítulo também traz regras que a mesa resolve sem automação: cobertura leve, ações rápidas, movimento intercalado, posicionamento e saque rápido limitado. Para mais armas ágeis (azagaia, bordão e lança), marque Ágil na ficha da arma.</p>
+      <p class="t20tk-eyebrow">Campanha avançada</p>
+      ${policy({ key: 'groupRoles', title: 'Papéis no grupo', source: 'Heróis p. 294', text: 'Cada jogador assume uma tarefa da mesa (advogado, cartógrafo, tesoureiro...) e o personagem recebe um bônus pequeno. A escolha fica na janela <b>Grupo</b>.', value: rules.groupRoles, gm, options: ONOFF })}
+      ${policy({ key: 'heroicGoals', title: 'Objetivos heroicos', source: 'Heróis p. 292', text: 'O personagem tem um grande objetivo: benefício numa cena por aventura que o aproxima dele e uma condição quando se afasta. Fica na janela <b>Grupo</b>.', value: rules.heroicGoals, gm, options: ONOFF })}
+      ${policy({ key: 'advancedCooking', title: 'Culinária avançada', source: 'Heróis p. 305', text: 'Na Fabricação, cada prato especial tem custo de ingredientes e CD próprios (15 a 30), e uma receita serve até cinco pessoas. O <b>Tempero especial</b> soma +5 na CD e T$ 100 e melhora o prato. Desligada, vale o Livro Básico: CD 15 e um terço do preço.', value: rules.advancedCooking, gm, options: ONOFF })}
       <p class="t20tk-eyebrow">Dinheiro</p>
       ${policy({ key: 'realChange', title: 'Troco realista', source: 'economia de Arton', text: 'O dia a dia é em prata. Abaixo do limiar de ouro, a Loja, a Fabricação e a Forja pagam com prata e cobre, e o ouro só entra se faltar prata; o troco volta em prata e cobre. A partir do limiar, paga-se com ouro primeiro e o troco pode vir em ouro. O valor é o mesmo; só mudam as moedas que trocam de mão, e o cartão do chat mostra as moedas entregues e o troco. Desligado, paga do cobre ao ouro e devolve em prata e cobre.', value: rules.realChange, gm, options: ONOFF })}
       ${policy({ key: 'goldThreshold', title: 'Limiar do ouro', source: 'troco realista', text: 'A partir de que valor um negócio usa tibares de ouro.', value: rules.goldThreshold, gm,
@@ -221,6 +248,14 @@ export class RegrasApp extends ApplicationV2 {
     const v = o ? parseOptionValue(o.key, target.dataset.value) : undefined;
     if (v === undefined) return;
     await game.settings.set(MODULE_ID, o.setting, v);
+    this.render();
+  }
+
+  static async #onSetSystem(event, target) {
+    const { key, value } = target.dataset;
+    if (!game.user?.isGM || !SYSTEM_OPTIONS.includes(key)) return;
+    await game.settings.set('tormenta20', key, value === 'true' ? true : value === 'false' ? false : value);
+    if (key === 'progressiveDefense') foundry.applications.settings.SettingsConfig.reloadConfirm({ world: true });
     this.render();
   }
 

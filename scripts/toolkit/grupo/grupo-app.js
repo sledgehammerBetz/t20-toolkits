@@ -3,6 +3,9 @@
  * Membros (cartões com retrato, PV, PM, Defesa e as melhores perícias), Perícias (o melhor do grupo em cada uma),
  * Estoque (moedas e itens em comum) e Tesouro (Tabela 8-1 por ND, entregue no estoque ou numa ficha).
  */
+import { ROLES, GOALS } from './papeis-rules.js';
+import { roleOf, goalOf, chooseRole, openGoal } from './papeis-actions.js';
+import { getTableRules } from '../core/table-rules.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
@@ -135,6 +138,8 @@ export class GrupoApp extends ApplicationV2 {
       giveCoins: GrupoApp.#onGiveCoins,
       t20nav: onNavigate,
       theme: onTheme,
+      role: GrupoApp.#onRole,
+      goal: GrupoApp.#onGoal,
       openSheet: GrupoApp.#onOpenSheet
     }
   };
@@ -222,7 +227,23 @@ export class GrupoApp extends ApplicationV2 {
       <button type="button" class="t20tk-ui-button" data-action="refresh">${ico('refresh')}Atualizar</button>
       ${gm ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="addPlayers" title="Põe no grupo o personagem de cada jogador. Para outra ficha, arraste-a para a linha de retratos.">${ico('plus')}Adicionar personagens dos jogadores</button>` : ''}
     </footer>`;
-    return `<div class="t20tk-gr-portraits" data-grupo-drop-row>${cards.join('')}</div>${foot}${gmBar}`;
+    return `<div class="t20tk-gr-portraits" data-grupo-drop-row>${cards.join('')}</div>${foot}${this.#renderRoles(members)}${gmBar}`;
+  }
+
+  /** Papéis e objetivos heroicos (regras opcionais): uma linha por membro, com os botões de quem controla a ficha. */
+  #renderRoles(members) {
+    const rules = getTableRules();
+    if (!rules.groupRoles && !rules.heroicGoals) return '';
+    const rows = members.map(m => {
+      const goal = rules.heroicGoals ? goalOf(m) : null;
+      const text = [
+        rules.groupRoles ? ROLES[roleOf(m)]?.label ?? 'sem papel' : '',
+        rules.heroicGoals ? (goal ? `${GOALS[goal.tipo].label}${goal.texto ? `: ${goal.texto}` : ''}${goal.estado !== 'ativo' ? ` (${goal.estado === 'concluido' ? 'concluído' : 'abandonado'})` : goal.usado ? ' (benefício usado)' : ''}` : 'sem objetivo') : ''
+      ].filter(Boolean).join(' · ');
+      const button = (action, label) => (m.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="${action}" data-id="${m.id}">${label}</button>` : '');
+      return `<li><span><b>${escapeHtml(m.name)}</b><small>${escapeHtml(text)}</small></span><span>${rules.groupRoles ? button('role', 'Papel…') : ''} ${rules.heroicGoals ? button('goal', 'Objetivo…') : ''}</span></li>`;
+    });
+    return `<section class="t20tk-fab-section">${sectionHead('star', [rules.groupRoles ? 'Papéis' : '', rules.heroicGoals ? 'Objetivos heroicos' : ''].filter(Boolean).join(' e '))}<ol class="t20tk-ms-mini">${rows.join('')}</ol></section>`;
   }
 
   /** Mestre: descanso do grupo e pedido de teste de perícia. */
@@ -773,6 +794,13 @@ export class GrupoApp extends ApplicationV2 {
     if (done) this.delivered = done;
     this.render();
   }
+
+  static async #onRole(event, target) {
+    const taken = groupMembers().filter(m => m.id !== target.dataset.id).map(roleOf);
+    await this.#run(() => chooseRole(game.actors.get(target.dataset.id), { taken }));
+  }
+
+  static async #onGoal(event, target) { await this.#run(() => openGoal(game.actors.get(target.dataset.id))); }
 
   static async #onRest() { await this.#run(() => restGroup()); }
 

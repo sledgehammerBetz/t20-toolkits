@@ -28,6 +28,7 @@ import { coinsOf, totalTC, toTC, pay } from '../core/wallet.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
 import { hookName } from '../core/events-rules.js';
 import { registerUseGate, clock } from '../core/events.js';
+import { defyLimit } from '../combate/morte-actions.js';
 import { chatCard } from '../ui/chat.js';
 import {
   MAGIAS_EVENTS, castCost, baseCastCost, pmLimit, writtenPmLimit, limitBasis, sustainedToReplace, pmCheck, ritualPlan, ritualCheck, costLine, pointInTemplate, tokenSquares, areaFilter, AREA_MODES,
@@ -104,13 +105,16 @@ export function npcWrittenLimit(actor) {
   return null;
 }
 
+/** Quem desafia a morte (regra opcional, Heróis de Arton p. 297) tem +2 no limite. */
+const raised = (limit, actor) => (limit === null ? null : limit + defyLimit(actor));
+
 /** Fatos da ficha para conferir o custo. */
 function pmFacts(actor) {
   const pm = actor?.system?.attributes?.pm ?? {};
   const written = npcWrittenLimit(actor);
   return {
     pm: Number(pm.value) || 0, temp: Number(pm.temp) || 0, custoPM: Number(actor?.system?.modificadores?.custoPM) || 0,
-    limit: pmLimit({ type: actor?.type, level: actorLevel(actor), nd: actor?.system?.attributes?.nd, written }),
+    limit: raised(pmLimit({ type: actor?.type, level: actorLevel(actor), nd: actor?.system?.attributes?.nd, written }), actor),
     basis: limitBasis(actor?.type, written)
   };
 }

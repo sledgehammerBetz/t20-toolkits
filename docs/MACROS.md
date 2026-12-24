@@ -147,6 +147,8 @@ Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', 
 | `grupo.level` | level() → nível médio do grupo. |
 | `grupo.stash` | stash() → ficha do estoque comum (ou null). |
 | `grupo.skills` | skills() → perícias que algum membro tem. |
+| `grupo.papel` | papel(actor, 'xerife', pericia?) dá um papel do grupo (regra opcional). '' tira; sem nada abre a janela. |
+| `grupo.objetivo` | objetivo(actor, acao?) abre o objetivo heroico (regra opcional) ou faz a ação: 'beneficio', 'penalidade', 'fimDaAventura'. |
 | `grupo.add` | add(actor) põe no grupo. **mestre** |
 | `grupo.remove` | remove(actor) tira do grupo. **mestre** |
 | `grupo.rest` | rest() abre o descanso do sistema com todo o grupo. **mestre** |
@@ -327,6 +329,7 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.testeEstendido` | testeEstendido(alvos, { title, cd, need, skills: ['sobr'] ou [{ key, need }], step, failStep, damage, damageType, maxFails, secret }): posta o teste estendido. Sem opções abre a janela; sem `skills` é aberto. |
 | `mestre.jornada` | jornada(alvos, { need: 3, 5 ou 7, cd: 15, 20, 25 ou 30 }): Jornada pelos ermos, um teste estendido aberto. Sem opções abre a janela. |
 | `mestre.perigoComplexo` | perigoComplexo(alvos, 'avalanche' \| 'sala' \| 'tempestade', { percebeu: alvos }): perigo por rodadas. Sem o nome abre a janela. |
+| `mestre.masmorra` | masmorra(alvos, { nome }): cartão de exploração com encontro, barulho, tempo e noite de sono. |
 | `mestre.aventura` | aventura(enredo?) → enredo e cartas sorteadas (trabalho, jornada, resgate, perseguicao, conflito, diplomacia, misterio). |
 | `mestre.teste` | teste(alvos, { skill, cd, secret }) pede o teste. |
 | `mestre.descanso` | descanso(alvos?) abre o descanso do sistema. |
@@ -347,6 +350,17 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `t20Toolkit.batchApplied` | lote do painel | `modo`, `total`, `actors` | mestre |
 | `t20Toolkit.combatSummary` | fim do combate | `combat`, `rows`, `totals` | mestre ativo |
 | `t20Toolkit.undone` | Desfazer geral | `group`, `ops` | mestre |
+
+## Combate avançado
+
+Regras opcionais de Heróis de Arton. `critico`, `falha` e `lesoes` funcionam mesmo com a regra desligada.
+
+| Chamada | O que faz |
+|---|---|
+| `combate.critico` | critico(alvo, { mirar: 'perna' \| 'braco' \| 'tronco' \| 'cabeca', tipos: ['corte'], mult: 2 }) sorteia um efeito crítico. |
+| `combate.falha` | falha(actor, valor?) rola na tabela de falhas críticas, ou usa o valor de 1 a 100. |
+| `combate.desafiar` | desafiar(actor) desafia a morte até o fim da cena. |
+| `combate.lesoes` | lesoes(actor, n?) → quantas lesões tem; com n, deixa a ficha com n lesões. |
 
 ## Bases
 
