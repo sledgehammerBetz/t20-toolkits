@@ -20,7 +20,8 @@ import {
   getStore, saveEncounter, deleteEncounter, threatIndex, invalidateThreats, filterThreats, summarize, toThreat,
   placeEncounter, rollEncounterTreasure, rollResources, rollRandomEncounter, openTreasureInGrupo, awardXp, postEncounter
 } from './encontros-actions.js';
-import { askRace, canChangeRace } from './raca-actions.js';
+import { ARCHETYPES, EMANACOES, FONTES, PARTES, PARTS_MAX, archetypeDC, cleanParts, fill } from './arquetipos-rules.js';
+import { askRace, canChangeRace } from './raca-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -29,6 +30,27 @@ const ROLE_LABELS = { solo: 'Solo', lackey: 'Lacaio', special: 'Especial' };
 const TIPO_LABELS = { hum: 'Humanoide', mon: 'Monstro', ani: 'Animal', esp: 'Espírito', mor: 'Morto-vivo', con: 'Construto' };
 const LIST_LIMIT = 150;
 const opt = (value, label, current) => `<option value="${escapeHtml(value)}" ${String(current) === String(value) ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+
+/* ---------- escolhas do Chefe Final por arquétipo ---------- */
+
+const arenaHTML = (e, arena, max) => `<label class="t20tk-pl-field">Arena (Rei da Arena) <select name="arena">${opt('', 'Sem arena', e.chefe.arena)}${ARENAS.map(a => opt(a.id, a.name, e.chefe.arena)).join('')}</select></label>
+${arena ? `<p class="t20tk-bz-note">${escapeHtml(describe(arena, e.nd))}</p>` : ''}
+<p class="t20tk-bz-note">Recursos: ${(e.chefe.recursos ?? []).length}/${max} (dois por patamar).</p>
+<div class="t20tk-wz-chips">${RECURSOS.map(r => {
+  const on = e.chefe.recursos.includes(r.id);
+  return `<label class="t20tk-en-check" title="${escapeHtml(describe(r, e.nd))}"><input type="checkbox" name="recurso" value="${r.id}" ${on ? 'checked' : ''} ${!on && e.chefe.recursos.length >= max ? 'disabled' : ''}> ${escapeHtml(r.name)}</label>`;
+}).join('')}</div>`;
+const fonteHTML = e => {
+  const f = FONTES.find(x => x.id === e.chefe.fonte), m = EMANACOES.find(x => x.id === e.chefe.emanacao);
+  return `<label class="t20tk-pl-field">Fonte de poder <select name="fonte">${opt('', 'Escolha', e.chefe.fonte ?? '')}${FONTES.map(x => opt(x.id, x.name, e.chefe.fonte)).join('')}</select></label>
+<label class="t20tk-pl-field">Emanação <select name="emanacao">${opt('', 'Escolha', e.chefe.emanacao ?? '')}${EMANACOES.map(x => opt(x.id, x.name, e.chefe.emanacao)).join('')}</select></label>
+<p class="t20tk-bz-note">${f ? `${escapeHtml(fill(f.text, e.nd))} ` : ''}${m ? `Benefício: ${escapeHtml(fill(m.benefit, e.nd))} ` : ''}CD ${archetypeDC(e.nd)}. Os estágios saem pelo menu do chefe no diretório de atores, em Fonte e emanação.</p>`;
+};
+const modularHTML = e => {
+  const parts = e.chefe.partes ?? [];
+  return `<p class="t20tk-bz-note">Três a cinco partes, cada uma com ficha própria, 40% dos PV do chefe e um turno na iniciativa dele −5, −10...${parts.length < 3 ? ` <b>${parts.length === 2 ? 'Falta 1' : `Faltam ${3 - parts.length}`}.</b>` : ''}</p>
+${Array.from({ length: Math.min(PARTS_MAX, Math.max(3, parts.length + 1)) }, (_, i) => `<label class="t20tk-pl-field">Parte ${i + 1} <select name="parte">${opt('', 'Nenhuma', parts[i] ?? '')}${PARTES.map(p => opt(p.id, p.name, parts[i])).join('')}</select></label>`).join('')}`;
+};
 
 export class EncontrosApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -141,15 +163,11 @@ export class EncontrosApp extends ApplicationV2 {
     const chefe = e.chefe ? (() => {
       const max = recursosFor(e.nd);
       const arena = ARENAS.find(a => a.id === e.chefe.arena);
+      const kind = e.chefe.arquetipo ?? 'arena';
       return `<div class="t20tk-en-sub" data-en-chefe>
-        <p class="t20tk-bz-note">Chefe Final (AdA p. 368): PV ×2, PM +2 por ND, Maior que a Morte${tier(e.nd) ? `, RD ${[0, 5, 10, 20, 20][tier(e.nd)]}` : ''}; ND ${ndLabel(rewardNdOf(e))} para XP e tesouro.${e.role === 'lackey' ? ' <b>Lacaios não são bons chefes finais.</b>' : ''}</p>
-        <label class="t20tk-pl-field">Arena (Rei da Arena) <select name="arena">${opt('', 'Sem arena', e.chefe.arena)}${ARENAS.map(a => opt(a.id, a.name, e.chefe.arena)).join('')}</select></label>
-        ${arena ? `<p class="t20tk-bz-note">${escapeHtml(describe(arena, e.nd))}</p>` : ''}
-        <p class="t20tk-bz-note">Recursos: ${(e.chefe.recursos ?? []).length}/${max} (dois por patamar).</p>
-        <div class="t20tk-wz-chips">${RECURSOS.map(r => {
-          const on = e.chefe.recursos.includes(r.id);
-          return `<label class="t20tk-en-check" title="${escapeHtml(describe(r, e.nd))}"><input type="checkbox" name="recurso" value="${r.id}" ${on ? 'checked' : ''} ${!on && e.chefe.recursos.length >= max ? 'disabled' : ''}> ${escapeHtml(r.name)}</label>`;
-        }).join('')}</div>
+        <p class="t20tk-bz-note">Chefe Final (AdA p. 368): ${kind === 'modular' ? 'PV sem dobrar' : 'PV ×2'}, PM +2 por ND, Maior que a Morte${tier(e.nd) ? `, RD ${[0, 5, 10, 20, 20][tier(e.nd)]}` : ''}; ND ${ndLabel(rewardNdOf(e))} para XP e tesouro.${e.role === 'lackey' ? ' <b>Lacaios não são bons chefes finais.</b>' : ''}</p>
+        <label class="t20tk-pl-field">Arquétipo <select name="arquetipo">${ARCHETYPES.map(a => opt(a.id, `${a.name} (${a.book})`, kind)).join('')}</select></label>
+        ${kind === 'arena' ? arenaHTML(e, arena, max) : kind === 'fonte' ? fonteHTML(e) : modularHTML(e)}
       </div>`;
     })() : '';
     const bando = e.bando ? `<div class="t20tk-en-sub" data-en-bando>
@@ -275,7 +293,8 @@ export class EncontrosApp extends ApplicationV2 {
       const t = ev.target;
       if (t.name === 'qty') e.qty = Math.max(1, Math.min(40, Math.floor(Number(t.value) || 1)));
       else if (t.name === 'kind') e.kind = t.value;
-      else if (t.name === 'arena' && e.chefe) e.chefe.arena = t.value;
+      else if (['arquetipo', 'arena', 'fonte', 'emanacao'].includes(t.name) && e.chefe) e.chefe[t.name] = t.value;
+      else if (t.name === 'parte' && e.chefe) e.chefe.partes = cleanParts([...row.querySelectorAll('[name="parte"]')].map(s => s.value));
       else if (t.name === 'recurso' && e.chefe) {
         const set = new Set(e.chefe.recursos);
         if (t.checked) set.add(t.value); else set.delete(t.value);

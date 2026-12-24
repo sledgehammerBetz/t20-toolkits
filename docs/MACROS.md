@@ -168,6 +168,9 @@ Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', 
 | `encontros.place` | place(nome ou entradas, { hidden, combat }) põe os tokens na cena. **mestre** |
 | `encontros.outraRaca` | outraRaca(ator ou uuid, raça, { choice, from }) → cópia da ameaça com a raça trocada (Guia de NPCs, p. 67–68). **mestre** |
 | `encontros.awardXp` | awardXp(nome ou entradas, { outcome, mode: 'criatura' \| 'encontro' }) dá a XP ao grupo. **mestre** |
+| `encontros.chefe` | chefe(ameaça, { arena, recursos }) cria a cópia Chefe Final; { arquetipo: 'fonte', fonte, emanacao } ou { arquetipo: 'modular', partes: [3 a 5] } usam os arquétipos do Bestiário p. 175. **mestre** |
+| `encontros.estagio` | estagio(chefe, 1\|2\|3, { alvos, energia: 'fogo', resist: 'refl' }) posta o estágio da emanação do Mestre da Fonte (Bestiário p. 176). **mestre** |
+| `encontros.fonte` | fonte(chefe, { alvos }) posta o teste contra a fonte de poder; fonte(chefe, { desabilitada: true }) encerra a emanação. **mestre** |
 | `encontros.recursos` | recursos(nome ou entradas) sorteia o recurso natural de cada ameaça (Ameaças de Arton p. 401). **mestre** |
 | `encontros.aleatorio` | aleatorio({ misses: 0, level: 1 }) rola o dado de encontro e a linha da tabela (Ameaças de Arton p. 422). **mestre** |
 

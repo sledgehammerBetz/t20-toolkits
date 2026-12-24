@@ -173,6 +173,13 @@ async function encontrosResources(ref) {
   const enc = typeof ref === 'string' ? await savedEncounter(ref) : { entries: ref ?? [] };
   return (await load(E)).rollResources(enc.entries);
 }
+const AQ = './encontros/arquetipos-actions.js';
+/** Tokens passam a ficha deles; os alvos podem ser fichas, tokens ou uuids. */
+const encontrosStage = async (ref, n, { alvos = [], ...opts } = {}) => (await load(AQ)).postStage(resolveActor(ref), Number(n), { ...opts, alvos: msRefs(alvos) });
+const encontrosSource = async (ref, { alvos = [], desabilitada } = {}) => {
+  const X = await load(AQ);
+  return desabilitada === undefined ? X.postSource(resolveActor(ref), { alvos: msRefs(alvos) }) : X.toggleSource(resolveActor(ref), desabilitada);
+};
 async function encontrosXp(ref, opts = {}) {
   const enc = typeof ref === 'string' ? await savedEncounter(ref) : { entries: ref ?? [] };
   return (await load(E)).awardXp(enc.entries, { level: opts.level ?? enc.level ?? 1, outcome: opts.outcome ?? 'vitoria', mode: opts.mode ?? 'criatura', members: opts.members?.map(a => resolveActor(a)) ?? null });
@@ -493,6 +500,9 @@ export function apiEntries(base = {}) {
     ['encontros.place', encontrosPlace, 'place(nome ou entradas, { hidden, combat }) põe os tokens na cena.', true],
     ['encontros.outraRaca', encontrosRace, 'outraRaca(ator ou uuid, raça, { choice, from }) → cópia da ameaça com a raça trocada (Guia de NPCs, p. 67–68).', true],
     ['encontros.awardXp', encontrosXp, "awardXp(nome ou entradas, { outcome, mode: 'criatura'|'encontro' }) dá a XP ao grupo.", true],
+    ['encontros.chefe', async (ref, opts = {}) => (await load(E)).makeChefe(resolveActor(ref), opts), "chefe(ameaça, { arena, recursos }) cria a cópia Chefe Final; { arquetipo: 'fonte', fonte, emanacao } ou { arquetipo: 'modular', partes: [3 a 5] } usam os arquétipos do Bestiário p. 175.", true],
+    ['encontros.estagio', encontrosStage, "estagio(chefe, 1|2|3, { alvos, energia: 'fogo', resist: 'refl' }) posta o estágio da emanação do Mestre da Fonte (Bestiário p. 176).", true],
+    ['encontros.fonte', encontrosSource, 'fonte(chefe, { alvos }) posta o teste contra a fonte de poder; fonte(chefe, { desabilitada: true }) encerra a emanação.', true],
     ['encontros.recursos', encontrosResources, 'recursos(nome ou entradas) sorteia o recurso natural de cada ameaça (Ameaças de Arton p. 401).', true],
     ['encontros.aleatorio', async (opts = {}) => (await load(E)).rollRandomEncounter(opts), 'aleatorio({ misses: 0, level: 1 }) rola o dado de encontro e a linha da tabela (Ameaças de Arton p. 422).', true],
 

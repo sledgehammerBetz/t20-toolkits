@@ -201,6 +201,49 @@ export function encontrosBatch(context) {
       assert.isAbove(notes.length, 0);
     });
 
+    it('Mestre da Fonte: estágios por patamar, cartões e fonte desabilitada', async () => {
+      const Q = await import('../../../scripts/toolkit/encontros/arquetipos-rules.js');
+      const X = await import('../../../scripts/toolkit/encontros/arquetipos-actions.js');
+      assert.deepEqual(Q.stagePlan('campo', 1, { nd: '5' }).save, { key: 'fort', effect: 'metade', damage: '2d6', hazard: 'emanacao-campo' });
+      assert.deepEqual(Q.stagePlan('tempestade', 2, { nd: '12', resist: 'fort' }).extended, { skills: ['acro', 'atle', 'fort'], need: 5, damage: '3d6' });
+      const boss = await A.makeChefe(ogro, { arquetipo: 'fonte', fonte: 'fluxo', emanacao: 'vortice' });
+      created.push(boss);
+      assert.equal(boss.system.attributes.pv.max, 400);
+      assert.include(boss.items.find(i => i.name === 'Mestre da Fonte: Vórtice de Mana').system.description.value, 'CD 25');
+      const before = game.messages.size;
+      await X.postStage(boss, 1, { alvos: [ogro.uuid] });
+      const test = [...game.messages].slice(before).find(m => m.flags?.['t20-toolkit']?.estendido);
+      assert.equal(test.flags['t20-toolkit'].estendido.cd, 25);
+      await X.toggleSource(boss, true);
+      assert.isTrue(boss.getFlag('t20-toolkit', 'chefe').desabilitada);
+    });
+
+    it('Vilão Modular: PV sem dobrar, fichas das partes, iniciativa e parte que cai', async () => {
+      const Q = await import('../../../scripts/toolkit/encontros/arquetipos-rules.js');
+      assert.deepEqual(Q.partInitiatives(27, [true, false, true, true]), [22, null, 17, 12], 'exemplo do livro; a blindagem não tem turno');
+      let err = null;
+      try { await A.makeChefe(ogro, { arquetipo: 'modular', partes: ['asas'] }); } catch (e) { err = e; }
+      assert.match(err?.message ?? '', /3 a 5 partes/);
+      const boss = await A.makeChefe(ogro, { arquetipo: 'modular', partes: ['asas', 'blindagem', 'braco', 'braco'] });
+      const parts = game.actors.filter(a => a.getFlag('t20-toolkit', 'parte')?.chefe === boss.id);
+      created.push(boss, ...parts);
+      assert.equal(boss.system.attributes.pv.max, 200);
+      assert.equal(boss.getFlag('t20-toolkit', 'chefe').rewardNd, 8);
+      assert.sameMembers(parts.map(p => p.system.attributes.pv.max), [80, 160, 80, 80]);
+      const combat = await Combat.create({});
+      try {
+        const turn = parts.filter(p => p.getFlag('t20-toolkit', 'parte').turno);
+        const list = await combat.createEmbeddedDocuments('Combatant', [boss, ...turn].map(a => ({ actorId: a.id })));
+        await list[0].update({ initiative: 27 });
+        await wait(300);
+        assert.sameMembers(list.slice(1).map(c => c.initiative), [22, 17, 12]);
+        await turn[0].update({ 'system.attributes.pv.value': 0 });
+        await wait(300);
+        assert.isTrue(turn[0].getFlag('t20-toolkit', 'parte').desabilitada);
+        assert.isTrue(combat.combatants.find(c => c.actorId === turn[0].id).defeated);
+      } finally { await combat.delete(); }
+    });
+
     it('ficha do Bando: ND, tamanho, PV, Defesa, CD, ataque, dano e resistências', async () => {
       const before = aquin.system.pericias.fort.value;
       const { actor } = await A.actorFor({ uuid: aquin.uuid, name: aquin.name, nd: '2', role: 'lackey', qty: 1, bando: { nd: '5', comp: 'dez' } });

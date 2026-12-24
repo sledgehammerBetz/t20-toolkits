@@ -4,7 +4,7 @@
  * - ND do encontro: Ameaças de Arton p. 9 (amplia Tormenta20 JdA p. 283, "Vários Inimigos").
  * - XP: JdA p. 326 (ND × 1.000 ÷ personagens; desafio 5+ abaixo do nível não rende XP; empate ½, derrota ¼).
  * - Tesouro: JdA p. 327 (uma rolagem por criatura, categoria Nenhum/Metade/Padrão/Dobro da ficha).
- * - Chefe Final e Rei da Arena: AdA p. 368–370.
+ * - Chefe Final e Rei da Arena: AdA p. 368–370 (Mestre da Fonte e Vilão Modular em arquetipos-rules.js).
  * - Bando: AdA p. 17 (habilidade) e p. 388–389 (como criar), com a Tabela 2-3 (p. 382–384).
  *
  * Nada aqui toca no Foundry: o sorteio chega por `rng` (0 ≤ x < 1) para os testes.
@@ -111,16 +111,19 @@ export function difficulty(nd, level) {
 
 /**
  * Uma entrada do encontro: { uuid, name, img, nd (texto da ficha), role, tipo, size, tesouro (texto), kind, qty,
- * chefe: { arena, recursos: [] } | null, bando: { nd, comp } | null }.
+ * chefe: { arena, recursos: [] } ou { arquetipo: 'fonte'|'modular', fonte, emanacao, partes: [] } | null, bando: { nd, comp } | null }.
  * ND efetivo para o cálculo do encontro: o do bando quando for bando; o chefe final mantém o ND (o +2 é só XP e tesouro).
  */
 export const encounterNdOf = e => (e?.bando ? ndValue(e.bando.nd) : ndValue(e?.nd)) ?? 0;
 
-/** ND para XP e tesouro: chefe final +2 (abaixo de 1 vira 2, AdA p. 368); bando usa o ND novo. */
+/** Partes de Vilão Modular além da terceira (Bestiário p. 179). */
+const extraParts = chefe => (chefe?.arquetipo === 'modular' ? Math.min(2, Math.max(0, (chefe.partes?.length ?? 0) - 3)) : 0);
+
+/** ND para XP e tesouro: chefe final +2 (abaixo de 1 vira 2, AdA p. 368), e +1 por parte de Vilão Modular além da terceira; bando usa o ND novo. */
 export function rewardNdOf(e) {
   const nd = encounterNdOf(e);
   if (!nd) return 0;
-  if (e?.chefe) return nd < 1 ? 2 : Math.min(20, nd + 2);
+  if (e?.chefe) return Math.min(20, (nd < 1 ? 2 : nd + 2) + extraParts(e.chefe));
   return nd;
 }
 
@@ -278,15 +281,15 @@ export function saveCategory(row, value) {
 /** RD por patamar: veterano 5, campeão 10, lenda 20 (S e S+ contam como lenda). */
 export const CHEFE_RD = Object.freeze([0, 5, 10, 20, 20]);
 
-/** Ajustes do chefe final: { pvMax, pmAdd, rd, rewardNd }. */
-export function chefePlan({ nd, pv = 0, pm = 0 }) {
+/** Ajustes do chefe final: { pvMax, pmAdd, rd, rewardNd }. O Vilão Modular não dobra os PV (Bestiário p. 179). */
+export function chefePlan({ nd, pv = 0, pm = 0, chefe = null }) {
   const v = ndValue(nd) ?? 0;
   const t = tier(nd);
   return {
-    pvMax: Math.max(1, Math.floor(Number(pv) || 0)) * 2,
+    pvMax: Math.max(1, Math.floor(Number(pv) || 0)) * (chefe?.arquetipo === 'modular' ? 1 : 2),
     pmAdd: Number(pm) > 0 ? Math.floor(2 * Math.max(1, v)) : 0,
     rd: CHEFE_RD[t],
-    rewardNd: v < 1 ? 2 : Math.min(20, v + 2),
+    rewardNd: Math.min(20, (v < 1 ? 2 : v + 2) + extraParts(chefe)),
     tier: t
   };
 }

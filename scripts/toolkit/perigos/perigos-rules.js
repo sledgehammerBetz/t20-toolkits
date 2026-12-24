@@ -10,6 +10,7 @@
  */
 import { EVENTS } from './divinos-rules.js';
 import { THREAT_EVENTS } from './complexos-ameacas-rules.js';
+import { EMANATION_HAZARDS } from '../encontros/arquetipos-rules.js';
 import { THREAT_TRAPS, THREAT_HAZARDS, THREAT_DISEASES, RED_PHENOMENA, CURSES } from './ameacas-rules.js';
 
 const deep = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v); return Object.freeze(o); };
@@ -95,7 +96,7 @@ export const GROUPS = Object.freeze([
   ['Doenças', byName([...DISEASES, ...THREAT_DISEASES])], ['Maldições', CURSES]
 ]);
 /** Os eventos dos perigos complexos divinos não aparecem na lista do painel: quem dispara é o cartão do perigo. */
-const ALL = new Map([...GROUPS.flatMap(([, list]) => list), ...EVENTS, ...THREAT_EVENTS].map(h => [h.id, h]));
+const ALL = new Map([...GROUPS.flatMap(([, list]) => list), ...EVENTS, ...THREAT_EVENTS, ...EMANATION_HAZARDS].map(h => [h.id, h]));
 
 /** Etapas da fome na 1ª edição (p. 303): fraco e debilitado no lugar de fatigado e exausto. */
 const OLD_HUNGER = deep([{ cond: 'fraco' }, { cond: 'debilitado' }, { cond: 'inconsciente' }, { note: 'A quarta falha é letal.' }]);
@@ -148,7 +149,8 @@ export function nextTrack(h, raw, passed, { has = () => false } = {}) {
   const pm = stage?.pm ?? (!passed && t.pm ? t.pm : '');
   const kept = passed && t.hold;
   next.cond = kept ? s.cond : stage?.cond ?? (t.hold ? s.cond : '');
-  return { state: next, effect: { cond: stage?.cond ?? '', damage, pm, notes }, cured: false, clear: !kept && s.cond && (s.cond !== next.cond || h.disease) ? s.cond : '' };
+  // Falhar recomeça a conta (licantropia: a CD volta à inicial).
+  return { state: t.reset && !passed ? null : next, effect: { cond: stage?.cond ?? '', damage, pm, notes }, cured: false, clear: !kept && s.cond && (s.cond !== next.cond || h.disease) ? s.cond : '' };
 }
 
 /** Linha do andamento: "Fome e sede: 2 testes, exausto". */
