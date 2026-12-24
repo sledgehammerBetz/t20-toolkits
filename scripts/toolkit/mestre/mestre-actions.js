@@ -21,6 +21,7 @@ import { escapeHtml, replaceFlag } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { poolSnapshot, poolDiff, hasDiff, undoUpdate } from '../mesa/mesa-rules.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
+import { rollNames } from './nomes-rules.js';
 import {
   MESTRE_EVENTS, QUEUE_MODES, BATCH_MODES, normalizeQueue, dequeue, emptyCombatLog, logPool, logDealt, logDown,
   combatRows, combatTotals, combatLine, pushHistory, lastUndoable, undoOrder, historyText, damageFormula
@@ -163,6 +164,21 @@ export async function conditionBatch(uuids = [], id, { acao = 'aplicar', duracao
   }
   emit('batchApplied', { modo: `condicao.${acao}`, id, count: n, writer: true });
   return n;
+}
+
+/** Dá um nome sorteado (nomes-rules.js) a cada token de NPC marcado; personagens ficam como estão. [{ antes, nome }]. */
+export async function renameTokens(uuids = [], { raca = 'humano', genero = '' } = {}) {
+  requireGM();
+  const docs = (await Promise.all([...new Set(uuids)].map(u => fromUuid(u)))).filter(d => d?.documentName === 'Token' && d.actor?.type !== 'character');
+  const used = [...new Set(docs.flatMap(d => [...(d.parent?.tokens ?? [])].map(t => t.name)))];
+  const names = rollNames(raca, { gender: genero, count: docs.length, used });
+  const out = [];
+  for (const [i, d] of docs.entries()) {
+    const antes = d.name;
+    await d.update({ name: names[i] });
+    out.push({ antes, nome: names[i] });
+  }
+  return out;
 }
 
 /** Pedido de teste (perícia ou resistência) às fichas marcadas. Tokens sem ficha própria ficam de fora. */

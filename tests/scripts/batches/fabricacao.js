@@ -285,6 +285,9 @@ export function fabricacaoBatch(context) {
     it('Fabricação acelerada: −5 desce um degrau de tempo, só com a regra ligada (Tormenta20 1ª edição, p. 121)', async () => {
       const TR = await tk('core/table-rules.js');
       assert.isFalse(TR.normalizeRules({}).fastCraft, 'desligada por padrão');
+      const FR = await tk('fabricacao/fabricacao-rules.js');
+      assert.isFalse(FR.isCraftable('Sangue do Dragão-Rei'), 'item da Dragão Brasil sem fabricação');
+      assert.isTrue(FR.isCraftable('Bomba'));
       const bomba = (await A.getRecipeCatalog()).find(r => r.name === 'Bomba' && r.core);
       assert.equal(R.craftTime(bomba, { fast: true }), '1 hora');
       assert.equal(A.craftTest(cook, bomba, {}).bonus - A.craftTest(cook, bomba, { fast: true }).bonus, 5);

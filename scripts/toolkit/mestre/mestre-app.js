@@ -12,11 +12,12 @@ import { sheetSkills } from '../core/sheet-skills.js';
 import { SYSTEM_CONDITIONS } from '../condicoes/condicoes-rules.js';
 import { ROLL_MODES } from '../grupo/teste-rules.js';
 import {
-  panelRows, applyBatch, conditionBatch, requestBatchTest, restBatch, pendingQueue, runQueue, runAllQueues,
+  panelRows, renameTokens, applyBatch, conditionBatch, requestBatchTest, restBatch, pendingQueue, runQueue, runAllQueues,
   historyList, undoLast, combatLog, REFRESH_HOOK
 } from './mestre-actions.js';
 import { GROUPS, hazard } from '../perigos/perigos-rules.js';
 import { triggerHazard, endHazard, activeHazards, setupChase } from '../perigos/perigos-actions.js';
+import { NAME_TABLES, GENDERS, DIFFICULTIES, rollNames } from './nomes-rules.js';
 import { PANEL_FILTERS, BATCH_MODES, filterRows, hpTone, clockText, combatLine } from './mestre-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -63,6 +64,7 @@ export class MestreApp extends ApplicationV2 {
       endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
       runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
       hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase,
+      names: MestreApp.#onNames, rename: MestreApp.#onRename,
       undo: MestreApp.#onUndo, removeCond: MestreApp.#onRemoveCond
     }
   };
@@ -72,7 +74,8 @@ export class MestreApp extends ApplicationV2 {
     this.actor = actor;
     this._hooks = [];
     this.selected = new Set();
-    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3 };
+    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3, nomeRaca: 'humano', nomeGenero: '' };
+    this.names = [];
   }
 
   async _renderHTML() {
@@ -150,12 +153,14 @@ export class MestreApp extends ApplicationV2 {
       </section>
       <section class="t20tk-ms-sect" data-ms="teste"><h4 class="t20tk-gr-sidehead">${ico('dice')}Pedir teste</h4>
         <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Perícia <select name="skill">${skillChoices(all).map(([k, l]) => `<option value="${escapeHtml(k)}" ${sel(k, this.ui.skill)}>${escapeHtml(l)}</option>`).join('')}</select></label>
-          <label class="t20tk-ms-field">CD <input type="number" name="cd" min="0" step="1" value="${escapeHtml(this.ui.cd)}" placeholder="—"></label></div>
+          <label class="t20tk-ms-field">CD <input type="number" name="cd" min="0" step="1" value="${escapeHtml(this.ui.cd)}" placeholder="—" list="t20tk-ms-cds"></label>
+          <datalist id="t20tk-ms-cds">${DIFFICULTIES.map(([cd, label]) => `<option value="${cd}" label="${label}"></option>`).join('')}</datalist></div>
         <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Quem vê <select name="rollMode">${ROLL_MODES.map(m => `<option value="${m.value}" ${sel(m.value, this.ui.rollMode)}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
           <label class="t20tk-bz-check"><input type="checkbox" name="secret" ${this.ui.secret ? 'checked' : ''}> CD secreta</label></div>
         <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="test" ${chosen ? '' : 'disabled'}>${ico('dice')}Pedir aos marcados</button>
       </section>
       ${this.#hazardHTML(all, chosen)}
+      ${this.#namesHTML(chosen)}
       ${queueHTML}${fightHTML}${histHTML}`;
 
     const inScene = all.filter(r => !r.offScene).length;
@@ -189,6 +194,19 @@ export class MestreApp extends ApplicationV2 {
           <button type="button" class="t20tk-ui-button" data-action="chase" ${chosen > 1 ? '' : 'disabled'} data-tooltip="Monta uma perseguição com os marcados">${ico('target')}Perseguição</button></div>
         ${running.length ? `<ol class="t20tk-ms-mini">${running.map(x => `<li><span><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.text)}</small></span>
           <button type="button" class="t20tk-ui-button" data-action="endHazard" data-uuid="${escapeHtml(x.uuid)}" data-id="${x.id}" data-tooltip="Acabou: tira o andamento e as condições dele">${ico('check')}Encerrar</button></li>`).join('')}</ol>` : ''}
+      </section>`;
+  }
+
+  /** Nomes por raça para NPCs improvisados. */
+  #namesHTML(chosen) {
+    const races = Object.entries(NAME_TABLES).map(([k, t]) => `<option value="${k}" ${sel(k, this.ui.nomeRaca)}>${escapeHtml(t.label)}</option>`).join('');
+    const genders = Object.entries(GENDERS).map(([k, l]) => `<option value="${k}" ${sel(k, this.ui.nomeGenero)}>${escapeHtml(l)}</option>`).join('');
+    return `<section class="t20tk-ms-sect" data-ms="nomes"><h4 class="t20tk-gr-sidehead">${ico('dice')}Nomes</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Raça <select name="nomeRaca">${races}</select></label>
+          <label class="t20tk-ms-field">Gênero <select name="nomeGenero">${genders}</select></label></div>
+        ${this.names.length ? `<p class="t20tk-bz-meta">${this.names.map(escapeHtml).join(', ')}</p>` : ''}
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="names">${ico('dice')}Sortear</button>
+          <button type="button" class="t20tk-ui-button" data-action="rename" ${chosen ? '' : 'disabled'} data-tooltip="Cada token de NPC marcado recebe um nome sorteado">${ico('check')}Dar aos marcados</button></div>
       </section>`;
   }
 
@@ -273,6 +291,11 @@ export class MestreApp extends ApplicationV2 {
       r => `${hazard(this.ui.perigo).label}: ${r.count} atingido${r.count === 1 ? '' : 's'}.${r.skipped.length ? ` De fora: ${r.skipped.join(', ')}.` : ''}`);
   }
   static #onEndHazard(_e, target) { return this.#run(() => endHazard([target.dataset.uuid], target.dataset.id)); }
+  static #onNames() { this.names = rollNames(this.ui.nomeRaca, { gender: this.ui.nomeGenero, count: 5 }); this.render(); }
+  static #onRename() {
+    return this.#run(() => renameTokens([...this.selected], { raca: this.ui.nomeRaca, genero: this.ui.nomeGenero }),
+      r => (r.length ? r.map(x => `${x.antes}: ${x.nome}`).join(' · ') : 'Nenhum token de NPC entre os marcados.'));
+  }
   static #onChase() { return this.#run(() => setupChase([...this.selected])); }
   static #onEndScene() { return this.#run(() => endScene(), 'Cena encerrada.'); }
   static #onRest() { return this.#run(() => restBatch([...this.selected])); }

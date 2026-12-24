@@ -344,6 +344,12 @@ const msRefs = refs => [].concat(refs ?? []).map(r => {
 });
 const PG = './perigos/perigos-actions.js';
 const msPerigo = async (refs, id, opts = {}) => (await load(PG)).triggerHazard(msRefs(refs), id, opts);
+const msNomes = async (raca = 'humano', { genero = '', quantos = 1 } = {}) => {
+  const N = await load('./mestre/nomes-rules.js');
+  if (!N.NAME_TABLES[raca]) throw new Error(`T20 Toolkit: raça "${raca}" sem tabela de nomes. Use: ${Object.keys(N.NAME_TABLES).join(', ')}.`);
+  return N.rollNames(raca, { gender: genero, count: Math.max(1, Math.min(50, Math.floor(Number(quantos)) || 1)) });
+};
+const msRenomear = async (refs, opts = {}) => (await load(MS)).renameTokens(msRefs(refs), opts);
 const msFimPerigo = async (refs, id) => (await load(PG)).endHazard(msRefs(refs), id);
 const msPerseguir = async refs => (await load(PG)).setupChase(msRefs(refs));
 const msLote = async (refs, opts = {}) => (await load(MS)).applyBatch(msRefs(refs), opts);
@@ -500,6 +506,8 @@ export function apiEntries(base = {}) {
     ['mestre.condicao', msCondicao, "condicao(alvos, 'abalado', { acao: 'aplicar'|'remover', duracao: '1d4 rodadas' }) em lote.", true],
     ['mestre.teste', msTeste, "teste(alvos, { skill: 'vont', cd: 15, secret }) pede o teste (perícia ou resistência) às fichas.", true],
     ['mestre.perigo', msPerigo, "perigo(alvos, 'queda', { metros: 9 }) dispara uma armadilha, um perigo do ambiente ou uma doença (ids em perigos/perigos-rules.js).", true],
+    ['mestre.nomes', msNomes, "nomes('elfo', { genero: 'f'|'m', quantos: 5 }) → nomes sorteados. Raças: humano, anao, dahllan, elfo, goblin, hynne, lefou, minotauro, qareen, sereia, silfide, trog."],
+    ['mestre.renomear', msRenomear, "renomear(alvos, { raca: 'goblin', genero }) dá um nome sorteado a cada token de NPC.", true],
     ['mestre.encerrarPerigo', msFimPerigo, "encerrarPerigo(alvos, 'fome') apaga o andamento e as condições de um perigo que se repete ou de uma doença.", true],
     ['mestre.perseguicao', msPerseguir, 'perseguicao(alvos) monta uma perseguição com as criaturas.', true],
     ['mestre.descanso', msDescanso, 'descanso(alvos?) abre o descanso do sistema com os personagens (sem nada: o grupo).', true],

@@ -143,6 +143,21 @@ export function mestreBatch(context) {
       assert.lengthOf(P.activeHazards(ana), 0);
     });
 
+    it('nomes: sorteio por raça sem repetir e token de NPC renomeado', async function () {
+      const N = await tk('mestre/nomes-rules.js');
+      const five = N.rollNames('goblin', { gender: 'f', count: 5 });
+      assert.lengthOf(new Set(five), 5);
+      assert.isTrue(five.every(n => N.NAME_TABLES.goblin.f.includes(n)));
+      assert.include(N.namePool('lefou'), 'Furacão Eterno');
+      assert.include(N.namePool('lefou'), 'Estrela da Perdição');
+      if (!tokenOf(npc) || !tokenOf(ana)) this.skip();
+      const token = tokenOf(npc), before = token.name;
+      const out = await M.renameTokens([token.uuid, tokenOf(ana).uuid], { raca: 'anao' });
+      assert.lengthOf(out, 1, 'personagem não muda de nome');
+      assert.include(N.namePool('anao'), token.name);
+      await token.update({ name: before });
+    });
+
     it('registro do combate: soma dano e cura por personagem e posta o resumo no fim', async function () {
       if (!scene() || !tokenOf(npc) || !tokenOf(ana)) this.skip();
       await npc.update({ 'system.attributes.pv.value': 60 });

@@ -4,6 +4,7 @@
  * do sistema, e cria os efeitos automáticos do sistema (CONFIG.T20.upgrades) quando o item os usa. A quinta melhoria
  * do Gênio Inovador não tem campo no sistema e fica em `flags.t20-toolkit.forged.extra`.
  */
+import { isCraftable } from './fabricacao-rules.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, actorPowers, actorClasses } from '../core/t20.js';
 import { getCompendiumIndex } from '../core/spell-index.js';
@@ -89,7 +90,7 @@ export async function getForgeCatalog({ refresh = false } = {}) {
     for (const e of entries) {
       const cat = forgeCategory(e);
       const price = Number(e.system?.preco);
-      if (!cat || !(price > 0)) continue;
+      if (!cat || !(price > 0) || !isCraftable(e.name)) continue;
       out.push(Object.freeze({
         uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`, name: e.name, key: fold(e.name), img: e.img, cat, price,
         dc: baseDC(e), packLabel: label, core: pack.collection.startsWith('tormenta20.'), book: e.system?.source ?? ''

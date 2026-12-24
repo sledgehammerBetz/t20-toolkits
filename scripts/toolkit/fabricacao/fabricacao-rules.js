@@ -60,6 +60,13 @@ const plain = html => decodeEntities(String(html ?? '').replace(/<[^>]*>/g, ' ')
   .replace(/@UUID\[[^\]]*\](\{([^}]*)\})?/g, (_, __, label) => label ?? '')
   .replace(/\s+/g, ' ').trim();
 
+/**
+ * Itens da Dragão Brasil que ninguém fabrica: saem de uma criatura ou têm fórmula secreta (lista "Preços de itens
+ * mágicos", Tormenta20, 2022). Comparação sem acento; "Meteorito (1º círculo)" também conta.
+ */
+const NOT_CRAFTABLE = /^(tomo do rancor|dentes do wisphago|sangue do dragao[- ]rei|metal da ancora odiosa|meteorito)\b/;
+export const isCraftable = name => !NOT_CRAFTABLE.test(String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
+
 /** Veneno: o texto diz o tipo ("Tipo: Contato.", "Inalação, vítima..."), com maiúscula. */
 export const isPoisonText = text => /(?:^|[\s.:;])(Ingest[ãa]o|Contato|Inala[çc][ãa]o)\s*[.,:]/.test(plain(text));
 
@@ -73,7 +80,7 @@ export const isCatalystText = text => /\b(magias?|catalisador(?:es)?)\b/i.test(p
 export function classifyRecipe(entry) {
   const s = entry?.system ?? {};
   if (entry?.type && entry.type !== 'consumivel') return null;
-  if (!RECIPE_TYPES.includes(s.tipo)) return null;
+  if (!RECIPE_TYPES.includes(s.tipo) || !isCraftable(entry?.name)) return null;
   const text = plain(s.description?.value ?? '');
   const kind = s.tipo === 'food' ? KINDS.prato : isPoisonText(text) ? KINDS.veneno : isCatalystText(text) ? KINDS.catalisador : KINDS.preparado;
   let dc = kind.dc;

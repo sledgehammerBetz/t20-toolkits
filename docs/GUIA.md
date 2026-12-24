@@ -332,9 +332,10 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 
 - **Em lote:** dano, metade, dobro, cura (com a RD do tipo), gastar ou recuperar PM.
 - **Condição:** aplicar ou tirar.
-- **Pedir teste:** de perícia ou resistência, para os marcados.
+- **Pedir teste:** de perícia ou resistência, para os marcados. O campo da CD sugere as dificuldades da Tabela 5-1 (5 fácil, 15 difícil, 25 formidável...).
 - **Perigos:** armadilhas, perigos do ambiente (queda, fogo, lava, clima, fome e sede, sono, altitude, sufocamento, Tormenta) e doenças. **Disparar nos marcados** pede o teste, aplica o dano e a condição. Nos que se repetem, a CD sobe sozinha e o andamento fica na lista até você **Encerrar**. Quem está doente recebe o teste a cada dia que passa. Atributo perdido e morte por doença ou fome ficam com você.
 - **Perseguição:** escolha quem foge e quem persegue. O cartão no chat rola a corrida de todos a cada rodada, com ou sem evento da tabela, cobra o fôlego e diz quem foi alcançado ou escapou.
+- **Nomes:** sorteia nomes por raça e gênero (12 raças) e, com **Dar aos marcados**, renomeia os tokens de NPC marcados.
 - **Ritmo:** Encerrar cena, Descanso e Passar os dias.
 - **Pedidos sem mestre:** o que os jogadores pediram com você desconectado (estoque, entregas, testes, dano, efeitos de magia, Bases, Negócios, Domínios). Faça um a um ou **Fazer todos**.
 - **Registro do combate**, com o resumo no fim, e **Desfazer** das últimas 30 mudanças de PV, PM e efeitos.

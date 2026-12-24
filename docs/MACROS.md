@@ -317,6 +317,8 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.criaturas` | criaturas() → linhas do painel com PV, PM, Defesa e condições. |
 | `mestre.lote` | lote(alvos, { modo, valor, tipo }) — modo: dano, metade, dobro, cura, pmMenos, pmMais; valor: número ou fórmula. |
 | `mestre.condicao` | condicao(alvos, id, { acao: 'aplicar'\|'remover', duracao }). |
+| `mestre.nomes` | nomes('elfo', { genero: 'f' ou 'm', quantos: 5 }): nomes sorteados pela raça. |
+| `mestre.renomear` | renomear(alvos, { raca: 'goblin', genero }): um nome sorteado para cada token de NPC. |
 | `mestre.perigo` | perigo(alvos, 'queda', { metros: 9 }): armadilha, perigo do ambiente ou doença. |
 | `mestre.encerrarPerigo` | encerrarPerigo(alvos, 'fome'): o perigo ou a doença acabou. |
 | `mestre.perseguicao` | perseguicao(alvos): monta uma perseguição. |
