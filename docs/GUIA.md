@@ -160,6 +160,8 @@ Os contadores das automações e os efeitos temporários que o Toolkit pôs: Mar
 
 As abas **Todos**, **Meus** e **Nos inimigos** filtram a lista; o topo conta quantos efeitos expiram logo. Em cada linha, **Corrigir** abre um campo para o número certo, e dá para esquecer um contador ou encerrar um efeito em todos os alvos. **Encerrar todos os efeitos** limpa tudo de uma vez.
 
+**Devoção:** cada devoto tem a linha **Obrigações**. **Violou** zera os PM e prende a recuperação até o dia seguinte; de novo na mesma aventura, até **Cumprir** a penitência (T$ 100 por nível ou uma missão). O mestre pode **Liberar os PM**.
+
 ![Automações](img/automacoes.webp)
 
 ## Golpe Pessoal

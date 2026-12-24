@@ -188,6 +188,7 @@ if (globalThis.Hooks?.once) {
     try { installTemporarios(); } catch(error) { console.error('[T20 Toolkit] Temporários:',error); }
     import('./fabricacao/fabricacao-actions.js').then(m=>m.installFabricacao()).catch(error=>console.error('[T20 Toolkit] Fabricação:',error));
     import('./fabricacao/forja-actions.js').then(m=>m.installForja()).catch(error=>console.error('[T20 Toolkit] Forja:',error));
+    import('./devocao/devocao-actions.js').then(m=>m.installDevocao()).catch(error=>console.error('[T20 Toolkit] Devoção:',error));
     import('./melhorias/melhorias-actions.js').then(m=>m.installMelhorias()).catch(error=>console.error('[T20 Toolkit] Melhorias:',error));
     import('./golpe/golpe-actions.js').then(m=>m.installGolpe()).catch(error=>console.error('[T20 Toolkit] Golpe Pessoal:',error));
     import('./poderes/poderes-actions.js').then(m=>m.installPoderes()).catch(error=>console.error('[T20 Toolkit] Poderes:',error));

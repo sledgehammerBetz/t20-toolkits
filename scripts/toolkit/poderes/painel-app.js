@@ -14,6 +14,7 @@ import { readState, writeState, syncSangue, sceneKey } from './poderes-actions.j
 import { readCombo, writeCombo } from './combinacoes.js';
 import { activePoisons } from './veneno.js';
 import { activeCastings, endCasting, castingDurationText } from '../magias/magias-actions.js';
+import { devotionRows, applyDevotionEdit } from '../devocao/devocao-actions.js';
 import { limitedPowers, setUsed } from './registro.js';
 import { PER_TEXT } from './registro-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -33,6 +34,7 @@ export function sectionsFor(actor) {
     poderes: readState(actor), combo: readCombo(actor), golpe: actor?.getFlag?.(MODULE_ID, 'golpeState') ?? {}, golpeKeys: golpeKeys(),
     venenos: activePoisons(actor), effects: [...(actor?.effects ?? [])], name: tokenName, item: id => actor?.items?.get?.(id)?.name ?? id, moduleId: MODULE_ID,
     magias: activeCastings(actor).map(c => ({ id: c.id, name: c.name, duracao: castingDurationText(c) })),
+    devocao: devotionRows(actor),
     usos: limitedPowers(actor).map(({ item, state }) => ({ id: item.id, name: item.name, used: state.used, max: state.max, per: PER_TEXT[state.per] }))
   });
 }
@@ -44,7 +46,9 @@ export async function applyPanelEdit(actor, key, value) {
   if (!actor?.isOwner) throw new Error('Só o dono da ficha (ou o mestre) corrige as automações.');
   const [group, ...rest] = String(key).split('.');
   const path = rest.join('.');
-  if (group === 'poderes') {
+  if (group === 'devocao') {
+    await applyDevotionEdit(actor, path);
+  } else if (group === 'poderes') {
     const s = editState(readState(actor), path, value);
     await writeState(actor, s);
     if (path === 'sangue') await syncSangue(actor, s.sangue);
@@ -74,9 +78,9 @@ export async function applyPanelEdit(actor, key, value) {
 
 /* ---------- janela (Figma "Janela / Automações") ---------- */
 
-const SECTION_ICO = { magias: 'wand', usos: 'refresh', poderes: 'target', combo: 'swords', golpe: 'zap', venenos: 'flask', efeitos: 'clock' };
+const SECTION_ICO = { devocao: 'flame', magias: 'wand', usos: 'refresh', poderes: 'target', combo: 'swords', golpe: 'zap', venenos: 'flask', efeitos: 'clock' };
 const ENDS = {
-  magias: 'quando a duração acaba', usos: 'zera quando o período muda', poderes: 'fim da cena ou do combate',
+  devocao: 'no dia seguinte ou com a penitência', magias: 'quando a duração acaba', usos: 'zera quando o período muda', poderes: 'fim da cena ou do combate',
   combo: 'uma rodada sem acertar', golpe: 'fim da rodada ou da cena', venenos: 'quando as rodadas acabam', efeitos: 'no turno certo'
 };
 const FILTERS = [['todos', 'Todos', 'users'], ['meus', 'Meus', 'user'], ['inimigos', 'Nos inimigos', 'target']];
@@ -137,7 +141,7 @@ export class PainelApp extends ApplicationV2 {
 
   async _renderHTML() {
     const { groups, shown, rows } = this.#view();
-    const all = groups.flatMap(g => g.rows);
+    const all = groups.flatMap(g => g.rows).filter(r => !r.keep);
     const combat = game.combat?.started ? game.combat : null;
     const gm = !!game.user?.isGM;
     const count = id => groups.filter(g => id === 'todos' || (id === 'meus' ? g.mine : g.enemy)).reduce((n, g) => n + g.rows.length, 0);
@@ -162,7 +166,7 @@ export class PainelApp extends ApplicationV2 {
           <ol class="t20tk-au-list">${g.rows.map(r => rowHTML(g, r)).join('')}</ol></section>`).join('');
     const pick = rows.find(r => r.sel === this.sel);
     const owner = pick ? groups.find(g => g.actor.uuid === pick.uuid)?.actor : null;
-    const clearable = rows.filter(r => r.clear && groups.find(g => g.actor.uuid === r.uuid)?.actor.isOwner);
+    const clearable = rows.filter(r => r.clear && !r.keep && groups.find(g => g.actor.uuid === r.uuid)?.actor.isOwner);
     const side = pick ? `<h4 class="t20tk-gr-sidehead">${ico(SECTION_ICO[pick.section] ?? 'zap')}${escapeHtml(pick.label)}</h4>
         <dl class="t20tk-au-facts">
           <div><dt>${ico('user')}Dono</dt><dd>${escapeHtml(short(owner?.name))}</dd></div>
@@ -171,7 +175,7 @@ export class PainelApp extends ApplicationV2 {
           <div><dt>${ico('clock')}Termina</dt><dd>${escapeHtml(ENDS[pick.section] ?? 'no turno certo')}</dd></div>
         </dl>
         <p class="t20tk-au-help">${escapeHtml(pick.help ?? '')}</p>
-        <p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Some sozinho quando o período acaba.</p>
+        ${pick.keep ? '' : `<p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Some sozinho quando o período acaba.</p>`}
         ${pick.number ? `<p class="t20tk-gr-callout">${ico('refresh')}Corrigir abre um campo para o número certo.</p>` : ''}`
       : `<h4 class="t20tk-gr-sidehead">${ico('zap')}Como funciona</h4>
         <p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Os efeitos somem sozinhos no turno certo.</p>
@@ -253,7 +257,7 @@ export class PainelApp extends ApplicationV2 {
 
   static async #onEndAll() {
     const { groups, rows } = this.#view();
-    const list = rows.filter(r => r.clear && groups.find(g => g.actor.uuid === r.uuid)?.actor.isOwner);
+    const list = rows.filter(r => r.clear && !r.keep && groups.find(g => g.actor.uuid === r.uuid)?.actor.isOwner);
     if (!list.length) return;
     const ok = await toolkitDialog().confirm({
       window: { title: 'Encerrar todos os efeitos' },

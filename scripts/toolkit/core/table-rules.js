@@ -37,6 +37,9 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   autoFlank: true,              // linha Flanqueando (+2), marcada sozinha pelo mapa
   damageExtremes: true,         // linhas Dano máximo e Dano mínimo
   takeChoice: true,             // Escolher 0/10/20 na janela de teste de perícia
+  // Devoção
+  devoteeOmens: true,           // d6 de Aharadak e de Nimb no início do combate (JdA p. 96 e 102)
+  kallyHalf: false,             // Oferenda a Kallyadranoch pela metade da diferença (Tormenta20 1ª edição, p. 99)
   // Itens
   fastCraft: false,             // Fabricação acelerada (Tormenta20 1ª edição, p. 121): −5 para uma categoria de tempo menor
   magicLimit: false,            // Até 3 itens mágicos entre armaduras, escudos e acessórios (Tormenta20 1ª edição, p. 319)
@@ -99,6 +102,8 @@ export function normalizeRules(raw = {}) {
     autoFlank: !!(raw.autoFlank ?? d.autoFlank),
     damageExtremes: !!(raw.damageExtremes ?? d.damageExtremes),
     takeChoice: !!(raw.takeChoice ?? d.takeChoice),
+    devoteeOmens: !!(raw.devoteeOmens ?? d.devoteeOmens),
+    kallyHalf: !!(raw.kallyHalf ?? d.kallyHalf),
     fastCraft: !!(raw.fastCraft ?? d.fastCraft),
     magicLimit: !!(raw.magicLimit ?? d.magicLimit),
     polishedRound: !!(raw.polishedRound ?? d.polishedRound),
