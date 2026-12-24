@@ -16,7 +16,9 @@ import {
   canQuickSynthesis, craftUnits, magicRights, magicRecipe, magicAllowed, magicMaterialCost, augmentTag, bakeDamage,
   planHours, planTotals, planTimeText, planSeconds, planTake
 } from './fabricacao-rules.js';
-import { mealBatch, MAX_MEALS } from './forja-rules.js';
+import { mealBatch, MAX_MEALS } from './forja-rules.js';
+import { restPlan, noFoodReason } from './descanso-rules.js';
+import { isEquipped } from '../melhorias/acessorios.js';
 import { getTableRules } from '../core/table-rules.js';
 import { FAST_PENALTY } from './tempo-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -551,6 +553,9 @@ export async function eatFood(actor, item) {
   const food = foodOf(item);
   const qtd = Number(item.system?.qtd) || 0;
   if (qtd < 1) return ui.notifications.warn(`Não há ${item.name} no inventário.`);
+  // Golem, osteon e Paladar infantil: "não se beneficia de itens da categoria alimentação".
+  const blocked = food.special ? noFoodReason(name => hasPower(actor, name)) : '';
+  if (blocked) return ui.notifications.warn(`${actor.name} não se beneficia de alimentação (${blocked}).`);
   let replace = [];
   if (food.special) {
     const current = activeFood(actor).filter(e => foodFlag(e, MODULE_ID)?.day);
@@ -613,18 +618,36 @@ async function sweepExpired(worldTime) {
   }
 }
 
+/** Dormindo só de camisolão (Heróis de Arton p. 232): equipado, sem outro item vestido. */
+function onlyNightgown(actor) {
+  const worn = [...(actor.items ?? [])].filter(i => i.type === 'equipamento' && isEquipped(i));
+  return worn.length === 1 && fold(worn[0].name).startsWith('camisolao');
+}
+
 /**
- * Descanso do sistema (`Actor#descanso(modificador, modPV, modPM, ...)`): soma a recuperação extra das comidas do dia
- * (Prato do Aventureiro, Sopa de Peixe...) e marca que já foi usada ("na próxima noite de sono").
+ * Descanso do sistema (`Actor#descanso(modificador, modPV, modPM, curaCP, curaAC, toChat)`):
+ * - ajusta a condição pelas habilidades da ficha (`restPlan`: golem, osteon, Pajem, Estoico, Descanso Natural...);
+ * - soma a recuperação extra das comidas do dia (Prato do Aventureiro, Sopa de Peixe...) e marca que já foi usada
+ *   ("na próxima noite de sono").
  */
 function wrapRest() {
   const proto = CONFIG.Actor?.documentClass?.prototype;
   if (!proto?.descanso || proto.descanso.t20tkFood) return;
   const original = proto.descanso;
-  const wrapped = async function (modificador = 1, modPV = 0, modPM = 0, ...rest) {
+  const wrapped = async function (modificador = 1, modPV = 0, modPM = 0, curaCP = false, ...rest) {
     const bonus = restBonus(this.effects, MODULE_ID);
-    const result = await original.call(this, modificador, (Number(modPV) || 0) + bonus.pv, (Number(modPM) || 0) + bonus.pm, ...rest);
-    if (bonus.ids.length && this.isOwner) {
+    const plan = restPlan({
+      modificador, modPV, modPM, curaCP: !!curaCP, nivel: Number(this.system?.attributes?.nivel?.value) || 1,
+      has: name => hasPower(this, name), camisolao: onlyNightgown(this), food: bonus
+    });
+    let result = await original.call(this, plan.modificador, plan.modPV, plan.modPM, plan.curaCP, ...rest);
+    // A janela do sistema junta uma linha por personagem num cartão só: a explicação vai na linha dele.
+    if (plan.sources.length) {
+      const why = `Descanso: ${plan.condicao} (${plan.sources.join(', ')}).`;
+      if (typeof result === 'string') result = `${result} <em>${why}</em>`;
+      else await postCard(this, { tool: 'fabricacao', title: 'Condição de descanso', subtitle: this.name, note: why }).catch(() => null);
+    }
+    if (plan.foodUsed && bonus.ids.length && this.isOwner) {
       await this.updateEmbeddedDocuments('ActiveEffect', bonus.ids.map(id => ({ _id: id, [`flags.${MODULE_ID}.food.restUsed`]: true }))).catch(() => null);
       const names = [...new Set(bonus.ids.map(id => foodFlag(this.effects.get(id), MODULE_ID)?.name).filter(Boolean))];
       await postCard(this, { tool: 'fabricacao', title: 'Noite de sono', subtitle: this.name, rows: [['PV extra', bonus.pv ? `+${bonus.pv} por nível` : ''], ['PM extra', bonus.pm ? `+${bonus.pm} por nível` : '']], note: `Pela refeição do dia: ${names.join(', ')}.` });

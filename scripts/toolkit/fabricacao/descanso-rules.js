@@ -1,0 +1,70 @@
+/**
+ * Descanso — regras puras (testáveis sem o Foundry): o que muda na condição de descanso de cada personagem.
+ *
+ * Condições (JdA p. 106): ruim (metade do nível), normal (nível), confortável (dobro) e luxuosa (triplo).
+ * - Golem (Criatura Artificial) e osteon (Preço da Não Vida): sempre condição normal, boas ou ruins não contam
+ *   (JdA p. 27 e 29); por isso Pajem, Estoico e Descanso Natural também não (FAQ).
+ * - Descanso Natural (JdA p. 133): ao relento conta como confortável.
+ * - Camisolão (Heróis de Arton p. 232): sem outro item vestido, confortável vira luxuosa.
+ * - Pajem (JdA p. 54) e Estoico (p. 94): uma categoria acima, até luxuosa.
+ * - Paranoico e Sono Ruim (Heróis de Arton): uma categoria abaixo; pior que ruim, 1 PV e 1 PM. Com Sono Ruim e já
+ *   em 1 PV e 1 PM, nada.
+ * - Vida Rústica (JdA p. 94) e Atrás das Linhas Inimigas (Heróis de Arton): nunca menos que o nível.
+ * - Cuidados prolongados (JdA p. 117): +1 PV por nível. O sistema dobra a recuperação, o que só dá certo em condição
+ *   normal; aqui vira o +1 por nível.
+ * - Quem não se beneficia de alimentação (golem, osteon, Paladar infantil) não recebe o bônus dos pratos.
+ */
+
+export const REST_LABELS = Object.freeze(['nada', '1 PV e 1 PM', 'ruim', 'normal', 'confortável', 'luxuosa']);
+const NOTHING = 0, ONE = 1, BAD = 2, NORMAL = 3, COMFORT = 4, LUXURY = 5;
+const VALUES = Object.freeze({ 0.5: BAD, 1: NORMAL, 2: COMFORT, 3: LUXURY });
+const MODIFIERS = Object.freeze({ [BAD]: 0.5, [NORMAL]: 1, [COMFORT]: 2, [LUXURY]: 3 });
+
+/** Habilidades que fixam a condição em normal. */
+const FIXED = Object.freeze(['Criatura Artificial', 'Preço da Não Vida']);
+const UP = Object.freeze(['Pajem', 'Estoico']);
+const DOWN = Object.freeze(['Paranoico', 'Sono Ruim']);
+const FLOOR = Object.freeze(['Vida Rústica', 'Atrás das Linhas Inimigas']);
+const NO_FOOD = Object.freeze(['Criatura Artificial', 'Preço da Não Vida', 'Natureza Esquelética', 'Paladar infantil']);
+
+/** Habilidade que impede de aproveitar comida, ou ''. `has(nome)` diz se a ficha tem a habilidade. */
+export const noFoodReason = has => NO_FOOD.find(has) ?? '';
+
+/**
+ * Descanso de um personagem.
+ * @param {{ modificador?:number, modPV?:number, modPM?:number, curaCP?:boolean, nivel?:number, has:(nome:string)=>boolean,
+ *   camisolao?:boolean, food?:{pv:number, pm:number} }} o  `modificador` é o da janela do sistema (0,5, 1, 2 ou 3).
+ * @returns {{ modificador:number, modPV:number, modPM:number, curaCP:false, condicao:string, sources:string[], foodUsed:boolean }}
+ *   `sources` = o que mudou a condição escolhida (vazio: nada mudou).
+ */
+export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false, nivel = 1, has, camisolao = false, food = { pv: 0, pm: 0 } }) {
+  const m = Number(modificador);
+  const start = VALUES[m];
+  const eats = !noFoodReason(has);
+  const out = {
+    modificador: m, curaCP: false, condicao: '', sources: [], foodUsed: eats,
+    modPV: (Number(modPV) || 0) + (eats ? food.pv : 0) + (curaCP ? 1 : 0),
+    modPM: (Number(modPM) || 0) + (eats ? food.pm : 0)
+  };
+  // Modificador fora das quatro condições (macro com valor próprio): fica como veio.
+  if (start === undefined) return out;
+
+  let at = start;
+  const step = (name, next) => { if (next !== at) { at = next; out.sources.push(name); } };
+  const fixed = FIXED.find(has);
+  if (fixed) step(fixed, NORMAL);
+  else {
+    if (at === BAD && has('Descanso Natural')) step('Descanso Natural', COMFORT);
+    if (at === COMFORT && camisolao) step('Camisolão', LUXURY);
+    for (const name of UP) if (has(name)) step(name, Math.min(LUXURY, at + 1));
+    for (const name of DOWN) if (has(name)) step(name, Math.max(name === 'Sono Ruim' ? NOTHING : ONE, at - 1));
+    const floor = FLOOR.find(has);
+    if (floor) step(floor, Math.max(NORMAL, at));
+  }
+  out.condicao = REST_LABELS[at];
+  if (at === NOTHING) Object.assign(out, { modificador: 0, modPV: 0, modPM: 0 });
+  // 1 PV e 1 PM "independentemente do seu nível": nem os extras por nível entram.
+  else if (at === ONE) Object.assign(out, { modificador: 1 / Math.max(1, Number(nivel) || 1), modPV: 0, modPM: 0 });
+  else out.modificador = MODIFIERS[at];
+  return out;
+}

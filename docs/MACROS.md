@@ -197,7 +197,7 @@ Outros módulos e macros podem ouvir os eventos com `Hooks.on('t20Toolkit.<event
 | `t20Toolkit.combatEnd` | combate apagado | `combat`, `started`, `round` | mestre ativo |
 | `t20Toolkit.sceneEnd` | botão "Terminar Cena" do sistema ou `eventos.encerrarCena()` | `scene` (número da cena que acabou), `next`, `source` (sistema ou toolkit), `message` | mestre ativo |
 | `t20Toolkit.dayPass` | o relógio do mundo vira um ou mais dias | `days`, `day`, `worldTime` | mestre ativo |
-| `t20Toolkit.rest` | descanso do sistema (`actor.descanso`) | `actor`, `condicao` (ruim, normal, confortavel, luxuosa), `recuperou` { pv, pm } | quem descansou |
+| `t20Toolkit.rest` | descanso do sistema (`actor.descanso`) | `actor`, `condicao` (ruim, normal, confortavel, luxuosa ou outra; já com as habilidades da ficha, como Estoico e golem), `recuperou` { pv, pm } | quem descansou |
 | `t20Toolkit.preUseItem` | antes de usar um item (`Hooks.call`) | `(item, { actor, args })`; devolver `false` cancela | quem usa |
 
 O botão "Terminar Cena" do sistema só tira os efeitos de cena dos personagens; com a opção **Terminar Cena: limpar NPCs também** (ligada por padrão) o Toolkit tira os dos NPCs da cena. Os contadores "por cena" zeram a cada fim de cena, os "por dia" quando o relógio do mundo vira o dia, e "por rodada" a cada rodada do combate (fora de combate valem como por cena).

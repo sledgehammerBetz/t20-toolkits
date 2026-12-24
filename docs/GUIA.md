@@ -150,6 +150,8 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 **Refeições:** os pratos especiais do inventário com o benefício de cada um. **Comer** aplica o efeito do dia; **Novo dia** encerra as refeições.
 
+**Descanso:** o descanso do sistema (na ficha, no Grupo ou no Painel do Mestre) passa a olhar as habilidades de cada um. Golem e osteon ficam sempre em condição normal e não aproveitam comida; **Pajem** e **Estoico** sobem uma categoria; **Descanso Natural** faz o relento valer como confortável; **Vida Rústica** nunca fica abaixo do nível; **Paranoico** e **Sono Ruim** descem uma categoria; dormir só de **Camisolão** vira luxuosa. Escolha a condição do lugar, sem compensar à mão: o cartão diz o que mudou. Cuidados prolongados somam 1 PV por nível, como no livro (o sistema dobrava a recuperação).
+
 ![Fabricação, refeições](img/fabricacao-refeicoes.webp)
 
 **Trabalho:** ganhar dinheiro com perícias. **Sustento** (uma semana, Ofício), **Apresentação** (um dia, Atuação) e **Apostar** (uma noite, Jogatina) fazem o teste, calculam o ganho pela tabela do livro e mexem no dinheiro da ficha. Quem tem **Punguista**, **Apostador**, **Riqueza** (nobre) ou **Título** ganha o quadro do poder; Riqueza e Título valem uma vez por aventura.

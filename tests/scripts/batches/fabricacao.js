@@ -93,6 +93,26 @@ export function fabricacaoBatch(context) {
       assert.isTrue(!!A.activeFood(cook)[0].flags['t20-toolkit'].food.restUsed);
     });
 
+    it('condição de descanso: golem fica em normal, Estoico sobe uma categoria, cuidados são +1 PV por nível', async () => {
+      const rest = async (powers, ...args) => {
+        const actor = await makeActor('Descanso', { items: [await classData('Inventor', 7), ...(await Promise.all(powers.map(p => itemData(p, { type: 'poder' }))))] });
+        await actor.update({ 'system.attributes.pv.value': 1, 'system.attributes.pm.value': 0 });
+        const text = await actor.descanso(...args);
+        return { pv: actor.system.attributes.pv.value - 1, pm: actor.system.attributes.pm.value, text, actor };
+      };
+      const plain = await rest([], 0.5, 0, 0, true, false, false);
+      assert.deepEqual([plain.pv, plain.pm], [10, 3], 'ruim com cuidados prolongados: 0,5 + 1 PV por nível');
+      const stoic = await rest(['Estoico'], 1, 0, 0, false, false, false);
+      assert.deepEqual([stoic.pv, stoic.pm], [14, 14], 'normal vira confortável');
+      assert.match(stoic.text, /Estoico/);
+      const golem = await rest(['Criatura Artificial', 'Estoico'], 0.5, 0, 0, false, false, false);
+      assert.deepEqual([golem.pv, golem.pm], [7, 7], 'golem: sempre normal');
+      const src = await compendiumItem('Prato do Aventureiro', { type: 'consumivel' });
+      const [dish] = await addItems(golem.actor, [game.items.fromCompendium(src)]);
+      await A.eatFood(golem.actor, dish);
+      assert.lengthOf(A.activeFood(golem.actor), 0, 'golem não se beneficia de alimentação');
+    });
+
     it('a janela abre sem erro', async () => {
       const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: cook }));
       assert.match(app.element.textContent, /Bomba/);
