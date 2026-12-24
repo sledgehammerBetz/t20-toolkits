@@ -96,6 +96,21 @@ export function reactionApplies(reacao, { trigger, melee = null, dist = null, ar
   return true;
 }
 
+/** Reação cujo quanto depende de um teste: chave da perícia ({ pericia: 'inti' }) ou ''. */
+export const reductionSkill = reduzir => String(reduzir?.pericia ?? '');
+
+/**
+ * Entrada do Toolkit para a versão do poder que está na ficha: o mesmo nome muda de regra entre a edição original e o
+ * Jogo do Ano, e o texto do item diz qual é. `versions`: REACTION_VERSIONS. Devolve a entrada (a mesma ou a da versão).
+ */
+export function versionedReaction(entry, text, versions = {}) {
+  const list = versions[fold(entry?.poderes?.[0] ?? '')];
+  if (!list) return entry;
+  const f = fold(plain(text));
+  const v = list.find(x => x.se.test(f));
+  return v ? normalizeEntry({ id: entry.id, poder: [...entry.poderes], livro: entry.livro, limite: entry.limite, reacao: v.reacao, texto: v.texto }) : entry;
+}
+
 /** PV que voltam quando a reação reduz o dano (`'metade'`, `'tudo'` ou um número), sem passar do que foi perdido. */
 export function reductionAmount(reduzir, loss) {
   const l = Math.max(0, Math.floor(num(loss)));
@@ -129,7 +144,8 @@ export function promptText(entry, ev = {}) {
   const what = (WHAT[ev.trigger] ?? (() => ''))(ev);
   const r = entry?.reacao ?? {};
   const how = r.reduzir === 'metade' ? 'reduz esse dano à metade' : r.reduzir === 'tudo' ? 'reduz esse dano a 0' : `reduz ${r.reduzir} desse dano`;
-  const back = r.reduzir && ev.loss ? ` (+${reductionAmount(r.reduzir, ev.loss)} PV)` : '';
+  const skill = reductionSkill(r.reduzir);
+  const back = r.reduzir && !skill && ev.loss ? ` (+${reductionAmount(r.reduzir, ev.loss)} PV)` : '';
   const extra = r.pergunta ? `${r.pergunta}${back}` : (r.reduzir ? `Usar ${entry.poderes[0]} ${how}${ev.loss ? ` (+${reductionAmount(r.reduzir, ev.loss)} PV)` : ''}?` : `Usar ${entry?.poderes?.[0] ?? 'a reação'}?`);
   return { what, ask: extra };
 }

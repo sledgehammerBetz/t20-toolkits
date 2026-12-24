@@ -23,7 +23,8 @@ import { pickRoller } from '../core/remote-roll.js';
 import { isMeleeWeapon } from '../mesa/janela-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { fold, isBuiltin } from './registro-rules.js';
-import { reactionOf, reactionApplies, reductionAmount, promptText, offerKey, promptSeconds, usedLine, weaponTraits } from './reacoes-rules.js';
+import { reactionOf, reactionApplies, reductionAmount, reductionSkill, versionedReaction, promptText, offerKey, promptSeconds, usedLine, weaponTraits } from './reacoes-rules.js';
+import { REACTION_VERSIONS } from './reacoes-catalogo.js';
 import { classifyMessage } from '../core/events-rules.js';
 import { registryEntries, useState } from './registro.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -77,7 +78,10 @@ export function actorReactions(actor) {
     // Entrada do mestre > flag do item > entrada do Toolkit (reacoes-catalogo.js) > texto do poder.
     let entry = named(mine, item);
     if (!entry && flag && typeof flag === 'object') entry = reactionOf({ name: item.name, flag });
-    if (!entry) entry = named(builtin, item);
+    if (!entry) {
+      entry = named(builtin, item);
+      if (entry) entry = versionedReaction(entry, description(item), REACTION_VERSIONS);
+    }
     if (!entry) {
       entry = reactionOf({ name: item.name, execucao: item.system?.ativacao?.execucao, description: description(item) });
       // Uma entrada do Toolkit desligada pelo mestre (ativo: false) não volta pelo texto.
@@ -368,7 +372,10 @@ export async function useReaction({ actorUuid, itemId, trigger, loss = 0 }, { di
   const message = await item.roll({ configureDialog: dialog && hasOptions });
   if (!message) return { used: false };
   let reduced = 0;
-  const back = reductionAmount(entry.reacao.reduzir, loss);
+  // Manobras Defensivas, Intimidar a Morte: o dano cai no resultado do teste, rolado agora com o cartão do sistema.
+  const skill = reductionSkill(entry.reacao.reduzir);
+  const test = skill ? await doc.rollPericia(skill, { event: { shiftKey: false } }) : null;
+  const back = reductionAmount(skill ? Number(test?.total) || 0 : entry.reacao.reduzir, loss);
   if (back > 0) {
     const pv = doc.system?.attributes?.pv ?? {};
     const now = Number(pv.value) || 0;

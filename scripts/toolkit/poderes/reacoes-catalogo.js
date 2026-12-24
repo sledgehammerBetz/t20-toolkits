@@ -25,6 +25,13 @@ export const REACTION_CATALOG = Object.freeze([
   r('Herói da Realidade', { gatilho: 'danoSofrido', reduzir: 'metade', pergunta: 'Usar Herói da Realidade (5 PM, menos 1 a cada dois poderes de guardião) e reduzir esse dano à metade? Fonte extraplanar: ignora o dano todo (o mestre ajusta).' },
     'Sofrer dano: metade (extraplanar: ignora). A outra opção, repetir um teste de resistência falho, fica com o jogador.'),
 
+  r('Intimidar a Morte', { gatilho: 'danoSofrido', reduzir: { pericia: 'inti' }, pergunta: 'Usar Intimidar a Morte (2 PM)? Você rola Intimidação e o dano cai no resultado do teste.' },
+    'Uma vez por rodada, ao sofrer dano: 2 PM, teste de Intimidação; o dano cai no resultado.', { limite: { per: 'rodada', max: 1 } }),
+  r('Manobras Defensivas', { gatilho: 'danoSofrido', reduzir: { pericia: 'pilo' }, pergunta: 'Pilotando uma aeronave? Usar Manobras Defensivas (2 PM)? Você rola Pilotagem e o dano cai no resultado do teste.' },
+    'Você ou a aeronave que pilota sofre dano: 2 PM, teste de Pilotagem; o dano cai no resultado (o dano da aeronave o mestre ajusta).'),
+  r('Duro na Queda', { gatilho: 'danoSofrido', reduzir: 5, pergunta: 'Usar Duro na Queda (1 PM)? RD 5 até o início do seu próximo turno, +5 por PM a mais (um a cada dois outros poderes de xerife).' },
+    'Uma vez por rodada, ao sofrer dano: RD 5 até o seu próximo turno (o Toolkit devolve 5 deste dano; o resto da RD o mestre ajusta).', { limite: { per: 'rodada', max: 1 } }),
+
   /* ---------- ataques contra você ---------- */
   r('Presença Aristocrática', { gatilho: 'atacado', pergunta: 'Usar Presença Aristocrática (2 PM)? O atacante faz Vontade (CD Car); se falhar, não consegue machucá-lo e perde a ação. Uma vez por cena contra cada criatura.' },
     'Uma criatura inteligente tenta machucá-lo: Vontade ou perde a ação.'),
@@ -114,7 +121,7 @@ export const REACTION_CATALOG = Object.freeze([
   r('A Pessoa Certa para o Trabalho', { gatilho: 'manual' }, 'Ataque furtivo ou perícia de ladino: 5 PM para +10 no teste (decidir antes de rolar).'),
   r('Ataque Reflexo', { gatilho: 'manual' }, 'Alvo no seu alcance fica desprevenido ou sai do alcance por vontade própria: 1 PM, ataque corpo a corpo (o Toolkit não acompanha movimento).'),
   r('Piqueiro', { gatilho: 'manual' }, 'Uma vez por rodada, inimigo entra no alcance da arma alongada: 1 PM, ataque (+2 dados se veio em investida).'),
-  r('O Longo Braço da Lei', { gatilho: 'manual' }, 'Uma vez por rodada, criatura em alcance curto se move mais de 1,5 m: 2 PM, ataque com pistola ou cimitarra.'),
+  r('O Longo Braço da Lei', { gatilho: 'manual' }, 'Uma vez por rodada, criatura em alcance curto se move mais de 1,5 m: 2 PM, ataque com cimitarra ou arma de fogo (só pistola, na edição original).'),
   r('Avanço do Predador', { gatilho: 'manual' }, 'Uma vez por rodada, a presa marcada se afasta: 1 PM, você se move na direção dela.'),
   r('Trocação Tumultuosa', { gatilho: 'manual' }, 'Agredir desarmado: 2 PM antes de rolar para atingir todas as criaturas adjacentes (aliados também).'),
   r('Investida Sagrada', { gatilho: 'manual' }, 'Investida montada: 1 PM, voo igual ao deslocamento até o fim do turno e +1d8 de dano.'),
@@ -130,3 +137,26 @@ export const REACTION_CATALOG = Object.freeze([
   r('Forçar a Calibragem', { gatilho: 'manual' }, 'Teste de ativar engenhoca: –5 no teste para CD +2 (decidir antes de rolar).'),
   r('Herói dos Reinos', { gatilho: 'manual' }, 'Habilidade usada contra um efeito da Tormenta: –1 PM no custo (1 vez por rodada). PM temporários na 1ª rodada.')
 ]);
+
+/**
+ * Poderes que mudaram de regra com o mesmo nome. A entrada da lista acima vale para um dos textos; aqui, o outro:
+ * `se` testa o texto do item (sem acento, minúsculo). Chave: nome do poder normalizado.
+ */
+export const REACTION_VERSIONS = Object.freeze({
+  // Heróis de Arton p. 120
+  'flecha fantasma': [{
+    se: /20 pontos d/, reacao: { gatilho: 'ataque', arma: ['arco'], pergunta: 'Usar Flecha Fantasma (2 PM)? +5 no ataque com esta flecha; ignora cobertura leve e 20 de RD do alvo.' },
+    texto: 'Ataque com arco: 2 PM, +5 no ataque, ignora cobertura leve e 20 de RD (some ao total depois).'
+  }],
+  'flecha explosiva': [{
+    se: /\+2 pm/, reacao: { gatilho: 'manual' },
+    texto: 'Aprimoramento de +2 PM das magias de área: marque ao lançar; o ataque com o arco arcano leva o centro da área até o alvo atingido.'
+  }],
+  // Deuses de Arton p. 97: virou uma aura constante, não reage a nada.
+  'heroi da realidade': [{ se: /\baura\b/, reacao: { gatilho: 'manual' }, texto: 'Aura constante de 9 m contra efeitos de áreas de Tormenta: não é uma reação.' }],
+  // Edição original: vale na primeira habilidade da cena.
+  'heroi dos reinos': [{
+    se: /primeira habilidade/, reacao: { gatilho: 'manual' },
+    texto: 'Primeira habilidade de cada cena: –1 PM no custo. No começo da cena: 5 PV temporários por poder de guardião da realidade.'
+  }]
+});

@@ -14,6 +14,7 @@
  *   { id, poder, janela: { decisao: 'furtivo', itens: ['arma'] } }
  * ou uma reação (o Toolkit pergunta ao dono quando o gatilho acontece; reacoes.js):
  *   { id, poder, reacao: { gatilho: 'danoSofrido', corpo?: true, distancia?: true, alcance?: 9, reduzir?: 'metade' } }
+ *     reduzir: 'metade', 'tudo', um número, ou { pericia: 'inti' } (o resultado de um teste dessa perícia)
  * `ativo: false` com a id de uma entrada desliga essa entrada (inclusive as do Toolkit).
  * Gatilhos são eventos do barramento (core/events.js e das fases 1 e 2). Efeitos: recuperar PV/PM, condição em você
  * ou no alvo, ou só uma nota no chat.
@@ -170,7 +171,7 @@ export function normalizeEntry(def = {}) {
     const r = def.reacao;
     const gatilho = String(r.gatilho ?? '');
     if (!REACTION_TRIGGERS[gatilho]) throw new Error(`Registro de poderes (${id}): reacao.gatilho deve ser ${Object.keys(REACTION_TRIGGERS).join(', ')}.`);
-    const reduzir = ['metade', 'tudo'].includes(r.reduzir) ? r.reduzir : num(r.reduzir) > 0 ? Math.floor(num(r.reduzir)) : null;
+    const reduzir = ['metade', 'tudo'].includes(r.reduzir) ? r.reduzir : r.reduzir?.pericia ? Object.freeze({ pericia: String(r.reduzir.pericia) }) : num(r.reduzir) > 0 ? Math.floor(num(r.reduzir)) : null;
     const limite = def.limite && PER_TEXT[def.limite.per] ? { per: def.limite.per, max: Math.max(1, Math.floor(num(def.limite.max) || 1)) } : null;
     const arma = list(r.arma).map(String);
     for (const a of arma) if (!WEAPON_FILTERS[a]) throw new Error(`Registro de poderes (${id}): reacao.arma "${a}" (use ${Object.keys(WEAPON_FILTERS).join(', ')}).`);

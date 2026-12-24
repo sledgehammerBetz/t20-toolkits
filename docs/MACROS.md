@@ -261,6 +261,8 @@ As decisões da janela de uso também são entradas do registro (`janela-marca`,
 
 Poderes com execução **Reação** (Rolamento Defensivo, Bloqueio Divino, Esquiva Técnica, Convicção Heroica...) têm o gatilho lido do texto. Quando ele acontece, o mestre ativo pergunta ao jogador dono conectado (senão a ele mesmo) numa janela pequena que fecha sozinha; nada espera a resposta. **Usar** rola o poder pelo sistema (PM, cartão e uso limitado) e, se o poder reduz o dano à metade, devolve os PV. Poder com usos esgotados não pergunta. Opções: **Poderes: perguntar pelas reações** (dono, só o mestre, desligado) e **segundos para responder** (20 por padrão).
 
+`reduzir` aceita `'metade'`, `'tudo'`, um número ou `{ pericia: 'inti' }`: o jogador rola a perícia e o dano cai no resultado (Intimidar a Morte, Manobras Defensivas).
+
 Gatilhos de reação: `atacado`, `atingido`, `errou`, `aliadoAtingido` (cartão de ataque), `danoSofrido`, `aliadoDano`, `queda` (PV da ficha). Dano numa outra criatura ("quando um inimigo adjacente sofre dano") fica de fora. Para trocar o que o texto diz, use a flag do item ou uma entrada:
 
 ```js
@@ -283,6 +285,7 @@ await game.t20Toolkit.poderes.registrar({ id: 'aparar', poder: 'Aparar', reacao:
 | `poderes.eventos` | eventos() → ganchos do registro. |
 | `poderes.reacoes` | reacoes(actor) → poderes de Reação da ficha e o gatilho acompanhado. |
 | `poderes.reacao` | reacao(actor, poder, { gatilho, corpo, alcance, reduzir }) troca o gatilho (false: não perguntar; null: volta ao texto). |
+| `poderes.corrigirDistincoes` | corrigirDistincoes(actor) → confere os poderes de distinção do compêndio do sistema e corrige os efeitos que não batem com o texto. |
 | `poderes.reagir` | reagir(actor, { trigger, loss }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido. |
 
 | Gancho | Quando | Dados principais | `writer` |

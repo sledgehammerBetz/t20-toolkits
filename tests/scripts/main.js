@@ -35,6 +35,7 @@ import { mestreBatch } from './batches/mestre.js';
 import { reacoesBatch } from './batches/reacoes.js';
 import { missasBatch } from './batches/missas.js';
 import { temporariosBatch } from './batches/temporarios.js';
+import { distincoesBatch } from './batches/distincoes.js';
 import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
@@ -69,7 +70,8 @@ const BATCHES = [
   ['t20-toolkit.mestre', 'T20 Toolkit: Ferramentas do Mestre', mestreBatch],
   ['t20-toolkit.reacoes', 'T20 Toolkit: Poderes: reações e janela de uso', reacoesBatch],
   ['t20-toolkit.missas', 'T20 Toolkit: Missas', missasBatch],
-  ['t20-toolkit.temporarios', 'T20 Toolkit: PV e PM temporários', temporariosBatch]
+  ['t20-toolkit.temporarios', 'T20 Toolkit: PV e PM temporários', temporariosBatch],
+  ['t20-toolkit.distincoes', 'T20 Toolkit: Distinções', distincoesBatch]
 ];
 
 Hooks.on('quenchReady', quench => {

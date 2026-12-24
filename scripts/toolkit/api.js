@@ -319,6 +319,11 @@ const rcReagir = async (ref, ev = {}) => {
   const d = tokenOrActor(ref);
   return (await load(RC)).offerReactions(d?.documentName === 'Token' ? d.actor : d, ev);
 };
+const dtCorrigir = async ref => {
+  const a = resolveActor(ref);
+  if (!a?.isOwner) throw new Error('T20 Toolkit: você não controla essa ficha.');
+  return (await load('./distincoes/distincoes-actions.js')).repairActor(a);
+};
 const rcDefinir = async (ref, item, def) => {
   const a = resolveActor(ref);
   const it = resolveItem(a, item);
@@ -487,6 +492,7 @@ export function apiEntries(base = {}) {
     ['poderes.eventos', rgEventos, 'eventos() → ganchos t20Toolkit.* do registro (powerTriggered, reactionOffered, reactionUsed).'],
     ['poderes.reacoes', rcLista, 'reacoes(actor) → poderes de Reação da ficha e o gatilho que o Toolkit acompanha (atacado, atingido, danoSofrido, acerto, magia, resistencia...; manual = lembrete, com o texto de quando usar).'],
     ['poderes.reacao', rcDefinir, "reacao(actor, poder, { gatilho: 'atingido', corpo, alcance, reduzir: 'metade' }) troca o gatilho lido do texto (false: não perguntar; null: volta ao texto)."],
+    ['poderes.corrigirDistincoes', dtCorrigir, 'corrigirDistincoes(actor) → confere os poderes de distinção do compêndio do sistema e corrige os efeitos que não batem com o texto: [{ item, texto }].'],
     ['poderes.reagir', rcReagir, "reagir(actor, { trigger: 'danoSofrido', loss: 8 }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido."],
     ['mestre.open', opener('./mestre/mestre-app.js', 'openMestre'), 'Painel do Mestre: todos da cena, lote, ritmo, pedidos e Desfazer.', true],
     ['mestre.criaturas', call(MS, 'panelRows'), 'criaturas() → linhas do painel (tokens da cena e membros do grupo fora dela) com PV, PM, Defesa e condições.'],

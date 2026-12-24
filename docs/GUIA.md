@@ -357,6 +357,8 @@ Só o mestre. Na seção Mesa: o cartão de dano tem **Desfazer** e, depois de d
 
 As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
 
+**Distinções:** o compêndio do sistema traz os poderes de distinção da edição anterior ao Jogo do Ano. Quando a versão atual da mesma distinção está nos compêndios do mundo, o Planejador mostra só ela; a regra opcional **Distinções da edição original** mostra as duas. Alguns poderes desse compêndio têm efeito diferente do próprio texto (bônus menor, efeito que nunca desliga, PM cobrados em dobro): o Toolkit corrige o poder ao entrar na ficha e, nas fichas que já tinham, uma vez, com um cartão só para o mestre dizendo o que mudou.
+
 ![Regras da mesa](img/regras-da-mesa.webp)
 
 A configuração guiada tem uma tela de boas-vindas e três passos: estilo de criação, ferramentas de jogo e desempenho (perfil Completo ou Leve), e o resumo.

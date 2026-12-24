@@ -194,6 +194,7 @@ if (globalThis.Hooks?.once) {
     import('./melhorias/melhorias-actions.js').then(m=>m.installMelhorias()).catch(error=>console.error('[T20 Toolkit] Melhorias:',error));
     import('./golpe/golpe-actions.js').then(m=>m.installGolpe()).catch(error=>console.error('[T20 Toolkit] Golpe Pessoal:',error));
     import('./poderes/poderes-actions.js').then(m=>m.installPoderes()).catch(error=>console.error('[T20 Toolkit] Poderes:',error));
+    import('./distincoes/distincoes-actions.js').then(m=>m.installDistincoes()).catch(error=>console.error('[T20 Toolkit] Distinções:',error));
     import('./mesa/mesa-actions.js').then(m=>m.installMesa()).catch(error=>console.error('[T20 Toolkit] Mesa:',error));
     import('./negocios/negocios-actions.js').then(m=>m.installNegocios()).catch(error=>console.error('[T20 Toolkit] Negócios:',error));
     import('./dominios/dominios-actions.js').then(m=>m.installDominios()).catch(error=>console.error('[T20 Toolkit] Domínios:',error));

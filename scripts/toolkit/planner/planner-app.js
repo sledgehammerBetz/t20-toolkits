@@ -21,6 +21,7 @@ import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
 import { getTableRules } from '../core/table-rules.js';
+import { distinctionChoices } from '../distincoes/distincoes-rules.js';
 import { skillLabels, actorHasSkill } from './creation-view.js';
 import { trainSkillsUpdate } from './skill-plan.js';
 import { applyCreation, rollCreationAttributes, undoCreation, stepCreationAttribute, readCreation } from './creation-view.js';
@@ -158,7 +159,7 @@ export class PlannerApp extends ApplicationV2 {
       // "Aumento de Atributo" é poder de classe com subtipo "Geral": vale para qualquer classe.
       cls: this.index.powers.filter(p => p.tipo === 'classe' && (p.subtipo === key || p.subtipo === 'geral') && !excludedPower(cls, p.key)),
       general: this.index.powers.filter(p => p.tipo === 'geral'),
-      distinction: getTableRules().distinctions ? this.index.powers.filter(p => p.tipo === 'distincao') : []
+      distinction: getTableRules().distinctions ? distinctionChoices(this.index.powers, { originals: getTableRules().oldDistinctions }) : []
     };
   }
 

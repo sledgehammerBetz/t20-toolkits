@@ -20,6 +20,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   customOrigins: true,          // Sua Própria Origem (JdA p. 95): o jogador monta a origem, combinando com o mestre
   customCreations: true,        // homebrew: criar raça, divindade, poderes e itens próprios na criação, combinando com o mestre
   distinctions: false,
+  oldDistinctions: false,       // Distinções da edição original ao lado das atuais (Tormenta20: Distinções)
   extraGains: 'gm',             // 'off' | 'gm' | 'all' — ganhos fora da progressão no Planejador
   retrain: 'off',               // 'off' | 'levelUp' (uma troca por nível de personagem) | 'free' — retreino no Planejador
   // Mesa (ferramentas de jogo no chat e no mapa)
@@ -90,6 +91,7 @@ export function normalizeRules(raw = {}) {
     customOrigins: !!(raw.customOrigins ?? d.customOrigins),
     customCreations: !!(raw.customCreations ?? d.customCreations),
     distinctions: !!(raw.distinctions ?? d.distinctions),
+    oldDistinctions: !!(raw.oldDistinctions ?? d.oldDistinctions),
     extraGains: ['off', 'gm', 'all'].includes(raw.extraGains) ? raw.extraGains : d.extraGains,
     retrain: RETRAIN_MODES.includes(raw.retrain) ? raw.retrain : d.retrain,
     rerollMode: REROLL_MODES.includes(raw.rerollMode) ? raw.rerollMode : d.rerollMode,
