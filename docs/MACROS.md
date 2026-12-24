@@ -161,6 +161,7 @@ Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', 
 | `encontros.list` | list() → encontros salvos. **mestre** |
 | `encontros.summary` | summary(nome ou entradas, { level, characters }) → ND, dificuldade e XP. |
 | `encontros.place` | place(nome ou entradas, { hidden, combat }) põe os tokens na cena. **mestre** |
+| `encontros.outraRaca` | outraRaca(ator ou uuid, raça, { choice, from }) → cópia da ameaça com a raça trocada (Guia de NPCs, p. 67–68). **mestre** |
 | `encontros.awardXp` | awardXp(nome ou entradas, { outcome }) dá a XP ao grupo. **mestre** |
 
 ## Mesa

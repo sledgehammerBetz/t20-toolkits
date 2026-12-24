@@ -14,6 +14,7 @@ import {
   subtypesOf, moveMeters, fitsEnvironment, recursosFor
 } from './encontros-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { raceData, promptRace, canChangeRace } from './raca-actions.js';
 
 export const SETTING = 'encontros';
 const INDEX_KIND = 'npc-index-2';
@@ -280,14 +281,17 @@ async function encounterFolder(name) {
 
 /** Ficha no mundo para uma entrada: reaproveita a ficha do mundo sem ajustes; senão cria (com Chefe/Bando). */
 export async function actorFor(entry, { folder } = {}) {
-  const doc = await fromUuid(entry.uuid);
+  let doc = await fromUuid(entry.uuid);
   if (!doc) throw new Error(`Ficha não encontrada: ${entry.name}.`);
   if (doc.documentName !== 'Actor') throw new Error(`${entry.name} não é uma ficha.`);
-  if (!doc.pack && !entry.chefe && !entry.bando) return { actor: doc, notes: [] };
-  const data = doc.pack ? game.actors.fromCompendium(doc) : doc.toObject();
+  if (!doc.pack && !entry.chefe && !entry.bando && !entry.raca) return { actor: doc, notes: [] };
+  const race = entry.raca ? await raceData(doc, entry.raca) : null;
+  // Com raça trocada, Bando e Chefe Final partem da ficha já ajustada.
+  if (race) doc = new CONFIG.Actor.documentClass(foundry.utils.deepClone(race.data));
+  const data = race ? race.data : doc.pack ? game.actors.fromCompendium(doc) : doc.toObject();
   delete data._id;
   data.folder = folder?.id ?? null;
-  const notes = [];
+  const notes = [...(race?.notes ?? [])];
   let bandoRun = null;
   if (entry.bando) {
     bandoRun = await applyBando(data, doc, entry.bando);
@@ -404,7 +408,7 @@ export async function postEncounter(entries, { name = 'Encontro', notes = [], ti
   const msg = await postCard(null, {
     whisper: 'gm', tool: 'encontros', tone: 'info', title: title ?? name, subtitle: `ND do encontro ${ndLabel(calc.nd)}${level ? ` · grupo de nível ${level}` : ''}`,
     items: entries.map(e => ({
-      name: `${e.qty > 1 ? `${e.qty}× ` : ''}${e.bando ? 'Bando de ' : ''}${e.name}${e.chefe ? ' (Chefe Final)' : ''}`, img: e.img,
+      name: `${e.qty > 1 ? `${e.qty}× ` : ''}${e.bando ? 'Bando de ' : ''}${e.name}${e.raca ? ` (${e.raca.name})` : ''}${e.chefe ? ' (Chefe Final)' : ''}`, img: e.img,
       note: `ND ${e.bando ? e.bando.nd : e.nd}${e.chefe ? ` · ${ndLabel(rewardNdOf(e))} para XP e tesouro` : ''} · tesouro ${e.kind ?? treasureKind(e.tesouro).kind}`
     })),
     note: notes.join(' ')
@@ -465,7 +469,7 @@ export async function promptChefe(actor) {
   return made;
 }
 
-/** Item "Chefe Final…" no menu das ameaças do diretório de atores. */
+/** Itens "Chefe Final…" e "Outra raça…" no menu das ameaças do diretório de atores. */
 function actorMenu(_app, options) {
   if (options.some(o => o.t20tkChefe)) return;
   const actorOf = li => game.actors.get(li?.dataset?.entryId ?? li?.dataset?.documentId);
@@ -473,6 +477,10 @@ function actorMenu(_app, options) {
     name: 'Chefe Final…', icon: '<i class="fa-solid fa-crown"></i>', t20tkChefe: true,
     condition: li => game.user?.isGM && actorOf(li)?.type === 'npc' && !actorOf(li)?.getFlag(MODULE_ID, 'chefe'),
     callback: li => promptChefe(actorOf(li)).catch(e => ui.notifications.error(`Encontros: ${e.message}`))
+  }, {
+    name: 'Outra raça…', icon: '<i class="fa-solid fa-people-arrows"></i>',
+    condition: li => game.user?.isGM && actorOf(li)?.type === 'npc' && canChangeRace(actorOf(li)?.system?.detalhes?.tipo),
+    callback: li => promptRace(actorOf(li)).catch(e => ui.notifications.error(`Encontros: ${e.message}`))
   });
 }
 

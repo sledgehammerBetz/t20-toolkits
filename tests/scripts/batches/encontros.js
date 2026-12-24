@@ -287,6 +287,42 @@ export function encontrosBatch(context) {
       await canvas.scene.deleteEmbeddedDocuments('Token', tokens.map(t => t.id));
     });
 
+    /* ---------- outra raça ---------- */
+
+    it('outra raça: ajustes do Guia de NPCs (p. 67–68)', async () => {
+      const RR = await tk('encontros/raca-rules.js');
+      assert.equal(RR.raceOfSheet('Humano')?.id, 'humano');
+      assert.equal(RR.raceOfSheet('hobgoblin'), null, 'hobgoblin não é goblin');
+      assert.equal(RR.racePlan('anao', { nd: '3' }).pv, 6);
+      assert.equal(RR.racePlan('anao', { nd: '1/2' }).pv, 1);
+      assert.deepEqual(RR.racePlan('humano', { nd: '1', fromId: 'goblin' }).atr, { des: -1, car: 1 }, 'humano só tira a raça antiga');
+      assert.equal(RR.addFlat('1d8+10', 1), '1d8+11');
+      assert.equal(RR.addFlat('1d6+1', -1), '1d6');
+      assert.equal(RR.axeDamage('1d8+3'), '1d10+3');
+      assert.equal(RR.axeDamage('4d6+20'), '4d6+20', 'arma aumentada fica com os dados dela');
+
+      const guard = await makeNpc('Guarda', { nd: '1', role: 'solo', pv: 20, def: 12, attrs: { for: 2, des: 1, con: 1, sab: 0, car: 0 }, items: [weapon('Maça', '1d8+5')] });
+      await guard.update({ 'system.detalhes.tipo': 'hum', 'system.detalhes.raca': 'humano' });
+      const RA = await tk('encontros/raca-actions.js');
+      const v = (a, k) => a.system.pericias[k].value;
+      const goblin = await RA.makeRace(guard, { id: 'goblin' });
+      assert.equal(goblin.system.attributes.defesa.value, guard.system.attributes.defesa.value + 1);
+      assert.deepEqual(['fort', 'refl', 'inic'].map(k => v(goblin, k) - v(guard, k)), [2, 1, 1]);
+      assert.equal(goblin.system.tracos.tamanho, 'peq');
+      assert.ok(goblin.system.attributes.sentidos.value.has('escuro'));
+      const back = await RA.makeRace(goblin, { id: 'humano' });
+      assert.equal(back.system.attributes.defesa.value, guard.system.attributes.defesa.value);
+      assert.deepEqual(['fort', 'refl', 'inic', 'luta'].map(k => v(back, k) - v(guard, k)), [0, 0, 0, 0]);
+
+      const mino = await RA.makeRace(guard, { id: 'minotauro' });
+      assert.equal(v(mino, 'luta') - v(guard, 'luta'), 1);
+      assert.equal(v(mino, 'vont') - v(guard, 'vont'), -1);
+      assert.equal(mino.items.getName('Maça').system.rolls[1].parts[0][0], '1d8+6');
+      assert.ok(mino.items.getName('Chifres'));
+      assert.equal(guard.items.getName('Maça').system.rolls[1].parts[0][0], '1d8+5', 'a original não muda');
+      await Actor.deleteDocuments([guard, goblin, back, mino].map(a => a.id));
+    });
+
     /* ---------- janela ---------- */
 
     it('janela: lista, ND do encontro, Chefe e Bando, salvos', async () => {

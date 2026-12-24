@@ -445,7 +445,7 @@ const NUMERIC_NDS = [0.25, 0.5, ...Array.from({ length: 20 }, (_, i) => i + 1)];
 
 /** Entrada nova a partir de uma criatura do índice. */
 export function entryOf(c, qty = 1) {
-  return { uuid: c.uuid, name: c.name, img: c.img, nd: c.nd, role: c.role || 'solo', tipo: c.tipo ?? '', size: c.size ?? 'med', tesouro: c.tesouro ?? '', kind: treasureKind(c.tesouro).kind, qty, chefe: null, bando: null };
+  return { uuid: c.uuid, name: c.name, img: c.img, nd: c.nd, role: c.role || 'solo', tipo: c.tipo ?? '', size: c.size ?? 'med', tesouro: c.tesouro ?? '', kind: treasureKind(c.tesouro).kind, qty, chefe: null, bando: null, raca: null };
 }
 
 /**

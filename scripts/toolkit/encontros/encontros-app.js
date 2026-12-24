@@ -19,7 +19,8 @@ import {
 import {
   getStore, saveEncounter, deleteEncounter, threatIndex, invalidateThreats, filterThreats, summarize, toThreat,
   placeEncounter, rollEncounterTreasure, openTreasureInGrupo, awardXp, postEncounter
-} from './encontros-actions.js';
+} from './encontros-actions.js';
+import { askRace, canChangeRace } from './raca-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -42,6 +43,7 @@ export class EncontrosApp extends ApplicationV2 {
       removeEntry: EncontrosApp.#onRemoveEntry,
       toggleChefe: EncontrosApp.#onToggleChefe,
       toggleBando: EncontrosApp.#onToggleBando,
+      toggleRaca: EncontrosApp.#onToggleRaca,
       suggest: EncontrosApp.#onSuggest,
       place: EncontrosApp.#onPlace,
       treasure: EncontrosApp.#onTreasure,
@@ -156,11 +158,12 @@ export class EncontrosApp extends ApplicationV2 {
     return `<li class="t20tk-en-entry" data-en-idx="${i}">
       <div class="t20tk-en-entry-head">
         <img src="${escapeHtml(e.img || 'icons/svg/mystery-man.svg')}" alt="">
-        <span class="t20tk-en-entry-name"><b>${e.bando ? 'Bando de ' : ''}${escapeHtml(e.name)}${e.chefe ? ' (Chefe Final)' : ''}</b><small>ND ${escapeHtml(nd)} · ${ROLE_LABELS[e.role] ?? 'sem papel'}${extra ? ` · especial: ${escapeHtml(extra)}` : ''}</small></span>
+        <span class="t20tk-en-entry-name"><b>${e.bando ? 'Bando de ' : ''}${escapeHtml(e.name)}${e.raca ? ` (${escapeHtml(e.raca.name)})` : ''}${e.chefe ? ' (Chefe Final)' : ''}</b><small>ND ${escapeHtml(nd)} · ${ROLE_LABELS[e.role] ?? 'sem papel'}${extra ? ` · especial: ${escapeHtml(extra)}` : ''}</small></span>
         <label class="t20tk-pl-field">Qtd. <input type="number" name="qty" min="1" max="40" step="1" value="${e.qty}"></label>
         <label class="t20tk-pl-field">Tesouro <select name="kind">${KINDS.map(k => opt(k.id, k.label, kind)).join('')}</select></label>
         <button type="button" class="t20tk-chip ${e.chefe ? 'is-on' : ''}" data-action="toggleChefe" data-idx="${i}">Chefe Final</button>
         <button type="button" class="t20tk-chip ${e.bando ? 'is-on' : ''}" data-action="toggleBando" data-idx="${i}" ${bandoNdOptions(e.nd).length ? '' : 'disabled'}>Bando</button>
+        ${canChangeRace(e.tipo) ? `<button type="button" class="t20tk-chip ${e.raca ? 'is-on' : ''}" data-action="toggleRaca" data-idx="${i}" title="NPCs de outras raças (Guia de NPCs, p. 67–68)">Outra raça</button>` : ''}
         <button type="button" class="t20tk-bz-link" data-action="removeEntry" data-idx="${i}" aria-label="Tirar do encontro"><i class="fa-solid fa-xmark" inert></i></button>
       </div>${chefe}${bando}
     </li>`;
@@ -222,7 +225,7 @@ export class EncontrosApp extends ApplicationV2 {
       return cardHTML({
         img: s.entries[0]?.img ?? '', name: s.name,
         meta: `ND ${ndLabel(sum.nd)} · ${s.entries.reduce((n, e) => n + (Number(e.qty) || 1), 0)} criatura(s) · grupo de nível ${s.level}`,
-        sub: s.entries.map(e => `${e.qty > 1 ? `${e.qty}× ` : ''}${e.bando ? 'Bando de ' : ''}${e.name}${e.chefe ? ' (Chefe)' : ''}`).join(', '),
+        sub: s.entries.map(e => `${e.qty > 1 ? `${e.qty}× ` : ''}${e.bando ? 'Bando de ' : ''}${e.name}${e.raca ? ` (${e.raca.name})` : ''}${e.chefe ? ' (Chefe)' : ''}`).join(', '),
         side: `<button type="button" class="t20tk-ui-button" data-action="load" data-id="${s.id}"><i class="fa-solid fa-folder-open" inert></i> Abrir</button>
           <button type="button" class="t20tk-bz-link" data-action="remove" data-id="${s.id}">Apagar</button>`
       });
@@ -294,7 +297,7 @@ export class EncontrosApp extends ApplicationV2 {
   }
 
   #add(t) {
-    const same = this.enc.entries.find(e => e.uuid === t.uuid && !e.chefe && !e.bando);
+    const same = this.enc.entries.find(e => e.uuid === t.uuid && !e.chefe && !e.bando && !e.raca);
     if (same) same.qty += 1;
     else this.enc.entries.push(entryOf(t));
     this.render();
@@ -333,6 +336,19 @@ export class EncontrosApp extends ApplicationV2 {
     if (!e) return;
     e.bando = e.bando ? null : { comp: 'dez', nd: bandoDefaultNd(e.nd, 'dez') };
     if (e.bando && !bandoNdOptions(e.nd).includes(e.bando.nd)) e.bando.nd = bandoNdOptions(e.nd).at(-1);
+    this.render();
+  }
+
+  static async #onToggleRaca(event, target) {
+    const e = this.enc.entries[Number(target.dataset.idx)];
+    if (!e) return;
+    if (e.raca) e.raca = null;
+    else {
+      const doc = await fromUuid(e.uuid);
+      const raca = await askRace({ name: e.name, raca: doc?.system?.detalhes?.raca });
+      if (!raca) return;
+      e.raca = raca;
+    }
     this.render();
   }
 

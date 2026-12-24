@@ -320,6 +320,8 @@ O montador tem 40 estruturas em seis grupos (básicas, solo, especial, lacaios, 
 
 No diretório de atores, o menu de uma ameaça tem **Chefe Final…**: escolha a arena e os recursos e o Toolkit cria uma cópia "(Chefe Final)" na mesma pasta, com os ajustes de AdA p. 368. A ficha original não muda.
 
+**Outra raça…**, no mesmo menu e em cada criatura do encontro, troca a raça de um NPC humanoide pelos ajustes do Guia de NPCs (p. 67–68): anão, dahllan, elfo, goblin, hynne, lefou, minotauro, qareen, sereia, suraggel e trog. O Toolkit muda atributos, Defesa, resistências, PV, tamanho, deslocamento, sentidos, armas e habilidades, e tira antes os ajustes da raça que a ficha já tinha. Escolha **Humano** só para tirar. Também combina com Bando e Chefe Final.
+
 ![Encontros, montar](img/encontros-montar.webp)
 
 **Salvos:** os encontros guardados para abrir na sessão.

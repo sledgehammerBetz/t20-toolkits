@@ -150,6 +150,15 @@ async function encontrosPlace(ref, opts = {}) {
   const enc = typeof ref === 'string' ? await savedEncounter(ref) : { name: opts.name ?? 'Encontro', entries: ref ?? [] };
   return (await load(E)).placeEncounter(enc.entries, { name: enc.name, ...opts });
 }
+async function encontrosRace(ref, race, opts = {}) {
+  const { RACE_TEMPLATES } = await load('./encontros/raca-rules.js');
+  const byName = v => RACE_TEMPLATES.find(r => r.id === fold(v) || r.match.includes(fold(v)) || fold(r.name) === fold(v));
+  const to = byName(race);
+  if (!to) throw new Error(`T20 Toolkit: raça "${race}" não tem ajuste. Há: ${RACE_TEMPLATES.map(r => r.name).join(', ')}.`);
+  const from = opts.from === undefined ? null : byName(opts.from)?.id ?? '';
+  const actor = typeof ref === 'string' && ref.startsWith('Compendium.') ? await fromUuid(ref) : resolveActor(ref);
+  return (await load('./encontros/raca-actions.js')).makeRace(actor, { id: to.id, fromId: from, choice: opts.choice ?? '' });
+}
 async function encontrosXp(ref, opts = {}) {
   const enc = typeof ref === 'string' ? await savedEncounter(ref) : { entries: ref ?? [] };
   return (await load(E)).awardXp(enc.entries, { level: opts.level ?? enc.level ?? 1, outcome: opts.outcome ?? 'vitoria', members: opts.members?.map(a => resolveActor(a)) ?? null });
@@ -435,6 +444,7 @@ export function apiEntries(base = {}) {
     ['encontros.list', encontrosList, 'list() → encontros salvos.', true],
     ['encontros.summary', encontrosSummary, 'summary(nome ou entradas, { level, characters }) → ND, dificuldade e XP.'],
     ['encontros.place', encontrosPlace, 'place(nome ou entradas, { hidden, combat }) põe os tokens na cena.', true],
+    ['encontros.outraRaca', encontrosRace, 'outraRaca(ator ou uuid, raça, { choice, from }) → cópia da ameaça com a raça trocada (Guia de NPCs, p. 67–68).', true],
     ['encontros.awardXp', encontrosXp, 'awardXp(nome ou entradas, { outcome }) dá a XP ao grupo.', true],
 
     ['mesa.undo', mesaUndo, 'undo(mensagem?) desfaz o cartão de dano (sem nada: o último).'],
