@@ -5,6 +5,7 @@
  * Deuses de Arton (Frade p.38), Dragão Brasil 233 (Místico).
  */
 import { fold } from './t20.js';
+import { minorGod } from './minor-gods.js';
 
 const FULL = [1, 5, 9, 13, 17]; // 2º círculo no 5º nível, a cada quatro níveis
 const HALF = [1, 6, 10, 14];    // Bardo/Druida: 2º no 6º, 3º no 10º, 4º no 14º
@@ -35,17 +36,21 @@ export function maxCircle(table, level) {
 
 /**
  * Monta os perfis de conjurador a partir de dados simples.
- * @param {{classes:{name:string,level:number}[], arcanistPaths:string[], schoolsByClass?:Record<string,string[]>}} input
+ * @param {{classes:{name:string,level:number}[], arcanistPaths:string[], schoolsByClass?:Record<string,string[]>, god?:string}} input
+ *   `god`: divindade da ficha. Deus menor limita as magias divinas ao círculo igual ao status dele (GdDM p. 4).
  */
-export function buildCasterProfiles({ classes = [], arcanistPaths = [], schoolsByClass = {}, extra = [] }) {
+export function buildCasterProfiles({ classes = [], arcanistPaths = [], schoolsByClass = {}, extra = [], god = '' }) {
   const profiles = [];
+  const minor = minorGod(god);
   // `extra`: Magias vindas de poderes de outra classe (core/class-levels.js, crossClassCasters).
   for (const cls of [...classes, ...extra.map(x => ({ ...x, name: x.cls, extra: x }))]) {
     const id = fold(cls.name);
     const def = CASTER_CLASSES[id];
     if (!def) continue;
     const level = cls.level;
-    const circles = maxCircle(def.table, level);
+    const reached = maxCircle(def.table, level);
+    const capped = !!minor && def.tradition === 'div' && !def.usurper && reached > minor.status;
+    const circles = capped ? minor.status : reached;
     const profile = {
       id, label: cls.extra ? `${def.label} (${cls.extra.label})` : def.label,
       level, tradition: def.tradition, maxCircle: circles,
@@ -53,6 +58,7 @@ export function buildCasterProfiles({ classes = [], arcanistPaths = [], schoolsB
       schools: null, schoolsRequired: def.schools ?? 0,
       necromancer: !!def.necromancer, usurper: !!def.usurper, path: null, fromPower: !!cls.extra
     };
+    if (capped) profile.notes.push(`${minor.name} é um deus menor de status ${minor.status}: magias divinas só até o ${minor.status}º círculo (Guia de Deuses Menores p. 4).`);
     if (id === 'arcanista' && !cls.extra) {
       if (arcanistPaths.length > 1) profile.warnings.push(`A ficha tem mais de um Caminho do Arcanista (${arcanistPaths.join(', ')}). Remova o que não vale.`);
       else if (arcanistPaths.length === 0) profile.warnings.push('Falta o poder "Caminho do Arcanista" na ficha. Usando a regra básica (Bruxo).');

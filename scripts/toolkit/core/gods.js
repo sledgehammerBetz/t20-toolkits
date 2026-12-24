@@ -20,7 +20,7 @@
  * (Deuses de Arton p. 27), sem poder concedido.
  */
 import { fold } from './t20.js';
-import { minorGod, raceInList } from './minor-gods.js';
+import { minorGod, minorGodPm, raceInList } from './minor-gods.js';
 
 export const DEVOTEES = Object.freeze({
   'Aharadak': { any: true, note: 'A Tormenta aceita todos.' },
@@ -142,6 +142,12 @@ export function devotionCheck({ god, race = '', classes = [], rules = null }) {
   const byRace = raceCheck();
   if (byRace?.level === 'ok') return byRace;
   return classCheck() ?? byRace ?? { ok: false, level: 'block', reason: `Nem a raça nem a classe estão entre os devotos de ${god} (${[...g.races, ...g.classes].join(', ')}).` };
+}
+
+/** PM no lugar do segundo poder concedido: devoto de deus menor em classe que daria dois (GdDM p. 4). 0 para os outros. */
+export function minorDevoteePm(god, classes = [], level = 1) {
+  const g = DEVOTEES[god] ? null : minorGod(god);
+  return g && (mustBeDevout(classes) || classNames(classes).includes('frade')) ? minorGodPm(g, level) : 0;
 }
 
 /** Classe que obriga a ser devoto (clérigo, druida, paladino — e as variantes delas). */

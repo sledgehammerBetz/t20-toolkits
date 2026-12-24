@@ -307,13 +307,17 @@ export function advisorBonus(d, skill, { trained = false, level = 1 } = {}) {
   return d.advisors.some(id => conselheiroOf(id)?.skill === skill) ? trainingBonus(level) : 0;
 }
 
-/** Pode erguer a construção? { ok, reason }. */
-export function canBuild(d, id) {
+/** Âmago de Escultor (Guia de Deuses Menores p. 22): 20% a menos, arredondado para baixo, no mínimo 1 LO. */
+export const buildCost = (c, sculptor = false) => (sculptor ? Math.min(c.cost, Math.max(1, Math.floor(c.cost * 0.8))) : c.cost);
+
+/** Pode erguer a construção? { ok, reason }. `sculptor`: o regente tem Âmago de Escultor (uma construção acima do limite). */
+export function canBuild(d, id, sculptor = false) {
   const c = construcaoOf(id);
   if (!c) return { ok: false, reason: 'Construção desconhecida.' };
   if (has(d, id)) return { ok: false, reason: `O domínio já tem ${c.name}.` };
   if (d.mystic && !['mist', 'reli'].includes(c.skill)) return { ok: false, reason: 'Domínio místico: só construções de Misticismo ou Religião.' };
-  if (d.buildings.length >= maxBuildings(d)) return { ok: false, reason: `Limite de ${maxBuildings(d)} construções (3 × nível).` };
+  const max = maxBuildings(d) + (sculptor ? 1 : 0);
+  if (d.buildings.length >= max) return { ok: false, reason: `Limite de ${max} construções (3 × nível${sculptor ? ' + 1' : ''}).` };
   const missing = c.needs.filter(n => !has(d, n)).map(n => construcaoOf(n)?.name ?? n);
   if (missing.length) return { ok: false, reason: `Precisa de ${missing.join(' e ')}.` };
   if (c.terrain && !c.terrain.includes(d.terrain)) {

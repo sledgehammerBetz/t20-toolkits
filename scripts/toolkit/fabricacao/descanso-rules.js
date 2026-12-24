@@ -9,6 +9,8 @@
  * - Pajem (JdA p. 54) e Estoico (p. 94): uma categoria acima, até luxuosa.
  * - Paróquia (dádiva de deus menor, Deuses de Arton p. 236): uma categoria acima.
  * - Herança de Vitalia (suraggel, p. 37): uma categoria acima só nos PV, que aqui entra como PV extra por nível.
+ * - Sono Reparador (Guia de Deuses Menores p. 36): uma categoria acima nos PV ou nos PM, só em condição normal ou melhor.
+ * - Igual ao Lar (Guia de Deuses Menores p. 23): +1 PV ou +1 PM por nível para quem descansa no lar provisório.
  * - Paranoico e Sono Ruim (Heróis de Arton): uma categoria abaixo; pior que ruim, 1 PV e 1 PM. Com Sono Ruim e já
  *   em 1 PV e 1 PM, nada.
  * - Rato das Ruas (goblin, JdA p. 23), Vida Rústica (p. 94) e Atrás das Linhas Inimigas (Heróis de Arton): nunca menos que o nível.
@@ -39,11 +41,12 @@ export const tiredByArmor = (worn, has) => worn.includes('pesada') && !FIXED.som
 /**
  * Descanso de um personagem.
  * @param {{ modificador?:number, modPV?:number, modPM?:number, curaCP?:boolean, nivel?:number, has:(nome:string)=>boolean,
- *   camisolao?:boolean, food?:{pv:number, pm:number} }} o  `modificador` é o da janela do sistema (0,5, 1, 2 ou 3).
+ *   camisolao?:boolean, food?:{pv:number, pm:number}, lar?:boolean, prefere?:'pv'|'pm' }} o  `modificador` é o da janela do sistema (0,5, 1, 2 ou 3);
+ *   `lar`: alguém do grupo fez um lar provisório; `prefere`: o que receber quando o poder deixa escolher.
  * @returns {{ modificador:number, modPV:number, modPM:number, curaCP:false, condicao:string, sources:string[], foodUsed:boolean }}
  *   `sources` = o que mudou a condição escolhida (vazio: nada mudou).
  */
-export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false, nivel = 1, has, camisolao = false, food = { pv: 0, pm: 0 } }) {
+export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false, nivel = 1, has, camisolao = false, food = { pv: 0, pm: 0 }, lar = false, prefere = 'pv' }) {
   const m = Number(modificador);
   const start = VALUES[m];
   const eats = !noFoodReason(has);
@@ -74,6 +77,9 @@ export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false
   else {
     out.modificador = MODIFIERS[at];
     if (!fixed && at < LUXURY && has('Herança de Vitalia')) { out.modPV += MODIFIERS[at + 1] - MODIFIERS[at]; out.sources.push('Herança de Vitalia, só nos PV'); }
+    const extra = (n, name) => { out[prefere === 'pm' ? 'modPM' : 'modPV'] += n; out.sources.push(`${name}, nos ${prefere === 'pm' ? 'PM' : 'PV'}`); };
+    if (!fixed && at >= NORMAL && at < LUXURY && has('Sono Reparador')) extra(MODIFIERS[at + 1] - MODIFIERS[at], 'Sono Reparador');
+    if (lar) extra(1, 'Igual ao Lar');
   }
   return out;
 }

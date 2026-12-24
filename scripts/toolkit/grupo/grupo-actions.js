@@ -16,6 +16,7 @@ import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
 import { postCard, chatCard } from '../ui/chat.js';
+import { toolkitDialog } from '../ui/dialog.js';
 import { installTestRequests, requestTest as requestTestCore, rollRequestedTest, requestOf, sendPrompts, recordResult } from './teste-pedido.js';
 import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { normalizeBonds, setBond } from './lacos-rules.js';
@@ -484,6 +485,16 @@ async function familiarComfort({ actor }) {
   if (got.pv || got.pm) await postCard(actor, { tool: 'grupo', title: 'Conforto Familiar', subtitle: actor.name, rows: [['PV temporários', `+${got.pv}`], ['PM temporários', `+${got.pm}`]], note: `${n} aliado${n > 1 ? 's' : ''} com o poder. Se algum dormiu longe, ajuste.` });
 }
 
+/** Armas e Espólios: escolhe entre os dois resultados de uma coluna. Fechar a janela fica com o primeiro. */
+async function chooseColumn(column, pair) {
+  const pick = await toolkitDialog().wait({
+    window: { title: 'Armas e Espólios' },
+    content: `<p>Coluna <b>${column === 'dinheiro' ? 'Dinheiro' : 'Itens'}</b>: escolha um dos dois resultados.</p>`,
+    buttons: pair.map((x, i) => ({ action: String(i), label: `${x.text} (d% ${x.d})`, default: i === 0, callback: () => i })), rejectClose: false
+  });
+  return Number(pick) || 0;
+}
+
 /**
  * Rola o tesouro. Sem `deps` (uso normal), soma o bônus da Sala do Tesouro de uma base onde algum membro mora
  * (Heróis de Arton, p. 249: +5% em todo d% de tesouro aleatório, no máximo 100) e +5% por personagem com o poder de
@@ -510,6 +521,10 @@ export async function rollTreasure({ nd, kind = 'padrao', count = 1, bonus = nul
   }
   const luck = bonus === null && auto ? withGroupPower('Dinheiro Atrai Dinheiro').length * 5 : 0;
   b += luck;
+  // Guia de Deuses Menores p. 17 e 19: um personagem do grupo com o poder basta.
+  const has = name => bonus === null && auto && groupMembers().some(a => a.type === 'character' && hasPower(a, name));
+  if (has('Armas e Espólios')) deps = { ...deps, choose: chooseColumn };
+  if (has('Toque de Esmeralda')) deps = { ...deps, wealthTwice: true };
   const d = b ? { ...deps, roll: async (f, label) => { const v = await deps.roll(f, label); return f === '1d100' ? Math.min(100, v + b) : v; } } : deps;
   const result = await rollTreasureRules({ nd, kind, count, homebrew }, d);
   if (b) Object.assign(result, { bonus: b, luck });

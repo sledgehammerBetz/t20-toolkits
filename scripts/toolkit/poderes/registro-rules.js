@@ -217,6 +217,10 @@ export const BUILTIN = Object.freeze([
     id: 'primeiro-sangue', poder: 'Primeiro Sangue', quando: ['primeiraRodada'], livro: 'Heróis de Arton p. 62',
     janela: { efeito: 'Primeiro Sangue', nota: 'Primeiro Sangue: só na primeira rodada do combate.' }
   }),
+  normalizeEntry({
+    id: 'furacao-de-laminas', poder: 'Furacão de Lâminas', gatilho: 'erro', limite: { per: 'rodada', max: 1 }, livro: 'Guia de Deuses Menores p. 32',
+    efeito: { tipo: 'nota', texto: 'Errou corpo a corpo? 2 PM para atacar outra criatura ao alcance com a mesma arma.' }
+  }),
   // As decisões que eram de poderes-actions.js (um ouvinte só para a janela de uso, em registro.js).
   ...Object.entries(DECISIONS).map(([decisao, d]) => normalizeEntry({ id: `janela-${decisao}`, poder: d.poder, janela: { decisao } })),
   // Poderes de Reação do compêndio que o texto sozinho não resolve (reacoes-catalogo.js).

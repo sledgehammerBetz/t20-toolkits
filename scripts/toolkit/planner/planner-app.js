@@ -144,7 +144,7 @@ export class PlannerApp extends ApplicationV2 {
     const ownClasses = Object.entries(own).map(([name, lv]) => ({ name, level: lv }));
     const classLevels = classLevelMap(ownClasses);
     for (const k of grantedAbilityKeys([...powers])) powers.add(k);
-    const profiles = buildCasterProfiles({ classes: ownClasses, arcanistPaths: arcanistPaths(actor), extra: crossClassExtra(actor, ownClasses) });
+    const profiles = buildCasterProfiles({ classes: ownClasses, arcanistPaths: arcanistPaths(actor), extra: crossClassExtra(actor, ownClasses), god: actor?.system?.detalhes?.divindade });
     return {
       attributes, classLevels, ownClasses: Object.keys(own), totalLevel: level, powers, skills, maxCircle: Math.max(0, ...profiles.map(p => p.maxCircle)),
       race: [...(actor?.items ?? [])].find(i => i.type === 'race')?.name ?? '',

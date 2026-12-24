@@ -150,7 +150,7 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 **Refeições:** os pratos especiais do inventário com o benefício de cada um. **Comer** aplica o efeito do dia (os bônus fixos, como +2 em Percepção do bolo de cenoura, entram na ficha); **Bom de Garfo** permite dois pratos; **Novo dia** encerra as refeições.
 
-**Descanso:** o descanso do sistema (na ficha, no Grupo ou no Painel do Mestre) passa a olhar as habilidades de cada um. Golem e osteon ficam sempre em condição normal e não aproveitam comida; **Pajem** e **Estoico** sobem uma categoria; **Descanso Natural** faz o relento valer como confortável; **Vida Rústica** e **Rato das Ruas** (goblin) nunca ficam abaixo do nível; **Paranoico** e **Sono Ruim** descem uma categoria; dormir só de **Camisolão** vira luxuosa. Escolha a condição do lugar, sem compensar à mão: o cartão diz o que mudou. Cuidados prolongados somam 1 PV por nível, como no livro (o sistema dobrava a recuperação).
+**Descanso:** o descanso do sistema (na ficha, no Grupo ou no Painel do Mestre) passa a olhar as habilidades de cada um. Golem e osteon ficam sempre em condição normal e não aproveitam comida; **Pajem** e **Estoico** sobem uma categoria; **Descanso Natural** faz o relento valer como confortável; **Vida Rústica** e **Rato das Ruas** (goblin) nunca ficam abaixo do nível; **Paranoico** e **Sono Ruim** descem uma categoria; dormir só de **Camisolão** vira luxuosa; **Sono Reparador** e **Igual ao Lar** (deuses menores) somam em PV ou em PM, no que ainda for faltar. Escolha a condição do lugar, sem compensar à mão: o cartão diz o que mudou. Cuidados prolongados somam 1 PV por nível, como no livro (o sistema dobrava a recuperação).
 
 ![Fabricação, refeições](img/fabricacao-refeicoes.webp)
 
@@ -168,7 +168,7 @@ Os contadores das automações e os efeitos temporários que o Toolkit pôs: Mar
 
 As abas **Todos**, **Meus** e **Nos inimigos** filtram a lista; o topo conta quantos efeitos expiram logo. Em cada linha, **Corrigir** abre um campo para o número certo, e dá para esquecer um contador ou encerrar um efeito em todos os alvos. **Encerrar todos os efeitos** limpa tudo de uma vez.
 
-**Devoção:** cada devoto tem a linha **Obrigações**. **Violou** zera os PM e prende a recuperação até o dia seguinte; de novo na mesma aventura, até **Cumprir** a penitência (T$ 100 por nível ou uma missão). O mestre pode **Liberar os PM**.
+**Devoção:** cada devoto tem a linha **Obrigações**. **Violou** zera os PM e prende a recuperação até o dia seguinte; de novo na mesma aventura, até **Cumprir** a penitência (T$ 100 por nível ou uma missão). O mestre pode **Liberar os PM**. Devoto de **deus menor** em classe divina recebe na ficha os PM do lugar do segundo poder concedido (1 + status do deus, até o nível), e as magias divinas param no círculo igual ao status.
 
 ![Automações](img/automacoes.webp)
 
@@ -240,7 +240,7 @@ O mestre escolhe quanto cada jogador vê de **PV e PM dos colegas** (números, s
 
 ![Grupo, laços](img/grupo-lacos.webp)
 
-**Tesouro:** escolha o ND, o tipo e quantas criaturas, e role a Tabela 8-1 (JdA p. 328). O resultado vai para o estoque ou para uma ficha. **Dinheiro Atrai Dinheiro** soma 5% por membro com o poder, a partir de dois (Heróis de Arton p. 94).
+**Tesouro:** escolha o ND, o tipo e quantas criaturas, e role a Tabela 8-1 (JdA p. 328). O resultado vai para o estoque ou para uma ficha. **Dinheiro Atrai Dinheiro** soma 5% por membro com o poder, a partir de dois (Heróis de Arton p. 94). Se alguém do grupo tem **Armas e Espólios**, cada coluna sai duas vezes e você escolhe; com **Toque de Esmeralda**, cada riqueza sai duas vezes e fica a melhor (Guia de Deuses Menores).
 
 O mestre escolhe **como rolar**: tudo de uma vez ou **passo a passo**, um dado por vez (dinheiro, itens, tipo, melhorias, riquezas). No passo a passo, quem rola pode ser o mestre, na própria janela, ou um jogador: ele recebe uma janela com o botão Rolar e a rolagem aparece no chat. O mestre pode rolar no lugar de quem demorar ou cancelar.
 
@@ -256,7 +256,7 @@ Pelas regras de Heróis de Arton (p. 244–251).
 
 ![Bases, visão geral](img/bases-visao-geral.webp)
 
-**Cômodos:** os construídos (danificar, demolir, escolher quem dorme na suíte) e a lista para construir, com pré-requisitos, quem paga e o teste.
+**Cômodos:** os construídos (danificar, demolir, escolher quem dorme na suíte) e a lista para construir, com pré-requisitos, quem paga e o teste. **Âmago de Escultor**: quem tem o poder paga 20% a menos em cômodos e mobílias, e a base aceita um cômodo a mais; vale também para as construções do domínio que ele rege.
 
 ![Bases, cômodos](img/bases-comodos.webp)
 

@@ -4,10 +4,11 @@
  * - Painel de Automações: linha do devoto com "Violou", "Penitência" e, para o mestre, "Liberar os PM". Com os PM presos,
  *   qualquer aumento de PM na ficha é desfeito antes de gravar.
  * - Início do combate: o mestre ativo rola o d6 de Aharadak e de Nimb e aplica a condição (regra da mesa `devoteeOmens`).
+ * - Deus menor: os PM que as classes divinas ganham no lugar do segundo poder concedido ficam num efeito na ficha.
  * - Subiu de nível: cartão com a oferenda de Kallyadranoch e o botão que cobra da ficha.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, actorLevel } from '../core/t20.js';
+import { escapeHtml, fold, actorLevel, actorClasses } from '../core/t20.js';
 import { clock } from '../core/events.js';
 import { hookName } from '../core/events-rules.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -15,6 +16,8 @@ import { coinsOf, totalTC, toTC, pay } from '../core/wallet.js';
 import { applyCondition } from '../condicoes/condicoes-actions.js';
 import { chatCard, postCard } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { minorDevoteePm } from '../core/gods.js';
+import { classInfo } from '../planner/planner-rules.js';
 import { PENANCE_PER_LEVEL, noObligations, violationLock, isLocked, sceneOmen, kallyOffering } from './devocao-rules.js';
 
 const LOCK = 'devocaoBloqueio';
@@ -111,6 +114,37 @@ async function onRoundStart(p) {
   }
 }
 
+/* ---------- deus menor: PM no lugar do segundo poder concedido ---------- */
+
+const MINOR_PM = 'deusMenorPm';
+const minorTimers = new Map();
+
+/** Deixa na ficha o efeito com os PM do deus menor (Guia de Deuses Menores p. 4), do tamanho certo para o nível. */
+export async function syncMinorPm(actor) {
+  if (!actor?.isOwner || actor.type !== 'character') return 0;
+  const god = godOf(actor);
+  const classes = actorClasses(actor).map(c => ({ name: c.name, variantOf: classInfo(c.name)?.variantOf ?? null }));
+  const pm = minorDevoteePm(god, classes, actorLevel(actor));
+  const [old, ...extra] = [...actor.effects].filter(e => e.flags?.[MODULE_ID]?.[MINOR_PM] !== undefined);
+  const drop = [...extra, ...(old && !pm ? [old] : [])].map(e => e.id);
+  if (drop.length) await actor.deleteEmbeddedDocuments('ActiveEffect', drop);
+  if (!pm) return 0;
+  const data = { name: `Devoto de ${god}: +${pm} PM`, changes: [{ key: 'system.attributes.pm.bonus.total', mode: 2, value: String(pm) }], flags: { tormenta20: { durationScene: false }, [MODULE_ID]: { [MINOR_PM]: pm } } };
+  if (!old) {
+    await actor.createEmbeddedDocuments('ActiveEffect', [{ ...data, img: 'icons/svg/angel.svg' }]);
+    ui.notifications.info(`${actor.name}: +${pm} PM por ser devoto de ${god}. Se você já somava esses PM à mão, tire-os da ficha.`);
+  } else if (old.name !== data.name) await old.update(data);
+  return pm;
+}
+
+/** Mudou o deus ou o nível nesta máquina: refaz o efeito depois que as gravações assentarem. */
+function queueMinorPm(actor, userId) {
+  if (userId !== game.user?.id || actor?.type !== 'character' || actor.pack) return;
+  clearTimeout(minorTimers.get(actor.uuid));
+  minorTimers.set(actor.uuid, setTimeout(() => { minorTimers.delete(actor.uuid); syncMinorPm(game.actors.get(actor.id)).catch(log); }, 800));
+}
+const queueByClass = (item, userId) => { if (item?.type === 'classe') queueMinorPm(item.actor, userId); };
+
 /* ---------- oferenda a Kallyadranoch ---------- */
 
 const pendingLevels = new Map(); // ficha → { from, timer }
@@ -174,7 +208,9 @@ export function installDevocao() {
   Hooks.on(hookName('roundStart'), p => { onRoundStart(p).catch(log); });
   Hooks.on('preUpdateItem', (item, change, _o, userId) => { if (change?.system && 'niveis' in change.system) noteLevel(item, userId); });
   Hooks.on('preCreateItem', (item, _d, _o, userId) => noteLevel(item, userId));
-  Hooks.on('updateItem', item => settleLevel(item));
-  Hooks.on('createItem', item => settleLevel(item));
+  Hooks.on('updateItem', (item, _c, _o, userId) => { settleLevel(item); queueByClass(item, userId); });
+  Hooks.on('createItem', (item, _o, userId) => { settleLevel(item); queueByClass(item, userId); });
+  Hooks.on('deleteItem', (item, _o, userId) => queueByClass(item, userId));
+  Hooks.on('updateActor', (actor, change, _o, userId) => { if (foundry.utils.hasProperty(change, 'system.detalhes.divindade')) queueMinorPm(actor, userId); });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorate(message, html); } catch (error) { log(error); } });
 }

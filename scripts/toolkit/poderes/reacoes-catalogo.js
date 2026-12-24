@@ -137,6 +137,14 @@ export const REACTION_CATALOG = Object.freeze([
   r('Arremedar', { gatilho: 'manual' }, 'Uma vez por rodada, criatura visível em alcance curto faz um teste de perícia: Atuação para ajudar, mas como penalidade no teste dela.', { livro: 'Deuses de Arton p. 72' }),
   r('Rir de Tudo', { gatilho: 'manual' }, 'Uma vez por cena, resistência contra habilidade de inimigo: 3 PM para usar Atuação; se passar, dano vira PV temporários e penalidade vira bônus.', { livro: 'Deuses de Arton p. 72' }),
 
+  /* ---------- Guia de Deuses Menores ---------- */
+  r('Casco de Tartaruga', { gatilho: 'danoSofrido', reduzir: 20, pergunta: 'Usar Casco de Tartaruga (2 PM) para RD 20 contra esse dano?' },
+    'Uma vez por rodada, sofrer dano: 2 PM para RD 20 contra esse dano.', { livro: 'Guia de Deuses Menores p. 44', limite: { per: 'rodada', max: 1 } }),
+  r('Bolha Hídrica', { gatilho: 'danoSofrido', reduzir: 15, pergunta: 'Usar Bolha Hídrica (2 PM) para RD 15 contra esse dano? Contra fogo é o dobro (o mestre devolve mais 15).' },
+    'Uma vez por rodada, você ou aliado em alcance curto sofre dano ou faz resistência: RD 15 ou +5 no teste (dobro contra fogo). O Toolkit pergunta só no dano em você.', { livro: 'Guia de Deuses Menores p. 39', limite: { per: 'rodada', max: 1 } }),
+  r('Na Ponta da Língua', { gatilho: 'manual' }, 'Antes de um teste de Vontade contra criatura inteligente: 2 PM, Enganação oposta a Conhecimento ou Intuição; vencendo, passa automaticamente.', { livro: 'Guia de Deuses Menores p. 20' }),
+  r('Oprimir Escolhas', { gatilho: 'manual' }, 'Criatura em alcance curto faz um teste de perícia: 2 PM para ela escolher 10 (Vontade CD Sab evita; uma vez por criatura por cena).', { livro: 'Guia de Deuses Menores p. 49' }),
+
   /* ---------- lembretes (o Toolkit não pergunta) ---------- */
   r('Especialista', { gatilho: 'manual' }, 'Antes do teste de uma das perícias escolhidas: 1 PM dobra o bônus de treinamento (não em ataques).'),
   r('A Pessoa Certa para o Trabalho', { gatilho: 'manual' }, 'Ataque furtivo ou perícia de ladino: 5 PM para +10 no teste (decidir antes de rolar).'),

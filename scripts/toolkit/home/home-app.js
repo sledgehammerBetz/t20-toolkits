@@ -57,7 +57,7 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
 
   // Magias
   const known = actorSpells(actor);
-  const profiles = applySpellPowers(buildCasterProfiles({ classes, arcanistPaths: arcanistPaths(actor), extra: crossClassExtra(actor, classes) }), spellPowers(actor), known);
+  const profiles = applySpellPowers(buildCasterProfiles({ classes, arcanistPaths: arcanistPaths(actor), extra: crossClassExtra(actor, classes), god: actor?.system?.detalhes?.divindade }), spellPowers(actor), known);
   const casters = profiles.filter(p => p.maxCircle > 0 && p.id !== 'usurpador');
   if (casters.length) {
     const cap = learningCapacity(casters, known);

@@ -15,12 +15,12 @@ import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
 import { whoOf } from '../negocios/negocios-actions.js';
 import {
   PAGE, CREATE_COST, CREATE_DC, LO, MAX_LEVEL, TERRENOS, CORTES, POPULARIDADES, CONSELHEIROS, CONSTRUCOES, GRUPOS, UNIDADES, TAX_LABELS,
-  terrenoOf, corteOf, construcaoOf, conselheiroOf, unidadeOf, eventoOf, has, canBuild, buildDC, governCost, maxLevel, maxBuildings,
+  terrenoOf, corteOf, construcaoOf, conselheiroOf, unidadeOf, eventoOf, has, canBuild, buildCost, buildDC, governCost, maxLevel, maxBuildings,
   fortification, actionsLeft, actionsPerTurn, actionMod, upkeepOf, armyPower, taxFormula, buildingIncome, domainBenefits,
   beneficiaryOf, eventDC, battleMods, canRecruit
 } from './dominios-rules.js';
 import {
-  getDomains, domainOp, createDomain, domainAction, rollDomainSkill, actionBonus, coexistLevel, domainCard
+  getDomains, domainOp, createDomain, domainAction, rollDomainSkill, actionBonus, coexistLevel, domainCard, sculptorRegent
 } from './dominios-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
@@ -237,17 +237,18 @@ export class DominiosApp extends ApplicationV2 {
     const left = actionsLeft(d);
     const groups = Object.entries(GRUPOS).filter(([k]) => !d.mystic || ['mist', 'reli'].includes(k));
     const filter = this.ui.filter;
+    const sculptor = sculptorRegent(d);
     const catalog = groups.filter(([k]) => filter === 'all' || filter === k || filter === 'ok').map(([k, label]) => {
-      const rows = CONSTRUCOES.filter(c => c.skill === k && !has(d, c.id)).map(c => ({ c, check: canBuild(d, c.id) })).filter(x => filter !== 'ok' || x.check.ok);
+      const rows = CONSTRUCOES.filter(c => c.skill === k && !has(d, c.id)).map(c => ({ c, check: canBuild(d, c.id, sculptor) })).filter(x => filter !== 'ok' || x.check.ok);
       if (!rows.length) return '';
       return `<h4>${label} <small>(teste de ${label}, CD ${buildDC(d)})</small></h4><ol class="t20tk-bz-list">${rows.map(({ c, check }) => {
         const pre = [...c.needs.map(n => construcaoOf(n)?.name), ...(c.terrain ? [c.terrain.map(x => terrenoOf(x).name).join(' ou ')] : [])].filter(Boolean).join(', ');
-        const afford = d.treasury >= c.cost;
-        return cardHTML({ name: `${c.name} — ${c.cost} LO`, source: c.homebrew ? 'Homebrew do mestre' : '', meta: c.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? (afford ? '' : 'Falta LO no tesouro.') : check.reason].filter(Boolean).join(' • '),
+        const cost = buildCost(c, sculptor), afford = d.treasury >= cost;
+        return cardHTML({ name: `${c.name} — ${cost} LO`, source: c.homebrew ? 'Homebrew do mestre' : '', meta: c.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? (afford ? '' : 'Falta LO no tesouro.') : check.reason].filter(Boolean).join(' • '),
           side: `<button type="button" class="t20tk-ui-button" data-action="build" data-building="${c.id}" ${check.ok && (afford || this.ui.free) && (left || this.ui.free) ? '' : 'disabled'}>Construir</button>` });
       }).join('')}</ol>`;
     }).join('');
-    return `<section class="t20tk-fab-section">${sectionHead('home', 'Construções', `${d.buildings.length} / ${maxBuildings(d)}`)}${owned}
+    return `<section class="t20tk-fab-section">${sectionHead('home', 'Construções', `${d.buildings.length} / ${maxBuildings(d) + (sculptor ? 1 : 0)}`)}${owned}
       ${gm ? '<p class="t20tk-bz-note">Regra opcional "Domínios e o Grupo": escolha quem recebe cada construção (cada uma vale para um personagem só).</p>' : ''}</section>
       <section class="t20tk-fab-section">${sectionHead('hammer', 'Construir')}
       <label class="t20tk-pl-field">Mostrar <select name="filter">${opt('all', 'Todas', filter === 'all')}${opt('ok', 'Só as disponíveis', filter === 'ok')}${groups.map(([k, l]) => opt(k, l, filter === k)).join('')}</select></label>

@@ -225,14 +225,19 @@ export const fitsRoom = (m, roomId) => !!mobiliaEffect(m, roomId);
  * { porte, tipo, securityBase, rooms: [{ id, uid, name, damaged, occupants }], furniture: [{ id, uid, name, room, choice }] }
  * `room` da mobília: uid do cômodo, 'exterior' ou null (guardada).
  */
-export function baseState({ porte = 'min', tipo = '', securityBase = 0, rooms = [], furniture = [] } = {}) {
+export function baseState({ porte = 'min', tipo = '', securityBase = 0, rooms = [], furniture = [], extraRooms = 0 } = {}) {
   return {
+    extraRooms: Math.max(0, Number(extraRooms) || 0),
     porte: porteOf(porte).id, tipo: tipoOf(tipo)?.id ?? null, securityBase: Math.max(0, Number(securityBase) || 0),
     rooms: rooms.map(r => ({ occupants: [], damaged: false, ...r })), furniture: furniture.map(f => ({ room: null, choice: null, ...f }))
   };
 }
 
 export const maxRooms = state => porteOf(state.porte).rooms;
+/** Limite para construir: o do porte, mais o aposento extra de Âmago de Escultor (Guia de Deuses Menores p. 22). */
+export const roomLimit = state => maxRooms(state) + (state.extraRooms ?? 0);
+/** Âmago de Escultor: quem paga com o poder gasta 20% a menos em aposentos e mobílias. */
+export const sculptorPrice = (price, sculptor) => (sculptor ? Math.floor(price * 0.8) : price);
 export const roomCount = state => state.rooms.length;
 export const hasRoom = (state, id, { working = false } = {}) => state.rooms.some(r => r.id === id && (!working || !r.damaged));
 /** Quantas mobílias cabem num cômodo. */
@@ -257,7 +262,7 @@ export const repairCost = room => (comodoOf(room?.id)?.cost ?? BUILD_COST) / 2;
 export function canBuildRoom(state, id) {
   const c = comodoOf(id);
   if (!c) return { ok: false, reason: 'Cômodo desconhecido.' };
-  if (roomCount(state) >= maxRooms(state)) return { ok: false, reason: `A base ${porteOf(state.porte).label.toLowerCase()} já tem ${maxRooms(state)} cômodo(s); aumente o porte.` };
+  if (roomCount(state) >= roomLimit(state)) return { ok: false, reason: `A base ${porteOf(state.porte).label.toLowerCase()} já tem ${roomLimit(state)} cômodo(s); aumente o porte.` };
   if (!c.repeat && hasRoom(state, id)) return { ok: false, reason: `A base já tem ${c.name}.` };
   if (c.prereq?.porte && porteRank(state.porte) < porteRank(c.prereq.porte)) return { ok: false, reason: `Precisa de base ${porteOf(c.prereq.porte).label.toLowerCase()} ou melhor.` };
   const missing = (c.prereq?.rooms ?? []).filter(r => !hasRoom(state, r)).map(r => comodoOf(r)?.name ?? r);

@@ -403,10 +403,16 @@ export async function resolveMoney(text, deps, { kind = 'padrao' } = {}) {
   const n = Math.max(1, await deps.roll(p.count, 'Quantas riquezas'));
   const out = [];
   for (let i = 0; i < n; i++) {
-    const d = await deps.roll('1d100', `Riqueza ${p.tier === 'media' ? 'média' : p.tier} (Tabela 8-2)`);
-    const row = riquezaRow(p.tier, d + p.bonus);
-    const value = half(await deps.roll(formula(row.value), 'Valor da riqueza'), kind);
-    out.push({ kind: 'riqueza', tier: p.tier, d: Math.min(100, d + p.bonus), value, examples: row.examples });
+    const draw = async () => {
+      const d = await deps.roll('1d100', `Riqueza ${p.tier === 'media' ? 'média' : p.tier} (Tabela 8-2)`);
+      const row = riquezaRow(p.tier, d + p.bonus);
+      const value = half(await deps.roll(formula(row.value), 'Valor da riqueza'), kind);
+      return { kind: 'riqueza', tier: p.tier, d: Math.min(100, d + p.bonus), value, examples: row.examples };
+    };
+    let best = await draw();
+    // Toque de Esmeralda: duas rolagens, fica a de maior valor.
+    if (deps.wealthTwice) { const other = await draw(); if (other.value > best.value) best = other; }
+    out.push(best);
   }
   return out;
 }
@@ -415,6 +421,8 @@ export async function resolveMoney(text, deps, { kind = 'padrao' } = {}) {
  * Rola o tesouro: `count` criaturas no ND `nd`, tesouro `kind` (padrao | metade | dobro | nenhum).
  * `homebrew`: tesouros próprios do mestre que valem nesse ND ({ id, name, uuid, value, chance, reminder }); cada um
  * tem `chance`% (d% ≤ chance) de sair a cada rolagem, numa linha à parte.
+ * `deps.choose(coluna, [a, b])`: cada coluna rolada duas vezes, devolve o índice da escolhida (Armas e Espólios);
+ * `deps.wealthTwice`: cada riqueza rolada duas vezes, fica a de maior valor (Toque de Esmeralda).
  * Devolve { nd, kind, count, rolls: [{ column, d, text, entries }] }.
  */
 export async function rollTreasure({ nd, kind = 'padrao', count = 1, homebrew = [] }, deps) {
@@ -424,12 +432,17 @@ export async function rollTreasure({ nd, kind = 'padrao', count = 1, homebrew = 
   const times = Math.max(1, Math.floor(Number(count) || 1)) * (kind === 'dobro' ? 2 : 1);
   for (let i = 0; i < times; i++) {
     const who = times > 1 ? ` ${i + 1}/${times}` : '';
-    const dm = await deps.roll('1d100', `Dinheiro${who} (Tabela 8-1, ND ${nd})`);
-    const tm = moneyResult(nd, dm);
-    rolls.push({ column: 'dinheiro', d: dm, text: tm, entries: await resolveMoney(tm, deps, { kind }) });
-    const di = await deps.roll('1d100', `Itens${who} (Tabela 8-1, ND ${nd})`);
-    const ti = itemResult(nd, di);
-    rolls.push({ column: 'itens', d: di, text: ti, entries: await resolveItem(ti, deps) });
+    const pick = async (column, label, result) => {
+      const draw = async () => { const d = await deps.roll('1d100', `${label}${who} (Tabela 8-1, ND ${nd})`); return { d, text: result(nd, d) }; };
+      const a = await draw();
+      if (!deps.choose) return a;
+      const b = await draw();
+      return a.text === b.text ? a : [a, b][await deps.choose(column, [a, b])] ?? a;
+    };
+    const m = await pick('dinheiro', 'Dinheiro', moneyResult);
+    rolls.push({ column: 'dinheiro', ...m, entries: await resolveMoney(m.text, deps, { kind }) });
+    const it = await pick('itens', 'Itens', itemResult);
+    rolls.push({ column: 'itens', ...it, entries: await resolveItem(it.text, deps) });
     for (const h of homebrew ?? []) {
       const dh = await deps.roll('1d100', `Tesouro do mestre: ${h.name}`);
       if (dh > h.chance) continue;

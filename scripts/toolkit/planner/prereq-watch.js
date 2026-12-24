@@ -25,7 +25,7 @@ export function actorPrereqContext(actor, index) {
     const label = sk.label || globalThis.CONFIG?.T20?.pericias?.[key]?.label || key;
     skills.add(norm(game.i18n?.localize?.(label) ?? label));
   }
-  const profiles = buildCasterProfiles({ classes: ownClasses, arcanistPaths: arcanistPaths(actor), extra: crossClassExtra(actor, ownClasses) });
+  const profiles = buildCasterProfiles({ classes: ownClasses, arcanistPaths: arcanistPaths(actor), extra: crossClassExtra(actor, ownClasses), god: actor?.system?.detalhes?.divindade });
   return {
     attributes: Object.fromEntries(Object.entries(actor?.system?.atributos ?? {}).map(([k, v]) => [k, Number(v?.value) || 0])),
     classLevels: classLevelMap(ownClasses), ownClasses: ownClasses.map(c => fold(c.name)),

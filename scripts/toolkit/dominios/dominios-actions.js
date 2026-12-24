@@ -8,7 +8,7 @@
  * efeito "Estruturas" (core/structures.js), que não soma com bases e negócios.
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorLevel } from '../core/t20.js';
+import { actorLevel, hasPower } from '../core/t20.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { registerStructureProvider, syncStructures, sumChanges } from '../core/structures.js';
@@ -16,7 +16,7 @@ import { postCard } from '../ui/chat.js';
 import { rollAsOwner } from '../core/remote-roll.js';
 import { pay, receive, canPay, walletOf, whoOf } from '../negocios/negocios-actions.js';
 import {
-  CREATE_COST, CREATE_DC, LO, PAGE, normalizeDomain, normalizeTurn, has, canBuild, usesOutpost, buildDC, governCost, construcaoOf,
+  CREATE_COST, CREATE_DC, LO, PAGE, normalizeDomain, normalizeTurn, has, canBuild, buildCost, usesOutpost, buildDC, governCost, construcaoOf,
   unidadeOf, canRecruit, buildingIncome, taxFormula, tollBonus, eventRollMod, eventByRoll, eventoOf, upkeepOf, actionsLeft,
   actionMod, advisorBonus, shiftPopularity, shiftCourt, loseUnits, battleOutcome, battleMods, armyPower, fortification,
   caravanReturn, domainBenefits, beneficiaryOf, corteOf, conselheiroOf, eventDC, CORTES, TAX_LABELS, POPULARIDADES
@@ -103,6 +103,8 @@ function loseBuilding(d, id) {
 const rules = (d, user) => user.isGM || !!game.actors.get(d.regentId)?.testUserPermission(user, 'OWNER');
 const mustRule = (d, user) => { if (!rules(d, user)) throw new Error('Só o regente (ou o mestre) faz isso.'); };
 const gmOnly = (user, what = 'isso') => { if (!user.isGM) throw new Error(`Só o mestre faz ${what}.`); };
+/** O regente tem Âmago de Escultor? */
+export const sculptorRegent = d => { const a = d?.regentId && game.actors.get(d.regentId); return !!a && hasPower(a, 'Âmago de Escultor'); };
 const found = id => { const d = getDomain(id); if (!d) throw new Error('Domínio não encontrado.'); return d; };
 
 /** Gasta uma ação de domínio (o mestre pode pular com `free`). */
@@ -358,12 +360,14 @@ const OPS = {
     const d = structuredClone(found(id));
     mustRule(d, user);
     if (free) gmOnly(user, 'construções sem custo');
-    const check = canBuild(d, building);
+    const sculptor = sculptorRegent(d);
+    const check = canBuild(d, building, sculptor);
     if (!check.ok) throw new Error(check.reason);
     const c = construcaoOf(building);
-    if (!free && !canSpend(d, c.cost)) throw new Error(`O tesouro tem ${d.treasury} LO; ${c.name} custa ${c.cost} LO.`);
+    const price = buildCost(c, sculptor);
+    if (!free && !canSpend(d, price)) throw new Error(`O tesouro tem ${d.treasury} LO; ${c.name} custa ${price} LO.`);
     useAction(d, free);
-    const cost = spend(d, c.cost, free);
+    const cost = spend(d, price, free);
     if (success) {
       if (usesOutpost(d, building)) d.offTerrain = building;
       d.buildings.push(building);

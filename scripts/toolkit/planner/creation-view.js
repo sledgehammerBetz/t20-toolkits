@@ -27,8 +27,8 @@ import { viaFlag } from './cross-class.js';
 import { extraIssues, queueStartingGear, queueCreationSpells, leftoverCoins } from './creation-extras.js';
 import { startingMoney } from './starting-gear.js';
 import { formatTC } from '../core/wallet.js';
-import { minorGod, minorGodPm } from '../core/minor-gods.js';
-import { devotionCheck, mustBeDevout, grantedPowerCount } from '../core/gods.js';
+import { minorGod } from '../core/minor-gods.js';
+import { devotionCheck, mustBeDevout, grantedPowerCount, minorDevoteePm } from '../core/gods.js';
 import { raceAbilityChoices, racePools, raceSkillSlots, raceAttrBonus, raceChoiceProblems } from './race-choices.js';
 import { skillPlan, keysForName, withExtraCrafts, isExtraCraft, trainSkillsUpdate } from './skill-plan.js';
 import { getTableRules, ATTRIBUTE_METHODS, enabledMethods, convertRoll, rollToValue, valkariaScores, remapRacial, ageEffects, ageRuleFor, allowedAgeRules, AGE_JDA, AGE_HEROIS, AGE_COMPLICATIONS, ageComplicationItem, addAttrs } from '../core/table-rules.js';
@@ -583,7 +583,7 @@ export function creationPrereqContext(idx, cr, rules = getTableRules(), info = r
     attributes: sk.finals, attributeMax: sk.attrMax, attributesPending: !cr.seen?.attributes, classLevels: sk.cls ? { [sk.cls.key]: 1 } : {}, ownClasses: classes.map(c => fold(c.name)), totalLevel: 1,
     powers, skills: new Set(sk.plan.tiles.filter(t => t.lockedBy || t.pickedBy).map(t => nm(t.label))),
     knownPowerNames: new Set(idx.powers.map(p => p.key)), race: info.race?.name ?? '',
-    maxCircle: Math.max(0, ...buildCasterProfiles({ classes }).map(p => p.maxCircle))
+    maxCircle: Math.max(0, ...buildCasterProfiles({ classes, god: cr.god }).map(p => p.maxCircle))
   };
 }
 
@@ -605,9 +605,8 @@ export function viaProblems(idx, cr, info = raceInfo(idx, cr)) {
 
 /** Deus menor com classe divina: o segundo poder vira PM (GdDM p. 3), anotado no chat. */
 function minorGodRows(god, classes) {
-  const mg = minorGod(god);
-  if (!mg || !(mustBeDevout(classes) || classes.some(c => fold(c.name) === 'frade'))) return [];
-  return [['Deus menor', `+${minorGodPm(mg, 1)} PM em vez do segundo poder concedido (1 + status ${mg.status}, limitado pelo nível): some na ficha`]];
+  const pm = minorDevoteePm(god, classes, 1);
+  return pm ? [['Deus menor', `+${pm} PM em vez do segundo poder concedido (1 + status ${minorGod(god).status}, limitado pelo nível), já na ficha`]] : [];
 }
 
 /** O que falta, por etapa do assistente: [{step, text}]. */

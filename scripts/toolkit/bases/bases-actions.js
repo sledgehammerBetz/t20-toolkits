@@ -12,7 +12,7 @@
  * e pede a ação pelo socket (core/socket.js). Quem paga é a ficha escolhida ou o estoque do grupo.
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorLevel } from '../core/t20.js';
+import { actorLevel, hasPower } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { postCard } from '../ui/chat.js';
@@ -22,7 +22,7 @@ import { registerStructureProvider, syncStructures } from '../core/structures.js
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
 import {
   PORTES, TIPOS, BUILD_COST, BUILD_DC, BUY_FACTOR, porteOf, tipoOf, comodoOf, comodoByName, mobiliaOf, mobiliaByName,
-  baseState, maxRooms, roomDC, upgradeCost, reformCost, repairCost, canBuildRoom, canInstall, security,
+  baseState, maxRooms, sculptorPrice, roomDC, upgradeCost, reformCost, repairCost, canBuildRoom, canInstall, security,
   residentBenefits, mergeChanges, treasureBonus, incomeOf, patamar, adventureStartNotes
 } from './bases-rules.js';
 
@@ -41,6 +41,11 @@ export const isResident = (base, actor) => !!actor && residentIds(base).includes
 /** Bases que a pessoa vê na janela: o mestre vê todas; os jogadores, as que podem observar. */
 export const visibleBases = (user = game.user) => worldBases().filter(b => user.isGM || b.testUserPermission(user, 'OBSERVER'));
 
+/** Âmago de Escultor (Guia de Deuses Menores p. 22). */
+const isSculptor = actor => !!actor && hasPower(actor, 'Âmago de Escultor');
+/** Preço de aposento ou mobília para quem paga. */
+export const priceFor = (payer, price) => sculptorPrice(price, payer?.kind !== 'stash' && isSculptor(payerActor(payer)));
+
 /** Estado da base para as regras (bases-rules.js). */
 export function stateOf(base) {
   const items = [...(base?.items ?? [])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
@@ -52,7 +57,7 @@ export function stateOf(base) {
     uid: i.id, id: i.flags?.[F]?.mobilia ?? mobiliaByName(i.name)?.id ?? null, name: i.name,
     room: i.flags?.[F]?.room ?? null, choice: i.flags?.[F]?.choice ?? null
   }));
-  return baseState({ porte: base?.system?.porte, tipo: base?.system?.tipo, securityBase: base?.system?.seguranca?.base, rooms, furniture });
+  return baseState({ porte: base?.system?.porte, tipo: base?.system?.tipo, securityBase: base?.system?.seguranca?.base, rooms, furniture, extraRooms: residentIds(base).some(id => isSculptor(game.actors.get(id))) ? 1 : 0 });
 }
 
 /* ---------- itens ---------- */
@@ -183,12 +188,13 @@ const OPS = {
     const state = stateOf(base);
     const check = canBuildRoom(state, comodo);
     if (!check.ok) throw new Error(check.reason);
-    const paidBy = free ? null : await payFrom(payer, c.cost, user);
-    if (!success) return { ok: false, cost: free ? 0 : c.cost, paidBy };
+    const cost = free ? 0 : priceFor(payer, c.cost);
+    const paidBy = free ? null : await payFrom(payer, cost, user);
+    if (!success) return { ok: false, cost, paidBy };
     const same = state.rooms.filter(r => r.id === c.id).length;
     const [item] = await base.createEmbeddedDocuments('Item', [comodoData(c, same)]);
     await syncBase(base);
-    return { ok: true, cost: free ? 0 : c.cost, paidBy, itemId: item.id, name: item.name };
+    return { ok: true, cost, paidBy, itemId: item.id, name: item.name };
   },
 
   async upgrade({ baseId, success = true, payer = null, free = false }, user) {
@@ -226,7 +232,8 @@ const OPS = {
     sinceFree(free, user);
     const m = mobiliaOf(mobilia);
     if (!m) throw new Error('Mobília desconhecida.');
-    const paidBy = free ? null : await payFrom(payer, m.price, user);
+    const cost = free ? 0 : priceFor(payer, m.price);
+    const paidBy = free ? null : await payFrom(payer, cost, user);
     const [item] = await base.createEmbeddedDocuments('Item', [mobiliaData(m, null)]);
     let placed = null;
     if (room) {
@@ -234,7 +241,7 @@ const OPS = {
       if (check.ok) { await item.setFlag(F, 'room', room); placed = room; }
     }
     await syncBase(base);
-    return { ok: true, cost: free ? 0 : m.price, paidBy, itemId: item.id, placed };
+    return { ok: true, cost, paidBy, itemId: item.id, placed };
   },
 
   /** Muda a mobília de lugar (entre aventuras). `room` = id do cômodo, 'exterior' ou null (guardada). */
@@ -444,7 +451,7 @@ export async function buildRoom({ actor, base, comodo, payer, skill = 'nobr', bo
   const c = comodoOf(comodo);
   const check = canBuildRoom(stateOf(base), comodo);
   if (!check.ok) throw new Error(check.reason);
-  const res = await attempt({ actor, payer, cost: c.cost, dc: roomDC(base.system.porte), skill, bonus, title: `Construir ${c.name}`, free, op: 'buildRoom', payload: { baseId: base.id, comodo } });
+  const res = await attempt({ actor, payer, cost: priceFor(payer, c.cost), dc: roomDC(base.system.porte), skill, bonus, title: `Construir ${c.name}`, free, op: 'buildRoom', payload: { baseId: base.id, comodo } });
   await postCard(actor, { tool: 'bases', tone: res.ok ? 'success' : 'warning', title: res.ok ? `${res.name} construído` : `${c.name}: a obra não deu certo`, subtitle: base.name, rows: [['Benefício', c.short], ['Custo', paidNote(res)]] });
   return res;
 }
@@ -467,7 +474,8 @@ export async function reformBase({ actor, base, tipo, payer, skill = 'nobr', bon
 
 export async function buyFurniture({ actor, base, mobilia, payer, free = false, room = null }) {
   const m = mobiliaOf(mobilia);
-  if (!free && !canPay(payer, m.price)) throw new Error(`${payerActor(payer)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(m.price))}.`);
+  const price = priceFor(payer, m.price);
+  if (!free && !canPay(payer, price)) throw new Error(`${payerActor(payer)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(price))}.`);
   const res = await baseOp('buyFurniture', { baseId: base.id, mobilia, payer, free, room });
   await postCard(actor, { tool: 'bases', tone: 'success', title: `${m.name} comprada`, subtitle: base.name, rows: [['Benefício', m.short], ['Custo', paidNote(res)]] });
   return res;

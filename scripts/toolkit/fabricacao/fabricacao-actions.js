@@ -643,6 +643,20 @@ function onlyNightgown(actor) {
 /** Tipos (leve, pesada) das armaduras vestidas. */
 const wornArmor = actor => [...(actor.items ?? [])].filter(i => i.type === 'equipamento' && isEquipped(i)).map(i => i.system?.tipo);
 
+/** Alguém do grupo (ou o próprio personagem) faz o lar provisório de Igual ao Lar? */
+async function homeAwayFromHome(actor) {
+  if (hasPower(actor, 'Igual ao Lar')) return true;
+  const { groupMembers } = await import('../grupo/grupo-actions.js');
+  const members = groupMembers();
+  return members.some(m => m.id === actor.id) && members.some(m => hasPower(m, 'Igual ao Lar'));
+}
+
+/** Depois da recuperação normal ainda faltariam PM? É o que decide entre PV e PM nos poderes que deixam escolher. */
+function lacksPm(actor, modificador) {
+  const pm = actor.system?.attributes?.pm ?? {}, level = Number(actor.system?.attributes?.nivel?.value) || 1;
+  return (Number(pm.max) || 0) - (Number(pm.value) || 0) > level * (Number(modificador) || 1);
+}
+
 /**
  * Descanso do sistema (`Actor#descanso(modificador, modPV, modPM, curaCP, curaAC, toChat)`):
  * - ajusta a condição pelas habilidades da ficha (`restPlan`: golem, osteon, Pajem, Estoico, Descanso Natural...);
@@ -659,7 +673,8 @@ function wrapRest() {
     const hasParish = !!this.flags?.[MODULE_ID]?.divino?.dadivas?.some?.(d => d.id === 'paroquia');
     const plan = restPlan({
       modificador, modPV, modPM, curaCP: !!curaCP, nivel: Number(this.system?.attributes?.nivel?.value) || 1,
-      has: name => hasPower(this, name) || (name === 'Paróquia' && hasParish), camisolao: onlyNightgown(this), food: bonus
+      has: name => hasPower(this, name) || (name === 'Paróquia' && hasParish), camisolao: onlyNightgown(this), food: bonus,
+      lar: await homeAwayFromHome(this), prefere: lacksPm(this, modificador) ? 'pm' : 'pv'
     });
     let result = await original.call(this, plan.modificador, plan.modPV, plan.modPM, plan.curaCP, ...rest);
     // Quem recupera algo por noite de sono (lesões) precisa saber dos cuidados prolongados.

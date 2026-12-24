@@ -14,7 +14,7 @@ import { sheetSkills } from '../core/sheet-skills.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
 import {
   PORTES, TIPOS, COMODOS, MOBILIAS, BUILD_COST, BUILD_DC, BUY_FACTOR, PAGE, SKILL_LABELS, porteOf, tipoOf, comodoOf, mobiliaOf,
-  maxRooms, roomDC, upgradeCost, reformCost, repairCost, canBuildRoom, roomsFor, security, invaderPenalty, residentBenefits,
+  maxRooms, roomLimit, roomDC, upgradeCost, reformCost, repairCost, canBuildRoom, roomsFor, security, invaderPenalty, residentBenefits,
   gargoyleLimit, roomCapacity
 } from './bases-rules.js';
 import {
@@ -217,7 +217,7 @@ export class BasesApp extends ApplicationV2 {
         sub: `Mobília: ${fur.length ? fur.join(', ') : 'nenhuma'} (${fur.length}/${roomCapacity(r)})`, side, metaExtra: occ
       });
     }).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhum cômodo ainda.</p>';
-    const full = state.rooms.length >= maxRooms(state);
+    const full = state.rooms.length >= roomLimit(state);
     const catalog = `<ol class="t20tk-bz-list">${COMODOS.map(c => {
       const check = canBuildRoom(state, c.id);
       const pre = [c.prereq?.porte ? `base ${porteOf(c.prereq.porte).label.toLowerCase()}+` : '', ...(c.prereq?.rooms ?? []).map(id => comodoOf(id)?.name)].filter(Boolean).join(', ');
@@ -226,9 +226,9 @@ export class BasesApp extends ApplicationV2 {
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="build" data-id="${c.id}" ${check.ok ? '' : 'disabled'}><i class="fa-solid fa-trowel-bricks" inert></i> Construir</button>` : ''
       });
     }).join('')}</ol>`;
-    return `<section class="t20tk-fab-section">${sectionHead('home', 'Construídos', `${state.rooms.length}/${maxRooms(state)}`)}${built}</section>
+    return `<section class="t20tk-fab-section">${sectionHead('home', 'Construídos', `${state.rooms.length}/${roomLimit(state)}`)}${built}</section>
       ${manage ? this.#renderWork() : ''}
-      <section class="t20tk-fab-section">${sectionHead('hammer', 'Construir um cômodo')}<p class="t20tk-bz-note">Cada cômodo: ação entre aventuras, ${tib(BUILD_COST)} e teste com CD ${roomDC(state.porte)} (20 + cômodos que a base pode ter). O dinheiro é gasto mesmo se falhar.${full ? ' A base está cheia: amplie o porte para construir mais.' : ''}</p>${catalog}</section>`;
+      <section class="t20tk-fab-section">${sectionHead('hammer', 'Construir um cômodo')}<p class="t20tk-bz-note">Cada cômodo: ação entre aventuras, ${tib(BUILD_COST)} e teste com CD ${roomDC(state.porte)} (20 + cômodos que a base pode ter). O dinheiro é gasto mesmo se falhar.${state.extraRooms ? ' Âmago de Escultor: um cômodo acima do limite, e 20% a menos quando quem tem o poder paga.' : ''}${full ? ' A base está cheia: amplie o porte para construir mais.' : ''}</p>${catalog}</section>`;
   }
 
   #renderFurniture(base) {

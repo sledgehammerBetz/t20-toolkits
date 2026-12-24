@@ -356,6 +356,8 @@ export function planejadorBatch(context) {
       assert.equal(chk('Akok', 'Anão', 'Paladino'), 'block');
       assert.equal(G.grantedPowerCount('Akok', [{ name: 'Clérigo' }]), 1);
       assert.equal(MG.minorGodPm(MG.minorGod('Sckhar'), 20), 6);
+      assert.equal(G.minorDevoteePm('Akok', [{ name: 'Clérigo' }], 9), 4, '1 + status 3');
+      assert.equal(G.minorDevoteePm('Akok', [{ name: 'Guerreiro' }], 9), 0, 'só classes divinas');
       const missing = MG.MINOR_GODS.filter(g => !game.packs.some(p => p.documentName === 'Item' && p.index.some(e => e.type === 'poder' && e.name === g.power)));
       // Liberdade Irrestrita (Gwendolynn, Deuses de Arton p. 231) ainda não está na Biblioteca: o Planejador esconde a deusa até lá.
       assert.deepEqual(missing.map(g => g.power).filter(p => p !== 'Liberdade Irrestrita'), [], 'poder concedido fora dos compêndios');
