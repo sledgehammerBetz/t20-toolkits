@@ -75,6 +75,10 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   overcome: false,              // Superação de complicação (DB #206)
   epitaph: false,               // Epitáfio: um último turno (DB #174)
   roleplayPM: false,            // 1 PM temporário por interpretação (DB #164)
+  // Jornadas Heroicas
+  epoch: 'atual',               // 'atual' | 'guerra' | 'libertacao': deuses maiores que existem na campanha
+  groupUnity: false,            // Grupo com nome, líder e base (Fim dos Tempos, Arco 1 p. 60)
+  cityActivities: false,        // Atividades na cidade, com bônus até o fim da aventura (Fim dos Tempos, Arco 2 p. 76)
   // Dinheiro
   realChange: true,             // troco realista: prata no dia a dia, ouro a partir do limiar
   goldThreshold: 1000,          // limiar do ouro, em T$
@@ -182,6 +186,9 @@ export function normalizeRules(raw = {}) {
     overcome: !!(raw.overcome ?? d.overcome),
     epitaph: !!(raw.epitaph ?? d.epitaph),
     roleplayPM: !!(raw.roleplayPM ?? d.roleplayPM),
+    epoch: ['atual', 'guerra', 'libertacao'].includes(raw.epoch) ? raw.epoch : d.epoch,
+    groupUnity: !!(raw.groupUnity ?? d.groupUnity),
+    cityActivities: !!(raw.cityActivities ?? d.cityActivities),
     realChange: !!(raw.realChange ?? d.realChange),
     goldThreshold: Number.isFinite(Number(raw.goldThreshold)) && raw.goldThreshold !== null && raw.goldThreshold !== '' ? Math.max(0, Math.min(1000000, Math.round(Number(raw.goldThreshold)))) : d.goldThreshold,
     moneyMonitor: MONEY_MONITOR_MODES.includes(raw.moneyMonitor) ? raw.moneyMonitor : d.moneyMonitor

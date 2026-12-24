@@ -154,6 +154,9 @@ Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', 
 | `grupo.heroico` | heroico(actor, acao?) abre os pontos heroicos (regra opcional) ou faz a ação: 'ponto', 'protecao', 'pv', 'pm'. heroico(null, 'sessao') começa a sessão. |
 | `grupo.vinculos` | vinculos(actor, lista?) abre os vínculos (regra opcional) ou grava [{ nome, emocoes }]. |
 | `grupo.indole` | indole(actor, acao?, id?) abre a índole (regra opcional) ou faz a ação: 'escolher' (com o id), 'virtude', 'violacao', 'pm', 'especial', 'premio' (1 PM por interpretação, mestre); indole(null, 'sessao') começa a sessão. |
+| `grupo.atividade` | atividade(actor, 'hynne', { pericia?, junto? }) faz uma atividade na cidade (regra opcional): cobra, dá o bônus até o fim da aventura e gasta o contador, a menos que seja junto de outro personagem. |
+| `grupo.lider` | lider(actor, { [idDoAtor]: bonus }?) escolhe o líder do grupo (regra opcional) e divide a Iniciativa; '' tira, sem nada abre a janela. **mestre** |
+| `grupo.pmDaBase` | pmDaBase(actor, n?) usa PM da base do grupo (regra opcional). |
 | `grupo.reputacao` | reputacao(alvo?, { valor, hostil }?) abre a reputação do grupo (regra opcional) ou cria uma entrada. **mestre** |
 | `grupo.add` | add(actor) põe no grupo. **mestre** |
 | `grupo.remove` | remove(actor) tira do grupo. **mestre** |
@@ -342,6 +345,8 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.perigoComplexo` | perigoComplexo(alvos, 'avalanche' \| 'sala' \| 'tempestade' \| 'vento' \| 'pantano' \| 'cataclismo' \| 'biblioteca' \| 'briga' \| 'ciclone' \| 'construcao' \| 'grama' \| 'esgoto' \| 'labirinto' \| 'naufragio' \| 'pesquisa' \| 'areia', { percebeu: alvos, tamanho: 0 }): perigo por rodadas; `tamanho` é a posição na lista de tamanhos (0 é o menor). Sem o nome abre a janela. |
 | `mestre.lugar` | lugar('caos' \| 'vectora' \| 'salistick' \| 'galrasia') marca o lugar na cena vista (Atlas de Arton); lugar() tira. |
 | `mestre.masmorra` | masmorra(alvos, { nome }): cartão de exploração com encontro, barulho, tempo e noite de sono. |
+| `mestre.contador` | contador() lista os contadores da aventura; contador(nome, -1) muda; contador(nome, { valor, sessao, atividade, publico, nota }) cria. **mestre** |
+| `mestre.batalha` | batalha(alvos, { title, size, limit, aliados: { nome, guerra, mod }, inimigos }) posta o cartão da batalha; sem opções abre a janela. Tamanhos: escaramuca, pequena, media, grande, epica. **mestre** |
 | `mestre.cartas` | cartas(alvos, { naipes: ['copas', 'paus'], camaras: 6 }) posta a masmorra de cartas; sem opções abre a janela. **mestre** |
 | `mestre.tabela` | tabela('taverna') sorteia uma tabela de improviso → { label, text }. 'nome' é o nome da taverna. **mestre** |
 | `mestre.itemInteligente` | itemInteligente('menor' \| 'medio' \| 'maior' \| 'artefato'): sorteia o item e mostra só ao mestre. |

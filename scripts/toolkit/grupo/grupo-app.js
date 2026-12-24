@@ -8,6 +8,7 @@ import { roleOf, goalOf, chooseRole, openGoal } from './papeis-actions.js';
 import { bondsOf, heroOf, openBonds, openHero, openReputation, reputationList, startSession } from '../dragao/opcionais-actions.js';
 import { indoleOf, indoleSession, openIndole, rewardRoleplay } from '../dragao/indole-actions.js';
 import { INDOLES, maxIndole } from '../dragao/indole-rules.js';
+import { basePoolNow, drawBasePM, leaderId, openLeader } from '../campanha/campanha-actions.js';
 import { intensity, maxHeroPoints, reputationTier, MOTIVATIONS } from '../dragao/opcionais-rules.js';
 import { getTableRules } from '../core/table-rules.js';
 import { replaceKeepingPlace } from '../ui/render.js';
@@ -148,6 +149,8 @@ export class GrupoApp extends ApplicationV2 {
       dbBonds: GrupoApp.#onDbBonds,
       heroSession: GrupoApp.#onHeroSession,
       reputation: GrupoApp.#onReputation,
+      leader: GrupoApp.#onLeader,
+      basePM: GrupoApp.#onBasePM,
       indole: GrupoApp.#onIndole,
       indoleSession: GrupoApp.#onIndoleSession,
       roleplay: GrupoApp.#onRoleplay,
@@ -280,6 +283,12 @@ export class GrupoApp extends ApplicationV2 {
         return `<li><span><b>${escapeHtml(m.name)}</b><small>${escapeHtml(text)}</small></span><span>${rules.indole && m.isOwner ? button('indole', 'Índole…') : ''} ${rules.roleplayPM && gm ? button('roleplay', '+1 PM') : ''}</span></li>`;
       });
       out += `<section class="t20tk-fab-section">${sectionHead('star', [rules.indole ? 'Índole' : '', rules.roleplayPM && gm ? 'PM por interpretação' : ''].filter(Boolean).join(' e '))}<ol class="t20tk-ms-mini">${rows.join('')}</ol>${rules.indole && gm ? '<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="indoleSession">Sessão nova da índole</button></div>' : ''}</section>`;
+    }
+    if (rules.groupUnity) {
+      const lead = members.find(m => m.id === leaderId()), pool = basePoolNow();
+      const mine = members.filter(m => m.isOwner).map(m => `<button type="button" class="t20tk-ui-button" data-action="basePM" data-id="${m.id}" ${pool.left ? '' : 'disabled'}>${escapeHtml(m.name)}: usar PM da base…</button>`).join('');
+      out += `<section class="t20tk-fab-section">${sectionHead('star', 'Grupo unido')}<p class="t20tk-bz-note">Líder: <b>${escapeHtml(lead?.name ?? 'nenhum')}</b>. Base: <b>${pool.left} de ${pool.pool} PM</b>, só para quem está nela. Ajudar outro membro vale +1 a mais.</p>
+        <div class="t20tk-wz-chips">${gm ? '<button type="button" class="t20tk-ui-button" data-action="leader">Líder…</button>' : ''}${mine}</div></section>`;
     }
     if (rules.reputation) {
       const rows = reputationList().map(r => {
@@ -851,6 +860,16 @@ export class GrupoApp extends ApplicationV2 {
   static async #onDbBonds(event, target) { await this.#run(() => openBonds(game.actors.get(target.dataset.id))); this.render(); }
   static async #onHeroSession() { await this.#run(() => startSession()); this.render(); }
   static async #onIndole(event, target) { await this.#run(() => openIndole(game.actors.get(target.dataset.id))); this.render(); }
+  static async #onLeader() { await this.#run(() => openLeader()); this.render(); }
+  static async #onBasePM(_e, target) {
+    const actor = game.actors.get(target.dataset.id), pool = basePoolNow();
+    const n = await toolkitDialog().prompt({
+      window: { title: `PM da base: ${actor?.name ?? ''}` }, content: `<div class="form-group"><label>PM</label><input type="number" name="n" min="1" max="${pool.left}" value="1"></div><p class="hint">Restam ${pool.left}.</p>`,
+      ok: { label: 'Usar', callback: (_ev, button) => Number(button.form.elements.n.value) || 0 }, rejectClose: false
+    });
+    if (n) await this.#run(() => drawBasePM(actor, n));
+    this.render();
+  }
   static async #onIndoleSession() { await this.#run(() => indoleSession()); this.render(); }
   static async #onRoleplay(event, target) { await this.#run(() => rewardRoleplay(game.actors.get(target.dataset.id))); }
   static async #onReputation(event, target) { await this.#run(() => openReputation(target.dataset.id ?? '')); this.render(); }

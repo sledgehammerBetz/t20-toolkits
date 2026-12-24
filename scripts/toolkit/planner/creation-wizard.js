@@ -12,7 +12,7 @@ import { CUSTOM_RACE, CUSTOM_GOD, CUSTOM_COMPLICATION, CUSTOM_SOURCE, CUSTOM_POW
 import { ORIGIN_ITEMS } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, prerequisiteText, evaluatePower } from './planner-rules.js';
 import { GENERAL_CATS, catOf } from './level-view.js';
-import { devotionCheck, mustBeDevout, DEVOTEES, ALT_DEVOTIONS, altDevotionsFor, grantedPowerCount } from '../core/gods.js';
+import { devotionCheck, mustBeDevout, DEVOTEES, PAST_GODS, godsOfEpoch, ALT_DEVOTIONS, altDevotionsFor, grantedPowerCount } from '../core/gods.js';
 import { MAJOR_GODS, grantedPowersOf } from '../core/granted-powers.js';
 import { getTableRules, allowedAgeRules, remapRacial, racialModifiers } from '../core/table-rules.js';
 import { powerGroupFilter, spellSlotFilter, siblingValues, poolGroup, poolRepeats } from './race-choices.js';
@@ -583,14 +583,14 @@ function stepGod(app, cr, rules) {
   // Deuses menores só aparecem com o compêndio do Guia de Deuses Menores (o poder concedido precisa existir).
   const minorPower = g => idx.powers.find(p => p.tipo === 'concedido' && p.key === fold(g.power));
   const minors = MINOR_GODS.filter(minorPower).map(g => g.name);
-  const gods = [...altDevotionsFor(dv.classes), ...MAJOR_GODS, ...minors].filter(g => matches(app, 'god', minorGod(g) ? minorGodLabel(minorGod(g)) : g, '')
+  const gods = [...altDevotionsFor(dv.classes), ...godsOfEpoch(MAJOR_GODS, rules), ...minors].filter(g => matches(app, 'god', minorGod(g) ? minorGodLabel(minorGod(g)) : g, '')
     && (!fg.kind || (fg.kind === 'minor') === !!minorGod(g))
     && (!fg.only || devotionCheck({ god: g, race: dv.race, classes: dv.classes, rules }).level !== 'block'));
   const ownGod = getTableRules().customCreations ? card({ name: 'Criar divindade', sub: 'Invente o seu deus: nome, crenças, energia e poderes concedidos, combinando com o mestre.', tags: [{ text: CUSTOM_SOURCE, tone: 'accent' }], selected: cr.god === CUSTOM_GOD, value: CUSTOM_GOD, kind: 'god' }) : '';
   const list = `<ul class="t20tk-wz-list">${ownGod}${gods.map(g => {
     const r = devotionCheck({ god: g, race: dv.race, classes: dv.classes, rules });
     const mg = minorGod(g);
-    const d = DEVOTEES[g] ?? mg;
+    const d = DEVOTEES[g] ?? PAST_GODS[g] ?? mg;
     const alt = ALT_DEVOTIONS[g];
     const sub = alt ? `${alt.label}: sem deus` : d?.any ? 'Qualquer devoto' : d ? [...(d.races ?? []), ...(d.classes ?? [])].join(', ') : '';
     const tags = [...(mg ? [{ text: `Deus menor · status ${mg.status}` }] : []), ...(r.level === 'block' ? [{ text: 'não pode', tone: 'warn' }] : r.level === 'warn' ? [{ text: 'confira', tone: 'accent' }] : [])];

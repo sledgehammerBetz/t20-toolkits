@@ -601,3 +601,6 @@ export function suggestParts(parts, target, pool, rng = Math.random) {
     return e;
   });
 }
+
+/** Ajuste do encontro ao tamanho do grupo (quadro Equilíbrio de Só Aventuras p. 5). O livro cobre 3 e 5 personagens. */
+export const partySizeNote = characters => (characters === 4 ? '' : `Com ${characters} personage${characters === 1 ? 'm' : 'ns'}, ${characters < 4 ? 'baixe' : 'suba'} em 2 o nível do inimigo que luta sozinho, ou ponha 25% ${characters < 4 ? 'a menos' : 'a mais'} de inimigos no grupo; em perigos complexos, CD ${characters < 4 ? '−2' : '+2'} (Só Aventuras p. 5).`);

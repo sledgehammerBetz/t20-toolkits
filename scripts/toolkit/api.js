@@ -117,6 +117,19 @@ const grupoHeroico = async (actor, acao = '') => {
 };
 const grupoVinculos = async (actor, lista) => { const D = await load(DB); return lista ? D.setBonds(resolveActor(actor), lista) : D.openBonds(resolveActor(actor)); };
 const grupoReputacao = async (alvo = '', opts) => { const D = await load(DB); return alvo && opts ? D.addReputation(alvo, opts) : D.openReputation(); };
+const CAMP = './campanha/campanha-actions.js';
+const grupoAtividade = async (actor, id, opts = {}) => (await load(CAMP)).doActivity(resolveActor(actor), id, { pick: opts.pericia ?? '', free: !!opts.junto });
+const grupoLider = async (actor, divisao) => { const C = await load(CAMP); return actor === undefined ? C.openLeader() : C.setLeader(actor ? resolveActor(actor).id : '', divisao ?? null); };
+const grupoPmDaBase = async (actor, n = 1) => (await load(CAMP)).drawBasePM(resolveActor(actor), n);
+const msContador = async (nome, mudanca) => {
+  const C = await load(CAMP);
+  if (!nome) return C.counterList();
+  if (mudanca && typeof mudanca === 'object') return C.addCounter({ ...mudanca, nome });
+  const c = C.counterList().find(x => x.nome === nome || x.id === nome);
+  if (!c) throw new Error(`T20 Toolkit: contador não encontrado: ${nome}.`);
+  return C.changeCounter(c.id, Number(mudanca) || 0);
+};
+const msBatalha = async (refs, opts) => { const B = await load('./campanha/batalha-actions.js'); return opts ? B.startBattle(msRefs(refs), opts) : B.openBattle(msRefs(refs)); };
 const grupoIndole = async (actor, acao = '', id = '') => {
   const X = await load('./dragao/indole-actions.js');
   if (acao === 'sessao') return X.indoleSession();
@@ -509,6 +522,9 @@ export function apiEntries(base = {}) {
     ['grupo.heroico', grupoHeroico, "heroico(actor, acao?) abre os pontos heroicos (regra opcional) ou faz a ação: 'ponto', 'protecao', 'pv', 'pm'; heroico(null, 'sessao') começa a sessão."],
     ['grupo.vinculos', grupoVinculos, 'vinculos(actor, lista?) abre os vínculos (regra opcional) ou grava [{ nome, emocoes }].'],
     ['grupo.indole', grupoIndole, "indole(actor, acao?, id?) abre a índole (regra opcional) ou faz a ação: 'escolher' (com o id), 'virtude', 'violacao', 'pm', 'especial', 'premio' (1 PM por interpretação, mestre); indole(null, 'sessao') começa a sessão."],
+    ['grupo.atividade', grupoAtividade, "atividade(actor, 'hynne', { pericia?, junto? }) faz uma atividade na cidade (regra opcional): cobra, dá o bônus até o fim da aventura e gasta o contador, a menos que seja junto de outro personagem."],
+    ['grupo.lider', grupoLider, "lider(actor, { [idDoAtor]: bonus }?) escolhe o líder do grupo (regra opcional) e divide a Iniciativa; '' tira, sem nada abre a janela.", true],
+    ['grupo.pmDaBase', grupoPmDaBase, 'pmDaBase(actor, n?) usa PM da base do grupo (regra opcional).'],
     ['grupo.reputacao', grupoReputacao, 'reputacao(alvo?, { valor, hostil }?) abre a reputação do grupo (regra opcional) ou cria uma entrada.', true],
     ['grupo.add', grupoAdd, 'add(actor) põe no grupo.', true],
     ['grupo.remove', grupoRemove, 'remove(actor) tira do grupo.', true],
@@ -607,6 +623,8 @@ export function apiEntries(base = {}) {
     ['mestre.perigoComplexo', msComplexo, "perigoComplexo(alvos, 'avalanche'|'sala'|'tempestade'|'vento'|'pantano'|'cataclismo'|'biblioteca'|'briga'|'ciclone'|'construcao'|'grama'|'esgoto'|'labirinto'|'naufragio'|'pesquisa'|'areia', { percebeu: alvos, tamanho: 0 }) posta o perigo por rodadas; tamanho é a posição na lista de tamanhos; sem o nome abre a janela.", true],
     ['mestre.lugar', async (id = '') => (await load('./mestre/lugares-actions.js')).setPlace(id), "lugar('caos'|'vectora'|'salistick'|'galrasia') marca o lugar na cena vista (Atlas de Arton); lugar() tira.", true],
     ['mestre.masmorra', msMasmorra, 'masmorra(alvos, { nome }) posta o cartão de exploração: encontro, barulho, tempo e noite de sono.', true],
+    ['mestre.contador', msContador, "contador() lista os contadores da aventura; contador(nome, -1) muda; contador(nome, { valor, sessao, atividade, publico, nota }) cria.", true],
+    ['mestre.batalha', msBatalha, "batalha(alvos, { title, size, limit, aliados: { nome, guerra, mod }, inimigos }) posta o cartão da batalha; sem opções abre a janela. Tamanhos: escaramuca, pequena, media, grande, epica.", true],
     ['mestre.cartas', msCartas, "cartas(alvos, { naipes, camaras }) posta a masmorra de cartas; sem opções abre a janela. Naipes: copas, ouros, espadas, paus.", true],
     ['mestre.tabela', msTabela, "tabela('taverna') sorteia uma tabela de improviso → { label, text }. 'nome' é o nome da taverna.", true],
     ['mestre.itemInteligente', msInteligente, "itemInteligente('menor'|'medio'|'maior'|'artefato') sorteia atributos, sentidos, poderes, PM e ego.", true],

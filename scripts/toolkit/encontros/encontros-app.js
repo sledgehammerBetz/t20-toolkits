@@ -14,7 +14,7 @@ import { KINDS } from '../grupo/tesouro-rules.js';
 import { getGroup, groupMembers, groupLevel } from '../grupo/grupo-actions.js';
 import {
   ndValue, ndLabel, tier, TIER_LABELS, difficulty, rewardNdOf, ND_ROWS, STRUCTURES, STRUCTURE_GROUPS, ENVIRONMENTS, subtypeOptions, suggest, entryOf,
-  ARENAS, RECURSOS, recursosFor, describe, BANDO_COMPS, bandoNdOptions, bandoDefaultNd, OUTCOMES, treasureKind
+  ARENAS, RECURSOS, recursosFor, describe, BANDO_COMPS, bandoNdOptions, bandoDefaultNd, OUTCOMES, treasureKind, partySizeNote
 } from './encontros-rules.js';
 import {
   getStore, saveEncounter, deleteEncounter, threatIndex, invalidateThreats, filterThreats, summarize, toThreat,
@@ -203,7 +203,7 @@ export class EncontrosApp extends ApplicationV2 {
       <div class="t20tk-metric t20tk-en-diff is-${diff.tone}"><span>Dificuldade</span><strong>${escapeHtml(diff.label)}</strong></div>
       ${metric('XP por personagem', sum.xp.each ? sum.xp.each.toLocaleString('pt-BR') : '—')}
     </div>
-    <p class="t20tk-bz-note">ND igual ao nível do grupo é o combate equilibrado para quatro personagens; o grupo aguenta um ou dois desses antes de descansar (JdA p. 282).${enc.characters !== 4 ? ` Com ${enc.characters} personagens, ajuste o ND ${enc.characters < 4 ? 'para baixo' : 'para cima'}.` : ''} ${conta}</p>`;
+    <p class="t20tk-bz-note">ND igual ao nível do grupo é o combate equilibrado para quatro personagens; o grupo aguenta um ou dois desses antes de descansar (JdA p. 282).${enc.characters !== 4 ? ` ${escapeHtml(partySizeNote(enc.characters))}` : ''} ${conta}</p>`;
     const builder = `<details class="t20tk-disclosure t20tk-en-builder" ${enc.entries.length ? '' : 'open'}><summary>Montar por estrutura</summary><div class="t20tk-disclosure-body" data-en-builder>
       <div class="t20tk-en-party">
         <label class="t20tk-pl-field">ND alvo <select name="target">${Array.from({ length: 20 }, (_, i) => opt(String(i + 1), `ND ${i + 1}`, this.ui.target)).join('')}</select></label>

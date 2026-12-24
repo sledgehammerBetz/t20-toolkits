@@ -1,0 +1,148 @@
+/**
+ * Batalhas na mesa (regras em batalha-rules.js): o mestre monta com os heróis marcados e um cartão no chat guarda os
+ * pontos de vitória, a posição, o evento da rodada e os testes de Guerra dos dois generais.
+ */
+import { MODULE_ID } from '../../constants.js';
+import { actorLevel, escapeHtml } from '../core/t20.js';
+import { chatCard, postCard } from '../ui/chat.js';
+import { toolkitDialog } from '../ui/dialog.js';
+import { tier } from '../dragao/opcionais-rules.js';
+import { BOOK, EVENTS, FACTORS, POSITIONS, SIZES, casualties, closeRound, drawEvent, factorTotal, heroBonus, normalizeBattle, reachable } from './batalha-rules.js';
+
+export const BATTLE_FLAG = 'batalha';
+const PATH = `flags.${MODULE_ID}.==${BATTLE_FLAG}`;
+const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre conduz batalhas.'); };
+const actorOf = async uuid => { const doc = await fromUuid(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
+const actorsOf = async uuids => (await Promise.all(uuids.map(actorOf))).filter(Boolean);
+const formData = button => Object.fromEntries(new FormData(button.form));
+const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
+const warOf = actor => Number(actor?.system?.pericias?.guer?.value) || 0;
+
+export const battleOf = message => { const raw = message?.flags?.[MODULE_ID]?.[BATTLE_FLAG]; return raw ? normalizeBattle(raw) : null; };
+
+/** Janela: tamanho, generais e fatores de cada lado. Devolve a mensagem, ou null se cancelou. */
+export async function openBattle(uuids = []) {
+  requireGM();
+  const best = Math.max(0, ...(await actorsOf(uuids)).map(warOf));
+  const factors = k => Object.entries(FACTORS).map(([f, g]) => `<div class="form-group"><label>${g.label}</label><select name="${k}-${f}"><option value="0">não</option>${g.options.map(([v, t]) => `<option value="${v}">${t} (+${v})</option>`).join('')}</select></div>`).join('');
+  const block = (k, label, war) => `<fieldset><legend>${label}</legend><div class="form-group"><label>Nome</label><input type="text" name="${k}-nome" placeholder="${label}"></div>
+    <div class="form-group"><label>Guerra do general</label><input type="number" name="${k}-guerra" value="${war}"></div>${factors(k)}
+    <div class="form-group"><label>Moral</label><input type="number" name="${k}-moral" value="0"><p class="hint">Atuação CD 20: +1, e +1 a cada 5 acima. Falha por 5 ou mais: −2.</p></div></fieldset>`;
+  const data = await toolkitDialog().prompt({
+    window: { title: 'Batalha' },
+    content: `<div class="form-group"><label>Nome</label><input type="text" name="title" placeholder="Batalha"></div>
+      <div class="form-group"><label>Tamanho</label><select name="size">${Object.entries(SIZES).map(([k, s]) => `<option value="${k}" ${k === 'media' ? 'selected' : ''}>${s.label}</option>`).join('')}</select></div>
+      <div class="form-group"><label>Pontos para vencer</label><select name="limit"><option value="10">10 (padrão)</option><option value="size">Pelo tamanho: 5, 8, 10, 15 ou 20</option></select></div>
+      ${block('aliados', 'Aliados', best)}${block('inimigos', 'Inimigos', 10)}<p class="hint">${BOOK}</p>`,
+    ok: { label: 'Começar', callback: (_e, button) => formData(button) }, rejectClose: false
+  });
+  if (!data) return null;
+  const side = k => ({ nome: data[`${k}-nome`], guerra: data[`${k}-guerra`], mod: factorTotal(Object.fromEntries(Object.keys(FACTORS).map(f => [f, data[`${k}-${f}`]]))) + (Number(data[`${k}-moral`]) || 0) });
+  return startBattle(uuids, { title: data.title, size: data.size, limit: data.limit === 'size' ? SIZES[data.size].limit : 10, aliados: side('aliados'), inimigos: side('inimigos') });
+}
+
+/** Começa sem a janela. `opts`: { title, size, limit, aliados: { nome, guerra, mod }, inimigos: { nome, guerra, mod } }. */
+export async function startBattle(uuids = [], opts = {}) {
+  requireGM();
+  const state = normalizeBattle({ ...opts, uuids, round: 1, log: [], ended: '', event: '' });
+  return ChatMessage.create({
+    speaker: { alias: 'Mestre' }, content: chatCard({ tool: 'mestre', title: state.title, html: '<div data-t20tk-batalha></div>' }), flags: { [MODULE_ID]: { [BATTLE_FLAG]: state } }
+  });
+}
+
+/** Sorteia o evento da rodada na posição escolhida. `extra`: ±2 do Posicionamento Avançado. */
+export async function battleEvent(message, { pos = null, extra = 0 } = {}) {
+  requireGM();
+  const state = battleOf(message);
+  if (!state || state.ended) return null;
+  if (pos === null) {
+    const data = await toolkitDialog().prompt({
+      window: { title: `Rodada ${state.round}: evento` },
+      content: `<div class="form-group"><label>Posição</label><select name="pos">${reachable(state.pos).map(p => `<option value="${p}" ${p === state.pos ? 'selected' : ''}>${POSITIONS[p].label} (${POSITIONS[p].mod >= 0 ? '+' : '−'}${Math.abs(POSITIONS[p].mod)})</option>`).join('')}</select></div>
+        <div class="form-group"><label>Posicionamento avançado</label><select name="extra"><option value="0">não</option><option value="2">+2</option><option value="-2">−2</option></select><p class="hint">Opcional: Guerra CD ${SIZES[state.size].cd}.</p></div>`,
+      ok: { label: 'Rolar evento', callback: (_e, button) => formData(button) }, rejectClose: false
+    });
+    if (!data) return null;
+    ({ pos, extra } = data);
+  }
+  const roll = await new Roll('1d20').evaluate(), next = drawEvent(state, { pos: Number(pos), natural: roll.total, extra: Number(extra) || 0 });
+  await message.update({ [PATH]: next });
+  if (next.event === 'curandeiro') await healers(next);
+  return next;
+}
+async function healers(state) {
+  const { applyBatch } = await import('../mestre/mestre-actions.js');
+  for (const uuid of state.uuids) {
+    const actor = await actorOf(uuid);
+    if (!actor) continue;
+    const t = tier(actorLevel(actor));
+    await applyBatch([uuid], { modo: 'cura', valor: `${t}d8+${t}` });
+    await applyBatch([uuid], { modo: 'pmMais', valor: String(t) });
+  }
+}
+
+/** Fecha a rodada: bônus dos heróis e o teste oposto de Guerra. `opts` pula a janela: { damage, leader, lost, passed, banner, killed }. */
+export async function battleRound(message, opts = null) {
+  requireGM();
+  const state = battleOf(message);
+  if (!state || state.ended) return null;
+  if (!state.event) throw new Error('Sorteie o evento da rodada antes.');
+  const e = EVENTS.find(x => x.id === state.event), field = (name, label) => `<div class="form-group"><label>${label}</label><input type="number" name="${name}" min="0" value="0"></div>`;
+  const check = (name, label, on = false) => `<div class="form-group"><label>${label}</label><input type="checkbox" name="${name}" ${on ? 'checked' : ''}></div>`;
+  const got = opts ?? await toolkitDialog().prompt({
+    window: { title: `Rodada ${state.round}: ${e.label}` },
+    content: `<p>${e.text}</p>${e.fight ? field('damage', e.leader ? 'Dano do grupo, fora o do oficial' : 'Dano causado pelo grupo') : ''}${e.leader ? field('leader', 'Dano no oficial (vale o dobro)') : ''}${e.captain ? field('lost', 'Dano que o oficial causou') : ''}
+      ${e.test ? check('passed', `Passou no teste (CD ${SIZES[state.size].cd})`) : ''}${e.general ? check('killed', 'Derrotaram o general') : ''}${check('banner', 'Um herói segura um estandarte', state.banner)}`,
+    ok: { label: 'Testes dos generais', callback: (_e, button) => formData(button) }, rejectClose: false
+  });
+  if (!got) return null;
+  const data = { ...got, passed: !!got.passed, banner: opts && got.banner === undefined ? state.banner : !!got.banner };
+  const killed = e.general && got.killed ? (await new Roll('1d4+1').evaluate()).total : 0, weaker = killed ? (await new Roll('1d6+1').evaluate()).total : 0;
+  const war = async (s, bonus) => {
+    const roll = await new Roll(`1d20 ${signed(s.guerra)} ${signed(s.mod)}${bonus ? ` ${signed(bonus)}` : ''}`).evaluate();
+    await roll.toMessage({ speaker: { alias: s.nome }, flavor: `Guerra: ${s.nome}${bonus ? ` (+${bonus} dos heróis)` : ''}` });
+    return roll.total;
+  };
+  // O general abatido nesta rodada já é trocado antes do teste.
+  const foe = { ...state.inimigos, guerra: state.inimigos.guerra - weaker };
+  const allies = await war(state.aliados, heroBonus(state, data)), foes = await war(foe, 0);
+  const next = closeRound(state, { allies, foes, banner: data.banner, killed, weaker });
+  await message.update({ [PATH]: next });
+  if (next.ended) {
+    const lost = casualties(next);
+    await postCard(null, { tool: 'mestre', title: `${next.title}: fim`, rows: [[next.aliados.nome, `${next.aliados.pontos} pontos, ${lost.aliados}% de baixas`], [next.inimigos.nome, `${next.inimigos.pontos} pontos, ${lost.inimigos}% de baixas`]], note: `${next.ended} Metade das baixas são feridos. Vitória rende tesouro e XP pelo ND médio do inimigo; quem estava no exército derrotado se defende contra dois inimigos para escapar.` });
+  }
+  return next;
+}
+export async function endBattle(message) {
+  requireGM();
+  const state = battleOf(message);
+  if (!state || state.ended) return null;
+  await message.update({ [PATH]: { ...state, ended: 'Encerrada pelo mestre.' } });
+  return battleOf(message);
+}
+
+function decorate(message, html) {
+  const s = battleOf(message), box = s && html?.querySelector?.('[data-t20tk-batalha]');
+  if (!box) return;
+  const e = EVENTS.find(x => x.id === s.event), row = (k, v) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`;
+  box.innerHTML = `<p class="t20tk-chat-sub">${escapeHtml(`${SIZES[s.size].label} · CD ${SIZES[s.size].cd}${s.ended ? '' : ` · rodada ${s.round} · ${POSITIONS[s.pos].label}`}`)}</p>
+    <dl class="t20tk-chat-rows">${row(s.aliados.nome, `<b>${s.aliados.pontos}</b> de ${s.limit}`)}${row(s.inimigos.nome, `<b>${s.inimigos.pontos}</b> de ${s.limit}`)}
+      ${s.banner ? row('Estandarte', '+2 no teste do general') : ''}${s.fuga ? row(s[s.fuga].nome, 'começou a fugir') : ''}${e ? row(`${e.label} (${e.how})`, escapeHtml(e.text)) : ''}</dl>
+    ${s.log.length ? `<ol class="t20tk-ms-mini">${s.log.slice(-5).map(x => `<li><small>${escapeHtml(x)}</small></li>`).join('')}</ol>` : ''}
+    ${s.ended ? `<p class="t20tk-chat-note"><b>${escapeHtml(s.ended)}</b></p>` : game.user?.isGM ? `<div class="t20tk-test-list">${s.event ? '<button type="button" data-battle="round">Fechar a rodada</button>' : '<button type="button" data-battle="event">Sortear evento</button>'}<button type="button" data-battle="end">Encerrar</button></div>` : ''}`;
+  const ops = { event: () => battleEvent(message), round: () => battleRound(message), end: () => endBattle(message) };
+  for (const b of box.querySelectorAll('[data-battle]')) b.addEventListener('click', async ev => {
+    ev.preventDefault();
+    b.disabled = true;
+    try { await ops[b.dataset.battle](); } catch (error) { console.error('[T20 Toolkit] Batalha:', error); ui.notifications.error(error.message); }
+    if (b.isConnected) b.disabled = false;
+  });
+}
+
+let installed = false;
+export function installBatalha() {
+  if (installed) return;
+  installed = true;
+  Hooks.on('renderChatMessageHTML', (message, html) => { try { decorate(message, html); } catch (error) { console.error('[T20 Toolkit] Batalha:', error); } });
+}

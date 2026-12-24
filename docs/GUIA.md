@@ -358,6 +358,8 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Lugar da cena:** marque se a cena fica em área de caos arcano, em Vectora, em Salistick ou em Galrasia (Atlas de Arton p. 114, 168, 229 e 352). Quem conjura ali recebe o cartão com o teste de Misticismo ou o custo a mais, com o efeito colateral sorteado no caos arcano, e o descanso em Galrasia rende mais. Cura em dobro e +5 contra doenças ficam como lembrete.
 - **Visita a Vectora:** com o lugar da cena em Vectora, o botão rola o encontro do dia (p. 37), as incursões de cinco testes (Milícia, Catedral Invertida e Garganta do Caos: o grupo escolhe quem faz cada teste, as perdas de PV e PM máximos vão para a ficha e o tesouro abre no Grupo), o torneio do Circo da Verdade e a audiência com o Conselho.
 - **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), e dez de Ameaças de Arton (biblioteca em ruínas, briga de taverna, ciclone arcano, construção em colapso, grama carnívora, inundação de esgoto, labirinto, naufrágio, pesquisa e tempestade de areia, alguns com escolha de tamanho), e cinco da Dragão Brasil (luta contra capangas, ponte sob flechas, despistar perseguidores, exorcismo e influência no banquete), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
+- **Batalha** (Guerra Artoniana p. 370): marque os heróis, diga o tamanho, a Guerra de cada general e os fatores de cada exército. A cada rodada de 30 minutos, **Sortear evento** pede a posição do grupo e **Fechar a rodada** recebe o dano e os testes, rola os dois generais e conta os pontos de vitória, a fuga e as baixas.
+- **Contadores:** um valor que sobe e desce na aventura, como Lei & Ordem (Fim dos Tempos, Arco 2 p. 74). Pode mudar sozinho a cada sessão, gastar 1 por atividade na cidade e ficar secreto.
 - **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
 - **Masmorra de cartas** (Dragão Brasil 224): escolha quem mora ali (cultistas, bandidos, kobolds ou mortos-vivos) e quantas câmaras. O cartão, só do mestre, puxa a carta de cada corredor e câmara. **Oráculo dos Deuses** (Dragão Brasil 225) sorteia a divindade e a bênção ou maldição, que entra na ficha dos marcados e sai ao encerrar.
 - **Improviso** (Dragão Brasil 218): nome e detalhes de taverna, rumor, problema, viagem, câmara, tesouro e habitante de masmorra.
@@ -408,6 +410,12 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 - **Superação de complicação** (DB 206): a partir do 11º nível, um treinamento na Fabricação supera a complicação, e o poder que ela deu continua.
 - **Epitáfio** (DB 174): em combate, o personagem que morreria age mais um turno e cai no fim dele.
 - **PM por interpretação** (DB 164): o mestre dá 1 PM temporário pela janela Grupo.
+
+**Jornadas Heroicas**, também desligadas de início:
+
+- **Época da campanha:** troca os deuses maiores do Planejador pelos da Guerra Artoniana (Keenn, Ragnar e Tauron) ou da Libertação de Valkaria (os três e Glórienn). Os poderes concedidos deles precisam de um compêndio que os tenha.
+- **Grupo unido** (Fim dos Tempos, Arco 1 p. 60): na janela Grupo, o líder dá +1 em Iniciativa por membro para dividir, e todos podem usar os PM da base.
+- **Atividades na cidade** (Fim dos Tempos, Arco 2 p. 76): na Fabricação, aba Trabalho, 66 atividades com bônus até *Fim da aventura*. Magias, usos de habilidade e resistências a magia ficam como lembrete.
 
 **Magia de deus rival** (Deuses de Arton p. 64), desligada de início: avisa o mestre quando um devoto lança uma magia com o nome de outro deus, com o botão que pede o teste de Religião.
 

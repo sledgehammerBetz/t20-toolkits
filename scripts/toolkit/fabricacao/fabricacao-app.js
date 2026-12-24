@@ -27,6 +27,7 @@ import { OVERCOME_LEVEL } from '../dragao/indole-rules.js';
 import { divineOf, statusNow, ascendQuest, giftQuest, rollChallenge, editDivine } from '../devocao/ascensao-actions.js';
 import { NATURES, giftOf, giftSlots } from '../devocao/ascensao-rules.js';
 import { payLifestyle, train, quest, trainedBenefits, openComplications, overcomeComplication } from './entreaventuras-actions.js';
+import { ACTIVITIES, activityChoices, doActivity } from '../campanha/campanha-actions.js';
 import { TREATS, STAYS, FARES, HEALER_PRICE, serviceQuote } from './servicos-rules.js';
 import { hireService } from './servicos-actions.js';
 import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow, workBet, workWyrt, thiefSkill, workThief, workGamble, workWealth, workTitle, wealthLevel, titleLevel, usedThisAdventure, resetAdventure } from './trabalho-actions.js';
@@ -74,7 +75,7 @@ export class FabricacaoApp extends ApplicationV2 {
     this.recipes = null;
     this.forgeCatalog = null;
     this.plan = [];
-    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', wyrt: 'salao', trick: '', gamble: '0', advance: false, life: 'medio', attr: 'for', paid: false, first: '', second: '', bold: false, bonus: 0, stay: 'comum', care: false, fare: 'terrestre', km: 10, pm: 1, treat: 'banho' };
+    this.workOpts = { living: '', take: 'roll', venue: 'comum', bet: 'comum', wyrt: 'salao', trick: '', gamble: '0', advance: false, life: 'medio', activity: 'aula', activityPick: '', shared: false, attr: 'for', paid: false, first: '', second: '', bold: false, bonus: 0, stay: 'comum', care: false, fare: 'terrestre', km: 10, pm: 1, treat: 'banho' };
     this.planOpts = { pay: true, advance: false };
     this._hooks = [];
   }
@@ -363,6 +364,14 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   /** Custo de vida, treinamento e busca: uma ação por mês. */
+  /** Atividades na cidade (regra opcional): uma por dia, com o bônus até o fim da aventura. */
+  #activityBlock({ block, button, select, check }) {
+    const o = this.workOpts, x = ACTIVITIES[o.activity], picks = activityChoices(this.actor, o.activity);
+    return block('Atividade na cidade', `Oito horas, uma por dia, com um bônus até o fim da aventura. ${escapeHtml(x.text ?? '')} (Fim dos Tempos, Arco 2 p. 76)`,
+      `<label class="t20tk-pl-field">Atividade ${select('activity', Object.entries(ACTIVITIES).map(([k, a]) => [k, `${a.label}${a.cost ? ` (T$ ${a.cost})` : ''}`]), o.activity)}</label>
+      ${picks.length ? `<label class="t20tk-pl-field">Perícia (+2) ${select('activityPick', picks, o.activityPick)}</label>` : ''}${check('shared', 'Junto de outro personagem: o contador da aventura já foi gasto')}`, button('activity', 'Fazer a atividade', true));
+  }
+
   #renderDowntime({ block, button, select }) {
     const a = this.actor, o = this.workOpts, level = actorLevel(a);
     const check = (name, label) => `<label class="t20tk-bz-check"><input type="checkbox" name="${name}" ${o[name] ? 'checked' : ''}> ${label}</label>`;
@@ -375,6 +384,7 @@ export class FabricacaoApp extends ApplicationV2 {
       `<label class="t20tk-pl-field">Padrão ${select('life', LIFESTYLES.map(l => [l.id, `${l.label} (T$ ${l.cost}, descanso em condição ${l.rest})`]), o.life)}</label>`, button('life', 'Pagar o mês', true))
       + block('Treinamento', `Um mês. Três testes do atributo, CD ${trainingDC(level)}: com dois sucessos, recebe um benefício do próximo nível, que sai ao subir de nível (JdA p. 277).`,
         `<label class="t20tk-pl-field">Atributo ${select('attr', attrs, o.attr)}</label>${check('paid', `Treino pago (T$ ${TRAINING_COST * level}, se o mestre cobrar)`)}${have ? `<p class="t20tk-bz-meta">${have} benefício${have === 1 ? '' : 's'} neste nível.</p>` : ''}`, button('train', 'Treinar', attrs.length))
+      + (getTableRules().cityActivities ? this.#activityBlock({ block, button, select, check }) : '')
       + (getTableRules().overcome && level >= OVERCOME_LEVEL && openComplications(a).length ? block('Superar complicação', `Um mês, T$ ${TRAINING_COST * level} e os testes do treinamento, com o atributo escolhido acima. Pede também uma ação marcante em jogo, combinada com o mestre (Dragão Brasil 206 p. 74).`,
         `<label class="t20tk-pl-field">Complicação ${select('complication', openComplications(a).map(i => [i.id, i.name]), o.complication)}</label>`, button('overcome', 'Superar', attrs.length)) : '')
       + block('Busca', `Um mês. A perícia do jogador, a do mestre e uma da tabela, CD ${questDC(level, o.bold)}: dois sucessos conseguem o objetivo; três rendem mais; nenhum traz um castigo (JdA p. 278).`,
@@ -505,6 +515,7 @@ export class FabricacaoApp extends ApplicationV2 {
       else if (target.dataset.kind === 'title') await workTitle(this.actor);
       else if (['stay', 'fare', 'healer', 'spell', 'treat'].includes(target.dataset.kind)) await hireService(this.actor, target.dataset.kind, o);
       else if (target.dataset.kind === 'life') await payLifestyle(this.actor, o.life);
+      else if (target.dataset.kind === 'activity') await doActivity(this.actor, o.activity, { pick: o.activityPick, free: o.shared });
       else if (target.dataset.kind === 'train') await train(this.actor, { attr: o.attr, paid: o.paid, advance: o.advance });
       else if (target.dataset.kind === 'overcome') await overcomeComplication(this.actor, o.complication, { attr: o.attr, advance: o.advance });
       else if (target.dataset.kind === 'quest') await quest(this.actor, { first: o.first, second: o.second, bold: o.bold, bonus: o.bonus, advance: o.advance });

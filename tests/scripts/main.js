@@ -38,6 +38,7 @@ import { missasBatch } from './batches/missas.js';
 import { temporariosBatch } from './batches/temporarios.js';
 import { distincoesBatch } from './batches/distincoes.js';
 import { dragaoBatch } from './batches/dragao.js';
+import { campanhaBatch } from './batches/campanha.js';
 import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
@@ -75,7 +76,8 @@ const BATCHES = [
   ['t20-toolkit.missas', 'T20 Toolkit: Missas', missasBatch],
   ['t20-toolkit.temporarios', 'T20 Toolkit: PV e PM temporários', temporariosBatch],
   ['t20-toolkit.distincoes', 'T20 Toolkit: Distinções', distincoesBatch],
-  ['t20-toolkit.dragao', 'T20 Toolkit: Dragão Brasil', dragaoBatch]
+  ['t20-toolkit.dragao', 'T20 Toolkit: Dragão Brasil', dragaoBatch],
+  ['t20-toolkit.campanha', 'T20 Toolkit: Jornadas Heroicas', campanhaBatch]
 ];
 
 Hooks.on('quenchReady', quench => {

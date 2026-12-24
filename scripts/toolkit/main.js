@@ -18,6 +18,7 @@ import { registerHomebrewSetting, applyHomebrew } from './homebrew/homebrew-acti
 import { installSocket } from './core/socket.js';
 import { registerEventsSettings, installEvents } from './core/events.js';
 import { registerOpcionaisSettings } from './dragao/opcionais-settings.js';
+import { registerCampanhaSettings } from './campanha/campanha-settings.js';
 import { registerTestesSettings, installTestes } from './testes/testes-actions.js';
 import { registerCondicoesSettings, installCondicoes } from './condicoes/condicoes-actions.js';
 import { registerAtaquesSettings, installAtaques } from './ataques/ataques-actions.js';
@@ -153,6 +154,7 @@ if (globalThis.Hooks?.once) {
     registerCastingGuardSetting();
     registerTableRulesSetting();
     registerOpcionaisSettings();
+    registerCampanhaSettings();
     registerSetupSetting();
     registerDirectUseSetting();
     registerPoderesSetting();
@@ -210,6 +212,8 @@ if (globalThis.Hooks?.once) {
     import('./condicoes/condicoes-db-actions.js').then(m=>m.installCondicoesDB()).catch(error=>console.error('[T20 Toolkit] Condições da Dragão Brasil:',error));
     import('./dragao/opcionais-actions.js').then(m=>m.installOpcionaisDB()).catch(error=>console.error('[T20 Toolkit] Dragão Brasil:',error));
     import('./dragao/indole-actions.js').then(m=>m.installIndole()).catch(error=>console.error('[T20 Toolkit] Índole:',error));
+    import('./campanha/campanha-actions.js').then(m=>m.installCampanha()).catch(error=>console.error('[T20 Toolkit] Campanha:',error));
+    import('./campanha/batalha-actions.js').then(m=>m.installBatalha()).catch(error=>console.error('[T20 Toolkit] Batalha:',error));
     import('./encontros/encontros-actions.js').then(m=>m.installEncontros()).catch(error=>console.error('[T20 Toolkit] Encontros:',error));
     installOriginTags();
     import('./planner/prereq-watch.js').then(m=>m.installPrereqWatch()).catch(error=>console.error('[T20 Toolkit] Pré-requisitos perdidos:',error));
