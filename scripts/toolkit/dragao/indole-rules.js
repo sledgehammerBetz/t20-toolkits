@@ -1,12 +1,12 @@
 /**
  * Índole (Dragão Brasil #193 p. 34–38), regra opcional: reserva de pontos de quem age conforme a visão de mundo do
- * personagem. Superação de complicação (DB #206 p. 74), epitáfio (DB #174 p. 40) e PM por interpretação (DB #164 p. 24).
+ * personagem. Superação de complicação (Heróis de Arton p. 287; saiu antes na DB #206), epitáfio (DB #174 p. 40) e PM por interpretação (DB #164 p. 24).
  * Funções puras, sem Foundry.
  */
 import { tier } from './opcionais-rules.js';
 
 export const BOOK = Object.freeze({
-  indole: 'Dragão Brasil 193 p. 34–38', superacao: 'Dragão Brasil 206 p. 74', epitafio: 'Dragão Brasil 174 p. 40–41', interpretacao: 'Dragão Brasil 164 p. 24'
+  indole: 'Dragão Brasil 193 p. 34–38', superacao: 'Heróis de Arton p. 287', epitafio: 'Dragão Brasil 174 p. 40–41', interpretacao: 'Dragão Brasil 164 p. 24'
 });
 
 /** `penal`: [valor, ...perícias] que o tabu tira na ficha. O resto do tabu é da mesa. */

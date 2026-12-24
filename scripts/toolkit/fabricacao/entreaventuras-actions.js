@@ -96,7 +96,7 @@ async function trainingTests(actor, attr, level) {
 export const openComplications = actor => [...(actor?.items ?? [])].filter(i => i.type === 'poder' && i.system?.tipo === 'complicacao' && !i.flags?.[MODULE_ID]?.superada);
 
 /**
- * Superação (Dragão Brasil 206 p. 74, regra opcional): no 11º nível ou mais, T$ 100 por nível e um treinamento com dois
+ * Superação (Heróis de Arton p. 287, regra opcional): no 11º nível ou mais, T$ 100 por nível e um treinamento com dois
  * sucessos. A complicação fica na ficha, marcada e sem efeitos; o poder que ela deu continua.
  */
 export async function overcomeComplication(actor, itemId, { attr = 'for', advance = false } = {}) {

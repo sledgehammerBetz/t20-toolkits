@@ -397,6 +397,7 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 - **Ataques de oportunidade:** o chat avisa quem pode atacar quando alguém ao alcance atira, conjura, se levanta, usa um item complexo ou sai de um quadrado ameaçado, e conta os usos da rodada. O ataque é rolado na ficha.
 - **Morte alternativa**, **Lesões** e **Desafiando a Morte:** trocam a queda a 0 PV dos personagens; os cartões trazem o teste de Constituição e os primeiros socorros.
 - **Ameaças e morte** (Ameaças de Arton p. 375): inimigos a 0 PV não sangram; no fim do combate, lacaios morrem e solos e especiais têm 50% de chance de estar vivos.
+- **Superação de complicação** (p. 287): a partir do 11º nível, um treinamento na Fabricação supera a complicação, e o poder que ela deu continua.
 - **Defesa Épica**, **Armas leves e ágeis** e **Lancinante revisado:** o sistema já faz, mas escondia a opção.
 
 **Dragão Brasil**, cada regra com a sua chave, todas desligadas de início:
@@ -407,7 +408,6 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 - **Condições novas** (DB 219): 21 condições, com as reações entre elas, no menu do token. Pede para recarregar o mundo.
 - **Reputação** (DB 226): a lista de quem conhece o grupo, com o valor e o título, na janela Grupo.
 - **Índole** (DB 193): sete visões de mundo com virtudes, violações e tabu. Os pontos valem +1d6 num teste (menu da rolagem no chat), PM ou a habilidade da índole, na janela Grupo.
-- **Superação de complicação** (DB 206): a partir do 11º nível, um treinamento na Fabricação supera a complicação, e o poder que ela deu continua.
 - **Epitáfio** (DB 174): em combate, o personagem que morreria age mais um turno e cai no fim dele.
 - **PM por interpretação** (DB 164): o mestre dá 1 PM temporário pela janela Grupo.
 

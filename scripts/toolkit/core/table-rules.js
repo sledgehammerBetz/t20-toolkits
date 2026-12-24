@@ -72,7 +72,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   dbConditions: false,          // Condições novas (DB #219)
   reputation: false,            // Reputação (DB #226)
   indole: false,                // Índole (DB #193)
-  overcome: false,              // Superação de complicação (DB #206)
+  overcome: false,              // Superação de complicação (Heróis p. 287)
   epitaph: false,               // Epitáfio: um último turno (DB #174)
   roleplayPM: false,            // 1 PM temporário por interpretação (DB #164)
   // Jornadas Heroicas

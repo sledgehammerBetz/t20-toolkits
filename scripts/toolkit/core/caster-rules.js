@@ -215,8 +215,10 @@ export function applySpellPowers(profiles, powers = [], knownSpells = []) {
       p.notes.push(`Teurgista Místico: uma magia de cada círculo pode ser ${p.tradition === 'arc' ? 'divina' : 'arcana'}.`);
     }
   }
-  // Vagas já usadas: magias da outra tradição aprendidas pela classe (sem registro = primeira classe).
-  const owner = s => profiles.find(p => p.id === s.learnedBy && !p.fromPower) ?? (s.learnedBy ? null : own[0]);
+  // Vagas já usadas: magias da outra tradição aprendidas pela classe (sem registro = primeira classe). As copiadas
+  // com Escriba Arcano são do Arcanista.
+  const classOf = s => (s.learnedBy === 'escriba' ? 'arcanista' : s.learnedBy);
+  const owner = s => profiles.find(p => p.id === classOf(s) && !p.fromPower) ?? (s.learnedBy ? null : own[0]);
   const ordered = [...knownSpells].sort((a, b) => (a.circle ?? 0) - (b.circle ?? 0));
   for (const s of ordered) {
     const p = owner(s);

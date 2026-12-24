@@ -119,7 +119,8 @@ export function dragaoBatch(context) {
       const { canCopy } = await tk('escriba/escriba-rules.js');
       const spell = { key: 'x', type: 'div', circle: 1 }, base = { maxCircle: 1, ownedKeys: new Set() };
       assert.isFalse(canCopy(spell, base).ok);
-      assert.isTrue(canCopy(spell, { ...base, divine: true }).ok);
+      assert.isTrue(canCopy(spell, { ...base, divine: new Set([1]) }).ok);
+      assert.isFalse(canCopy(spell, { ...base, divine: new Set() }).ok, 'só uma divina por círculo');
     });
 
     it('os cinco perigos complexos começam', async () => {
