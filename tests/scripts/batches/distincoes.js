@@ -113,6 +113,10 @@ export function distincoesBatch(context) {
       assert.strictEqual(RR.versionedReaction(flecha, 'gastar 4 PM para deixar sua flecha etérea', C.REACTION_VERSIONS), flecha);
       assert.equal(RR.versionedReaction(of('Herói da Realidade'), 'Você projeta uma aura de realidade constante', C.REACTION_VERSIONS).reacao.gatilho, 'manual');
       assert.equal(RR.reductionSkill(of('Intimidar a Morte').reacao.reduzir), 'inti');
+      const dom = of('Dom da Vontade').reacao;
+      assert.isTrue(RR.reactionApplies(dom, { trigger: 'resistencia', teste: 'vont', passed: true }));
+      assert.isFalse(RR.reactionApplies(dom, { trigger: 'resistencia', teste: 'fort', passed: true }));
+      assert.isFalse(RR.reactionApplies(of('Golpe Tempestuoso').reacao, { trigger: 'acerto', melee: false }), 'só corpo a corpo');
       const [item] = await addItems(heroi, [await power('Intimidar a Morte')]);
       const max = heroi.system.attributes.pv.max;
       await heroi.update({ 'system.attributes.pv.value': max - 1, 'system.attributes.pm.value': heroi.system.attributes.pm.max });

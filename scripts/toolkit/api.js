@@ -563,7 +563,7 @@ export function apiEntries(base = {}) {
     ['mestre.perseguicao', msPerseguir, 'perseguicao(alvos) monta uma perseguição com as criaturas.', true],
     ['mestre.testeEstendido', msEstendido, "testeEstendido(alvos, { title, cd: 20, need: 5, skills: ['sobr'], step, failStep, damage: '3d6' }) posta o teste estendido; sem opções abre a janela; sem skills é aberto.", true],
     ['mestre.jornada', msJornada, "jornada(alvos, { need: 3|5|7, cd: 15|20|25|30 }) posta a Jornada pelos ermos (teste estendido aberto); sem opções abre a janela.", true],
-    ['mestre.perigoComplexo', msComplexo, "perigoComplexo(alvos, 'avalanche'|'sala'|'tempestade', { percebeu: alvos }) posta o perigo por rodadas; sem o nome abre a janela.", true],
+    ['mestre.perigoComplexo', msComplexo, "perigoComplexo(alvos, 'avalanche'|'sala'|'tempestade'|'vento'|'pantano'|'cataclismo', { percebeu: alvos }) posta o perigo por rodadas; sem o nome abre a janela.", true],
     ['mestre.masmorra', msMasmorra, 'masmorra(alvos, { nome }) posta o cartão de exploração: encontro, barulho, tempo e noite de sono.', true],
     ['mestre.itemInteligente', msInteligente, "itemInteligente('menor'|'medio'|'maior'|'artefato') sorteia atributos, sentidos, poderes, PM e ego.", true],
     ['mestre.amaldicoar', msAmaldicoar, "amaldicoar(item, 'temeraria'?) põe uma maldição no item (sem nome: sorteia); amaldicoar(item, false) tira todas.", true],

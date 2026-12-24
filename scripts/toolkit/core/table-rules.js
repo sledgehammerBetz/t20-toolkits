@@ -39,6 +39,8 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   damageExtremes: true,         // linhas Dano máximo e Dano mínimo
   takeChoice: true,             // Escolher 0/10/20 na janela de teste de perícia
   // Devoção
+  playMinorGod: false,          // Jogar como deus menor: status divino, dádivas e desafios (Deuses de Arton p. 233)
+  rivalSpells: false,           // Magia com o nome de um deus rival cobra um preço (Deuses de Arton p. 64)
   devoteeOmens: true,           // d6 de Aharadak e de Nimb no início do combate (JdA p. 96 e 102)
   kallyHalf: false,             // Oferenda a Kallyadranoch pela metade da diferença (Tormenta20 1ª edição, p. 99)
   // Perigos e tempo entre aventuras
@@ -137,6 +139,8 @@ export function normalizeRules(raw = {}) {
     autoFlank: !!(raw.autoFlank ?? d.autoFlank),
     damageExtremes: !!(raw.damageExtremes ?? d.damageExtremes),
     takeChoice: !!(raw.takeChoice ?? d.takeChoice),
+    playMinorGod: !!(raw.playMinorGod ?? d.playMinorGod),
+    rivalSpells: !!(raw.rivalSpells ?? d.rivalSpells),
     devoteeOmens: !!(raw.devoteeOmens ?? d.devoteeOmens),
     kallyHalf: !!(raw.kallyHalf ?? d.kallyHalf),
     hungerWeak: !!(raw.hungerWeak ?? d.hungerWeak),

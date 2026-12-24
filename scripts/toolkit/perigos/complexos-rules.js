@@ -6,7 +6,11 @@
  *   wave: CD das ondas da rodada, extra: [uuid] com uma ação a mais na primeira rodada, pending: [testes da rodada],
  *   parts: [{ uuid, name, wins, sea, swim, hidden, out }] }.
  * Efeitos que as regras devolvem para o mestre aplicar: { uuid, damage, type } ou { uuid, cond }.
+ *
+ * Os perigos de Deuses de Arton têm eventos no início da rodada e ficam em divinos-rules.js (`begin` e `resolve`).
  */
+import { DIVINE } from './divinos-rules.js';
+
 // `tests`: perícias que servem ('for' = teste de Força; '*' = qualquer uma que o jogador justifique).
 const act = (id, label, tests, cd, extra = {}) => Object.freeze({ id, label, tests, cd, ...extra });
 const RUN = ['atle', 'cava', 'pilo'];
@@ -27,18 +31,30 @@ export const COMPLEX = Object.freeze({
     label: 'Tempestade em alto mar', nd: 6, goal: 'Resistir até a tempestade passar (1d6+6 rodadas). Cada sucesso ao navegar tira uma rodada.',
     limit: d6 => d6 + 6, waves: true, notice: true,
     actions: [act('navegar', 'Navegar', ['pilo'], 25, { max: 1 }), act('ajudar', 'Ajudar o piloto', ['*'], 10), act('esconder', 'Esconder-se', [], 0), act('voltar', 'Voltar para o navio', ['atle'], 25, { sea: true })]
-  })
+  }),
+  ...DIVINE
 });
 
 export function startComplex(id, parts, { d6 = 1, wave = 0, extra = [] } = {}) {
   const def = COMPLEX[id];
   if (!def) throw new Error(`Perigo complexo desconhecido: ${id}.`);
-  return { id, round: 0, limit: def.limit(d6), successes: {}, bonus5: [], wave, extra: [...extra], pending: [], ended: '', text: '', parts: parts.map(p => ({ uuid: p.uuid, name: p.name, wins: 0, sea: false, swim: 0, hidden: false, out: '' })) };
+  return { id, round: 0, limit: def.limit(d6), successes: {}, bonus5: [], used: [], seen: 0, pardons: 0, wave, extra: [...extra], pending: [], ended: '', text: '', parts: parts.map(p => ({ uuid: p.uuid, name: p.name, wins: 0, sea: false, swim: 0, hidden: false, out: '' })) };
 }
+
+/** Início da rodada dos perigos com eventos (os outros não têm): { state, effects, lines }. */
+export function beginRound(prev, d) {
+  const def = COMPLEX[prev.id];
+  return def.begin && !prev.ended ? def.begin(structuredClone(prev), d) : { state: prev, effects: [], lines: [] };
+}
+
+/** CD da ação com a perícia `key`. */
+export const actionDC = (a, key) => (a.otherCd && key !== a.main ? a.otherCd : a.cd);
+/** Perícias que ainda servem: fora a principal, cada uma só vale uma vez para o grupo todo. */
+export const skillFree = (state, a, key) => a.main === undefined || key === a.main || !state.used.includes(`${a.main ? a.main : a.id}:${key}`);
 
 /** Ações que `part` pode escolher agora. */
 export function choices(state, part) {
-  return COMPLEX[state.id].actions.filter(a => (part.sea ? a.sea : !a.sea));
+  return COMPLEX[state.id].actions.filter(a => !part.out && (part.sea ? a.sea : !a.sea) && !(a.once && part[a.once]));
 }
 
 /** Confere os limites por rodada ("no máximo dois personagens"). `picks`: ações já escolhidas. Devolve '' ou o problema. */
@@ -63,7 +79,10 @@ export function addPick(state, pick) {
   const pending = [...state.pending, pick];
   const problem = pickProblem(state, pending.map(r => r.action));
   if (problem) throw new Error(problem);
-  return { ...state, pending };
+  const a = COMPLEX[state.id].actions.find(x => x.id === pick.action);
+  if (a.main === undefined || !pick.key || pick.key === a.main) return { ...state, pending };
+  if (!skillFree(state, a, pick.key)) throw new Error('Essa perícia já foi usada neste perigo.');
+  return { ...state, pending, used: [...state.used, `${a.main ? a.main : a.id}:${pick.key}`] };
 }
 
 /** Bônus de quem ajuda: +1 com CD 10 e +1 a cada 10 pontos acima (JdA p. 221). */
@@ -76,9 +95,9 @@ const add = (state, id, n = 1) => { state.successes[id] = (state.successes[id] ?
 
 /**
  * Resolve a rodada com os testes anotados. Quem não rolou não age (e, na tempestade, não enfrenta a onda: o mestre
- * decide). `wave`: CD das ondas da próxima rodada. Devolve { state, effects, lines }.
+ * decide). `wave`: CD das ondas da próxima rodada; `d(n)`: dado de n lados, para os eventos. Devolve { state, effects, lines }.
  */
-export function resolveRound(prev, wave = 0) {
+export function resolveRound(prev, wave = 0, d = () => 1) {
   if (prev.ended) throw new Error('Este perigo já acabou.');
   const state = structuredClone(prev);
   const results = prev.pending;
@@ -88,6 +107,21 @@ export function resolveRound(prev, wave = 0) {
   const def = COMPLEX[state.id], effects = [], lines = [];
   const who = uuid => state.parts.find(p => p.uuid === uuid);
   const done = (text, how = 'sucesso') => { state.ended = how; state.text = text; };
+
+  if (def.resolve) {
+    const rows = [], aid = results.reduce((n, r) => n + (def.actions.find(a => a.id === r.action)?.helps ? helpBonus(r.total) : 0), 0);
+    for (const r of results) {
+      const p = who(r.uuid), a = def.actions.find(x => x.id === r.action);
+      if (!p || p.out || !a) continue;
+      const to = r.target ? who(r.target) ?? null : null, cd = actionDC(a, r.key);
+      const total = r.total + (a.guided && p.guide ? 5 : 0) + (a.helped ? aid : 0);
+      const ok = !a.tests.length || passes(total, cd, r.natural);
+      if (a.tests.length && !a.helps && !a.first) lines.push(`${p.name}, ${a.label.toLowerCase()}: ${total} contra CD ${cd}, ${ok ? 'sucesso' : 'falha'}.`);
+      rows.push({ a, p, to, cd, total, ok, save: r.save ?? null, pass: (n, natural = r.natural) => passes(n, cd, natural) });
+    }
+    def.resolve(state, rows, d, effects, lines);
+    return { state, effects, lines };
+  }
 
   // Ondas: no início do turno, antes da ação da rodada. Escondido enfrenta CD 20 e não cai no mar.
   if (def.waves) for (const p of state.parts.filter(x => !x.out)) {

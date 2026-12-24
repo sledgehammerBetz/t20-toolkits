@@ -188,6 +188,7 @@ if (globalThis.Hooks?.once) {
     try { installTemporarios(); } catch(error) { console.error('[T20 Toolkit] Temporários:',error); }
     import('./fabricacao/fabricacao-actions.js').then(m=>m.installFabricacao()).catch(error=>console.error('[T20 Toolkit] Fabricação:',error));
     import('./fabricacao/forja-actions.js').then(m=>m.installForja()).catch(error=>console.error('[T20 Toolkit] Forja:',error));
+    import('./devocao/ascensao-actions.js').then(m=>m.installAscensao()).catch(error=>console.error('[T20 Toolkit] Ascensão:',error));
     import('./devocao/devocao-actions.js').then(m=>m.installDevocao()).catch(error=>console.error('[T20 Toolkit] Devoção:',error));
     import('./perigos/perigos-actions.js').then(m=>m.installPerigos()).catch(error=>console.error('[T20 Toolkit] Perigos:',error));
     import('./fabricacao/entreaventuras-actions.js').then(m=>m.installEntreAventuras()).catch(error=>console.error('[T20 Toolkit] Tempo entre aventuras:',error));

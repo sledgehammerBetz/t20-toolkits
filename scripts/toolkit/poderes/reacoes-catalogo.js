@@ -116,6 +116,27 @@ export const REACTION_CATALOG = Object.freeze([
   r('Enganar os Olhos', { gatilho: 'pericia', pericias: ['acro'], pergunta: 'Foi Acrobacia para passar por um inimigo? Com Enganar os Olhos ele o considera invisível por 1 rodada (Reflexos CD Des evita).' },
     'Acrobacia para passar por um inimigo: invisível para ele por 1 rodada.'),
 
+  /* ---------- Deuses de Arton ---------- */
+  r('Golpe Tempestuoso', { gatilho: 'acerto', corpo: true, pergunta: 'Acertou corpo a corpo: usar Golpe Tempestuoso (2 PM)? A criatura é empurrada 3 m e fica desprevenida por 1 rodada.' },
+    'Acertar um ataque corpo a corpo: empurra 3 m e deixa desprevenido por 1 rodada.', { livro: 'Deuses de Arton p. 45' }),
+  r('Remorso do Belicista', { gatilho: 'danoSofrido', pergunta: 'O dano veio de um inimigo? Usar Remorso do Belicista (1 PM): –2 cumulativo nos ataques e no dano dele até o fim da cena (mental).' },
+    'Uma vez por rodada, sofrer dano de um inimigo: –2 cumulativo em ataque e dano dele.', { livro: 'Deuses de Arton p. 47', limite: { per: 'rodada', max: 1 } }),
+  r('Sorvo de Mana', { gatilho: 'resistencia', resultado: 'falhou', pergunta: 'Falhou contra uma magia de um inimigo? Com Sorvo de Mana você recupera PM iguais ao círculo dela.' },
+    'Falhar na resistência contra a magia de um inimigo: recupera PM iguais ao círculo.', { livro: 'Deuses de Arton p. 47' }),
+  r('Dom da Vontade', { gatilho: 'resistencia', teste: 'vont', resultado: 'passou', pergunta: 'Passou em Vontade contra um inimigo ou perigo: usar Dom da Vontade e receber 1d4 PM temporários?' },
+    'Uma vez por cena, passar em Vontade contra um inimigo ou perigo: 1d4 PM temporários.', { livro: 'Deuses de Arton p. 44', limite: { per: 'cena', max: 1 } }),
+  r('Mestre de Si', { gatilho: 'resistencia', teste: 'vont', resultado: 'falhou', pergunta: 'Foi o primeiro teste de Vontade da cena contra um efeito de inimigo? Com Mestre de Si você passa automaticamente.' },
+    'Primeiro teste de Vontade de cada cena contra um efeito de inimigo: passa automaticamente.', { livro: 'Deuses de Arton p. 46', limite: { per: 'cena', max: 1 } }),
+  r('Vitória a Qualquer Custo', { gatilho: 'resistencia', resultado: 'falhou', pergunta: 'Usar Vitória a Qualquer Custo (2 PM, +1 PM a cada novo uso no mesmo teste) e rolar de novo?' },
+    'Teste de ataque, de resistência ou de Guerra: 2 PM para rolar de novo, +1 PM a cada novo uso (o Toolkit pergunta só na resistência).', { livro: 'Deuses de Arton p. 47' }),
+  r('Herança de Pyra', { gatilho: 'resistencia', resultado: 'falhou', pergunta: 'Usar Herança de Pyra (2 PM) e rolar de novo este teste de resistência?' },
+    'Teste de resistência, ou de atributo para remover uma condição: 2 PM para rolar de novo.', { livro: 'Deuses de Arton p. 36' }),
+  r('Redirecionar Destino', { gatilho: 'manual' }, 'Uma vez por rodada, criatura em alcance curto faz um teste: 3 PM trocam o d20 dela pelo valor anotado, e o d20 trocado vira o novo valor.', { livro: 'Deuses de Arton p. 47' }),
+  r('Temor Arcano', { gatilho: 'manual' }, 'Inimigo com condição de medo em alcance médio falha contra uma magia sua: 1 PM temporário (até o seu nível por cena).', { livro: 'Deuses de Arton p. 47' }),
+  r('Alimentar-se do Pavor', { gatilho: 'manual' }, 'Criatura com condição de medo morre em alcance curto: PV temporários iguais ao dobro do ND dela até o fim da cena.', { livro: 'Deuses de Arton p. 42' }),
+  r('Arremedar', { gatilho: 'manual' }, 'Uma vez por rodada, criatura visível em alcance curto faz um teste de perícia: Atuação para ajudar, mas como penalidade no teste dela.', { livro: 'Deuses de Arton p. 72' }),
+  r('Rir de Tudo', { gatilho: 'manual' }, 'Uma vez por cena, resistência contra habilidade de inimigo: 3 PM para usar Atuação; se passar, dano vira PV temporários e penalidade vira bônus.', { livro: 'Deuses de Arton p. 72' }),
+
   /* ---------- lembretes (o Toolkit não pergunta) ---------- */
   r('Especialista', { gatilho: 'manual' }, 'Antes do teste de uma das perícias escolhidas: 1 PM dobra o bônus de treinamento (não em ataques).'),
   r('A Pessoa Certa para o Trabalho', { gatilho: 'manual' }, 'Ataque furtivo ou perícia de ladino: 5 PM para +10 no teste (decidir antes de rolar).'),

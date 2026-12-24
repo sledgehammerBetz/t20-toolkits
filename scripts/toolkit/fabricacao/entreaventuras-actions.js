@@ -3,7 +3,7 @@
  * Treinamento e castigos viram efeitos na ficha: o treino sai ao subir de nível; Abalo e Ferimento, no fim da aventura.
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorClasses, actorLevel, escapeHtml } from '../core/t20.js';
+import { actorClasses, actorLevel, escapeHtml, hasPower } from '../core/t20.js';
 import { clock } from '../core/events.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -131,11 +131,46 @@ async function reward(actor, [id, label, text]) {
   return `${label}: ${await grantBenefit(actor, pick)}.`;
 }
 
+/** Aventureiro Inquieto (Deuses de Arton p. 42): repete um teste por busca e escolhe entre dois dados de recompensa ou castigo. */
+const restless = actor => hasPower(actor, 'Aventureiro Inquieto');
+
+/** Testes seguidos de `list` ([perícia, bônus]) contra `dc`. Devolve quantos passaram. */
+export async function questTests(actor, list, dc, title = 'Busca') {
+  const skills = sheetSkills(actor);
+  let wins = 0, again = restless(actor);
+  for (const [i, [key, bonus]] of list.entries()) {
+    const name = list.length > 1 ? `${title}, teste ${i + 1} de ${list.length}` : title, label = skills.find(s => s.key === key)?.label ?? key;
+    let { ok } = await plainRoll(actor, bonus, name, label, dc);
+    if (!ok && again) {
+      again = false;
+      ({ ok } = await plainRoll(actor, bonus, `${name} (Aventureiro Inquieto)`, label, dc));
+    }
+    if (ok) wins += 1;
+  }
+  return wins;
+}
+
+/** Linha sorteada de uma tabela de 1d6. Com Aventureiro Inquieto, dois dados e o jogador escolhe. */
+async function drawLine(actor, table, title) {
+  const roll = async () => table[(await new Roll('1d6').evaluate()).total - 1];
+  const a = await roll();
+  if (!restless(actor)) return a;
+  const b = await roll();
+  if (a === b) return a;
+  const pick = await toolkitDialog().prompt({
+    window: { title: `Aventureiro Inquieto: ${title}` },
+    content: `<div class="form-group"><label>Escolha um dos dois</label><select name="b">${[a, b].map(([, label], i) => `<option value="${i}">${escapeHtml(label)}</option>`).join('')}</select></div>`,
+    ok: { label: 'Escolher', callback: (_e, button) => button.form.elements.b.value }, rejectClose: false
+  });
+  return pick === '1' ? b : a;
+}
+
 /**
  * Busca: a perícia do jogador, a do mestre e a do 2d12, CD 20 + metade do nível. `bold`: busca ousada (+5 na CD e uma
- * recompensa a mais); `bonus`: usos criativos, em um dos testes. Devolve os sucessos, ou null.
+ * recompensa a mais); `bonus`: usos criativos, em um dos testes; `purpose`: busca que troca as recompensas por outra coisa
+ * (deus menor), e então elas não são sorteadas. Devolve { wins, rewards }, ou null.
  */
-export async function quest(actor, { first, second, bold = false, bonus = 0, advance = false } = {}) {
+export async function quest(actor, { first, second, bold = false, bonus = 0, advance = false, purpose = '' } = {}) {
   if (!canAct(actor)) return null;
   const skills = sheetSkills(actor);
   const find = key => skills.find(s => s.key === key);
@@ -144,19 +179,16 @@ export async function quest(actor, { first, second, bold = false, bonus = 0, adv
   const table = await new Roll('2d12').evaluate();
   const [third, challenge] = QUEST_CHALLENGES[table.total];
   await table.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'fabricacao', title: 'Busca: desafio', result: `${find(third)?.label ?? third}: ${challenge}` }) });
-  let wins = 0;
-  for (const [i, key] of [first, second, third].entries()) {
-    const s = find(key);
-    if ((await plainRoll(actor, (s?.value ?? 0) + (i === 0 ? Number(bonus) || 0 : 0), `Busca, teste ${i + 1} de 3`, s?.label ?? key, dc)).ok) wins += 1;
-  }
+  const wins = await questTests(actor, [first, second, third].map((key, i) => [key, (find(key)?.value ?? 0) + (i === 0 ? Number(bonus) || 0 : 0)]), dc);
   const out = questOutcome(wins, bold);
   const rows = [['Sucessos', `${wins} de 3`]];
-  const d6 = async () => (await new Roll('1d6').evaluate()).total - 1;
-  for (let i = 0; i < out.rewards; i++) rows.push(['Recompensa', await reward(actor, REWARDS[await d6()])]);
-  for (let i = 0; i < out.punishments; i++) rows.push(['Castigo', await punish(actor, PUNISHMENTS[await d6()])]);
+  if (purpose) rows.unshift(['Objetivo', purpose]);
+  if (purpose && out.rewards) rows.push(['Recompensas', String(out.rewards)]);
+  else for (let i = 0; i < out.rewards; i++) rows.push(['Recompensa', await reward(actor, await drawLine(actor, REWARDS, 'recompensa'))]);
+  for (let i = 0; i < out.punishments; i++) rows.push(['Castigo', await punish(actor, await drawLine(actor, PUNISHMENTS, 'castigo'))]);
   await postCard(actor, { tool: 'fabricacao', tone: out.got ? 'success' : 'error', title: out.got ? 'Conseguiu o que buscava' : 'Não conseguiu o que buscava', subtitle: actor.name, rows: [...rows, ['Tempo', '1 mês']] });
   await advanceMonth(advance);
-  return wins;
+  return { wins, rewards: out.rewards };
 }
 
 /* ---------- fim do efeito ---------- */

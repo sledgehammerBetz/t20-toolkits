@@ -156,9 +156,11 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 **Trabalho:** ganhar dinheiro com perícias. **Sustento** (uma semana, Ofício), **Apresentação** (um dia, Atuação) e **Apostar** (uma noite, Jogatina) fazem o teste, calculam o ganho pela tabela do livro e mexem no dinheiro da ficha. Quem tem **Punguista**, **Apostador**, **Riqueza** (nobre) ou **Título** ganha o quadro do poder; Riqueza e Título valem uma vez por aventura.
 
-**Serviços**, na mesma aba: **Estadia** (paga a noite, com ou sem curandeiro, e já faz o descanso na condição do quarto), **Viagem e mensagens** (preço por quilômetro), **Curandeiro** e **Magia encomendada** (T$ 10 × PM²). **Pequenos luxos** (Heróis de Arton p. 239), como banho quente, instrução marcial e ópera, cobram o preço e põem o benefício na ficha pelo prazo certo. Quem descansa de armadura pesada equipada fica fatigado por um dia.
+**Serviços**, na mesma aba: **Estadia** (paga a noite, com ou sem curandeiro, e já faz o descanso na condição do quarto), **Viagem e mensagens** (preço por quilômetro), **Curandeiro** e **Magia encomendada** (T$ 10 × PM²). **Pequenos luxos** (Heróis de Arton p. 239), como banho quente, instrução marcial e ópera, e os ritos do templo (cerimônia e sacramento, Deuses de Arton p. 54), cobram o preço e põem o benefício na ficha pelo prazo certo. Quem descansa de armadura pesada equipada fica fatigado por um dia.
 
-**Tempo entre aventuras**, na mesma aba, um mês cada: **Custo de vida**, **Treinamento** (três testes de atributo; o benefício sai ao subir de nível) e **Busca** (três perícias, com recompensas e castigos sorteados; Abalo e Ferimento saem em *Fim da aventura*).
+**Tempo entre aventuras**, na mesma aba, um mês cada: **Custo de vida**, **Treinamento** (três testes de atributo; o benefício sai ao subir de nível) e **Busca** (três perícias, com recompensas e castigos sorteados; Abalo e Ferimento saem em *Fim da aventura*). Com o poder **Aventureiro Inquieto**, a primeira falha da busca é rolada de novo e cada recompensa ou castigo é escolhido entre dois sorteios.
+
+**Deus menor** (Deuses de Arton p. 233), na mesma aba, com a regra **Jogar como deus menor** ligada: buscas para subir o status divino e receber dádivas, e o desafio divino de cada tempo entre aventuras. As dádivas numéricas entram na ficha; as outras ficam como texto.
 
 ## Automações
 
@@ -343,7 +345,7 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Perseguição:** escolha quem foge e quem persegue. O cartão no chat rola a corrida de todos a cada rodada, com ou sem evento da tabela, cobra o fôlego e diz quem foi alcançado ou escapou.
 - **Teste estendido:** marque quem participa e diga a tarefa, a complexidade (3, 5 ou 7 sucessos antes de três falhas) e a CD. Escolha até três perícias, com os sucessos exigidos em cada, ou nenhuma para o teste aberto, em que cada perícia só vale uma vez. Se quiser, a CD sobe a cada teste ou a cada falha e quem falha sofre dano. O cartão no chat tem um botão por participante, um teste por rodada, e se fecha no sucesso ou na falha total.
 - **Jornada:** a viagem resolvida em poucos testes (JdA p. 320). Escolha o tamanho e o terreno. A cada falha, todos perdem 2d6 PV; com três, todos ficam com −1 PM máximo por nível até *Fim da aventura*.
-- **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar, por rodadas (JdA p. 319). Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
+- **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
 - **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
 - **Itens estranhos:** sorteia um item inteligente (atributos, sentidos, poderes, PM e ego) ou põe até três maldições num item de quem está marcado (Heróis de Arton p. 269 e 271). O cartão vai só para o mestre; Temerária, Desleixado, Exaustivo e Desengonçado mudam os números da ficha, e as outras são lembretes.
 - **Aventura:** sorteia um enredo e as cartas que ele pede, como no Baralho de Aventuras. Dá para escolher o enredo e mandar o resultado ao chat só para o mestre.
@@ -379,6 +381,8 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 - **Ataques de oportunidade:** o chat avisa quem pode atacar quando alguém ao alcance atira, conjura, se levanta, usa um item complexo ou sai de um quadrado ameaçado, e conta os usos da rodada. O ataque é rolado na ficha.
 - **Morte alternativa**, **Lesões** e **Desafiando a Morte:** trocam a queda a 0 PV dos personagens; os cartões trazem o teste de Constituição e os primeiros socorros.
 - **Defesa Épica**, **Armas leves e ágeis** e **Lancinante revisado:** o sistema já faz, mas escondia a opção.
+
+**Magia de deus rival** (Deuses de Arton p. 64), desligada de início: avisa o mestre quando um devoto lança uma magia com o nome de outro deus, com o botão que pede o teste de Religião.
 
 **Campanha avançada:** **Papéis no grupo** e **Objetivos heroicos** (botões na janela Grupo, aba Membros) e **Culinária avançada** (custo, CD e Tempero especial por prato, na Fabricação).
 

@@ -18,7 +18,7 @@ export const HEALER_PRICE = 5;
 
 /**
  * Pequenos luxos (Heróis de Arton p. 229 e 239). `days`: por quantos dias vale (1 = hoje); sem ele, até o fim da aventura.
- * `use`: bônus que aparece desmarcado na janela de uso; `dice`: quantos dados de auxílio; `pm`: PM máximos.
+ * `changes`: bônus fixos; `devout`: só para devotos. `use`: bônus que aparece desmarcado na janela de uso; `dice`: quantos dados de auxílio; `pm`: PM máximos.
  */
 export const TREATS = Object.freeze([
   Object.freeze({ id: 'banho', label: 'Banho quente', price: 10, days: 2, use: 'skill', key: 'roll', value: '1d6', text: '+1d6 no próximo teste de resistência, até o fim de amanhã.' }),
@@ -26,7 +26,10 @@ export const TREATS = Object.freeze([
   Object.freeze({ id: 'instrucao', label: 'Instrução marcial', price: 300, dice: '1d4', use: 'attack', key: 'ataque', value: '1d4', text: 'Gaste 1d4 para somar num teste de ataque, até o fim da aventura.' }),
   Object.freeze({ id: 'maquiagem', label: 'Maquiagem profissional', price: 30, days: 1, text: 'No primeiro teste de Diplomacia para mudar atitude de cada cena, role dois dados e use o melhor.' }),
   Object.freeze({ id: 'opera', label: 'Ópera', price: 200, pm: '1d4', skills: ['atua', 'conh'], text: '+1d4 PM até o fim da aventura, para quem é treinado em Atuação ou Conhecimento.' }),
-  Object.freeze({ id: 'sarau', label: 'Sarau informativo', price: 150, dice: '1d4', use: 'skill', key: 'roll', value: '1d4', text: 'Gaste 1d4 para somar num teste de Conhecimento ou Nobreza, até o fim da aventura.' })
+  Object.freeze({ id: 'sarau', label: 'Sarau informativo', price: 150, dice: '1d4', use: 'skill', key: 'roll', value: '1d4', text: 'Gaste 1d4 para somar num teste de Conhecimento ou Nobreza, até o fim da aventura.' }),
+  // Deuses de Arton p. 54, só para devotos, num templo do próprio deus.
+  Object.freeze({ id: 'cerimonia', label: 'Cerimônia religiosa', price: 20, devout: true, changes: Object.freeze([['system.pericias.reli.bonus', 1], ['system.pericias.vont.bonus', 1], ['system.attributes.pm.bonus.total', 2]]), text: '+1 em Religião e Vontade e +2 PM até o fim da aventura, num templo do seu deus.' }),
+  Object.freeze({ id: 'sacramento', label: 'Sacramento', price: 50, devout: true, text: 'Escolha uma magia divina de 1º círculo: até o fim da aventura, lance-a uma vez, sem aprimoramentos, por 2 PM (Sab).' })
 ]);
 
 const whole = (v, min = 1) => Math.max(min, Math.floor(Number(v) || 0));

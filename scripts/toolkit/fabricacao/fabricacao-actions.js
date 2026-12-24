@@ -656,9 +656,10 @@ function wrapRest() {
   const original = proto.descanso;
   const wrapped = async function (modificador = 1, modPV = 0, modPM = 0, curaCP = false, ...rest) {
     const bonus = restBonus(this.effects, MODULE_ID);
+    const hasParish = !!this.flags?.[MODULE_ID]?.divino?.dadivas?.some?.(d => d.id === 'paroquia');
     const plan = restPlan({
       modificador, modPV, modPM, curaCP: !!curaCP, nivel: Number(this.system?.attributes?.nivel?.value) || 1,
-      has: name => hasPower(this, name), camisolao: onlyNightgown(this), food: bonus
+      has: name => hasPower(this, name) || (name === 'Paróquia' && hasParish), camisolao: onlyNightgown(this), food: bonus
     });
     let result = await original.call(this, plan.modificador, plan.modPV, plan.modPM, plan.curaCP, ...rest);
     // Quem recupera algo por noite de sono (lesões) precisa saber dos cuidados prolongados.

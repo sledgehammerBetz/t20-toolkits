@@ -139,9 +139,37 @@ export function combateBatch(context) {
       assert.throws(() => T.stylePatch('outro'));
     });
 
+    it('deus menor: recompensas, dádivas e efeito na ficha', async () => {
+      const A = await tk('devocao/ascensao-rules.js'), X = await tk('devocao/ascensao-actions.js');
+      const up = A.addRewards(A.normalizeDivine({ recompensas: 1 }), 2);
+      assert.deepEqual([up.status, up.recompensas], [1, 1]);
+      assert.match(A.giftBlock(up, 'aprimoramento'), /status divino 2/);
+      assert.match(A.giftBlock({ ...up, natureza: 'item' }, 'semi'), /Só para/);
+      assert.equal(A.divineChallenge(19).id, 'maldicao');
+      assert.equal(A.foreignGod('Bofetada de Nimb', 'Khalmyr', ['Nimb', 'Khalmyr']), 'Nimb');
+      assert.equal(A.foreignGod('Bofetada de Nimb', 'Nimb', ['Nimb', 'Khalmyr']), '');
+      const base = bia.system.attributes.defesa.value;
+      await X.saveDivine(bia, { status: 1, dadivas: [{ id: 'defesa' }] });
+      assert.equal(bia.system.attributes.defesa.value, base + 2);
+      await X.saveDivine(bia, { status: 0, dadivas: [] });
+      assert.equal(bia.system.attributes.defesa.value, base);
+    });
+
+    it('perigos complexos divinos: evento, abrigo e perdões', async () => {
+      const R = await tk('perigos/complexos-rules.js');
+      let s = R.beginRound(R.startComplex('vento', [{ uuid: 'a', name: 'A' }], { d6: 4 }), () => 1).state;
+      assert.equal(s.limit, 6);
+      s = R.resolveRound(R.addPick(s, { uuid: 'a', action: 'abrigar', key: 'sobr', total: 25, natural: 10 })).state;
+      assert.equal(R.beginRound(s, () => 1).effects[0].cd, 17, 'CD 22, com +5 do abrigo');
+      s = R.startComplex('cataclismo', [{ uuid: 'a', name: 'A' }, { uuid: 'b', name: 'B' }], { d6: 3 });
+      s = R.addPick(s, { uuid: 'a', action: 'aplacar', key: 'luta', total: 55, natural: 10 });
+      assert.throws(() => R.addPick(s, { uuid: 'b', action: 'aplacar', key: 'luta', total: 55, natural: 10 }), /já foi usada/);
+      assert.equal(R.resolveRound(s).state.pardons, 1);
+    });
+
     it('pequenos luxos: preço e PM da ópera', async () => {
       const S = await tk('fabricacao/servicos-rules.js');
-      assert.deepEqual(S.TREATS.map(t => S.serviceQuote('treat', { treat: t.id }).price), [10, 20, 300, 30, 200, 150]);
+      assert.deepEqual(S.TREATS.map(t => S.serviceQuote('treat', { treat: t.id }).price), [10, 20, 300, 30, 200, 150, 20, 50]);
     });
 
     it('culinária: custo, CD, tempero e bônus fixos do prato', () => {

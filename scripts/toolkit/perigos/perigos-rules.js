@@ -7,6 +7,8 @@
  * - `cond`/`duracao`: condição de quem falha; `note`: o que fica com o mestre.
  * - `track`: o perigo se repete (por dia, rodada...) e o progresso fica na ficha (ver nextTrack).
  */
+import { EVENTS } from './divinos-rules.js';
+
 const deep = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v); return Object.freeze(o); };
 const refl = (cd, effect = 'anula') => ({ key: 'refl', cd, effect });
 const fort = (cd, effect = 'anula') => ({ key: 'fort', cd, effect });
@@ -83,7 +85,8 @@ export const DISEASES = deep([
 ]);
 
 export const GROUPS = Object.freeze([['Armadilhas', TRAPS], ['Ambiente', HAZARDS], ['Doenças', DISEASES]]);
-const ALL = new Map(GROUPS.flatMap(([, list]) => list.map(h => [h.id, h])));
+/** Os eventos dos perigos complexos divinos não aparecem na lista do painel: quem dispara é o cartão do perigo. */
+const ALL = new Map([...GROUPS.flatMap(([, list]) => list), ...EVENTS].map(h => [h.id, h]));
 
 /** Etapas da fome na 1ª edição (p. 303): fraco e debilitado no lugar de fatigado e exausto. */
 const OLD_HUNGER = deep([{ cond: 'fraco' }, { cond: 'debilitado' }, { cond: 'inconsciente' }, { note: 'A quarta falha é letal.' }]);

@@ -22,6 +22,8 @@ import { CATEGORIES, FORGE_SKILLS, ENCHANT_TIER, forgeCategory, currentUpgrades,
 import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
 import { BETS, VENUES, GAMBLES, TITLE_GOLD } from './trabalho-rules.js';
 import { LIFESTYLES, TRAINING_COST, trainingDC, questDC } from './entreaventuras-rules.js';
+import { divineOf, statusNow, ascendQuest, giftQuest, rollChallenge, editDivine } from '../devocao/ascensao-actions.js';
+import { NATURES, giftOf, giftSlots } from '../devocao/ascensao-rules.js';
 import { payLifestyle, train, quest, trainedBenefits } from './entreaventuras-actions.js';
 import { TREATS, STAYS, FARES, HEALER_PRICE, serviceQuote } from './servicos-rules.js';
 import { hireService } from './servicos-actions.js';
@@ -350,7 +352,7 @@ export class FabricacaoApp extends ApplicationV2 {
         `<label class="t20tk-pl-field">Serviço ${select('fare', FARES.map(f => [f.id, f.label]), o.fare)}</label><label class="t20tk-pl-field">Quilômetros <input type="number" name="km" min="1" value="${escapeHtml(o.km)}"></label>`, button('fare', `Pagar ${price('fare')}`, true))
       + block('Curandeiro e magia encomendada', 'Curandeiro: tratamento de doença ou veneno. Magia: T$ 10 vezes o quadrado dos PM, já com aprimoramentos. Achar quem lance o 4º círculo ou mais depende do mestre.',
         `<label class="t20tk-pl-field">PM da magia <input type="number" name="pm" min="1" value="${escapeHtml(o.pm)}"></label>`, `${button('healer', `Curandeiro (${price('healer')})`, true)}${button('spell', `Magia (${price('spell')})`, true)}`)
-      + block('Pequenos luxos', `${escapeHtml(TREATS.find(t => t.id === o.treat)?.text ?? '')} (Heróis de Arton p. 239)`,
+      + block('Pequenos luxos', `${escapeHtml(TREATS.find(t => t.id === o.treat)?.text ?? '')} (${o.treat === 'cerimonia' || o.treat === 'sacramento' ? 'Deuses de Arton p. 54' : 'Heróis de Arton p. 239'})`,
         `<label class="t20tk-pl-field">Serviço ${select('treat', TREATS.map(t => [t.id, t.label]), o.treat)}</label>`, button('treat', `Pagar ${price('treat')}`, true));
   }
 
@@ -369,7 +371,21 @@ export class FabricacaoApp extends ApplicationV2 {
         `<label class="t20tk-pl-field">Atributo ${select('attr', attrs, o.attr)}</label>${check('paid', `Treino pago (T$ ${TRAINING_COST * level}, se o mestre cobrar)`)}${have ? `<p class="t20tk-bz-meta">${have} benefício${have === 1 ? '' : 's'} neste nível.</p>` : ''}`, button('train', 'Treinar', attrs.length))
       + block('Busca', `Um mês. A perícia do jogador, a do mestre e uma da tabela, CD ${questDC(level, o.bold)}: dois sucessos conseguem o objetivo; três rendem mais; nenhum traz um castigo (JdA p. 278).`,
         `<label class="t20tk-pl-field">Perícia do jogador ${select('first', skills, o.first)}</label><label class="t20tk-pl-field">Perícia do mestre ${select('second', skills, o.second)}</label>
-        <label class="t20tk-pl-field">Bônus por boa ideia <input type="number" name="bonus" min="0" max="5" value="${Number(o.bonus) || 0}"></label>${check('bold', 'Busca ousada (+5 na CD, uma recompensa a mais)')}`, button('quest', 'Fazer a busca', skills.length));
+        <label class="t20tk-pl-field">Bônus por boa ideia <input type="number" name="bonus" min="0" max="5" value="${Number(o.bonus) || 0}"></label>${check('bold', 'Busca ousada (+5 na CD, uma recompensa a mais)')}`, button('quest', 'Fazer a busca', skills.length))
+      + (getTableRules().playMinorGod ? block('Deus menor', 'Buscas com as perícias escolhidas acima: duas recompensas sobem o status divino, e cada recompensa rende uma dádiva. O desafio divino vem no início de cada tempo entre aventuras (Deuses de Arton p. 233).', this.#divineText(), this.#divineButtons(button)) : '');
+  }
+
+  #divineText() {
+    const s = divineOf(this.actor);
+    if (!s) return '<p class="t20tk-bz-meta">Depois de um feito que faça outros verem o personagem como sagrado, comece por aqui.</p>';
+    const now = statusNow(this.actor);
+    const gifts = s.dadivas.map(d => giftOf(d.id).label).join(', ');
+    return `<p class="t20tk-bz-meta">${escapeHtml([s.conceito || 'Sem conceito', NATURES.find(([k]) => k === s.natureza)[1], s.guardiao ? 'guardião divino' : ''].filter(Boolean).join(' · '))}. Status divino <b>${s.status}</b>${now < s.status ? ` (vale ${now} nesta aventura)` : ''}, ${s.recompensas} de 2 recompensas para o próximo.${s.status ? ` Dádivas: ${escapeHtml(gifts || 'nenhuma')}; pode receber mais ${giftSlots(s)}.` : ''}</p>`;
+  }
+
+  #divineButtons(button) {
+    const s = divineOf(this.actor);
+    return `${button('divineEdit', s ? 'Editar' : 'Começar a ascensão', true)}${s ? `${button('divineStatus', 'Busca de fiéis', s.status < 5)}${button('divineGift', 'Busca de dádivas', giftSlots(s) > 0)}${button('divineChallenge', 'Desafio divino', s.status > 0)}` : ''}`;
   }
 
   /** Poderes que rendem dinheiro: só aparecem para quem tem. */
@@ -472,6 +488,10 @@ export class FabricacaoApp extends ApplicationV2 {
       else if (target.dataset.kind === 'life') await payLifestyle(this.actor, o.life);
       else if (target.dataset.kind === 'train') await train(this.actor, { attr: o.attr, paid: o.paid, advance: o.advance });
       else if (target.dataset.kind === 'quest') await quest(this.actor, { first: o.first, second: o.second, bold: o.bold, bonus: o.bonus, advance: o.advance });
+      else if (target.dataset.kind === 'divineEdit') await editDivine(this.actor);
+      else if (target.dataset.kind === 'divineStatus') await ascendQuest(this.actor, o);
+      else if (target.dataset.kind === 'divineGift') await giftQuest(this.actor, o);
+      else if (target.dataset.kind === 'divineChallenge') await rollChallenge(this.actor, o);
       else if (target.dataset.kind === 'adventure') await resetAdventure(this.actor);
       else await workBet(this.actor, { bet: o.bet });
     } catch (error) {

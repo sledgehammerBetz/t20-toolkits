@@ -335,6 +335,9 @@ export function onRenderItemSheet(app, html) {
 /** Limite de itens mágicos entre armaduras, escudos e acessórios (Tormenta20 1ª edição, p. 319). */
 export const MAGIC_LIMIT = 3;
 
+/** Item permanente com encanto, ou mágico específico. */
+export const isMagicItem = i => ['arma', 'equipamento'].includes(i.type) && (!!currentUpgrades(i).enchants.length || isSpecificMagic(i));
+
 /** Itens mágicos equipados que contam no limite (armas, poções e pergaminhos não contam). */
 export const magicWorn = actor => [...(actor?.items ?? [])]
   .filter(i => i.type === 'equipamento' && equipped(i) && (currentUpgrades(i).enchants.length || isSpecificMagic(i)));

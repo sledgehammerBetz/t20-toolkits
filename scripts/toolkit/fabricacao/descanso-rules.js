@@ -7,6 +7,8 @@
  * - Descanso Natural (JdA p. 133): ao relento conta como confortável.
  * - Camisolão (Heróis de Arton p. 232): sem outro item vestido, confortável vira luxuosa.
  * - Pajem (JdA p. 54) e Estoico (p. 94): uma categoria acima, até luxuosa.
+ * - Paróquia (dádiva de deus menor, Deuses de Arton p. 236): uma categoria acima.
+ * - Herança de Vitalia (suraggel, p. 37): uma categoria acima só nos PV, que aqui entra como PV extra por nível.
  * - Paranoico e Sono Ruim (Heróis de Arton): uma categoria abaixo; pior que ruim, 1 PV e 1 PM. Com Sono Ruim e já
  *   em 1 PV e 1 PM, nada.
  * - Rato das Ruas (goblin, JdA p. 23), Vida Rústica (p. 94) e Atrás das Linhas Inimigas (Heróis de Arton): nunca menos que o nível.
@@ -23,7 +25,7 @@ const MODIFIERS = Object.freeze({ [BAD]: 0.5, [NORMAL]: 1, [COMFORT]: 2, [LUXURY
 
 /** Habilidades que fixam a condição em normal. */
 const FIXED = Object.freeze(['Criatura Artificial', 'Preço da Não Vida']);
-const UP = Object.freeze(['Pajem', 'Estoico']);
+const UP = Object.freeze(['Pajem', 'Estoico', 'Paróquia']);
 const DOWN = Object.freeze(['Paranoico', 'Sono Ruim']);
 const FLOOR = Object.freeze(['Rato das Ruas', 'Vida Rústica', 'Atrás das Linhas Inimigas']);
 const NO_FOOD = Object.freeze(['Criatura Artificial', 'Preço da Não Vida', 'Natureza Esquelética', 'Paladar infantil']);
@@ -69,6 +71,9 @@ export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false
   if (at === NOTHING) Object.assign(out, { modificador: 0, modPV: 0, modPM: 0 });
   // 1 PV e 1 PM "independentemente do seu nível": nem os extras por nível entram.
   else if (at === ONE) Object.assign(out, { modificador: 1 / Math.max(1, Number(nivel) || 1), modPV: 0, modPM: 0 });
-  else out.modificador = MODIFIERS[at];
+  else {
+    out.modificador = MODIFIERS[at];
+    if (!fixed && at < LUXURY && has('Herança de Vitalia')) { out.modPV += MODIFIERS[at + 1] - MODIFIERS[at]; out.sources.push('Herança de Vitalia, só nos PV'); }
+  }
   return out;
 }

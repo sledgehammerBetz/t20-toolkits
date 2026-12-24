@@ -311,6 +311,7 @@ export function magicRights(powers = []) {
   const has = n => set.has(n);
   const escrever = has('escrever pergaminho');
   const tinta = has('tinta do mago');
+  const copista = has('copista');
   const potionSources = [];
   let potionCircle = 0;
   if (has('preparar pocao')) { potionCircle = Math.max(potionCircle, 2); potionSources.push('Preparar Poção'); }
@@ -319,10 +320,10 @@ export function magicRights(powers = []) {
   if (has('alquimista iniciado')) { potionCircle = Math.max(potionCircle, 2); potionSources.push('Alquimista Iniciado'); }
   if (has('mestre alquimista')) { potionCircle = 5; potionSources.push('Mestre Alquimista'); }
   return {
-    scroll: escrever || tinta,
+    scroll: escrever || tinta || copista,
     scrollHalf: escrever && tinta,
     potionCircle,
-    sources: { scroll: [escrever ? 'Escrever Pergaminho' : '', tinta ? 'Tinta do Mago' : ''].filter(Boolean), potion: potionSources }
+    sources: { scroll: [escrever ? 'Escrever Pergaminho' : '', tinta ? 'Tinta do Mago' : '', copista ? 'Copista' : ''].filter(Boolean), potion: potionSources }
   };
 }
 
@@ -381,7 +382,7 @@ export function magicRecipe(spell, kind, { chosen = {} } = {}) {
 /** Pode fabricar esta receita mágica com estes direitos? Devolve { ok, reason }. */
 export function magicAllowed(recipe, rights) {
   if (recipe.kind === 'pergaminho') {
-    return rights.scroll ? { ok: true, reason: '' } : { ok: false, reason: 'Precisa de Escrever Pergaminho (ou Tinta do Mago).' };
+    return rights.scroll ? { ok: true, reason: '' } : { ok: false, reason: 'Precisa de Escrever Pergaminho (ou Tinta do Mago, ou Copista).' };
   }
   if (!recipe.potionOk) return { ok: false, reason: 'Poções só com magias que tenham alvo (criatura ou objeto) ou área.' };
   if (!rights.potionCircle) return { ok: false, reason: 'Precisa de Preparar Poção (ou Alquimista Iniciado).' };

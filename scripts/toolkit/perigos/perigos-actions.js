@@ -55,11 +55,12 @@ async function rollDamage(formula, h) {
 
 /**
  * Dispara o perigo `id` nas criaturas (uuids de tokens ou fichas). `metros`: altura das quedas.
- * Devolve { count, skipped: [nome (motivo)] }.
+ * `cd`: outra CD para a resistência. Devolve { count, skipped: [nome (motivo)] }.
  */
-export async function triggerHazard(uuids = [], id, { metros = 0 } = {}) {
+export async function triggerHazard(uuids = [], id, { metros = 0, cd = 0 } = {}) {
   requireGM();
-  const h = hazard(id);
+  const base = hazard(id);
+  const h = base?.save && cd ? { ...base, save: { ...base.save, cd } } : base;
   if (!h) throw new Error(`T20 Toolkit: perigo desconhecido: ${id}.`);
   let targets = [];
   const skipped = [];
@@ -96,7 +97,7 @@ async function postInstant(h, targets, metros) {
     }
     for (const { actor } of targets) {
       if (dmg) await actor.applyDamageV2(dmg.roll, 1);
-      if (h.cond) await applyCondition(actor, h.cond, h.duracao ? { duracao: h.duracao } : {});
+      if (h.cond) await hurt(actor, h);
     }
     await card(h.label, [['Atingidos', targets.map(t => t.actor.name).join(', ')], ['Dano', dmg ? String(dmg.roll.total) : ''], ['Altura', h.meters ? `${metros} m` : ''], ['Condição', h.cond ? conditionName(h.cond) : '']], { note });
   }
@@ -165,6 +166,9 @@ function onSaveResult(p) {
   queue.set(p.actor.uuid, run);
 }
 
+/** Condição do perigo; com `stack`, quem já a tinha recebe a pior. */
+const hurt = (actor, h) => applyCondition(actor, h.stack && (actor.statuses?.has?.(h.cond) || actor.statuses?.has?.(h.stack)) ? h.stack : h.cond, h.duracao ? { duracao: h.duracao } : {});
+
 async function settle(actor, h, passed) {
   if (h.track) return settleTrack(actor, h, passed);
   if (h.death) {
@@ -173,7 +177,7 @@ async function settle(actor, h, passed) {
   }
   if (passed) return null;
   if (h.tests) return painEffect(actor, h);
-  return h.cond ? applyCondition(actor, h.cond, h.duracao ? { duracao: h.duracao } : {}) : null;
+  return h.cond ? hurt(actor, h) : null;
 }
 
 /** O perigo acabou (comeu, dormiu, saiu do frio, foi curado): apaga o andamento e as condições dele. */
