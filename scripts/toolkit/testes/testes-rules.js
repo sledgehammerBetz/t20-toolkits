@@ -281,9 +281,10 @@ const IMPROVED = Object.freeze({
 /**
  * Bônus de um lado numa manobra: { mod, parts: [{ label, value }], follow }. `role`: 'a' (quem testa) ou 'b'.
  * `powers`: [{ name, tormenta }]; `weapon`: { name, balanced } da arma usada (só do lado A). `size`: modificador de tamanho.
+ * `thorny`: Força de quem veste armadura Espinhosa (0 sem ela): fere quem agarra ou é agarrado (JdA p. 165).
  * `follow`: o que o poder "Aprimorado" deixa fazer depois de vencer.
  */
-export function maneuverBonus(id, { role = 'a', size = 0, powers = [], weapon = null } = {}) {
+export function maneuverBonus(id, { role = 'a', size = 0, powers = [], weapon = null, thorny = 0 } = {}) {
   const parts = [];
   const add = (label, value) => { if (value) parts.push({ label, value }); };
   const have = name => powers.some(p => fold(p.name).trim() === name);
@@ -306,6 +307,7 @@ export function maneuverBonus(id, { role = 'a', size = 0, powers = [], weapon = 
   const resisting = id === 'soltar' ? role === 'a' : role === 'b';
   if (resisting && grapple && have('desejo de liberdade')) add('Desejo de Liberdade', 5);
   if (resisting && have('legiao aberrante')) add('Legião Aberrante', rubra);
+  if (id === 'agarrar' && thorny > 0) follow = `Armadura Espinhosa: ${int(thorny)} de dano de perfuração no outro agora e no início de cada turno de quem a veste, enquanto durar.`;
   return { mod: parts.reduce((s, p) => s + p.value, 0), parts, follow };
 }
 

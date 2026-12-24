@@ -410,7 +410,10 @@ const docActor = doc => (doc?.documentName === 'Actor' ? doc : doc?.actor ?? nul
 function maneuverSide(actor, id, role, weapon = null) {
   const powers = actorPowers(actor).map(p => ({ name: p.name, tormenta: fold(p.system?.subtipo) === 'tormenta' }));
   const balanced = Object.values(weapon?.system?.upgrades ?? {}).includes('balanced');
+  const thorny = [...(actor.items ?? [])].some(i => i.type === 'equipamento' && ['leve', 'pesada'].includes(i.system?.tipo) && (i.system?.equipado || i.system?.equipado2?.slot > 0)
+    && Object.values(i.system?.upgrades ?? {}).includes('thorny'));
   return maneuverBonus(id, {
+    thorny: thorny ? Number(actor.system?.atributos?.for?.value) || 0 : 0,
     role, size: maneuverModifier(actor.system?.tracos?.tamanho), powers, weapon: weapon ? { name: weapon.name, balanced } : null
   });
 }
@@ -448,7 +451,7 @@ export async function requestOpposed({ actor = null, target = null, pair = null,
     for (const [side, doc, role] of [[sa, a, 'a'], [sb, b, 'b']]) {
       const r = maneuverSide(docActor(doc), man, role, role === 'a' ? weapon : null);
       Object.assign(side, { mod: r.mod, modText: r.parts.map(p => `${sign(p.value)} ${p.label}`).join(', ') });
-      follow ||= r.follow;
+      if (r.follow && !follow.includes(r.follow)) follow = [follow, r.follow].filter(Boolean).join(' ');
     }
   }
   if (!game.user.isGM && !docActor(a)?.isOwner) throw new Error(`T20 Toolkit: você não controla ${sa.name}.`);

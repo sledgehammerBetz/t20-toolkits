@@ -44,6 +44,22 @@ export function melhoriasBatch(context) {
       assert.deepEqual(M.mergedUpgrades({ melhoria1: 'a' }, { 'system.upgrades.melhoria2': 'b', name: 'x' }), { melhoria1: 'a', melhoria2: 'b' });
     });
 
+    it('limite de itens mágicos (1ª edição): contam armadura, escudo e acessório equipados, não armas', () => {
+      const eq = (type, on, enchant) => ({ type, system: { equipado: on, upgrades: enchant ? { encanto1: 'protection' } : {} } });
+      const items = [eq('equipamento', 1, true), eq('equipamento', 1, false), eq('equipamento', 0, true), eq('arma', 1, true)];
+      assert.lengthOf(MA.magicWorn({ items }), 1);
+    });
+
+    it('Polida: o efeito só fica ligado na primeira rodada (JdA p. 166)', async () => {
+      const [armor] = await addItems(smith, [{ name: '[Teste] Couro Polido', type: 'equipamento', system: { tipo: 'leve' } }]);
+      const [fx] = await armor.createEmbeddedDocuments('ActiveEffect', [{ name: 'Polida', flags: { tormenta20: { upgrade: 'polished' } } }]);
+      assert.isTrue(fx.disabled, 'fora de combate nasce desligado');
+      await MA.syncPolished([smith], 1);
+      assert.isFalse(fx.disabled);
+      await MA.syncPolished([smith], 2);
+      assert.isTrue(fx.disabled);
+    });
+
     it('trocar melhorias, material e encantos refaz o preço e guarda o preço base', async () => {
       assert.equal(price(), 15);
       await sword.update({ 'system.upgrades.melhoria1': 'accurate' });
