@@ -80,7 +80,7 @@ export class MestreApp extends ApplicationV2 {
     this.actor = actor;
     this._hooks = [];
     this.selected = new Set();
-    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3, nomeRaca: 'humano', nomeGenero: '', enredo: '' };
+    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3, perigoCd: '', nomeRaca: 'humano', nomeGenero: '', enredo: '' };
     this.names = [];
     this.adventure = null;
   }
@@ -187,7 +187,7 @@ export class MestreApp extends ApplicationV2 {
     const save = h.save ?? (h.track ? { key: h.track.key, cd: h.track.cd } : null);
     const saveName = save ? SAVES.find(([k]) => k === save.key)[1] : '';
     const facts = [
-      h.nd ? `ND ${h.nd}` : '', save ? `${saveName} CD ${save.cd}${h.track?.step ? ` (+${h.track.step} por teste anterior)` : ''}` : 'Sem teste', h.via ?? '', h.per ? `um teste por ${h.per}` : '',
+      h.nd ? `ND ${h.nd}` : '', h.check ? `Acrobacia CD ${h.check.cd}` : save ? `${saveName} CD ${save.cd}${h.track?.step ? ` (+${h.track.step} por teste anterior)` : ''}` : 'Sem teste', h.via ?? '', h.per ? `um teste por ${h.per}` : '',
       h.find ? `Investigação CD ${h.find}, Ladinagem CD ${h.disarm}` : '', h.magic ? 'mágica' : ''
     ].filter(Boolean).join(' · ');
     const option = x => `<option value="${x.id}" ${sel(x.id, h.id)}>${escapeHtml(x.label)}${x.nd ? ` (ND ${x.nd})` : ''}</option>`;
@@ -197,11 +197,12 @@ export class MestreApp extends ApplicationV2 {
     });
     return `<section class="t20tk-ms-sect" data-ms="perigos"><h4 class="t20tk-gr-sidehead">${ico('flame')}Perigos</h4>
         <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Perigo <select name="perigo">${GROUPS.map(([label, list]) => `<optgroup label="${label}">${list.map(option).join('')}</optgroup>`).join('')}</select></label>
-          ${h.meters ? `<label class="t20tk-ms-field">Altura (m) <input type="number" name="metros" min="1.5" step="1.5" value="${escapeHtml(this.ui.metros)}"></label>` : ''}</div>
-        <p class="t20tk-bz-note">${escapeHtml([facts, h.note ?? ''].filter(Boolean).join('. '))}</p>
+          ${h.meters ? `<label class="t20tk-ms-field">Altura (m) <input type="number" name="metros" min="1.5" step="1.5" value="${escapeHtml(this.ui.metros)}"></label>` : ''}
+          ${h.askCd ? `<label class="t20tk-ms-field">CD <input type="number" name="perigoCd" min="1" placeholder="${h.save.cd}" value="${escapeHtml(this.ui.perigoCd)}"></label>` : ''}</div>
+        <p class="t20tk-bz-note">${escapeHtml([facts, h.note ?? '', h.curse ? `${h.curse.text} Remover: ${h.curse.remove}` : ''].filter(Boolean).join('. '))}</p>
         <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="hazard" ${chosen ? '' : 'disabled'}>${ico('flame')}Disparar nos marcados</button>
           <button type="button" class="t20tk-ui-button" data-action="chase" ${chosen > 1 ? '' : 'disabled'} data-tooltip="Monta uma perseguição com os marcados">${ico('target')}Perseguição</button></div>
-        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="complex" ${chosen ? '' : 'disabled'} data-tooltip="Avalanche, sala esmagadora ou tempestade em alto mar, por rodadas (JdA p. 319)">${ico('flame')}Perigo complexo</button>
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="complex" ${chosen ? '' : 'disabled'} data-tooltip="Avalanche, naufrágio, briga de taverna, labirinto e outros, por rodadas (JdA p. 319, Deuses de Arton p. 316, Ameaças de Arton p. 363)">${ico('flame')}Perigo complexo</button>
           <button type="button" class="t20tk-ui-button" data-action="journey" ${chosen ? '' : 'disabled'} data-tooltip="Viagem resolvida em poucos testes (JdA p. 320)">${ico('map')}Jornada</button>
           <button type="button" class="t20tk-ui-button" data-action="dungeon" ${chosen ? '' : 'disabled'} data-tooltip="Dado de encontro, barulho, segmentos de tempo e noite de sono (Heróis de Arton p. 310)">${ico('map')}Masmorra</button>
           <button type="button" class="t20tk-ui-button" data-action="strangeItems" data-tooltip="Sorteia um item inteligente ou amaldiçoa um item dos marcados (Heróis de Arton p. 269 e 271)">${ico('star')}Itens estranhos</button></div>
@@ -312,7 +313,7 @@ export class MestreApp extends ApplicationV2 {
       r => `Teste pedido a ${r.count}${r.skipped ? ` (${r.skipped} NPC sem ficha própria ficou de fora)` : ''}.`);
   }
   static #onHazard() {
-    return this.#run(() => triggerHazard([...this.selected], this.ui.perigo, { metros: this.ui.metros }),
+    return this.#run(() => triggerHazard([...this.selected], this.ui.perigo, { metros: this.ui.metros, cd: hazard(this.ui.perigo)?.askCd ? Number(this.ui.perigoCd) || 0 : 0 }),
       r => `${hazard(this.ui.perigo).label}: ${r.count} atingido${r.count === 1 ? '' : 's'}.${r.skipped.length ? ` De fora: ${r.skipped.join(', ')}.` : ''}`);
   }
   static #onEndHazard(_e, target) { return this.#run(() => endHazard([target.dataset.uuid], target.dataset.id)); }

@@ -5,9 +5,12 @@
  * - `save`: { key, cd, effect } da resistência ('metade' ou 'anula'); sem `save`, acontece direto;
  * - `damage`: fórmula com o tipo entre colchetes (`perda` = perda de PV, que ignora RD);
  * - `cond`/`duracao`: condição de quem falha; `note`: o que fica com o mestre.
+ * - Ameaças de Arton (ameacas-rules.js) acrescenta campos, explicados lá.
  * - `track`: o perigo se repete (por dia, rodada...) e o progresso fica na ficha (ver nextTrack).
  */
 import { EVENTS } from './divinos-rules.js';
+import { THREAT_EVENTS } from './complexos-ameacas-rules.js';
+import { THREAT_TRAPS, THREAT_HAZARDS, THREAT_DISEASES, RED_PHENOMENA, CURSES } from './ameacas-rules.js';
 
 const deep = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v); return Object.freeze(o); };
 const refl = (cd, effect = 'anula') => ({ key: 'refl', cd, effect });
@@ -84,9 +87,15 @@ export const DISEASES = deep([
   disease('variola', 'Varíola', 'Inalação', 20, [cond('enjoado'), cond('debilitado'), { note: 'Perde 1 de Carisma para sempre (só uma vez por doença).' }, DEATH])
 ]);
 
-export const GROUPS = Object.freeze([['Armadilhas', TRAPS], ['Ambiente', HAZARDS], ['Doenças', DISEASES]]);
+const byName = list => Object.freeze([...list].sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')));
+const ndOf = h => (h.nd.includes('/') ? 1 / Number(h.nd.split('/')[1]) : Number(h.nd));
+export const GROUPS = Object.freeze([
+  ['Armadilhas', Object.freeze([...TRAPS, ...THREAT_TRAPS].sort((a, b) => ndOf(a) - ndOf(b) || a.label.localeCompare(b.label, 'pt-BR')))],
+  ['Ambiente', Object.freeze([...HAZARDS, ...THREAT_HAZARDS])], ['Área de Tormenta', RED_PHENOMENA],
+  ['Doenças', byName([...DISEASES, ...THREAT_DISEASES])], ['Maldições', CURSES]
+]);
 /** Os eventos dos perigos complexos divinos não aparecem na lista do painel: quem dispara é o cartão do perigo. */
-const ALL = new Map([...GROUPS.flatMap(([, list]) => list), ...EVENTS].map(h => [h.id, h]));
+const ALL = new Map([...GROUPS.flatMap(([, list]) => list), ...EVENTS, ...THREAT_EVENTS].map(h => [h.id, h]));
 
 /** Etapas da fome na 1ª edição (p. 303): fraco e debilitado no lugar de fatigado e exausto. */
 const OLD_HUNGER = deep([{ cond: 'fraco' }, { cond: 'debilitado' }, { cond: 'inconsciente' }, { note: 'A quarta falha é letal.' }]);
@@ -115,7 +124,7 @@ export function trackState(raw = {}) {
 export const trackDC = (h, state = {}) => h.track.cd + h.track.step * trackState(state).testes;
 
 /**
- * Resultado de um teste do perigo. Devolve { state, effect: { cond, damage, notes }, cured, clear }.
+ * Resultado de um teste do perigo. Devolve { state, effect: { cond, damage, pm, notes }, cured, clear }.
  * - `clear`: a condição da etapa anterior sai (foi trocada por outra, ou o dia passou sem efeito);
  * - `has(id)`: a ficha já tem a condição (perigos com `stack` partem dela: quem já estava fatigado fica exausto).
  */
@@ -123,9 +132,10 @@ export function nextTrack(h, raw, passed, { has = () => false } = {}) {
   const t = h.track;
   const s = trackState(raw);
   const stages = t.stages ?? [];
+  if (t.loop && s.etapa >= stages.length) s.etapa = 0; // a doença recomeça
   const next = { ...s, testes: s.testes + 1, falhas: passed ? 0 : s.falhas + 1, passes: passed ? s.passes + 1 : 0 };
-  if (h.disease && passed && next.passes >= t.cure) return { state: null, effect: { cond: '', damage: '', notes: [] }, cured: true, clear: s.cond };
-  if (passed) next.etapa = t.hold ? s.etapa : h.disease ? Math.max(0, s.etapa - 1) : 0;
+  if (t.cure && !t.magicOnly && passed && next.passes >= t.cure) return { state: null, effect: { cond: '', damage: '', pm: '', notes: [] }, cured: true, clear: s.cond };
+  if (passed) next.etapa = t.hold || t.magicOnly ? s.etapa : h.disease ? Math.max(0, s.etapa - 1) : 0;
   else {
     let etapa = s.etapa;
     if (t.stack) while (etapa < stages.length - 1 && stages[etapa].cond && has(stages[etapa].cond)) etapa = Math.max(etapa + 1, s.etapa);
@@ -135,16 +145,18 @@ export function nextTrack(h, raw, passed, { has = () => false } = {}) {
   const stage = (!passed || h.disease) && next.etapa ? stages[next.etapa - 1] : null;
   const notes = [stage?.note, !passed ? t.failNote : ''].filter(Boolean);
   const damage = stage?.damage ?? (!passed && t.damage && next.falhas >= (t.damageFrom ?? 1) ? t.damage : '');
+  const pm = stage?.pm ?? (!passed && t.pm ? t.pm : '');
   const kept = passed && t.hold;
   next.cond = kept ? s.cond : stage?.cond ?? (t.hold ? s.cond : '');
-  return { state: next, effect: { cond: stage?.cond ?? '', damage, notes }, cured: false, clear: !kept && s.cond && (s.cond !== next.cond || h.disease) ? s.cond : '' };
+  return { state: next, effect: { cond: stage?.cond ?? '', damage, pm, notes }, cured: false, clear: !kept && s.cond && (s.cond !== next.cond || h.disease) ? s.cond : '' };
 }
 
 /** Linha do andamento: "Fome e sede: 2 testes, exausto". */
 export function trackText(h, raw) {
   const s = trackState(raw);
   const parts = [h.disease ? (s.etapa ? `etapa ${s.etapa}` : 'contaminado') : `${s.testes} teste${s.testes === 1 ? '' : 's'}`];
-  if (h.disease && s.passes) parts.push(`${s.passes} de ${h.track.cure} testes seguidos para curar`);
+  if (h.track.magicOnly) parts.push('passar não cura');
+  else if (h.track.cure && s.passes) parts.push(`${s.passes} de ${h.track.cure} testes seguidos para ${h.disease ? 'curar' : 'encerrar'}`);
   if (!h.disease && s.etapa) parts.push(`etapa ${s.etapa}`);
   if (!h.track.locked || !s.etapa) parts.push(`próxima CD ${trackDC(h, s)}`);
   return `${h.label}: ${parts.join(', ')}`;

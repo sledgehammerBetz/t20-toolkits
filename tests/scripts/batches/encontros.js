@@ -107,6 +107,18 @@ export function encontrosBatch(context) {
       assert.deepEqual(R.treasureRequests([], { mode: 'encontro', encounter: 0 }), []);
     });
 
+    it('pelo ND do encontro, recursos naturais e dado de encontro (AdA p. 376, 401 e 422)', () => {
+      const e = [{ name: 'Goblin', nd: '1/4', qty: 4, kind: 'metade' }, { name: 'Ogro', nd: '5', qty: 1, kind: 'dobro' }];
+      assert.equal(R.encounterXp(e, { mode: 'encontro', encounter: 6, characters: 4 }).each, 1500);
+      assert.deepEqual(R.treasureRequests(e, { mode: 'encontro', encounter: 6 }).map(r => [r.nd, r.kind, r.count]), [['6', 'dobro', 1]], 'categoria da criatura de maior ND');
+      const r = R.naturalResource({ tipo: 'ani', nd: '7', size: 'eno' }, 1);
+      assert.deepEqual([r.id, r.qty, r.value, r.cd], ['carapaca', 2, 100, 22]);
+      assert.isNull(R.naturalResource({ size: 'min' }, 1));
+      const dice = [19, 34];
+      assert.include(R.randomEncounter({ misses: 1, level: 6 }, () => dice.shift()), { hit: true, d100: 34, result: 64 });
+      assert.isFalse(R.randomEncounter({ misses: 0 }, () => 19).hit);
+    });
+
     it('Chefe Final: PV ×2, PM +2/ND, RD por patamar, ND +2 só para recompensa', () => {
       assert.deepEqual(R.chefePlan({ nd: '1/2', pv: 10 }), { pvMax: 20, pmAdd: 0, rd: 0, rewardNd: 2, tier: 0 });
       const p = R.chefePlan({ nd: '12', pv: 600, pm: 30 });

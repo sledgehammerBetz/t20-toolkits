@@ -153,7 +153,7 @@ async function encontrosSummary(entriesOrName, opts = {}) {
   const R = await load('./encontros/encontros-rules.js');
   const level = opts.level ?? enc.level ?? 1;
   const characters = opts.characters ?? enc.characters ?? 4;
-  const s = (await load(E)).summarize(enc.entries, { level, characters, outcome: opts.outcome ?? 'vitoria' });
+  const s = (await load(E)).summarize(enc.entries, { level, characters, outcome: opts.outcome ?? 'vitoria', mode: opts.mode ?? 'criatura' });
   return { ...s, ndLabel: R.ndLabel(s.nd), difficulty: R.difficulty(s.nd, level) };
 }
 async function encontrosPlace(ref, opts = {}) {
@@ -169,9 +169,13 @@ async function encontrosRace(ref, race, opts = {}) {
   const actor = typeof ref === 'string' && ref.startsWith('Compendium.') ? await fromUuid(ref) : resolveActor(ref);
   return (await load('./encontros/raca-actions.js')).makeRace(actor, { id: to.id, fromId: from, choice: opts.choice ?? '' });
 }
+async function encontrosResources(ref) {
+  const enc = typeof ref === 'string' ? await savedEncounter(ref) : { entries: ref ?? [] };
+  return (await load(E)).rollResources(enc.entries);
+}
 async function encontrosXp(ref, opts = {}) {
   const enc = typeof ref === 'string' ? await savedEncounter(ref) : { entries: ref ?? [] };
-  return (await load(E)).awardXp(enc.entries, { level: opts.level ?? enc.level ?? 1, outcome: opts.outcome ?? 'vitoria', members: opts.members?.map(a => resolveActor(a)) ?? null });
+  return (await load(E)).awardXp(enc.entries, { level: opts.level ?? enc.level ?? 1, outcome: opts.outcome ?? 'vitoria', mode: opts.mode ?? 'criatura', members: opts.members?.map(a => resolveActor(a)) ?? null });
 }
 
 /* ---------- mesa ---------- */
@@ -384,7 +388,7 @@ const msJornada = async (refs, opts = null) => {
 };
 const msComplexo = async (refs, id = '', opts = {}) => {
   const C = await load('./perigos/complexos-actions.js');
-  return id ? C.startComplexHazard(msRefs(refs), id, { extra: opts.percebeu ? msRefs(opts.percebeu) : [] }) : C.setupComplex(msRefs(refs));
+  return id ? C.startComplexHazard(msRefs(refs), id, { extra: opts.percebeu ? msRefs(opts.percebeu) : [], size: Number(opts.tamanho) || 0 }) : C.setupComplex(msRefs(refs));
 };
 const msMasmorra = async (refs, opts = {}) => (await load('./perigos/masmorra-actions.js')).startDungeon(msRefs(refs), opts);
 const msInteligente = async categoria => (await load('./mestre/itens-actions.js')).rollSmartItem(categoria);
@@ -444,6 +448,8 @@ export function apiEntries(base = {}) {
     ['fabricacao.recipes', recipes, 'recipes() → catálogo de receitas dos compêndios.'],
     ['fabricacao.foods', foods, 'foods(actor?) → comidas no inventário e o benefício de cada uma.'],
     ['fabricacao.eat', eat, 'eat(actor, item) come uma unidade (nome, id ou item).'],
+    ['fabricacao.avariar', async item => (await load('./fabricacao/avaria-actions.js')).damageItem(item), 'avariar(item) deixa avariado (−5); de novo, destruído (Ameaças de Arton p. 375).'],
+    ['fabricacao.restaurar', async item => (await load('./fabricacao/avaria-actions.js')).restoreItem(item), 'restaurar(item) tira a condição avariado ou destruído.'],
     ['fabricacao.clearFood', clearFood, 'clearFood(actor?) encerra as refeições do dia.'],
     ['fabricacao.servico', servico, "servico(actor, 'stay'|'fare'|'healer'|'spell', { stay: 'comum'|'confortavel'|'luxuosa', care, fare: 'terrestre'|'maritima'|'aerea'|'mensageiro', km, pm }) paga o serviço; a estadia já faz o descanso."],
     ['fabricacao.craftList', craftList, 'craftList(actor, [{ uuid } | { spellId, kind: pergaminho|pocao }, two?, fast?], { pay, advance }) fabrica a lista e posta um cartão.'],
@@ -483,10 +489,12 @@ export function apiEntries(base = {}) {
 
     ['encontros.open', opener('./encontros/encontros-app.js', 'openEncontros'), 'Encontros.'],
     ['encontros.list', encontrosList, 'list() → encontros salvos.', true],
-    ['encontros.summary', encontrosSummary, 'summary(nome ou entradas, { level, characters }) → ND, dificuldade e XP.'],
+    ['encontros.summary', encontrosSummary, "summary(nome ou entradas, { level, characters, mode: 'criatura'|'encontro' }) → ND, dificuldade e XP."],
     ['encontros.place', encontrosPlace, 'place(nome ou entradas, { hidden, combat }) põe os tokens na cena.', true],
     ['encontros.outraRaca', encontrosRace, 'outraRaca(ator ou uuid, raça, { choice, from }) → cópia da ameaça com a raça trocada (Guia de NPCs, p. 67–68).', true],
-    ['encontros.awardXp', encontrosXp, 'awardXp(nome ou entradas, { outcome }) dá a XP ao grupo.', true],
+    ['encontros.awardXp', encontrosXp, "awardXp(nome ou entradas, { outcome, mode: 'criatura'|'encontro' }) dá a XP ao grupo.", true],
+    ['encontros.recursos', encontrosResources, 'recursos(nome ou entradas) sorteia o recurso natural de cada ameaça (Ameaças de Arton p. 401).', true],
+    ['encontros.aleatorio', async (opts = {}) => (await load(E)).rollRandomEncounter(opts), 'aleatorio({ misses: 0, level: 1 }) rola o dado de encontro e a linha da tabela (Ameaças de Arton p. 422).', true],
 
     ['mesa.undo', mesaUndo, 'undo(mensagem?) desfaz o cartão de dano (sem nada: o último).'],
 
@@ -563,7 +571,7 @@ export function apiEntries(base = {}) {
     ['mestre.perseguicao', msPerseguir, 'perseguicao(alvos) monta uma perseguição com as criaturas.', true],
     ['mestre.testeEstendido', msEstendido, "testeEstendido(alvos, { title, cd: 20, need: 5, skills: ['sobr'], step, failStep, damage: '3d6' }) posta o teste estendido; sem opções abre a janela; sem skills é aberto.", true],
     ['mestre.jornada', msJornada, "jornada(alvos, { need: 3|5|7, cd: 15|20|25|30 }) posta a Jornada pelos ermos (teste estendido aberto); sem opções abre a janela.", true],
-    ['mestre.perigoComplexo', msComplexo, "perigoComplexo(alvos, 'avalanche'|'sala'|'tempestade'|'vento'|'pantano'|'cataclismo', { percebeu: alvos }) posta o perigo por rodadas; sem o nome abre a janela.", true],
+    ['mestre.perigoComplexo', msComplexo, "perigoComplexo(alvos, 'avalanche'|'sala'|'tempestade'|'vento'|'pantano'|'cataclismo'|'biblioteca'|'briga'|'ciclone'|'construcao'|'grama'|'esgoto'|'labirinto'|'naufragio'|'pesquisa'|'areia', { percebeu: alvos, tamanho: 0 }) posta o perigo por rodadas; tamanho é a posição na lista de tamanhos; sem o nome abre a janela.", true],
     ['mestre.masmorra', msMasmorra, 'masmorra(alvos, { nome }) posta o cartão de exploração: encontro, barulho, tempo e noite de sono.', true],
     ['mestre.itemInteligente', msInteligente, "itemInteligente('menor'|'medio'|'maior'|'artefato') sorteia atributos, sentidos, poderes, PM e ego.", true],
     ['mestre.amaldicoar', msAmaldicoar, "amaldicoar(item, 'temeraria'?) põe uma maldição no item (sem nome: sorteia); amaldicoar(item, false) tira todas.", true],

@@ -13,6 +13,7 @@ import { grantTemp } from '../core/temporarios.js';
 import { patamar } from '../bases/bases-rules.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { chatCard, postCard } from '../ui/chat.js';
+import { installAmeacasMorte } from './ameacas-morte.js';
 import { dyingState, fallDown, deathDC, deathOutcome, OUTCOME_TEXT, injuryChanges, healInjuries, woundAttr, DEFY, BOOK } from './morte-rules.js';
 
 export const DEATH_FLAG = 'morte';
@@ -236,6 +237,7 @@ let installed = false;
 export function installMorte() {
   if (installed) return;
   installed = true;
+  installAmeacasMorte();
   registerGmAction('combate.morte', (payload, user) => resolveCard(payload ?? {}, user));
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorate(message, html); } catch (error) { log(error); } });
   Hooks.on(hookName('turnStart'), p => {

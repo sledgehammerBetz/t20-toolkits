@@ -143,6 +143,33 @@ export function mestreBatch(context) {
       assert.lengthOf(P.activeHazards(ana), 0);
     });
 
+    it('Ameaças de Arton: perigos com id único e os 10 perigos complexos começam', async () => {
+      const P = await tk('perigos/perigos-rules.js'), T = await tk('perigos/complexos-ameacas-rules.js');
+      const ids = P.HAZARDS.map(h => h.id);
+      assert.lengthOf(new Set(ids), ids.length);
+      const C = await tk('perigos/complexos-actions.js');
+      for (const id of Object.keys(T.THREATS)) {
+        const message = await C.startComplexHazard([ana.uuid], id);
+        assert.isOk(C.complexOf(message), id);
+        await message.delete();
+      }
+    });
+
+    it('item avariado: −5, destruído na segunda vez e restaurado', async () => {
+      const V = await tk('fabricacao/avaria-actions.js');
+      const [arma] = await ana.createEmbeddedDocuments('Item', [{ name: '[Teste] Espada avariada', type: 'arma' }]);
+      assert.strictEqual(await V.damageItem(arma), 'avariado');
+      assert.strictEqual(arma.effects.contents[0].changes[0].value, '-5');
+      assert.strictEqual(await V.damageItem(arma), 'destruido');
+      assert.strictEqual(arma.effects.size, 0);
+      assert.isTrue(await V.restoreItem(arma));
+      assert.strictEqual(V.damageOf(arma), '');
+      await arma.delete();
+      const M2 = await tk('combate/ameacas-morte.js');
+      assert.strictEqual(M2.threatFate('lackey', 2), 'morto');
+      assert.strictEqual(M2.threatFate('solo', 2), 'vivo');
+    });
+
     it('nomes: sorteio por raça sem repetir e token de NPC renomeado', async function () {
       const N = await tk('mestre/nomes-rules.js');
       const five = N.rollNames('goblin', { gender: 'f', count: 5 });

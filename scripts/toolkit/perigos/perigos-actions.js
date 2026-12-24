@@ -18,6 +18,7 @@ import { postSaveRequest, targetRow } from '../testes/testes-actions.js';
 import { chatCard, chatFlavor } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { hazard as findHazard, fallDice, trackState, trackDC, nextTrack, trackText } from './perigos-rules.js';
+import { CHAOS, curseChanges, redPhenomena } from './ameacas-rules.js';
 import { installEstendido } from './estendido-actions.js';
 import { installComplexos } from './complexos-actions.js';
 import { installMasmorra } from './masmorra-actions.js';
@@ -32,7 +33,10 @@ const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: s�
 const hazard = id => findHazard(id, { oldHunger: getTableRules().hungerWeak });
 const actorOf = async uuid => { const doc = await fromUuid(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
 const stateOf = (actor, id) => actor?.flags?.[MODULE_ID]?.[FLAG]?.[id] ?? null;
-const conditionName = id => { const s = CONFIG.statusEffects?.find?.(e => e.id === id); return s ? game.i18n.localize(s.name ?? id) : id; };
+const condList = text => String(text ?? '').split(' ').filter(Boolean);
+const conditionName = ids => condList(ids).map(id => { const s = CONFIG.statusEffects?.find?.(e => e.id === id); return s ? game.i18n.localize(s.name ?? id) : id; }).join(' e ');
+const die = n => Math.floor(CONFIG.Dice.randomUniform() * n) + 1;
+const inflict = async (actor, ids, options) => { for (const id of condList(ids)) if (!actor.statuses?.has?.(id)) await applyCondition(actor, id, options); };
 const card = (title, rows, { tone = 'warning', note = '' } = {}) => ChatMessage.create({ speaker: { alias: 'Mestre' }, content: chatCard({ tool: 'mestre', tone, title, rows, note }) });
 
 /* ---------- disparar ---------- */
@@ -60,6 +64,7 @@ async function rollDamage(formula, h) {
 export async function triggerHazard(uuids = [], id, { metros = 0, cd = 0 } = {}) {
   requireGM();
   const base = hazard(id);
+  if (base?.table) return triggerRed(uuids, base);
   const h = base?.save && cd ? { ...base, save: { ...base.save, cd } } : base;
   if (!h) throw new Error(`T20 Toolkit: perigo desconhecido: ${id}.`);
   let targets = [];
@@ -75,19 +80,52 @@ export async function triggerHazard(uuids = [], id, { metros = 0, cd = 0 } = {})
     const d = await new Roll('1d100').evaluate();
     if (d.total > h.chance) { await card(h.label, [['Chance', `${d.total} em d100: nada acontece`]], { tone: 'info' }); return { count: 0, skipped }; }
   }
-  if (h.one) targets = [targets[Math.floor(Math.random() * targets.length)]];
+  if (h.one) targets = [targets[die(targets.length) - 1]];
+  if (h.each) {
+    const hit = targets.filter(() => die(100) <= h.each);
+    if (!hit.length) { await card(h.label, [['Chance', `${h.each}% cada: ninguém foi atingido`]], { tone: 'info' }); return { count: 0, skipped }; }
+    targets = hit;
+  }
+  if (h.check) { await runCheck(h, targets); return { count: targets.length, skipped }; }
   if (h.track) await postTrackTests(h, targets);
   else await postInstant(h, targets, metros);
   return { count: targets.length, skipped };
+}
+
+/** Sorteia o fenômeno rubro da hora e dispara o que sair. */
+async function triggerRed(uuids, h) {
+  const list = redPhenomena(die).map(hazard);
+  const time = async text => { const m = /^\d+d\d+/.exec(text ?? ''); return m ? text.replace(m[0], String((await new Roll(m[0]).evaluate()).total)) : ''; };
+  const rows = [];
+  for (const x of list) rows.push([x.label.replace(' (rodada)', ''), await time(x.lasts)]);
+  await card('Fenômeno rubro', rows.length ? rows.map(([k, v]) => [k, v ? `dura ${v}` : 'até dois testes seguidos']) : [['Resultado', 'nenhum fenômeno']], { note: list.length ? h.note : '' });
+  let count = 0;
+  const skipped = [];
+  for (const x of list) { const r = await triggerHazard(uuids, x.id); count = Math.max(count, r.count); skipped.push(...r.skipped); }
+  return { count, skipped };
+}
+
+/** Teste de perícia no gelo: quem falha rola 1d4; com 1 o gelo cede, senão cai e desliza. */
+async function runCheck(h, targets) {
+  const rows = [];
+  for (const { actor } of targets) {
+    const r = await rollAsOwner(actor, { formula: `1d20 ${bonusText(skillBonus(actor, h.check.key))}`, tool: 'mestre', title: h.label, label: 'Acrobacia', dc: h.check.cd });
+    if (r.success) { rows.push([actor.name, 'passou']); continue; }
+    const n = die(4);
+    if (n > 1) await inflict(actor, 'caido', { duracao: 'permanente' });
+    rows.push([actor.name, n === 1 ? 'o gelo cedeu: afundou na água' : `caiu e deslizou ${metersText(n)}`]);
+  }
+  await card(h.label, rows, { note: h.note });
 }
 
 async function postInstant(h, targets, metros) {
   const dice = h.meters ? fallDice(metros, h.meters) : 0;
   if (h.meters && !dice) throw new Error(h.meters === 'water' ? 'Queda de menos de 7,5 m na água não causa dano.' : 'Informe a altura em metros (1,5 ou mais).');
   const formula = h.meters ? `${dice}d6[impacto]` : h.damage ?? '';
-  const note = h.note ?? '';
   for (let i = 0; i < (h.times ?? 1); i++) {
     const dmg = formula ? await rollDamage(formula, h) : null;
+    const eights = h.manaOn && dmg ? dmg.roll.dice.flatMap(d => d.results).filter(r => r.result === h.manaOn).length * 2 : 0;
+    const note = [h.note ?? '', eights ? `Perde também ${eights} PM (metade se passar).` : ''].filter(Boolean).join(' ');
     if (h.save) {
       await postSaveRequest({
         ...h.save, itemName: h.label, sourceName: 'Mestre', hazard: h.id, text: [h.cond ? conditionName(h.cond) : '', note].filter(Boolean).join('. '),
@@ -98,7 +136,9 @@ async function postInstant(h, targets, metros) {
     for (const { actor } of targets) {
       if (dmg) await actor.applyDamageV2(dmg.roll, 1);
       if (h.cond) await hurt(actor, h);
+      if (h.curse) await layCurse(actor, h);
     }
+    if (h.curse) continue;
     await card(h.label, [['Atingidos', targets.map(t => t.actor.name).join(', ')], ['Dano', dmg ? String(dmg.roll.total) : ''], ['Altura', h.meters ? `${metros} m` : ''], ['Condição', h.cond ? conditionName(h.cond) : '']], { note });
   }
 }
@@ -139,22 +179,27 @@ async function settleTrack(actor, h, passed) {
   if (h.disease && !before) {
     if (passed) return;
     await actor.update({ [`${path}.${h.id}`]: trackState() });
-    await card(`${actor.name} contraiu ${h.label.toLowerCase()}`, [['Efeito', 'nenhum ainda'], ['Teste', `Fortitude CD ${h.track.cd} no início de cada dia`], ['Cura', `${h.track.cure} testes seguidos`]]);
+    await card(`${actor.name} contraiu ${h.label.toLowerCase()}`, [['Efeito', 'nenhum ainda'], ['Teste', `Fortitude CD ${h.track.cd} no início de cada dia`], ['Cura', h.track.magicOnly ? h.track.cureNote ?? 'só por magia; passar apenas segura a doença' : `${h.track.cure} testes seguidos`]]);
     return;
   }
   const r = nextTrack(h, before, passed, { has: id => !!actor.statuses?.has?.(id) });
   await actor.update(r.state ? { [`${path}.${h.id}`]: r.state } : { [`${path}.-=${h.id}`]: null });
-  if (r.clear) await removeCondition(actor, r.clear, { motivo: h.label });
-  if (r.effect.cond && !actor.statuses?.has?.(r.effect.cond)) await applyCondition(actor, r.effect.cond, { duracao: h.track.hold ? 'permanente' : '1 dia' });
+  for (const id of [...condList(r.clear), ...(r.cured && before?.entrada ? [before.entrada] : [])]) await removeCondition(actor, id, { motivo: h.label });
+  await inflict(actor, r.effect.cond, { duracao: h.track.hold ? 'permanente' : '1 dia' });
   let lost = 0;
   if (r.effect.damage) {
     const { roll } = await rollDamage(r.effect.damage, h);
     await actor.applyDamageV2(roll, 1);
     lost = roll.total;
   }
-  if (r.cured) await card(`${actor.name} se curou`, [['Doença', h.label]], { tone: 'success' });
-  else if (r.effect.cond || lost || r.effect.notes.length) {
-    await card(`${h.label}: ${actor.name}`, [['Condição', r.effect.cond ? conditionName(r.effect.cond) : ''], [/perda/.test(r.effect.damage) ? 'Perde' : 'Dano', lost ? `${lost} PV` : '']], { tone: 'error', note: r.effect.notes.join(' ') });
+  let mana = 0;
+  if (r.effect.pm) {
+    mana = (await new Roll(r.effect.pm).evaluate()).total;
+    await actor.spendMana(mana, 0, false);
+  }
+  if (r.cured) await card(`${actor.name} ${h.disease ? 'se curou' : 'se livrou'}`, [[h.disease ? 'Doença' : 'Perigo', h.label]], { tone: 'success' });
+  else if (r.effect.cond || lost || mana || r.effect.notes.length) {
+    await card(`${h.label}: ${actor.name}`, [['Condição', r.effect.cond ? conditionName(r.effect.cond) : ''], [/perda/.test(r.effect.damage) ? 'Perde' : 'Dano', [lost ? `${lost} PV` : '', mana ? `${mana} PM` : ''].filter(Boolean).join(' e ')]], { tone: 'error', note: r.effect.notes.join(' ') });
   }
 }
 
@@ -167,7 +212,32 @@ function onSaveResult(p) {
 }
 
 /** Condição do perigo; com `stack`, quem já a tinha recebe a pior. */
-const hurt = (actor, h) => applyCondition(actor, h.stack && (actor.statuses?.has?.(h.cond) || actor.statuses?.has?.(h.stack)) ? h.stack : h.cond, h.duracao ? { duracao: h.duracao } : {});
+const hurt = (actor, h) => (h.cond.includes(' ') ? inflict : applyCondition)(actor, h.stack && (actor.statuses?.has?.(h.cond) || actor.statuses?.has?.(h.stack)) ? h.stack : h.cond, h.duracao ? { duracao: h.duracao } : {});
+
+/** Maldição: um efeito na ficha com o que dá para automatizar, e o resto escrito nele. Refazer troca o anterior. */
+async function layCurse(actor, h) {
+  const old = [...(actor.effects ?? [])].filter(e => e.flags?.[MODULE_ID]?.maldicao === h.id);
+  if (old.length) await actor.deleteEmbeddedDocuments('ActiveEffect', old.map(e => e.id));
+  const worn = [...(actor.items ?? [])].filter(i => i.type === 'equipamento' && i.system?.equipado);
+  const shield = worn.some(i => i.system?.tipo === 'escudo'), armor = worn.some(i => i.system?.tipo !== 'escudo' && ['leve', 'pesada'].includes(i.system?.tipo));
+  const atributos = Object.fromEntries(Object.entries(actor.system?.atributos ?? {}).map(([k, a]) => [k, Number(a?.value) || 0]));
+  const turn = h.curse.turns ? die(h.curse.turns.length) : 0;
+  const text = [turn ? CHAOS[turn - 1] : '', h.curse.text, `Remover: ${h.curse.remove}`].filter(Boolean).join(' ');
+  await actor.createEmbeddedDocuments('ActiveEffect', [{
+    name: `Maldição: ${h.label.replace('Maldição do ', '')}`, img: 'icons/svg/skull.svg', description: `<p>${escapeHtml(text)}</p>`,
+    changes: curseChanges(h, { atributos, armor, shield }), flags: { [MODULE_ID]: { maldicao: h.id } }
+  }]);
+  if (turn) await inflict(actor, h.curse.turns[turn - 1], { duracao: 'permanente' });
+  await card(`${h.label}: ${actor.name}`, [], { tone: 'error', note: text });
+}
+
+/** Maldições que cobram um preço por dia: o mestre aplica o que saiu no sorteio. */
+async function curseDay(actor) {
+  for (const e of actor.effects ?? []) {
+    const h = hazard(e.flags?.[MODULE_ID]?.maldicao ?? '');
+    if (h?.curse?.daily) await card(`${h.label}: ${actor.name}`, [['Perde para sempre', `1 de ${h.curse.daily[die(h.curse.daily.length) - 1]}`]], { tone: 'error', note: 'Ajuste o atributo na ficha.' });
+  }
+}
 
 async function settle(actor, h, passed) {
   if (h.track) return settleTrack(actor, h, passed);
@@ -175,9 +245,15 @@ async function settle(actor, h, passed) {
     if (!passed) return Number(actor.system?.attributes?.pv?.value) > -1 ? actor.update({ [PV]: -1 }) : null;
     return actor.applyDamageV2((await rollDamage(h.death, h)).roll, 1);
   }
+  const part = passed ? h.pass : h.fail;
+  if (part?.damage) await actor.applyDamageV2((await rollDamage(part.damage, h)).roll, 1);
+  if (part?.floor && Number(actor.system?.attributes?.pv?.value) > part.floor) await actor.update({ [PV]: part.floor });
+  if (part?.cond) await applyCondition(actor, part.cond, { duracao: part.duracao });
   if (passed) return null;
+  if (h.random) return applyCondition(actor, h.random[die(h.random.length) - 1], { duracao: h.duracao });
   if (h.tests) return painEffect(actor, h);
-  return h.cond ? hurt(actor, h) : null;
+  if (h.cond) await hurt(actor, h);
+  return h.curse ? layCurse(actor, h) : null;
 }
 
 /** O perigo acabou (comeu, dormiu, saiu do frio, foi curado): apaga o andamento e as condições dele. */
@@ -190,7 +266,7 @@ export async function endHazard(uuids = [], id) {
     if (!raw) continue;
     const s = trackState(raw);
     await actor.update({ [`flags.${MODULE_ID}.${FLAG}.-=${id}`]: null });
-    for (const c of [s.cond, s.entrada]) if (c) await removeCondition(actor, c, { motivo: hazard(id)?.label ?? '' });
+    for (const c of [...condList(s.cond), s.entrada]) if (c) await removeCondition(actor, c, { motivo: hazard(id)?.label ?? '' });
     n += 1;
   }
   return n;
@@ -207,6 +283,7 @@ async function onDayPass(p) {
   for (const t of (globalThis.canvas?.scene ?? game.scenes?.viewed)?.tokens ?? []) if (t.actor?.isToken) actors.set(t.uuid, t.actor);
   const sick = new Map();
   for (const [uuid, actor] of actors) {
+    await curseDay(actor);
     for (const { id } of activeHazards(actor)) if (hazard(id).disease) sick.set(id, [...(sick.get(id) ?? []), { uuid, actor }]);
   }
   for (const [id, targets] of sick) await postTrackTests(hazard(id), targets);

@@ -18,7 +18,7 @@ import {
 } from './encontros-rules.js';
 import {
   getStore, saveEncounter, deleteEncounter, threatIndex, invalidateThreats, filterThreats, summarize, toThreat,
-  placeEncounter, rollEncounterTreasure, openTreasureInGrupo, awardXp, postEncounter
+  placeEncounter, rollEncounterTreasure, rollResources, rollRandomEncounter, openTreasureInGrupo, awardXp, postEncounter
 } from './encontros-actions.js';
 import { askRace, canChangeRace } from './raca-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -47,6 +47,8 @@ export class EncontrosApp extends ApplicationV2 {
       suggest: EncontrosApp.#onSuggest,
       place: EncontrosApp.#onPlace,
       treasure: EncontrosApp.#onTreasure,
+      resources: EncontrosApp.#onResources,
+      randomEncounter: EncontrosApp.#onRandom,
       xp: EncontrosApp.#onXp,
       save: EncontrosApp.#onSave,
       clear: EncontrosApp.#onClear,
@@ -68,7 +70,7 @@ export class EncontrosApp extends ApplicationV2 {
     this.enc = { id: null, name: 'Encontro', entries: [], level: party.level, characters: party.characters };
     this.ui = {
       view: view ?? 'montar', text: '', ndMin: '', ndMax: '', role: '', tipo: '', source: '', env: '', subtipo: '',
-      target: String(party.level), structure: 'solo', hidden: true, combat: true, treasureMode: 'criatura', outcome: 'vitoria'
+      target: String(party.level), structure: 'solo', hidden: true, combat: true, treasureMode: 'criatura', outcome: 'vitoria', misses: 0
     };
     this.threats = null;
     this.loading = null;
@@ -171,7 +173,7 @@ export class EncontrosApp extends ApplicationV2 {
 
   #renderEncounter() {
     const enc = this.enc;
-    const sum = summarize(enc.entries, { level: enc.level, characters: enc.characters, outcome: this.ui.outcome });
+    const sum = summarize(enc.entries, { level: enc.level, characters: enc.characters, outcome: this.ui.outcome, mode: this.ui.treasureMode });
     const diff = difficulty(sum.nd, enc.level);
     const conta = sum.groups.length > 1 ? `Conta (AdA p. 9): base ${ndLabel(sum.base)}${sum.groups.slice(1).map(g => ` + grupo ND ${ndLabel(g.nd)}`).join('')} → ${ndLabel(sum.nd)}.` : '';
     const head = `<div class="t20tk-en-party" data-en-party>
@@ -202,7 +204,8 @@ export class EncontrosApp extends ApplicationV2 {
       </div>
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="treasure" ${disabled}><i class="fa-solid fa-coins" inert></i> Rolar tesouro</button>
-        <label class="t20tk-pl-field"><select name="treasureMode">${opt('criatura', 'uma rolagem por criatura', this.ui.treasureMode)}${opt('encontro', 'uma rolagem pelo ND do encontro', this.ui.treasureMode)}</select></label>
+        <label class="t20tk-pl-field" title="Pelo ND do encontro: XP e tesouro numa conta só (Ameaças de Arton p. 376)"><select name="treasureMode">${opt('criatura', 'tesouro e XP por criatura', this.ui.treasureMode)}${opt('encontro', 'tesouro e XP pelo ND do encontro', this.ui.treasureMode)}</select></label>
+        <button type="button" class="t20tk-ui-button" data-action="resources" ${disabled} title="Regra opcional: o que dá para extrair de cada criatura (Ameaças de Arton p. 401)"><i class="fa-solid fa-bone" inert></i> Recursos naturais</button>
       </div>
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="xp" ${disabled}><i class="fa-solid fa-star" inert></i> Dar XP ao grupo</button>
@@ -211,6 +214,7 @@ export class EncontrosApp extends ApplicationV2 {
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="save" ${disabled}><i class="fa-solid fa-floppy-disk" inert></i> ${enc.id ? 'Salvar' : 'Salvar encontro'}</button>
         <button type="button" class="t20tk-ui-button" data-action="chat" ${disabled}><i class="fa-solid fa-comment" inert></i> Mostrar no chat (mestre)</button>
+        <button type="button" class="t20tk-ui-button" data-action="randomEncounter" title="1d20, +1 por rolagem sem encontro; com 20, sai a linha da tabela (Ameaças de Arton p. 422)"><i class="fa-solid fa-dice-d20" inert></i> Dado de encontro${this.ui.misses ? ` (+${this.ui.misses})` : ''}</button>
         <button type="button" class="t20tk-ui-button" data-action="clear"><i class="fa-solid fa-file" inert></i> Novo</button>
       </div>
     </div>`;
@@ -262,7 +266,7 @@ export class EncontrosApp extends ApplicationV2 {
       const t = ev.target;
       if (t.type === 'checkbox') this.ui[t.name] = t.checked;
       else if (t.name) this.ui[t.name] = t.value;
-      if (t.name === 'outcome') this.render();
+      if (['outcome', 'treasureMode'].includes(t.name)) this.render();
     });
     el.querySelector('[data-en-entries]')?.addEventListener('change', ev => {
       const row = ev.target.closest('[data-en-idx]');
@@ -374,15 +378,23 @@ export class EncontrosApp extends ApplicationV2 {
     this.render();
   }
 
+  static async #onResources() { await this.#run(() => rollResources(this.enc.entries)); }
+
+  static async #onRandom() {
+    const r = await this.#run(() => rollRandomEncounter({ misses: this.ui.misses, level: this.enc.level }));
+    if (r) this.ui.misses = r.hit ? 0 : this.ui.misses + 1;
+    this.render();
+  }
+
   static async #onXp(event, target) {
-    const sum = summarize(this.enc.entries, { level: this.enc.level, characters: this.enc.characters, outcome: this.ui.outcome });
+    const sum = summarize(this.enc.entries, { level: this.enc.level, characters: this.enc.characters, outcome: this.ui.outcome, mode: this.ui.treasureMode });
     const ok = await toolkitDialog().confirm({
       window: { title: 'Dar XP ao grupo' },
       content: `<p>Dar ${sum.xp.total.toLocaleString('pt-BR')} XP (${OUTCOMES.find(o => o.id === this.ui.outcome)?.label.toLowerCase()}) divididos entre os membros do grupo?</p>`
     });
     if (!ok) return;
     target.disabled = true;
-    const xp = await this.#run(() => awardXp(this.enc.entries, { level: this.enc.level, outcome: this.ui.outcome }));
+    const xp = await this.#run(() => awardXp(this.enc.entries, { level: this.enc.level, outcome: this.ui.outcome, mode: this.ui.treasureMode }));
     if (xp) ui.notifications.info(`Cada membro recebeu ${xp.each.toLocaleString('pt-BR')} XP.`);
     this.render();
   }

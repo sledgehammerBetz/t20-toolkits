@@ -9,7 +9,7 @@ import { readPack, writePack } from '../core/pack-cache.js';
 import { postCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
 import {
-  ndValue, ndLabel, tier, TIER_LABELS, encounterNd, encounterNdOf, rewardNdOf, encounterXp, treasureRequests, treasureKind,
+  ndValue, ndLabel, tier, TIER_LABELS, encounterNd, encounterNdOf, rewardNdOf, encounterXp, treasureRequests, treasureKind, naturalResource, randomEncounter,
   chefePlan, bandoPlan, multiplyFormula, describe, ARENAS, RECURSOS, SIZE_LABELS, SIZE_SQUARES, BANDO_COMPS, OUTCOMES,
   subtypesOf, moveMeters, fitsEnvironment, recursosFor
 } from './encontros-rules.js';
@@ -130,9 +130,9 @@ export function filterThreats(list, f = {}) {
 /* ---------- resumo do encontro ---------- */
 
 /** { nd, base, groups, difficulty-ready numbers, xp } do encontro atual. */
-export function summarize(entries, { level = 1, characters = 4, outcome = 'vitoria' } = {}) {
+export function summarize(entries, { level = 1, characters = 4, outcome = 'vitoria', mode = 'criatura' } = {}) {
   const calc = encounterNd(entries.map(e => ({ nd: encounterNdOf(e), qty: e.qty })));
-  return { ...calc, xp: encounterXp(entries, { level, characters, outcome }) };
+  return { ...calc, xp: encounterXp(entries, { level, characters, outcome, mode, encounter: calc.nd }) };
 }
 
 /* ---------- fichas: Chefe Final e Bando ---------- */
@@ -366,12 +366,13 @@ export async function rollEncounterTreasure(entries, { mode = 'criatura' } = {})
   const rolls = [];
   const extras = [];
   for (const r of reqs) {
+    if (r.extra) extras.push(`${r.label}: ${r.extra}`);
+    if (!r.count) continue;
     const res = await rollTreasure({ nd: r.nd, kind: r.kind, count: r.count });
     rolls.push(...res.rolls.map(x => ({ ...x, text: `${r.label} — ${x.text}` })));
-    if (r.extra) extras.push(`${r.label}: ${r.extra}`);
   }
   if (extras.length) rolls.push({ column: 'itens', d: '—', text: 'Tesouro especial da ficha (extrair à mão)', entries: extras.map(t => ({ kind: 'text', name: t })) });
-  return { nd: `do encontro (ND ${ndLabel(calc.nd)})`, kind: mode === 'encontro' ? 'padrao' : 'varios', count: reqs.reduce((s, r) => s + r.count, 0), rolls };
+  return { nd: `do encontro (ND ${ndLabel(calc.nd)})`, kind: mode === 'encontro' ? reqs[0]?.kind ?? 'padrao' : 'varios', count: reqs.reduce((s, r) => s + r.count, 0), rolls };
 }
 
 /** Abre o Grupo na aba Tesouro com o resultado, para escolher o 2D e entregar no estoque ou numa ficha. */
@@ -385,19 +386,42 @@ export async function openTreasureInGrupo(result) {
   return app;
 }
 
+/** Cartão do mestre com o recurso natural de cada ameaça do encontro (AdA p. 401). Devolve as linhas. */
+export async function rollResources(entries) {
+  const items = [];
+  for (const e of entries) {
+    const r = naturalResource({ tipo: e.tipo, nd: rewardNdOf(e), size: e.size }, (await new Roll('1d6').evaluate()).total);
+    const qty = Math.max(1, Math.floor(num(e.qty)) || 1);
+    items.push(r ? { name: `${e.name}: ${r.id === 'carapaca' ? 'carapaça' : r.id} ×${r.qty * qty}`, note: `Extrair: 1 hora e Sobrevivência ou Ofício CD ${r.cd}, por criatura. Vale T$ ${r.value.toLocaleString('pt-BR')} para ${r.use}. ${r.text}` } : { name: e.name, note: 'Minúscula: não rende recursos.' });
+  }
+  await postCard(null, { whisper: 'gm', tool: 'encontros', title: 'Recursos naturais', items, note: 'Ameaças de Arton p. 401, regra opcional. Incorpórea usa a linha de espírito. Falhou no teste, o recurso estraga.' });
+  return items;
+}
+
+/** Dado de encontro aleatório, só para o mestre. Devolve o resultado de randomEncounter. */
+export async function rollRandomEncounter({ misses = 0, level = 1 } = {}) {
+  const r = randomEncounter({ misses, level }, n => Math.floor(CONFIG.Dice.randomUniform() * n) + 1);
+  await postCard(null, {
+    whisper: 'gm', tool: 'encontros', tone: r.hit ? 'warning' : 'info', title: r.hit ? 'Encontro aleatório!' : 'Nenhum encontro',
+    rows: [['1d20', `${r.roll}${misses ? ` + ${misses}` : ''} = ${r.total}`], ...(r.hit ? [['Linha da tabela', `${r.result} (d% ${r.d100}${r.result > r.d100 ? ` + ${r.result - r.d100} do patamar` : ''})`]] : [])],
+    note: r.rhandomm ? 'O Rhandomm aparece no lugar do encontro!' : r.hit ? 'Veja a linha na tabela do terreno, Ameaças de Arton p. 423 a 431.' : 'A próxima rolagem soma mais 1.'
+  });
+  return r;
+}
+
 /** Dá a XP do encontro aos membros do grupo (JdA p. 326). */
-export async function awardXp(entries, { level = 1, outcome = 'vitoria', members = null } = {}) {
+export async function awardXp(entries, { level = 1, outcome = 'vitoria', members = null, mode = 'criatura' } = {}) {
   if (!game.user?.isGM) throw new Error('Só o mestre dá XP.');
   const list = members ?? (await import('../grupo/grupo-actions.js')).groupMembers();
   if (!list.length) throw new Error('O grupo não tem membros (janela Grupo).');
-  const xp = encounterXp(entries, { level, characters: list.length, outcome });
+  const { xp } = summarize(entries, { level, characters: list.length, outcome, mode });
   for (const a of list) await a.update({ 'system.attributes.nivel.xp.value': num(a.system?.attributes?.nivel?.xp?.value) + xp.each });
   const o = OUTCOMES.find(x => x.id === outcome);
   await postCard(null, {
     tool: 'encontros', tone: 'success', title: 'Experiência do encontro', subtitle: o?.label ?? '',
     rows: [['Total', `${xp.total.toLocaleString('pt-BR')} XP`], ['Para cada um', `${xp.each.toLocaleString('pt-BR')} XP`]],
     items: xp.rows.map(r => ({ name: `${r.name}${r.qty > 1 ? ` ×${r.qty}` : ''}`, note: r.irrelevant ? `ND ${ndLabel(r.nd)}: irrelevante para o grupo` : `ND ${ndLabel(r.nd)}: ${r.xp.toLocaleString('pt-BR')} XP` })),
-    note: 'ND × 1.000 ÷ personagens (Tormenta20 JdA, p. 326).'
+    note: mode === 'encontro' ? 'ND do encontro × 1.000 ÷ personagens (Ameaças de Arton, p. 376).' : 'ND × 1.000 ÷ personagens (Tormenta20 JdA, p. 326).'
   });
   return xp;
 }

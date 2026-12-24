@@ -82,6 +82,8 @@ Voltar ao [guia](GUIA.md).
 | `fabricacao.recipes` | recipes() → catálogo de receitas dos compêndios. |
 | `fabricacao.foods` | foods(actor?) → comidas no inventário e o benefício de cada uma. |
 | `fabricacao.eat` | eat(actor, item) come uma unidade (nome, id ou item). |
+| `fabricacao.avariar` | avariar(item) deixa o item avariado (−5); de novo, destruído (Ameaças de Arton p. 375). |
+| `fabricacao.restaurar` | restaurar(item) tira a condição avariado ou destruído. |
 | `fabricacao.clearFood` | clearFood(actor?) encerra as refeições do dia. |
 | `fabricacao.servico` | servico(actor, 'stay' \| 'fare' \| 'healer' \| 'spell', { stay: 'comum' \| 'confortavel' \| 'luxuosa', care, fare: 'terrestre' \| 'maritima' \| 'aerea' \| 'mensageiro', km, pm }): paga o serviço. A estadia já faz o descanso. |
 | `fabricacao.craftList` | craftList(actor, [{ uuid } \| { spellId, kind: pergaminho\|pocao }, two?, fast?], { pay, advance }) fabrica a lista e posta um cartão. |
@@ -162,10 +164,12 @@ Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', 
 |---|---|
 | `encontros.open` | Encontros. |
 | `encontros.list` | list() → encontros salvos. **mestre** |
-| `encontros.summary` | summary(nome ou entradas, { level, characters }) → ND, dificuldade e XP. |
+| `encontros.summary` | summary(nome ou entradas, { level, characters, mode: 'criatura' \| 'encontro' }) → ND, dificuldade e XP. |
 | `encontros.place` | place(nome ou entradas, { hidden, combat }) põe os tokens na cena. **mestre** |
 | `encontros.outraRaca` | outraRaca(ator ou uuid, raça, { choice, from }) → cópia da ameaça com a raça trocada (Guia de NPCs, p. 67–68). **mestre** |
-| `encontros.awardXp` | awardXp(nome ou entradas, { outcome }) dá a XP ao grupo. **mestre** |
+| `encontros.awardXp` | awardXp(nome ou entradas, { outcome, mode: 'criatura' \| 'encontro' }) dá a XP ao grupo. **mestre** |
+| `encontros.recursos` | recursos(nome ou entradas) sorteia o recurso natural de cada ameaça (Ameaças de Arton p. 401). **mestre** |
+| `encontros.aleatorio` | aleatorio({ misses: 0, level: 1 }) rola o dado de encontro e a linha da tabela (Ameaças de Arton p. 422). **mestre** |
 
 ## Mesa
 
@@ -328,7 +332,7 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.perseguicao` | perseguicao(alvos): monta uma perseguição. |
 | `mestre.testeEstendido` | testeEstendido(alvos, { title, cd, need, skills: ['sobr'] ou [{ key, need }], step, failStep, damage, damageType, maxFails, secret }): posta o teste estendido. Sem opções abre a janela; sem `skills` é aberto. |
 | `mestre.jornada` | jornada(alvos, { need: 3, 5 ou 7, cd: 15, 20, 25 ou 30 }): Jornada pelos ermos, um teste estendido aberto. Sem opções abre a janela. |
-| `mestre.perigoComplexo` | perigoComplexo(alvos, 'avalanche' \| 'sala' \| 'tempestade' \| 'vento' \| 'pantano' \| 'cataclismo', { percebeu: alvos }): perigo por rodadas. Sem o nome abre a janela. |
+| `mestre.perigoComplexo` | perigoComplexo(alvos, 'avalanche' \| 'sala' \| 'tempestade' \| 'vento' \| 'pantano' \| 'cataclismo' \| 'biblioteca' \| 'briga' \| 'ciclone' \| 'construcao' \| 'grama' \| 'esgoto' \| 'labirinto' \| 'naufragio' \| 'pesquisa' \| 'areia', { percebeu: alvos, tamanho: 0 }): perigo por rodadas; `tamanho` é a posição na lista de tamanhos (0 é o menor). Sem o nome abre a janela. |
 | `mestre.masmorra` | masmorra(alvos, { nome }): cartão de exploração com encontro, barulho, tempo e noite de sono. |
 | `mestre.itemInteligente` | itemInteligente('menor' \| 'medio' \| 'maior' \| 'artefato'): sorteia o item e mostra só ao mestre. |
 | `mestre.amaldicoar` | amaldicoar(item, 'temeraria'?): põe uma maldição no item; sem o nome, sorteia. amaldicoar(item, false) tira todas. |

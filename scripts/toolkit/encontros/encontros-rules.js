@@ -135,12 +135,14 @@ export const OUTCOMES = Object.freeze([
 
 /**
  * XP do encontro (JdA p. 326): cada criatura pelo seu ND × 1.000; ND 5 ou mais abaixo do nível do grupo não rende.
+ * `mode: 'encontro'` com `encounter`: uma conta só, pelo ND do encontro (Recompensas por Vários Inimigos, AdA p. 376).
  * Devolve { total, each, rows: [{ name, qty, nd, xp, irrelevant }] }.
  */
-export function encounterXp(entries, { level = 1, characters = 4, outcome = 'vitoria' } = {}) {
+export function encounterXp(entries, { level = 1, characters = 4, outcome = 'vitoria', mode = 'criatura', encounter = 0 } = {}) {
   const factor = OUTCOMES.find(o => o.id === outcome)?.factor ?? 1;
   const lvl = Math.max(1, Number(level) || 1);
-  const rows = (entries ?? []).map(e => {
+  const whole = Math.max(encounter, ...(entries ?? []).map(rewardNdOf), 0);
+  const rows = mode === 'encontro' ? (whole ? [{ name: 'Encontro', qty: 1, nd: whole, irrelevant: false, xp: Math.floor(whole * 1000) }] : []) : (entries ?? []).map(e => {
     const nd = rewardNdOf(e);
     const qty = Math.max(1, Math.floor(Number(e.qty) || 1));
     const irrelevant = nd <= lvl - 5;
@@ -168,13 +170,60 @@ export function treasureKind(text) {
   return { kind: fold(m[1]), extra: m[2].trim() };
 }
 
-/** Pedidos de rolagem do tesouro: por criatura (padrão) ou uma vez pelo ND do encontro. */
+/** Pedidos de rolagem do tesouro: por criatura (padrão) ou uma vez pelo ND do encontro, na categoria da criatura de maior ND (AdA p. 376). */
 export function treasureRequests(entries, { mode = 'criatura', encounter = 0 } = {}) {
-  if (mode === 'encontro') return encounter > 0 ? [{ nd: treasureRow(encounter), kind: 'padrao', count: 1, label: `Encontro (ND ${ndLabel(encounter)})` }] : [];
+  if (mode === 'encontro') {
+    const list = entries ?? [], top = [...list].sort((a, b) => rewardNdOf(b) - rewardNdOf(a))[0], kind = top?.kind ?? 'padrao', whole = Math.max(encounter, rewardNdOf(top));
+    const extra = list.map(e => treasureKind(e.tesouro).extra).filter(Boolean).join('; ');
+    return whole > 0 ? [{ nd: treasureRow(whole), kind, count: kind === 'nenhum' ? 0 : 1, label: `Encontro (ND ${ndLabel(whole)})`, ...(extra ? { extra } : {}) }] : [];
+  }
   return (entries ?? []).filter(e => (e.kind ?? 'padrao') !== 'nenhum').map(e => ({
     nd: treasureRow(rewardNdOf(e)), kind: e.kind ?? 'padrao', count: Math.max(1, Math.floor(Number(e.qty) || 1)),
     label: `${e.name}${e.qty > 1 ? ` ×${e.qty}` : ''} (ND ${treasureRow(rewardNdOf(e))})`, extra: treasureKind(e.tesouro).extra
   }));
+}
+
+/* ---------- recursos naturais (AdA p. 401–402, opcional) ---------- */
+
+export const RESOURCES = Object.freeze({
+  carapaca: 'Carapaça: couraça, loriga segmentada, meia armadura, armadura completa e escudo pesado. Item natural; 10% de chance de quebrar a cada crítico sofrido (não vale para lenda ou item mágico).',
+  couro: 'Couro: armadura acolchoada, de couro, gibão de peles e escudo leve. Dez de lenda: −1 PM ao fabricar versão mágica.',
+  fonte: 'Fonte: itens esotéricos. Dez de lenda: −1 PM ao fabricar acessório mágico.',
+  ingrediente: 'Ingrediente: itens alquímicos e poções.',
+  mantimento: 'Mantimento: cada porção alimenta quatro. Iniciante, refeição comum; veterano e campeão, prato especial; lenda, dois pratos.',
+  osso: 'Osso: armas. De veterano ou mais, melhorias espinhosa e macabra. Dez de lenda: −1 PM em maça do terror, tumular ou assustador.',
+  sucata: 'Sucata: engenhocas e itens de metal. Uma peça numa engenhoca: Ofício +2 (veterano), +5 (campeão), +10 (lenda).'
+});
+/** Tabela 3-5, 1d6 por tipo de criatura (`esp` serve também para qualquer incorpórea). */
+const RESOURCE_TABLE = Object.freeze({
+  ani: ['carapaca', 'couro', 'couro', 'mantimento', 'mantimento', 'osso'], con: ['carapaca', 'carapaca', 'fonte', 'fonte', 'fonte', 'sucata'],
+  esp: ['fonte', 'fonte', 'fonte', 'ingrediente', 'ingrediente', 'ingrediente'], hum: ['carapaca', 'couro', 'fonte', 'mantimento', 'osso', 'osso'],
+  mon: ['carapaca', 'couro', 'fonte', 'ingrediente', 'mantimento', 'osso'], mor: ['carapaca', 'fonte', 'fonte', 'osso', 'osso', 'osso']
+});
+const RESOURCE_VALUE = Object.freeze([[20, 'itens normais'], [100, 'itens superiores'], [500, 'itens mágicos'], [2500, 'itens mágicos']]);
+
+/** Recurso natural de uma criatura: { id, text, qty, value, use, cd }, ou null (Minúscula não rende). `d6`: resultado do dado. */
+export function naturalResource({ tipo = 'mon', nd = 1, size = 'med' } = {}, d6 = 1) {
+  const qty = { min: 0, peq: 1, med: 1, gra: 2, eno: 2, col: 5 }[size] ?? 1;
+  if (!qty) return null;
+  const id = (RESOURCE_TABLE[tipo] ?? RESOURCE_TABLE.mon)[Math.min(6, Math.max(1, d6)) - 1];
+  const [value, use] = RESOURCE_VALUE[Math.min(3, tier(nd))];
+  return { id, text: RESOURCES[id], qty, value, use, cd: 15 + Math.floor(ndValue(nd) ?? 0) };
+}
+
+/* ---------- encontros aleatórios (AdA p. 422) ---------- */
+
+/** Soma no d% da tabela de encontros pelo patamar do grupo. */
+export const RANDOM_TIER = Object.freeze([0, 30, 70, 110]);
+/**
+ * Dado de encontro: 1d20 + 1 por rolagem anterior sem encontro; com 20 ou mais, há encontro e sai o d% da tabela.
+ * `d(n)`: dado de n lados. Devolve { roll, total, hit, d100, result, rhandomm }.
+ */
+export function randomEncounter({ misses = 0, level = 1 } = {}, d) {
+  const roll = d(20), total = roll + Math.max(0, misses);
+  if (total < 20) return { roll, total, hit: false, d100: 0, result: 0, rhandomm: false };
+  const d100 = d(100);
+  return { roll, total, hit: true, d100, result: d100 + RANDOM_TIER[level >= 17 ? 3 : level >= 11 ? 2 : level >= 5 ? 1 : 0], rhandomm: d100 === 100 && d(4) === 1 };
 }
 
 /* ---------- Tabela 2-3: parâmetros de criaturas (AdA p. 382–384) ---------- */

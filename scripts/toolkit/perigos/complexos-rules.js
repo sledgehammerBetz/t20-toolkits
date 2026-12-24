@@ -7,9 +7,11 @@
  *   parts: [{ uuid, name, wins, sea, swim, hidden, out }] }.
  * Efeitos que as regras devolvem para o mestre aplicar: { uuid, damage, type } ou { uuid, cond }.
  *
- * Os perigos de Deuses de Arton têm eventos no início da rodada e ficam em divinos-rules.js (`begin` e `resolve`).
+ * Os perigos de Deuses de Arton têm eventos no início da rodada e ficam em divinos-rules.js (`begin` e `resolve`);
+ * os de Ameaças de Arton, em complexos-ameacas-rules.js.
  */
 import { DIVINE } from './divinos-rules.js';
+import { THREATS, BLOCK_ACTIONS, resolveBlock } from './complexos-ameacas-rules.js';
 
 // `tests`: perícias que servem ('for' = teste de Força; '*' = qualquer uma que o jogador justifique).
 const act = (id, label, tests, cd, extra = {}) => Object.freeze({ id, label, tests, cd, ...extra });
@@ -32,13 +34,15 @@ export const COMPLEX = Object.freeze({
     limit: d6 => d6 + 6, waves: true, notice: true,
     actions: [act('navegar', 'Navegar', ['pilo'], 25, { max: 1 }), act('ajudar', 'Ajudar o piloto', ['*'], 10), act('esconder', 'Esconder-se', [], 0), act('voltar', 'Voltar para o navio', ['atle'], 25, { sea: true })]
   }),
-  ...DIVINE
+  ...DIVINE,
+  ...THREATS
 });
 
-export function startComplex(id, parts, { d6 = 1, wave = 0, extra = [] } = {}) {
+export function startComplex(id, parts, { d6 = 1, wave = 0, extra = [], size = 0 } = {}) {
   const def = COMPLEX[id];
   if (!def) throw new Error(`Perigo complexo desconhecido: ${id}.`);
-  return { id, round: 0, limit: def.limit(d6), successes: {}, bonus5: [], used: [], seen: 0, pardons: 0, wave, extra: [...extra], pending: [], ended: '', text: '', parts: parts.map(p => ({ uuid: p.uuid, name: p.name, wins: 0, sea: false, swim: 0, hidden: false, out: '' })) };
+  const s = def.sizes ? def.sizes[size] ?? def.sizes[0] : null;
+  return { id, round: 0, limit: s?.limit ?? def.limit(d6), size: s, need: s?.need ?? def.need ?? 0, total: 0, cdUp: s?.cdUp ?? 0, successes: {}, bonus5: [], used: [], seen: 0, pardons: 0, wave, extra: [...extra], pending: [], ended: '', text: '', parts: parts.map(p => ({ uuid: p.uuid, name: p.name, wins: 0, sea: false, swim: 0, hidden: false, out: '' })) };
 }
 
 /** Início da rodada dos perigos com eventos (os outros não têm): { state, effects, lines }. */
@@ -52,9 +56,17 @@ export const actionDC = (a, key) => (a.otherCd && key !== a.main ? a.otherCd : a
 /** Perícias que ainda servem: fora a principal, cada uma só vale uma vez para o grupo todo. */
 export const skillFree = (state, a, key) => a.main === undefined || key === a.main || !state.used.includes(`${a.main ? a.main : a.id}:${key}`);
 
+/** Ação pelo id, contando as do caminho bloqueado. */
+export const actionOf = (state, id) => COMPLEX[state.id].actions.find(a => a.id === id) ?? BLOCK_ACTIONS.find(a => a.id === id) ?? null;
+/** CD nesta rodada. `value`: PM da magia, nas ações em que o custo soma. */
+export const roundDC = (state, a, key, value = 0) => actionDC(a, key) + (a.helps ? 0 : (state.cdUp ?? 0) + (a.perRound ?? 0) * state.round + (a.valueCd ? Number(value) || 0 : 0));
+
 /** Ações que `part` pode escolher agora. */
 export function choices(state, part) {
-  return COMPLEX[state.id].actions.filter(a => !part.out && (part.sea ? a.sea : !a.sea) && !(a.once && part[a.once]));
+  if (part.out || part.skip) return [];
+  if (part.block) return [...BLOCK_ACTIONS];
+  const def = COMPLEX[state.id];
+  return def.actions.filter(a => (!a.when || a.when(state)) && (!def.can || def.can(a, part)) && (part.sea ? a.sea : !a.sea) && !(a.once && part[a.once]));
 }
 
 /** Confere os limites por rodada ("no máximo dois personagens"). `picks`: ações já escolhidas. Devolve '' ou o problema. */
@@ -63,6 +75,8 @@ export function pickProblem(state, picks) {
     const n = picks.filter(x => x === a.id).length;
     if (a.max && n > a.max) return `${a.label}: no máximo ${a.max} personagem${a.max === 1 ? '' : 'ns'} por rodada.`;
   }
+  const g = COMPLEX[state.id].group;
+  if (g && picks.filter(x => g.ids.includes(x)).length > 1) return `${g.label}: no máximo 1 personagem por rodada.`;
   return '';
 }
 
@@ -74,8 +88,13 @@ export function addPick(state, pick) {
   if (state.ended) throw new Error('Este perigo já acabou.');
   const part = state.parts.find(p => p.uuid === pick.uuid);
   if (!part) throw new Error('Esse personagem não está neste perigo.');
-  if (state.pending.filter(r => r.uuid === pick.uuid).length >= actionsOf(state, pick.uuid)) throw new Error(`${part.name} já agiu nesta rodada.`);
+  if (!part.block && state.pending.filter(r => r.uuid === pick.uuid).length >= actionsOf(state, pick.uuid)) throw new Error(`${part.name} já agiu nesta rodada.`);
   if (!choices(state, part).some(a => a.id === pick.action)) throw new Error(`${part.name} não pode fazer essa ação agora.`);
+  if (part.block) {
+    const next = structuredClone(state), ok = passes(pick.total, roundDC(state, actionOf(state, pick.action)), pick.natural);
+    resolveBlock(next, next.parts.find(p => p.uuid === pick.uuid), pick, ok);
+    return next;
+  }
   const pending = [...state.pending, pick];
   const problem = pickProblem(state, pending.map(r => r.action));
   if (problem) throw new Error(problem);
@@ -113,12 +132,15 @@ export function resolveRound(prev, wave = 0, d = () => 1) {
     for (const r of results) {
       const p = who(r.uuid), a = def.actions.find(x => x.id === r.action);
       if (!p || p.out || !a) continue;
-      const to = r.target ? who(r.target) ?? null : null, cd = actionDC(a, r.key);
-      const total = r.total + (a.guided && p.guide ? 5 : 0) + (a.helped ? aid : 0);
+      const to = r.target ? who(r.target) ?? null : null, cd = roundDC(prev, a, r.key, r.value);
+      const total = r.total + (a.guided && p.guide ? 5 : 0) + (a.helped ? aid : 0) + (a.helps ? 0 : (p.mod ?? 0) + (state.team ?? 0) + (def.bonus?.(a, p) ?? 0));
       const ok = !a.tests.length || passes(total, cd, r.natural);
       if (a.tests.length && !a.helps && !a.first) lines.push(`${p.name}, ${a.label.toLowerCase()}: ${total} contra CD ${cd}, ${ok ? 'sucesso' : 'falha'}.`);
-      rows.push({ a, p, to, cd, total, ok, save: r.save ?? null, pass: (n, natural = r.natural) => passes(n, cd, natural) });
+      rows.push({ a, p, to, r, natural: r.natural, cd, total, ok, save: r.save ?? null, pass: (n, natural = r.natural) => passes(n, cd, natural) });
     }
+    effects.push(...(state.later ?? []));
+    state.later = [];
+    for (const p of state.parts) { p.mod = 0; p.skip = false; p.block = false; }
     def.resolve(state, rows, d, effects, lines);
     return { state, effects, lines };
   }

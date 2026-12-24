@@ -21,6 +21,7 @@ import {
 import { getTableRules } from '../core/table-rules.js';
 import { FAST_LABEL, FAST_PENALTY } from './tempo-rules.js';
 import { REPAIR_TIME, repairCost } from './trabalho-rules.js';
+import { restoreItem } from './avaria-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 const DialogV2 = toolkitDialog;
@@ -445,8 +446,8 @@ export async function forgeItem(actor, src) {
 
 /**
  * Consertar (JdA p. 121): mesma CD de fabricar o item (com as melhorias e encantos que ele tem), uma hora e um décimo do
- * preço por tentativa; na falha, tempo e dinheiro se perdem e dá para tentar de novo. O sistema não marca o item como
- * destruído, então nada muda na ficha além do dinheiro: o cartão no chat diz se ele voltou a funcionar.
+ * preço por tentativa; na falha, tempo e dinheiro se perdem e dá para tentar de novo. O item avariado ou
+ * destruído (avaria-actions.js) volta a funcionar.
  */
 export function repairPlan(info, item, c = {}) {
   const cat = forgeCategory(item);
@@ -496,6 +497,7 @@ export async function repairItem(actor, item) {
   const r = await rollForge(actor, item.name, plan.test, c.take, 'Consertar');
   if (!r) return null;
   const paid = c.pay && plan.cost > 0 ? await pay(actor, plan.cost) : null;
+  if (r.success) await restoreItem(item);
   await postCard(actor, {
     tool: 'fabricacao', tone: r.success ? 'success' : 'error', title: r.success ? 'Item consertado' : 'O conserto falhou', subtitle: item.name,
     rows: [['Teste', `${r.total} contra CD ${plan.dc}`], ['Custo', `${formatTC(plan.cost)}${paid ? ' (pago)' : ' (a acertar)'}`], ['Tempo', plan.time]],

@@ -353,7 +353,8 @@ async function postTurnCard(payload) {
   const combat = payload.combat;
   const key = `${combat?.id}:${payload.round}:${payload.turn}:${actor?.id}`;
   if (posted.has(key)) return null;
-  const ids = turnConditions(actor?.statuses);
+  const { skipsBleeding } = await import('../combate/ameacas-morte.js');
+  const ids = turnConditions(actor?.statuses).filter(id => id !== 'sangrando' || !skipsBleeding(actor));
   if (!ids.length) return null;
   posted.add(key);
   if (posted.size > 200) posted.delete(posted.values().next().value);

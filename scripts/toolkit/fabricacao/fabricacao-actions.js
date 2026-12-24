@@ -673,7 +673,7 @@ function wrapRest() {
     const hasParish = !!this.flags?.[MODULE_ID]?.divino?.dadivas?.some?.(d => d.id === 'paroquia');
     const plan = restPlan({
       modificador, modPV, modPM, curaCP: !!curaCP, nivel: Number(this.system?.attributes?.nivel?.value) || 1,
-      has: name => hasPower(this, name) || (name === 'Paróquia' && hasParish), camisolao: onlyNightgown(this), food: bonus,
+      has: name => hasPower(this, name) || (name === 'Paróquia' && hasParish) || (name === 'Ar saturado' && !!this.flags?.[MODULE_ID]?.perigos?.['ar-saturado']), camisolao: onlyNightgown(this), food: bonus,
       lar: await homeAwayFromHome(this), prefere: lacksPm(this, modificador) ? 'pm' : 'pv'
     });
     let result = await original.call(this, plan.modificador, plan.modPV, plan.modPM, plan.curaCP, ...rest);

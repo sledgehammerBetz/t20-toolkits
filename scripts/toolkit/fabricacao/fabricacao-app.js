@@ -20,6 +20,7 @@ import { getRecipeCatalog, crafterInfo, tableRecipe, craftRecipe, spellRecipes, 
 import { MODULE_ID } from '../../constants.js';
 import { CATEGORIES, FORGE_SKILLS, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit, canForgeCommon } from './forja-rules.js';
 import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
+import { damageOf, damageItem, DAMAGE_LABELS } from './avaria-actions.js';
 import { BETS, VENUES, GAMBLES, TITLE_GOLD } from './trabalho-rules.js';
 import { LIFESTYLES, TRAINING_COST, trainingDC, questDC } from './entreaventuras-rules.js';
 import { divineOf, statusNow, ascendQuest, giftQuest, rollChallenge, editDivine } from '../devocao/ascensao-actions.js';
@@ -47,6 +48,7 @@ export class FabricacaoApp extends ApplicationV2 {
       craftSpell: FabricacaoApp.#onCraftSpell,
       forge: FabricacaoApp.#onForge,
       repair: FabricacaoApp.#onRepair,
+      damageItem: FabricacaoApp.#onDamageItem,
       work: FabricacaoApp.#onWork,
       forgeCat: FabricacaoApp.#onForgeCat,
       eat: FabricacaoApp.#onEat,
@@ -229,9 +231,9 @@ export class FabricacaoApp extends ApplicationV2 {
       const specific = isSpecificMagic(item);
       return cardHTML({
         img: item.img, status: 'allowed', name: item.name,
-        meta: `${CATEGORIES[cat].label}${st.enchants.length ? ` · item mágico ${ENCHANT_TIER[Math.min(3, st.enchants.length)]}` : st.upgrades.length ? ' · superior' : ''}${specific ? ' · específico' : ''}`,
+        meta: `${CATEGORIES[cat].label}${st.enchants.length ? ` · item mágico ${ENCHANT_TIER[Math.min(3, st.enchants.length)]}` : st.upgrades.length ? ' · superior' : ''}${specific ? ' · específico' : ''}${damageOf(item) ? ` · ${DAMAGE_LABELS[damageOf(item)].toLowerCase()}` : ''}`,
         sub: lines.join(' · ') || 'Sem melhorias.',
-        side: this.actor.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="forge" data-id="${item.id}">Aprimorar…</button><button type="button" class="t20tk-ui-button" data-action="repair" data-id="${item.id}" title="Item destruído: 1 hora e um décimo do preço">Consertar…</button>` : ''
+        side: this.actor.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="forge" data-id="${item.id}">Aprimorar…</button><button type="button" class="t20tk-ui-button" data-action="repair" data-id="${item.id}" title="Item avariado ou destruído: 1 hora e um décimo do preço">Consertar…</button>${damageOf(item) === 'destruido' ? '' : `<button type="button" class="t20tk-ui-button" data-action="damageItem" data-id="${item.id}" title="−5 nos testes ou na Defesa; avariar de novo destrói (Ameaças de Arton p. 375)">${damageOf(item) ? 'Destruir' : 'Avariar'}</button>`}` : ''
       });
     }).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhuma arma, armadura, escudo, esotérico, ferramenta ou vestuário na ficha.</p>';
     const counts = Object.fromEntries(Object.keys(CATEGORIES).map(k => [k, (this.forgeCatalog ?? []).filter(r => r.cat === k).length]));
@@ -463,10 +465,20 @@ export class FabricacaoApp extends ApplicationV2 {
     }
   }
 
+  static async #onDamageItem(event, target) {
+    const item = this.actor?.items.get(target.dataset.id);
+    if (!item) return;
+    try { await damageItem(item); await this.render(); }
+    catch (error) {
+      console.error('[T20 Toolkit] Avaria:', error);
+      ui.notifications.error(`Não foi possível avariar: ${error.message}`);
+    }
+  }
+
   static async #onRepair(event, target) {
     const item = this.actor?.items.get(target.dataset.id);
     if (!item) return;
-    try { await repairItem(this.actor, item); }
+    try { await repairItem(this.actor, item); await this.render(); }
     catch (error) {
       console.error('[T20 Toolkit] Conserto:', error);
       ui.notifications.error(`Não foi possível consertar: ${error.message}`);

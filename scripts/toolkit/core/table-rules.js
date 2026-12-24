@@ -59,6 +59,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   altDeath: false,              // Morte alternativa: sem PV negativos, teste de Constituição
   injuries: 'off',              // 'off' | 'lesao' (−2 em perícias) | 'permanente' (−1 num atributo) ao cair
   defyDeath: false,             // Desafiando a Morte
+  threatDeath: false,           // Ameaças e Morte (Ameaças de Arton p. 375): sem sangramento, destino no fim do combate
   // Campanha avançada (Heróis de Arton p. 292–309)
   groupRoles: false,            // Papéis no grupo
   heroicGoals: false,           // Objetivos heroicos
@@ -156,6 +157,7 @@ export function normalizeRules(raw = {}) {
     altDeath: !!(raw.altDeath ?? d.altDeath),
     injuries: INJURY_RULES.includes(raw.injuries) ? raw.injuries : d.injuries,
     defyDeath: !!(raw.defyDeath ?? d.defyDeath),
+    threatDeath: !!(raw.threatDeath ?? d.threatDeath),
     groupRoles: !!(raw.groupRoles ?? d.groupRoles),
     heroicGoals: !!(raw.heroicGoals ?? d.heroicGoals),
     advancedCooking: !!(raw.advancedCooking ?? d.advancedCooking),

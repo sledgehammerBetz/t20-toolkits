@@ -16,6 +16,8 @@ export const REACTION_CATALOG = Object.freeze([
   /* ---------- dano sofrido: corrige o quanto reduz ---------- */
   r('Força dos Penhascos', { gatilho: 'danoSofrido', reduzir: 10, pergunta: 'Em contato com o solo ou pedra: usar Força dos Penhascos? Cada PM gasto reduz 10 (até sua Sabedoria); o Toolkit devolve 10 por uso.' },
     'Sofrer dano tocando o solo ou pedra: 10 de redução por PM (o Toolkit devolve 10; o resto o mestre ajusta).'),
+  r('Adaptação Elemental', { gatilho: 'danoSofrido', reduzir: 10, pergunta: 'Dano de ácido, eletricidade, fogo, frio, luz ou trevas? Usar Adaptação Elemental (2 PM) para redução 10 contra esse tipo até o fim da cena?' },
+    'Sofrer dano elemental, de luz ou de trevas: 2 PM, redução 10 contra o tipo até o fim da cena (o Toolkit devolve 10 deste dano; a redução da cena o mestre anota).', { livro: 'Ameaças de Arton p. 160' }),
   r('Instante Estoico', { gatilho: 'danoSofrido', reduzir: 10, pergunta: 'Dano não mágico? Usar Instante Estoico (RD 10 contra esse dano)?' },
     'Sofrer dano não mágico: RD 10 contra esse dano.'),
   r('Amigo Protetor', { gatilho: 'danoSofrido', reduzir: 'metade', pergunta: 'Melhor amigo em alcance curto: usar Amigo Protetor? Você sofre só metade; o resto vai para ele.' },

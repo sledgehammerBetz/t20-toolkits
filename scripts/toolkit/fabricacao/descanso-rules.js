@@ -4,6 +4,8 @@
  * Condições (JdA p. 106): ruim (metade do nível), normal (nível), confortável (dobro) e luxuosa (triplo).
  * - Golem (Criatura Artificial) e osteon (Preço da Não Vida): sempre condição normal, boas ou ruins não contam
  *   (JdA p. 27 e 29); por isso Pajem, Estoico e Descanso Natural também não (FAQ).
+ * - Yidishan (Híbrido Mecânico, Ameaças de Arton p. 300): também sempre normal, e comida não conta.
+ * - Rainha da Selva (voracis, Ameaças de Arton p. 270): +1 PV por nível. Ar saturado (p. 358): uma categoria abaixo.
  * - Descanso Natural (JdA p. 133): ao relento conta como confortável.
  * - Camisolão (Heróis de Arton p. 232): sem outro item vestido, confortável vira luxuosa.
  * - Pajem (JdA p. 54) e Estoico (p. 94): uma categoria acima, até luxuosa.
@@ -26,11 +28,11 @@ const VALUES = Object.freeze({ 0.5: BAD, 1: NORMAL, 2: COMFORT, 3: LUXURY });
 const MODIFIERS = Object.freeze({ [BAD]: 0.5, [NORMAL]: 1, [COMFORT]: 2, [LUXURY]: 3 });
 
 /** Habilidades que fixam a condição em normal. */
-const FIXED = Object.freeze(['Criatura Artificial', 'Preço da Não Vida']);
+const FIXED = Object.freeze(['Criatura Artificial', 'Preço da Não Vida', 'Híbrido Mecânico']);
 const UP = Object.freeze(['Pajem', 'Estoico', 'Paróquia']);
-const DOWN = Object.freeze(['Paranoico', 'Sono Ruim']);
+const DOWN = Object.freeze(['Paranoico', 'Sono Ruim', 'Ar saturado']);
 const FLOOR = Object.freeze(['Rato das Ruas', 'Vida Rústica', 'Atrás das Linhas Inimigas']);
-const NO_FOOD = Object.freeze(['Criatura Artificial', 'Preço da Não Vida', 'Natureza Esquelética', 'Paladar infantil']);
+const NO_FOOD = Object.freeze(['Criatura Artificial', 'Preço da Não Vida', 'Híbrido Mecânico', 'Natureza Esquelética', 'Paladar infantil']);
 
 /** Habilidade que impede de aproveitar comida, ou ''. `has(nome)` diz se a ficha tem a habilidade. */
 export const noFoodReason = has => NO_FOOD.find(has) ?? '';
@@ -80,6 +82,7 @@ export function restPlan({ modificador = 1, modPV = 0, modPM = 0, curaCP = false
     const extra = (n, name) => { out[prefere === 'pm' ? 'modPM' : 'modPV'] += n; out.sources.push(`${name}, nos ${prefere === 'pm' ? 'PM' : 'PV'}`); };
     if (!fixed && at >= NORMAL && at < LUXURY && has('Sono Reparador')) extra(MODIFIERS[at + 1] - MODIFIERS[at], 'Sono Reparador');
     if (lar) extra(1, 'Igual ao Lar');
+    if (has('Rainha da Selva')) { out.modPV += 1; out.sources.push('Rainha da Selva, nos PV'); }
   }
   return out;
 }

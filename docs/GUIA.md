@@ -130,6 +130,8 @@ Teste de Ofício e matéria-prima (um terço do preço). O topo mostra os Ofíci
 
 ![Fabricação, receitas](img/fabricacao-receitas.webp)
 
+**Avariar/Destruir**, na Forja, marca um item avariado (−5 com a arma, ou −5 na Defesa da armadura ou do escudo); de novo, o item é destruído. Consertar tira a condição (Ameaças de Arton p. 375).
+
 Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance de passar), a quantidade, a penalidade sem instrumentos, o custo e o tempo. Com a regra opcional **Fabricação acelerada** ligada (Regras da mesa), aparece também **Tempo menor**: −5 no teste para um dia virar uma hora. Na Forja, uma semana vira um dia e um mês vira uma semana.
 
 ![Diálogo de fabricar](img/fabricacao-dialogo-fabricar.webp)
@@ -330,6 +332,8 @@ No diretório de atores, o menu de uma ameaça tem **Chefe Final…**: escolha a
 
 ![Encontros, montar](img/encontros-montar.webp)
 
+No tesouro, a opção **pelo ND do encontro** faz uma conta só para XP e tesouro (AdA p. 376). **Recursos naturais** sorteia o que dá para extrair de cada criatura (p. 401), e **Dado de encontro** rola se o grupo topa com algo na viagem e a linha da tabela (p. 422).
+
 **Salvos:** os encontros guardados para abrir na sessão.
 
 ![Encontros salvos](img/encontros-salvos.webp)
@@ -341,11 +345,11 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Em lote:** dano, metade, dobro, cura (com a RD do tipo), gastar ou recuperar PM.
 - **Condição:** aplicar ou tirar.
 - **Pedir teste:** de perícia ou resistência, para os marcados. O campo da CD sugere as dificuldades da Tabela 5-1 (5 fácil, 15 difícil, 25 formidável...).
-- **Perigos:** armadilhas, perigos do ambiente (queda, fogo, lava, clima, fome e sede, sono, altitude, sufocamento, Tormenta) e doenças. **Disparar nos marcados** pede o teste, aplica o dano e a condição. Nos que se repetem, a CD sobe sozinha e o andamento fica na lista até você **Encerrar**. Quem está doente recebe o teste a cada dia que passa. Atributo perdido e morte por doença ou fome ficam com você.
+- **Perigos:** armadilhas, perigos do ambiente (queda, fogo, lava, clima, fome e sede, sono, altitude, sufocamento, rio congelado, lodo e outros de Ameaças de Arton, Tormenta com os fenômenos rubros), doenças e maldições. A maldição pede a CD do ritual e muda a ficha de quem falha. **Disparar nos marcados** pede o teste, aplica o dano e a condição. Nos que se repetem, a CD sobe sozinha e o andamento fica na lista até você **Encerrar**. Quem está doente recebe o teste a cada dia que passa. Atributo perdido e morte por doença ou fome ficam com você.
 - **Perseguição:** escolha quem foge e quem persegue. O cartão no chat rola a corrida de todos a cada rodada, com ou sem evento da tabela, cobra o fôlego e diz quem foi alcançado ou escapou.
 - **Teste estendido:** marque quem participa e diga a tarefa, a complexidade (3, 5 ou 7 sucessos antes de três falhas) e a CD. Escolha até três perícias, com os sucessos exigidos em cada, ou nenhuma para o teste aberto, em que cada perícia só vale uma vez. Se quiser, a CD sobe a cada teste ou a cada falha e quem falha sofre dano. O cartão no chat tem um botão por participante, um teste por rodada, e se fecha no sucesso ou na falha total.
 - **Jornada:** a viagem resolvida em poucos testes (JdA p. 320). Escolha o tamanho e o terreno. A cada falha, todos perdem 2d6 PV; com três, todos ficam com −1 PM máximo por nível até *Fim da aventura*.
-- **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
+- **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), e dez de Ameaças de Arton (biblioteca em ruínas, briga de taverna, ciclone arcano, construção em colapso, grama carnívora, inundação de esgoto, labirinto, naufrágio, pesquisa e tempestade de areia, alguns com escolha de tamanho), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
 - **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
 - **Itens estranhos:** sorteia um item inteligente (atributos, sentidos, poderes, PM e ego) ou põe até três maldições num item de quem está marcado (Heróis de Arton p. 269 e 271). O cartão vai só para o mestre; Temerária, Desleixado, Exaustivo e Desengonçado mudam os números da ficha, e as outras são lembretes.
 - **Aventura:** sorteia um enredo e as cartas que ele pede, como no Baralho de Aventuras. Dá para escolher o enredo e mandar o resultado ao chat só para o mestre.
@@ -380,6 +384,7 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 - **Falhas críticas:** o 1 natural rola na tabela de d%, em todo ataque ou só no primeiro da rodada.
 - **Ataques de oportunidade:** o chat avisa quem pode atacar quando alguém ao alcance atira, conjura, se levanta, usa um item complexo ou sai de um quadrado ameaçado, e conta os usos da rodada. O ataque é rolado na ficha.
 - **Morte alternativa**, **Lesões** e **Desafiando a Morte:** trocam a queda a 0 PV dos personagens; os cartões trazem o teste de Constituição e os primeiros socorros.
+- **Ameaças e morte** (Ameaças de Arton p. 375): inimigos a 0 PV não sangram; no fim do combate, lacaios morrem e solos e especiais têm 50% de chance de estar vivos.
 - **Defesa Épica**, **Armas leves e ágeis** e **Lancinante revisado:** o sistema já faz, mas escondia a opção.
 
 **Magia de deus rival** (Deuses de Arton p. 64), desligada de início: avisa o mestre quando um devoto lança uma magia com o nome de outro deus, com o botão que pede o teste de Religião.
