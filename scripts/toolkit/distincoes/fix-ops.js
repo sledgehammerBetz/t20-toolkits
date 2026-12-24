@@ -27,6 +27,11 @@ export const use = (custo, execucao = null) => ({ op: 'uso', custo, execucao });
 /** Efeito que falta (o item não tem nenhum com essa chave). */
 export const create = (name, list, flags = null) => ({ op: 'novo', name, changes: list.map(([key, value, mode = 2]) => ({ key, mode, value, priority: null })), flags });
 
+/** Opção que falta e que mexe numa chave que outro efeito já usa: reconhecida pelo nome. */
+export const option = (name, list, flags = null) => ({ ...create(name, list, flags), byName: true });
+/** Rolagens do item, se ele não tem nenhuma. */
+export const rolls = list => ({ op: 'rolagens', list });
+
 /** Uma correção: { name, type, pack, text, sub? } e as operações, na ordem. */
 export const fix = (data, ...ops) => Object.freeze({ ...data, ops: Object.freeze(ops.flat()) });
 

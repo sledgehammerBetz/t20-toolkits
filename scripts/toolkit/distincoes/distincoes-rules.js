@@ -14,7 +14,7 @@ import { SPELL_FIXES } from './fixes-magias.js';
 import { MAGIC_FIXES } from './fixes-magicos.js';
 
 /** Aumente quando `FIXES` ganhar correções: as fichas já conferidas são conferidas de novo. */
-export const FIX_VERSION = 2;
+export const FIX_VERSION = 3;
 
 const SYSTEM_PACK = 'tormenta20.poderes-distincao';
 const fix = (power, sub, text, ...ops) => fixOf({ name: power, power, sub, type: 'poder', pack: SYSTEM_PACK, text }, ...ops);
@@ -193,7 +193,7 @@ export function fixPower(item) {
     } else if (op.op === 'novo') {
       const keys = op.changes.map(c => c.key);
       // Efeito sem mudanças (só desconto de PM) se reconhece pelo nome.
-      if (effects.some(e => (keys.length ? (e.changes ?? []).some(c => keys.includes(c.key)) : fold(e.name) === fold(op.name)))) continue;
+      if (effects.some(e => (keys.length && !op.byName ? (e.changes ?? []).some(c => keys.includes(c.key)) : fold(e.name) === fold(op.name)))) continue;
       created.push({ name: op.name, type: 'base', transfer: true, disabled: !!op.flags?.onuse, changes: op.changes.map(c => ({ ...c })), flags: { tormenta20: { onuse: false, durationScene: false, ...op.flags } } });
     } else if (op.op === 'custo' || op.op === 'troca' || op.op === 'mais') {
       const i = effects.findIndex(e => e._id === op.id);
@@ -204,6 +204,8 @@ export function fixPower(item) {
       if (!part) continue;
       part[0] = op.to;
       rolls = next;
+    } else if (op.op === 'rolagens') {
+      if (!(rolls ?? item.system?.rolls ?? []).length) rolls = JSON.parse(JSON.stringify(op.list));
     } else if (op.op === 'parte') {
       const next = JSON.parse(JSON.stringify(rolls ?? item.system?.rolls ?? []));
       const p = next.find(r => r.type === op.type)?.parts?.[op.index];

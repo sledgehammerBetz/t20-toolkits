@@ -3,7 +3,7 @@
  * Conferidas contra o Livro Básico Jogo do Ano (cap. 4). Os nomes dos aprimoramentos são o texto inteiro, então as
  * operações acham o efeito pelo id, que se mantém quando a magia entra na ficha. Cada uma só age onde acha o erro.
  */
-import { bonus, change, cost, fix, more, roll, swap } from './fix-ops.js';
+import { FLAGS_ONUSE, bonus, change, cost, fix, more, option, roll, swap } from './fix-ops.js';
 
 const spell = (name, text, ...ops) => fix({ name, type: 'magia', pack: 'tormenta20.magias', text }, ...ops);
 const IC = 'system.tracos.ic.value', FOR = 'system.atributos.for.bonus';
@@ -12,7 +12,16 @@ const replaces = (id, value) => swap(id, ['dano', 0, value], ['dano', 5, value])
 /** Troca o dano por outro, com o tipo certo: '-' limpa a rolagem e as linhas seguintes a refazem. */
 const retyped = (id, value, ...parts) => swap(id, ['dano', 0, value], ['dano', 5, '-'], ...parts.map(p => ['dano', 2, p]));
 
+const RD = 'system.tracos.resistencias.dano.bonus';
+const shield = (name, custo, value) => option(name, [[RD, value]], { ...FLAGS_ONUSE, self: true, custo });
+
 export const SPELL_FIXES = Object.freeze([
+  // Tamanho e proteção
+  spell('Alterar Tamanho', 'Minúsculo deixa a Força em −5, não com bônus de +1', swap('nEUrBHlV305ewLqE', [FOR, 5, '1'], ['system.atributos.for.value', 5, '-5'], [FOR, 5, '0'])),
+  spell('Campo de Força', 'os aprimoramentos de +3 e +7 PM davam RD 20 junto com os PV temporários; a RD da reação tem opção própria',
+    swap('Ieo9ypzHiCAtS6rD', [RD, 4, '20']), swap('AlAqFpfO6DJ3EOio', [RD, 4, '20']),
+    shield('com a reação: muda a RD para 50. Requer 3º círculo.', '3', '20'), shield('com a reação: muda a RD para 70. Requer 4º círculo.', '7', '40')),
+
   // Custos de aprimoramento
   spell('Criar Elementos', 'o +1d6 de fogo custa +1 PM', cost('Mz8829iyEZ0ENP6T', 2, 1)),
   spell('Tentáculos de Trevas', 'o +2d6 de dano custa +2 PM', cost('EoTSEUAxLwWL3ZCd', 3, 2)),

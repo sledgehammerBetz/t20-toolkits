@@ -2,7 +2,7 @@
  * Correções dos compêndios `equipamentos-magicos`, `pocoes` e `parceiros` do sistema (1.5.015) — dados puros.
  * Conferidas contra o Livro Básico Jogo do Ano (cap. 8 e parceiros). Cada uma só age onde acha a marca do erro.
  */
-import { FLAGS_ONUSE, SAVES as SAVE_KEYS, bonus, change, create, fix, more, part, set, swap } from './fix-ops.js';
+import { FLAGS_ONUSE, SAVES as SAVE_KEYS, bonus, change, create, fix, more, part, rolls, set, swap, use } from './fix-ops.js';
 
 const MAGIC = 'tormenta20.equipamentos-magicos';
 const item = (name, text, ...ops) => fix({ name, type: 'equipamento', pack: MAGIC, text }, ...ops);
@@ -10,7 +10,7 @@ const weapon = (name, text, ...ops) => fix({ name, type: 'arma', pack: MAGIC, te
 const potion = (name, text, ...ops) => fix({ name, type: 'consumivel', pack: 'tormenta20.pocoes', text }, ...ops);
 const partner = (name, text, ...ops) => fix({ name, type: 'poder', pack: 'tormenta20.parceiros', text }, ...ops);
 
-const DEF = 'system.attributes.defesa.bonus', SAVES = 'system.modificadores.pericias.resistencia', WALK = 'system.attributes.movement.walk';
+const DEF = 'system.attributes.defesa.bonus', SAVES = 'system.modificadores.pericias.resistencia', WALK = 'system.attributes.movement.walk', CLIMB = 'system.attributes.movement.climb';
 /** Efeito para marcar na janela: `where` = 'attack' | 'spell' | 'skill'. */
 const onUse = (name, where, list, extra = {}) => create(name, list, { ...FLAGS_ONUSE, [where]: true, ...extra });
 /** Só aparece nas magias (ou perícias) que o texto cita. */
@@ -24,7 +24,14 @@ export const MAGIC_FIXES = Object.freeze([
   item('Anel da Vitalidade', 'faltavam os +10 PV', create('Anel da Vitalidade', [['system.attributes.pv.bonus.total', '10']])),
   item('Anel de Telecinesia', 'o desconto vale só para Telecinesia', only('Anel de Telecinesia', 'Telecinésia;Telecinesia')),
   item('Botas Velozes', 'faltavam os +3m de deslocamento', create('Botas Velozes', [[`${WALK}.bonus`, '3']])),
-  item('Manto da Aranha', 'faltavam o +5 contra venenos e o desconto em Teia',
+  item('Faixas do Pugilista', 'o +2 vale só com ataque desarmado: agora se marca na janela do ataque',
+    set('Faixas do Pugilista', { transfer: true, onuse: false }, {
+      name: 'Faixas do Pugilista (ataque desarmado)', disabled: true, flags: { ...FLAGS_ONUSE, attack: true },
+      changes: [['ataque', '2'], ['dano', '2']].map(([key, value]) => ({ key, mode: 2, value, priority: null }))
+    })),
+  item('Manto da Aranha', 'faltavam a escalada, o +5 contra venenos e o desconto em Teia',
+    // Escalada igual ao deslocamento terrestre: base 1 (o sistema só calcula acima de 0) e o resto pela fórmula.
+    create('Manto da Aranha: escalada', [[`${CLIMB}.base`, '1', 5], [`${CLIMB}.bonus`, '@attributes.movement.walk.base - 1']]),
     onUse('Manto da Aranha: resistência a veneno', 'skill', [['roll', '5']], { items: 'Fortitude;Reflexos;Vontade' }),
     onUse('Manto da Aranha: Teia −1 PM (se já conhece)', 'spell', [], { items: 'Teia', custo: '-1' })),
   item('Manto da Resistência', 'o +2 em resistência vinha desligado', turnOn('Manto da Resistência')),
@@ -36,6 +43,9 @@ export const MAGIC_FIXES = Object.freeze([
   item('Armadura da Luz', 'a RD é igual ao Carisma', change('system.tracos.resistencias.dano.value', '', 'max(0, @car)')),
   item('Carapaça Demoníaca', 'faltava o +1d8 de trevas nos ataques corpo a corpo', onUse('Carapaça Demoníaca (devoto de energia negativa)', 'attack', [['dano', '1d8[trevas]']])),
   item('Couraça do Comando', 'os bônus vinham desligados', turnOn('Couraça do Comando'), turnOn('Defensora'), turnOn('Banhada a ouro')),
+  item('Escudo do Leão', 'a mordida (2 PM, 2d6+2 de perfuração) não rolava: use o escudo na ficha para morder',
+    use(2), rolls([{ name: 'Mordida', key: 'dano0', type: 'dano', parts: [['2d6+2', 'perfuracao', '']], versatil: '' }]),
+    set('Mordida', { onuse: true }, { transfer: false, changes: [], flags: { onuse: false } })),
   item('Escudo do Eclipse', 'o dano extra é de trevas', change('dano', '1d8', '1d8[trevas]')),
   // Armas (JdA p. 336–338)
   weapon('Cajado da Destruição', 'faltava o +1 por dado nas magias de dano', onUse('Cajado da Destruição: +1 por dado de dano', 'spell', [['dano', 'd*1', 0]])),
