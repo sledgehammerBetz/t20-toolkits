@@ -214,6 +214,14 @@ export class RegrasApp extends ApplicationV2 {
       ${policy({ key: 'groupRoles', title: 'Papéis no grupo', source: 'Heróis p. 294', text: 'Cada jogador assume uma tarefa da mesa (advogado, cartógrafo, tesoureiro...) e o personagem recebe um bônus pequeno. A escolha fica na janela <b>Grupo</b>.', value: rules.groupRoles, gm, options: ONOFF })}
       ${policy({ key: 'heroicGoals', title: 'Objetivos heroicos', source: 'Heróis p. 292', text: 'O personagem tem um grande objetivo: benefício numa cena por aventura que o aproxima dele e uma condição quando se afasta. Fica na janela <b>Grupo</b>.', value: rules.heroicGoals, gm, options: ONOFF })}
       ${policy({ key: 'advancedCooking', title: 'Culinária avançada', source: 'Heróis p. 305', text: 'Na Fabricação, cada prato especial tem custo de ingredientes e CD próprios (15 a 30), e uma receita serve até cinco pessoas. O <b>Tempero especial</b> soma +5 na CD e T$ 100 e melhora o prato. Desligada, vale o Livro Básico: CD 15 e um terço do preço.', value: rules.advancedCooking, gm, options: ONOFF })}
+      <p class="t20tk-eyebrow">Dragão Brasil</p>
+      ${policy({ key: 'simpleInitiative', title: 'Iniciativa simplificada', source: 'Dragão Brasil 213 p. 68', text: 'Ninguém rola: quem entra no combate já recebe o bônus de Iniciativa +3 por ponto de Destreza. No empate, personagem age antes de criatura, e entre personagens decide um d20.', value: rules.simpleInitiative, gm, options: ONOFF })}
+      ${policy({ key: 'costlySuccess', title: 'Sucesso custoso', source: 'Dragão Brasil 213 p. 68', text: 'Quem falha por 5 ou menos pode pagar PM para ter sucesso, com um preço na história. O mestre oferece pelo menu da mensagem do teste, uma vez por cena para cada personagem.', value: rules.costlySuccess, gm,
+        options: [{ value: 'off', label: 'Desligado', tone: 'off' }, { value: 'flat', label: '3 PM', tone: 'on' }, { value: 'tier', label: '3 PM, +1 por patamar', tone: 'on' }] })}
+      ${policy({ key: 'heroPoints', title: 'Pontos heroicos', source: 'Dragão Brasil 214 p. 42', text: 'Cada personagem começa a sessão com 1 ponto e ganha outros com 20 natural, motivação e inspiração. Gasta para somar +1d6, rolar de novo, se proteger ou se recuperar. Ficam na janela <b>Grupo</b> e no menu do teste.', value: rules.heroPoints, gm, options: ONOFF })}
+      ${policy({ key: 'bonds', title: 'Vínculos', source: 'Dragão Brasil 215 p. 56', text: 'Até cinco vínculos com NPCs ou grupos, de intensidade 1 a 5. Por 2 PM, um vínculo soma a intensidade num teste ligado a ele. Ficam na janela <b>Grupo</b> e no menu do teste.', value: rules.bonds, gm, options: ONOFF })}
+      ${policy({ key: 'dbConditions', title: 'Condições da Dragão Brasil', source: 'Dragão Brasil 219 p. 60', text: 'Vinte e uma condições novas (molhado, congelado, eletrificado, intrépido, veloz...) no menu do token, com as reações entre elas. O Foundry pede para recarregar.', value: rules.dbConditions, gm, options: ONOFF })}
+      ${policy({ key: 'reputation', title: 'Reputação', source: 'Dragão Brasil 226 p. 52', text: 'Valor do grupo com cada organização ou personalidade importante, com categoria e atitude inicial. O mestre registra ganhos e perdas na janela <b>Grupo</b>.', value: rules.reputation, gm, options: ONOFF })}
       <p class="t20tk-eyebrow">Dinheiro</p>
       ${policy({ key: 'realChange', title: 'Troco realista', source: 'economia de Arton', text: 'O dia a dia é em prata. Abaixo do limiar de ouro, a Loja, a Fabricação e a Forja pagam com prata e cobre, e o ouro só entra se faltar prata; o troco volta em prata e cobre. A partir do limiar, paga-se com ouro primeiro e o troco pode vir em ouro. O valor é o mesmo; só mudam as moedas que trocam de mão, e o cartão do chat mostra as moedas entregues e o troco. Desligado, paga do cobre ao ouro e devolve em prata e cobre.', value: rules.realChange, gm, options: ONOFF })}
       ${policy({ key: 'goldThreshold', title: 'Limiar do ouro', source: 'troco realista', text: 'A partir de que valor um negócio usa tibares de ouro.', value: rules.goldThreshold, gm,
@@ -249,6 +257,7 @@ export class RegrasApp extends ApplicationV2 {
     const { key, value } = target.dataset;
     const v = value === 'true' ? true : value === 'false' ? false : /^\d+$/.test(value) ? Number(value) : value;
     await this.#save({ [key]: v });
+    if (key === 'dbConditions' && game.user?.isGM) foundry.applications.settings.SettingsConfig.reloadConfirm({ world: true });
   }
 
   static async #onSetSetting(event, target) {

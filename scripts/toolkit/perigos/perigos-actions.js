@@ -22,6 +22,7 @@ import { CHAOS, curseChanges, redPhenomena } from './ameacas-rules.js';
 import { installEstendido } from './estendido-actions.js';
 import { installComplexos } from './complexos-actions.js';
 import { installMasmorra } from './masmorra-actions.js';
+import { installCartas } from './cartas-actions.js';
 import { chaseEvent, runModifier, chaseMove, needsBreath, toSquares, metersText, settleChase } from './perseguicao-rules.js';
 
 const FLAG = 'perigos';
@@ -412,6 +413,7 @@ export function installPerigos() {
   installEstendido();
   installComplexos();
   installMasmorra();
+  installCartas();
   Hooks.on(hookName('saveResult'), p => { try { onSaveResult(p); } catch (error) { log(error); } });
   Hooks.on(hookName('dayPass'), p => { onDayPass(p).catch(log); });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorateChase(message, html); } catch (error) { log(error); } });

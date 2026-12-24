@@ -126,7 +126,7 @@ export async function rollRequestedTest(actorId, skill, cd, event = null, { mess
   const label = request?.label ?? skillLabel([actor], key);
   const passed = verdict(roll.total, dc);
   const flavor = `${label}${dc ? ` (CD ${dc})` : ''}${passed === null ? '' : passed ? ': passou' : ': falhou'}`;
-  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor, flags: { [MODULE_ID]: { grupoTest: key } } }, { rollMode: request?.rollMode ?? undefined });
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor, flags: { [MODULE_ID]: { grupoTest: key, ...(dc ? { grupoCd: dc } : {}) } } }, { rollMode: request?.rollMode ?? undefined });
   if (request) {
     try { await gmCall('grupo.testResult', { messageId, actorId: actor.id, total: roll.total }); }
     catch (error) { ui.notifications.warn(`O resultado não foi anotado no pedido: ${error.message}`); }

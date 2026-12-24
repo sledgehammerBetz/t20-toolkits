@@ -17,6 +17,7 @@ import { registerDominiosSetting } from './dominios/dominios-actions.js';
 import { registerHomebrewSetting, applyHomebrew } from './homebrew/homebrew-actions.js';
 import { installSocket } from './core/socket.js';
 import { registerEventsSettings, installEvents } from './core/events.js';
+import { registerOpcionaisSettings } from './dragao/opcionais-settings.js';
 import { registerTestesSettings, installTestes } from './testes/testes-actions.js';
 import { registerCondicoesSettings, installCondicoes } from './condicoes/condicoes-actions.js';
 import { registerAtaquesSettings, installAtaques } from './ataques/ataques-actions.js';
@@ -151,6 +152,7 @@ if (globalThis.Hooks?.once) {
     registerTemporariosSettings();
     registerCastingGuardSetting();
     registerTableRulesSetting();
+    registerOpcionaisSettings();
     registerSetupSetting();
     registerDirectUseSetting();
     registerPoderesSetting();
@@ -205,6 +207,8 @@ if (globalThis.Hooks?.once) {
     import('./combate/morte-actions.js').then(m=>m.installMorte()).catch(error=>console.error('[T20 Toolkit] Morte:',error));
     import('./combate/oportunidade-actions.js').then(m=>m.installOportunidade()).catch(error=>console.error('[T20 Toolkit] Ataque de oportunidade:',error));
     import('./core/money-monitor.js').then(m=>m.installMoneyMonitor()).catch(error=>console.error('[T20 Toolkit] Monitor de dinheiro:',error));
+    import('./condicoes/condicoes-db-actions.js').then(m=>m.installCondicoesDB()).catch(error=>console.error('[T20 Toolkit] Condições da Dragão Brasil:',error));
+    import('./dragao/opcionais-actions.js').then(m=>m.installOpcionaisDB()).catch(error=>console.error('[T20 Toolkit] Dragão Brasil:',error));
     import('./encontros/encontros-actions.js').then(m=>m.installEncontros()).catch(error=>console.error('[T20 Toolkit] Encontros:',error));
     installOriginTags();
     import('./planner/prereq-watch.js').then(m=>m.installPrereqWatch()).catch(error=>console.error('[T20 Toolkit] Pré-requisitos perdidos:',error));

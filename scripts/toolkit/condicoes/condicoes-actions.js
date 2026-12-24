@@ -159,6 +159,10 @@ export async function applyTimedEffect(ref, data, duracao) {
   return created ?? null;
 }
 
+/** Quem trata uma condição aplicada de novo em quem já a tem (condicoes-db-actions.js). `fn(actor, id)` → true se tratou. */
+let repeatHandler = null;
+export const setRepeatHandler = fn => { repeatHandler = fn; };
+
 async function applyNow(actor, id, { duracao = null, origem = null, turnoDe = null, ignorarImunidade = false } = {}) {
   const status = statusEffect(id);
   if (!ignorarImunidade) {
@@ -167,6 +171,7 @@ async function applyNow(actor, id, { duracao = null, origem = null, turnoDe = nu
     if (isTemporarilyImmune(actor, id)) return { applied: false, immune: 'temporaria' };
   }
   const parsed = await readDuration(duracao);
+  if (actor.statuses?.has?.(id) && await repeatHandler?.(actor, id)) return { applied: true, changed: true, effect: null, duration: null };
   if (!parsed && actor.statuses?.has?.(id)) return { applied: false, already: true };
   const effect = await ActiveEffect.implementation.fromStatusEffect(id);
   const data = effect.toObject();
@@ -348,6 +353,9 @@ async function applyTurnDamage(actor, id, card) {
   return { roll: found.message?.id ?? null, total: Number(found.roll.total) || 0, lost: Math.max(0, before - after), rolled };
 }
 
+/** Dano todo turno até uma ação encerrar (Em Chamas, Eletrificado). */
+const burns = id => !!TURN_RULES[id]?.endAction;
+
 async function postTurnCard(payload) {
   const actor = payload.actor;
   const combat = payload.combat;
@@ -380,10 +388,10 @@ async function postTurnCard(payload) {
     flags: { [MODULE_ID]: { [TURN_FLAG]: card } }
   });
   emit('conditionTurn', { message, actor, conditions: ids, writer: true });
-  if (autoDamage() && ids.includes('emchamas')) {
+  if (autoDamage()) for (const id of ids.filter(burns)) {
     // A rolagem do sistema sai no cliente de quem passou o turno: espera um pouco por ela.
-    for (let i = 0; i < 20 && !systemRollFor(actor, 'emchamas', card.at); i++) await new Promise(r => { setTimeout(r, 200); });
-    await queued(message.id, () => resolveTurn({ messageId: message.id, id: 'emchamas', action: 'dano' }, game.user)).catch(log);
+    for (let i = 0; i < 20 && !systemRollFor(actor, id, card.at); i++) await new Promise(r => { setTimeout(r, 200); });
+    await queued(message.id, () => resolveTurn({ messageId: message.id, id, action: 'dano' }, game.user)).catch(log);
   }
   return message;
 }
@@ -399,7 +407,7 @@ function queued(id, fn) {
 
 /**
  * Mestre: resolve uma condição do cartão.
- * action: 'dano' (Em Chamas, ou forçar a perda do Sangrando), 'apagar' (Em Chamas), 'teste' (Sangrando, com total
+ * action: 'dano' (Em Chamas e Eletrificado, ou forçar a perda do Sangrando), 'apagar' (as mesmas), 'teste' (Sangrando, com total
  * e natural), 'passou' / 'falhou' (Sangrando, o mestre marca sem rolar), 'cura' (Sangrando: Cura CD 15 de outra
  * criatura, com total, natural e `healer`, o UUID de quem rolou; falhou: nada muda e dá para tentar de novo).
  */
@@ -416,8 +424,8 @@ async function resolveTurn({ messageId, id, action, total = null, natural = null
   if (!(user?.isGM || actor.testUserPermission?.(user, 'OWNER'))) throw new Error(`Você não controla ${actor.name}.`);
   if (['passou', 'falhou'].includes(action) && !user?.isGM) throw new Error('Só o mestre marca o resultado sem rolar.');
   let done, result = null;
-  if (id === 'emchamas' && action === 'dano') { result = await applyTurnDamage(actor, id, card); done = 'dano'; }
-  else if (id === 'emchamas' && action === 'apagar') { await removeNow(actor, id, 'apagou o fogo'); done = 'apagou'; }
+  if (burns(id) && action === 'dano') { result = await applyTurnDamage(actor, id, card); done = 'dano'; }
+  else if (burns(id) && action === 'apagar') { await removeNow(actor, id, TURN_RULES[id].endAction); done = 'apagou'; }
   else if (id === 'sangrando' && ['teste', 'passou', 'falhou', 'dano'].includes(action)) {
     const test = TURN_RULES.sangrando.test;
     const passed = action === 'passou' ? true : action === 'falhou' || action === 'dano' ? false : turnTestPassed(total, test.cd, natural);
@@ -517,7 +525,7 @@ export async function rollTurnTest(messageId, id = 'sangrando', event = null) {
 
 const DONE_LABEL = {
   dano: r => `Sofreu ${r?.total ?? '?'} de dano${r?.lost != null && r.lost !== r.total ? ` (perdeu ${r.lost} PV)` : ''}.`,
-  apagou: () => 'Apagou o fogo: a condição acabou.',
+  apagou: (_r, rule) => rule.endText,
   passou: r => `Passou${r?.total != null ? ` (${r.total})` : ''}: a condição terminou.`,
   estabilizou: r => `${r?.by ?? 'Alguém'} passou em Cura${r?.total != null ? ` (${r.total})` : ''}: estabilizou, a condição terminou.`,
   falhou: r => `Falhou${r?.total != null ? ` (${r.total})` : ''}: perdeu ${r?.lost ?? r?.total ?? '?'} PV e continua sangrando.`,
@@ -530,10 +538,10 @@ function turnRows(card) {
   return card.items.map(it => {
     const rule = TURN_RULES[it.id];
     const head = `<div class="t20tk-test-row"><b>${escapeHtml(rule.name)}</b></div><p class="t20tk-chat-note">${escapeHtml(rule.text)}</p>`;
-    if (it.done) return `${head}<div class="t20tk-test-row"><span class="t20tk-test-status" data-state="${['passou', 'apagou', 'acabou', 'estabilizou'].includes(it.done) ? 'pass' : 'fail'}">${escapeHtml(DONE_LABEL[it.done]?.(it.result) ?? it.done)}</span></div>`;
+    if (it.done) return `${head}<div class="t20tk-test-row"><span class="t20tk-test-status" data-state="${['passou', 'apagou', 'acabou', 'estabilizou'].includes(it.done) ? 'pass' : 'fail'}">${escapeHtml(DONE_LABEL[it.done]?.(it.result, rule) ?? it.done)}</span></div>`;
     const b = (action, label) => `<button type="button" data-t20tk-cond="${action}" data-cond="${it.id}">${escapeHtml(label)}</button>`;
     let buttons = '';
-    if (it.id === 'emchamas') buttons = b('dano', 'Aplicar o dano rolado') + b('apagar', rule.endAction);
+    if (burns(it.id)) buttons = b('dano', 'Aplicar o dano rolado') + b('apagar', rule.endAction);
     if (it.id === 'sangrando') {
       if (it.result?.pending) buttons = `<span class="t20tk-test-status" data-state="fail">Falhou (${escapeHtml(it.result.total)}).</span>${gm ? b('dano', 'Aplicar a perda') : ''}`;
       else buttons = b('teste', `Rolar ${rule.test.label} (CD ${rule.test.cd})`) + (gm ? b('passou', 'Passou') + b('falhou', 'Falhou') : '')

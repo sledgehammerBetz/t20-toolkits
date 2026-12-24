@@ -64,6 +64,13 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   groupRoles: false,            // Papéis no grupo
   heroicGoals: false,           // Objetivos heroicos
   advancedCooking: false,       // Culinária avançada
+  // Dragão Brasil (coluna Caverna do Saber)
+  simpleInitiative: false,      // Iniciativa simplificada: valor fixo (DB #213)
+  costlySuccess: 'off',         // 'off' | 'flat' (3 PM) | 'tier' (+1 PM por patamar) — sucesso custoso (DB #213)
+  heroPoints: false,            // Pontos heroicos (DB #214)
+  bonds: false,                 // Vínculos (DB #215)
+  dbConditions: false,          // Condições novas (DB #219)
+  reputation: false,            // Reputação (DB #226)
   // Dinheiro
   realChange: true,             // troco realista: prata no dia a dia, ouro a partir do limiar
   goldThreshold: 1000,          // limiar do ouro, em T$
@@ -161,6 +168,12 @@ export function normalizeRules(raw = {}) {
     groupRoles: !!(raw.groupRoles ?? d.groupRoles),
     heroicGoals: !!(raw.heroicGoals ?? d.heroicGoals),
     advancedCooking: !!(raw.advancedCooking ?? d.advancedCooking),
+    simpleInitiative: !!(raw.simpleInitiative ?? d.simpleInitiative),
+    costlySuccess: ['off', 'flat', 'tier'].includes(raw.costlySuccess) ? raw.costlySuccess : d.costlySuccess,
+    heroPoints: !!(raw.heroPoints ?? d.heroPoints),
+    bonds: !!(raw.bonds ?? d.bonds),
+    dbConditions: !!(raw.dbConditions ?? d.dbConditions),
+    reputation: !!(raw.reputation ?? d.reputation),
     realChange: !!(raw.realChange ?? d.realChange),
     goldThreshold: Number.isFinite(Number(raw.goldThreshold)) && raw.goldThreshold !== null && raw.goldThreshold !== '' ? Math.max(0, Math.min(1000000, Math.round(Number(raw.goldThreshold)))) : d.goldThreshold,
     moneyMonitor: MONEY_MONITOR_MODES.includes(raw.moneyMonitor) ? raw.moneyMonitor : d.moneyMonitor
