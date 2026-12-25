@@ -16,14 +16,14 @@ import { fold } from '../core/t20.js';
 /** Prefixo das chaves gravadas no item (`system.upgrades.melhoria1` = 'bib-farpada'). Não mudar: as fichas guardam a chave. */
 export const COMPENDIUM_PREFIX = 'bib-';
 
-/** "Farpada (melhoria)" → 'melhorias'; "Alvorada (encanto)" → 'encantos'; outro nome → null. */
+/** "Farpada (melhoria)" e "Punhal (melhoria de munição)" → 'melhorias'; "Alvorada (encanto)" → 'encantos'; outro nome → null. */
 export function augmentKind(name) {
-  const m = /\((melhoria|encanto)\)\s*$/i.exec(String(name ?? ''));
+  const m = /\((melhoria|encanto)(?: de munição)?\)\s*$/i.exec(String(name ?? ''));
   return m ? (m[1].toLowerCase() === 'encanto' ? 'encantos' : 'melhorias') : null;
 }
 
 /** Nome sem o sufixo: "Farpada (melhoria)" → "Farpada". */
-export const augmentName = name => String(name ?? '').replace(/\s*\((melhoria|encanto)\)\s*$/i, '').trim();
+export const augmentName = name => String(name ?? '').replace(/\s*\((melhoria|encanto)(?: de munição)?\)\s*$/i, '').trim();
 
 /** Chave estável a partir do nome: "Bênção da Guerra" → 'bib-bencao-da-guerra'. */
 export const augmentKey = name => COMPENDIUM_PREFIX + fold(augmentName(name)).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

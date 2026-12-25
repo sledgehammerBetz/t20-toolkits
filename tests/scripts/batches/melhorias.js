@@ -346,6 +346,8 @@ export function melhoriasBatch(context) {
       assert.equal(farpada.id, 'bib-farpada');
       assert.deepEqual(farpada.cats, ['arma']);
       assert.deepEqual(farpada.requires.all, ['cruel']);
+      const punhal = CR.parseCompendiumAugment({ name: 'Punhal (melhoria de munição)', system: { description: { value: '<p><strong>Melhoria para munições (flechas ou virotes).</strong> x</p>' } } });
+      assert.deepInclude(punhal, { id: 'bib-punhal', name: 'Punhal', cats: ['arma'] });
       assert.deepEqual(CR.parseCompendiumAugment({ name: 'Abafador (encanto)', system: { description: { value: '<p><strong>Encanto para esotéricos.</strong> x</p>' } } }).cats, ['esoterico']);
       assert.deepEqual(CR.parseCompendiumAugment({ name: 'Ligeiro (encanto)', system: { description: { value: '<p><strong>Encanto para acessórios.</strong> x</p>' } } }).cats, ['acessorio']);
       const req = CR.resolveRequires(CR.parseRequires('banhado a ouro ou cravejado de gemas'), [{ key: 'golden', label: 'Banhado a Ouro' }, { key: 'gems', label: 'Cravejado de Gemas' }]);
