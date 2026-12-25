@@ -30,6 +30,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   rangeRuler: false,            // régua de medir conta a diagonal como 1,5 m
   areaResize: true,             // Alt + roda muda o tamanho do molde de área ao posicionar
   halfCostFix: true,            // Alta Arcana e Artista Completo: devolve o PM que o sistema cobra a mais
+  pmDiscount: true,             // Reduções de PM não se somam e o mínimo é 1 PM (JdA p. 226)
   castChecks: true,             // Testes para conjurar caído, agarrado ou (arcana) de armadura (JdA p. 170–171)
   ritualHalf: false,            // Celebrar Ritual pela metade dos PM (Tormenta20 1ª edição, p. 130)
   testPopup: true,              // teste pedido pelo mestre abre uma janela na tela do jogador
@@ -52,6 +53,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   fastCraft: false,             // Fabricação acelerada (Tormenta20 1ª edição, p. 121): −5 para uma categoria de tempo menor
   magicLimit: false,            // Até 3 itens mágicos entre armaduras, escudos e acessórios (Tormenta20 1ª edição, p. 319)
   itemDC: false,                // CD fixa de itens mágicos (1ª ed. p. 319)
+  itemStack: true,              // Bônus iguais de dois itens não se somam: vale o melhor (JdA p. 226)
   polishedRound: true,          // Polida: +5 na Defesa só na primeira rodada (o efeito do sistema fica sempre ligado)
   upgradePrice: true,           // preço do item acompanha melhorias, material e encantos (aba de melhorias)
   // Combate avançado (Heróis de Arton p. 296–304)
@@ -161,6 +163,7 @@ export function normalizeRules(raw = {}) {
     rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler),
     areaResize: !!(raw.areaResize ?? d.areaResize),
     halfCostFix: !!(raw.halfCostFix ?? d.halfCostFix),
+    pmDiscount: !!(raw.pmDiscount ?? d.pmDiscount),
     castChecks: !!(raw.castChecks ?? d.castChecks),
     ritualHalf: !!(raw.ritualHalf ?? d.ritualHalf),
     testPopup: !!(raw.testPopup ?? d.testPopup),
@@ -179,6 +182,7 @@ export function normalizeRules(raw = {}) {
     fastCraft: !!(raw.fastCraft ?? d.fastCraft),
     magicLimit: !!(raw.magicLimit ?? d.magicLimit),
     itemDC: !!(raw.itemDC ?? d.itemDC),
+    itemStack: !!(raw.itemStack ?? d.itemStack),
     polishedRound: !!(raw.polishedRound ?? d.polishedRound),
     upgradePrice: !!(raw.upgradePrice ?? d.upgradePrice),
     critEffects: !!(raw.critEffects ?? d.critEffects),

@@ -21,6 +21,7 @@ import { registerOpcionaisSettings } from './dragao/opcionais-settings.js';
 import { registerCampanhaSettings } from './campanha/campanha-settings.js';
 import { registerTestesSettings, installTestes } from './testes/testes-actions.js';
 import { registerCondicoesSettings, installCondicoes } from './condicoes/condicoes-actions.js';
+import { installAcumulo } from './combate/acumulo-actions.js';
 import { registerDanoSettings, installDano } from './combate/dano-actions.js';
 import { registerAtaquesSettings, installAtaques } from './ataques/ataques-actions.js';
 import { registerMagiasSettings, installMagias } from './magias/magias-actions.js';
@@ -187,6 +188,7 @@ if (globalThis.Hooks?.once) {
     installEvents(); installCastingGuard(); installDirectUse();
     try { installTestes(); } catch(error) { console.error('[T20 Toolkit] Testes:',error); }
     try { installCondicoes(); } catch(error) { console.error('[T20 Toolkit] Condições:',error); }
+    try { installAcumulo(); } catch(error) { console.error('[T20 Toolkit] Acúmulo:',error); }
     try { installDano(); } catch(error) { console.error('[T20 Toolkit] Dano:',error); }
     try { installAtaques(); } catch(error) { console.error('[T20 Toolkit] Ataques:',error); }
     try { installMagias(); } catch(error) { console.error('[T20 Toolkit] Magias:',error); }

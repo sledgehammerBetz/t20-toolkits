@@ -197,7 +197,8 @@ export function mesaBatch(context) {
       assert.equal(R.halfCostRefund({ custo: 1, baseCusto: 1 }), 0, 'nunca abaixo de 1 PM');
       assert.equal(R.halfCostRefund({ custo: 0, baseCusto: 0 }), 0, 'sem custo, nada gasto');
       assert.equal(R.halfCostRefund({ custo: 6, baseCusto: 6, truque: true }), 0);
-      assert.isTrue(R.usedAsTruque('magia', [{ cost: -1 }]));
+      assert.isTrue(R.usedAsTruque('magia', [{ cost: 'Truque' }]));
+      assert.isFalse(R.usedAsTruque('magia', [{ cost: -1 }]), '-1 é redução de PM (Harmonizado)');
       assert.isFalse(R.usedAsTruque('magia', [{ cost: '' }, { cost: 2 }]));
       assert.isTrue(R.isHalfCostChange({ key: 'custo', value: '/2' }));
     });

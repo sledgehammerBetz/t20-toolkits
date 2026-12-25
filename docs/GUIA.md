@@ -331,9 +331,21 @@ Com a automação de melhorias do item ligada:
 - **Na janela de ataque:** Anticriatura, Destruidora, Sagrada, Profana, Tumular, Assassina, Veloz e os encantos da Biblioteca de Arton aparecem como opção, com o custo em PM. Os que valem sempre já vêm marcados.
 - **No cartão depois do ataque:** Congelante, Corrosiva, Venenosa, Excruciante, Trovejante, Drenante, Sanguinária, Manáfaga, Vampírica e a Pena de kraken (no crítico) têm botão, e a **Piedosa** liga e desliga por 1 PM. O Toolkit cobra os PM, limita a uma vez por rodada e conta a duração.
 - **Armadura e escudo:** use o item, ou o botão **Ativar encantos** na aba de melhorias. Assustador, Hipnótico e Reluzente pedem o teste aos inimigos em alcance curto; Incandescente queima os adjacentes no início do seu turno; Relampejante devolve dano a quem ataca corpo a corpo; Alado cobra 1 PM por turno.
+- **Injeção alquímica:** na aba de melhorias, carregue até duas doses de ácido, fogo alquímico ou água benta da sua ficha. Depois de um ataque, o botão **Injetar** do cartão rola a dose, e quem controla o alvo aplica.
+- **Harmonizada e Harmonizado:** escolha na aba de melhorias a habilidade ou a magia que recebe o −1 PM. Nas outras, a janela de uso não aplica o desconto.
+- **Espinhosa:** fere quem agarra ou é agarrado na hora e no início de cada turno de quem veste, quando o agarrão vem da manobra do Toolkit. **Hipnótico** acaba para todos quando um dos afetados é atacado. **Caçadora** desconta o +5 da cobertura leve ligada pelo Toolkit.
+- **Materiais esotéricos:** casco de monstro dá RD 5 contra o próximo dano ao lançar uma magia; matéria vermelha dá −2 nos testes contra magia, em você e nos inimigos em alcance curto; cristal de sol, com a opção marcada, deixa em chamas quem falhar.
 - **Resistência:** Abascanto, Abençoado, madeira Tollon e couro de dragão somam o bônus só contra a fonte certa, quando o teste é pedido pelo cartão do Toolkit.
 - **Inovações** (Deuses de Arton): na aba de melhorias de armas de fogo e munições, até quatro. Quem tem Improvisar o Progresso ganha ali a melhoria até o fim da cena.
 - **Maldições:** Avarenta, Pró-Criatura, Frustrante, Acalentadora, Isenta, Mendicante, Preguiçosa, Hesitante, Indecisa, Bailarina, Desastrado, Cético e Modesto agem sozinhas. As outras são de interpretação e continuam como texto.
+
+### O que soma e o que não soma
+
+Pelo Livro Básico (JdA p. 226), itens não somam entre si. A ficha passa a usar só o **melhor item** em cada redução de dano, bônus de resistência e perícia; na Defesa, armadura e escudo somam com um outro item. Dentro do mesmo item, material, melhoria e encanto somam. Poderes e magias continuam somando com os itens. Bônus escritos como fórmula (como a RD da Armadura da Luz, igual ao Carisma) ficam fora desta conta. A janela **Defesas** mostra o que ficou de fora.
+
+**Reduções de PM** também não somam: a janela de uso aplica só a maior e diz quais ficaram sem efeito, e a habilidade nunca custa menos de 1 PM. No uso rápido, sem a janela, a diferença é cobrada depois, com aviso no chat.
+
+As duas chaves ficam em **Regras da mesa** (**Itens não somam entre si** e **Reduções de PM**), ligadas de início.
 
 ### Defesas: ignorar o dano e ignorar a fonte
 

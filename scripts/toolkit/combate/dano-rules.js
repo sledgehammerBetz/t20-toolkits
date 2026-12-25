@@ -16,6 +16,7 @@
  * rolagem a ignora. Aqui um acerto é uma conta só, sobre uma cópia da RD. Ganchos em dano-actions.js.
  */
 import { fold } from '../core/t20.js';
+import { gearRD } from './acumulo-rules.js';
 
 /** Tipos de dano do sistema (CONFIG.T20.damageTypes), sem "dano" e "perda". */
 export const DAMAGE_TYPES = Object.freeze({
@@ -123,7 +124,7 @@ export function markTerms(terms = [], extras = []) {
 
 /* ---------- defesas do alvo ---------- */
 
-export const EMPTY_DEFENSES = Object.freeze({ fortificacao: [], falha: [], ignora: {}, semDano: {}, rdMagica: 0, rdContra: [], cura: {}, incorporeo: '' });
+export const EMPTY_DEFENSES = Object.freeze({ fortificacao: [], falha: [], ignora: {}, semDano: {}, rdMagica: 0, rdItens: [], cura: {}, incorporeo: '' });
 
 /** Fortificação e chance de falha por material (JdA p. 166–167). */
 const MATERIAL_DEF = Object.freeze({
@@ -190,7 +191,8 @@ export function immunitiesInText(text) {
 /**
  * Tudo o que protege o alvo:
  * @param {object} o
- * @param {{ name, type, equipped, cat, material, enchants, text, imunes }[]} o.items  `imunes`: tipos que os efeitos do item dão
+ * @param {{ name, type, equipped, cat, material, enchants, text, imunes, rd, proxima }[]} o.items  `imunes`: tipos que os
+ *   efeitos do item dão; `rd`: RD geral que ele dá na ficha; `proxima`: RD contra o próximo dano (casco de monstro)
  * @param {{ name, changes: {key,value}[] }[]} o.effects  efeitos ligados
  * @param {string[]} o.statuses
  * @param {string[]} o.ic            `system.tracos.ic.value`
@@ -200,7 +202,7 @@ export function immunitiesInText(text) {
  * @param {object} o.manual          janela Defesas: { fortificacao, falha, falhaTudo, camuflagem, ignora[], semDano[], rdMagica }
  */
 export function readDefenses({ items = [], effects = [], statuses = [], ic = [], tormenta = 0, npc = false, texto = '', manual = {} } = {}) {
-  const d = { fortificacao: [], falha: [], ignora: {}, semDano: {}, rdMagica: 0, rdContra: [], cura: {}, incorporeo: '' };
+  const d = { fortificacao: [], falha: [], ignora: {}, semDano: {}, rdMagica: 0, rdItens: [], cura: {}, incorporeo: '' };
   const cover = [];
   const add = (def, label) => {
     if (num(def.fortificacao) > 0) d.fortificacao.push({ value: pct(def.fortificacao), label, origem: def.origem ?? 'habilidade', fonte: def.fonte ?? label });
@@ -225,15 +227,17 @@ export function readDefenses({ items = [], effects = [], statuses = [], ic = [],
     if (!it.equipped) continue;
     const fonte = `${it.name}#${items.indexOf(it)}`;
     if (ITEM_DEF[name]) add({ ...ITEM_DEF[name], origem: 'item', fonte }, it.name);
+    const body = ['leve', 'pesada', 'escudo'].includes(it.cat), big = it.cat === 'pesada';
+    const kaiju = body && it.material === 'kaiju-plating' ? (big ? 20 : 10) : 0, prata = body && it.material === 'silver' ? (big ? 10 : 5) : 0;
+    const total = num(it.rd ?? kaiju), proxima = num(it.proxima);
+    if (total || prata || proxima) d.rdItens.push({ label: it.name, total, kaiju: Math.min(kaiju, total), prata, proxima });
     if (!it.cat) continue;
     const m = MATERIAL_DEF[it.material];
     if (m?.[it.cat]) add({ [m.grupo]: m[it.cat], origem: 'material', fonte }, `${it.name} (${it.material === 'ruby-steel' ? 'aço-rubi' : 'matéria vermelha'})`);
-    if (['leve', 'pesada', 'escudo'].includes(it.cat)) {
+    if (body) {
       const has = k => !!it.enchants?.includes(k); // "ortification" é a chave do sistema 1.5.015 (falta o f)
       if (['ortification', 'fortification'].some(has) && name !== 'muralha') add({ fortificacao: it.cat === 'escudo' ? 25 : 50, origem: 'encanto', fonte }, `${it.name} (Fortificado)`);
       if (has('bib-geomantico')) add({ fortificacao: 25, origem: 'encanto', fonte }, `${it.name} (Geomântico)`);
-      if (it.material === 'kaiju-plating') add({ rdMagica: it.cat === 'pesada' ? 20 : 10 }, it.name);
-      if (it.material === 'silver') d.rdContra.push({ value: it.cat === 'pesada' ? 10 : 5, contra: ['esp', 'mor'], label: `${it.name} (prata)` });
     }
   }
   for (const e of effects) {
@@ -441,9 +445,11 @@ export function resolveDamage({ parts = [], mult = 1, resistencias = {}, rdIgnor
   const rdOf = k => Math.max(0, num(resistencias?.[k]?.value));
   let ignore = Math.abs(num(rdIgnorada));
   const less = v => { const cutRd = Math.min(v, ignore); ignore -= cutRd; return v - cutRd; };
-  let general = Math.max(0, rdOf('dano') - (ctx.magico ? num(def.rdMagica) : 0));
-  if (ctx.magico && num(def.rdMagica)) res.notes.push('ataque mágico: ignora a RD /mágico');
-  for (const r of def.rdContra ?? []) if (r.contra.includes(ctx.contra)) { general += r.value; res.notes.push(`RD ${r.value} (${r.label})`); }
+  const gear = def.rdItens ?? [], prata = ['esp', 'mor'].includes(ctx.contra);
+  let general = Math.max(0, rdOf('dano') - (ctx.magico ? num(def.rdMagica) : 0) + gearRD(gear, { magico: !!ctx.magico, prata }));
+  if (ctx.magico && (num(def.rdMagica) || gear.some(r => r.kaiju))) res.notes.push('ataque mágico: ignora a RD /mágico');
+  if (prata) for (const r of gear.filter(x => x.prata)) res.notes.push(`RD ${r.prata} (${r.label}, prata)`);
+  for (const r of gear.filter(x => x.proxima)) res.notes.push(`RD ${r.proxima} contra este dano (${r.label})`);
   general = less(general);
   const except = Object.entries(resistencias ?? {}).filter(([, v]) => num(v?.excecao) > 0);
   const exKeys = new Set(except.map(([k]) => k));

@@ -31,6 +31,8 @@ import {
 } from './melhorias-rules.js';
 
 import { installAtivacoes, itemActivations, postActivations } from './ativacoes.js';
+import { MAX_DOSES, dosesOf, loadable, loadDose, unloadDoses } from './injecao.js';
+import { HARMONIZED, harmonizedOf } from '../combate/acumulo-actions.js';
 import { sneakFormulas } from '../combate/dano-actions.js';
 import { augmentEffects, innovations } from './compendio-actions.js';
 import {
@@ -175,7 +177,7 @@ export function wantedMaterialOptions(item) {
   return Object.fromEntries(materialChanges(cat, currentUpgrades(item).material, { breath: breathOf(item) }).options.map(o => [`opcao-${o.id}`, o]));
 }
 
-const optionSig = o => `${changesKey(o.changes)}|${o.custo}|${o.spell}`;
+const optionSig = o => `${changesKey(o.changes)}|${o.custo}|${o.spell}|${!!o.on}|${o.items ?? ''}`;
 
 /** Efeitos do Toolkit no próprio item (qualquer origem: o item pode ter vindo de outra ficha) ou no personagem (origem = o item). */
 const ownFx = (doc, item, kind) => (doc?.effects?.filter(e => e.flags?.[MODULE_ID]?.[FX_FLAG] === kind && (doc === item || e.origin === item.uuid)) ?? []);
@@ -216,8 +218,9 @@ function optionData(item, kind, o) {
   const tf = { onuse: true, durationScene: false, self: !o.spell };
   if (o.custo) tf.custo = o.custo;
   if (o.spell) tf.spell = true;
+  for (const k of ['skill', 'attack']) if (o[k]) Object.assign(tf, { [k]: true, self: false, items: o.items ?? '' });
   return {
-    name: o.label, img: item.img, origin: item.uuid, changes: o.changes, disabled: false, transfer: !!o.spell,
+    name: o.label, img: item.img, origin: item.uuid, changes: o.changes, disabled: !o.on, transfer: !tf.self,
     description: `Opção do material especial (JdA p. 166–167, T20 Toolkit).${o.custo ? ` Custo: ${Number(o.custo) > 0 ? '+' : ''}${o.custo} PM.` : ''}`,
     flags: { tormenta20: tf, [MODULE_ID]: { [FX_FLAG]: kind, sig: optionSig(o) } }
   };
@@ -373,6 +376,8 @@ export function panelHTML(item, { editable = false } = {}) {
     ${d.problems.map(p => `<p class="t20tk-mel-warn"><i class="fa-solid fa-triangle-exclamation" inert></i> ${escapeHtml(p)}</p>`).join('')}
     ${d.differs ? `<p class="t20tk-mel-note">Preço na ficha: ${tib(d.price)}.${editable ? ` <button type="button" data-t20tk-price>Usar ${tib(d.total)}</button>` : ''}</p>` : ''}
     ${casterHTML(item, d, editable)}
+    ${harmonizedHTML(item, d, editable)}
+    ${injectionHTML(item, d, editable)}
     <p class="t20tk-mel-note">${d.rule ? 'O preço acompanha as trocas desta aba' : 'Preço automático desligado em Regras da mesa'} (${BOOK}).${d.auto ? '' : ' Automação de melhorias desligada: as escolhas ficam gravadas, mas sem efeitos.'} ${CATEGORIES[d.cat]?.label ?? ''}.</p>
   </fieldset>`;
 }
@@ -415,6 +420,26 @@ function casterHTML(item, d, editable) {
   return `<p class="t20tk-mel-note"><i class="fa-solid fa-hat-wizard" inert></i> Guardar uma magia (com alvo de criatura ou área; paga o custo agora): <select data-t20tk-caster-spell>${spells.map(sp => `<option value="${sp.id}">${escapeHtml(sp.name)}</option>`).join('')}</select> <button type="button" data-t20tk-caster-store>Guardar</button></p>`;
 }
 
+/** Harmonizada e Harmonizado: a habilidade ou magia que recebe o −1 PM (JdA p. 165). */
+function harmonizedHTML(item, d, editable) {
+  if (!d.state.upgrades.includes('harmonized')) return '';
+  const cur = harmonizedOf(item), magic = d.cat === 'esoterico', what = magic ? 'Magia harmonizada' : 'Habilidade harmonizada';
+  if (!editable) return cur ? `<p class="t20tk-mel-note">${what}: ${escapeHtml(cur)}.</p>` : '';
+  const own = item.actor ? [...(magic ? item.actor.items.filter(i => i.type === 'magia') : item.actor.effects.filter(e => e.flags?.tormenta20?.onuse && e.flags.tormenta20.attack && Number(e.flags.tormenta20.custo) > 0))].map(x => x.name) : [];
+  const names = [...new Set([cur, ...own].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  return `<p class="t20tk-mel-note">${what}: <select data-t20tk-harm aria-label="${what}"><option value="">Qualquer uma (sem conferir)</option>${names.map(n => `<option ${n === cur ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select></p>`;
+}
+
+/** Injeção alquímica: as doses na arma e o seletor para carregar uma. */
+function injectionHTML(item, d, editable) {
+  if (d.cat !== 'arma' || ![...d.state.upgrades, improvisedOf(item)?.melhoria].includes('injection')) return '';
+  const doses = dosesOf(item), full = doses.length >= MAX_DOSES;
+  const out = [`<p class="t20tk-mel-note"><i class="fa-solid fa-syringe" inert></i> Injeção alquímica: ${doses.length ? doses.map(x => escapeHtml(x.name)).join(', ') : 'vazia'} (${doses.length} de ${MAX_DOSES} doses).${editable && doses.length ? ' <button type="button" data-t20tk-dose-clear>Tirar</button>' : ''}</p>`];
+  const list = editable && !full ? loadable(item.actor) : [];
+  if (list.length) out.push(`<p class="t20tk-mel-note"><select data-t20tk-dose aria-label="Preparado">${list.map(i => `<option value="${i.id}">${escapeHtml(i.name)} (${Number(i.system.qtd) || 0})</option>`).join('')}</select> <button type="button" data-t20tk-dose-load>Carregar (ação completa)</button></p>`);
+  return out.join('');
+}
+
 /** renderItemSheet: quadro na aba de melhorias e gravação das escolhas com a automação desligada. */
 export function onRenderItemSheet(app, html) {
   const item = app?.item ?? app?.document;
@@ -448,6 +473,10 @@ export function onRenderItemSheet(app, html) {
     ev.preventDefault();
     improvise(item, { melhoria: box.querySelector('[data-t20tk-improv-up]').value, inovacao: box.querySelector('[data-t20tk-improv-ino]').value }).catch(fail);
   });
+  box?.querySelector('[data-t20tk-harm]')?.addEventListener('change', ev => { ev.stopPropagation(); item.setFlag(MODULE_ID, HARMONIZED, ev.currentTarget.value); });
+  box?.querySelector('[data-t20tk-dose]')?.addEventListener('change', ev => ev.stopPropagation());
+  box?.querySelector('[data-t20tk-dose-load]')?.addEventListener('click', ev => { ev.preventDefault(); loadDose(item, item.actor.items.get(box.querySelector('[data-t20tk-dose]').value)).catch(fail); });
+  box?.querySelector('[data-t20tk-dose-clear]')?.addEventListener('click', ev => { ev.preventDefault(); unloadDoses(item).catch(fail); });
   box?.querySelector('[data-t20tk-caster-clear]')?.addEventListener('click', ev => { ev.preventDefault(); clearStored(item); });
   box?.querySelector('[data-t20tk-caster-store]')?.addEventListener('click', ev => {
     ev.preventDefault();

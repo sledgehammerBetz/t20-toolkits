@@ -338,7 +338,8 @@ export function melhoriasBatch(context) {
       assert.isTrue(Fr.materialNotSold('bib-aco-sillariano', 'arma'));
       assert.deepEqual(MR.materialChanges('pesada', 'bib-carapaca-de-ankthyr').actor.map(c => c.value), ['2']);
       assert.deepEqual(MR.materialChanges('leve', 'bib-cera-de-abelha-grifo').actor.map(c => [c.key, c.value, c.mode]), [['system.pericias.furt.pda', 'false', 5]], 'Cera de abelha-grifo: Furtividade sem penalidade');
-      for (const k of ['bib-vidro-selentino', 'bib-hajalbar', 'bib-fio-de-aco', 'bib-goradio']) assert.isNotEmpty(MR.materialNotes('arma', k), `lembrete de ${k}`);
+      assert.isTrue(MR.materialChanges('arma', 'bib-vidro-selentino').options[0].skill, 'Vidro selentino: opção em Enganação');
+      for (const k of ['bib-hajalbar', 'bib-fio-de-aco', 'bib-goradio']) assert.isNotEmpty(MR.materialNotes('arma', k), `lembrete de ${k}`);
     });
 
     it('lê melhorias e encantos do texto da Biblioteca', () => {

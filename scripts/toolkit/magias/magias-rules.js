@@ -31,12 +31,12 @@ const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /* ---------- custo e limite ---------- */
 
-/** O custo de um aprimoramento marca truque? (o sistema: custo que não é número, como "T"; ou -1 fora da janela). */
+/** O custo de um aprimoramento marca truque? (o sistema: custo que não é número, como "Truque"). -1 é a redução de 1 PM. */
 export function isTruqueCost(cost) {
   if (cost === '' || cost === null || cost === undefined) return false;
   const s = String(cost).trim();
   if (!s) return false;
-  return !Number.isFinite(Number(s)) || Number(s) === -1;
+  return !Number.isFinite(Number(s));
 }
 
 /**

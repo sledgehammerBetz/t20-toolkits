@@ -195,9 +195,9 @@ export function halfCostRefund({ custo, baseCusto = 0, custoPM = 0, truque = fal
   return Math.max(0, spent - due);
 }
 
-/** Truque como o sistema decide: magia com um aprimoramento de custo -1 ou não numérico (aí não gasta PM). */
+/** Truque como o sistema decide: magia com um aprimoramento de custo não numérico (aí não gasta PM). -1 é desconto. */
 export const usedAsTruque = (type, onUseEffects = []) => type === 'magia'
-  && onUseEffects.some(e => e?.cost !== '' && e?.cost !== undefined && !Number(e.cost + 1));
+  && onUseEffects.some(e => e?.cost !== '' && e?.cost !== undefined && !Number.isFinite(Number(e.cost)));
 
 /** É a mudança que corta o custo pela metade. */
 export const isHalfCostChange = ch => ch?.key === 'custo' && String(ch?.value ?? '').trim() === '/2';

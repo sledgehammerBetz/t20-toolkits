@@ -35,7 +35,7 @@ export const ACTIVATIONS = Object.freeze({
   'bib-replicante': A({ label: 'Devolver com os espinhos', pm: 1, dano: '2d6', devolve: true, note: 'Atingido em corpo a corpo: marque o atacante. Ele sofre 2d6 e você recupera o mesmo valor do dano sofrido.' }),
   'bib-gargula': A({ label: 'Convocar a gárgula', pm: 2, parceiro: 'combatente', note: 'Parceiro combatente iniciante até o fim da cena.' }),
   'bib-egide': A({ label: 'Ignorar o dano à distância', pm: 3, por: 'cena', desfaz: true, note: 'Depois de sofrer dano de um ataque à distância: use o Desfazer do cartão de dano.' }),
-  thorny: A({ label: 'Espinhos no agarrão', dano: '@for[perfuracao]', so: ['leve', 'pesada'], note: 'Agarrou ou foi agarrado: a criatura marcada sofre perfuração igual à sua Força.' })
+  thorny: A({ label: 'Espinhos no agarrão', dano: '@for[perfuracao]', so: ['leve', 'pesada'], note: 'A criatura marcada sofre perfuração igual à sua Força. Pela manobra Agarrar do Toolkit isto já é automático; use o botão só no agarrão feito por fora dela.' })
 });
 
 /** O que o item ativa: [{ key, ...ACTIVATIONS[key] }]. */

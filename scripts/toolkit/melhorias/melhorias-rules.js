@@ -306,7 +306,7 @@ const CUSTOM = 0;
  * - Couro de bulette: armadura leve redução de ácido 5, pesada 10; esotérico rola de novo os 1 (ácido, opção).
  * - Couro de dragão: armadura leve e escudo Defesa +1 e redução 10 do tipo do sopro; pesada +2 e 20. O tipo do sopro
  *   é escolhido na aba (flags.t20-toolkit.sopro). Esotérico: +1 PM para +1 por dado (opção).
- * - Cristal de sol: arma +2 de dano de fogo; esotérico +1 PM para deixar em chamas (opção, o efeito é lembrete).
+ * - Cristal de sol: arma +2 de dano de fogo; esotérico +1 PM para deixar em chamas quem falhar (opção; ativacoes.js aplica).
  * - Lanajuste: armadura leve e escudo redução de corte 5, pesada 10; esotérico rola de novo os 1 (corte, opção).
  * - Prata: arma e esotérico +2 de dano contra espíritos e mortos-vivos (opção no uso).
  * - Quitina razza: arma explode os dados do dano básico (`x`); armadura leve e escudo +2 em Percepção e Defesa +1;
@@ -315,8 +315,9 @@ const CUSTOM = 0;
  * - Carapaça de ankthyr: armadura leve e escudo RD 1, pesada RD 2. Chifre de monstro: multiplicador de crítico +1.
  *   Hajalbar: +2 de dano de essência. Tixonessica: vestuário com Defesa +2.
  * Devolve { use, actor, options }: `options` são efeitos de uso à parte, que o jogador marca ao atacar ou lançar
- * ({ id, label, changes, custo, spell }).
+ * ({ id, label, changes, custo, spell, on, skill, items, attack }). `on`: já vem marcada, porque vale sempre e não custa nada.
  */
+const BURROW = 'system.attributes.movement.burrow';
 export function materialChanges(cat, material, { breath = '' } = {}) {
   const use = [];
   const actor = [];
@@ -325,11 +326,12 @@ export function materialChanges(cat, material, { breath = '' } = {}) {
   const heavy = cat === 'pesada';
   const armor = ['leve', 'pesada', 'escudo'].includes(cat);
   const eso = cat === 'esoterico';
-  const opt = (id, label, changes = [], custo = '') => options.push({ id, label, changes, custo, spell: eso });
+  const opt = (id, label, changes = [], custo = '', on = false) => options.push({ id, label, changes, custo, spell: eso, on });
+  const skill = (id, label, value, items) => options.push({ id, label, changes: [change('roll', value)], custo: '', spell: false, skill: true, items });
   switch (material) {
     case 'ruby-steel':
       if (weapon) use.push(change('ignoraRD', 10));
-      if (eso) opt('aco-rubi', 'Aço-rubi: ignora 10 de RD', [change('ignoraRD', 10)]);
+      if (eso) opt('aco-rubi', 'Aço-rubi: ignora 10 de RD', [change('ignoraRD', 10)], '', true);
       break;
     case 'adamant':
       if (weapon) use.push(change('passos', 1, CUSTOM));
@@ -342,7 +344,7 @@ export function materialChanges(cat, material, { breath = '' } = {}) {
       if (eso) opt('gelo-eterno', 'Gelo eterno: rolar de novo os 1 (magia de frio)', [change('dano', 'r1', CUSTOM)]);
       break;
     case 'dark-wood':
-      if (weapon) options.push({ id: 'tollon', label: 'Madeira Tollon: −1 PM na habilidade do ataque (reduções de PM não se somam)', changes: [], custo: '-1', spell: false });
+      if (weapon) options.push({ id: 'tollon', label: 'Madeira Tollon: −1 PM na habilidade do ataque (reduções de PM não se somam)', changes: [], custo: '-1', spell: false, on: true });
       break;
     case 'red-matter':
       if (weapon) use.push(change('dano', '1d6'));
@@ -357,13 +359,18 @@ export function materialChanges(cat, material, { breath = '' } = {}) {
       if (eso) opt('lanajuste', 'Lanajuste: rolar de novo os 1 (magia de corte)', [change('dano', 'r1', CUSTOM)]);
       break;
     case 'bulette-leather':
-      if (cat === 'leve' || heavy) actor.push(change('system.tracos.resistencias.acido.value', heavy ? 10 : 5));
+      if (cat === 'leve' || heavy) {
+        actor.push(change('system.tracos.resistencias.acido.value', heavy ? 10 : 5));
+        // Escavação = metade do deslocamento: base 1 (o sistema só calcula acima de 0) e o resto pela fórmula. Na
+        // pesada, os 3m que o sistema tira da escavação valem metade, como no deslocamento normal.
+        actor.push(change(`${BURROW}.base`, 1, 5), change(`${BURROW}.bonus`, `@attributes.movement.walk.base / 2 ${heavy ? '+ 0.5' : '- 1'}`));
+      }
       if (eso) opt('bulette', 'Couro de bulette: rolar de novo os 1 (magia de ácido)', [change('dano', 'r1', CUSTOM)]);
       break;
     case 'razza-chitin':
       if (weapon) use.push(change('dano', 'x', CUSTOM));
       if (armor) actor.push(change('system.pericias.perc.bonus', heavy ? 5 : 2), change('system.attributes.defesa.bonus', heavy ? 2 : 1));
-      if (eso) opt('razza', 'Quitina razza: dados no máximo rolam de novo (dano básico)', [change('dano', 'x', CUSTOM)]);
+      if (eso) opt('razza', 'Quitina razza: dados no máximo rolam de novo (dano básico)', [change('dano', 'x', CUSTOM)], '', true);
       break;
     case 'dragon-leather':
       if (armor) actor.push(change('system.attributes.defesa.bonus', heavy ? 2 : 1));
@@ -373,6 +380,8 @@ export function materialChanges(cat, material, { breath = '' } = {}) {
     case 'kaiju-plating':
       if (weapon) use.push(change('passos', 1, CUSTOM));
       if (armor) actor.push(change('system.tracos.resistencias.dano.value', heavy ? 20 : 10));
+      if (weapon) options.push({ id: 'kaiju', label: 'Couraça de kaiju: ignora efeitos que reduzem o dano, como Durão (não RD)', changes: [], custo: '2', spell: false });
+      if (eso) opt('kaiju', 'Couraça de kaiju: ignora efeitos que reduzem o dano, como Durão e Evasão (não RD)', [], '2');
       break;
     case 'sun-crystal':
       if (weapon) use.push(change('dano', '2[fogo]'));
@@ -381,6 +390,17 @@ export function materialChanges(cat, material, { breath = '' } = {}) {
     case 'silver':
       if (weapon) options.push({ id: 'prata', label: 'Prata: +2 contra espíritos e mortos-vivos', changes: [change('dano', 2)], custo: '', spell: false });
       if (eso) opt('prata', 'Prata: +2 contra espíritos e mortos-vivos', [change('dano', 2)]);
+      break;
+    case 'bib-vidro-selentino':
+      if (cat === 'arma') skill('vidro', 'Vidro selentino: +5 para fintar', 5, 'Enganação');
+      if (cat === 'escudo') options.push({ id: 'vidro', label: 'Vidro selentino: +1 na margem de ameaça contra quem atacou você corpo a corpo', changes: [change('criticoM', -1)], custo: '', spell: false, attack: true });
+      if (eso) skill('vidro', 'Vidro selentino: +5 para detectar magia', 5, 'Misticismo');
+      break;
+    case 'bib-fio-de-aco':
+      if (cat === 'arma') skill('fio-escalar', 'Fio-de-aço: +2 para escalar', 2, 'Atletismo');
+      break;
+    case 'bib-vitarium':
+      if (eso) opt('vitarium', 'Vitarium: +1 PV por dado (magia de cura de luz)', [change('dano', 'd*1', CUSTOM)]);
       break;
     case 'bib-cera-de-abelha-grifo':
       if (armor) actor.push(change('system.pericias.furt.pda', 'false', 5));
@@ -445,29 +465,25 @@ export function materialNotes(cat, material) {
       break;
     case 'dark-wood':
       if (weapon) out.push('Madeira Tollon: conta como mágica para vencer redução de dano.');
-      if (cat === 'escudo' || eso) out.push('Madeira Tollon: resistência a magia +2.');
+      if (cat === 'escudo' || eso) out.push('Madeira Tollon: resistência a magia +2 (automático nos pedidos de resistência).');
       break;
     case 'monster-hull':
       out.push('Casco de monstro: item mundano sofre 1 ponto a mais por dado de dano de impacto.');
       if (weapon) out.push('Casco de monstro: conta como arma primitiva para Armamento da Natureza e efeitos semelhantes.');
-      if (eso) out.push('Casco de monstro: ao lançar uma magia, RD 5 contra o próximo dano até sua próxima rodada.');
+      if (eso) out.push('Casco de monstro: ao lançar uma magia, RD 5 contra o próximo dano até sua próxima rodada (automático).');
       break;
     case 'kaiju-plating':
-      if (weapon) out.push('Couraça de kaiju: 2 PM para ignorar um efeito do alvo que reduz o dano do ataque (como Durão), exceto RD.');
+      if (weapon || eso) out.push('Couraça de kaiju: a opção de 2 PM cobra e avisa no cartão; Durão, Evasão e afins são usados por quem controla o alvo, que não deve aplicá-los.');
       if (armor) out.push('Couraça de kaiju: a RD é "/mágico": ataques mágicos a ignoram (automático).');
-      if (eso) out.push('Couraça de kaiju: 2 PM para ignorar efeitos dos alvos que reduzem o dano da magia (como Durão ou Evasão), exceto RD e passar no teste.');
-      break;
-    case 'bulette-leather':
-      if (cat === 'leve' || cat === 'pesada') out.push('Couro de bulette: deslocamento de escavação igual à metade do seu deslocamento.');
       break;
     case 'dragon-leather':
-      if (armor) out.push(`Couro de dragão: resistência a magia +${cat === 'pesada' ? 5 : 2}. Escolha abaixo o tipo do sopro para a redução de dano.`);
+      if (armor) out.push(`Couro de dragão: resistência a magia +${cat === 'pesada' ? 5 : 2} (automático nos pedidos de resistência). Escolha abaixo o tipo do sopro para a redução de dano.`);
       if (eso) out.push('Couro de dragão: a opção vale só para magia do mesmo tipo do sopro.');
       break;
     case 'sun-crystal':
       if (weapon) out.push('Cristal de sol: só armas de corte ou perfuração.');
-      if (armor) out.push('Cristal de sol: em testes de resistência contra frio, role dois dados e use o melhor.');
-      if (eso) out.push('Cristal de sol: se a magia já deixa em chamas, o dano das chamas aumenta em +1d6 cumulativo.');
+      if (armor) out.push('Cristal de sol: em testes de resistência contra frio, o Toolkit rola dois dados e usa o melhor.');
+      if (eso) out.push('Cristal de sol: se a magia já deixa em chamas, o dano das chamas aumenta em +1d6 cumulativo (automático quando o pedido de resistência é do Toolkit).');
       break;
     case 'iron-coral':
       if (weapon) out.push('Lanajuste: ignora penalidades por combate submerso; devotos do Oceano podem usar.');
@@ -492,12 +508,10 @@ export function materialNotes(cat, material) {
       out.push('Hajalbar: conta como mágica para RD e imunidades.');
       break;
     case 'bib-vidro-selentino':
-      if (weapon) out.push('Vidro selentino: +5 em Enganação para fintar.');
-      if (cat === 'escudo') out.push('Vidro selentino: +1 na margem de ameaça contra quem o atacou corpo a corpo nesta rodada ou na anterior.');
-      if (eso) out.push('Vidro selentino: +5 em Misticismo para detectar magia.');
+      if (cat === 'escudo') out.push('Vidro selentino: a opção vale contra quem o atacou corpo a corpo nesta rodada ou na anterior.');
       break;
     case 'bib-fio-de-aco':
-      out.push('Fio-de-aço: +2 em manobras e em Atletismo para escalar.');
+      out.push('Fio-de-aço: o +2 em manobras entra no teste de manobra do Toolkit.');
       break;
     case 'bib-goradio':
       out.push('Gorádio: comer a arma (ação de movimento) dá os benefícios de um gorad quente; metade dos PV e vulnerável a fogo.');
@@ -505,13 +519,10 @@ export function materialNotes(cat, material) {
     case 'bib-aco-sillariano':
       out.push('Aço sillariano: cada 10 estilhas fullgori compram uma qualidade antidivina; só funciona com o portador para quem foi feito.');
       break;
-    case 'bib-vitarium':
-      out.push('Vitarium: magias de cura de luz curam +1 PV por dado.');
-      break;
     case 'red-matter':
       if (weapon) out.push('Matéria vermelha: lefou e lefeu são imunes ao dano extra e à perda de vida.');
       if (armor) out.push(`Matéria vermelha: ${cat === 'pesada' ? '25%' : '10%'} de chance de falha para cada ataque contra você (cumulativas; lefeu ignoram; o Toolkit rola).`);
-      if (eso) out.push('Matéria vermelha: você e todos os inimigos em alcance curto sofrem −2 em testes de resistência contra efeitos mágicos.');
+      if (eso) out.push('Matéria vermelha: você e todos os inimigos em alcance curto sofrem −2 em testes de resistência contra efeitos mágicos (automático nos pedidos de resistência).');
       break;
     default:
   }
@@ -559,6 +570,7 @@ export const CHAT_ENCHANTS = Object.freeze({
   'bib-cuidadora': Object.freeze({ action: 'cuidar', label: 'Proteger', pm: 0, self: true, proprio: Object.freeze({ nome: 'Cuidadora', dura: '1 rodada', changes: Object.freeze([['system.attributes.defesa.bonus', '2', 2]]) }), when: 'sempre', note: 'Se errou: +2 na Defesa por 1 rodada.' }),
   'bib-vampirica': Object.freeze({ action: 'vampirar', label: 'Recuperar os PV', pm: 0, self: true, cura: 'trevas', when: 'usada', usada: 'vampirica', note: 'Se acertou: você recupera PV igual ao dano de trevas do encanto.' }),
   'bib-sepulcral': Object.freeze({ action: 'sepultar', label: 'Impedir a cura', pm: 0, marca: Object.freeze({ nome: 'Sepulcral: não recupera PV', dura: '1d4 rodadas' }), when: 'usada', usada: 'tumular', aplicar: 'Aplicar', note: 'Usou o Tumular e acertou: a criatura não recupera PV por 1d4 rodadas.' }),
+  injection: Object.freeze({ action: 'injetar', label: 'Injetar', pm: 0, self: true, when: 'dose', aplicar: 'Aplicar o preparado', note: 'Se acertou: o preparado atinge o alvo automaticamente, sem teste de resistência. Água benta só fere mortos-vivos e abissais.' }),
   dancing: Object.freeze({ action: 'dancar', label: 'Fazer dançar', pm: 1, self: true, when: 'sempre', note: 'Ação de movimento: a arma flutua e ataca uma criatura em alcance curto, com as suas estatísticas. Sustentada: 1 PM no início de cada turno seu.' }),
   caster: Object.freeze({ action: 'soltar', label: 'Soltar a magia', pm: 0, self: true, when: 'guardada', note: 'Se acertou: ação livre, sem pagar o custo; o alvo é a criatura atingida (ou o ponto de origem da área).' })
 });
@@ -567,8 +579,8 @@ export const CHAT_ENCHANTS = Object.freeze({
  * Ações que o ataque oferece: [{ key, ...CHAT_ENCHANTS[key] }]. Drenante só no crítico; Conjuradora só com magia
  * guardada. O material da arma entra no fim (MATERIAL_CHAT, chave = a do material).
  */
-export function chatEnchantActions(enchants = [], { crit = false, stored = false, material = '', usados = '' } = {}) {
-  const ok = k => CHAT_ENCHANTS[k] && (CHAT_ENCHANTS[k].when !== 'critico' || crit) && (CHAT_ENCHANTS[k].when !== 'guardada' || stored) && (CHAT_ENCHANTS[k].when !== 'usada' || usados.includes(CHAT_ENCHANTS[k].usada));
+export function chatEnchantActions(enchants = [], { crit = false, stored = false, material = '', usados = '', dose = false } = {}) {
+  const ok = k => CHAT_ENCHANTS[k] && (CHAT_ENCHANTS[k].when !== 'critico' || crit) && (CHAT_ENCHANTS[k].when !== 'guardada' || stored) && (CHAT_ENCHANTS[k].when !== 'dose' || dose) && (CHAT_ENCHANTS[k].when !== 'usada' || usados.includes(CHAT_ENCHANTS[k].usada));
   const out = enchants.filter(ok).map(k => ({ key: k, ...CHAT_ENCHANTS[k] }));
   if (MATERIAL_CHAT[material] && (MATERIAL_CHAT[material].when !== 'critico' || crit)) out.push({ key: material, ...MATERIAL_CHAT[material] });
   return out;

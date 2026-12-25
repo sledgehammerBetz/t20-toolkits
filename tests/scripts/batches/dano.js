@@ -114,6 +114,46 @@ export function danoBatch(context) {
       assert.equal(R.fortTotal(R.readDefenses({ items: [gear('pesada', [], 'ruby-steel'), gear('escudo', [], 'ruby-steel')] })), 75);
     });
 
+    it('dois itens iguais: na ficha vale o melhor, e sem o item volta', async () => {
+      const saved = foundry.utils.deepClone(game.settings.get(MODULE_ID, 'tableRules'));
+      try {
+        await game.settings.set(MODULE_ID, 'tableRules', { ...saved, itemStack: true });
+        const rd = () => Number(ana.system.tracos.resistencias.dano.value);
+        const before = rd(), a = await armor({ material: 'adamant', encanto1: 'invulnerable' });
+        const [b] = await ana.createEmbeddedDocuments('Item', [{ name: 'Broquel de Teste', type: 'equipamento', system: { tipo: 'escudo', equipado: 1, equipado2: { slot: 2, type: 'hand' }, enableAutoUpgrades: true, upgrades: { encanto1: 'invulnerable' } } }]);
+        await M.syncEnchantEffects(b);
+        assert.equal(rd(), before + 10, 'adamante 5 + Invulnerável 5; os 2 do escudo não somam');
+        await a.delete();
+        await waitFor(() => rd() === before + 2, { what: 'sobrar a RD do escudo' });
+        await b.delete();
+      } finally { await game.settings.set(MODULE_ID, 'tableRules', saved); }
+    });
+
+    it('reduções de PM: só a maior, com mínimo de 1 PM', async () => {
+      const A = await tk('combate/acumulo-rules.js');
+      assert.equal(A.bestDiscount({ costs: [3, -1, -1], single: false }), -1);
+      assert.equal(A.bestDiscount({ base: 1, costs: [-1] }), 0);
+      assert.equal(A.discountDebt({ custo: 1, costs: [3, -1, -1], single: false }), 1);
+    });
+
+    it('Injeção alquímica: carrega duas doses, gasta o item e devolve ao tirar', async () => {
+      const J = await tk('melhorias/injecao.js');
+      const [arma, acido] = await ana.createEmbeddedDocuments('Item', [
+        { name: 'Punhal de Teste', type: 'arma', system: { equipado: 1, enableAutoUpgrades: true, upgrades: { melhoria1: 'injection' } } },
+        { name: 'Ácido', type: 'consumivel', system: { qtd: 3, rolls: [{ name: 'Dano', key: 'dano0', type: 'dano', parts: [['2d4', 'acido', '']], versatil: '' }] } }
+      ]);
+      await J.loadDose(arma, acido);
+      await J.loadDose(arma, acido);
+      assert.equal(Number(acido.system.qtd), 1);
+      let erro = null;
+      try { await J.loadDose(arma, acido); } catch (e) { erro = e; }
+      assert.isNotNull(erro, 'só cabem duas');
+      assert.equal((await J.takeDose(arma)).tipo, 'acido');
+      await J.unloadDoses(arma);
+      assert.equal(Number(acido.system.qtd), 2);
+      await ana.deleteEmbeddedDocuments('Item', [arma.id, acido.id]);
+    });
+
     it('dano não letal derruba sem sangrar, e a cura o recupera primeiro', async () => {
       await reset();
       const soft = await roll('100[impacto]');

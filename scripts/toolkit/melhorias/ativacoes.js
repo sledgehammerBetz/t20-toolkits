@@ -10,11 +10,13 @@ import { chatCard, postCard } from '../ui/chat.js';
 import { hookName } from '../core/events-rules.js';
 import { spendActorUse, usesLeft } from '../core/events.js';
 import { grantTemp } from '../core/temporarios.js';
-import { registerGmAction, gmCall } from '../core/socket.js';
+import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
 import { enchantLabel, upgradeLabel } from '../fabricacao/forja-actions.js';
-import { applyTimedEffect, applyCondition } from '../condicoes/condicoes-actions.js';
+import { applyTimedEffect, applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { tokenDistance } from '../poderes/aura-actions.js';
+import { registerDefenseModifier } from '../ataques/ataques-actions.js';
+import { NEXT_HIT } from '../combate/dano-actions.js';
 import { isMeleeWeapon } from '../mesa/janela-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { isEquipped } from './acessorios.js';
@@ -173,12 +175,15 @@ export async function delayDamage(target, { formula, nome, vezes = 1, origem = '
 
 async function onTurn({ writer, actor, combatant, round }) {
   if (!writer || !actor) return;
+  await prick(actor);
   for (const e of active(actor)) {
     const d = flagOf(e, TURN_DAMAGE), fire = flagOf(e, 'labaredas');
+    if (d?.enquanto && !actor.statuses?.has?.(d.enquanto)) { await e.delete(); continue; }
     if (d) {
       const roll = await new Roll(d.formula, {}, { type: 'damage' }).evaluate();
       await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: d.nome });
       await actor.applyDamageV2(roll, 1);
+      if (d.enquanto) continue;
       if (d.vezes > 1) await e.update({ [`flags.${MODULE_ID}.${TURN_DAMAGE}.vezes`]: d.vezes - 1 });
       else await e.delete();
     }
@@ -190,8 +195,87 @@ async function onTurn({ writer, actor, combatant, round }) {
   }
 }
 
+/* ---------- Espinhosa no agarrão ---------- */
+
+/** Força de quem veste armadura Espinhosa em uso; 0 sem ela. */
+const thornsOf = actor => (wornUpgrades(actor).some(w => ['leve', 'pesada'].includes(w.cat) && w.upgrades.includes('thorny')) ? Math.max(0, Number(actor.system?.atributos?.for?.value) || 0) : 0);
+const grappleOf = actor => active(actor).find(e => e.statuses?.has?.('agarrado'));
+
+/** Quem agarrou: só quando a origem da condição é um personagem (magia e perigo não contam). */
+const holderOf = e => { const d = e?.origin ? fromUuidSync(e.origin, { strict: false }) : null; return d?.documentName === 'Actor' ? d : null; };
+
+/** Com quem o personagem está agarrado: quem ele segura e quem o segura (a origem da condição é quem agarrou). */
+function grappledWith(actor) {
+  const mine = holderOf(grappleOf(actor));
+  const held = [...(tokenOf(actor)?.parent?.tokens ?? [])].filter(t => t.actor && t.actor !== actor && grappleOf(t.actor)?.origin === actor.uuid).map(t => t.actor);
+  return [...new Set([mine, ...held].filter(a => a && a !== actor))];
+}
+
+/** Agarrou ou foi agarrado: perfuração igual à Força agora e no início de cada turno de quem veste (JdA p. 165). */
+async function prick(actor, others = grappledWith(actor)) {
+  const n = thornsOf(actor);
+  if (!n) return;
+  for (const o of others) {
+    await damageToken(o.uuid, n, 'perfuracao');
+    await postCard(actor, { tool: 'fabricacao', title: `Armadura Espinhosa: ${o.name} sofre ${n} de perfuração`, note: 'No agarrão e no início de cada turno de quem veste, enquanto durar.' });
+  }
+}
+
+async function onGrapple(effect) {
+  if (!isActiveGM() || !effect.statuses?.has?.('agarrado')) return;
+  const victim = effect.parent, holder = holderOf(effect);
+  if (victim?.documentName !== 'Actor' || !holder || holder === victim) return;
+  await prick(holder, [victim]);
+  await prick(victim, [holder]);
+}
+
+/* ---------- Hipnótico ---------- */
+
+/** "O efeito termina se qualquer criatura afetada for atacada" (JdA p. 339): acaba para todas. */
+async function endHypnosis(rows = []) {
+  if (!isActiveGM()) return;
+  const spell = a => active(a).find(e => e.statuses?.has?.('fascinado') && fromHypnotic(e.origin))?.origin;
+  const done = new Set();
+  for (const r of rows) {
+    const origin = spell(actorOf(r.uuid));
+    if (!origin || done.has(origin)) continue;
+    done.add(origin);
+    const scene = fromUuidSync(r.uuid)?.parent;
+    for (const a of new Set([actorOf(r.uuid), ...[...(scene?.tokens ?? [])].map(t => t.actor)])) if (a && spell(a) === origin) await removeCondition(a, 'fascinado', { motivo: 'Hipnótico: uma criatura afetada foi atacada' });
+  }
+}
+const fromHypnotic = uuid => { const i = /\.Item\./.test(uuid ?? '') ? fromUuidSync(uuid, { strict: false }) : null; return i?.type === 'equipamento' && currentUpgrades(i).enchants.includes('hypnotic'); };
+
+/* ---------- materiais esotéricos ao lançar magia ---------- */
+
+/** Casco de monstro (Ameaças p. 399): quem lança uma magia tem RD 5 contra o próximo dano até a próxima rodada. */
+async function hullGuard(actor) {
+  const hull = wornUpgrades(actor).find(w => w.cat === 'esoterico' && w.material === 'monster-hull');
+  if (!hull) return;
+  for (const e of active(actor).filter(x => flagOf(x, NEXT_HIT))) await e.delete();
+  await applyTimedEffect(actor, { name: 'Casco de monstro: RD 5 contra o próximo dano', img: hull.item.img, origin: hull.item.uuid, flags: { [MODULE_ID]: { [NEXT_HIT]: 5 } } }, '1 rodada');
+}
+
+/** Cristal de sol (Ameaças p. 400): quem falha contra a magia fica em chamas; se ela já deixa, +1d6 por rodada, cumulativo. */
+async function sunCrystal(request, actor) {
+  const origin = game.messages.get(request.origin), t20 = origin?.flags?.tormenta20;
+  if (!(t20?.onUseEffects ?? []).some(u => fold(u?.description).startsWith('cristal de sol'))) return;
+  if (!(t20.effects ?? []).flat().some(e => [...(e?.statuses ?? [])].includes('emchamas'))) { await applyCondition(actor, 'emchamas', { duracao: 'permanente', origem: request.source }); return; }
+  await actor.createEmbeddedDocuments('ActiveEffect', [{
+    name: 'Cristal de sol: +1d6 nas chamas', img: 'icons/svg/fire.svg', changes: [],
+    flags: { tormenta20: { onuse: false, durationScene: true }, [MODULE_ID]: { [TURN_DAMAGE]: { formula: '1d6[fogo]', nome: 'Cristal de sol: as chamas aumentam', enquanto: 'emchamas' } } }
+  }]);
+}
+
+/** Caçadora anula a cobertura leve (JdA p. 335): desconta o +5 do botão de cobertura. */
+const seekingCover = ({ target, item }) => {
+  const st = item?.type === 'arma' && item.system?.enableAutoUpgrades ? currentUpgrades(item) : null;
+  return st?.enchants.includes('seeking') && active(target?.actor).some(e => flagOf(e, 'coberturaLeve')) ? [{ value: -5, label: 'Caçadora ignora a cobertura leve' }] : [];
+};
+
 /** Ataque corpo a corpo resolvido: arcos voltaicos devolvem dano; Pena de kraken tira PV de quem errou. */
 async function onAttack({ writer, message, rows }) {
+  await endHypnosis(rows);
   if (!writer) return;
   const attacker = message.speakerActor, weapon = messageItem(attacker, message);
   if (!attacker || weapon?.type !== 'arma' || !isMeleeWeapon(weapon.system)) return;
@@ -221,7 +305,9 @@ async function onSave({ writer, request, actor, passed }) {
   if (request.hazard === 'trovejante') {
     await applyTimedEffect(actor, { name: 'Não pode ser atordoado por Trovejante', img: 'icons/svg/sound.svg', flags: { [MODULE_ID]: { [BLOCK]: true } } }, 'cena');
   }
-  if (passed || !source) return;
+  if (passed) return;
+  await sunCrystal(request, actor);
+  if (!source) return;
   if (request.hazard === 'manafaga') {
     const roll = await new Roll('1d4').evaluate(), pm = actor.system?.attributes?.pm ?? {};
     const n = Math.min(roll.total, Number(pm.value) || 0);
@@ -249,6 +335,7 @@ export function installAtivacoes() {
   Hooks.on('createChatMessage', (message, _o, userId) => {
     if (userId !== game.user.id || isToolkitMessage(message)) return;
     const actor = message.speakerActor ?? ChatMessage.getSpeakerActor(message.speaker), item = actor && messageItem(actor, message);
+    if (item?.type === 'magia') hullGuard(actor).catch(log);
     if (item?.type === 'equipamento' && isEquipped(item)) postActivations(item).catch(log);
   });
   Hooks.on('renderChatMessageHTML', (message, html) => {
@@ -264,6 +351,8 @@ export function installAtivacoes() {
       });
     }
   });
+  registerDefenseModifier(seekingCover);
+  Hooks.on('createActiveEffect', effect => { onGrapple(effect).catch(log); });
   Hooks.on(hookName('turnStart'), p => { onTurn(p).catch(log); });
   Hooks.on(hookName('attackResolved'), p => { onAttack(p).catch(log); });
   Hooks.on(hookName('saveResult'), p => { onSave(p).catch(log); });

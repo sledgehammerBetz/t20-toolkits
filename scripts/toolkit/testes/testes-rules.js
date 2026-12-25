@@ -302,6 +302,7 @@ export function maneuverBonus(id, { role = 'a', size = 0, powers = [], weapon = 
   if (attacking && key && have(key)) { add(label, 2); follow = `${label}: ${after}`; }
   if (attacking && weapon && !grapple) {
     if (weapon.balanced) add('Equilibrada', 2);
+    if (weapon.wire) add('Fio-de-aço', 2);
     if (weapon.destructive && id === 'quebrar') add('Destruidora', 2);
     const name = fold(weapon.name).trim();
     const versatile = Object.keys(VERSATILE).find(k => name.startsWith(k));

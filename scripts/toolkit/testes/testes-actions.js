@@ -450,7 +450,7 @@ function maneuverSide(actor, id, role, weapon = null) {
   return maneuverBonus(id, {
     thorny: thorny ? Number(actor.system?.atributos?.for?.value) || 0 : 0,
     slick: worn.some(i => upgrades(i).includes('slick')),
-    role, size: maneuverModifier(actor.system?.tracos?.tamanho), powers, weapon: weapon ? { name: weapon.name, balanced: upgrades(weapon).includes('balanced'), destructive: upgrades(weapon).includes('destructive') } : null
+    role, size: maneuverModifier(actor.system?.tracos?.tamanho), powers, weapon: weapon ? { name: weapon.name, balanced: upgrades(weapon).includes('balanced'), destructive: upgrades(weapon).includes('destructive'), wire: currentUpgrades(weapon).material === 'bib-fio-de-aco' } : null
   });
 }
 
