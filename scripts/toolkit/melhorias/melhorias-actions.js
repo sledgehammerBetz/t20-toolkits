@@ -159,7 +159,7 @@ function systemFixes(item) {
     const up = e.flags?.tormenta20?.upgrade;
     if (!up || (doc !== item && e.origin !== item.uuid)) continue;
     const skill = up === 'enhanced' ? skillInText(`${item.name} ${item.system?.description?.value ?? ''}`, skillLabels()) : '';
-    const want = fixedUpgradeChanges(up, { skill });
+    const want = fixedUpgradeChanges(up, { skill, upgrades: currentUpgrades(item).upgrades });
     if (want && changesKey(want) !== changesKey(e.changes)) out.push({ doc, id: e.id, changes: want });
   }
   return out;

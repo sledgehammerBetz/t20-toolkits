@@ -60,10 +60,10 @@ export function upgradeOptions(cat, upgrades = []) {
   return out;
 }
 
-/** Mudanças que o efeito automático do sistema deveria ter: null para deixar como está. */
-export function fixedUpgradeChanges(upgrade, { skill = '' } = {}) {
+/** Mudanças que o efeito automático do sistema deveria ter: null para deixar como está. Magistral e Obra-prima (Dragão Brasil) levam o bônus do Aprimorado a +2 e +3. */
+export function fixedUpgradeChanges(upgrade, { skill = '', upgrades = [] } = {}) {
   if (upgrade === 'discreet' || upgrade === 'delicate') return []; // o próprio item muda (itemUpgradePatch)
-  if (upgrade === 'enhanced' && skill) return [add(`system.pericias.${skill}.bonus`, 1)];
+  if (upgrade === 'enhanced' && skill) return [add(`system.pericias.${skill}.bonus`, upgrades.includes('bib-obra-prima') ? 3 : upgrades.includes('bib-magistral') ? 2 : 1)];
   return null;
 }
 
@@ -76,13 +76,14 @@ export function rangeUp(range, steps = 1) {
 
 /**
  * Valores do próprio item que as melhorias mudam, somados ao material: Discreto ocupa −1 espaço (mínimo 1); Delicada deixa
- * aplicar 1 ponto de Destreza na Defesa; Mira telescópica e Caçadora aumentam o alcance.
+ * aplicar 1 ponto de Destreza na Defesa; Mira telescópica e Caçadora aumentam o alcance; Compacto não ocupa espaços.
  * `base`: o que o material já mudou; `orig`: valores sem nada.
  */
 export function itemUpgradePatch(cat, { upgrades = [], enchants = [] } = {}, orig = {}, base = {}) {
   const out = { ...base };
   const now = k => Number(out[k] ?? orig[k]) || 0;
   if (upgrades.includes('discreet') && now('espacos') > 1) out.espacos = Math.max(1, now('espacos') - 1);
+  if (enchants.includes('bib-compacto') && now('espacos') > 0) out.espacos = 0;
   if (cat === 'pesada' && upgrades.includes('delicate')) out.maxAtr = now('maxAtr') + 1;
   if (cat === 'arma') {
     const steps = (upgrades.includes('scope') && orig.proposito === 'disparo' ? 1 : 0) + (enchants.includes('seeking') && ['disparo', 'arremesso'].includes(orig.proposito) ? 1 : 0);

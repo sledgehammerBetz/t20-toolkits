@@ -5,7 +5,8 @@
  * Campos: pm; acao (texto); por ('rodada' | 'cena': limite de usos); dura (texto de duração, como o das condições);
  * changes/flags (efeito em quem ativa); temp (PV temporários); magia (põe a magia na ficha); area { metros, key, status,
  * dura } (inimigos no alcance fazem o teste contra a CD); dano (fórmula contra os alvos marcados); custo ('magia': pergunta
- * quantos PM); sustenta (PM por turno).
+ * quantos PM); porCirculo (PM por círculo: pergunta o círculo); sustenta (PM por turno); levanta (só com 0 PV ou menos: os
+ * PV com que fica); faz ('encadear' | 'injetar': ação própria em ativacoes.js).
  */
 const ch = (key, value, mode = 2) => ({ key, value: String(value), mode, priority: 0 });
 const A = o => Object.freeze({ pm: 0, acao: '', por: '', dura: '', changes: [], ...o });
@@ -24,6 +25,14 @@ export const ACTIVATIONS = Object.freeze({
   zealous: A({ label: 'Tomar o ataque no lugar do aliado', pm: 1, por: 'rodada', note: 'Aliado adjacente alvo de um ataque: você vira o alvo.' }),
   reflecting: A({ label: 'Refletir a magia', custo: 'magia', por: 'rodada', note: 'PM igual ao custo da magia: ela volta ao conjurador, com os mesmos efeitos e CD.' }),
   ghostly: A({ label: 'Manto de Sombras', magia: 'Manto de Sombras', note: 'Põe a magia na sua ficha, para lançar pelo sistema.' }),
+  'bib-anulador': A({ label: 'Anular a magia', porCirculo: 3, por: 'rodada', note: 'Você é alvo de uma magia: 3 PM por círculo dela para anulá-la.' }),
+  'bib-estigio': A({ label: 'Ficar com 1 PV', pm: 5, por: 'cena', levanta: 1, note: 'Reduzido a 0 PV ou menos: em vez disso, você fica com 1 PV.' }),
+  'bib-reforjado': A({ label: 'Forçar nova rolagem de ataque', por: 'cena', note: 'O inimigo rola de novo o ataque que acabou de fazer contra você.' }),
+  'bib-usado': A({ label: 'Rolar de novo o 1 natural', por: 'dia', note: 'Teste de perícia com o item que deu 1 natural: role de novo.' }),
+  'bib-prudente': A({ label: 'Falha crítica com duas rolagens', por: 'dia', note: 'Regra opcional Falhas Críticas: role duas vezes na Tabela 4-6 e escolha.' }),
+  'bib-brasonado': A({ label: 'Trocar a Diplomacia', por: 'cena', note: 'Primeiro teste de Diplomacia da cena para mudar atitude: use a perícia em que o item dá bônus, com quem admira ostentação.' }),
+  'bib-injetora': A({ label: 'Carregar ou ingerir a dose', faz: 'injetar', note: 'Cabe 1 dose de preparado ou poção. Carregar: ação completa. Ingerir: ação de movimento.' }),
+  'bib-encadeado': A({ label: 'Saltar para outro inimigo', por: 'cena', faz: 'encadear', note: 'Sua magia reduziu um inimigo a 0 PV: marque outro no alcance dela. Ele sofre metade do dano, com a mesma resistência.' }),
   'bib-arboreo': A({ label: 'Controlar Plantas', magia: 'Controlar Plantas' }),
   'bib-geomantico': A({ label: 'Controlar Terra', magia: 'Controlar Terra' }),
   'bib-luminescente': A({ label: 'Luz', magia: 'Luz' }),

@@ -8,7 +8,7 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, messageItem, isToolkitMessage, fold } from '../core/t20.js';
 import { chatCard, postCard } from '../ui/chat.js';
 import { hookName } from '../core/events-rules.js';
-import { spendActorUse, usesLeft } from '../core/events.js';
+import { spendActorUse, usesLeft, readMessage } from '../core/events.js';
 import { grantTemp } from '../core/temporarios.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
 import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
@@ -35,11 +35,14 @@ const tokenOf = actor => actor?.token ?? actor?.getActiveTokens?.(true, true)?.[
 export const wornUpgrades = actor => [...(actor?.items ?? [])].filter(i => forgeCategory(i) && isEquipped(i) && i.system?.enableAutoUpgrades)
   .map(item => ({ item, cat: forgeCategory(item), ...currentUpgrades(item) }));
 
+/** Está em uso? Ferramenta não se veste: basta estar na ficha. */
+const inUse = item => isEquipped(item) || forgeCategory(item) === 'ferramenta';
+
 /** Encantos do item que se ativam. */
 export const itemActivations = item => (item?.system?.enableAutoUpgrades ? activationsFor(forgeCategory(item), currentUpgrades(item)) : []);
 
 const useKey = (item, key) => `encanto-${key}-${item.id}`;
-const labelOf = (item, key) => { const cat = forgeCategory(item); return key === 'thorny' ? upgradeLabel(cat, key) : enchantLabel(cat, key); };
+const labelOf = (item, key) => { const cat = forgeCategory(item); return currentUpgrades(item).upgrades.includes(key) ? upgradeLabel(cat, key) : enchantLabel(cat, key); };
 
 /** Tokens inimigos a até `metros` de quem ativa. */
 function enemiesNear(actor, metros) {
@@ -64,9 +67,9 @@ export async function requestCondition({ actor, item, title, key, cd, status = '
   }, { speaker: ChatMessage.getSpeaker({ actor }) });
 }
 
-async function askPM(title) {
+async function askNumber(title, label = 'PM') {
   const n = await toolkitDialog().prompt({
-    window: { title }, rejectClose: false, content: '<div class="form-group"><label>PM</label><input type="number" name="pm" min="1" step="1" value="1" autofocus></div>',
+    window: { title }, rejectClose: false, content: '<div class="form-group"><label>${label}</label><input type="number" name="pm" min="1" step="1" value="1" autofocus></div>',
     ok: { label: 'Gastar', callback: (_e, b) => Number(b.form.elements.pm.value) || 0 }
   });
   return Math.max(0, Number(n) || 0);
@@ -110,15 +113,20 @@ export async function activateEnchant(item, key) {
   const actor = item?.actor, def = itemActivations(item).find(a => a.key === key);
   if (!def) throw new Error('Esse item não tem esse encanto (ou a automação de melhorias dele está desligada).');
   if (!actor?.isOwner) throw new Error('Só quem controla a ficha ativa o encanto.');
-  if (!isEquipped(item)) throw new Error(`${item.name} não está em uso.`);
+  if (!inUse(item)) throw new Error(`${item.name} não está em uso.`);
   const title = `${labelOf(item, key)}: ${def.label}`;
   const marked = markedTokens();
-  if (def.dano || def.puxa) if (!marked.length) { ui.notifications.info(`${title}: marque o alvo (tecla T) e clique de novo.`); return false; }
+  if (def.dano || def.puxa || def.faz === 'encadear') if (!marked.length) { ui.notifications.info(`${title}: marque o alvo (tecla T) e clique de novo.`); return false; }
   const foes = def.area ? enemiesNear(actor, def.area.metros) : [];
   if (def.area && !foes.length) { ui.notifications.info(`${title}: nenhum inimigo em alcance curto.`); return false; }
-  if (def.por && !usesLeft(actor, useKey(item, key), { per: def.por })) { ui.notifications.warn(`${title}: já usado nesta ${def.por}.`); return false; }
-  const cost = def.custo ? await askPM(title) : def.pm;
-  if (def.custo && !cost) return false;
+  if (def.por && !usesLeft(actor, useKey(item, key), { per: def.por })) { ui.notifications.warn(`${title}: já usado ${def.por === 'dia' ? 'hoje' : `nesta ${def.por}`}.`); return false; }
+  if (def.levanta && (Number(actor.system?.attributes?.pv?.value) || 0) > 0) { ui.notifications.info(`${title}: só com 0 PV ou menos.`); return false; }
+  if (def.faz === 'injetar') return (await import('./injetora.js')).useInjector(item);
+  const chain = def.faz === 'encadear' ? lastSpellDamage(actor) : null;
+  if (def.faz === 'encadear' && !chain) { ui.notifications.info(`${title}: não achei no chat uma magia sua com dano.`); return false; }
+  const asks = def.custo || def.porCirculo;
+  const cost = def.porCirculo ? def.porCirculo * Math.min(5, await askNumber(title, 'Círculo da magia')) : def.custo ? await askNumber(title) : def.pm;
+  if (asks && !cost) return false;
   if (def.magia && !await giveSpell(actor, def.magia, item)) return false;
   if (!await spendPM(actor, cost)) return false;
   if (def.por) await spendActorUse(actor, useKey(item, key), { per: def.por });
@@ -126,6 +134,8 @@ export async function activateEnchant(item, key) {
   if (def.sustenta) { await startSustained(actor, item, { titulo: labelOf(item, key), pm: def.sustenta, changes: def.changes, description: def.note }); return true; }
   if (def.area) { await requestCondition({ actor, item, title, key: def.area.key, cd: dc('car'), status: def.area.status, dura: def.area.dura, tokens: foes, text: def.note }); return true; }
   if (def.puxa) { await requestCondition({ actor, item, title, key: def.puxa.key, cd: dc('for'), tokens: marked.slice(0, 1), text: def.note }); return true; }
+  if (chain) { await chainSpell(actor, item, title, chain, marked[0], def.note); return true; }
+  if (def.levanta) await actor.update({ 'system.attributes.pv.value': def.levanta });
   if (def.temp) await grantTemp(actor, { id: `encanto-${key}`, nome: labelOf(item, key), pv: def.temp, expira: 'cena' });
   if (def.status) await applyCondition(actor, def.status, { duracao: def.dura, origem: item.uuid });
   if (def.parceiro) await (await import('../fabricacao/ajudas-actions.js')).scenePartner(actor, { type: def.parceiro, level: 'iniciante' });
@@ -143,6 +153,29 @@ export async function activateEnchant(item, key) {
   }
   await postCard(actor, { tool: 'fabricacao', title, subtitle: item.name, rows: cost ? [['Custo', `${cost} PM${def.acao ? `, ação ${def.acao}` : ''}`]] : [], note: def.note ?? '' });
   return true;
+}
+
+/** Última magia do personagem com rolagem de dano no chat (a leitura da mensagem), ou null. */
+export function lastSpellDamage(actor) {
+  for (const m of [...(game.messages ?? [])].reverse()) {
+    const info = readMessage(m);
+    if (info?.actor === actor && info.item?.type === 'magia' && info.damage?.total > 0) return info;
+  }
+  return null;
+}
+
+/** Encadeado: metade do dano da magia em outro alvo, com a resistência dela e sem os outros efeitos. */
+async function chainSpell(actor, item, title, info, target, text) {
+  const { buildSaveRequest, postSaveRequest } = await import('../testes/testes-actions.js');
+  const types = (info.message.rolls ?? []).filter(r => r?.options?.type === 'damage').flatMap(r => r.terms ?? []).map(t => t.options?.flavor).filter(Boolean);
+  const half = Math.floor(info.damage.total / 2), type = types[0] ?? 'dano';
+  const roll = await new Roll(`${half}[${type}]`, {}, { type: 'damage' }).evaluate();
+  const speaker = ChatMessage.getSpeaker({ actor });
+  const origin = await roll.toMessage({ speaker, flavor: `${title} (${info.item.name}): metade do dano` });
+  const request = buildSaveRequest(info, { targets: [target.uuid] });
+  if (request) return postSaveRequest({ ...request, itemName: `${info.item.name} (${labelOf(item, 'bib-encadeado')})`, origin: origin?.id ?? '', damage: { total: half }, effects: 0 }, { speaker });
+  await damageToken(target.uuid, half, type);
+  return postCard(actor, { tool: 'fabricacao', title, subtitle: item.name, note: text });
 }
 
 export async function heal(actor, n) {
@@ -249,7 +282,7 @@ export function installAtivacoes() {
   Hooks.on('createChatMessage', (message, _o, userId) => {
     if (userId !== game.user.id || isToolkitMessage(message)) return;
     const actor = message.speakerActor ?? ChatMessage.getSpeakerActor(message.speaker), item = actor && messageItem(actor, message);
-    if (item?.type === 'equipamento' && isEquipped(item)) postActivations(item).catch(log);
+    if (item?.type === 'equipamento' && inUse(item)) postActivations(item).catch(log);
   });
   Hooks.on('renderChatMessageHTML', (message, html) => {
     const data = message.getFlag?.(MODULE_ID, CARD);

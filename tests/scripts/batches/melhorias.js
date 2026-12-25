@@ -353,6 +353,45 @@ export function melhoriasBatch(context) {
       assert.equal(CR.missingRequirement('bib-x', req, ['bib-x'], k => k), 'bib-x exige golden ou gems.');
     });
 
+    it('melhorias e encantos da Biblioteca com botão: quem tem e em que item', async () => {
+      const AR = await tk('melhorias/ativacoes-rules.js'), E = await tk('melhorias/efeitos-rules.js');
+      const keys = (cat, st) => AR.activationsFor(cat, st).map(a => a.key);
+      assert.deepEqual(keys('pesada', { upgrades: ['bib-reforjado', 'bib-injetora', 'bib-prudente'], enchants: ['bib-anulador', 'bib-estigio'] }), ['bib-anulador', 'bib-estigio', 'bib-reforjado', 'bib-injetora', 'bib-prudente']);
+      assert.include(AR.ACTIVATIONS['bib-estigio'], { pm: 5, por: 'cena', levanta: 1 });
+      assert.include(AR.ACTIVATIONS['bib-anulador'], { porCirculo: 3, por: 'rodada' });
+      assert.equal(E.itemUpgradePatch('acessorio', { enchants: ['bib-compacto'] }, { espacos: 2 }).espacos, 0, 'Compacto');
+      const bonus = upgrades => E.fixedUpgradeChanges('enhanced', { skill: 'cura', upgrades })[0].value;
+      assert.deepEqual([[], ['bib-magistral'], ['bib-magistral', 'bib-obra-prima']].map(bonus), ['1', '2', '3']);
+    });
+
+    it('Estígio: só com 0 PV ou menos, gasta 5 PM, deixa com 1 PV e vale uma vez por cena', async () => {
+      const AT = await tk('melhorias/ativacoes.js');
+      const actor = await makeActor('Estígio', {});
+      const [armor] = await addItems(actor, [{ name: 'Couro Estígio', type: 'equipamento', system: { tipo: 'leve', equipado: 1, enableAutoUpgrades: true, upgrades: { encanto1: 'bib-estigio' } } }]);
+      await actor.update({ 'system.attributes.pm.value': 10, 'system.attributes.pv.value': 5 });
+      assert.isFalse(await AT.activateEnchant(armor, 'bib-estigio'), 'ainda de pé');
+      const pm = Number(actor.system.attributes.pm.value);
+      await actor.update({ 'system.attributes.pv.value': 0 });
+      assert.isTrue(await AT.activateEnchant(armor, 'bib-estigio'));
+      assert.equal(actor.system.attributes.pv.value, 1);
+      assert.equal(actor.system.attributes.pm.value, pm - 5);
+      await actor.update({ 'system.attributes.pv.value': 0 });
+      assert.isFalse(await AT.activateEnchant(armor, 'bib-estigio'), 'segunda vez na cena');
+    });
+
+    it('Injetora guarda uma dose e a devolve pronta para usar', async () => {
+      const J = await tk('melhorias/injetora.js');
+      const actor = await makeActor('Injetora', {});
+      const [armor, potion] = await addItems(actor, [{ name: 'Couro', type: 'equipamento', system: { tipo: 'leve', equipado: 1 } }, { name: 'Bálsamo', type: 'consumivel', system: { tipo: 'potion', qtd: 2 } }]);
+      await J.loadInjector(armor, potion);
+      assert.equal(J.injectorDose(armor).name, 'Bálsamo');
+      assert.equal(Number(potion.system.qtd), 1);
+      const item = await J.takeInjectorDose(armor);
+      assert.equal(item.id, potion.id);
+      assert.equal(Number(potion.system.qtd), 2);
+      assert.isNull(J.injectorDose(armor));
+    });
+
     it('Medalhão de Lena cura 100 PV ao cair, uma vez por dia (JdA p. 345); demora de uso é lida do texto', async () => {
       const L = await tk('melhorias/acessorios.js');
       const actor = await Actor.create({ name: 'Teste Lena', type: 'character' });
