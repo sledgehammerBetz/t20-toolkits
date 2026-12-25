@@ -62,6 +62,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   positioning: false,           // Posicionamento: fronte, flancos e retaguarda (Heróis p. 304)
   coverReflex: false,           // Cobertura leve dá +5 em Reflexos (Heróis p. 297)
   climbCreatures: false,        // Escalando criaturas (Heróis p. 300)
+  actionCounter: false,         // Contador de ações por turno na ordem de iniciativa (JdA p. 233)
   zones: false,                 // zonas de distância (DB #213)
   battleLone: false,            // batalha: Lobos Solitários
   battleAverage: false,         // batalha: dano médio
@@ -187,6 +188,7 @@ export function normalizeRules(raw = {}) {
     positioning: !!(raw.positioning ?? d.positioning),
     coverReflex: !!(raw.coverReflex ?? d.coverReflex),
     climbCreatures: !!(raw.climbCreatures ?? d.climbCreatures),
+    actionCounter: !!(raw.actionCounter ?? d.actionCounter),
     zones: !!(raw.zones ?? d.zones),
     battleLone: !!(raw.battleLone ?? d.battleLone),
     battleAverage: !!(raw.battleAverage ?? d.battleAverage),

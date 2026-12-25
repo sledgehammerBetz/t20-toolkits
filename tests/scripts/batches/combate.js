@@ -26,6 +26,28 @@ export function combateBatch(context) {
       await cleanup();
     });
 
+    it('contador de ações: marca, troca, devolve e recomeça na rodada seguinte', async () => {
+      const [A, AA] = await Promise.all(['combate/acoes-rules.js', 'combate/acoes-actions.js'].map(tk));
+      await T.setTableRules({ actionCounter: true });
+      const combat = await Combat.create({ scene: null });
+      try {
+        await combat.createEmbeddedDocuments('Combatant', [{ actorId: bia.id, initiative: 10 }]);
+        await combat.startCombat();
+        const c = combat.combatant, used = () => AA.turnActions(c).s.filter(x => x.on).map(A.slotLabel).join();
+        await AA.markAction(c, 'attack');
+        await AA.markAction(c, 'attack');
+        assert.equal(used(), 'Padrão', 'dois ataques, uma ação');
+        await AA.markAction(c, 'move');
+        assert.equal(used(), 'Padrão,Movimento');
+        const row = document.createElement('ol');
+        row.innerHTML = `<li data-combatant-id="${c.id}"><div class="token-name"></div></li>`;
+        AA.decorateTracker(row, combat);
+        assert.lengthOf([...row.querySelectorAll('[aria-pressed="true"]')], 2);
+        await combat.nextRound();
+        assert.equal(used(), '', 'rodada nova');
+      } finally { await combat.delete(); }
+    });
+
     it('tabelas: 100 falhas críticas e efeito em toda combinação', () => {
       assert.lengthOf(C.FUMBLES, 100);
       for (let n = 1; n <= 100; n++) assert.ok(C.fumbleAt(n)?.text, `falha ${n}`);

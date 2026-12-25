@@ -193,3 +193,10 @@ body.t20tk-chat-skin .t20tk-mesa-undo button { height: 28px; border: 1px solid v
 .t20tk-missa-btn { width: auto; flex: 0 0 auto; line-height: 22px; padding: 0 var(--t20-space-3); font-size: var(--t20-fs-md); }
 .t20tk-missa-note { font-size: var(--t20-fs-md); opacity: .75; }
 .t20tk-missa-power { padding: 0 var(--t20-space-3) var(--t20-space-3); font-size: var(--t20-fs-md); }
+
+/* Contador de ações por turno, na ordem de iniciativa (combate/acoes-actions.js). Segue a cor da barra lateral. */
+.t20tk-acts { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.t20tk-acts .t20tk-act { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: auto; min-height: 0; height: 20px; margin: 0; padding: 0 6px; border: 1px solid #4fa87a; border-radius: 10px; background: rgb(79 168 122 / .28); color: inherit; font-size: 11px; font-weight: 600; line-height: 1; text-shadow: none; box-shadow: none; }
+.t20tk-acts .t20tk-act:is([aria-pressed="true"], [data-used="true"]) { border-color: currentColor; background: transparent; text-decoration: line-through; opacity: .6; }
+.t20tk-acts .t20tk-act--tool { width: 20px; padding: 0; border-color: transparent; background: transparent; opacity: .75; }
+.t20tk-acts button.t20tk-act:is(:hover, :focus-visible) { border-color: currentColor; opacity: 1; }

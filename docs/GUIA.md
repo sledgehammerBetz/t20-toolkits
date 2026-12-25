@@ -367,7 +367,7 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Improviso** (Dragão Brasil 218): nome e detalhes de taverna, rumor, problema, viagem, câmara, tesouro e habitante de masmorra.
 - **Itens estranhos:** sorteia um item inteligente (atributos, sentidos, poderes, PM e ego) ou põe até três maldições num item de quem está marcado (Heróis de Arton p. 269 e 271). O cartão vai só para o mestre; Temerária, Desleixado, Exaustivo e Desengonçado mudam os números da ficha, e as outras são lembretes.
 - **Aventura:** sorteia um enredo e as cartas que ele pede, como no Baralho de Aventuras. Dá para escolher o enredo e mandar o resultado ao chat só para o mestre.
-- **Mais ferramentas:** uma lista de regras de uso ocasional. Marque quem participa e escolha:
+- **Mais ferramentas** (botão no alto da coluna lateral): regras de uso ocasional, em grupos, com busca, uma frase e a página do livro de cada uma. Marque quem participa e escolha:
   - **Cenário:** clima da cena, viagem (horas e dias pelo deslocamento), portas e paredes com ficha própria, morte por velhice, barril do gigante, mercado de Durtras.
   - **Cenas** (cartões com um botão por participante): luta na arena com firulas (DB 166), Wyrt Dimensional (Coração de Rubi p. 58), combate naval (Guerra Artoniana p. 135), melhorias do acampamento (Revista T20 #17) e testes úteis no encontro.
   - **Personagens:** licantropos (formas, teste da noite, aversão a mitral), vampiros (sede, tipos de sangue, sol, descanso no solo natal), Masaru, montaria selvagem, aço sillariano e kum'shrak.
@@ -405,6 +405,7 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 
 - **Efeitos críticos** e **Ataques mirados:** o crítico sorteia parte do corpo e severidade; a linha **Mirar** na janela do ataque escolhe a parte. O cartão tem o botão que aplica a condição ou o ferimento.
 - **Falhas críticas:** o 1 natural rola na tabela de d%, em todo ataque ou só no primeiro da rodada.
+- **Contador de ações por turno** (JdA p. 233), na seção Mesa e desligado de início: na ordem de iniciativa, quem está agindo ganha os marcadores **Padrão** e **Movimento**. O primeiro ataque com arma do turno e as magias (padrão, movimento ou completa) marcam sozinhos; poderes, itens e deslocamento são um clique, que também desfaz. As setas trocam a padrão por outra de movimento e o **+** dá uma ação extra. Passar do limite só avisa. No turno seguinte os marcadores voltam. O jogador mexe nos seus e vê os dos outros personagens; os das ameaças, só o mestre vê.
 - **Ataques de oportunidade:** o chat avisa quem pode atacar quando alguém ao alcance atira, conjura, se levanta, usa um item complexo ou sai de um quadrado ameaçado, e conta os usos da rodada. O ataque é rolado na ficha.
 - **Morte alternativa**, **Lesões** e **Desafiando a Morte:** trocam a queda a 0 PV dos personagens; os cartões trazem o teste de Constituição e os primeiros socorros.
 - **Ameaças e morte** (Ameaças de Arton p. 375): inimigos a 0 PV não sangram; no fim do combate, lacaios morrem e solos e especiais têm 50% de chance de estar vivos.
