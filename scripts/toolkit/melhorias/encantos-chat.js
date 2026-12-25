@@ -9,17 +9,23 @@
  * Só com a automação de melhorias do item ligada. Regras em melhorias-rules.js (CHAT_ENCHANTS).
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, messageItem, isToolkitMessage } from '../core/t20.js';
+import { escapeHtml, messageItem, isToolkitMessage, fold } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { forgeCategory, currentUpgrades, MATERIALS } from '../fabricacao/forja-rules.js';
 import { enchantLabel } from '../fabricacao/forja-actions.js';
 import { isCriticalRoll } from '../poderes/poderes-rules.js';
 import { isActiveGM } from '../core/socket.js';
 import { grantTemp } from '../core/temporarios.js';
+import { applyCondition, applyTimedEffect } from '../condicoes/condicoes-actions.js';
+import { spendActorUse, usesLeft } from '../core/events.js';
+import { krakenDice } from './ativacoes-rules.js';
 import { chatEnchantActions, chatActionDef, forDesCD, danceUpkeep } from './melhorias-rules.js';
 
 const FLAG = 'encantoAcoes';
-const CHAT_MATERIAL_KEYS = new Set(['red-matter']);
+const CHAT_MATERIAL_KEYS = new Set(['red-matter', 'kraken-feather']);
+const usedText = message => (message?.flags?.tormenta20?.onUseEffects ?? []).map(u => fold(u?.description)).join('|');
+/** Ações novas do cartão moram em ativacoes.js, que importa este arquivo: carregadas só na hora. */
+const extras = () => import('./ativacoes.js');
 export const STORED = 'conjuradora';
 export const DANCE = 'danca';
 const DANCE_CARD = 'dancaManter';
@@ -37,12 +43,12 @@ export function encantoData(actor, item, message, targets = targetsNow()) {
   const crit = isCriticalRoll(roll);
   const stored = storedSpell(item);
   const st = currentUpgrades(item);
-  const actions = chatEnchantActions(st.enchants, { crit, stored: !!stored, material: st.material });
+  const actions = chatEnchantActions(st.enchants, { crit, stored: !!stored, material: st.material, usados: usedText(message) });
   if (!actions.length) return null;
   const s = actor.system ?? {};
   const cd = forDesCD({ cd: s.attributes?.cd, forca: s.atributos?.for?.value, des: s.atributos?.des?.value });
   return {
-    actorUuid: actor.uuid, itemUuid: item.uuid, itemName: item.name, crit, cd, attack: roll.total, targets,
+    actorUuid: actor.uuid, itemUuid: item.uuid, itemName: item.name, messageId: message.id ?? '', crit, cd, attack: roll.total, targets,
     actions: actions.map(a => ({ key: a.key, action: a.action, label: (CHAT_MATERIAL_KEYS.has(a.key) ? MATERIALS[a.key]?.label ?? a.key : enchantLabel('arma', a.key)) + (a.action === 'soltar' ? `: ${stored.name}` : ''), state: 'open', total: null, targets: [] }))
   };
 }
@@ -59,7 +65,7 @@ const update = (message, data) => message.setFlag(MODULE_ID, FLAG, data);
 const withAction = (data, action, patch) => ({ ...data, actions: data.actions.map(a => (a.action === action ? { ...a, ...patch } : a)) });
 
 /** Gasta os PM de quem atacou (os temporários primeiro, pelo sistema). false se não tem. */
-async function spendPM(actor, pm) {
+export async function spendPM(actor, pm) {
   if (!pm) return true;
   const p = actor.system?.attributes?.pm ?? {};
   const cur = (Number(p.value) || 0) + (Number(p.temp) || 0);
@@ -93,7 +99,15 @@ export async function rollEncanto(message, action) {
     await update(message, withAction(data, action, { state: 'done' }));
     return { ...a, state: 'done' };
   }
+  const useId = `encanto-${a.key}`;
+  if (def.rodada && !usesLeft(actor, useId, { per: 'rodada' })) { ui.notifications.warn(`${a.label}: já usado nesta rodada.`); return null; }
+  if (def.resiste || def.proprio || def.cura || def.kraken) {
+    if (!await selfAction(actor, fromUuidSync(data.itemUuid), data, a, def)) return null;
+    await update(message, withAction(data, action, { state: 'done' }));
+    return { ...a, state: 'done' };
+  }
   if (!await spendPM(actor, def.pm)) return null;
+  if (def.rodada) await spendActorUse(actor, useId, { per: 'rodada' });
   if (action === 'dancar') {
     await startDance(actor, fromUuidSync(data.itemUuid) ?? { id: '', name: data.itemName, uuid: data.itemUuid });
     await update(message, withAction(data, action, { state: 'done' }));
@@ -111,6 +125,38 @@ export async function rollEncanto(message, action) {
   const next = withAction(data, action, { state: action === 'drenar' && !targets.length ? 'done' : 'rolled', total, targets });
   await update(message, next);
   return next.actions.find(x => x.action === action);
+}
+
+/** Ações que valem para quem atacou, ou que pedem resistência ao alvo. false se não deu para usar. */
+async function selfAction(actor, item, data, a, def) {
+  if (def.proprio) {
+    await applyTimedEffect(actor, { name: def.proprio.nome, img: item?.img ?? 'icons/svg/aura.svg', origin: data.itemUuid, changes: def.proprio.changes.map(([key, value, mode]) => ({ key, value, mode, priority: 0 })) }, def.proprio.dura);
+    return true;
+  }
+  const X = await extras();
+  if (def.resiste) {
+    const tokens = data.targets.map(t => fromUuidSync(t.uuid)).filter(t => t?.actor && !(def.resiste.marca === 'trovejante' && X.thunderProof(t.actor)));
+    const m = await X.requestCondition({ actor, item, title: `${a.label} (${data.itemName})`, key: def.resiste.key, cd: data.cd, status: def.resiste.status, dura: def.resiste.dura, tokens, marca: def.resiste.marca, text: def.note });
+    return !!m;
+  }
+  const rolls = (game.messages.get(data.messageId)?.rolls ?? []).filter(r => r?.options?.type === 'damage');
+  const terms = rolls.flatMap(r => r.terms ?? []);
+  if (def.cura) {
+    const total = terms.filter(t => t.faces === 6 && t.options?.flavor === def.cura).reduce((n, t) => n + (Number(t.total) || 0), 0);
+    if (!total) { ui.notifications.info(`${a.label}: a rolagem não tem o dano do encanto.`); return false; }
+    await X.heal(actor, total);
+    ui.notifications.info(`${actor.name} recuperou ${total} PV.`);
+    return true;
+  }
+  // Pena de kraken: rola os dados dois passos acima e aplica só o que passar dos dados que já saíram.
+  const old = terms.find(t => t.faces);
+  const base = item?.system?.rolls?.find(r => r.type === 'dano')?.parts?.[0]?.[0] ?? '';
+  const formula = old ? krakenDice(String(base), Number(old.number) || 0, CONFIG.T20.passosDano) : '';
+  if (!formula) { ui.notifications.info(`${a.label}: não achei o passo de dano acima.`); return false; }
+  const roll = await new Roll(formula).evaluate(), more = Math.max(0, roll.total - old.total);
+  await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `Pena de kraken: ${roll.total} no lugar de ${old.total} (+${more})` });
+  if (more) for (const t of data.targets) await X.damageToken(t.uuid, more, old.options?.flavor || 'dano');
+  return true;
 }
 
 /** Perda de vida (não é dano: sem RD), dos PV temporários primeiro, como o sistema faz. */
@@ -157,6 +203,16 @@ export async function dischargeSpell(actor, item) {
 
 const danceEffects = actor => actor?.effects?.filter(e => e.flags?.[MODULE_ID]?.[DANCE]) ?? [];
 
+/** Efeito sustentado de um encanto (asas do Alado): pede os PM no início de cada turno, como a Dançarina. */
+export async function startSustained(actor, item, { titulo, pm = 1, changes = [], description = '' }) {
+  if (danceEffects(actor).some(e => e.flags[MODULE_ID][DANCE].itemId === item.id)) return null;
+  const [fx] = await actor.createEmbeddedDocuments('ActiveEffect', [{
+    name: `${titulo}: ${item.name}`, img: item.img ?? 'icons/svg/wing.svg', origin: item.uuid, changes, disabled: false, description,
+    flags: { [MODULE_ID]: { [DANCE]: { itemId: item.id, prompt: null, paid: null, titulo, pm } } }
+  }]);
+  return fx;
+}
+
 async function startDance(actor, item) {
   if (danceEffects(actor).some(e => e.flags[MODULE_ID][DANCE].itemId === item.id)) return null;
   const [fx] = await actor.createEmbeddedDocuments('ActiveEffect', [{
@@ -174,16 +230,17 @@ export async function danceTurn(actor, key) {
     const st = fx.flags[MODULE_ID][DANCE];
     const step = danceUpkeep(st, key);
     if (step === 'skip') continue;
+    const title = st.titulo ?? 'Arma dançarina', of = fx.name.replace(/^[^:]+: /, '');
     if (step === 'drop') {
       await fx.delete();
       out.push({ dropped: fx.name });
-      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: chatCard({ tool: 'fabricacao', title: 'Arma dançarina', subtitle: fx.name.replace(/^Arma dançarina: /, ''), note: 'Sem o PM do turno, a arma caiu no chão.' }) });
+      await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor }), content: chatCard({ tool: 'fabricacao', title, subtitle: of, note: st.titulo ? 'Sem o PM do turno, o efeito acabou.' : 'Sem o PM do turno, a arma caiu no chão.' }) });
       continue;
     }
     await fx.update({ [`flags.${MODULE_ID}.${DANCE}.prompt`]: key });
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
-      content: chatCard({ tool: 'fabricacao', title: 'Arma dançarina', subtitle: fx.name.replace(/^Arma dançarina: /, ''), html: '<div class="t20tk-danca"></div>', note: 'Duração sustentada: 1 PM no início do turno (JdA p. 227).' }),
+      content: chatCard({ tool: 'fabricacao', title, subtitle: of, html: '<div class="t20tk-danca"></div>', note: 'Duração sustentada: 1 PM no início do turno (JdA p. 227).' }),
       flags: { [MODULE_ID]: { [DANCE_CARD]: { actorUuid: actor.uuid, effectId: fx.id, key, state: 'open' } } }
     });
     out.push({ asked: fx.name });
@@ -226,10 +283,15 @@ export async function applyEncanto(message, action, { half = false } = {}) {
       await target.applyDamageV2(roll, 1, 'dano');
       done.push({ name: list[i].name, damage: n });
     }
-    if (def.status && !target.statuses?.has?.(def.status)) {
-      await target.toggleStatusEffect(def.status, { active: true });
-      done.push({ name: list[i].name, status: def.status });
+    if (def.status) {
+      const id = def.pior && target.statuses?.has?.(def.status) ? def.pior : def.status;
+      const r = await applyCondition(target, id, { duracao: def.dura ?? null, origem: data.actorUuid });
+      if (r?.applied) done.push({ name: list[i].name, status: id });
+      else if (r?.immune) ui.notifications.info(`${list[i].name} é imune (${id}).`);
     }
+    if (def.veneno) { const { applyPoison } = await import('../poderes/veneno.js'); await applyPoison(target, def.veneno, true); done.push({ name: list[i].name, status: 'envenenado' }); }
+    if (def.atraso) { await (await extras()).delayDamage(target, { formula: def.atraso, nome: a.label, origem: data.itemUuid }); done.push({ name: list[i].name, status: 'atraso' }); }
+    if (def.marca) { await applyTimedEffect(target, { name: def.marca.nome, img: 'icons/svg/skull.svg', origin: data.itemUuid }, def.marca.dura); done.push({ name: list[i].name, status: def.marca.nome }); }
   }
   await update(message, withAction(data, action, { state: 'done', half }));
   return done;
@@ -248,7 +310,7 @@ function bodyHtml(message, data) {
     else if (a.state === 'open' || a.state === 'rolled') {
       const total = a.total !== null ? `<b>${a.total}</b>${def.action === 'drenar' ? ' PV temporários' : ''} ` : '';
       const half = def.save ? ` <button type="button" data-t20tk-enc-apply="${a.action}" data-half="1">Metade (passou, CD ${data.cd})</button>` : '';
-      ctrl = `${total}<button type="button" data-t20tk-enc-apply="${a.action}">${def.status ? `Aplicar ${escapeHtml(def.status)}` : 'Aplicar o dano'}</button>${half}`;
+      ctrl = `${total}<button type="button" data-t20tk-enc-apply="${a.action}">${def.aplicar ?? (def.status ? `Aplicar ${escapeHtml(def.status)}` : 'Aplicar o dano')}</button>${half}`;
     }
     const to = a.targets?.length && a.action === 'raio' ? ` → ${a.targets.map(t => escapeHtml(t.name)).join(', ')}` : '';
     return `<li>${name}${to}<br><small>${escapeHtml(def.note)}</small><div>${ctrl}</div></li>`;
@@ -264,6 +326,12 @@ export function installEncantosChat() {
     if (userId !== game.user.id || isToolkitMessage(message)) return;
     const actor = ChatMessage.getSpeakerActor(message.speaker);
     const item = actor && messageItem(actor, message);
+    // Tumular: quem usa a opção de 2 PM sofre 1d8 de trevas.
+    if (item?.type === 'arma' && usedText(message).includes('tumular: +1d8')) {
+      const roll = await new Roll('1d8[trevas]', {}, { type: 'damage' }).evaluate();
+      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: 'Tumular: você sofre' });
+      await actor.applyDamageV2(roll, 1);
+    }
     const data = item ? encantoData(actor, item, message) : null;
     if (data) await postEncantoCard(actor, data).catch(error => console.error('[T20 Toolkit] Encantos:', error));
   });
@@ -279,8 +347,8 @@ export function installEncantosChat() {
     const dd = message.getFlag?.(MODULE_ID, DANCE_CARD);
     if (dbox && dd) {
       const mine = !!actorOf(dd.actorUuid)?.isOwner;
-      dbox.innerHTML = dd.state !== 'open' ? `<p class="t20tk-chat-note">${dd.state === 'manteve' ? 'Mantida (1 PM).' : 'A arma parou de dançar.'}</p>`
-        : mine ? '<button type="button" data-t20tk-danca="manter">Manter (1 PM)</button> <button type="button" data-t20tk-danca="parar">Deixar cair</button>' : '<p class="t20tk-chat-note">Esperando quem controla a arma.</p>';
+      dbox.innerHTML = dd.state !== 'open' ? `<p class="t20tk-chat-note">${dd.state === 'manteve' ? 'Mantido (1 PM).' : 'O efeito acabou.'}</p>`
+        : mine ? '<button type="button" data-t20tk-danca="manter">Manter (1 PM)</button> <button type="button" data-t20tk-danca="parar">Parar</button>' : '<p class="t20tk-chat-note">Esperando quem controla a ficha.</p>';
       for (const b of dbox.querySelectorAll('[data-t20tk-danca]')) b.addEventListener('click', async ev => {
         ev.currentTarget.disabled = true;
         try { await danceAnswer(message, b.dataset.t20tkDanca); } catch (error) { console.error('[T20 Toolkit] Arma dançarina:', error); }

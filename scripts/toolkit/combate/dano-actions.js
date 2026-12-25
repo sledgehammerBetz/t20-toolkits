@@ -10,6 +10,7 @@
  * - As chances saem uma vez por ataque e por alvo e ficam na mensagem: aplicar duas vezes não rola de novo.
  * - Janela Defesas (`openDefenses`): o que o Toolkit achou na ficha e o que o mestre ou o dono soma à mão.
  */
+import { saveBonuses } from '../melhorias/ativacoes-rules.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, hasPower, messageItem, plainText } from '../core/t20.js';
 import { classifyMessage } from '../core/events-rules.js';
@@ -90,6 +91,8 @@ export function attackContext(actor, item, message = null) {
     magico: tags.includes('magico') || (weapon && (!!st.enchants.length || ['dark-wood', 'bib-hajalbar'].includes(st.material) || isSpecificMagic(item))),
     prata: st.material === 'silver',
     materia: st.material === 'red-matter',
+    converte: weapon && st.enchants.includes('energy') ? 'essencia' : '',
+    maldicoes: weapon ? [...(item?.flags?.[MODULE_ID]?.maldicoes ?? [])] : [], contraTipo: item?.flags?.[MODULE_ID]?.maldicaoTipo ?? '',
     contra: actor?.system?.detalhes?.tipo ?? '',
     critLefeu: weapon && (st.material === 'ruby-steel' || name.startsWith('katana da determinacao') || /destruir anticriacao/.test(used)),
     ignoraImunidade: IGNORES_ALL.test(name) || [...(actor?.effects ?? [])].some(e => !e.disabled && fold(e.name).startsWith('trazemos a luz')) ? ['critico'] : [],
@@ -105,10 +108,8 @@ export function attackContext(actor, item, message = null) {
   };
 }
 
-/** Dados de Ataque Furtivo usados neste ataque: ['3d6']. */
-function sneakDice(actor, message) {
-  const used = (message?.flags?.tormenta20?.onUseEffects ?? []).map(u => fold(u?.description)).filter(n => n.includes('furtivo'));
-  if (!used.length) return [];
+/** Dados de Ataque Furtivo que a ficha tem: ['3d6']. */
+export function sneakFormulas(actor) {
   return powers(actor).filter(p => fold(p.name).startsWith('ataque furtivo')).flatMap(p => {
     const change = [...(p.effects ?? [])].flatMap(e => [...(e.changes ?? [])]).find(c => c.key === 'dano');
     const raw = change?.value === 'roll' || !change ? p.system?.rolls?.find(r => r.type === 'dano')?.parts?.[0]?.[0] : change.value;
@@ -118,6 +119,14 @@ function sneakDice(actor, message) {
 }
 
 const damageRolls = message => (message?.rolls ?? []).filter(r => r?.options?.type === 'damage');
+
+/** Dados de Ataque Furtivo usados neste ataque. A arma Assassina os aumenta para d8. */
+function sneakDice(actor, message) {
+  const used = (message?.flags?.tormenta20?.onUseEffects ?? []).map(u => fold(u?.description)).filter(n => n.includes('furtivo'));
+  if (!used.length) return [];
+  const list = sneakFormulas(actor);
+  return used.some(n => n.includes('com assassina')) ? list.map(f => f.replace(/d6/g, 'd8')) : list;
+}
 
 /** Grava nas rolagens de dano da mensagem os dados do ataque. */
 function stampRolls(message, actor, item) {
@@ -136,7 +145,11 @@ function stampRolls(message, actor, item) {
 
 const memo = new Map();
 const hasExtra = parts => parts.some(p => p.critico > 0 || p.furtivo > 0);
-const partsOf = (rolls, type) => rolls.flatMap(r => readTerms(r.terms ?? [], r.options?.[CTX] ?? {}, type));
+const partsOf = (rolls, type) => rolls.flatMap(r => {
+  const ctx = r.options?.[CTX] ?? {}, parts = readTerms(r.terms ?? [], ctx, type);
+  // Energética: todo o dano causado vira essência.
+  return ctx.converte ? parts.map(p => (p.type in DAMAGE_TYPES || p.type === 'dano' ? { ...p, type: ctx.converte } : p)) : parts;
+});
 
 /** Rola as chances de um alvo contra as rolagens dadas; null quando nada se aplica. */
 export function chanceFor(actor, ctx, { extra = false } = {}) {
@@ -182,6 +195,16 @@ function compute(actor, rolls, mult, { type = 'dano', chance } = {}) {
     ctx: { ...ctx, magico, ignoraImunidade: forcedCrit(actor, ctx), aberrante: isAberrant(actor) },
     chance: chance === undefined && mult > 0 ? chanceOnApply(actor, ctx, parts) : chance ?? null
   });
+  // Maldições da arma: Avarenta arredonda o dano para o múltiplo de 10; Pró-Criatura cura o tipo escolhido.
+  if (mult > 0 && ctx.maldicoes?.length) {
+    if (ctx.maldicoes.includes('procriatura') && ctx.contraTipo && ctx.contraTipo === actor.system?.detalhes?.tipo) {
+      Object.assign(out, { heal: out.heal + out.damage, damage: 0, byType: {} });
+      out.notes.push('Pró-Criatura: o dano virou cura');
+    } else if (ctx.maldicoes.includes('avarenta') && out.damage % 10) {
+      out.notes.push(`Avarenta: ${out.damage} vira ${out.damage - (out.damage % 10)}`);
+      out.damage -= out.damage % 10;
+    }
+  }
   return { out, ctx };
 }
 
@@ -279,6 +302,20 @@ export async function setDefenses(actor, data = {}) {
   };
   await actor.update({ [`flags.${MODULE_ID}.==${DEFENSES_FLAG}`]: next });
   return next;
+}
+
+/**
+ * Bônus de resistência que dependem de onde vem o efeito (Abascanto e Tollon contra magia, Abençoado contra
+ * necromancia, cristal de sol contra frio): { bonus: [{ label, value }], dois }.
+ */
+export function saveBonusAgainst(actor, message, key) {
+  if (!damageOn() || !message) return { bonus: [], dois: false };
+  const rolls = damageRolls(message), item = messageItem(message.speakerActor, message);
+  const sources = { abalado: 'medo', apavorado: 'medo', fascinado: 'mental', confuso: 'mental', esmorecido: 'mental', frustrado: 'mental', envenenado: 'veneno' };
+  const ids = (message.flags?.tormenta20?.effects ?? []).flat().flatMap(e => [...(e?.statuses ?? [])]);
+  const tags = [...sourceTags(item), ...(rolls[0]?.options?.[CTX]?.tags ?? []), ...ids.map(i => sources[i]).filter(Boolean)];
+  const items = [...(actor?.items ?? [])].filter(i => forgeCategory(i) && isEquipped(i) && i.system?.enableAutoUpgrades).map(i => ({ cat: forgeCategory(i), ...currentUpgrades(i) }));
+  return saveBonuses(items, { tags, types: partsOf(rolls).map(p => p.type), key });
 }
 
 /** Resumo das defesas em linhas [rótulo, texto]. */

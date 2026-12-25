@@ -236,6 +236,15 @@ async function applyNow(actor, id, { duracao = null, origem = null, turnoDe = nu
   return { applied: !!created, effect: created?.uuid ?? null, duration: parsed ?? null };
 }
 
+/** Dados da condição `id` com a duração escrita, para um cartão que a aplica depois. */
+export async function conditionData(id, duracao = null, { origem = null } = {}) {
+  const data = (await ActiveEffect.implementation.fromStatusEffect(id)).toObject();
+  delete data._id;
+  if (origem) data.origin = origem;
+  const parsed = await readDuration(duracao);
+  return parsed ? writeDuration(data, parsed, null) : data;
+}
+
 /** Tira a condição `id` do personagem. Devolve quantos efeitos saíram. */
 export async function removeCondition(ref, id, { motivo = '' } = {}) {
   const actor = await actorFrom(ref);

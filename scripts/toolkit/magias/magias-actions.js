@@ -29,6 +29,9 @@ import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
 import { hookName } from '../core/events-rules.js';
 import { registerUseGate, clock } from '../core/events.js';
 import { defyLimit } from '../combate/morte-actions.js';
+import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
+import { isEquipped } from '../melhorias/acessorios.js';
+import { pmLimitBonus } from '../melhorias/efeitos-rules.js';
 import { chatCard } from '../ui/chat.js';
 import {
   MAGIAS_EVENTS, castCost, baseCastCost, pmLimit, writtenPmLimit, limitBasis, sustainedToReplace, pmCheck, ritualPlan, ritualCheck, costLine, pointInTemplate, tokenSquares, areaFilter, AREA_MODES,
@@ -106,7 +109,9 @@ export function npcWrittenLimit(actor) {
 }
 
 /** Quem desafia a morte (regra opcional, Heróis de Arton p. 297) tem +2 no limite. */
-const raised = (limit, actor) => (limit === null ? null : limit + defyLimit(actor));
+const raised = (limit, actor) => (limit === null ? null : limit + defyLimit(actor) + esotericLimit(actor));
+/** Esotérico com Potencializador ou Canalizador em uso: o maior aumento conta. */
+const esotericLimit = actor => Math.max(0, ...[...(actor?.items ?? [])].filter(i => forgeCategory(i) === 'esoterico' && isEquipped(i)).map(i => pmLimitBonus(currentUpgrades(i).upgrades)));
 
 /** Fatos da ficha para conferir o custo. */
 function pmFacts(actor) {

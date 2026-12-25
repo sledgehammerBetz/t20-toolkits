@@ -15,7 +15,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, actorPowers, fold } from '../core/t20.js';
-import { applyRolls, chanceForMessage, chanceText, ignoresMessage, ignoresStatus } from '../combate/dano-actions.js';
+import { applyRolls, chanceForMessage, chanceText, ignoresMessage, ignoresStatus, saveBonusAgainst } from '../combate/dano-actions.js';
 import { isActiveGM, registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
 import { hookName, d20Info } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
@@ -196,6 +196,16 @@ export async function requestSaveFromMessage(message = null, { alvos = null } = 
 
 const tokenActor = async uuid => docActor(await fromUuid(uuid));
 
+/** Soma um bônus com nome a uma rolagem já feita. */
+async function addTerm(roll, { label, value }) {
+  const { OperatorTerm, NumericTerm } = foundry.dice.terms;
+  const op = new OperatorTerm({ operator: '+' }), n = new NumericTerm({ number: value, options: { flavor: label } });
+  for (const t of [op, n]) t._evaluated = true;
+  roll.terms.push(op, n);
+  roll._formula = roll.constructor.getFormula(roll.terms);
+  roll._total = roll._evaluateTotal();
+}
+
 /** Rola a resistência de um alvo do pedido pela rolagem do sistema e manda o total ao mestre. */
 export async function rollSave(messageId, targetId, event = null) {
   const message = game.messages.get(messageId);
@@ -209,6 +219,13 @@ export async function rollSave(messageId, targetId, event = null) {
   if (!actor.isOwner) { ui.notifications.warn(`Só o dono de ${target.name} (ou o mestre) rola esta resistência.`); return null; }
   const roll = await actor.rollPericia(r.key, { message: false, event: { shiftKey: !!event?.shiftKey } });
   if (!roll) return null;
+  // O bônus depende da fonte (magia, necromancia, frio...), que a janela da perícia não conhece: entra na rolagem pronta.
+  const against = saveBonusAgainst(actor, game.messages.get(r.origin), r.key);
+  if (against.dois) {
+    const die = roll.dice?.[0], again = await new Roll('1d20').evaluate(), diff = again.total - (Number(die?.total) || 0);
+    if (die?.faces === 20 && diff > 0) { Object.assign(die.results.find(x => x.active) ?? {}, { result: again.total }); roll._total = roll._evaluateTotal(); }
+  }
+  for (const b of against.bonus) await addTerm(roll, b);
   const natural = d20Info(roll)?.natural ?? null;
   const doc = await fromUuid(target.uuid);
   const token = doc?.documentName === 'Actor' ? undefined : doc;

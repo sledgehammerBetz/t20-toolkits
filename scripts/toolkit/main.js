@@ -202,6 +202,8 @@ if (globalThis.Hooks?.once) {
     import('./fabricacao/ajudas-actions.js').then(m=>m.installAjudas()).catch(error=>console.error('[T20 Toolkit] Ajudas entre aventuras:',error));
     import('./fabricacao/entreaventuras-actions.js').then(m=>m.installEntreAventuras()).catch(error=>console.error('[T20 Toolkit] Tempo entre aventuras:',error));
     import('./melhorias/melhorias-actions.js').then(m=>m.installMelhorias()).catch(error=>console.error('[T20 Toolkit] Melhorias:',error));
+    import('./mestre/maldicoes-actions.js').then(m=>m.installMaldicoes()).catch(error=>console.error('[T20 Toolkit] Maldições:',error));
+    import('./combate/dano-ferramentas.js').then(m=>m.installDanoFerramentas()).catch(error=>console.error('[T20 Toolkit] Defesas:',error));
     import('./golpe/golpe-actions.js').then(m=>m.installGolpe()).catch(error=>console.error('[T20 Toolkit] Golpe Pessoal:',error));
     import('./poderes/poderes-actions.js').then(m=>m.installPoderes()).catch(error=>console.error('[T20 Toolkit] Poderes:',error));
     import('./distincoes/distincoes-actions.js').then(m=>m.installDistincoes()).catch(error=>console.error('[T20 Toolkit] Distinções:',error));

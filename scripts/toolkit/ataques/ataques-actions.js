@@ -366,7 +366,7 @@ function rememberPv(actor, change) {
   pvBefore.set(actor.uuid, { pv: Number(actor.system?.attributes?.pv?.value), at: Date.now() });
 }
 
-const downedText = { caido: 'caiu: inconsciente e sangrando', morto: 'morreu', recuperou: 'voltou a ter PV', estabilizou: 'estabilizou com a cura', sangrando: 'perdeu mais PV e voltou a sangrar' };
+const downedText = { caido: 'caiu: inconsciente e sangrando', morto: 'morreu', desmaiou: 'caiu inconsciente (dano não letal)', recuperou: 'voltou a ter PV', estabilizou: 'estabilizou com a cura', sangrando: 'perdeu mais PV e voltou a sangrar' };
 const TONE = { recuperou: 'success', estabilizou: 'success' };
 
 async function onPvChange(actor, _change, options, userId) {
@@ -379,6 +379,8 @@ async function onPvChange(actor, _change, options, userId) {
   // Regras opcionais de morte (Heróis de Arton) resolvem a queda do jeito delas.
   if (Number(pv.value) !== snap.pv && await onDown(actor, { before: snap.pv, after: Number(pv.value), dead: t?.state === 'morto' })) return;
   if (!t) return;
+  // Caiu por dano não letal: fica inconsciente, sem sangrar nem morrer.
+  if (options?.t20tkNaoLetal && t.add.length) Object.assign(t, { state: 'desmaiou', add: ['inconsciente'], remove: [] });
   const ref = actor.token ?? actor;
   const had = t.remove.filter(id => actor.statuses?.has?.(id));
   const missing = t.add.filter(id => !actor.statuses?.has?.(id));

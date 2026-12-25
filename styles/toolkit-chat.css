@@ -200,3 +200,8 @@ body.t20tk-chat-skin .t20tk-mesa-undo button { height: 28px; border: 1px solid v
 .t20tk-acts .t20tk-act:is([aria-pressed="true"], [data-used="true"]) { border-color: currentColor; background: transparent; text-decoration: line-through; opacity: .6; }
 .t20tk-acts .t20tk-act--tool { width: 20px; padding: 0; border-color: transparent; background: transparent; opacity: .75; }
 .t20tk-acts button.t20tk-act:is(:hover, :focus-visible) { border-color: currentColor; opacity: 1; }
+
+/* Chance de falha e fortificação no cartão de ataque; encantos que se ativam */
+.t20tk-atk-chance { flex: 1 0 100%; margin: 0; font-size: var(--t20-fs-xs); color: var(--t20-chat-soft); }
+.t20tk-ativ { display: grid; gap: var(--t20-space-3); }
+.t20tk-ativ p { margin: 0; }
