@@ -7,7 +7,6 @@ const int = v => Math.floor(Number(v)) || 0;
 export const BOOK = 'A Libertação de Valkaria p. 24';
 export const ACTIONS_PER_VISIT = 2;
 const S = (k, n) => [`system.pericias.${k}.bonus`, n];
-const ALL = 'system.modificadores.pericias.resistencia';
 
 /** `solic`: valores de 2d8. `honor`: texto; `changes(level, tier)`: efeito fixo até sair da masmorra. */
 export const PLACES = o({

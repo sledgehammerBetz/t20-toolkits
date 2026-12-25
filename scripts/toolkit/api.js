@@ -435,6 +435,24 @@ const msComplexo = async (refs, id = '', opts = {}) => {
 const msMasmorra = async (refs, opts = {}) => (await load('./perigos/masmorra-actions.js')).startDungeon(msRefs(refs), opts);
 const msCartas = async (refs, opts) => { const C = await load('./perigos/cartas-actions.js'); return opts ? C.startCards(msRefs(refs), opts) : C.openCards(msRefs(refs)); };
 const msTabela = async (id = 'nome') => (await load('./mestre/tabelas-rules.js')).drawTable(id);
+const FR = './mestre/ferramentas-actions.js', CN = './dragao/cenas-actions.js', PC = './combate/posicao-actions.js', CR = './campanha/criaturas-actions.js';
+const msFerramentas = async (refs = [], id = '') => (await load(FR)).openTools(msRefs(refs), id);
+const msClima = async (id = '') => (await load('./mestre/cenario-actions.js')).setWeather(id);
+const msObjeto = async (id, opts = {}) => (await load('./mestre/cenario-actions.js')).createObject(id, opts);
+const msUteis = async lista => (await load(CN)).postChecks(lista);
+const msAlinhamento = async (ref, atitude = '', motivo = '') => { const X = await load(CN), a = resolveActor(ref); return atitude ? X.addDeed(a, atitude, motivo) : X.alignOf(a); };
+const msMarco = async (texto = '') => (await load(CN)).reachMilestone(texto);
+const msReacoes = async (refs, ids) => (await load('./mestre/reacoes-ameaca.js')).addReactions(msRefs(refs), [].concat(ids));
+const msProprio = async (refs = null, nome = '') => { const X = await load('./perigos/criador-actions.js'); return nome ? X.runHazard(msRefs(refs), nome) : X.customHazards(); };
+const msOrg = async (nome = '', acao = '', x = '') => { const X = await load('./campanha/organizacoes-actions.js'); return acao ? X.orgDo(nome, acao, x) : X.orgList(); };
+const msDanoMedio = async (formula, critico = 1) => (await load('./campanha/batalha-rules.js')).averageDamage(formula, critico);
+const cbCobertura = async (ref, on = null) => (await load(PC)).toggleCover(resolveActor(ref), on);
+const cbToken = ref => { const t = tokenOrActor(ref), doc = t?.document ?? t; return doc?.documentName === 'Actor' ? doc.getActiveTokens?.(false, true)?.[0] : doc; };
+const cbFronte = async (ref, direcao) => (await load(PC)).setFacing(cbToken(ref), direcao);
+const cbErguer = async (ref, lado = 'retaguarda') => (await load(PC)).raiseShield(cbToken(ref), lado);
+const cbEscalar = async ref => (await load(PC)).climbCreature(resolveActor(ref));
+const cbForma = async (ref, id = 'hibrida') => { const X = await load(CR), a = resolveActor(ref); return id ? X.takeForm(a, id) : X.revertForm(a); };
+const cbAlimentar = async (ref, tipo = 'humanoide') => (await load(CR)).feed(resolveActor(ref), tipo);
 const msInteligente = async categoria => (await load('./mestre/itens-actions.js')).rollSmartItem(categoria);
 const msAmaldicoar = async (item, id = '') => { const X = await load('./mestre/itens-actions.js'); return id === false ? X.liftCurses(item) : X.curseItem(item, id); };
 const cbActor = ref => { const a = ref?.actor ?? ref; if (!a) throw new Error('T20 Toolkit: informe o personagem.'); return a; };
@@ -635,10 +653,26 @@ export function apiEntries(base = {}) {
     ['mestre.contador', msContador, "contador() lista os contadores da aventura; contador(nome, -1) muda; contador(nome, { valor, sessao, atividade, publico, nota }) cria.", true],
     ['mestre.batalha', msBatalha, "batalha(alvos, { title, size, limit, aliados: { nome, guerra, mod }, inimigos }) posta o cartão da batalha; sem opções abre a janela. Tamanhos: escaramuca, pequena, media, grande, epica.", true],
     ['mestre.cartas', msCartas, "cartas(alvos, { naipes, camaras }) posta a masmorra de cartas; sem opções abre a janela. Naipes: copas, ouros, espadas, paus.", true],
+    ['mestre.ferramentas', msFerramentas, "ferramentas(alvos, id?) abre Mais ferramentas ou vai direto a uma: 'viagem', 'arena', 'wyrt', 'naval', 'acampamento', 'testes', 'montaria', 'licantropo', 'vampiro', 'masaru', 'estilhas', 'kumshrak', 'reacoes', 'criador', 'organizacoes', 'candehssa'...", true],
+    ['mestre.clima', msClima, "clima('chuva'?) põe o clima na cena vista; clima('') tira.", true],
+    ['mestre.objeto', msObjeto, "objeto('porta', { magic: 'menor'|'medio'|'maior', moving, count }) cria a ficha do objeto com Defesa, RD e PV.", true],
+    ['mestre.testesUteis', msUteis, "testesUteis([{ skill: 'atle', cd: 20, action: 'movimento', text: 'derruba o lustre' }]) posta o que dá para tentar na cena.", true],
+    ['mestre.alinhamento', msAlinhamento, "alinhamento(actor, 'leal'|'caotico'|'bondoso'|'maligno'?, motivo?) anota uma atitude; sem ela, devolve o alinhamento.", true],
+    ['mestre.marco', msMarco, "marco('texto') avisa o marco e deixa o grupo pronto para subir de nível.", true],
+    ['mestre.reacoes', msReacoes, "reacoes(alvos, ['revidar', 'castigo']) põe reações ameaçadoras na ficha das ameaças.", true],
+    ['mestre.perigoProprio', msProprio, "perigoProprio() lista os seus perigos; perigoProprio(alvos, nome) começa um deles.", true],
+    ['mestre.organizacao', msOrg, "organizacao() → organizações do mundo; organizacao(nome, 'arregimentar'|'convocar'|'expandir'|'mudar'|'reformar', x?) faz a ação.", true],
+    ['mestre.danoMedio', msDanoMedio, "danoMedio('2d10+25', 3) → dano médio (Guerra Artoniana p. 375); o segundo número é o multiplicador do crítico."],
     ['mestre.tabela', msTabela, "tabela('taverna') sorteia uma tabela de improviso → { label, text }. 'nome' é o nome da taverna.", true],
     ['mestre.itemInteligente', msInteligente, "itemInteligente('menor'|'medio'|'maior'|'artefato') sorteia atributos, sentidos, poderes, PM e ego.", true],
     ['mestre.amaldicoar', msAmaldicoar, "amaldicoar(item, 'temeraria'?) põe uma maldição no item (sem nome: sorteia); amaldicoar(item, false) tira todas.", true],
     ['combate.critico', cbCritico, "critico(alvo, { mirar: 'perna'|'braco'|'tronco'|'cabeca', tipos: ['corte'], mult: 2 }) sorteia um efeito crítico."],
+    ['combate.cobertura', cbCobertura, "cobertura(actor, true|false?) liga ou desliga a cobertura leve (+5 na Defesa)."],
+    ['combate.fronte', cbFronte, "fronte(token, 'n'|'l'|'s'|'o') vira o token (regra opcional Posicionamento)."],
+    ['combate.erguerEscudo', cbErguer, "erguerEscudo(token, 'retaguarda'|'direita') cobre mais um lado até o próximo turno."],
+    ['combate.escalar', cbEscalar, "escalar(actor) pede o teste para escalar a criatura marcada como alvo (regra opcional)."],
+    ['combate.forma', cbForma, "forma(actor, 'hibrida'|'lobo') põe a forma do licantropo; forma(actor, '') volta ao normal."],
+    ['combate.alimentar', cbAlimentar, "alimentar(actor, 'humanoide'|'animal'|'espirito'|'monstro') registra a refeição do vampiro."],
     ['combate.falha', cbFalha, 'falha(actor, valor?) rola (ou usa o valor 1 a 100) na tabela de falhas críticas.'],
     ['combate.desafiar', cbDesafiar, 'desafiar(actor) desafia a morte até o fim da cena (regra opcional).'],
     ['combate.lesoes', cbLesoes, 'lesoes(actor, n?) → quantas lesões tem; com n, deixa a ficha com n lesões.'],

@@ -84,6 +84,10 @@ Voltar ao [guia](GUIA.md).
 | `fabricacao.eat` | eat(actor, item) come uma unidade (nome, id ou item). |
 | `fabricacao.avariar` | avariar(item) deixa o item avariado (−5); de novo, destruído (Ameaças de Arton p. 375). |
 | `fabricacao.restaurar` | restaurar(item) tira a condição avariado ou destruído. |
+| `fabricacao.ajudas` | ajudas(actor) lista os contatos e preparos da aba Trabalho: [{ id, title, label, ok }]. |
+| `fabricacao.ajuda` | ajuda(actor, id) executa um deles: 'hire', 'extract', 'gossip', 'track', 'medicine', 'marry', 'wedding' e os dos poderes da ficha. |
+| `fabricacao.parceiro` | parceiro(actor, { type: 'combatente', level: 'iniciante'\|'veterano'\|'mestre', skills }) dá um parceiro até o fim da cena; sem type, pergunta. |
+| `fabricacao.psicografia` | psicografia(actor) escolhe uma magia divina desconhecida e fabrica o pergaminho (CD +5). |
 | `fabricacao.clearFood` | clearFood(actor?) encerra as refeições do dia. |
 | `fabricacao.servico` | servico(actor, 'stay' \| 'fare' \| 'healer' \| 'spell', { stay: 'comum' \| 'confortavel' \| 'luxuosa', care, fare: 'terrestre' \| 'maritima' \| 'aerea' \| 'mensageiro', km, pm }): paga o serviço. A estadia já faz o descanso. |
 | `fabricacao.craftList` | craftList(actor, [{ uuid } \| { spellId, kind: pergaminho\|pocao }, two?, fast?], { pay, advance }) fabrica a lista e posta um cartão. |
@@ -348,6 +352,16 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.contador` | contador() lista os contadores da aventura; contador(nome, -1) muda; contador(nome, { valor, sessao, atividade, publico, nota }) cria. **mestre** |
 | `mestre.batalha` | batalha(alvos, { title, size, limit, aliados: { nome, guerra, mod }, inimigos }) posta o cartão da batalha; sem opções abre a janela. Tamanhos: escaramuca, pequena, media, grande, epica. **mestre** |
 | `mestre.cartas` | cartas(alvos, { naipes: ['copas', 'paus'], camaras: 6 }) posta a masmorra de cartas; sem opções abre a janela. **mestre** |
+| `mestre.ferramentas` | ferramentas(alvos, id?) abre Mais ferramentas ou vai direto a uma: 'viagem', 'arena', 'wyrt', 'naval', 'acampamento', 'testes', 'montaria', 'licantropo', 'vampiro', 'masaru', 'estilhas', 'kumshrak', 'reacoes', 'criador', 'organizacoes', 'candehssa'... **mestre** |
+| `mestre.clima` | clima('chuva'?) põe o clima na cena vista; clima('') tira. **mestre** |
+| `mestre.objeto` | objeto('porta', { magic: 'menor'\|'medio'\|'maior', moving, count }) cria a ficha do objeto com Defesa, RD e PV. **mestre** |
+| `mestre.testesUteis` | testesUteis([{ skill: 'atle', cd: 20, action: 'movimento', text: 'derruba o lustre' }]) posta o que dá para tentar na cena. **mestre** |
+| `mestre.alinhamento` | alinhamento(actor, 'leal'\|'caotico'\|'bondoso'\|'maligno'?, motivo?) anota uma atitude; sem ela, devolve o alinhamento. **mestre** |
+| `mestre.marco` | marco('texto') avisa o marco e deixa o grupo pronto para subir de nível. **mestre** |
+| `mestre.reacoes` | reacoes(alvos, ['revidar', 'castigo']) põe reações ameaçadoras na ficha das ameaças. **mestre** |
+| `mestre.perigoProprio` | perigoProprio() lista os seus perigos; perigoProprio(alvos, nome) começa um deles. **mestre** |
+| `mestre.organizacao` | organizacao() → organizações do mundo; organizacao(nome, 'arregimentar'\|'convocar'\|'expandir'\|'mudar'\|'reformar', x?) faz a ação. **mestre** |
+| `mestre.danoMedio` | danoMedio('2d10+25', 3) → dano médio (Guerra Artoniana p. 375); o segundo número é o multiplicador do crítico. |
 | `mestre.tabela` | tabela('taverna') sorteia uma tabela de improviso → { label, text }. 'nome' é o nome da taverna. **mestre** |
 | `mestre.itemInteligente` | itemInteligente('menor' \| 'medio' \| 'maior' \| 'artefato'): sorteia o item e mostra só ao mestre. |
 | `mestre.amaldicoar` | amaldicoar(item, 'temeraria'?): põe uma maldição no item; sem o nome, sorteia. amaldicoar(item, false) tira todas. |
@@ -380,6 +394,12 @@ Regras opcionais de Heróis de Arton. `critico`, `falha` e `lesoes` funcionam me
 | Chamada | O que faz |
 |---|---|
 | `combate.critico` | critico(alvo, { mirar: 'perna' \| 'braco' \| 'tronco' \| 'cabeca', tipos: ['corte'], mult: 2 }) sorteia um efeito crítico. |
+| `combate.cobertura` | cobertura(actor, true\|false?) liga ou desliga a cobertura leve (+5 na Defesa). |
+| `combate.fronte` | fronte(token, 'n'\|'l'\|'s'\|'o') vira o token (regra opcional Posicionamento). |
+| `combate.erguerEscudo` | erguerEscudo(token, 'retaguarda'\|'direita') cobre mais um lado até o próximo turno. |
+| `combate.escalar` | escalar(actor) pede o teste para escalar a criatura marcada como alvo (regra opcional). |
+| `combate.forma` | forma(actor, 'hibrida'\|'lobo') põe a forma do licantropo; forma(actor, '') volta ao normal. |
+| `combate.alimentar` | alimentar(actor, 'humanoide'\|'animal'\|'espirito'\|'monstro') registra a refeição do vampiro. |
 | `combate.falha` | falha(actor, valor?) rola na tabela de falhas críticas, ou usa o valor de 1 a 100. |
 | `combate.desafiar` | desafiar(actor) desafia a morte até o fim da cena. |
 | `combate.lesoes` | lesoes(actor, n?) → quantas lesões tem; com n, deixa a ficha com n lesões. |

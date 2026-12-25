@@ -162,6 +162,8 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 **Tempo entre aventuras**, na mesma aba, um mês cada: **Custo de vida**, **Treinamento** (três testes de atributo; o benefício sai ao subir de nível) e **Busca** (três perícias, com recompensas e castigos sorteados; Abalo e Ferimento saem em *Fim da aventura*). Com o poder **Aventureiro Inquieto**, a primeira falha da busca é rolada de novo e cada recompensa ou castigo é escolhido entre dois sorteios.
 
+**Contatos e preparos**, na mesma aba: mercenários por uma cena, extrair recursos de criatura, interrogar e rastrear, medicina (JdA p. 117) e casamento, com a reserva de PM do casal. Aparecem também os botões dos poderes que a ficha tem, como Antigo Mestre, Rebelde Agitador, Receptador das Nuvens e Flecha da Morte.
+
 **Deus menor** (Deuses de Arton p. 233), na mesma aba, com a regra **Jogar como deus menor** ligada: buscas para subir o status divino e receber dádivas, e o desafio divino de cada tempo entre aventuras. As dádivas numéricas entram na ficha; as outras ficam como texto.
 
 ## Automações
@@ -365,6 +367,15 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Improviso** (Dragão Brasil 218): nome e detalhes de taverna, rumor, problema, viagem, câmara, tesouro e habitante de masmorra.
 - **Itens estranhos:** sorteia um item inteligente (atributos, sentidos, poderes, PM e ego) ou põe até três maldições num item de quem está marcado (Heróis de Arton p. 269 e 271). O cartão vai só para o mestre; Temerária, Desleixado, Exaustivo e Desengonçado mudam os números da ficha, e as outras são lembretes.
 - **Aventura:** sorteia um enredo e as cartas que ele pede, como no Baralho de Aventuras. Dá para escolher o enredo e mandar o resultado ao chat só para o mestre.
+- **Mais ferramentas:** uma lista de regras de uso ocasional. Marque quem participa e escolha:
+  - **Cenário:** clima da cena, viagem (horas e dias pelo deslocamento), portas e paredes com ficha própria, morte por velhice, barril do gigante, mercado de Durtras.
+  - **Cenas** (cartões com um botão por participante): luta na arena com firulas (DB 166), Wyrt Dimensional (Coração de Rubi p. 58), combate naval (Guerra Artoniana p. 135), melhorias do acampamento (Revista T20 #17) e testes úteis no encontro.
+  - **Personagens:** licantropos (formas, teste da noite, aversão a mitral), vampiros (sede, tipos de sangue, sol, descanso no solo natal), Masaru, montaria selvagem, aço sillariano e kum'shrak.
+  - **Reações ameaçadoras** (DB 216): escolha entre 21 e elas entram na ficha da ameaça com os números do ND.
+  - **Criador de perigos** (DB 207): monte um perigo complexo com as suas ações, perícias e CDs; ele fica salvo e roda no chat por rodadas.
+  - **Organizações** (DB 216 e 217): fundar, tamanho, influência, manutenção, 24 tipos de agentes e as ações entre aventuras. O bônus do líder entra na ficha.
+  - **Candeh'ssa** (A Libertação de Valkaria p. 24): duas ações por visita, afinidade com os 29 habitantes, honrarias, missões sorteadas e a aposta na arena. O que é número fixo entra na ficha; o resto fica escrito no efeito.
+  - **Combate:** cobertura leve, fronte e escudo, e escalar criatura, quando as regras estão ligadas.
 - **Nomes:** sorteia nomes por raça e gênero (12 raças) e, com **Dar aos marcados**, renomeia os tokens de NPC marcados.
 - **Ritmo:** Encerrar cena, Descanso e Passar os dias.
 - **Pedidos sem mestre:** o que os jogadores pediram com você desconectado (estoque, entregas, testes, dano, efeitos de magia, Bases, Negócios, Domínios). Faça um a um ou **Fazer todos**.
@@ -398,6 +409,8 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 - **Morte alternativa**, **Lesões** e **Desafiando a Morte:** trocam a queda a 0 PV dos personagens; os cartões trazem o teste de Constituição e os primeiros socorros.
 - **Ameaças e morte** (Ameaças de Arton p. 375): inimigos a 0 PV não sangram; no fim do combate, lacaios morrem e solos e especiais têm 50% de chance de estar vivos.
 - **Superação de complicação** (p. 287): a partir do 11º nível, um treinamento na Fabricação supera a complicação, e o poder que ela deu continua.
+- **Posicionamento** (p. 304): cada token tem uma fronte. O escudo só cobre a fronte e o flanco da mão dele, e o ataque pela retaguarda pega a vítima vulnerável. A Defesa do cartão de ataque muda sozinha.
+- **Cobertura leve e efeitos** (p. 297), **Escalando criaturas** (p. 300) e **Mais armas ágeis** (p. 304): a cobertura e a escalada também ficam em Mais ferramentas, no Painel do Mestre.
 - **Defesa Épica**, **Armas leves e ágeis** e **Lancinante revisado:** o sistema já faz, mas escondia a opção.
 
 **Dragão Brasil**, cada regra com a sua chave, todas desligadas de início:
@@ -410,12 +423,19 @@ As regras opcionais dos livros e da casa: métodos de atributos, pontos da compr
 - **Índole** (DB 193): sete visões de mundo com virtudes, violações e tabu. Os pontos valem +1d6 num teste (menu da rolagem no chat), PM ou a habilidade da índole, na janela Grupo.
 - **Epitáfio** (DB 174): em combate, o personagem que morreria age mais um turno e cai no fim dele.
 - **PM por interpretação** (DB 164): o mestre dá 1 PM temporário pela janela Grupo.
+- **Zonas de distância** (DB 213) e **Alinhamento por atitudes** (DB 165): duas ferramentas do Painel do Mestre, em Mais ferramentas.
+
+**Avanço por marcos** (JdA p. 326), desligado de início: o mestre avisa o marco em Mais ferramentas, o grupo fica pronto para subir de nível e os encontros deixam de dar XP.
+
+**CD fixa de itens mágicos** (Tormenta20 1ª edição, p. 319), desligada de início: 20, 25 ou 30 pela categoria do item, nos cartões de resistência.
 
 **Jornadas Heroicas**, também desligadas de início:
 
 - **Época da campanha:** troca os deuses maiores do Planejador pelos da Guerra Artoniana (Keenn, Ragnar e Tauron) ou da Libertação de Valkaria (os três e Glórienn). Os poderes concedidos deles precisam de um compêndio que os tenha.
 - **Grupo unido** (Fim dos Tempos, Arco 1 p. 60): na janela Grupo, o líder dá +1 em Iniciativa por membro para dividir, e todos podem usar os PM da base.
 - **Atividades na cidade** (Fim dos Tempos, Arco 2 p. 76): na Fabricação, aba Trabalho, 66 atividades com bônus até *Fim da aventura*. Magias, usos de habilidade e resistências a magia ficam como lembrete.
+
+**Batalha** (Guerra Artoniana p. 375), desligadas de início: **Lobos Solitários** (cada herói numa posição, um evento por posição) e **Dano Médio** (mostra o dano fixo de cada arma dos marcados).
 
 **Magia de deus rival** (Deuses de Arton p. 64), desligada de início: avisa o mestre quando um devoto lança uma magia com o nome de outro deus, com o botão que pede o teste de Religião.
 
