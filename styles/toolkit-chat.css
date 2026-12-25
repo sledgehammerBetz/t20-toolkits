@@ -37,8 +37,20 @@ body.t20tk-chat-skin .chat-message .tormenta20.chat-card {
 .t20tk-chat header em { font-style: normal; font-size: var(--t20-fs-md); color: var(--c-soft); }
 .t20tk-chat-rows { display: grid; gap: var(--t20-space-2); margin: 0; padding: var(--t20-space-3) var(--t20-space-3); }
 .t20tk-chat-rows > div { display: flex; justify-content: space-between; gap: var(--t20-space-3); }
-.t20tk-chat-rows dt { flex: 0 0 auto; color: var(--c-soft); font-weight: 400; }
+.t20tk-chat-rows dt { flex: 0 0 auto; max-width: 75%; color: var(--c-soft); font-weight: 400; }
 .t20tk-chat-rows dd { min-width: 0; margin: 0; font-weight: 700; text-align: right; }
+.t20tk-chat-rows > div.is-long { display: block; }
+.t20tk-chat-rows > div.is-long dt { max-width: none; font-weight: 700; }
+.t20tk-chat-rows > div.is-long dd { margin-top: var(--t20-space-1); font-weight: 400; text-align: left; }
+/* Cartões com botões (mestre/cartao-acoes.js): histórico e botões do mestre. */
+.t20tk-chat .t20tk-chat-log { list-style: none; max-height: 150px; margin: 0; padding: var(--t20-space-2) var(--t20-space-3); overflow-y: auto; border-top: 1px dashed var(--c-line); scrollbar-width: thin; }
+.t20tk-chat .t20tk-chat-log li { margin: 0; padding: var(--t20-space-1) 0 var(--t20-space-1) var(--t20-space-3); border-left: 2px solid var(--c-line); color: var(--c-soft); font-size: var(--t20-fs-xs); line-height: 1.4; }
+.t20tk-chat .t20tk-chat-log li + li { margin-top: var(--t20-space-1); }
+.t20tk-chat .t20tk-chat-log li:first-child { border-left-color: var(--c-accent); color: var(--c-text); }
+.t20tk-chat .t20tk-chat-gm { padding: var(--t20-space-2) var(--t20-space-3) var(--t20-space-3); border-top: 1px dashed var(--c-line); background: var(--c-alt); }
+.t20tk-chat .t20tk-chat-gm > small { display: block; margin-bottom: var(--t20-space-2); color: var(--c-soft); font-size: var(--t20-fs-xs); font-weight: 700; }
+.t20tk-chat .t20tk-chat-gm > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--t20-space-2); }
+.t20tk-chat .t20tk-chat-gm button { margin: 0; padding: 0 var(--t20-space-1); }
 .t20tk-chat-sub { margin: 0; padding: var(--t20-space-3) var(--t20-space-3) 0; font-size: var(--t20-fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-accent); }
 .t20tk-chat-items { list-style: none; margin: 0; padding: var(--t20-space-2) var(--t20-space-3) var(--t20-space-3); display: grid; gap: var(--t20-space-2); }
 .t20tk-chat-items li { display: flex; align-items: center; gap: var(--t20-space-3); }

@@ -4,7 +4,8 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { actorLevel, escapeHtml } from '../core/t20.js';
-import { chatCard, postCard } from '../ui/chat.js';
+import { chatCard, chatRow, postCard } from '../ui/chat.js';
+import { cardButtons, cardLog } from '../mestre/cartao-acoes.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { tier } from '../dragao/opcionais-rules.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -153,12 +154,12 @@ export async function endBattle(message) {
 function decorate(message, html) {
   const s = battleOf(message), box = s && html?.querySelector?.('[data-t20tk-batalha]');
   if (!box) return;
-  const e = EVENTS.find(x => x.id === s.event), row = (k, v) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`;
+  const e = EVENTS.find(x => x.id === s.event), row = (k, v) => chatRow(k, v, { html: true });
   box.innerHTML = `<p class="t20tk-chat-sub">${escapeHtml(`${SIZES[s.size].label} · CD ${SIZES[s.size].cd}${s.ended ? '' : ` · rodada ${s.round} · ${POSITIONS[s.pos].label}`}`)}</p>
     <dl class="t20tk-chat-rows">${row(s.aliados.nome, `<b>${s.aliados.pontos}</b> de ${s.limit}`)}${row(s.inimigos.nome, `<b>${s.inimigos.pontos}</b> de ${s.limit}`)}
       ${s.banner ? row('Estandarte', '+2 no teste do general') : ''}${s.fuga ? row(s[s.fuga].nome, 'começou a fugir') : ''}${s.groups.length > 1 ? s.groups.map(g => { const x = EVENTS.find(v => v.id === g.event); return row(`${POSITIONS[g.pos].label}: ${x.label} (${x.how})`, escapeHtml(x.text)); }).join('') : e ? row(`${e.label} (${e.how})`, escapeHtml(e.text)) : ''}</dl>
-    ${s.log.length ? `<ol class="t20tk-ms-mini">${s.log.slice(-5).map(x => `<li><small>${escapeHtml(x)}</small></li>`).join('')}</ol>` : ''}
-    ${s.ended ? `<p class="t20tk-chat-note"><b>${escapeHtml(s.ended)}</b></p>` : game.user?.isGM ? `<div class="t20tk-test-list">${s.event ? '<button type="button" data-battle="round">Fechar a rodada</button>' : '<button type="button" data-battle="event">Sortear evento</button>'}<button type="button" data-battle="end">Encerrar</button></div>` : ''}`;
+    ${cardLog(s.log, 5)}
+    ${s.ended ? `<p class="t20tk-chat-note"><b>${escapeHtml(s.ended)}</b></p>` : game.user?.isGM ? cardButtons([s.event ? { label: 'Fechar a rodada', gm: true, attrs: 'data-battle="round"' } : { label: 'Sortear evento', gm: true, attrs: 'data-battle="event"' }, { label: 'Encerrar', gm: true, attrs: 'data-battle="end"' }]) : ''}`;
   const ops = { event: () => battleEvent(message), round: () => battleRound(message), end: () => endBattle(message) };
   for (const b of box.querySelectorAll('[data-battle]')) b.addEventListener('click', async ev => {
     ev.preventDefault();
@@ -185,6 +186,6 @@ let installed = false;
 export function installBatalha() {
   if (installed) return;
   installed = true;
-  registerTool({ id: 'dano-medio', group: 'Cenas', label: 'Dano médio na batalha', book: 'Guerra Artoniana p. 375', needs: 1, when: () => !!getTableRules().battleAverage, run: showAverages });
+  registerTool({ id: 'dano-medio', group: 'Cenas', label: 'Dano médio na batalha', hint: 'Dano de cada arma sem rolar, normal e crítico.', book: 'Guerra Artoniana p. 375', needs: 1, when: () => !!getTableRules().battleAverage, run: showAverages });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorate(message, html); } catch (error) { console.error('[T20 Toolkit] Batalha:', error); } });
 }

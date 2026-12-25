@@ -5,7 +5,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { actorLevel, escapeHtml, fold } from '../core/t20.js';
-import { chatCard, postCard } from '../ui/chat.js';
+import { chatCard, postCard, chatRow } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { BOOK, ORACLE, ORACLE_BOOK, RD_TYPES, SUITS, cardName, chamber, chamberExit, corridor, drawCard, newCardDungeon, oracleBlesses, oracleEffect } from './cartas-rules.js';
 
@@ -127,7 +127,7 @@ function decorate(message, html) {
   const btn = (op, label, title) => `<button type="button" data-mc-op="${op}" title="${escapeHtml(title)}">${label}</button>`;
   const over = state.found >= state.rooms;
   box.innerHTML = `<dl class="t20tk-chat-rows"><div><dt>Câmaras</dt><dd>${state.found} de ${state.rooms}</dd></div><div><dt>Cartas</dt><dd>${state.deck.length}</dd></div>
-      ${state.oracle ? `<div><dt>${state.oracle.mode === 'maldicao' ? 'Maldição' : state.oracle.mode === 'aprimorada' ? 'Bênção aprimorada' : 'Bênção'} de ${escapeHtml(state.oracle.god)}</dt><dd>${escapeHtml(state.oracle.text)}</dd></div>` : ''}</dl>
+      ${state.oracle ? chatRow(`${state.oracle.mode === 'maldicao' ? 'Maldição' : state.oracle.mode === 'aprimorada' ? 'Bênção aprimorada' : 'Bênção'} de ${state.oracle.god}`, state.oracle.text) : ''}</dl>
     <ol class="t20tk-chat-items">${state.log.slice(-4).map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ol>
     ${over && !state.ended ? '<p class="t20tk-chat-note">Última câmara: pode ser a dama ou o rei do naipe. Corredor novo não tem saída.</p>' : ''}
     ${state.ended ? '<p class="t20tk-chat-note">Exploração encerrada.</p>' : game.user?.isGM ? `<div class="t20tk-test-list">${btn('corredor', 'Corredor', 'Puxa a carta do corredor')}${over ? '' : btn('camara', 'Câmara', 'Puxa a carta da câmara')}${btn('saida', 'Fim da câmara (1d4)', 'Há corredor saindo daqui?')}${btn('oraculo', 'Oráculo dos Deuses', 'Bênção ou maldição na masmorra inteira')}${btn('encerrar', 'Encerrar', 'Tira a bênção ou a maldição e fecha o cartão')}</div>` : ''}`;

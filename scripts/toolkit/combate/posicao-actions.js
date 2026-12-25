@@ -222,14 +222,14 @@ export async function syncAllAgile() {
 
 /** Ferramentas do Painel do Mestre para as três regras de posição. */
 function addTools() {
-  registerTool({ id: 'cobertura', group: 'Combate', label: 'Cobertura leve: ligar ou desligar', book: 'JdA p. 239', needs: 1, run: async uuids => { for (const a of await actorsOf(uuids)) await toggleCover(a); } });
-  registerTool({ id: 'fronte', group: 'Combate', label: 'Fronte e escudo', book: BOOK, needs: 1, when: () => on('positioning'), run: async uuids => {
+  registerTool({ id: 'cobertura', group: 'Combate', label: 'Cobertura leve: ligar ou desligar', hint: '+5 na Defesa enquanto estiver ligada.', book: 'JdA p. 239', needs: 1, run: async uuids => { for (const a of await actorsOf(uuids)) await toggleCover(a); } });
+  registerTool({ id: 'fronte', group: 'Combate', label: 'Fronte e escudo', hint: 'Para onde o token olha e o lado que o escudo cobre.', book: BOOK, needs: 1, when: () => on('positioning'), run: async uuids => {
     const tokens = (await actorsOf(uuids)).map(a => tokenOf(a)).filter(Boolean).map(t => t.document ?? t);
     if (!tokens.length) throw new Error('Os marcados não têm token na cena.');
     const data = await askForm('Fronte e escudo', selectField('dir', 'Virar para', [['', 'não mudar'], ...Object.entries(FACING_LABELS)]) + selectField('side', 'Erguer escudo', [['', 'não'], ...Object.entries(SIDE_LABELS).filter(([k]) => k !== 'fronte')]));
     if (data) for (const t of tokens) { if (data.dir) await setFacing(t, data.dir); if (data.side) await raiseShield(t, data.side); }
   } });
-  registerTool({ id: 'escalar', group: 'Combate', label: 'Escalar criatura marcada como alvo', book: 'Heróis de Arton', needs: 1, when: () => on('climbCreatures'), run: async uuids => { for (const a of await actorsOf(uuids)) await climbCreature(a); } });
+  registerTool({ id: 'escalar', group: 'Combate', label: 'Escalar criatura marcada como alvo', hint: 'Subir numa criatura maior e agarrar-se nela.', book: 'Heróis de Arton', needs: 1, when: () => on('climbCreatures'), run: async uuids => { for (const a of await actorsOf(uuids)) await climbCreature(a); } });
 }
 
 let installed = false;

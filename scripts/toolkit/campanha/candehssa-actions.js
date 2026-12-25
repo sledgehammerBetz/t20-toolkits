@@ -7,7 +7,7 @@ import { canAfford, formatTC, pay, receive, toTC } from '../core/wallet.js';
 import { patamar } from '../bases/bases-rules.js';
 import { scenePartner } from '../fabricacao/ajudas-actions.js';
 import { postCard } from '../ui/chat.js';
-import { actorsOf, askForm, note, numberField, registerTool, requireGM, selectField } from '../mestre/ferramentas-actions.js';
+import { actorsOf, askForm, note, numberField, registerTool, requireGM, selectField, showWhen } from '../mestre/ferramentas-actions.js';
 import { CITY_SETTING } from './campanha-settings.js';
 import { ACTIONS_PER_VISIT, BOOK, LEVELS, NPCS, PLACES, affinity, arenaBet, honorProblem, mission, normalizeCity, npcChanges, paOf } from './candehssa-rules.js';
 
@@ -120,7 +120,7 @@ async function open(uuids) {
   const [actor] = uuids.length ? await actorsOf(uuids) : [null], city = cityState(), forNpc = NPCS.map(n => [n.id, `${n.name}${n.place ? `, ${PLACES[n.place].label}` : ''}${actor ? ` (${paOf(city, actor.id, n.id)} PA)` : ''}: gosta de ${n.likes}`]);
   const data = await askForm(`Candeh’ssa, visita ${city.visit}`, `${note(actor ? `${actor.name}: ${Number(city.acts[actor.id]) || 0} de ${ACTIONS_PER_VISIT} ações.` : 'Marque um personagem para afinidade, honraria e aposta.')}
     ${selectField('op', 'O que fazer', [...(actor ? [['gosta', 'Interagir com algo de que gosta (+2 PA)'], ['interagir', 'Interagir (+1 PA)'], ['ativo', 'Escolher o habitante que ajuda'], ['ajuda', 'Usar a ajuda ativa'], ['demanda', 'Última Demanda cumprida'], ['honra', 'Receber honraria'], ['aposta', 'Lutar e apostar na arena'], ['acao', 'Outra ação da visita']] : []), ['missao', 'Sortear missão'], ...city.missions.flatMap((m, i) => [[`feita:${i}`, `Concluir: ${m.goal} (${PLACES[m.place].label})`], [`larga:${i}`, `Abandonar: ${m.goal}`]]), ['visita', 'Voltar à cidade: nova visita']])}
-    ${selectField('npc', 'Habitante', forNpc, city.active[actor?.id] ?? 'aaliyah')}${selectField('place', 'Lugar da honraria', [['', 'Nenhum'], ...Object.entries(PLACES).map(([k, p]) => [k, `${p.label}${city.access.includes(k) ? '' : ' (sem acesso)'}`])])}${numberField('n', 'Aposta (T$)', 100)}`, 'Fazer');
+    ${actor ? `${showWhen('op', ['gosta', 'interagir', 'ativo', 'demanda'], selectField('npc', 'Habitante', forNpc, city.active[actor.id] ?? 'aaliyah'))}${showWhen('op', ['honra'], selectField('place', 'Lugar da honraria', [['', 'Nenhum'], ...Object.entries(PLACES).map(([k, p]) => [k, `${p.label}${city.access.includes(k) ? '' : ' (sem acesso)'}`])]))}${showWhen('op', ['aposta'], numberField('n', 'Aposta (T$)', 100))}` : ''}`, 'Fazer', { width: 520 });
   if (!data) return null;
   const [op, i] = data.op.split(':');
   const run = {
@@ -141,6 +141,6 @@ let installed = false;
 export function installCandehssa() {
   if (installed) return;
   installed = true;
-  registerTool({ id: 'candehssa', group: 'Campanha', label: 'Candeh’ssa', book: BOOK, run: open });
+  registerTool({ id: 'candehssa', group: 'Campanha', label: 'Candeh’ssa', hint: 'Ações da visita, habitantes, honrarias, missões e arena.', book: BOOK, run: open });
   Hooks.on('t20Toolkit.nightRest', p => { innRest(p ?? {}).catch(error => console.error('[T20 Toolkit] Candeh’ssa:', error)); });
 }

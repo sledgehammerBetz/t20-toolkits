@@ -2,7 +2,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { actorLevel, escapeHtml } from '../core/t20.js';
 import { postCard } from '../ui/chat.js';
-import { actorsOf, askForm, checkField, note, registerTool, requireGM } from './ferramentas-actions.js';
+import { actorsOf, askForm, checkCards, note, registerTool, requireGM } from './ferramentas-actions.js';
 import { BOOK, REACTIONS, threatTier } from './reacoes-ameaca-rules.js';
 
 const FLAG = 'reacaoAmeaca';
@@ -33,8 +33,8 @@ export async function addReactions(uuids, ids) {
 }
 async function ask(uuids) {
   const actors = await actorsOf(uuids), n = threatTier(actors[0].system?.attributes?.nd ?? actorLevel(actors[0]));
-  const data = await askForm('Reações ameaçadoras', `${note(`Valores do patamar de ${actors[0].name}.`)}${REACTIONS.map(r => checkField(r.id, r.name, false, r.t(n))).join('')}`, 'Pôr na ficha');
+  const data = await askForm('Reações ameaçadoras', `${note(`Valores do patamar de ${actors[0].name}.`)}${checkCards(REACTIONS.map(r => ({ name: r.id, label: r.name, text: r.t(n) })))}`, 'Pôr na ficha', { width: 940 });
   const ids = data ? REACTIONS.filter(r => data[r.id]).map(r => r.id) : [];
   return ids.length ? addReactions(uuids, ids) : null;
 }
-export const installReacoesAmeaca = () => registerTool({ id: 'reacoes', group: 'Ameaças', label: 'Reações ameaçadoras', book: BOOK, needs: 1, run: ask });
+export const installReacoesAmeaca = () => registerTool({ id: 'reacoes', group: 'Ameaças', label: 'Reações ameaçadoras', hint: 'Escolha entre 21 reações, já com os números do ND.', book: BOOK, needs: 1, run: ask });

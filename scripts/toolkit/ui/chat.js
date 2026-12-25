@@ -8,6 +8,13 @@ const ICONS = { planner: 'fa-route', buscador: 'fa-magnifying-glass', grimorio: 
 const icon = tool => `<i class="fa-solid ${ICONS[tool] ?? 'fa-wand-sparkles'}" inert></i>`;
 const LABELS = { planner: 'Planejador', buscador: 'Buscador de Magias', grimorio: 'Grimório', escriba: 'Escriba Arcano', usurpador: 'Usurpador', engenhocas: 'Engenhocas', fabricacao: 'Fabricação', golpe: 'Golpe Pessoal', loja: 'Loja', grupo: 'Grupo', poderes: 'Automações de poderes', mesa: 'Mesa', bases: 'Bases', negocios: 'Negócios', dominios: 'Domínios', encontros: 'Encontros', mestre: 'Painel do Mestre', missas: 'Missas', hub: 'T20 Toolkit' };
 
+/** Linha de nome e valor. Com nome ou texto comprido, o texto vai para a linha de baixo. `html`: valor já escapado. */
+export function chatRow(label, value, { html = false } = {}) {
+  const k = String(label), v = String(value), size = (html ? v.replace(/<[^>]*>/g, '') : v).length;
+  const long = k.length + size > 36 && (k.length > 20 || size > 60);
+  return `<div${long ? ' class="is-long"' : ''}><dt>${escapeHtml(k)}</dt><dd>${html ? v : escapeHtml(v)}</dd></div>`;
+}
+
 /**
  * @param {object} o
  * @param {string} o.tool       id da ferramenta (ícone e rótulo)
@@ -21,7 +28,7 @@ const LABELS = { planner: 'Planejador', buscador: 'Buscador de Magias', grimorio
  * @param {string} [o.html]     HTML extra já seguro
  */
 export function chatCard({ tool = 'hub', title = '', subtitle = '', tone = 'info', rows = [], items = [], itemsTitle = '', note = '', html = '' }) {
-  const rowsHtml = rows.filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('');
+  const rowsHtml = rows.filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => chatRow(k, v)).join('');
   const itemsHtml = items.length ? `${itemsTitle ? `<p class="t20tk-chat-sub">${escapeHtml(itemsTitle)}</p>` : ''}<ul class="t20tk-chat-items">${items.map(i => `<li>${i.img ? `<img src="${escapeHtml(i.img)}" alt="">` : '<span class="t20tk-chat-dot"><i class="fa-solid fa-wand-sparkles" inert></i></span>'}<span><b>${escapeHtml(i.name)}</b>${i.note ? `<small>${escapeHtml(i.note)}</small>` : ''}</span></li>`).join('')}</ul>` : '';
   return `<div class="t20tk-chat" data-tone="${tone}">
     <header><span class="t20tk-chat-icon">${icon(tool)}</span><span><small>${escapeHtml(LABELS[tool] ?? 'T20 Toolkit')}</small><strong>${escapeHtml(title)}</strong>${subtitle ? `<em>${escapeHtml(subtitle)}</em>` : ''}</span></header>

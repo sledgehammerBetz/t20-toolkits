@@ -10,7 +10,7 @@ import { rollSkill } from '../poderes/efeitos-actions.js';
 import { speedOf } from '../perigos/perigos-actions.js';
 import { postCard } from '../ui/chat.js';
 import { registerActionCard, startActionCard, bodyRows } from '../mestre/cartao-acoes.js';
-import { actorsOf, askForm, note, numberField, registerTool, requireGM, selectField, textField } from '../mestre/ferramentas-actions.js';
+import { actorsOf, askForm, fieldTable, note, numberField, registerTool, requireGM, selectField, textField } from '../mestre/ferramentas-actions.js';
 import {
   ARENA, CAMP, CAMP_COST, CAMP_DC, DEEDS, DURTRAS, MOUNT, NAVAL, WYRT, alignCode, alignStep, arenaFall, arenaRound, campSteps, canFinish, cardName, cardUse, dragonLeather, drawCards,
   hitShip, mountDC, mountDay, mountNeed, mountState, newArena, normalizeAlign, shipState, wyrtDeck, wyrtOrder, zoneOf, zoneRange, zoneSpeed
@@ -185,8 +185,8 @@ const CHECKS = 'testesUteis';
 const sceneNow = () => game.scenes?.active ?? game.scenes?.viewed;
 async function askChecks() {
   const old = sceneNow()?.flags?.[MODULE_ID]?.[CHECKS] ?? [];
-  const row = i => `<fieldset><legend>Teste ${i + 1}</legend>${selectField(`s${i}`, 'Perícia', [['', 'Nenhuma'], ...Object.entries(SKILLS)], old[i]?.skill ?? '')}${numberField(`cd${i}`, 'CD', old[i]?.cd ?? 20)}${selectField(`a${i}`, 'Ação', ['padrão', 'movimento', 'completa', 'livre', 'reação'].map(x => [x, x]), old[i]?.action ?? 'padrão')}${textField(`t${i}`, 'O que ganha se passar', old[i]?.text ?? '')}</fieldset>`;
-  const data = await askForm('Testes úteis neste encontro', `${note('Guarda na cena e mostra aos jogadores, com um botão por teste. Como nas aventuras da Revista T20 #22 e #26.')}${[0, 1, 2, 3].map(row).join('')}`, 'Mostrar');
+  const row = i => `${selectField(`s${i}`, 'Perícia', [['', 'Nenhuma'], ...Object.entries(SKILLS)], old[i]?.skill ?? '')}${numberField(`cd${i}`, 'CD', old[i]?.cd ?? 20)}${selectField(`a${i}`, 'Ação', ['padrão', 'movimento', 'completa', 'livre', 'reação'].map(x => [x, x]), old[i]?.action ?? 'padrão')}${textField(`t${i}`, 'O que ganha se passar', old[i]?.text ?? '')}`;
+  const data = await askForm('Testes úteis neste encontro', `${note('Guarda na cena e mostra aos jogadores, com um botão por teste. Como nas aventuras da Revista T20 #22 e #26.')}${fieldTable(['Perícia', 'CD', 'Ação', 'O que ganha se passar'], [0, 1, 2, 3].map(row), { grid: 'minmax(0, 1fr) 70px 120px minmax(0, 2fr)' })}`, 'Mostrar', { width: 760 });
   if (!data) return null;
   return postChecks([0, 1, 2, 3].filter(i => data[`s${i}`]).map(i => ({ skill: data[`s${i}`], cd: data[`cd${i}`], action: data[`a${i}`], text: data[`t${i}`] })));
 }
@@ -300,15 +300,15 @@ export function installCenasDB() {
   if (installed) return;
   installed = true;
   const rule = key => () => !!getTableRules()[key];
-  registerTool({ id: 'arena', group: 'Cenas', label: 'Luta na arena com firulas', book: ARENA.book, needs: 2, run: startArena });
-  registerTool({ id: 'wyrt', group: 'Cenas', label: 'Wyrt Dimensional', book: WYRT.book, needs: 1, run: startWyrt });
-  registerTool({ id: 'naval', group: 'Cenas', label: 'Combate naval', book: NAVAL.book, run: askNaval });
-  registerTool({ id: 'acampamento', group: 'Cenas', label: 'Melhorias do acampamento', book: 'Revista T20 #17 p. 9', run: startCamp });
-  registerTool({ id: 'testes', group: 'Cenas', label: 'Testes úteis no encontro', book: 'Revista T20 #22 e #26', run: askChecks });
-  registerTool({ id: 'zonas', group: 'Cenário', label: 'Zonas de distância', book: 'Dragão Brasil #213 p. 66', needs: 2, when: rule('zones'), run: showZones });
-  registerTool({ id: 'durtras', group: 'Cenário', label: 'Mercado de Durtras', book: DURTRAS.book, run: durtras });
-  registerTool({ id: 'alinhamento', group: 'Personagens', label: 'Alinhamento por atitudes', book: 'Dragão Brasil #165 p. 41', needs: 1, when: rule('alignment'), run: askDeed });
-  registerTool({ id: 'montaria', group: 'Personagens', label: 'Montaria selvagem', book: MOUNT.book, needs: 1, run: wildMount });
-  registerTool({ id: 'marco', group: 'Personagens', label: 'Marco alcançado', book: 'JdA p. 326', when: rule('milestones'), run: async () => { const d = await askForm('Marco alcançado', textField('text', 'Qual marco'), 'Avisar'); return d ? reachMilestone(d.text) : null; } });
+  registerTool({ id: 'arena', group: 'Cenas', label: 'Luta na arena com firulas', hint: 'Firulas, torcida e pontos por rodada.', book: ARENA.book, needs: 2, run: startArena });
+  registerTool({ id: 'wyrt', group: 'Cenas', label: 'Wyrt Dimensional', hint: 'O jogo de cartas contra Rà, com um botão por ação.', book: WYRT.book, needs: 1, run: startWyrt });
+  registerTool({ id: 'naval', group: 'Cenas', label: 'Combate naval', hint: 'Dois navios, com mar agitado, abordagem, reparos e dano no casco.', book: NAVAL.book, run: askNaval });
+  registerTool({ id: 'acampamento', group: 'Cenas', label: 'Melhorias do acampamento', hint: 'Obras de T$ 1.000 e 8 horas que ajudam o grupo todo.', book: 'Revista T20 #17 p. 9', run: startCamp });
+  registerTool({ id: 'testes', group: 'Cenas', label: 'Testes úteis no encontro', hint: 'Mostra aos jogadores o que dá para tentar na cena.', book: 'Revista T20 #22 e #26', run: askChecks });
+  registerTool({ id: 'zonas', group: 'Cenário', label: 'Zonas de distância', hint: 'Distância entre os marcados em zonas, sem contar metros.', book: 'Dragão Brasil #213 p. 66', needs: 2, when: rule('zones'), run: showZones });
+  registerTool({ id: 'durtras', group: 'Cenário', label: 'Mercado de Durtras', hint: 'Dinheiro da cidade e preço de couro de dragão no mercado Zharifor.', book: DURTRAS.book, run: durtras });
+  registerTool({ id: 'alinhamento', group: 'Personagens', label: 'Alinhamento por atitudes', hint: 'Anota uma atitude e muda o alinhamento da ficha.', book: 'Dragão Brasil #165 p. 41', needs: 1, when: rule('alignment'), run: askDeed });
+  registerTool({ id: 'montaria', group: 'Personagens', label: 'Montaria selvagem', hint: 'Capturar a criatura e treinar um dia por vez.', book: MOUNT.book, needs: 1, run: wildMount });
+  registerTool({ id: 'marco', group: 'Personagens', label: 'Marco alcançado', hint: 'Avisa o marco e libera a subida de nível.', book: 'JdA p. 326', when: rule('milestones'), run: async () => { const d = await askForm('Marco alcançado', textField('text', 'Qual marco'), 'Avisar'); return d ? reachMilestone(d.text) : null; } });
   Hooks.on('t20Toolkit.nightRest', p => { wildRest(p ?? {}).catch(log); });
 }

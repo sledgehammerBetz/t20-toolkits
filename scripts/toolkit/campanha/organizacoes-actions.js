@@ -202,5 +202,5 @@ let installed = false;
 export function installOrganizacoes() {
   if (installed) return;
   installed = true;
-  registerTool({ id: 'organizacoes', group: 'Campanha', label: 'Organizações', book: BOOK, run: openOrgs });
+  registerTool({ id: 'organizacoes', group: 'Campanha', label: 'Organizações', hint: 'Fundar, crescer, contratar agentes e agir entre as aventuras.', book: BOOK, run: openOrgs });
 }

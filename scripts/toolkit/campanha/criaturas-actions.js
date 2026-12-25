@@ -304,11 +304,11 @@ export function installCriaturas() {
   if (installed) return;
   installed = true;
   registerGmAction('campanha.kumshrak', (payload, user) => kumHit(payload ?? {}, user));
-  registerTool({ id: 'licantropo', group: 'Personagens', label: 'Licantropo', book: LYCAN.book, needs: 1, run: askLycan });
-  registerTool({ id: 'vampiro', group: 'Personagens', label: 'Vampiro: sangue, terra e sol', book: 'Bestiário de Arton p. 162', needs: 1, run: askVampire });
-  registerTool({ id: 'masaru', group: 'Personagens', label: 'Parceiro Masaru', book: MASARU.book, needs: 1, run: askMasaru });
-  registerTool({ id: 'estilhas', group: 'Itens', label: 'Aço sillariano', book: 'Revista T20 #26 p. 17', needs: 1, run: async uuids => forgeShards((await actorsOf(uuids))[0]) });
-  registerTool({ id: 'kumshrak', group: 'Itens', label: "Kum'shrak", book: KUM.book, needs: 1, run: askKum });
+  registerTool({ id: 'licantropo', group: 'Personagens', label: 'Licantropo', hint: 'Formas, teste da noite e volta ao normal.', book: LYCAN.book, needs: 1, run: askLycan });
+  registerTool({ id: 'vampiro', group: 'Personagens', label: 'Vampiro: sangue, terra e sol', hint: 'Sede, tipos de sangue, sol e descanso no solo natal.', book: 'Bestiário de Arton p. 162', needs: 1, run: askVampire });
+  registerTool({ id: 'masaru', group: 'Personagens', label: 'Parceiro Masaru', hint: 'Põe o parceiro na cena, com o bônus do nível dele.', book: MASARU.book, needs: 1, run: askMasaru });
+  registerTool({ id: 'estilhas', group: 'Itens', label: 'Aço sillariano', hint: 'Compra qualidades contra criaturas divinas com estilhas.', book: 'Revista T20 #26 p. 17', needs: 1, run: async uuids => forgeShards((await actorsOf(uuids))[0]) });
+  registerTool({ id: 'kumshrak', group: 'Itens', label: "Kum'shrak", hint: 'Mortes, melhorias e poderes da arma.', book: KUM.book, needs: 1, run: askKum });
   registerDefenseModifier(({ attacker, target }) => shardItems(target?.actor).filter(i => flag(i, SHARD).defesa && against(i, attacker?.actor)).map(i => ({ value: 2 * flag(i, SHARD).defesa, label: `${i.name} (aço sillariano)` })));
   Hooks.on(hookName('damageApplied'), p => { for (const fn of [shardDamage, kumDamage, minstrelHurt]) fn(p).catch(log); });
   Hooks.on(hookName('turnStart'), p => { minstrelTurn(p).catch(log); });

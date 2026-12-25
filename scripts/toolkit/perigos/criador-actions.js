@@ -4,7 +4,7 @@ import { escapeHtml } from '../core/t20.js';
 import { rollAsOwner } from '../core/remote-roll.js';
 import { SYSTEM_CONDITIONS, applyCondition } from '../condicoes/condicoes-actions.js';
 import { registerActionCard, startActionCard, bodyRows } from '../mestre/cartao-acoes.js';
-import { actorsOf, askForm, note, numberField, registerTool, requireGM, selectField, textField } from '../mestre/ferramentas-actions.js';
+import { actorsOf, askForm, columns, fieldTable, note, numberField, registerTool, requireGM, selectField, textField } from '../mestre/ferramentas-actions.js';
 import { SKILLS } from '../dragao/cenas-actions.js';
 import { CUSTOM_HAZARDS } from '../campanha/campanha-settings.js';
 import { BOOK, COMPLEXITY, EFFECTS, MODES, baseDC, hazardAct, hazardProblem, hazardRound, manaLoss, normalizeHazard, startHazard } from './criador-rules.js';
@@ -37,11 +37,11 @@ async function editor(old) {
   const base = await askForm('Criar perigo: ideia', `${textField('name', 'Nome', old?.name ?? '')}${numberField('nd', 'ND', old?.nd ?? 3)}${textField('goal', 'Objetivo', old?.goal ?? '')}`, 'Seguinte');
   if (!base) return null;
   const cd = baseDC(base.nd), h = old ?? {};
-  const row = i => { const a = h.actions?.[i] ?? {}; return `<fieldset><legend>Ação ${i + 1}</legend>${textField(`l${i}`, 'Nome', a.label ?? '')}${selectField(`s${i}`, 'Perícia', [['', 'Nenhuma'], ...Object.entries(SKILLS)], a.skill ?? '')}${numberField(`c${i}`, 'CD', a.cd ?? cd)}${selectField(`e${i}`, 'Se passar', EFFECTS, a.effect ?? 'sucesso')}</fieldset>`; };
+  const row = i => { const a = h.actions?.[i] ?? {}; return `${textField(`l${i}`, 'Nome', a.label ?? '')}${selectField(`s${i}`, 'Perícia', [['', 'Nenhuma'], ...Object.entries(SKILLS)], a.skill ?? '')}${numberField(`c${i}`, 'CD', a.cd ?? cd)}${selectField(`e${i}`, 'Se passar', EFFECTS, a.effect ?? 'sucesso')}`; };
   const data = await askForm(`Criar perigo: ${base.name || 'regras'}`, `${note(`ND ${base.nd}: CD ${cd} para as ações, ±5 nas fáceis ou difíceis. Perda de PM: ${manaLoss(base.nd)}. Com dano e condição juntos, corte o dano pela metade.`)}
-    ${selectField('mode', 'Quem precisa dos sucessos', MODES, h.mode ?? 'cada')}${numberField('need', 'Sucessos', h.need ?? 5, { min: 1, hint: Object.values(COMPLEXITY).join('. ') })}${numberField('limit', 'Rodadas até acabar o tempo', h.limit ?? 0, { hint: '0: sem limite.' })}${textField('failText', 'Se o tempo acabar', h.failText ?? '')}
-    ${[0, 1, 2, 3, 4].map(row).join('')}
-    <fieldset><legend>Fim de cada rodada</legend>${textField('damage', 'Dano', h.harm?.damage ?? '')}${selectField('type', 'Tipo', TYPES.map(t => [t, t || 'sem tipo']), h.harm?.type ?? '')}${textField('pm', 'Perda de PM', h.harm?.pm ?? '')}${selectField('cond', 'Condição', [['', 'Nenhuma'], ...[...SYSTEM_CONDITIONS].map(c => [c, c])], h.harm?.cond ?? '')}${selectField('save', 'Resistência', SAVES, h.harm?.save ?? '', 'Passar reduz o dano à metade e evita o resto.')}${numberField('cd', 'CD', h.harm?.cd ?? cd)}</fieldset>`, 'Guardar');
+    ${columns(`${selectField('mode', 'Quem precisa dos sucessos', MODES, h.mode ?? 'cada')}${numberField('need', 'Sucessos', h.need ?? 5, { min: 1 })}${numberField('limit', 'Rodadas até acabar o tempo', h.limit ?? 0, { hint: '0: sem limite.' })}${textField('failText', 'Se o tempo acabar', h.failText ?? '')}`)}${note(`Quantos sucessos pedir, pela complexidade. ${Object.values(COMPLEXITY).join('. ')}.`)}
+    <h4>Ações</h4>${fieldTable(['Nome', 'Perícia', 'CD', 'Se passar'], [0, 1, 2, 3, 4].map(row), { shown: Math.max(2, h.actions?.length ?? 0), grid: 'minmax(0, 1.3fr) minmax(0, 1fr) 70px minmax(0, 1.6fr)', more: 'Mais uma ação' })}
+    <h4>Fim de cada rodada</h4>${columns(`${textField('damage', 'Dano', h.harm?.damage ?? '')}${selectField('type', 'Tipo', TYPES.map(t => [t, t || 'sem tipo']), h.harm?.type ?? '')}${textField('pm', 'Perda de PM', h.harm?.pm ?? '')}${selectField('cond', 'Condição', [['', 'Nenhuma'], ...[...SYSTEM_CONDITIONS].map(c => [c, c])], h.harm?.cond ?? '')}${selectField('save', 'Resistência', SAVES, h.harm?.save ?? '', 'Passar reduz o dano à metade e evita o resto.')}${numberField('cd', 'CD', h.harm?.cd ?? cd)}`)}`, 'Guardar', { width: 900 });
   if (!data) return null;
   return saveHazard({ ...base, mode: data.mode, need: data.need, limit: data.limit, failText: data.failText, actions: [0, 1, 2, 3, 4].map(i => ({ label: data[`l${i}`], skill: data[`s${i}`], cd: data[`c${i}`], effect: data[`e${i}`] })), harm: data });
 }
@@ -87,5 +87,5 @@ export function installCriador() {
       return hazardAct(s, { uuid, i: Number(id.slice(1)), total, ally: pick ?? '' });
     }
   });
-  registerTool({ id: 'criador', group: 'Ameaças', label: 'Criar ou usar um perigo próprio', book: BOOK, run: ask });
+  registerTool({ id: 'criador', group: 'Ameaças', label: 'Criar ou usar um perigo próprio', hint: 'Monte um perigo complexo com suas ações, perícias e CDs, e rode por rodadas no chat.', book: BOOK, run: ask });
 }

@@ -191,11 +191,11 @@ function holdBoss(actor, change, options) {
 }
 
 export function installCenario() {
-  registerTool({ id: 'clima', group: 'Cenário', label: 'Clima da cena', book: 'JdA p. 267', run: askWeather });
-  registerTool({ id: 'viagem', group: 'Cenário', label: 'Tabela de viagem', book: 'JdA p. 270', run: askTravel });
-  registerTool({ id: 'objeto', group: 'Cenário', label: 'Porta, parede ou objeto', book: 'JdA p. 239', run: askObject });
-  registerTool({ id: 'velhice', group: 'Personagens', label: 'Morte por velhice', book: 'Heróis de Arton p. 291', needs: 1, run: askAge });
-  registerTool({ id: 'barril', group: 'Ameaças', label: 'Barril Gigante', book: 'Deuses de Arton p. 312', needs: 1, run: askBarrel });
+  registerTool({ id: 'clima', group: 'Cenário', label: 'Clima da cena', hint: 'Chuva, granizo, raios e furacão, com o dano por rodada.', book: 'JdA p. 267', run: askWeather });
+  registerTool({ id: 'viagem', group: 'Cenário', label: 'Tabela de viagem', hint: 'Horas e dias de estrada pelo deslocamento do grupo.', book: 'JdA p. 270', run: askTravel });
+  registerTool({ id: 'objeto', group: 'Cenário', label: 'Porta, parede ou objeto', hint: 'Cria a ficha com Defesa, RD e PV para o grupo quebrar.', book: 'JdA p. 239', run: askObject });
+  registerTool({ id: 'velhice', group: 'Personagens', label: 'Morte por velhice', hint: 'O d20 dos mais velhos no começo de cada aventura.', book: 'Heróis de Arton p. 291', needs: 1, run: askAge });
+  registerTool({ id: 'barril', group: 'Ameaças', label: 'Barril Gigante', hint: 'Uma dose da bebida do gigante para os marcados.', book: 'Deuses de Arton p. 312', needs: 1, run: askBarrel });
   Hooks.on(hookName('roundStart'), p => { weatherRound(p).catch(log); });
   Hooks.on('createToken', token => { const w = weatherOf(token.parent); if (w && isActiveGM()) dressActor(token.actor, w.id).catch(log); });
   Hooks.on('deleteToken', token => {

@@ -8,7 +8,7 @@ import { escapeHtml } from '../core/t20.js';
 import { gmCall, registerGmAction } from '../core/socket.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { rollSkill } from '../poderes/efeitos-actions.js';
-import { chatCard } from '../ui/chat.js';
+import { chatCard, chatRow } from '../ui/chat.js';
 import { askForm, selectField, requireGM } from './ferramentas-actions.js';
 
 const FLAG = 'cartaoAcoes', PATH = `flags.${MODULE_ID}.==${FLAG}`;
@@ -102,7 +102,7 @@ function decorate(message, html) {
   const state = cardState(message), type = TYPES.get(state?.kind), box = type && html?.querySelector?.('[data-t20tk-acoes]');
   if (!box) return;
   const buttons = state.ended ? [] : type.buttons(state).filter(b => !b.gm || game.user.isGM);
-  box.innerHTML = `${type.body(state)}${state.log?.length ? `<ol class="t20tk-ms-mini">${state.log.slice(-6).map(x => `<li><small>${escapeHtml(x)}</small></li>`).join('')}</ol>` : ''}${state.ended ? `<p class="t20tk-chat-note"><b>${escapeHtml(state.ended)}</b></p>` : `<div class="t20tk-test-list">${buttons.map(b => `<button type="button" data-acao="${escapeHtml(b.id)}">${escapeHtml(b.label)}</button>`).join('')}</div>`}`;
+  box.innerHTML = `${type.body(state)}${cardLog(state.log)}${state.ended ? `<p class="t20tk-chat-note"><b>${escapeHtml(state.ended)}</b></p>` : cardButtons(buttons.map(b => ({ ...b, attrs: `data-acao="${escapeHtml(b.id)}"` })))}`;
   for (const b of box.querySelectorAll('[data-acao]')) b.addEventListener('click', async ev => {
     ev.preventDefault();
     b.disabled = true;
@@ -112,7 +112,17 @@ function decorate(message, html) {
 }
 
 /** Linhas de nome e valor do corpo do cartão. */
-export const bodyRows = rows => `<dl class="t20tk-chat-rows">${rows.filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`;
+export const bodyRows = rows => `<dl class="t20tk-chat-rows">${rows.filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([k, v]) => chatRow(k, v)).join('')}</dl>`;
+
+/** Histórico do cartão, do mais novo para o mais antigo. */
+export const cardLog = (lines, max = 6) => (lines?.length ? `<ol class="t20tk-chat-log" aria-label="Histórico">${lines.slice(-max).reverse().map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ol>` : '');
+
+/** Botões de quem joga e, à parte, os do mestre. `buttons`: [{ label, gm, attrs }], com `attrs` já escapado. */
+export function cardButtons(buttons) {
+  const list = gm => buttons.filter(b => !!b.gm === gm).map(b => `<button type="button" ${b.attrs}>${escapeHtml(b.label)}</button>`).join('');
+  const players = list(false), master = list(true);
+  return `${players ? `<div class="t20tk-test-list">${players}</div>` : ''}${master ? `<div class="t20tk-chat-gm"><small>Só o mestre</small><div>${master}</div></div>` : ''}`;
+}
 
 let installed = false;
 export function installCartaoAcoes() {
