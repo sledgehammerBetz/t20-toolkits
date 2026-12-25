@@ -8,7 +8,7 @@ import { applyCondition, applyTimedEffect } from '../condicoes/condicoes-actions
 import { registerDefenseModifier } from '../ataques/ataques-actions.js';
 import { rectOf, tokenOf } from '../mesa/janela.js';
 import { chatCard, postCard } from '../ui/chat.js';
-import { toolkitDialog } from '../ui/dialog.js';
+import { actorsOf, askForm, registerTool, selectField } from '../mestre/ferramentas-actions.js';
 import { BOOK, FACINGS, FACING_LABELS, SIDE_LABELS, facingFrom, sideTo, attackSides, positionMods, climbNeed, climbStep, isMoreAgile } from './posicao-rules.js';
 
 const log = error => console.error('[T20 Toolkit] Posição em combate:', error);
@@ -220,10 +220,23 @@ export async function syncAllAgile() {
 
 /* ---------- ganchos ---------- */
 
+/** Ferramentas do Painel do Mestre para as três regras de posição. */
+function addTools() {
+  registerTool({ id: 'cobertura', group: 'Combate', label: 'Cobertura leve: ligar ou desligar', book: 'JdA p. 239', needs: 1, run: async uuids => { for (const a of await actorsOf(uuids)) await toggleCover(a); } });
+  registerTool({ id: 'fronte', group: 'Combate', label: 'Fronte e escudo', book: BOOK, needs: 1, when: () => on('positioning'), run: async uuids => {
+    const tokens = (await actorsOf(uuids)).map(a => tokenOf(a)).filter(Boolean).map(t => t.document ?? t);
+    if (!tokens.length) throw new Error('Os marcados não têm token na cena.');
+    const data = await askForm('Fronte e escudo', selectField('dir', 'Virar para', [['', 'não mudar'], ...Object.entries(FACING_LABELS)]) + selectField('side', 'Erguer escudo', [['', 'não'], ...Object.entries(SIDE_LABELS).filter(([k]) => k !== 'fronte')]));
+    if (data) for (const t of tokens) { if (data.dir) await setFacing(t, data.dir); if (data.side) await raiseShield(t, data.side); }
+  } });
+  registerTool({ id: 'escalar', group: 'Combate', label: 'Escalar criatura marcada como alvo', book: 'Heróis de Arton', needs: 1, when: () => on('climbCreatures'), run: async uuids => { for (const a of await actorsOf(uuids)) await climbCreature(a); } });
+}
+
 let installed = false;
 export function installPosicao() {
   if (installed) return;
   installed = true;
+  addTools();
   registerDefenseModifier(positionDefense);
   registerDefenseModifier(({ attacker, target }) => {
     const s = flag(attacker?.actor, CLIMB);

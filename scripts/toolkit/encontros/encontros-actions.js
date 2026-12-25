@@ -14,6 +14,7 @@ import {
   subtypesOf, moveMeters, fitsEnvironment, recursosFor
 } from './encontros-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { getTableRules } from '../core/table-rules.js';
 import { raceData, promptRace, canChangeRace } from './raca-actions.js';
 import { ARCHETYPES, EMANACOES, FONTES, PARTES, PARTS_MAX, PARTS_MIN, normalizeArchetype } from './arquetipos-rules.js';
 import { archetypeItem, createParts, installArquetipos, isFonte, promptSource } from './arquetipos-actions.js';
@@ -428,6 +429,7 @@ export async function rollRandomEncounter({ misses = 0, level = 1 } = {}) {
 /** Dá a XP do encontro aos membros do grupo (JdA p. 326). */
 export async function awardXp(entries, { level = 1, outcome = 'vitoria', members = null, mode = 'criatura' } = {}) {
   if (!game.user?.isGM) throw new Error('Só o mestre dá XP.');
+  if (getTableRules().milestones) throw new Error('A mesa usa avanço por marcos: encontros não dão XP. Use Marco alcançado, em Mais ferramentas do Painel do Mestre.');
   const list = members ?? (await import('../grupo/grupo-actions.js')).groupMembers();
   if (!list.length) throw new Error('O grupo não tem membros (janela Grupo).');
   const { xp } = summarize(entries, { level, characters: list.length, outcome, mode });

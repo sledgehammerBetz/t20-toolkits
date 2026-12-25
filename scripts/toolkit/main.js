@@ -213,6 +213,13 @@ if (globalThis.Hooks?.once) {
     import('./combate/morte-actions.js').then(m=>m.installMorte()).catch(error=>console.error('[T20 Toolkit] Morte:',error));
     import('./combate/posicao-actions.js').then(m=>m.installPosicao()).catch(error=>console.error('[T20 Toolkit] Posição em combate:',error));
     import('./mestre/cenario-actions.js').then(m=>m.installCenario()).catch(error=>console.error('[T20 Toolkit] Cenário:',error));
+    import('./mestre/cartao-acoes.js').then(m=>m.installCartaoAcoes()).catch(error=>console.error('[T20 Toolkit] Cartões de cena:',error));
+    import('./dragao/cenas-actions.js').then(m=>m.installCenasDB()).catch(error=>console.error('[T20 Toolkit] Cenas:',error));
+    import('./campanha/criaturas-actions.js').then(m=>m.installCriaturas()).catch(error=>console.error('[T20 Toolkit] Licantropos e vampiros:',error));
+    import('./mestre/reacoes-ameaca.js').then(m=>m.installReacoesAmeaca()).catch(error=>console.error('[T20 Toolkit] Reações ameaçadoras:',error));
+    import('./perigos/criador-actions.js').then(m=>m.installCriador()).catch(error=>console.error('[T20 Toolkit] Criador de perigos:',error));
+    import('./campanha/organizacoes-actions.js').then(m=>m.installOrganizacoes()).catch(error=>console.error('[T20 Toolkit] Organizações:',error));
+    import('./campanha/candehssa-actions.js').then(m=>m.installCandehssa()).catch(error=>console.error('[T20 Toolkit] Candeh’ssa:',error));
     import('./combate/oportunidade-actions.js').then(m=>m.installOportunidade()).catch(error=>console.error('[T20 Toolkit] Ataque de oportunidade:',error));
     import('./core/money-monitor.js').then(m=>m.installMoneyMonitor()).catch(error=>console.error('[T20 Toolkit] Monitor de dinheiro:',error));
     import('./condicoes/condicoes-db-actions.js').then(m=>m.installCondicoesDB()).catch(error=>console.error('[T20 Toolkit] Condições da Dragão Brasil:',error));

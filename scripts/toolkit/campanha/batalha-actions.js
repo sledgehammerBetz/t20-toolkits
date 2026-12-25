@@ -7,7 +7,9 @@ import { actorLevel, escapeHtml } from '../core/t20.js';
 import { chatCard, postCard } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { tier } from '../dragao/opcionais-rules.js';
-import { BOOK, EVENTS, FACTORS, POSITIONS, SIZES, casualties, closeRound, drawEvent, factorTotal, heroBonus, normalizeBattle, reachable } from './batalha-rules.js';
+import { getTableRules } from '../core/table-rules.js';
+import { actorsOf as marked, registerTool } from '../mestre/ferramentas-actions.js';
+import { BOOK, EVENTS, FACTORS, POSITIONS, SIZES, averageDamage, casualties, closeRound, drawEvent, drawLoneEvents, loneBonus, factorTotal, heroBonus, normalizeBattle, reachable } from './batalha-rules.js';
 
 export const BATTLE_FLAG = 'batalha';
 const PATH = `flags.${MODULE_ID}.==${BATTLE_FLAG}`;
@@ -55,6 +57,7 @@ export async function battleEvent(message, { pos = null, extra = 0 } = {}) {
   requireGM();
   const state = battleOf(message);
   if (!state || state.ended) return null;
+  if (getTableRules().battleLone && state.uuids.length > 1 && (pos === null || typeof pos === 'object')) return loneEvents(message, state, pos);
   if (pos === null) {
     const data = await toolkitDialog().prompt({
       window: { title: `Rodada ${state.round}: evento` },
@@ -70,6 +73,26 @@ export async function battleEvent(message, { pos = null, extra = 0 } = {}) {
   if (next.event === 'curandeiro') await healers(next);
   return next;
 }
+/** Lobos Solitários: posição de cada herói e um evento por posição ocupada. */
+async function loneEvents(message, state, where = null) {
+  if (!where) {
+    const names = await Promise.all(state.uuids.map(actorOf)), at = u => state.where[u] ?? 1;
+    const data = await toolkitDialog().prompt({
+      window: { title: `Rodada ${state.round}: posições` }, rejectClose: false,
+      content: `${state.uuids.map((u, i) => `<div class="form-group"><label>${escapeHtml(names[i]?.name ?? 'Herói')}</label><select name="p${i}">${reachable(at(u)).map(p => `<option value="${p}" ${p === at(u) ? 'selected' : ''}>${POSITIONS[p].label}</option>`).join('')}</select></div>`).join('')}<p class="hint">Lobos Solitários (Guerra Artoniana p. 375): quem está na mesma posição divide o evento.</p>`,
+      ok: { label: 'Rolar eventos', callback: (_e, button) => formData(button) }
+    });
+    if (!data) return null;
+    where = Object.fromEntries(state.uuids.map((u, i) => [u, Number(data[`p${i}`])]));
+  }
+  const naturals = [];
+  for (const _ of new Set(state.uuids.map(u => where[u] ?? 1))) naturals.push((await new Roll('1d20').evaluate()).total);
+  const next = drawLoneEvents(state, { where, naturals });
+  await message.update({ [PATH]: next });
+  for (const g of next.groups) if (g.event === 'curandeiro') await healers(g);
+  return next;
+}
+
 async function healers(state) {
   const { applyBatch } = await import('../mestre/mestre-actions.js');
   for (const uuid of state.uuids) {
@@ -87,17 +110,22 @@ export async function battleRound(message, opts = null) {
   const state = battleOf(message);
   if (!state || state.ended) return null;
   if (!state.event) throw new Error('Sorteie o evento da rodada antes.');
-  const e = EVENTS.find(x => x.id === state.event), field = (name, label) => `<div class="form-group"><label>${label}</label><input type="number" name="${name}" min="0" value="0"></div>`;
+  const lone = state.groups.length > 1, field = (name, label) => `<div class="form-group"><label>${label}</label><input type="number" name="${name}" min="0" value="0"></div>`;
   const check = (name, label, on = false) => `<div class="form-group"><label>${label}</label><input type="checkbox" name="${name}" ${on ? 'checked' : ''}></div>`;
-  const got = opts ?? await toolkitDialog().prompt({
+  const ask = async e => toolkitDialog().prompt({
     window: { title: `Rodada ${state.round}: ${e.label}` },
     content: `<p>${e.text}</p>${e.fight ? field('damage', e.leader ? 'Dano do grupo, fora o do oficial' : 'Dano causado pelo grupo') : ''}${e.leader ? field('leader', 'Dano no oficial (vale o dobro)') : ''}${e.captain ? field('lost', 'Dano que o oficial causou') : ''}
       ${e.test ? check('passed', `Passou no teste (CD ${SIZES[state.size].cd})`) : ''}${e.general ? check('killed', 'Derrotaram o general') : ''}${check('banner', 'Um herói segura um estandarte', state.banner)}`,
     ok: { label: 'Testes dos generais', callback: (_e, button) => formData(button) }, rejectClose: false
   });
-  if (!got) return null;
-  const data = { ...got, passed: !!got.passed, banner: opts && got.banner === undefined ? state.banner : !!got.banner };
-  const killed = e.general && got.killed ? (await new Roll('1d4+1').evaluate()).total : 0, weaker = killed ? (await new Roll('1d6+1').evaluate()).total : 0;
+  const events = (lone ? state.groups : [state]).map(g => EVENTS.find(x => x.id === g.event)), answers = [];
+  for (const [i, e] of events.entries()) {
+    const got = opts ? (lone ? opts.groups?.[i] ?? {} : opts) : await ask(e);
+    if (!got) return null;
+    answers.push({ ...got, passed: !!got.passed, banner: opts && got.banner === undefined ? state.banner : !!got.banner });
+  }
+  const data = { ...answers[0], banner: answers.some(a => a.banner) };
+  const killed = events.some((e, i) => e.general && answers[i].killed) ? (await new Roll('1d4+1').evaluate()).total : 0, weaker = killed ? (await new Roll('1d6+1').evaluate()).total : 0;
   const war = async (s, bonus) => {
     const roll = await new Roll(`1d20 ${signed(s.guerra)} ${signed(s.mod)}${bonus ? ` ${signed(bonus)}` : ''}`).evaluate();
     await roll.toMessage({ speaker: { alias: s.nome }, flavor: `Guerra: ${s.nome}${bonus ? ` (+${bonus} dos heróis)` : ''}` });
@@ -105,7 +133,7 @@ export async function battleRound(message, opts = null) {
   };
   // O general abatido nesta rodada já é trocado antes do teste.
   const foe = { ...state.inimigos, guerra: state.inimigos.guerra - weaker };
-  const allies = await war(state.aliados, heroBonus(state, data)), foes = await war(foe, 0);
+  const allies = await war(state.aliados, lone ? loneBonus(state, answers, data.banner) : heroBonus(state, data)), foes = await war(foe, 0);
   const next = closeRound(state, { allies, foes, banner: data.banner, killed, weaker });
   await message.update({ [PATH]: next });
   if (next.ended) {
@@ -128,7 +156,7 @@ function decorate(message, html) {
   const e = EVENTS.find(x => x.id === s.event), row = (k, v) => `<div><dt>${escapeHtml(k)}</dt><dd>${v}</dd></div>`;
   box.innerHTML = `<p class="t20tk-chat-sub">${escapeHtml(`${SIZES[s.size].label} · CD ${SIZES[s.size].cd}${s.ended ? '' : ` · rodada ${s.round} · ${POSITIONS[s.pos].label}`}`)}</p>
     <dl class="t20tk-chat-rows">${row(s.aliados.nome, `<b>${s.aliados.pontos}</b> de ${s.limit}`)}${row(s.inimigos.nome, `<b>${s.inimigos.pontos}</b> de ${s.limit}`)}
-      ${s.banner ? row('Estandarte', '+2 no teste do general') : ''}${s.fuga ? row(s[s.fuga].nome, 'começou a fugir') : ''}${e ? row(`${e.label} (${e.how})`, escapeHtml(e.text)) : ''}</dl>
+      ${s.banner ? row('Estandarte', '+2 no teste do general') : ''}${s.fuga ? row(s[s.fuga].nome, 'começou a fugir') : ''}${s.groups.length > 1 ? s.groups.map(g => { const x = EVENTS.find(v => v.id === g.event); return row(`${POSITIONS[g.pos].label}: ${x.label} (${x.how})`, escapeHtml(x.text)); }).join('') : e ? row(`${e.label} (${e.how})`, escapeHtml(e.text)) : ''}</dl>
     ${s.log.length ? `<ol class="t20tk-ms-mini">${s.log.slice(-5).map(x => `<li><small>${escapeHtml(x)}</small></li>`).join('')}</ol>` : ''}
     ${s.ended ? `<p class="t20tk-chat-note"><b>${escapeHtml(s.ended)}</b></p>` : game.user?.isGM ? `<div class="t20tk-test-list">${s.event ? '<button type="button" data-battle="round">Fechar a rodada</button>' : '<button type="button" data-battle="event">Sortear evento</button>'}<button type="button" data-battle="end">Encerrar</button></div>` : ''}`;
   const ops = { event: () => battleEvent(message), round: () => battleRound(message), end: () => endBattle(message) };
@@ -140,9 +168,23 @@ function decorate(message, html) {
   });
 }
 
+/** Dano médio de cada arma dos marcados, normal e crítico (Guerra Artoniana p. 375). */
+export async function showAverages(uuids) {
+  for (const actor of await marked(uuids)) {
+    const rows = [...actor.items].filter(i => i.type === 'arma').map(i => {
+      const parts = (i.system.rolls ?? []).filter(r => r.type === 'dano').flatMap(r => r.parts ?? []).map(p => p?.[0]).filter(Boolean), data = i.getRollData?.() ?? {};
+      if (!parts.length) return null;
+      const flat = Roll.replaceFormulaData(parts.join(' + '), data, { missing: '0' }), crit = Math.max(2, Number(i.system.criticoX) || 2);
+      return [i.name, `${averageDamage(flat)}; crítico x${crit}: ${averageDamage(flat, crit)}`];
+    }).filter(Boolean);
+    await postCard(actor, { whisper: 'gm', tool: 'mestre', title: `Dano médio de ${actor.name}`, rows, note: 'Sem os bônus de poderes e efeitos: some à mão. (Guerra Artoniana p. 375)' });
+  }
+}
+
 let installed = false;
 export function installBatalha() {
   if (installed) return;
   installed = true;
+  registerTool({ id: 'dano-medio', group: 'Cenas', label: 'Dano médio na batalha', book: 'Guerra Artoniana p. 375', needs: 1, when: () => !!getTableRules().battleAverage, run: showAverages });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorate(message, html); } catch (error) { console.error('[T20 Toolkit] Batalha:', error); } });
 }

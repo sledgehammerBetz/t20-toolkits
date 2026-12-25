@@ -21,6 +21,7 @@ import { getSpellIndex } from '../core/spell-index.js';
 import { CASTER_CLASSES } from '../core/caster-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
 import { MINOR_GODS, minorGod, minorGodLabel, minorGodPm } from '../core/minor-gods.js';
+import { minorPaladin } from '../devocao/devocao-actions.js';
 import { viaCtx } from './cross-class.js';
 import {
   readCreation, raceInfo, creationSkills, creationIssues, ageFor, finalAttributes, originSlots, originSlot, slotPaths,
@@ -605,11 +606,13 @@ function stepGod(app, cr, rules) {
     const want = grantedPowerCount(cr.god, dv.classes);
     const divine = mustBeDevout(dv.classes) || dv.classes.some(c => fold(c.name) === 'frade');
     const minorNote = mg ? `<p class="t20tk-bz-note"><b>Deus menor, status ${mg.status}</b> (Guia de Deuses Menores p. 3): um único poder concedido.${divine ? ` Como classe divina, em vez do segundo poder você recebe +${minorGodPm(mg, 1)} PM no 1º nível (1 + status, limitado pelo nível: até +${1 + mg.status}); entra na ficha e cresce com o nível. Magias divinas só até o ${mg.status}º círculo.` : ''}</p>` : '';
+    const holder = mg && dv.classes.some(c => fold(c.name) === 'paladino') ? minorPaladin(cr.god, app.actor) : null;
+    const paladinNote = holder ? `<p class="t20tk-bz-warn">Um deus menor só tem um paladino por vez, e ${escapeHtml(holder.name)} já é o dele (Guia de Deuses Menores p. 4). Combine com o mestre.</p>` : '';
     const picked = [cr.godPower, cr.godPower2].filter(Boolean);
     const powersHtml = want ? `<p class="t20tk-eyebrow">${want > 1 ? `Poderes concedidos (escolha ${want})` : 'Poder concedido'}</p><ul class="t20tk-wz-tiles">${opts.map(p => `<li><button type="button" class="t20tk-wz-tile ${picked.includes(p.uuid) ? 'is-on' : ''}" data-action="wzGodPower" data-value="${p.uuid}"><b>${escapeHtml(p.name)}</b>${p.uuid.startsWith('Compendium.tormenta20.') ? '' : `<em>${escapeHtml(p.packLabel ?? '')}</em>`}<small>${escapeHtml(strip(p.description).slice(0, 120))}…</small></button></li>`).join('')}</ul>
       <p class="t20tk-bz-note">Ao se tornar devoto você segue as Obrigações & Restrições do deus.${want > 1 ? ' Como devoto de classe, você recebe dois poderes concedidos em vez de um.' : ''}</p>` : '';
     detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(ALT_DEVOTIONS[cr.god]?.label ?? (mg ? minorGodLabel(mg) : cr.god))}</h4>${r.reason ? `<p class="${r.level === 'ok' ? 't20tk-bz-note' : 't20tk-bz-warn'}">${escapeHtml(r.reason)}</p>` : ''}
-      ${minorNote}${powersHtml}</div>`;
+      ${minorNote}${paladinNote}${powersHtml}</div>`;
   }
   const DEV = { both: 'Devoções Abertas: qualquer raça e classe.', race: 'Devoções Abertas: qualquer raça (vale a classe).', class: 'Devoções Abertas: qualquer classe (vale a raça).' };
   const hasDetail = !!cr.god;

@@ -46,6 +46,11 @@ export function objectStats(id, { magic = '', moving = false, count = 1 } = {}) 
 
 /** CD fixa das magias lançadas de itens (regra do livro original, p. 319). */
 export const ITEM_DC = Object.freeze({ menor: 20, medio: 25, maior: 30 });
+/** Categoria de um item mágico: pelos encantos (1, 2, 3 ou mais) ou, sem eles, pelo preço dos acessórios. */
+export function magicTier({ enchants = 0, price = 0 } = {}) {
+  if (enchants) return enchants >= 3 ? 'maior' : enchants === 2 ? 'medio' : 'menor';
+  return price > 30000 ? 'maior' : price > 9000 ? 'medio' : 'menor';
+}
 
 /** Morte por velhice: velho morre com 1; ancião, com 1 a 3. */
 export const dyingOfAge = (band, d20) => d20 <= (band === 'anciao' ? 3 : band === 'velho' ? 1 : 0);

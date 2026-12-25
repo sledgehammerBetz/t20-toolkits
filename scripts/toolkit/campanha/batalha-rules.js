@@ -49,6 +49,7 @@ export function normalizeBattle(raw = {}) {
   return {
     title: String(raw.title ?? '').trim() || 'Batalha', size, uuids: [...new Set(raw.uuids ?? [])], limit: Math.max(1, int(raw.limit) || 10), round: Math.max(1, int(raw.round) || 1),
     aliados: side(raw.aliados, 'Aliados'), inimigos: side(raw.inimigos, 'Inimigos'), pos: Math.min(3, Math.max(0, raw.pos === undefined ? 1 : int(raw.pos))),
+    where: { ...(raw.where ?? {}) }, groups: (Array.isArray(raw.groups) ? raw.groups : []).filter(g => EVENTS.some(e => e.id === g?.event)).map(g => ({ pos: int(g.pos), event: g.event, uuids: [...(g.uuids ?? [])] })),
     event: EVENTS.some(e => e.id === raw.event) ? raw.event : '', banner: !!raw.banner, fuga: ['aliados', 'inimigos'].includes(raw.fuga) ? raw.fuga : '', ended: String(raw.ended ?? ''),
     log: (Array.isArray(raw.log) ? raw.log : []).map(String)
   };
@@ -61,6 +62,36 @@ export function drawEvent(state, { pos, natural, extra = 0 }) {
   if (state.event) throw new Error('Esta rodada já tem um evento.');
   if (!reachable(state.pos).includes(int(pos))) throw new Error('O grupo só avança ou recua uma posição por rodada.');
   return { ...state, pos: int(pos), event: eventFor(natural + POSITIONS[int(pos)].mod + int(extra)).id };
+}
+
+/**
+ * Lobos Solitários (p. 375): cada herói na sua posição. `where`: { uuid: posição }; `naturals`: um d20 por posição ocupada,
+ * da menor para a maior. Heróis na mesma posição dividem o evento.
+ */
+export function drawLoneEvents(state, { where, naturals }) {
+  if (state.event) throw new Error('Esta rodada já tem um evento.');
+  for (const uuid of state.uuids) if (!reachable(state.where[uuid] ?? 1).includes(int(where[uuid] ?? 1))) throw new Error('Cada herói só avança ou recua uma posição por rodada.');
+  const groups = [...new Set(state.uuids.map(u => int(where[u] ?? 1)))].sort((a, b) => a - b)
+    .map((pos, i) => ({ pos, event: eventFor(naturals[i] + POSITIONS[pos].mod).id, uuids: state.uuids.filter(u => int(where[u] ?? 1) === pos) }));
+  return { ...state, where: Object.fromEntries(state.uuids.map(u => [u, int(where[u] ?? 1)])), groups, event: groups[0]?.event ?? '' };
+}
+/** Bônus somado de todos os grupos. O estandarte conta uma vez só. `answers`: uma resposta por grupo. */
+export function loneBonus(state, answers, banner = state.banner) {
+  return state.groups.reduce((n, g, i) => n + heroBonus({ ...state, event: g.event }, { ...(answers[i] ?? {}), banner: false }), banner ? 2 : 0);
+}
+
+/**
+ * Dano médio (p. 375): a média baixa de cada dado (2 no d4, 3 no d6, 4 no d8). No crítico x2 cada dado vale o máximo; no x3,
+ * uma vez e meia o máximo. `crit` 1 é o dano normal.
+ */
+export function averageDamage(formula, crit = 1) {
+  const text = String(formula ?? '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, '');
+  let sum = 0;
+  for (const [, sign, qty, faces, flat] of text.matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/gi)) {
+    const v = faces ? (int(qty) || 1) * (crit > 1 ? int(faces) * crit / 2 : Math.floor(int(faces) / 2)) : int(flat);
+    sum += sign === '-' ? -v : v;
+  }
+  return Math.max(0, Math.floor(sum));
 }
 
 /** Bônus do general nesta rodada. `leader`: dano no oficial do Ataque livre; `lost`: dano que o capitão causou. */
@@ -87,6 +118,7 @@ export function closeRound(state, { allies, foes, banner = state.banner, killed 
   else if (behind && behind === state.fuga) next.ended = `${next[behind].nome}: o exército fugiu.`;
   next.fuga = next.ended ? '' : behind;
   next.event = '';
+  next.groups = [];
   if (!next.ended) next.round += 1;
   return next;
 }

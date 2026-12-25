@@ -18,6 +18,10 @@ import { escapeHtml, actorPowers, fold } from '../core/t20.js';
 import { isActiveGM, registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
 import { hookName, d20Info } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
+import { getTableRules } from '../core/table-rules.js';
+import { currentUpgrades } from '../fabricacao/forja-rules.js';
+import { isMagicItem } from '../melhorias/melhorias-actions.js';
+import { ITEM_DC, magicTier } from '../mestre/cenario-rules.js';
 import { maneuverModifier } from '../mesa/janela-rules.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { devotoKind } from '../poderes/aura-rules.js';
@@ -114,6 +118,12 @@ export async function setMinion(actor, on = true) {
 /** O item tem automação própria de resistência? (não pedir duas vezes). */
 const handledElsewhere = item => !!(devotoKind(item?.name) || poisonByName(item?.name));
 
+/** Regra opcional: a CD de um item mágico permanente vem da categoria dele. 0 quando não vale. */
+function fixedItemDC(item) {
+  if (!item || !getTableRules().itemDC || !isMagicItem(item)) return 0;
+  return ITEM_DC[magicTier({ enchants: currentUpgrades(item).enchants.length, price: Number(item.system?.preco) || 0 })];
+}
+
 /**
  * Monta o pedido a partir da leitura do cartão do item (`readMessage`/payload de t20Toolkit.roll).
  * Devolve null quando o item não tem resistência.
@@ -126,7 +136,7 @@ export function buildSaveRequest(info, { targets = null } = {}) {
   const parsed = parseSave(save.txt, save.pericia);
   if (!parsed) return null;
   const actor = info.actor ?? null;
-  const cd = saveDC({ save, caster: casterData(actor), content: message.content });
+  const cd = fixedItemDC(info.item) || saveDC({ save, caster: casterData(actor), content: message.content });
   const uuids = targets ?? info.targets ?? [];
   const rows = uuids.map(targetRow).filter(Boolean);
   const effects = (message.flags?.tormenta20?.effects ?? []).filter(Boolean).length;

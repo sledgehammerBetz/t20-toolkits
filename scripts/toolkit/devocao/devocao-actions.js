@@ -17,6 +17,7 @@ import { applyCondition } from '../condicoes/condicoes-actions.js';
 import { chatCard, postCard } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { minorDevoteePm } from '../core/gods.js';
+import { minorGod, minorGodLabel } from '../core/minor-gods.js';
 import { classInfo } from '../planner/planner-rules.js';
 import { PENANCE_PER_LEVEL, noObligations, violationLock, isLocked, sceneOmen, kallyOffering } from './devocao-rules.js';
 
@@ -137,13 +138,24 @@ export async function syncMinorPm(actor) {
   return pm;
 }
 
+const isPaladin = actor => actorClasses(actor).some(c => fold(c.name) === 'paladino');
+/** Outro personagem do mundo que já é o paladino único desse deus menor (Guia de Deuses Menores p. 4). */
+export function minorPaladin(god, except = null) {
+  const g = minorGod(god);
+  return g ? game.actors.find(a => a.type === 'character' && a.id !== except?.id && minorGod(godOf(a)) === g && isPaladin(a)) ?? null : null;
+}
+function warnPaladin(actor) {
+  const other = actor && isPaladin(actor) ? minorPaladin(godOf(actor), actor) : null;
+  if (other) ui.notifications.warn(`${minorGodLabel(minorGod(godOf(actor)))} só pode ter um paladino por vez, e ${other.name} já é (Guia de Deuses Menores p. 4).`);
+}
+
 /** Mudou o deus ou o nível nesta máquina: refaz o efeito depois que as gravações assentarem. */
-function queueMinorPm(actor, userId) {
+function queueMinorPm(actor, userId, warn = false) {
   if (userId !== game.user?.id || actor?.type !== 'character' || actor.pack) return;
   clearTimeout(minorTimers.get(actor.uuid));
-  minorTimers.set(actor.uuid, setTimeout(() => { minorTimers.delete(actor.uuid); syncMinorPm(game.actors.get(actor.id)).catch(log); }, 800));
+  minorTimers.set(actor.uuid, setTimeout(() => { minorTimers.delete(actor.uuid); syncMinorPm(game.actors.get(actor.id)).catch(log); if (warn) warnPaladin(game.actors.get(actor.id)); }, 800));
 }
-const queueByClass = (item, userId) => { if (item?.type === 'classe') queueMinorPm(item.actor, userId); };
+const queueByClass = (item, userId, warn = false) => { if (item?.type === 'classe') queueMinorPm(item.actor, userId, warn); };
 
 /* ---------- oferenda a Kallyadranoch ---------- */
 
@@ -209,8 +221,8 @@ export function installDevocao() {
   Hooks.on('preUpdateItem', (item, change, _o, userId) => { if (change?.system && 'niveis' in change.system) noteLevel(item, userId); });
   Hooks.on('preCreateItem', (item, _d, _o, userId) => noteLevel(item, userId));
   Hooks.on('updateItem', (item, _c, _o, userId) => { settleLevel(item); queueByClass(item, userId); });
-  Hooks.on('createItem', (item, _o, userId) => { settleLevel(item); queueByClass(item, userId); });
+  Hooks.on('createItem', (item, _o, userId) => { settleLevel(item); queueByClass(item, userId, true); });
   Hooks.on('deleteItem', (item, _o, userId) => queueByClass(item, userId));
-  Hooks.on('updateActor', (actor, change, _o, userId) => { if (foundry.utils.hasProperty(change, 'system.detalhes.divindade')) queueMinorPm(actor, userId); });
+  Hooks.on('updateActor', (actor, change, _o, userId) => { if (foundry.utils.hasProperty(change, 'system.detalhes.divindade')) queueMinorPm(actor, userId, true); });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorate(message, html); } catch (error) { log(error); } });
 }
