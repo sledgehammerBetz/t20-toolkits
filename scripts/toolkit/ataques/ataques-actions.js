@@ -22,7 +22,7 @@ import { hookName, classifyMessage } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { onDown, OPT as DEATH_OPT } from '../combate/morte-actions.js';
-import { damageOn, applyRolls, previewRolls, chanceForMessage, chanceText } from '../combate/dano-actions.js';
+import { damageOn, applyRolls, previewRolls, chanceForMessage, chanceText, nonLethalOf } from '../combate/dano-actions.js';
 import { isSeta } from '../poderes/seta-rules.js';
 import {
   ATTACK_EVENTS, MULTIPLIERS, hitVerdict, multLabel, verdictText, verdictState, damageParts, mergeParts, estimateDamage, estimateText,
@@ -363,7 +363,7 @@ const pvBefore = new Map();   // uuid do ator → { pv, at }
 
 function rememberPv(actor, change) {
   if (!actor || foundry.utils.getProperty(change, 'system.attributes.pv.value') === undefined) return;
-  pvBefore.set(actor.uuid, { pv: Number(actor.system?.attributes?.pv?.value), at: Date.now() });
+  pvBefore.set(actor.uuid, { pv: Number(actor.system?.attributes?.pv?.value), soft: nonLethalOf(actor), at: Date.now() });
 }
 
 const downedText = { caido: 'caiu: inconsciente e sangrando', morto: 'morreu', desmaiou: 'caiu inconsciente (dano não letal)', recuperou: 'voltou a ter PV', estabilizou: 'estabilizou com a cura', sangrando: 'perdeu mais PV e voltou a sangrar' };
@@ -375,12 +375,10 @@ async function onPvChange(actor, _change, options, userId) {
   pvBefore.delete(actor?.uuid);
   if (!snap || options?.[DEATH_OPT] || Date.now() - snap.at > 10000 || !downOn()) return;
   const pv = actor.system?.attributes?.pv ?? {};
-  const t = downTransition({ before: snap.pv, after: Number(pv.value), min: pv.min, npc: actor.type !== 'character', npcMode: npcMode() });
+  const t = downTransition({ before: snap.pv, after: Number(pv.value), min: pv.min, npc: actor.type !== 'character', npcMode: npcMode(), softBefore: snap.soft, softAfter: nonLethalOf(actor) });
   // Regras opcionais de morte (Heróis de Arton) resolvem a queda do jeito delas.
-  if (Number(pv.value) !== snap.pv && await onDown(actor, { before: snap.pv, after: Number(pv.value), dead: t?.state === 'morto' })) return;
+  if (t?.state !== 'desmaiou' && Number(pv.value) !== snap.pv && await onDown(actor, { before: snap.pv, after: Number(pv.value), dead: t?.state === 'morto' })) return;
   if (!t) return;
-  // Caiu por dano não letal: fica inconsciente, sem sangrar nem morrer.
-  if (options?.t20tkNaoLetal && t.add.length) Object.assign(t, { state: 'desmaiou', add: ['inconsciente'], remove: [] });
   const ref = actor.token ?? actor;
   const had = t.remove.filter(id => actor.statuses?.has?.(id));
   const missing = t.add.filter(id => !actor.statuses?.has?.(id));

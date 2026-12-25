@@ -255,19 +255,24 @@ export const NPC_DOWN_MODES = Object.freeze({ morto: 'Morre a 0 PV', personagem:
  * - recuperou: voltou a ter mais de 0 PV → tira inconsciente e sangrando.
  * - estabilizou: ainda com 0 PV ou menos, recebeu cura de 1 PV ou mais → tira o sangrando (continua inconsciente).
  * - sangrando: estável com 0 PV ou menos, perdeu mais PV → volta a sangrar.
- * @param {{ before, after, min, npc, npcMode }} s  PV antes e depois, mínimo de PV do sistema (negativo), é NPC?
- * @returns {null | { state: 'caido'|'morto'|'recuperou'|'estabilizou'|'sangrando', add: string[], remove: string[] }}
+ * - desmaiou: 0 PV ou menos só por causa de dano não letal → inconsciente, sem sangrar nem morrer (JdA p. 236).
+ * @param {{ before, after, min, npc, npcMode, softBefore, softAfter }} s  PV antes e depois, mínimo de PV do sistema
+ *   (negativo), é NPC?, e quanto dos PV perdidos foi não letal antes e depois
+ * @returns {null | { state: 'caido'|'desmaiou'|'morto'|'recuperou'|'estabilizou'|'sangrando', add: string[], remove: string[] }}
  */
-export function downTransition({ before, after, min = null, npc = false, npcMode = 'morto' } = {}) {
-  const b = Number(before), a = Number(after);
-  if (!Number.isFinite(b) || !Number.isFinite(a) || a === b) return null;
+export function downTransition({ before, after, min = null, npc = false, npcMode = 'morto', softBefore = 0, softAfter = 0 } = {}) {
+  const pvB = Number(before), pvA = Number(after);
+  // Sangrar e morrer contam só o dano letal; ficar inconsciente conta tudo.
+  const b = pvB + (Number(softBefore) || 0), a = pvA + (Number(softAfter) || 0);
+  if (!Number.isFinite(b) || !Number.isFinite(a) || (a === b && pvA === pvB)) return null;
   const mode = npc ? npcMode : 'personagem';
   if (mode === 'nada') return null;
   const deathAt = mode === 'morto' ? 0 : (finite(min) && Number(min) < 0 ? Number(min) : null);
+  if (pvA > 0 && pvB <= 0) return { state: 'recuperou', add: [], remove: ['sangrando', 'inconsciente'] };
+  if (pvA <= 0 && a > 0) return pvB > 0 ? { state: 'desmaiou', add: ['inconsciente'], remove: [] } : b <= 0 ? { state: 'estabilizou', add: [], remove: ['sangrando'] } : null;
   if (deathAt !== null && a <= deathAt) return b > deathAt ? { state: 'morto', add: ['morto'], remove: ['sangrando'] } : null;
   if (mode === 'personagem' && a <= 0 && b > 0) return { state: 'caido', add: ['inconsciente', 'sangrando'], remove: [] };
-  if (a > 0 && b <= 0) return { state: 'recuperou', add: [], remove: ['sangrando', 'inconsciente'] };
-  if (mode === 'personagem' && a <= 0 && b <= 0 && (deathAt === null || b > deathAt)) {
+  if (mode === 'personagem' && a <= 0 && b <= 0 && a !== b && (deathAt === null || b > deathAt)) {
     return a > b ? { state: 'estabilizou', add: [], remove: ['sangrando'] } : { state: 'sangrando', add: ['sangrando'], remove: [] };
   }
   return null;

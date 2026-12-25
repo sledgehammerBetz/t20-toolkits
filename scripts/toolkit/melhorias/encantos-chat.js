@@ -108,6 +108,15 @@ export async function rollEncanto(message, action) {
   }
   if (!await spendPM(actor, def.pm)) return null;
   if (def.rodada) await spendActorUse(actor, useId, { per: 'rodada' });
+  if (action === 'piedosa') {
+    const item = fromUuidSync(data.itemUuid);
+    if (item) {
+      await item.setFlag(MODULE_ID, 'piedosaOff', !item.flags?.[MODULE_ID]?.piedosaOff);
+      await (await import('./melhorias-actions.js')).syncEnchantEffects(item);
+    }
+    await update(message, withAction(data, action, { state: 'done' }));
+    return { ...a, state: 'done' };
+  }
   if (action === 'dancar') {
     await startDance(actor, fromUuidSync(data.itemUuid) ?? { id: '', name: data.itemName, uuid: data.itemUuid });
     await update(message, withAction(data, action, { state: 'done' }));
@@ -326,11 +335,11 @@ export function installEncantosChat() {
     if (userId !== game.user.id || isToolkitMessage(message)) return;
     const actor = ChatMessage.getSpeakerActor(message.speaker);
     const item = actor && messageItem(actor, message);
-    // Tumular: quem usa a opção de 2 PM sofre 1d8 de trevas.
+    // Tumular: quem usa a opção de 2 PM perde 1d8 PV (perda de vida, sem RD: JdA p. 336).
     if (item?.type === 'arma' && usedText(message).includes('tumular: +1d8')) {
-      const roll = await new Roll('1d8[trevas]', {}, { type: 'damage' }).evaluate();
-      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: 'Tumular: você sofre' });
-      await actor.applyDamageV2(roll, 1);
+      const roll = await new Roll('1d8').evaluate();
+      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: 'Tumular: você perde PV' });
+      await loseHP(actor, roll.total);
     }
     const data = item ? encantoData(actor, item, message) : null;
     if (data) await postEncantoCard(actor, data).catch(error => console.error('[T20 Toolkit] Encantos:', error));

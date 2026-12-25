@@ -30,7 +30,7 @@ export const ACTIVATIONS = Object.freeze({
   'bib-reanimador': A({ label: 'Curar Ferimentos', magia: 'Curar Ferimentos' }),
   'bib-sombria': A({ label: 'Escuridão', magia: 'Escuridão' }),
   'bib-reflexiva': A({ label: 'Refletir a magia', custo: 'magia', por: 'rodada', note: 'PM igual ao círculo da magia: ela volta ao conjurador, com os mesmos efeitos e CD.' }),
-  'bib-etereo': A({ label: 'Ficar incorpóreo', pm: 3, por: 'cena', dura: '1 rodada', note: 'Ignora ataques e efeitos não mágicos por 1 rodada.' }),
+  'bib-etereo': A({ label: 'Ficar incorpóreo', pm: 3, por: 'cena', dura: '1 rodada', changes: [ch('flags.t20-toolkit.def.incorporeo', 1, 5)], note: 'Ignora ataques e efeitos não mágicos por 1 rodada.' }),
   'bib-vortice': A({ label: 'Redemoinho', pm: 1, puxa: { key: 'fort' }, note: 'Uma criatura marcada em alcance curto: Fortitude (CD For) ou é puxada até ficar adjacente a você.' }),
   'bib-replicante': A({ label: 'Devolver com os espinhos', pm: 1, dano: '2d6', devolve: true, note: 'Atingido em corpo a corpo: marque o atacante. Ele sofre 2d6 e você recupera o mesmo valor do dano sofrido.' }),
   'bib-gargula': A({ label: 'Convocar a gárgula', pm: 2, parceiro: 'combatente', note: 'Parceiro combatente iniciante até o fim da cena.' }),
@@ -62,13 +62,18 @@ export function krakenDice(base, rolled, tables = [], steps = 2) {
   return !m || next === base ? '' : `${Number(m[1]) * Math.max(1, Math.round(rolled / n))}d${m[2]}`;
 }
 
-/** Bônus de resistência que dependem da origem do efeito (magia, necromancia, veneno...). `items`: [{ cat, material, enchants }]. */
+/**
+ * Bônus de resistência que dependem da origem do efeito (magia, necromancia, veneno...). Itens não acumulam entre si: vale
+ * o melhor item (JdA p. 226); no mesmo item, o material soma com o melhor encanto (p. 166 e 334). `items`: [{ cat, material, enchants }].
+ */
 export function saveBonuses(items = [], { tags = [], types = [], key = '' } = {}) {
   const magic = tags.some(t => ['magico', 'arcano', 'divino'].includes(t));
-  const best = {};
+  let best = {}, top = [];
+  const total = l => l.reduce((n, b) => n + b.value, 0);
   const add = (group, value, label) => { if (value > (best[group]?.value ?? 0)) best[group] = { value, label }; };
   let two = false;
   for (const i of items) {
+    best = {};
     const armor = ['leve', 'pesada', 'escudo'].includes(i.cat), has = k => (i.enchants ?? []).includes(k);
     if (armor && magic && has('abascanth')) add('encanto', 5, 'Abascanto');
     if (armor && tags.includes('necromancia') && has('blessed')) add('encanto', 5, 'Abençoado');
@@ -79,6 +84,7 @@ export function saveBonuses(items = [], { tags = [], types = [], key = '' } = {}
     if (magic && i.material === 'dark-wood' && ['escudo', 'esoterico'].includes(i.cat)) add(`tollon-${i.cat}`, 2, 'Madeira Tollon');
     if (magic && armor && i.material === 'dragon-leather') add(`dragao-${i.cat === 'escudo' ? 'escudo' : 'armadura'}`, i.cat === 'pesada' ? 5 : 2, 'Couro de dragão');
     if (armor && types.includes('frio') && i.material === 'sun-crystal') two = true;
+    if (total(Object.values(best)) > total(top)) top = Object.values(best);
   }
-  return { bonus: Object.values(best), dois: two };
+  return { bonus: top, dois: two };
 }

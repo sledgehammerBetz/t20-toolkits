@@ -78,7 +78,9 @@ export function wantedEnchantChanges(item) {
   const cat = forgeCategory(item);
   if (!cat || !item.system?.enableAutoUpgrades) return { uso: [], ficha: [] };
   const st = currentUpgrades(item);
-  const e = enchantChanges(cat, st.enchants, { crit: item.system?.criticoM });
+  // Piedosa desativada por 1 PM: sem o +1d8 e com dano letal.
+  const enchants = item.flags?.[MODULE_ID]?.piedosaOff ? st.enchants.filter(k => k !== 'merciful') : st.enchants;
+  const e = enchantChanges(cat, enchants, { crit: item.system?.criticoM });
   const m = materialChanges(cat, st.material, { breath: breathOf(item) });
   return { uso: [...e.use, ...m.use], ficha: [...e.actor, ...m.actor] };
 }

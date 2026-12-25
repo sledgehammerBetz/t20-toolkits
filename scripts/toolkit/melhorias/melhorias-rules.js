@@ -197,8 +197,8 @@ export function applyCompendiumAugments(T20, entries = [], loc = v => String(v ?
 /* ---------- encantos de bônus fixo (fase b) ---------- */
 
 /**
- * Encantos com bônus fixo, pelas chaves do sistema (CONFIG.T20.weaponEnchantments / armorEnchantments; texto das dicas
- * do sistema 1.5.015, JdA p. 335–339). Na arma: ataque, dano e margem valem "no uso" da arma; dados de dano somam com
+ * Encantos com bônus fixo, pelas chaves do sistema (CONFIG.T20.weaponEnchantments / armorEnchantments; JdA
+ * p. 335–339: as dicas do sistema 1.5.015 são de uma versão anterior e divergem na Energética, Elétrica, Trovejante e Tumular). Na arma: ataque, dano e margem valem "no uso" da arma; dados de dano somam com
  * o tipo. Na armadura e no escudo: bônus na ficha de quem veste. Bônus por encantos não se acumulam (JdA p. 334): vale o
  * maior (Magnífica/Energética +4 com Formidável dá +4; Guardião +4 com Defensor dá +4). Bônus de melhorias e materiais somam.
  * O que depende de escolha, alvo ou gasto de PM fica para os botões no chat (fase c) ou como lembrete.
@@ -206,7 +206,7 @@ export function applyCompendiumAugments(T20, entries = [], loc = v => String(v ?
 export const WEAPON_ENCHANT_FX = Object.freeze({
   formidable: { ataque: 2, dano: 2 },
   magnificent: { ataque: 4, dano: 4 },
-  energy: { ataque: 4, ignoraRD: 9999, tipo: 'essencia' },
+  energy: { ataque: 4, ignoraRD: 20, tipo: 'essencia' },
   lacerating: { critico: 10 },
   keen: { keen: true },
   flaming: { dice: '1d6[fogo]' },
@@ -342,7 +342,7 @@ export function materialChanges(cat, material, { breath = '' } = {}) {
       if (eso) opt('gelo-eterno', 'Gelo eterno: rolar de novo os 1 (magia de frio)', [change('dano', 'r1', CUSTOM)]);
       break;
     case 'dark-wood':
-      if (weapon) options.push({ id: 'tollon', label: 'Madeira Tollon: −1 PM na habilidade do ataque', changes: [], custo: '-1', spell: false });
+      if (weapon) options.push({ id: 'tollon', label: 'Madeira Tollon: −1 PM na habilidade do ataque (reduções de PM não se somam)', changes: [], custo: '-1', spell: false });
       break;
     case 'red-matter':
       if (weapon) use.push(change('dano', '1d6'));
@@ -441,7 +441,7 @@ export function materialNotes(cat, material) {
     case 'ruby-steel':
       if (weapon) out.push('Aço-rubi: ignora a imunidade a crítico de lefeu.');
       if (armor) out.push(`Aço-rubi: ${cat === 'pesada' ? '50% (qualquer valor par em qualquer dado)' : '25% (1 em 1d4)'} de chance de ignorar o dano extra de acertos críticos e ataques furtivos (cumulativo com escudo/armadura; o Toolkit rola).`);
-      if (eso) out.push('Aço-rubi: a magia também ignora as imunidades a dano de lefeu.');
+      if (eso) out.push('Aço-rubi: com a opção marcada, a magia também ignora as imunidades a dano de lefeu (automático).');
       break;
     case 'dark-wood':
       if (weapon) out.push('Madeira Tollon: conta como mágica para vencer redução de dano.');
@@ -533,9 +533,9 @@ export const MATERIAL_CHAT = Object.freeze({
 /* ---------- encantos com ação no chat (fase c) ---------- */
 
 /**
- * Encantos de arma com botão no cartão do ataque (texto das dicas do sistema 1.5.015, JdA p. 335–337):
+ * Encantos de arma com botão no cartão do ataque (JdA p. 335–337):
  * - Flamejante: 2 PM, em vez do ataque, bola de fogo num alvo em alcance médio: 6d6 de fogo, Reflexos (CD For ou Des) reduz à metade.
- * - Elétrica: 2 PM, se acertar, um raio atinge outra criatura em alcance curto: 1d8 de eletricidade.
+ * - Elétrica: 2 PM, se acertar, um raio atinge outra criatura em alcance curto: 3d8 de eletricidade.
  * - Drenante: no acerto crítico em criatura viva, ela fica fraca e você ganha 2d10 PV temporários.
  * - Sanguinária: criatura viva atingida fica sangrando.
  * - Dançarina: 1 PM e ação de movimento, a arma ataca sozinha; sustentada (1 PM por turno).
@@ -543,8 +543,8 @@ export const MATERIAL_CHAT = Object.freeze({
  *   solta como ação livre, sem custo. Uma por vez (leitura do texto no singular).
  */
 export const CHAT_ENCHANTS = Object.freeze({
-  flaming: Object.freeze({ action: 'bola', label: 'Bola de fogo', pm: 2, formula: '6d6[fogo]', save: 'refl', when: 'sempre', note: 'Em vez do ataque normal; Reflexos reduz à metade.' }),
-  shock: Object.freeze({ action: 'raio', label: 'Raio', pm: 2, formula: '1d8[eletricidade]', when: 'acerto', note: 'Se acertou: outra criatura em alcance curto (marque o alvo do raio).' }),
+  flaming: Object.freeze({ action: 'bola', label: 'Bola de fogo', pm: 2, rodada: true, formula: '6d6[fogo]', save: 'refl', when: 'sempre', note: 'Em vez do ataque normal; Reflexos reduz à metade.' }),
+  shock: Object.freeze({ action: 'raio', label: 'Raio', pm: 2, rodada: true, formula: '3d8[eletricidade]', when: 'acerto', note: 'Se acertou: outra criatura em alcance curto (marque o alvo do raio).' }),
   draining: Object.freeze({ action: 'drenar', label: 'Drenar', pm: 0, formula: '2d10', status: 'fraco', when: 'critico', note: 'Acerto crítico em criatura viva: ela fica fraca e você ganha PV temporários.' }),
   bloodthirsty: Object.freeze({ action: 'sangrar', label: 'Sangrar', pm: 0, status: 'sangrando', when: 'acerto', note: 'Criatura viva atingida fica sangrando.' }),
   // Fase d (JdA p. 335 e duração sustentada, p. 227).
@@ -552,7 +552,8 @@ export const CHAT_ENCHANTS = Object.freeze({
   corrosive: Object.freeze({ action: 'corroer', label: 'Corroer', pm: 2, rodada: true, atraso: '4d4[acido]', when: 'acerto', aplicar: 'Aplicar o ácido', note: 'Se acertou: 4d4 de ácido no início do próximo turno da vítima.' }),
   poisonous: Object.freeze({ action: 'envenenar', label: 'Envenenar', pm: 2, rodada: true, veneno: Object.freeze({ name: 'Arma venenosa', formula: '1d12', rounds: 3 }), when: 'acerto', aplicar: 'Aplicar o veneno', note: 'Se acertou: envenenada, perde 1d12 PV por rodada durante 3 rodadas.' }),
   excruciating: Object.freeze({ action: 'excruciar', label: 'Dor', pm: 0, status: 'fraco', pior: 'debilitado', when: 'acerto', note: 'Criatura viva atingida fica fraca; se já estava, debilitada.' }),
-  thundering: Object.freeze({ action: 'trovejar', label: 'Trovão', pm: 0, self: true, resiste: Object.freeze({ key: 'fort', status: 'atordoado', dura: '1 rodada', marca: 'trovejante' }), when: 'critico', note: 'Acerto crítico: Fortitude ou atordoada por 1 rodada. Quem passa não é mais atordoado por este efeito na cena.' }),
+  thundering: Object.freeze({ action: 'trovejar', label: 'Trovão', pm: 0, self: true, resiste: Object.freeze({ key: 'fort', status: 'atordoado', dura: '1 rodada', marca: 'trovejante' }), when: 'critico', note: 'Acerto crítico: Fortitude ou atordoada por 1 rodada. Só uma vez por cena contra a mesma criatura.' }),
+  merciful: Object.freeze({ action: 'piedosa', label: 'Desativar ou ativar', pm: 1, self: true, when: 'sempre', note: 'Piedosa: 1 PM liga ou desliga o encanto (desligada: sem o +1d8 e com dano letal). Vale do próximo ataque em diante.' }),
   'bib-manafaga': Object.freeze({ action: 'sugar', label: 'Sugar mana', pm: 0, self: true, resiste: Object.freeze({ key: 'vont', marca: 'manafaga' }), when: 'acerto', note: 'Se acertou: Vontade ou o alvo perde 1d4 PM e você recebe 1 PM temporário.' }),
   'bib-brumosa': Object.freeze({ action: 'nevoa', label: 'Névoa', pm: 0, self: true, proprio: Object.freeze({ nome: 'Brumosa: camuflagem leve', dura: '1 rodada', changes: Object.freeze([['flags.t20-toolkit.def.camuflagem', 'leve', 5]]) }), when: 'acerto', note: 'Se acertou: camuflagem leve por 1 rodada.' }),
   'bib-cuidadora': Object.freeze({ action: 'cuidar', label: 'Proteger', pm: 0, self: true, proprio: Object.freeze({ nome: 'Cuidadora', dura: '1 rodada', changes: Object.freeze([['system.attributes.defesa.bonus', '2', 2]]) }), when: 'sempre', note: 'Se errou: +2 na Defesa por 1 rodada.' }),

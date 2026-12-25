@@ -212,13 +212,13 @@ async function onAttack({ writer, message, rows }) {
 
 /* ---------- quem falhou na resistência ---------- */
 
-/** Está protegido do Trovejante (já passou no teste nesta cena)? */
+/** Está protegido do Trovejante? Só atordoa a mesma criatura uma vez por cena, tenha ela passado no teste ou não (JdA p. 336). */
 export const thunderProof = actor => active(actor).some(e => flagOf(e, BLOCK));
 
 async function onSave({ writer, request, actor, passed }) {
   if (!writer || !actor) return;
   const source = actorOf(request.source);
-  if (request.hazard === 'trovejante' && passed) {
+  if (request.hazard === 'trovejante') {
     await applyTimedEffect(actor, { name: 'Não pode ser atordoado por Trovejante', img: 'icons/svg/sound.svg', flags: { [MODULE_ID]: { [BLOCK]: true } } }, 'cena');
   }
   if (passed || !source) return;

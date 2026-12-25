@@ -105,6 +105,31 @@ export function danoBatch(context) {
       await arma.delete();
     });
 
+    it('acúmulo do livro: chance de falha até 75% e o melhor item de fortificação', async () => {
+      const R = await tk('combate/dano-rules.js');
+      const d = R.readDefenses({ manual: { falha: 60, camuflagem: 'total' } });
+      assert.equal(R.missChances(d)[0].value, 75);
+      const gear = (cat, enchants, material = '') => ({ type: 'equipamento', name: cat, equipped: true, cat, enchants, material });
+      assert.equal(R.fortTotal(R.readDefenses({ items: [gear('pesada', ['ortification']), gear('escudo', ['ortification'])] })), 50);
+      assert.equal(R.fortTotal(R.readDefenses({ items: [gear('pesada', [], 'ruby-steel'), gear('escudo', [], 'ruby-steel')] })), 75);
+    });
+
+    it('dano não letal derruba sem sangrar, e a cura o recupera primeiro', async () => {
+      await reset();
+      const soft = await roll('100[impacto]');
+      soft.options.t20tk = { k: foundry.utils.randomID(), naoletal: true, tags: ['naoletal'] };
+      await D.applyRolls(ana, [soft], 1, { chance: null });
+      assert.isAtMost(pv(), 0);
+      assert.equal(D.nonLethalOf(ana), 100 - pv());
+      await waitFor(() => ana.statuses.has('inconsciente'), { what: 'ficar inconsciente' });
+      assert.isFalse(ana.statuses.has('sangrando'));
+      await ana.update({ 'system.attributes.pv.value': pv() + 30 });
+      assert.equal(D.nonLethalOf(ana), 100 - pv());
+      await reset();
+      assert.equal(D.nonLethalOf(ana), 0);
+      await clear();
+    });
+
     it('inovações: limite de quatro e só armas de fogo', () => {
       const known = ['a', 'b', 'c', 'd', 'e'].map(k => ({ key: k, label: k, cat: 'arma', req: '' }));
       assert.lengthOf(E.innovationProblems('arma', ['a', 'b'], known), 0);
