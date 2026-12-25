@@ -23,6 +23,11 @@ export const VARIANT_OF = Object.freeze({
 /** Classe básica de uma classe (ela mesma se não for variante), normalizada. */
 export const baseClassKey = name => VARIANT_OF[fold(name)] ?? fold(name);
 
+/** Classes de um poder de classe pelo subtipo: "Clérigo/Frade" (Autoridade Eclesiástica) → ['clerigo', 'frade']. */
+export const powerClassKeys = subtipo => fold(subtipo).split('/').map(s => s.trim()).filter(Boolean);
+/** O poder é da classe `key` (já normalizada)? */
+export const isPowerOfClass = (subtipo, key) => powerClassKeys(subtipo).includes(key);
+
 /**
  * Nível em cada classe: a classe da ficha e, se for variante, também a classe básica (somando).
  * @param {{name:string, level:number}[]} classes
@@ -98,10 +103,10 @@ export function sourceClasses(def, { chosen = '' } = {}) {
 
 /** A fonte aceita um poder da classe `cls`? */
 export function sourceAccepts(def, cls, { own = [], chosen = '' } = {}) {
-  const key = fold(cls);
-  if (!def || !key) return false;
-  if (def.classes === 'other') return !own.map(fold).includes(key) && !own.map(baseClassKey).includes(key);
-  return sourceClasses(def, { chosen }).includes(key);
+  const keys = powerClassKeys(cls);
+  if (!def || !keys.length) return false;
+  if (def.classes === 'other') return !keys.some(key => own.map(fold).includes(key) || own.map(baseClassKey).includes(key));
+  return keys.some(key => sourceClasses(def, { chosen }).includes(key));
 }
 
 /** Nível efetivo que a fonte dá (mínimo 0). ctx = { total, levels }. */
@@ -114,10 +119,10 @@ export function sourceLevel(def, ctx) {
  * o maior entre o real e o efetivo. Não mexe nas outras classes.
  */
 export function overlayClassLevel(ctx, def, cls) {
-  const key = fold(cls);
   const lv = sourceLevel(def, { total: ctx.totalLevel, levels: ctx.classLevels });
-  if (!def || !key || lv <= (ctx.classLevels?.[key] ?? 0)) return ctx;
-  return { ...ctx, classLevels: { ...ctx.classLevels, [key]: lv } };
+  const keys = def ? powerClassKeys(cls).filter(key => lv > (ctx.classLevels?.[key] ?? 0)) : [];
+  if (!keys.length) return ctx;
+  return { ...ctx, classLevels: { ...ctx.classLevels, ...Object.fromEntries(keys.map(key => [key, lv])) } };
 }
 
 /**
@@ -127,7 +132,7 @@ export function overlayClassLevel(ctx, def, cls) {
  */
 export function powerClassLevel({ classes = [], via = null, cls }) {
   const levels = classLevelMap(classes);
-  const real = levels[fold(cls)] ?? 0;
+  const real = Math.max(0, ...powerClassKeys(cls).map(key => levels[key] ?? 0));
   const def = via?.source ? sourceFor(via.source) : null;
   const total = classes.reduce((s, c) => s + (Number(c.level) || 0), 0);
   return Math.max(real, sourceLevel(def, { total, levels }));

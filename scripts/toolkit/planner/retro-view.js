@@ -12,7 +12,7 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
 import { draftUpdate, flushDraft } from './plan-draft.js';
 import { gainsAt } from './planner-rules.js';
-import { CROSS_CLASS_SOURCES, sourceAccepts, baseClassKey } from '../core/class-levels.js';
+import { CROSS_CLASS_SOURCES, sourceAccepts, baseClassKey, isPowerOfClass } from '../core/class-levels.js';
 import { viaSlots, viaFlag, almaLivreClass, sheetGrantSources } from './cross-class.js';
 import { postCard } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -100,7 +100,7 @@ function fits(app, item, gain, r) {
   if (['geral', 'distincao', 'racial'].includes(tipo)) return true;
   if (tipo !== 'classe') return false;
   const slot = gain.powerClass || r.cls;
-  return [fold(slot), baseClassKey(slot), 'geral', almaLivreClass(app.actor)].filter(Boolean).includes(sub);
+  return [fold(slot), baseClassKey(slot), 'geral', almaLivreClass(app.actor)].filter(Boolean).some(k => isPowerOfClass(sub, k));
 }
 
 /** Dá para refazer o registro do nível N? Só o último registro retroativo (os seguintes dependem da ordem das classes). */

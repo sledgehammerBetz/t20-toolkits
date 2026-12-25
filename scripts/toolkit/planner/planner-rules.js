@@ -7,11 +7,13 @@
 import { PROGRESSION as BOOK_PROGRESSION } from './progression.js';
 import { DB_PROGRESSION } from './progression-db.js';
 import { fold } from '../core/t20.js';
+import { LOOSE_SUBTYPES } from '../core/distinctions.js';
 
 const PROGRESSION = Object.freeze({ ...BOOK_PROGRESSION, ...DB_PROGRESSION });
 
 /** Classes com tabela de progressão (14 do JdA + variantes de Heróis/Deuses de Arton e da Dragão Brasil). */
 export const BASE_CLASSES = Object.freeze(Object.keys(PROGRESSION));
+const CLASS_KEYS = new Set(BASE_CLASSES.map(fold));
 
 function entryFor(className) {
   const key = BASE_CLASSES.find(c => fold(c) === fold(className));
@@ -34,15 +36,20 @@ export function isRepeatable(html) {
   return /escolher (?:este|esse|esta|essa) (?:poder|b[êe]n[çc][ãa]o|habilidade) (?:outras vezes|v[aá]rias vezes|quantas vezes quiser|mais de uma vez)/i.test(text);
 }
 
+/** Raça escrita no subtipo, sem o "Raça (...)" em volta. */
+const raceSubtype = subtipo => fold(subtipo).replace(/^raca \((.+)\)$/, '$1');
+
 /**
  * Poder de raça (Heróis de Arton p. 84): o pré-requisito é pertencer à raça, que o compêndio guarda no subtipo.
  * `subtipo` e `race` normalizados. true = é da raça; false = de outra raça; null = conferir (herança, "Várias", sem raça).
  */
 export function racePowerOk(subtipo, race) {
-  const sub = fold(subtipo);
+  // "Raça (Vampiro)" → vampiro; "Moreau - Herança do Lobo" → "moreau do lobo"; suraggel = aggelus ou sulfure.
+  const sub = raceSubtype(subtipo);
   if (!sub || sub === 'varias') return null;
-  const r = fold(race);
+  const r = fold(race).replace(/^(\S+) - heranca (d[aeo] )/, '$1 $2');
   if (!r) return null;
+  if (sub === 'suraggel') return /^(suraggel|aggelus|sulfure)\b/.test(r);
   if (sub === r || sub.split('/').map(s => s.trim()).includes(r) || r.split('/').map(s => s.trim()).includes(sub)) return true;
   if (sub.startsWith(`${r} `) || r.startsWith(`${sub} `)) return null; // Moreau do Lobo, Qareen de Luz...
   return false;
@@ -153,7 +160,9 @@ export function evaluatePrerequisites(text, ctx) {
   };
   const parts = pieces.map(piece => {
     const alts = piece.split(/\s+ou\s+/i);
-    const results = alts.map(one);
+    // "5º nível de clérigo ou frade": o nível vale para as duas classes.
+    const lead = alts[0].match(/^\d+\s*[ºo°]?\s+n[íi]vel de /i)?.[0] ?? '';
+    const results = alts.map((a, i) => one(i && lead && CLASS_KEYS.has(fold(a)) ? lead + a : a));
     const ok = results.includes(true) ? true : results.includes(null) ? null : false;
     return { text: piece, ok };
   });
@@ -199,7 +208,10 @@ export function missingParts(ev, attributes = {}) {
 }
 
 /** Subtipos de poder geral que não são raça (categorias do JdA e de Heróis de Arton). */
-const NON_RACE_SUBTYPES = new Set(['', 'combate', 'destino', 'magia', 'tormenta', 'grupo', 'geupo', 'parceiro', 'parceiros', 'montaria', 'varias']);
+const NON_RACE_SUBTYPES = new Set(['', 'combate', 'destino', 'magia', 'tormenta', 'grupo', 'geupo', 'parceiro', 'parceiros', 'montaria', 'varias', 'draconico',
+  ...LOOSE_SUBTYPES,
+  // Opções de poderes de distinção (Bufão de Hyninn, Mestre de Armearia, Mutagenista...).
+  'cabriolas de bobo', 'transformacao monstruosa', 'informantes', 'inovacao', 'implante', 'gambiarra', 'conjuracao magibelica', 'ingredientes monstruosos', 'mutagenico']);
 
 /**
  * Pré-requisitos de um poder do índice (`{ tipo, subtipo, description }`), com a raça dos poderes de raça.
@@ -210,7 +222,7 @@ export function evaluatePower(p, ctx) {
   if (p?.tipo !== 'geral' || NON_RACE_SUBTYPES.has(fold(p.subtipo))) return ev;
   const ok = racePowerOk(p.subtipo, ctx?.race);
   if (ok === null && !ctx?.race) return ev;
-  const label = String(p.subtipo).replace(/(^|[\s/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  const label = raceSubtype(p.subtipo).replace(/(^|[\s/])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
   const parts = [{ text: `Raça: ${label}`, ok }, ...ev.parts];
   const status = parts.some(x => x.ok === false) ? 'missing' : parts.some(x => x.ok === null) ? 'review' : 'ok';
   return { status, parts };

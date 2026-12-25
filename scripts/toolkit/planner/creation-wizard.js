@@ -19,7 +19,7 @@ import { powerGroupFilter, spellSlotFilter, siblingValues, poolGroup, poolRepeat
 import { toggleSkill } from './skill-plan.js';
 import { getSpellIndex } from '../core/spell-index.js';
 import { CASTER_CLASSES } from '../core/caster-rules.js';
-import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
+import { CROSS_CLASS_SOURCES, sourceAccepts, powerClassKeys, isPowerOfClass } from '../core/class-levels.js';
 import { MINOR_GODS, minorGod, minorGodLabel, minorGodPm } from '../core/minor-gods.js';
 import { minorPaladin } from '../devocao/devocao-actions.js';
 import { viaCtx } from './cross-class.js';
@@ -685,10 +685,10 @@ function renderPicker(app, cr) {
     const viaDef = String(pk.pool).startsWith('via:') ? CROSS_CLASS_SOURCES[pk.pool.slice(4)] : null;
     const all = viaDef ? idx.powers.filter(p => p.tipo === 'classe' && sourceAccepts(viaDef, p.subtipo, { own: pctx.ownClasses })) : idx.powers.filter(powerGroupFilter(pk.pool));
     const rows = all.filter(p => (!q || p.key.includes(q) || fold(text(p)).includes(q))
-      && (!f.kind || p.tipo === f.kind) && (!f.cat || p.tipo !== 'geral' || catOf(p) === f.cat) && (!f.cls || p.subtipo === f.cls));
+      && (!f.kind || p.tipo === f.kind) && (!f.cat || p.tipo !== 'geral' || catOf(p) === f.cat) && (!f.cls || isPowerOfClass(p.subtipo, f.cls)));
     const kinds = [...new Set(all.map(p => p.tipo))];
     const hasGeneral = all.some(p => p.tipo === 'geral') && !['combate', 'tormenta'].includes(pk.pool);
-    const classes = pk.pool === 'classe' || viaDef ? [...new Set(all.map(p => p.subtipo).filter(Boolean))].sort() : [];
+    const classes = pk.pool === 'classe' || viaDef ? [...new Set(all.flatMap(p => powerClassKeys(p.subtipo)))].sort() : [];
     const clsLabel = k => idx.classes.find(c => c.key === k)?.name ?? (k === 'geral' ? 'Qualquer classe' : k);
     filters = `${kinds.length > 1 ? oneFilter(app, 'pick', 'kind', 'Grupo', kinds.map(k => ({ value: k, label: POWER_KINDS[k] ?? k }))) : ''}${hasGeneral ? oneFilter(app, 'pick', 'cat', 'Categoria', GENERAL_CATS.map(([value, label]) => ({ value, label }))) : ''}${classes.length ? oneFilter(app, 'pick', 'cls', 'Classe', classes.map(k => ({ value: k, label: clsLabel(k) }))) : ''}`;
     count = `${rows.length} poderes`;
@@ -697,7 +697,7 @@ function renderPicker(app, cr) {
     list = rows.map(p => {
       const pre = prerequisiteText(p.description);
       const t = text(p);
-      const tag = p.tipo === 'classe' ? clsLabel(p.subtipo) : p.tipo === 'geral' ? GENERAL_CATS.find(([k]) => k === catOf(p))?.[1] : POWER_KINDS[p.tipo];
+      const tag = p.tipo === 'classe' ? powerClassKeys(p.subtipo).map(clsLabel).join(' ou ') : p.tipo === 'geral' ? GENERAL_CATS.find(([k]) => k === catOf(p))?.[1] : POWER_KINDS[p.tipo];
       const pr = pre || p.tipo === 'geral' ? prereqTag(p, viaDef ? viaCtx(pctx, viaDef, p) : pctx) : { tag: null, blocked: false };
       return card({ img: p.img, name: p.name, sub: pre ? `Pré-requisitos: ${pre}` : (t.length > 140 ? `${t.slice(0, 140)}…` : t), tags: [pr.tag, { text: tag ?? '' }, { text: p.packLabel }].filter(x => x?.text), selected: current === p.uuid, value: p.uuid, kind: 'pick', disabled: strict && pr.blocked && current !== p.uuid, reason: 'Não cumpre os pré-requisitos' });
     }).join('');

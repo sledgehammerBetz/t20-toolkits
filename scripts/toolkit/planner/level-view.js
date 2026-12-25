@@ -20,10 +20,10 @@ import { scalingFor } from './scaling.js';
 
 const strip = html => plainText(html);
 const STATUS = { ok: ['✔', 'Cumpre'], missing: ['✘', 'Não cumpre'], review: ['?', 'Conferir'], none: ['', 'Sem pré-requisitos'] };
-export const GENERAL_CATS = [['combate', 'Combate'], ['destino', 'Destino'], ['magia', 'Magia'], ['tormenta', 'Tormenta'], ['grupo', 'Grupo e parceiros'], ['raca', 'Raciais']];
+export const GENERAL_CATS = [['combate', 'Combate'], ['destino', 'Destino'], ['magia', 'Magia'], ['tormenta', 'Tormenta'], ['grupo', 'Grupo e parceiros'], ['draconico', 'Dracônicos'], ['raca', 'Raciais']];
 export const catOf = p => {
   const s = fold(p.subtipo);
-  if (['combate', 'destino', 'magia', 'tormenta'].includes(s)) return s;
+  if (['combate', 'destino', 'magia', 'tormenta', 'draconico'].includes(s)) return s;
   if (['grupo', 'geupo', 'parceiro', 'parceiros', 'montaria'].includes(s)) return 'grupo';
   return 'raca';
 };

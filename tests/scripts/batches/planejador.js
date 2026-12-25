@@ -557,6 +557,33 @@ export function planejadorBatch(context) {
       assert.equal(C.evaluateForProfile({ circle: 1, type: 'arc', school: 'evo' }, p).status, 'blocked');
     });
 
+    it('poder de clérigo ou frade serve às duas classes (Deuses de Arton)', async () => {
+      const C = await tk('core/class-levels.js');
+      assert.deepEqual(C.powerClassKeys('Clérigo/Frade'), ['clerigo', 'frade']);
+      assert.isTrue(C.isPowerOfClass('clerigo/frade', 'frade'));
+      assert.isFalse(C.isPowerOfClass('clerigo/frade', 'druida'));
+      const level = classLevels => R.evaluatePrerequisites('5º nível de clérigo ou frade', { classLevels, totalLevel: 20, powers: new Set(), skills: new Set(), attributes: {}, knownPowerNames: new Set() }).status;
+      assert.equal(level({ clerigo: 5 }), 'ok');
+      assert.equal(level({ frade: 5 }), 'ok');
+      assert.equal(level({ frade: 4 }), 'missing');
+    });
+
+    it('raças escritas de outro jeito no subtipo: Vampiro, suraggel e Moreau', () => {
+      const ok = (sub, race) => R.racePowerOk(sub, race);
+      assert.isTrue(ok('Raça (Vampiro)', 'Vampiro'));
+      assert.isFalse(ok('Raça (Vampiro)', 'Humano'));
+      assert.isTrue(ok('Suraggel', 'Aggelus'));
+      assert.isTrue(ok('Suraggel', 'Sulfure'));
+      assert.isFalse(ok('Suraggel', 'Humano'));
+      assert.isTrue(ok('Moreau do Lobo', 'Moreau - Herança do Lobo'));
+    });
+
+    it('afinidades, bênçãos e idade não aparecem como poder geral', async () => {
+      const { LOOSE_SUBTYPES } = await tk('core/distinctions.js');
+      const { powers } = await SI.getPlannerIndex();
+      assert.deepEqual(powers.filter(p => p.tipo === 'geral' && LOOSE_SUBTYPES.includes(p.subtipo)).map(p => p.name), []);
+    });
+
     it('habilidades iguais às do sistema ligam ao item do sistema (Biblioteca 2.2.0)', () => {
       const items = cls => Object.values(P[cls].levels).flatMap(r => r.gains).map(g => g.item).filter(Boolean);
       assert.includeMembers(items('Ventanista'), ['Evasão (Bucaneiro)', 'Esquiva Sobrenatural (Ladino)', 'Evasão Aprimorada (Ladino)']);

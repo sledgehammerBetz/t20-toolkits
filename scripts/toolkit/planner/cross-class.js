@@ -4,7 +4,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { fold } from '../core/t20.js';
-import { CROSS_CLASS_SOURCES, sourceAccepts, overlayClassLevel, baseClassKey } from '../core/class-levels.js';
+import { CROSS_CLASS_SOURCES, sourceAccepts, overlayClassLevel, baseClassKey, isPowerOfClass } from '../core/class-levels.js';
 import { gainsAt } from './planner-rules.js';
 
 export const ALMA_LIVRE = 'alma livre';
@@ -60,7 +60,7 @@ export function almaLivreUsed(app, skip = {}) {
     for (const g of gainsAt(row.cls, row.classLevel).gains) {
       if (g.kind !== 'power' || (row.level === skip.level && g.id === skip.gain)) continue;
       const p = app.index.powerByUuid.get(entry?.picks?.[g.id]);
-      if (p?.tipo === 'classe' && fold(p.subtipo) === cls && cls !== baseClassKey(g.powerClass || row.cls)) return `${row.level}º nível`;
+      if (p?.tipo === 'classe' && isPowerOfClass(p.subtipo, cls) && !isPowerOfClass(p.subtipo, baseClassKey(g.powerClass || row.cls))) return `${row.level}º nível`;
     }
   }
   return '';
@@ -76,13 +76,13 @@ export function almaLivreOptions(app, ctx, slotClass, skip = {}) {
   if (!cls || cls === baseClassKey(slotClass)) return { cls, options: [], used: '' };
   const used = almaLivreUsed(app, skip);
   if (used) return { cls, options: [], used };
-  return { cls, options: app.index.powers.filter(p => p.tipo === 'classe' && fold(p.subtipo) === cls), used: '' };
+  return { cls, options: app.index.powers.filter(p => p.tipo === 'classe' && isPowerOfClass(p.subtipo, cls)), used: '' };
 }
 
 /** Poder de vaga normal que veio pela Alma Livre (é da classe escolhida, não da classe da vaga). */
 export function isAlmaLivrePick(app, ctx, p, slotClass) {
   const cls = almaLivreClass(app.actor);
-  return !!cls && ctx.powers.has(ALMA_LIVRE) && p?.tipo === 'classe' && fold(p.subtipo) === cls && cls !== baseClassKey(slotClass);
+  return !!cls && ctx.powers.has(ALMA_LIVRE) && p?.tipo === 'classe' && isPowerOfClass(p.subtipo, cls) && !isPowerOfClass(p.subtipo, baseClassKey(slotClass));
 }
 
 /** Contexto certo para mostrar/avaliar um poder numa vaga (fonte, Alma Livre ou normal). */
