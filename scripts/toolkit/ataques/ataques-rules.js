@@ -59,7 +59,8 @@ export function hitVerdict(attack, defesa) {
 /** Texto curto do resultado ("acertou", "crítico", "errou"). */
 export function verdictText(v) {
   if (!v || v.hit === null) return 'sem Defesa';
-  if (v.critical) return 'crítico';
+  if (v.falha) return 'errou pela chance de falha';
+  if (v.critical) return v.anulado ? 'crítico sem dano adicional' : 'crítico';
   return v.hit ? 'acertou' : 'errou';
 }
 
@@ -174,6 +175,7 @@ export function mergeParts(list = []) {
 /** Texto curto da estimativa: "−7 PV (RD 5)", "+8 PV", "imune". */
 export function estimateText(e) {
   if (!e) return '';
+  if (e.missed) return 'errou';
   if (e.heal > 0 && !e.damage && !e.loss) return `+${e.heal} PV`;
   const lost = (e.damage || 0) + (e.loss || 0);
   if (!lost && e.immune.length) return 'imune';
@@ -198,9 +200,11 @@ export function normalizeAttackCard(raw = {}) {
   const applied = {};
   for (const [id, a] of Object.entries(raw.applied ?? {})) {
     if (!a || !Number.isFinite(Number(a.mult))) continue;
-    applied[id] = { mult: Number(a.mult), by: a.by ? String(a.by) : '', lost: finite(a.lost) ? Number(a.lost) : null };
+    applied[id] = { mult: Number(a.mult), by: a.by ? String(a.by) : '', lost: finite(a.lost) ? Number(a.lost) : null, ...(a.notes?.length ? { notes: a.notes.map(String) } : {}) };
   }
-  return { targets, applied, save: !!raw.save };
+  const chances = {};
+  for (const [id, c] of Object.entries(raw.chances ?? {})) if (c && targets.some(t => t.id === id)) chances[id] = { falhas: c.falhas ?? [], falhou: !!c.falhou, fort: c.fort ?? null };
+  return { targets, applied, save: !!raw.save, ...(Object.keys(chances).length ? { chances } : {}) };
 }
 
 /** Marca o alvo como aplicado. */
@@ -216,12 +220,19 @@ export function withApplied(card, targetId, entry) {
  */
 export function targetRows(card, attack = null) {
   const c = normalizeAttackCard(card);
-  return c.targets.map(t => ({ ...t, verdict: attack ? hitVerdict(attack, t.defesa) : null, applied: c.applied[t.id] ?? null }));
+  return c.targets.map(t => {
+    const chance = c.chances?.[t.id] ?? null;
+    let verdict = attack ? hitVerdict(attack, t.defesa) : null;
+    // Chance de falha (camuflagem, matéria vermelha): o ataque que acertaria erra.
+    if (verdict && verdict.hit !== false && chance?.falhou) verdict = { ...verdict, hit: false, critical: false, falha: true };
+    if (verdict?.critical && chance?.fort?.ok) verdict = { ...verdict, anulado: true };
+    return { ...t, verdict, applied: c.applied[t.id] ?? null, chance };
+  });
 }
 
 /** Quem recebe o "Aplicar em todos": com ataque, quem foi acertado; sem ataque, todos. Pula os já aplicados. */
 export function pendingHits(card, attack = null) {
-  return targetRows(card, attack).filter(r => !r.applied && (!attack || r.verdict?.hit === true)).map(r => r.id);
+  return targetRows(card, attack).filter(r => !r.applied && (attack ? r.verdict?.hit === true : !r.chance?.falhou)).map(r => r.id);
 }
 
 /** Contagem para a linha de resumo. */

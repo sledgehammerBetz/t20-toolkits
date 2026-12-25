@@ -22,6 +22,7 @@ import { hookName, d20Info } from '../core/events-rules.js';
 import { clock } from '../core/events.js';
 import { EXPIRY_FLAG, turnOf, untilNext, expiryFlags } from '../core/expiry.js';
 import { chatCard } from '../ui/chat.js';
+import { ignoresStatus } from '../combate/dano-actions.js';
 import {
   BOOK, SECONDS, SYSTEM_CONDITIONS, TURN_RULES, turnConditions, confusedResult, direction, turnTestPassed,
   parseDuration, durationExpired, durationData, dayExpired, systemImmune, immuneNow, immunityEntry,
@@ -219,6 +220,8 @@ async function applyNow(actor, id, { duracao = null, origem = null, turnoDe = nu
     const category = status?.flags?.tormenta20?.category ?? null;
     if (systemImmune(actor.system?.tracos?.ic?.value, id, category)) return { applied: false, immune: 'sistema' };
     if (isTemporarilyImmune(actor, id)) return { applied: false, immune: 'temporaria' };
+    const source = ignoresStatus(actor, id);
+    if (source) return { applied: false, immune: source };
   }
   const parsed = await readDuration(duracao);
   if (actor.statuses?.has?.(id) && await repeatHandler?.(actor, id)) return { applied: true, changed: true, effect: null, duration: null };

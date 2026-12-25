@@ -15,6 +15,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, actorPowers, fold } from '../core/t20.js';
+import { applyRolls, chanceForMessage, chanceText, ignoresMessage, ignoresStatus } from '../combate/dano-actions.js';
 import { isActiveGM, registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
 import { hookName, d20Info } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
@@ -263,7 +264,8 @@ async function applyEffects(actor, origin, sourceUuid) {
       data.origin ??= sourceUuid || null;
       return data;
     });
-    if (!group.length) continue;
+    // Quem ignora fogo ou veneno não recebe a condição que vem deles.
+    if (!group.length || group.some(g => (g.statuses ?? []).some(id => ignoresStatus(actor, id)))) continue;
     await actor.createEmbeddedDocuments('ActiveEffect', group);
     n += group.length;
   }
@@ -290,12 +292,15 @@ async function applyNow(messageId, targetId, choice = {}, user = game.user) {
   const actor = await tokenActor(target.uuid);
   if (!actor) throw new Error(`${target.name} não está mais na cena.`);
   const origin = game.messages.get(r.origin) ?? null;
+  const chance = origin && (mult > 0 || fx) ? chanceForMessage(origin, actor) : null;
+  const ignored = ignoresMessage(actor, origin) || (chance?.falhou ? chanceText(chance) : '');
+  if (ignored) ui.notifications.info(`${target.name}: ${chance?.falhou ? ignored : `ignora ${ignored}`}. Nada foi aplicado.`);
   if (mult > 0) {
     const rolls = damageRolls(origin);
     if (!rolls.length) ui.notifications.warn('O cartão do item não tem mais a rolagem de dano; aplique o dano à mão.');
-    for (const roll of rolls) await actor.applyDamageV2(roll, mult);
+    if (!ignored) await applyRolls(actor, rolls, mult, { chance });
   }
-  const added = fx ? await applyEffects(actor, origin, r.item || r.source) : 0;
+  const added = fx && !ignored ? await applyEffects(actor, origin, r.item || r.source) : 0;
   const applied = { damage: mult > 0 && damageRolls(origin).length ? mult : 0, effects: added > 0 };
   await message.update({ [`flags.${MODULE_ID}.==${SAVE_FLAG}`]: withApplied(r, targetId, applied) });
   emit('saveApplied', { message, request: r, target, actor, applied, writer: true });

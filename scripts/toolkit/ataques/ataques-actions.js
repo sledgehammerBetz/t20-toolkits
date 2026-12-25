@@ -22,9 +22,10 @@ import { hookName, classifyMessage } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { onDown, OPT as DEATH_OPT } from '../combate/morte-actions.js';
+import { damageOn, applyRolls, previewRolls, chanceForMessage, chanceText } from '../combate/dano-actions.js';
 import { isSeta } from '../poderes/seta-rules.js';
 import {
-  ATTACK_EVENTS, MULTIPLIERS, multLabel, verdictText, verdictState, damageParts, mergeParts, estimateDamage, estimateText,
+  ATTACK_EVENTS, MULTIPLIERS, hitVerdict, multLabel, verdictText, verdictState, damageParts, mergeParts, estimateDamage, estimateText,
   isHealing, normalizeAttackCard, withApplied, targetRows, pendingHits, summarizeAttack, downTransition, NPC_DOWN_MODES
 } from './ataques-rules.js';
 
@@ -114,6 +115,17 @@ const handledElsewhere = item => { try { return !!item && isSeta(item); } catch 
 /** O dano deste item vai pelo cartão de resistência (fase de testes)? */
 const saveHandlesDamage = itemData => !!itemData?.resistencia?.txt && setting(SAVES_SETTING, 'auto') !== 'off';
 
+/** Chances de falha e de fortificação de cada alvo que o ataque acertaria: { [id do alvo]: chances }. */
+function rollTargetChances(message, targets, attack) {
+  const out = {};
+  if (!damageOn()) return out;
+  for (const t of targets) {
+    if (attack && hitVerdict(attack, t.defesa).hit === false) continue;
+    try { const c = chanceForMessage(message, syncActor(t.uuid)?.actor ?? syncActor(t.actor)); if (c) out[t.id] = c; } catch (error) { log(error); }
+  }
+  return out;
+}
+
 /** preCreateChatMessage: o autor grava os alvos e a Defesa de cada um. */
 function stampAttack(message, _data, _options, userId) {
   if (userId !== game.user?.id || !enabled()) return;
@@ -124,7 +136,8 @@ function stampAttack(message, _data, _options, userId) {
   if (handledElsewhere(item)) return;
   const info = classifyMessage({ t20, tk: {}, rolls: message.rolls ?? [], itemType: item?.type ?? null });
   if (!info?.attack && !info?.damage) return;
-  const card = normalizeAttackCard({ targets: currentTargets(actor, info.attack ? item : null), save: saveHandlesDamage(t20.itemData) });
+  const targets = currentTargets(actor, info.attack ? item : null);
+  const card = normalizeAttackCard({ targets, save: saveHandlesDamage(t20.itemData), chances: rollTargetChances(message, targets, info.attack) });
   message.updateSource({ [`flags.${MODULE_ID}.${ATTACK_FLAG}`]: card });
 }
 
@@ -140,8 +153,9 @@ export function messageDamageParts(message) {
 const rdIgnored = message => Math.max(0, ...damageRolls(message).map(r => Math.abs(Number(r.options?.rd) || 0)));
 
 /** Estimativa do dano (ou cura) num ator, sem aplicar. */
-export function estimateFor(message, actor, mult = 1) {
+export function estimateFor(message, actor, mult = 1, chance = null) {
   if (!actor) return null;
+  if (damageOn()) return previewRolls(actor, damageRolls(message), mult, chance);
   return estimateDamage(messageDamageParts(message), mult, actor.system?.tracos?.resistencias ?? {}, rdIgnored(message));
 }
 
@@ -186,9 +200,11 @@ async function applyNow({ messageId, targetId, mult = 1, force = false }, user =
   const actor = await tokenActor(target.uuid);
   if (!actor) throw new Error(`${target.name} não está mais na cena.`);
   const before = pvOf(actor);
-  for (const roll of rolls) await actor.applyDamageV2(roll, m);
+  // Botão clicado num alvo que a chance de falha salvou: o mestre decidiu aplicar mesmo assim.
+  const chance = card.chances?.[targetId] ?? null;
+  const notes = await applyRolls(actor, rolls, m, { chance: chance?.falhou ? null : chance });
   const lost = before - pvOf(actor);
-  const entry = { mult: m, by: user?.name ?? '', lost };
+  const entry = { mult: m, by: user?.name ?? '', lost, notes };
   await message.update({ [`flags.${MODULE_ID}.==${ATTACK_FLAG}`]: withApplied(card, targetId, entry) });
   emit('damageApplied', { message, target, actor, mult: m, lost, user, writer: true });
   return entry;
@@ -223,9 +239,10 @@ export async function setTargetsNow(messageOrId) {
   if (!(game.user.isGM || message.isAuthor)) throw new Error('Só quem atacou (ou o mestre) escolhe os alvos.');
   if (Object.keys(card.applied).length) throw new Error('Este cartão já aplicou dano; marque os alvos antes de aplicar.');
   const speaker = message.speakerActor ?? game.actors?.get(message.speaker?.actor);
+  const attack = attackOf(message);
   const rows = currentTargets(speaker, messageItem(speaker, message));
   if (!rows.length) throw new Error('Marque os alvos no mapa (tecla T) e clique de novo.');
-  await message.update({ [`flags.${MODULE_ID}.==${ATTACK_FLAG}`]: normalizeAttackCard({ ...card, targets: rows, applied: {} }) });
+  await message.update({ [`flags.${MODULE_ID}.==${ATTACK_FLAG}`]: normalizeAttackCard({ ...card, targets: rows, applied: {}, chances: rollTargetChances(message, rows, attack) }) });
   return rows.length;
 }
 
@@ -239,7 +256,7 @@ export async function setTargetsFromTokens(messageOrId, tokens = []) {
   if (!card || Object.keys(card.applied).length) return 0;
   if (!(game.user.isGM || message.isAuthor)) return 0;
   const rows = tokens.map(t => targetRow(t)).filter(Boolean);
-  await message.update({ [`flags.${MODULE_ID}.==${ATTACK_FLAG}`]: normalizeAttackCard({ ...card, targets: rows, applied: {} }) });
+  await message.update({ [`flags.${MODULE_ID}.==${ATTACK_FLAG}`]: normalizeAttackCard({ ...card, targets: rows, applied: {}, chances: rollTargetChances(message, rows, attackOf(message)) }) });
   return rows.length;
 }
 
@@ -264,17 +281,18 @@ function rowHtml(message, card, row, { hasDamage, heal, attack }) {
     if (row.applied) {
       const lost = row.applied.lost;
       const what = lost === null ? multLabel(row.applied.mult) : lost > 0 ? `−${lost} PV` : lost < 0 ? `+${-lost} PV` : 'sem efeito';
-      tail = `<span class="t20tk-test-status" data-state="done" title="${escapeHtml(`${multLabel(row.applied.mult)}${row.applied.by ? `, por ${row.applied.by}` : ''}`)}">aplicado: ${escapeHtml(what)}</span>`;
+      tail = `<span class="t20tk-test-status" data-state="done" title="${escapeHtml(`${multLabel(row.applied.mult)}${row.applied.by ? `, por ${row.applied.by}` : ''}${row.applied.notes?.length ? `. ${row.applied.notes.join('; ')}` : ''}`)}">aplicado: ${escapeHtml(what)}</span>`;
     } else if (canApply(message)) {
       const actor = syncActor(row.actor);
-      const est = showDef && actor ? estimateText(estimateFor(message, actor, heal ? -1 : 1)) : '';
+      const est = showDef && actor ? estimateText(estimateFor(message, actor, heal ? -1 : 1, row.chance)) : '';
       const missed = row.verdict?.hit === false;
       const buttons = MULTIPLIERS.filter(x => (heal ? x.mult < 0 : true))
         .map(x => `<button type="button" data-t20tk-atk="apply" data-target="${escapeHtml(row.id)}" data-mult="${x.mult}" title="${escapeHtml(x.title)}"${x.mult === (heal ? -1 : 1) && !missed ? ' data-main' : ''}>${escapeHtml(heal ? 'Curar' : x.label)}</button>`).join('');
-      tail = `${est ? `<span class="t20tk-atk-est" title="Estimativa do sistema (RD, imunidade, vulnerabilidade)">${escapeHtml(est)}</span>` : ''}<span class="t20tk-atk-btns">${buttons}</span>`;
+      tail = `${est ? `<span class="t20tk-atk-est" title="Estimativa depois das defesas do alvo">${escapeHtml(est)}</span>` : ''}<span class="t20tk-atk-btns">${buttons}</span>`;
     }
   }
-  return `<div class="t20tk-atk-row" data-state="${row.verdict ? verdictState(row.verdict) : 'done'}"><span class="t20tk-atk-name">${escapeHtml(row.name)}</span>${def}${verdict}${tail}</div>`;
+  const chance = row.chance ? `<small class="t20tk-atk-chance">${escapeHtml(showDef ? chanceText(row.chance) : row.chance.falhou ? 'errou por chance de falha' : row.chance.fort?.ok ? 'ignorou o dano adicional' : '')}</small>` : '';
+  return `<div class="t20tk-atk-row" data-state="${row.verdict ? verdictState(row.verdict) : 'done'}"><span class="t20tk-atk-name">${escapeHtml(row.name)}</span>${def}${verdict}${tail}${chance}</div>`;
 }
 
 export function stripHtml(message, card = attackCardOf(message)) {

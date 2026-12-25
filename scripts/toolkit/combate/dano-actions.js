@@ -1,0 +1,341 @@
+/**
+ * Cálculo de dano por acerto — ganchos no Foundry (regras em dano-rules.js).
+ *
+ * - Troca o miolo do `Actor#applyDamageV2` do sistema 1.5.015: as rolagens de um cartão viram um acerto só, a RD da
+ *   ficha não muda quando o ataque a ignora, e entram fortificação, chance de falha e as duas imunidades. Vale para os
+ *   botões do sistema, a faixa de ataques, a resistência e o Painel do Mestre. Desligado (`danoCompleto`), roda o
+ *   método do sistema, sem mudança nenhuma.
+ * - Quem rola grava na rolagem (`roll.options.t20tk`) o que o cálculo precisa e a mensagem do sistema não traz:
+ *   multiplicador do crítico, dados de Ataque Furtivo, ataque mágico, etiquetas da fonte.
+ * - As chances saem uma vez por ataque e por alvo e ficam na mensagem: aplicar duas vezes não rola de novo.
+ * - Janela Defesas (`openDefenses`): o que o Toolkit achou na ficha e o que o mestre ou o dono soma à mão.
+ */
+import { MODULE_ID } from '../../constants.js';
+import { escapeHtml, fold, hasPower, messageItem, plainText } from '../core/t20.js';
+import { classifyMessage } from '../core/events-rules.js';
+import { toolkitDialog } from '../ui/dialog.js';
+import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
+import { isSpecificMagic } from '../fabricacao/forja-actions.js';
+import { isEquipped } from '../melhorias/acessorios.js';
+import {
+  DAMAGE_TYPES, SOURCE_TAGS, tagLabel, readTerms, markTerms, readDefenses, fortTotal, missChances, rollChances, chanceText,
+  sourceTags, ignoresSource, ignoresCondition, resolveDamage
+} from './dano-rules.js';
+
+export const SETTING_DAMAGE = 'danoCompleto';
+export const DEFENSES_FLAG = 'defesas';
+/** Chave dos dados do ataque nas opções da rolagem. */
+const CTX = 't20tk';
+
+const log = error => console.error('[T20 Toolkit] Dano:', error);
+export const damageOn = () => { try { return game.settings.get(MODULE_ID, SETTING_DAMAGE) !== false; } catch { return true; } };
+
+export function registerDanoSettings() {
+  game.settings.register(MODULE_ID, SETTING_DAMAGE, {
+    name: 'Cálculo de dano completo',
+    hint: 'Ao aplicar dano: RD contada uma vez por acerto, fortificação e chance de falha roladas por alvo, imunidade a dano de um tipo e imunidade à fonte inteira, crítico e furtivo separados do dano normal. Desligado: a conta do sistema.',
+    scope: 'world', config: true, type: Boolean, default: true
+  });
+}
+
+const d100 = () => 1 + Math.floor((CONFIG.Dice?.randomUniform?.() ?? Math.random()) * 100);
+
+/* ---------- leitura da ficha ---------- */
+
+const powers = actor => [...(actor?.items ?? [])].filter(i => i.type === 'poder');
+const tormentaCount = actor => powers(actor).filter(p => fold(p.system?.subtipo) === 'tormenta').length;
+
+/** Lefeu, lefou e aberrantes (matéria vermelha e aço-rubi os tratam à parte). */
+export function isAberrant(actor) {
+  if (!actor) return false;
+  const names = [actor.name, actor.system?.detalhes?.raca, ...[...(actor.items ?? [])].filter(i => i.type === 'raca' || /imunidades aberrantes/.test(fold(i.name))).map(i => i.name)];
+  return names.some(n => /\b(?:lefeu|lefou|aberrantes?)\b/.test(fold(n)));
+}
+
+const manualOf = actor => actor?.flags?.[MODULE_ID]?.[DEFENSES_FLAG] ?? {};
+
+/** Defesas de um personagem agora (saída de readDefenses). */
+export function defensesOf(actor) {
+  if (!actor) return readDefenses();
+  const items = [...(actor.items ?? [])].filter(i => ['poder', 'equipamento', 'arma'].includes(i.type)).map(i => {
+    const cat = i.type === 'equipamento' ? forgeCategory(i) : null;
+    const st = cat ? currentUpgrades(i) : { material: '', enchants: [] };
+    return { name: i.name, type: i.type, equipped: isEquipped(i), cat, material: st.material, enchants: st.enchants, text: actor.type === 'npc' && i.type === 'poder' ? plainText(i.system?.description?.value) : '' };
+  });
+  const effects = [...(actor.appliedEffects ?? actor.effects ?? [])].filter(e => !e.disabled && !e.flags?.tormenta20?.onuse)
+    .map(e => ({ name: e.name, changes: e.changes ?? [] }));
+  return readDefenses({
+    items, effects, statuses: [...(actor.statuses ?? [])], ic: [...(actor.system?.tracos?.ic?.value ?? [])],
+    tormenta: tormentaCount(actor), npc: actor.type === 'npc', manual: manualOf(actor)
+  });
+}
+
+/* ---------- dados do ataque na rolagem ---------- */
+
+const IGNORES_ALL = /^(?:rompedor da realidade|a espada-deus)$/;
+const SMELL = i => ['poder', 'raca'].includes(i.type) && (fold(i.name) === 'faro' || (i.type === 'raca' && /\bfaro\b/.test(fold(plainText(i.system?.description?.value)))));
+
+/** O que o ataque tem de especial: { mágico, camuflagem ignorada, crítico contra lefeu... }. */
+export function attackContext(actor, item, message = null) {
+  const st = item && forgeCategory(item) ? currentUpgrades(item) : { material: '', enchants: [] };
+  const used = (message?.flags?.tormenta20?.onUseEffects ?? []).map(u => fold(u?.description)).join('|');
+  const name = fold(item?.name);
+  const weapon = item?.type === 'arma';
+  const tags = sourceTags(item);
+  const naoletal = weapon && (st.enchants.includes('merciful') || /\bbrando\b/.test(used)
+    || (name.startsWith('ataque desarmado') && !hasPower(actor, 'Estilo Desarmado') && !hasPower(actor, 'Briga')));
+  if (naoletal) tags.push('naoletal');
+  return {
+    arma: weapon, tags, naoletal,
+    magico: tags.includes('magico') || (weapon && (!!st.enchants.length || ['dark-wood', 'bib-hajalbar'].includes(st.material) || isSpecificMagic(item))),
+    prata: st.material === 'silver',
+    materia: st.material === 'red-matter',
+    contra: actor?.system?.detalhes?.tipo ?? '',
+    critLefeu: weapon && (st.material === 'ruby-steel' || name.startsWith('katana da determinacao') || /destruir anticriacao/.test(used)),
+    ignoraImunidade: IGNORES_ALL.test(name) || [...(actor?.effects ?? [])].some(e => !e.disabled && fold(e.name).startsWith('trazemos a luz')) ? ['critico'] : [],
+    atk: {
+      ignoraCamuflagem: weapon && st.enchants.includes('seeking'),
+      ignoraFortificacao: IGNORES_ALL.test(name),
+      faro: [...(actor?.items ?? [])].some(SMELL),
+      reduzCamuflagem: (weapon && item.system?.proposito === 'disparo' && hasPower(actor, 'Arquearia de Lariandhas') ? 20 : 0) + (hasPower(actor, 'Visão Noturna') ? 10 : 0),
+      cego: !!actor?.statuses?.has?.('cego'),
+      aberrante: isAberrant(actor),
+      repete: hasPower(actor, 'Sentidos Aguçados') || hasPower(actor, 'Olhos do Vigia')
+    }
+  };
+}
+
+/** Dados de Ataque Furtivo usados neste ataque: ['3d6']. */
+function sneakDice(actor, message) {
+  const used = (message?.flags?.tormenta20?.onUseEffects ?? []).map(u => fold(u?.description)).filter(n => n.includes('furtivo'));
+  if (!used.length) return [];
+  return powers(actor).filter(p => fold(p.name).startsWith('ataque furtivo')).flatMap(p => {
+    const change = [...(p.effects ?? [])].flatMap(e => [...(e.changes ?? [])]).find(c => c.key === 'dano');
+    const raw = change?.value === 'roll' || !change ? p.system?.rolls?.find(r => r.type === 'dano')?.parts?.[0]?.[0] : change.value;
+    if (!raw) return [];
+    try { return [new Roll(String(raw), p.getRollData?.() ?? actor.getRollData()).formula]; } catch (error) { log(error); return []; }
+  });
+}
+
+const damageRolls = message => (message?.rolls ?? []).filter(r => r?.options?.type === 'damage');
+
+/** Grava nas rolagens de dano da mensagem os dados do ataque. */
+function stampRolls(message, actor, item) {
+  const rolls = damageRolls(message);
+  if (!rolls.length || rolls.some(r => r.options[CTX])) return;
+  const sys = message.flags?.tormenta20?.itemData ?? {};
+  const crit = !!classifyMessage({ t20: message.flags?.tormenta20 ?? {}, rolls: message.rolls ?? [], itemType: item?.type ?? null })?.attack?.critical;
+  const base = { ...attackContext(actor, item, message), k: foundry.utils.randomID(), critico: crit ? Math.max(2, Number(sys.criticoX) || 2) : 0, ator: actor?.uuid ?? '', item: item?.uuid ?? '' };
+  base.lancinante = crit && Object.values(sys.upgrades ?? {}).includes('lancinating') && game.settings.get('tormenta20', 'lancinatingVersion') !== 'revised';
+  const extras = [...sneakDice(actor, message).map(formula => ({ marca: 'furtivo', formula })), ...(base.materia ? [{ marca: 'materia', formula: '1d6' }] : [])];
+  for (const r of rolls) r.options[CTX] = { ...base, marcas: markTerms(r.terms, extras) };
+  message.updateSource({ rolls: message.rolls.map(r => JSON.stringify(r)) });
+}
+
+/* ---------- chances ---------- */
+
+const memo = new Map();
+const hasExtra = parts => parts.some(p => p.critico > 0 || p.furtivo > 0);
+const partsOf = (rolls, type) => rolls.flatMap(r => readTerms(r.terms ?? [], r.options?.[CTX] ?? {}, type));
+
+/** Rola as chances de um alvo contra as rolagens dadas; null quando nada se aplica. */
+export function chanceFor(actor, ctx, { extra = false } = {}) {
+  const def = defensesOf(actor);
+  const c = rollChances({ def, atk: ctx.atk ?? {}, ataque: !!ctx.arma, extra: extra && !forcedCrit(actor, ctx).length, repete: !!ctx.atk?.repete }, d100);
+  return c.falhas.length || c.fort ? c : null;
+}
+
+/** Chances de um alvo para uma mensagem de ataque (chamado por quem rola, com os alvos marcados). */
+export function chanceForMessage(message, actor) {
+  if (!damageOn() || !actor) return null;
+  const rolls = damageRolls(message);
+  const item = messageItem(message.speakerActor, message);
+  const ctx = rolls[0]?.options?.[CTX] ?? attackContext(message.speakerActor, item, message);
+  return chanceFor(actor, ctx, { extra: hasExtra(partsOf(rolls)) });
+}
+
+/** Chances já roladas para este ataque e este alvo (cartão ou memória), ou rola agora. */
+function chanceOnApply(actor, ctx, parts) {
+  if (!ctx?.k) return null;
+  const key = `${ctx.k}|${actor.uuid}`;
+  if (memo.has(key)) return memo.get(key);
+  const message = [...(game.messages?.contents ?? [])].slice(-200).reverse().find(m => (m.rolls ?? []).some(r => r.options?.[CTX]?.k === ctx.k));
+  const card = message?.flags?.[MODULE_ID]?.ataque;
+  const target = card?.targets?.find(t => t.actor === actor.uuid);
+  const c = target ? card.chances?.[target.id] ?? null : chanceFor(actor, ctx, { extra: hasExtra(parts) });
+  if (memo.size > 300) memo.clear();
+  memo.set(key, c);
+  return c;
+}
+
+/* ---------- calcular e aplicar ---------- */
+
+const forcedCrit = (actor, ctx) => [...(ctx.ignoraImunidade ?? []), ...(ctx.critLefeu && isAberrant(actor) ? ['critico'] : [])];
+
+function compute(actor, rolls, mult, { type = 'dano', chance } = {}) {
+  const ctx = rolls.find(r => r.options?.[CTX])?.options[CTX] ?? {};
+  const parts = partsOf(rolls, type);
+  const magico = !!ctx.magico || (!!ctx.prata && ['esp', 'mor'].includes(actor.system?.detalhes?.tipo));
+  const out = resolveDamage({
+    parts, mult, resistencias: actor.system?.tracos?.resistencias ?? {}, def: defensesOf(actor),
+    rdIgnorada: Math.max(0, ...rolls.map(r => Math.abs(Number(r.options?.rd) || 0))),
+    ctx: { ...ctx, magico, ignoraImunidade: forcedCrit(actor, ctx), aberrante: isAberrant(actor) },
+    chance: chance === undefined && mult > 0 ? chanceOnApply(actor, ctx, parts) : chance ?? null
+  });
+  return { out, ctx };
+}
+
+/** Quanto as rolagens tirariam do personagem, sem aplicar. `chance`: null para não contar as chances. */
+export const previewRolls = (actor, rolls, mult = 1, chance = null) => compute(actor, rolls, mult, { chance }).out;
+
+/** Motivos do último cálculo, para quem aplicou mostrar no cartão. */
+const lastNotes = new WeakMap();
+export const notesOf = actor => lastNotes.get(actor) ?? [];
+
+async function commit(actor, out, ctx, mult) {
+  const { pv, pm } = actor.system.attributes;
+  const loss = out.damage + out.loss;
+  const temp = Math.min(Number(pv.temp) || 0, loss);
+  const updates = {
+    'system.attributes.pv.temp': (Number(pv.temp) || 0) - temp + out.tempHP,
+    'system.attributes.pv.value': Math.clamp(pv.value + out.heal - (loss - temp), pv.min, pv.max),
+    'system.attributes.pm.temp': (Number(pm.temp) || 0) + out.tempMP,
+    'system.attributes.pm.value': Math.clamp(pm.value + out.manaGain, pm.min, pm.max)
+  };
+  await actor.update(updates, ctx.naoletal && loss > 0 ? { t20tkNaoLetal: true } : {});
+  const card = Object.fromEntries(Object.entries(out.byType).map(([k, v]) => [k, { value: v, vuln: 0, rd: 0, final: v }]));
+  await actor.displayDamageCard?.(card, { damage: out.damage, loss: out.loss, heal: out.heal, tempHP: out.tempHP, mana: 0, manaGain: out.manaGain, tempMP: out.tempMP }, mult);
+}
+
+/**
+ * Aplica as rolagens de um cartão como um acerto só. Com o cálculo completo desligado, uma por uma, como o sistema.
+ * `chance`: a do cartão; sem ela, usa (ou rola) a do ataque. Devolve as notas do cálculo.
+ */
+export async function applyRolls(actor, rolls, mult = 1, { chance } = {}) {
+  if (!damageOn() || rolls.length < 1) {
+    for (const r of rolls) await actor.applyDamageV2(r, mult);
+    return [];
+  }
+  // O tipo de cada termo vai escrito: juntas, as rolagens não herdam mais o tipo do primeiro termo.
+  const terms = rolls.flatMap((r, i) => {
+    const first = r.terms?.[0]?.options?.flavor;
+    return [...(i ? [{ operator: '+' }] : []), ...(r.terms ?? []).map(t => (t.operator ? { operator: t.operator } : { total: t.total, faces: t.faces, number: t.number, results: t.results, options: { ...(t.options ?? {}), flavor: t.options?.flavor ?? first } }))];
+  });
+  lastNotes.delete(actor);
+  await actor.applyDamageV2({ terms, options: { ...rolls[0].options, t20tkRolls: rolls, ...(chance !== undefined ? { t20tkChance: chance } : {}) } }, mult);
+  return notesOf(actor);
+}
+
+function replaceApplyDamageV2() {
+  const proto = CONFIG.Actor?.documentClass?.prototype;
+  if (!proto?.applyDamageV2 || proto.applyDamageV2.t20tkDano) return;
+  const original = proto.applyDamageV2;
+  const replaced = async function (roll, multiplier = 1, type = 'dano', ...rest) {
+    if (!damageOn()) return original.call(this, roll, multiplier, type, ...rest);
+    const { t20tkRolls, t20tkChance } = roll?.options ?? {};
+    let r;
+    try { r = compute(this, t20tkRolls ?? [roll], Number(multiplier), { type, chance: t20tkChance }); }
+    catch (error) {
+      log(error);
+      for (const one of t20tkRolls ?? [roll]) await original.call(this, one, multiplier, type, ...rest);
+      return undefined;
+    }
+    lastNotes.set(this, r.out.notes);
+    await commit(this, r.out, r.ctx, Number(multiplier));
+    // Pelos botões do sistema não há faixa com o motivo: vai num aviso para quem aplicou.
+    if (!t20tkRolls && r.out.notes.length) ui.notifications.info(`${this.name}: ${r.out.notes.join('; ')}.`);
+    return undefined;
+  };
+  replaced.t20tkDano = true;
+  proto.applyDamageV2 = replaced;
+}
+
+/* ---------- ignorar a fonte nos efeitos ---------- */
+
+/** O alvo ignora os efeitos desta mensagem? Devolve o motivo ou ''. */
+export function ignoresMessage(actor, message) {
+  if (!damageOn() || !actor || !message) return '';
+  const rolls = damageRolls(message);
+  const ctx = rolls[0]?.options?.[CTX] ?? {};
+  const types = [...new Set(partsOf(rolls).map(p => p.type))].filter(t => t in DAMAGE_TYPES);
+  return ignoresSource(defensesOf(actor), { tags: ctx.tags ?? sourceTags(messageItem(message.speakerActor, message)), types });
+}
+/** O alvo ignora a condição porque ignora a fonte dela? */
+export const ignoresStatus = (actor, id) => (damageOn() ? ignoresCondition(defensesOf(actor), id) : '');
+
+/* ---------- janela Defesas ---------- */
+
+const list = v => (Array.isArray(v) ? v : []).filter(k => k in DAMAGE_TYPES || k in SOURCE_TAGS);
+
+/** Troca as defesas escritas à mão. Aceita só parte dos campos. */
+export async function setDefenses(actor, data = {}) {
+  if (!actor?.isOwner) throw new Error('T20 Toolkit: só o dono da ficha ou o mestre muda as defesas.');
+  const cur = manualOf(actor);
+  const n = k => Math.max(0, Math.min(k === 'rdMagica' ? 999 : 100, Math.round(Number(data[k] ?? cur[k]) || 0)));
+  const next = {
+    fortificacao: n('fortificacao'), falha: n('falha'), falhaTudo: n('falhaTudo'), rdMagica: n('rdMagica'),
+    camuflagem: ['leve', 'total'].includes(data.camuflagem ?? cur.camuflagem) ? data.camuflagem ?? cur.camuflagem : '',
+    ignora: list(data.ignora ?? cur.ignora), semDano: list(data.semDano ?? cur.semDano).filter(k => k in DAMAGE_TYPES)
+  };
+  await actor.update({ [`flags.${MODULE_ID}.==${DEFENSES_FLAG}`]: next });
+  return next;
+}
+
+/** Resumo das defesas em linhas [rótulo, texto]. */
+export function defenseLines(actor) {
+  const d = defensesOf(actor), out = [];
+  const fort = fortTotal(d);
+  if (fort) out.push(['Fortificação', `${fort}%: ${d.fortificacao.map(f => `${f.label} ${f.value}%`).join(', ')}`]);
+  for (const m of missChances(d)) out.push(['Chance de falha', `${m.value}%: ${m.label}`]);
+  const ig = Object.entries(d.ignora);
+  if (ig.length) out.push(['Ignora a fonte inteira', ig.map(([k, why]) => `${tagLabel(k)} (${why})`).join(', ')]);
+  const zero = Object.entries(DAMAGE_TYPES).filter(([k]) => d.semDano[k] || actor?.system?.tracos?.resistencias?.[k]?.imunidade).map(([, l]) => l);
+  if (zero.length) out.push(['Ignora só o dano de', zero.join(', ')]);
+  if (d.rdMagica) out.push(['RD que ataque mágico ignora', String(d.rdMagica)]);
+  for (const r of d.rdContra) out.push([`RD ${r.value}`, r.label]);
+  return out;
+}
+
+export async function openDefenses(actor) {
+  if (!actor?.isOwner) throw new Error('T20 Toolkit: escolha uma ficha sua.');
+  const m = manualOf(actor);
+  const number = (name, label, hint) => `<div class="form-group"><label>${label}</label><input type="number" name="${name}" min="0" step="5" value="${Number(m[name]) || 0}"><p class="hint">${hint}</p></div>`;
+  const checks = (group, keys, on) => `<div class="t20tk-def-checks">${keys.map(k => `<label><input type="checkbox" name="${group}.${k}" ${on?.includes(k) ? 'checked' : ''}> ${escapeHtml(tagLabel(k))}</label>`).join('')}</div>`;
+  const found = defenseLines(actor);
+  const content = `<div class="t20tk-def">
+    <section><h4>Valendo agora</h4>${found.length ? `<dl>${found.map(([a, b]) => `<dt>${escapeHtml(a)}</dt><dd>${escapeHtml(b)}</dd>`).join('')}</dl>` : '<p class="hint">Nenhuma defesa especial encontrada na ficha.</p>'}</section>
+    <section><h4>Somar à mão</h4><p class="hint">Só o que o Toolkit não achou sozinho acima.</p>
+      ${number('fortificacao', 'Fortificação (%)', 'Chance de ignorar o dano adicional de crítico e furtivo.')}
+      ${number('falha', 'Chance de falha em ataques (%)', 'O ataque erra.')}
+      ${number('falhaTudo', 'Chance de falha em tudo (%)', 'Vale também para magias e efeitos.')}
+      <div class="form-group"><label>Camuflagem</label><select name="camuflagem">${[['', 'Nenhuma'], ['leve', 'Leve (20%)'], ['total', 'Total (50%)']].map(([v, l]) => `<option value="${v}" ${m.camuflagem === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${number('rdMagica', 'Parte da RD que é "/mágico"', 'Ataque mágico ignora esta parte da RD geral da ficha.')}</section>
+    <section><h4>Ignora só o dano de</h4><p class="hint">O dano vira zero, mas o resto do efeito acontece.</p>${checks('semDano', Object.keys(DAMAGE_TYPES), m.semDano)}</section>
+    <section><h4>Ignora a fonte inteira</h4><p class="hint">Nem dano nem efeito.</p>${checks('ignora', [...Object.keys(SOURCE_TAGS), ...Object.keys(DAMAGE_TYPES)], m.ignora)}</section>
+  </div>`;
+  const form = await toolkitDialog().prompt({
+    window: { title: `Defesas: ${actor.name}`, icon: 'fa-solid fa-shield-halved' }, content, rejectClose: false,
+    position: { width: Math.min(620, (globalThis.innerWidth || 1280) - 40) },
+    ok: { label: 'Salvar', callback: (_e, button) => [...button.form.elements].filter(e => e.name).map(e => [e.name, e.type === 'checkbox' ? e.checked : e.value]) }
+  });
+  if (!form) return null;
+  const get = k => form.find(([n]) => n === k)?.[1];
+  const on = g => form.filter(([n, v]) => v === true && n.startsWith(`${g}.`)).map(([n]) => n.slice(g.length + 1));
+  return setDefenses(actor, { fortificacao: get('fortificacao'), falha: get('falha'), falhaTudo: get('falhaTudo'), rdMagica: get('rdMagica'), camuflagem: get('camuflagem'), ignora: on('ignora'), semDano: on('semDano') });
+}
+
+/* ---------- instalar ---------- */
+
+let installed = false;
+/** No `setup`, antes de Ataques (que lê as rolagens já gravadas) e de Temporários (que embrulha o applyDamageV2). */
+export function installDano() {
+  if (installed) return;
+  installed = true;
+  replaceApplyDamageV2();
+  Hooks.on('preCreateChatMessage', (message, _data, _options, userId) => {
+    if (userId !== game.user?.id || !damageOn() || !message.flags?.tormenta20?.itemData) return;
+    try { const actor = message.speakerActor; stampRolls(message, actor, messageItem(actor, message)); } catch (error) { log(error); }
+  });
+}
+
+export { chanceText };
