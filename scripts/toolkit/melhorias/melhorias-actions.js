@@ -19,7 +19,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { installAcessorios, isEquipped as equipped } from './acessorios.js';
 import { installEncantosChat, storedSpell, storeSpell, clearStored } from './encantos-chat.js';
-import { escapeHtml } from '../core/t20.js';
+import { escapeHtml, hasPower } from '../core/t20.js';
 import { isActiveGM } from '../core/socket.js';
 import { hookName } from '../core/events-rules.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -29,6 +29,13 @@ import {
   touchesUpgrades, mergedUpgrades, stateOf, repriceUpgrades, priceBreakdown, extrasPrice, BOOK, enchantChanges, automatedEnchants, changesKey,
   materialChanges, automatedMaterial, materialItemPatch, materialNotes, BREATH_TYPES
 } from './melhorias-rules.js';
+
+import { installAtivacoes, itemActivations, postActivations } from './ativacoes.js';
+import { sneakFormulas } from '../combate/dano-actions.js';
+import { augmentEffects, innovations } from './compendio-actions.js';
+import {
+  isFxKind, extraItemFx, fxSig, itemUpgradePatch, fixedUpgradeChanges, skillInText, plainFx, innovationProblems, MAX_INNOVATIONS
+} from './efeitos-rules.js';
 
 const tib = v => `T$ ${(Number(v) || 0).toLocaleString('pt-BR')}`;
 const flat = obj => globalThis.foundry?.utils?.flattenObject?.(obj ?? {}) ?? obj ?? {};
@@ -76,6 +83,89 @@ export function wantedEnchantChanges(item) {
   return { uso: [...e.use, ...m.use], ficha: [...e.actor, ...m.actor] };
 }
 
+/* ---------- inovações e melhoria improvisada (Mestre de Armearia, Deuses de Arton) ---------- */
+
+const INO_FLAG = 'inovacoes';
+const IMPROV_FLAG = 'improviso';
+const listFlag = (item, k) => (Array.isArray(item?.flags?.[MODULE_ID]?.[k]) ? item.flags[MODULE_ID][k] : []);
+/** Inovações da arma ou da munição (as fixas e a improvisada nesta cena). */
+export const innovationsOf = item => [...new Set([...listFlag(item, INO_FLAG), item?.flags?.[MODULE_ID]?.[IMPROV_FLAG]?.inovacao].filter(Boolean))];
+export const improvisedOf = item => item?.flags?.[MODULE_ID]?.[IMPROV_FLAG] ?? null;
+const isFirearm = item => item?.system?.proficiencia === 'fogo' || /h[ií]brida/i.test(item?.system?.description?.value ?? '');
+
+/** Troca as inovações do item (até 4). */
+export async function setInnovations(item, keys = []) {
+  const list = [...new Set(keys)].filter(k => innovations().some(i => i.key === k));
+  const bad = innovationProblems(forgeCategory(item), list, innovations(), { fogo: isFirearm(item) });
+  if (bad.length) throw new Error(bad.join(' '));
+  return item.update({ [`flags.${MODULE_ID}.${INO_FLAG}`]: list });
+}
+
+/**
+ * Improvisar o Progresso: 2 PM por uma melhoria (menos material especial) e +2 PM por uma inovação, até o fim da cena,
+ * numa arma de fogo empunhada. Não contam no limite nem no preço do item.
+ */
+export async function improvise(item, { melhoria = '', inovacao = '', pagar = true } = {}) {
+  const actor = item?.actor;
+  if (!actor?.isOwner) throw new Error('T20 Toolkit: só quem controla a ficha improvisa.');
+  if (!melhoria) throw new Error('Escolha a melhoria.');
+  if (improvisedOf(item)) throw new Error(`${item.name} já tem uma melhoria improvisada nesta cena.`);
+  const cost = pagar ? 2 + (inovacao ? 2 : 0) : 0;
+  const pm = actor.system?.attributes?.pm ?? {};
+  if ((Number(pm.value) || 0) + (Number(pm.temp) || 0) < cost) throw new Error(`${actor.name} precisa de ${cost} PM.`);
+  if (cost) await actor.spendMana(cost, 0, false);
+  await item.update({ [`flags.${MODULE_ID}.${IMPROV_FLAG}`]: { melhoria, inovacao } });
+  return improvisedOf(item);
+}
+
+/** Fim da cena: tira as melhorias improvisadas. */
+async function endImprovised(actors) {
+  for (const actor of actors) for (const item of actor?.items ?? []) if (improvisedOf(item)) await item.update({ [`flags.${MODULE_ID}.-=${IMPROV_FLAG}`]: null });
+}
+
+/** Efeito de uma melhoria do sistema (CONFIG.T20.upgrades), para a improvisada. */
+function systemUpgradeFx(key) {
+  const fx = CONFIG.T20.upgrades?.weapon?.[key] ?? CONFIG.T20.upgrades?.general?.[key];
+  return fx ? [{ ...plainFx(fx), name: game.i18n.localize(fx.name ?? '') }] : [];
+}
+
+/** Efeitos extras do item (efeitos-rules.js): { kind: efeito }. */
+export function wantedExtras(item) {
+  const cat = forgeCategory(item);
+  if (!cat || !item.system?.enableAutoUpgrades) return {};
+  const st = currentUpgrades(item), improv = improvisedOf(item)?.melhoria ?? '';
+  let library = augmentEffects(), upgrades = st.upgrades;
+  if (improv && !upgrades.includes(improv)) {
+    if (!library.has(improv)) library = new Map([...library, [`mel-${improv}`, systemUpgradeFx(improv)]]);
+    upgrades = [...upgrades, library.has(`mel-${improv}`) ? `mel-${improv}` : improv];
+  }
+  const ctx = { furtivo: st.enchants.includes('assassin') ? sneakFormulas(item.actor)[0] ?? '' : '', ataqueExtra: !!item.actor && hasPower(item.actor, 'Ataque Extra') };
+  return Object.fromEntries(extraItemFx(cat, { upgrades, enchants: st.enchants, inovacoes: innovationsOf(item) }, library, ctx).map(f => [f.kind, f]));
+}
+
+function extraData(item, f) {
+  return {
+    name: f.name, img: f.img || item.img, origin: item.uuid, changes: f.changes, statuses: f.statuses, duration: f.duration,
+    disabled: f.onuse ? !f.on : f.off, transfer: f.transfer, description: f.description,
+    flags: { tormenta20: { durationScene: false, ...f.flags, onuse: f.onuse, ...(f.custo ? { custo: String(f.custo) } : {}) }, [MODULE_ID]: { [FX_FLAG]: f.kind, sig: fxSig(f) } }
+  };
+}
+
+/** Mudanças que o efeito da melhoria do sistema deveria ter, para as que vêm erradas (Discreto, Delicada, Aprimorado). */
+function systemFixes(item) {
+  if (!item.system?.enableAutoUpgrades) return [];
+  const out = [];
+  for (const doc of [item, item.actor]) for (const e of doc?.effects ?? []) {
+    const up = e.flags?.tormenta20?.upgrade;
+    if (!up || (doc !== item && e.origin !== item.uuid)) continue;
+    const skill = up === 'enhanced' ? skillInText(`${item.name} ${item.system?.description?.value ?? ''}`, skillLabels()) : '';
+    const want = fixedUpgradeChanges(up, { skill });
+    if (want && changesKey(want) !== changesKey(e.changes)) out.push({ doc, id: e.id, changes: want });
+  }
+  return out;
+}
+const skillLabels = () => Object.fromEntries(Object.entries(CONFIG.T20.pericias ?? {}).map(([k, v]) => [k, game.i18n.localize(typeof v === 'string' ? v : v?.label ?? '')]));
+
 /** Opções do material (efeitos de uso à parte): { 'opcao-<id>': option }. */
 export function wantedMaterialOptions(item) {
   const cat = forgeCategory(item);
@@ -87,7 +177,7 @@ const optionSig = o => `${changesKey(o.changes)}|${o.custo}|${o.spell}`;
 
 /** Efeitos do Toolkit no próprio item (qualquer origem: o item pode ter vindo de outra ficha) ou no personagem (origem = o item). */
 const ownFx = (doc, item, kind) => (doc?.effects?.filter(e => e.flags?.[MODULE_ID]?.[FX_FLAG] === kind && (doc === item || e.origin === item.uuid)) ?? []);
-const optionKinds = doc => (doc?.effects ?? []).map(e => e.flags?.[MODULE_ID]?.[FX_FLAG]).filter(k => typeof k === 'string' && k.startsWith('opcao-'));
+const optionKinds = doc => (doc?.effects ?? []).map(e => e.flags?.[MODULE_ID]?.[FX_FLAG]).filter(k => isFxKind(k));
 
 /** Os efeitos do Toolkit batem com os encantos e o material? */
 export function enchantEffectsInSync(item) {
@@ -98,22 +188,24 @@ export function enchantEffectsInSync(item) {
     return have.length === 1 && have[0].flags[MODULE_ID].sig === changesKey(changes);
   });
   if (!fixed) return false;
-  const opts = wantedMaterialOptions(item);
+  const extras = wantedExtras(item);
+  const opts = { ...wantedMaterialOptions(item), ...extras };
   const kinds = new Set([...Object.keys(opts), ...optionKinds(item)]);
   for (const kind of kinds) {
     const have = ownFx(item, item, kind);
     if (!opts[kind]) { if (have.length) return false; continue; }
-    if (have.length !== 1 || have[0].flags[MODULE_ID].sig !== optionSig(opts[kind])) return false;
+    if (have.length !== 1 || have[0].flags[MODULE_ID].sig !== (extras[kind] ? fxSig(extras[kind]) : optionSig(opts[kind]))) return false;
   }
-  return materialItemInSync(item);
+  return !systemFixes(item).length && materialItemInSync(item);
 }
 
 function effectData(item, kind, changes, names) {
-  const use = kind === 'uso';
+  const use = kind === 'uso', ammo = use && forgeCategory(item) === 'municao';
+  // Munição não é usada direto: o bônus aparece (desmarcado) no ataque de quem a carrega, como nas melhorias do sistema.
   return {
-    name: `${KIND_LABEL[kind]}: ${names}`, img: item.img, origin: item.uuid, changes, disabled: false, transfer: !use,
+    name: `${KIND_LABEL[kind]}: ${names}`, img: item.img, origin: item.uuid, changes, disabled: ammo, transfer: !use || ammo,
     description: use ? 'Bônus fixos dos encantos e do material da arma (T20 Toolkit).' : 'Bônus fixos dos encantos e do material do item (T20 Toolkit).',
-    flags: { tormenta20: { onuse: use, self: use, durationScene: false }, [MODULE_ID]: { [FX_FLAG]: kind, sig: changesKey(changes) } }
+    flags: { tormenta20: { onuse: use, self: use && !ammo, attack: ammo, durationScene: false }, [MODULE_ID]: { [FX_FLAG]: kind, sig: changesKey(changes) } }
   };
 }
 
@@ -138,15 +230,16 @@ function automatedNames(item, cat) {
 /* ---------- material no próprio item (Mitral) ---------- */
 
 const BASE_FLAG = 'materialBase';
-const ITEM_PATHS = { espacos: 'system.espacos', penalidade: 'system.armadura.penalidade', maxAtr: 'system.armadura.maxAtr' };
-const itemValues = item => ({ espacos: item.system?.espacos, penalidade: item.system?.armadura?.penalidade, maxAtr: item.system?.armadura?.maxAtr });
+const ITEM_PATHS = { alcance: 'system.alcance', espacos: 'system.espacos', penalidade: 'system.armadura.penalidade', maxAtr: 'system.armadura.maxAtr' };
+const itemValues = item => ({ alcance: item.system?.alcance, espacos: item.system?.espacos, penalidade: item.system?.armadura?.penalidade, maxAtr: item.system?.armadura?.maxAtr });
 
 /** Valores que o item deve ter agora e a base guardada: { want, base, orig }. */
 function materialItemState(item) {
   const base = item.flags?.[MODULE_ID]?.[BASE_FLAG] ?? null;
-  const orig = base ?? itemValues(item);
-  const cat = forgeCategory(item);
-  const want = cat && item.system?.enableAutoUpgrades ? materialItemPatch(cat, currentUpgrades(item).material, orig) : {};
+  const orig = { ...itemValues(item), ...(base ?? {}) };
+  const cat = forgeCategory(item), st = currentUpgrades(item);
+  const want = cat && item.system?.enableAutoUpgrades
+    ? itemUpgradePatch(cat, { ...st, upgrades: [...st.upgrades, improvisedOf(item)?.melhoria].filter(Boolean) }, { ...orig, proposito: item.system?.proposito }, materialItemPatch(cat, st.material, orig)) : {};
   return { want, base, orig };
 }
 
@@ -155,7 +248,7 @@ export function materialItemInSync(item) {
   const { want, base } = materialItemState(item);
   const now = itemValues(item);
   if (!Object.keys(want).length) return !base;
-  return !!base && Object.entries(want).every(([k, v]) => Number(now[k]) === v);
+  return !!base && Object.entries(want).every(([k, v]) => String(now[k]) === String(v));
 }
 
 /** Põe no item os valores do material, ou devolve os originais quando o material sai. */
@@ -197,16 +290,19 @@ export async function syncEnchantEffects(item) {
   for (const [kind, changes] of Object.entries(want)) {
     await redo(kind, changes.length ? effectData(item, kind, changes, names) : null, fx => fx.flags[MODULE_ID].sig === changesKey(changes));
   }
-  const opts = wantedMaterialOptions(item);
+  const extras = wantedExtras(item);
+  const opts = { ...wantedMaterialOptions(item), ...extras };
   for (const kind of new Set([...Object.keys(opts), ...optionKinds(item)])) {
     const o = opts[kind];
+    if (extras[kind]) { await redo(kind, extraData(item, o), fx => fx.flags[MODULE_ID].sig === fxSig(o)); continue; }
     await redo(kind, o ? optionData(item, kind, o) : null, fx => fx.flags[MODULE_ID].sig === optionSig(o));
   }
+  for (const f of systemFixes(item)) await f.doc.updateEmbeddedDocuments('ActiveEffect', [{ _id: f.id, changes: f.changes }]);
   await syncMaterialItem(item);
   return made;
 }
 
-const ENCHANT_PATHS = ['system.upgrades', 'system.enableAutoUpgrades', 'system.criticoM', `flags.${MODULE_ID}.${BREATH_FLAG}`];
+const ENCHANT_PATHS = ['system.upgrades', 'system.enableAutoUpgrades', 'system.criticoM', `flags.${MODULE_ID}.${BREATH_FLAG}`, `flags.${MODULE_ID}.${INO_FLAG}`, `flags.${MODULE_ID}.${IMPROV_FLAG}`, `flags.${MODULE_ID}.-=${IMPROV_FLAG}`];
 function onUpdateItem(item, changes, options, userId) {
   if (userId !== game.user?.id || !forgeCategory(item)) return;
   const keys = Object.keys(flat(changes));
@@ -215,7 +311,7 @@ function onUpdateItem(item, changes, options, userId) {
 }
 function onCreateItem(item, options, userId) {
   const st = currentUpgrades(item);
-  if (userId !== game.user?.id || !item.actor || !forgeCategory(item) || (!st.enchants.length && !st.material)) return;
+  if (userId !== game.user?.id || !item.actor || !forgeCategory(item) || (!st.enchants.length && !st.material && !st.upgrades.length && !innovationsOf(item).length)) return;
   if (enchantEffectsInSync(item)) return;
   syncEnchantEffects(item).catch(e => console.error('[T20 Toolkit] Encantos:', e));
 }
@@ -270,6 +366,8 @@ export function panelHTML(item, { editable = false } = {}) {
     ${d.automated.length && d.auto ? `<p class="t20tk-mel-note"><i class="fa-solid fa-wand-magic-sparkles" inert></i> Efeito automático: ${d.automated.map(escapeHtml).join(', ')}.</p>` : ''}
     ${d.reminders.map(r => `<p class="t20tk-mel-note"><i class="fa-solid fa-circle-info" inert></i> Lembrete: ${escapeHtml(r)}</p>`).join('')}
     ${breathHTML(item, d, editable)}
+    ${innovationHTML(item, d, editable)}
+    ${editable && item.actor && itemActivations(item).length ? '<p class="t20tk-mel-note"><button type="button" data-t20tk-ativar>Ativar encantos</button></p>' : ''}
     ${d.problems.map(p => `<p class="t20tk-mel-warn"><i class="fa-solid fa-triangle-exclamation" inert></i> ${escapeHtml(p)}</p>`).join('')}
     ${d.differs ? `<p class="t20tk-mel-note">Preço na ficha: ${tib(d.price)}.${editable ? ` <button type="button" data-t20tk-price>Usar ${tib(d.total)}</button>` : ''}</p>` : ''}
     ${casterHTML(item, d, editable)}
@@ -283,6 +381,26 @@ function breathHTML(item, d, editable) {
   const cur = breathOf(item);
   if (!editable) return cur ? `<p class="t20tk-mel-note">Sopro do dragão: ${escapeHtml(DMG_LABEL[cur] ?? cur)}.</p>` : '';
   return `<p class="t20tk-mel-note">Sopro do dragão: <select data-t20tk-breath aria-label="Tipo do sopro do dragão"><option value="">—</option>${BREATH_TYPES.map(t => `<option value="${t}" ${cur === t ? 'selected' : ''}>${escapeHtml(DMG_LABEL[t] ?? t)}</option>`).join('')}</select></p>`;
+}
+
+/** Inovações (Mestre de Armearia) e a melhoria improvisada na cena. */
+function innovationHTML(item, d, editable) {
+  const known = innovations().filter(i => i.cat === d.cat && (d.cat !== 'arma' || isFirearm(item) || i.key === 'ino-camara-de-bala'));
+  const cur = listFlag(item, INO_FLAG), improv = improvisedOf(item);
+  const label = k => innovations().find(i => i.key === k)?.label ?? k;
+  const out = [];
+  if (cur.length || (editable && known.length)) {
+    out.push(editable
+      ? `<details class="t20tk-mel-ino" ${cur.length ? 'open' : ''}><summary>Inovações (${cur.length} de ${MAX_INNOVATIONS})</summary>${known.map(i => `<label title="${escapeHtml(i.note)}"><input type="checkbox" value="${i.key}" data-t20tk-ino ${cur.includes(i.key) ? 'checked' : ''}> ${escapeHtml(i.label)}</label>`).join('')}</details>`
+      : `<p class="t20tk-mel-note">Inovações: ${cur.map(k => escapeHtml(label(k))).join(', ')}.</p>`);
+  }
+  if (improv) out.push(`<p class="t20tk-mel-note">Improvisado até o fim da cena: ${escapeHtml(upgradeLabel(d.cat, improv.melhoria))}${improv.inovacao ? ` e ${escapeHtml(label(improv.inovacao))}` : ''}.</p>`);
+  else if (editable && d.cat === 'arma' && isFirearm(item) && item.actor && hasPower(item.actor, 'Improvisar o Progresso')) {
+    const ups = Object.entries(CONFIG.T20.weaponUpgrades ?? {}).filter(([k]) => k && k !== 'specialmaterial' && !d.state.upgrades.includes(k));
+    out.push(`<p class="t20tk-mel-note">Improvisar o Progresso: <select data-t20tk-improv-up aria-label="Melhoria improvisada">${ups.map(([k, v]) => `<option value="${k}">${escapeHtml(game.i18n.localize(v))}</option>`).join('')}</select>
+      <select data-t20tk-improv-ino aria-label="Inovação improvisada"><option value="">Sem inovação</option>${known.filter(i => !cur.includes(i.key)).map(i => `<option value="${i.key}">${escapeHtml(i.label)} (+2 PM)</option>`).join('')}</select> <button type="button" data-t20tk-improv>Aplicar (2 PM)</button></p>`);
+  }
+  return out.join('');
 }
 
 /** Conjuradora: a magia guardada e o seletor para guardar uma da ficha. */
@@ -317,6 +435,17 @@ export function onRenderItemSheet(app, html) {
   box?.querySelector('[data-t20tk-base]')?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); } });
   box?.querySelector('[data-t20tk-price]')?.addEventListener('click', ev => { ev.preventDefault(); applyUpgradePrice(item); });
   box?.querySelector('[data-t20tk-breath]')?.addEventListener('change', ev => { ev.stopPropagation(); item.setFlag(MODULE_ID, BREATH_FLAG, ev.currentTarget.value); });
+  box?.querySelector('[data-t20tk-ativar]')?.addEventListener('click', ev => { ev.preventDefault(); postActivations(item); });
+  const fail = error => ui.notifications.warn(error.message);
+  for (const c of box?.querySelectorAll('[data-t20tk-ino]') ?? []) c.addEventListener('change', ev => {
+    ev.stopPropagation();
+    setInnovations(item, [...box.querySelectorAll('[data-t20tk-ino]:checked')].map(x => x.value)).catch(error => { c.checked = !c.checked; fail(error); });
+  });
+  for (const s of box?.querySelectorAll('[data-t20tk-improv-up], [data-t20tk-improv-ino]') ?? []) s.addEventListener('change', ev => ev.stopPropagation());
+  box?.querySelector('[data-t20tk-improv]')?.addEventListener('click', ev => {
+    ev.preventDefault();
+    improvise(item, { melhoria: box.querySelector('[data-t20tk-improv-up]').value, inovacao: box.querySelector('[data-t20tk-improv-ino]').value }).catch(fail);
+  });
   box?.querySelector('[data-t20tk-caster-clear]')?.addEventListener('click', ev => { ev.preventDefault(); clearStored(item); });
   box?.querySelector('[data-t20tk-caster-store]')?.addEventListener('click', ev => {
     ev.preventDefault();
@@ -383,6 +512,11 @@ export function installMelhorias() {
   Hooks.on('updateItem', (item, changes, _options, userId) => warnMagicLimit(item, changes, userId));
   Hooks.on('preCreateActiveEffect', effect => { if (getTableRules().polishedRound && isPolished(effect) && !polishedActive(effect.parent?.actor)) effect.updateSource({ disabled: true }); });
   Hooks.on(hookName('roundStart'), p => { if (p?.writer) syncPolished(combatActors(p.combat), p.round).catch(logPolished); });
+  Hooks.on(hookName('sceneEnd'), p => {
+    if (!p?.writer) return;
+    const tokens = [...(canvas?.scene?.tokens ?? [])].map(t => t.actor);
+    endImprovised(new Set([...(game.actors ?? []), ...tokens].filter(Boolean))).catch(e => console.error('[T20 Toolkit] Improviso:', e));
+  });
   Hooks.on(hookName('combatEnd'), p => { if (p?.writer) syncPolished(combatActors(p.combat), 0).catch(logPolished); });
   Hooks.once('ready', () => {
     if (isActiveGM()) syncPolished([...(game.actors ?? [])].filter(a => a.hasPlayerOwner && !polishedActive(a)), 0).catch(logPolished);
@@ -392,5 +526,6 @@ export function installMelhorias() {
   Hooks.on('updateItem', onUpdateItem);
   Hooks.on('createItem', onCreateItem);
   installEncantosChat();
+  installAtivacoes();
   installAcessorios();
 }

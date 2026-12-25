@@ -21,6 +21,7 @@ import { registerOpcionaisSettings } from './dragao/opcionais-settings.js';
 import { registerCampanhaSettings } from './campanha/campanha-settings.js';
 import { registerTestesSettings, installTestes } from './testes/testes-actions.js';
 import { registerCondicoesSettings, installCondicoes } from './condicoes/condicoes-actions.js';
+import { registerDanoSettings, installDano } from './combate/dano-actions.js';
 import { registerAtaquesSettings, installAtaques } from './ataques/ataques-actions.js';
 import { registerMagiasSettings, installMagias } from './magias/magias-actions.js';
 import { registerRegistroSettings } from './poderes/registro.js';
@@ -145,6 +146,7 @@ if (globalThis.Hooks?.once) {
     registerEventsSettings();
     registerTestesSettings();
     registerCondicoesSettings();
+    registerDanoSettings();
     registerAtaquesSettings();
     registerMagiasSettings();
     registerRegistroSettings();
@@ -185,6 +187,7 @@ if (globalThis.Hooks?.once) {
     installEvents(); installCastingGuard(); installDirectUse();
     try { installTestes(); } catch(error) { console.error('[T20 Toolkit] Testes:',error); }
     try { installCondicoes(); } catch(error) { console.error('[T20 Toolkit] Condições:',error); }
+    try { installDano(); } catch(error) { console.error('[T20 Toolkit] Dano:',error); }
     try { installAtaques(); } catch(error) { console.error('[T20 Toolkit] Ataques:',error); }
     try { installMagias(); } catch(error) { console.error('[T20 Toolkit] Magias:',error); }
     try { installMestre(); } catch(error) { console.error('[T20 Toolkit] Painel do Mestre:',error); }
@@ -199,6 +202,8 @@ if (globalThis.Hooks?.once) {
     import('./fabricacao/ajudas-actions.js').then(m=>m.installAjudas()).catch(error=>console.error('[T20 Toolkit] Ajudas entre aventuras:',error));
     import('./fabricacao/entreaventuras-actions.js').then(m=>m.installEntreAventuras()).catch(error=>console.error('[T20 Toolkit] Tempo entre aventuras:',error));
     import('./melhorias/melhorias-actions.js').then(m=>m.installMelhorias()).catch(error=>console.error('[T20 Toolkit] Melhorias:',error));
+    import('./mestre/maldicoes-actions.js').then(m=>m.installMaldicoes()).catch(error=>console.error('[T20 Toolkit] Maldições:',error));
+    import('./combate/dano-ferramentas.js').then(m=>m.installDanoFerramentas()).catch(error=>console.error('[T20 Toolkit] Defesas:',error));
     import('./golpe/golpe-actions.js').then(m=>m.installGolpe()).catch(error=>console.error('[T20 Toolkit] Golpe Pessoal:',error));
     import('./poderes/poderes-actions.js').then(m=>m.installPoderes()).catch(error=>console.error('[T20 Toolkit] Poderes:',error));
     import('./distincoes/distincoes-actions.js').then(m=>m.installDistincoes()).catch(error=>console.error('[T20 Toolkit] Distinções:',error));

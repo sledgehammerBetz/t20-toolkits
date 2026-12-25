@@ -18,13 +18,14 @@ import { duplicateCount, removeDuplicates } from '../planner/duplicates.js';
 import {
   TOOLKIT_PRESETS, getToolkitTheme, getToolkitPreset, getToolkitThemeChoice, setToolkitPreset, setToolkitTheme,
   paintTheme, openAppearance
-} from '../ui/theme-controller.js';
+} from '../ui/theme-controller.js';
+
 import { toolkitDialog } from '../ui/dialog.js';
 import { captureState, restoreState } from '../ui/render.js';
 import { tempLines, clearTemp } from '../core/temporarios.js';
 import { offerUndo, mountUndo } from '../ui/undo-toast.js';
 import { useState, SETTING_USES } from '../poderes/registro.js';
-import { applyCondition, removeCondition, SYSTEM_CONDITIONS, DAY_FLAG } from '../condicoes/condicoes-actions.js';
+import { applyCondition, removeCondition, SYSTEM_CONDITIONS, DAY_FLAG, remainingOf } from '../condicoes/condicoes-actions.js';
 import { EXPIRY_FLAG } from '../core/expiry.js';
 import { pmLimit, baseCastCost } from '../magias/magias-rules.js';
 import { defyLimit } from '../combate/morte-actions.js';
@@ -319,6 +320,8 @@ export function makeFichaSheet(Base) {
       const statuses = new Set(SYSTEM_CONDITIONS);
       const named = id => { const s = (CONFIG.statusEffects ?? []).find(x => x.id === id); return s?.name ? game.i18n.localize(s.name) : id; };
       const dur = e => {
+        const left = remainingOf(e);
+        if (left) return left;
         const d = e._source?.duration ?? e.duration ?? {};
         return effectDuration({
           rounds: d.rounds, turns: d.turns, seconds: d.seconds, scene: !!e.flags?.tormenta20?.durationScene,

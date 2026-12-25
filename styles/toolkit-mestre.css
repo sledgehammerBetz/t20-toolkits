@@ -90,3 +90,17 @@
 .t20tk-dialog .t20tk-tool-card em { color: var(--t20-warning); font-style: normal; font-weight: 700; }
 .t20tk-dialog .t20tk-tool-card:disabled { cursor: not-allowed; opacity: .65; }
 .t20tk-dialog .t20tk-tools-none { margin: 0; color: var(--t20-text-secondary); }
+
+/* Janela Defesas */
+.t20tk-def { display: grid; gap: 12px; max-height: 70vh; overflow-y: auto; }
+.t20tk-def h4 { margin: 0 0 4px; }
+.t20tk-def dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.t20tk-def dt { font-weight: 700; }
+.t20tk-def dd { margin: 0; }
+.t20tk-def-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
+.t20tk-def-checks label { display: flex; align-items: center; gap: 4px; }
+/* Duração escolhida no menu de condições do token */
+.t20tk-hud-dur { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 2px 4px; font-size: 12px; }
+.t20tk-hud-dur select { flex: 1; min-width: 0; height: 24px; }
+/* Inovações na aba de melhorias */
+.t20tk-mel-ino label { display: flex; align-items: center; gap: 6px; }
