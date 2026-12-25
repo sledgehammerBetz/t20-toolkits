@@ -130,7 +130,9 @@ Teste de Ofício e matéria-prima (um terço do preço). O topo mostra os Ofíci
 
 ![Fabricação, receitas](img/fabricacao-receitas.webp)
 
-Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance de passar), a quantidade, a penalidade sem instrumentos, o custo e o tempo.
+**Avariar/Destruir**, na Forja, marca um item avariado (−5 com a arma, ou −5 na Defesa da armadura ou do escudo); de novo, o item é destruído. Consertar tira a condição (Ameaças de Arton p. 375).
+
+Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance de passar), a quantidade, a penalidade sem instrumentos, o custo e o tempo. Com a regra opcional **Fabricação acelerada** ligada (Regras da mesa), aparece também **Tempo menor**: −5 no teste para um dia virar uma hora. Na Forja, uma semana vira um dia e um mês vira uma semana.
 
 ![Diálogo de fabricar](img/fabricacao-dialogo-fabricar.webp)
 
@@ -138,7 +140,7 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 ![Fabricação, poções e pergaminhos](img/fabricacao-pocoes-e-pergaminhos.webp)
 
-**Forja:** aprimore um item da ficha ou forje um novo, escolhendo melhorias (Fabricar Item Superior), material especial e encantos (Fabricar Item Mágico). Com a Biblioteca de Arton, entram os materiais do Ameaças de Arton, o metal arco-íris e os que o sistema não tem (aço sillariano, vidro selentino, gorádio e outros). Vestuário também aceita material especial.
+**Forja:** aprimore um item da ficha ou forje um novo, escolhendo melhorias (Fabricar Item Superior), material especial e encantos (Fabricar Item Mágico). Com a Biblioteca de Arton, entram os materiais do Ameaças de Arton, o metal arco-íris e os que o sistema não tem (aço sillariano, vidro selentino, gorádio e outros). Vestuário também aceita material especial. Quem é treinado no Ofício do item fabrica a versão comum, sem melhorias, sem precisar de poder. **Consertar…** faz o teste para recuperar um item destruído (uma hora e um décimo do preço por tentativa).
 
 ![Fabricação, forja](img/fabricacao-forja.webp)
 
@@ -148,15 +150,29 @@ Ao fabricar, a janela mostra a CD, o teste (rolar ou Escolher 10, com a chance d
 
 ![Fabricação, lista](img/fabricacao-lista.webp)
 
-**Refeições:** os pratos especiais do inventário com o benefício de cada um. **Comer** aplica o efeito do dia; **Novo dia** encerra as refeições.
+**Refeições:** os pratos especiais do inventário com o benefício de cada um. **Comer** aplica o efeito do dia (os bônus fixos, como +2 em Percepção do bolo de cenoura, entram na ficha); **Bom de Garfo** permite dois pratos; **Novo dia** encerra as refeições.
+
+**Descanso:** o descanso do sistema (na ficha, no Grupo ou no Painel do Mestre) passa a olhar as habilidades de cada um. Golem e osteon ficam sempre em condição normal e não aproveitam comida; **Pajem** e **Estoico** sobem uma categoria; **Descanso Natural** faz o relento valer como confortável; **Vida Rústica** e **Rato das Ruas** (goblin) nunca ficam abaixo do nível; **Paranoico** e **Sono Ruim** descem uma categoria; dormir só de **Camisolão** vira luxuosa; **Sono Reparador** e **Igual ao Lar** (deuses menores) somam em PV ou em PM, no que ainda for faltar. Escolha a condição do lugar, sem compensar à mão: o cartão diz o que mudou. Cuidados prolongados somam 1 PV por nível, como no livro (o sistema dobrava a recuperação).
 
 ![Fabricação, refeições](img/fabricacao-refeicoes.webp)
+
+**Trabalho:** ganhar dinheiro com perícias. **Sustento** (uma semana, Ofício), **Apresentação** (um dia, Atuação), **Apostar** (uma noite, Jogatina) e **Noite de wyrt** (Vectora, com blefe ou trapaça) fazem o teste, calculam o ganho pela tabela do livro e mexem no dinheiro da ficha. Quem tem **Punguista**, **Apostador**, **Riqueza** (nobre) ou **Título** ganha o quadro do poder; Riqueza e Título valem uma vez por aventura.
+
+**Serviços**, na mesma aba: **Estadia** (paga a noite, com ou sem curandeiro, e já faz o descanso na condição do quarto), **Viagem e mensagens** (preço por quilômetro), **Curandeiro** e **Magia encomendada** (T$ 10 × PM²). **Pequenos luxos** (Heróis de Arton p. 239), como banho quente, instrução marcial e ópera, e os ritos do templo (cerimônia e sacramento, Deuses de Arton p. 54), cobram o preço e põem o benefício na ficha pelo prazo certo. Quem descansa de armadura pesada equipada fica fatigado por um dia.
+
+**Tempo entre aventuras**, na mesma aba, um mês cada: **Custo de vida**, **Treinamento** (três testes de atributo; o benefício sai ao subir de nível) e **Busca** (três perícias, com recompensas e castigos sorteados; Abalo e Ferimento saem em *Fim da aventura*). Com o poder **Aventureiro Inquieto**, a primeira falha da busca é rolada de novo e cada recompensa ou castigo é escolhido entre dois sorteios.
+
+**Contatos e preparos**, na mesma aba: mercenários por uma cena, extrair recursos de criatura, interrogar e rastrear, medicina (JdA p. 117) e casamento, com a reserva de PM do casal. Aparecem também os botões dos poderes que a ficha tem, como Antigo Mestre, Rebelde Agitador, Receptador das Nuvens e Flecha da Morte.
+
+**Deus menor** (Deuses de Arton p. 233), na mesma aba, com a regra **Jogar como deus menor** ligada: buscas para subir o status divino e receber dádivas, e o desafio divino de cada tempo entre aventuras. As dádivas numéricas entram na ficha; as outras ficam como texto.
 
 ## Automações
 
 Os contadores das automações e os efeitos temporários que o Toolkit pôs: Marca da Presa, Sangue dos Inimigos, Sanguinário, Combinações, PM do Golpe Pessoal na rodada, venenos, usos por rodada, cena ou dia, e as magias com duração ou sustentadas. Tudo some sozinho no turno certo.
 
 As abas **Todos**, **Meus** e **Nos inimigos** filtram a lista; o topo conta quantos efeitos expiram logo. Em cada linha, **Corrigir** abre um campo para o número certo, e dá para esquecer um contador ou encerrar um efeito em todos os alvos. **Encerrar todos os efeitos** limpa tudo de uma vez.
+
+**Devoção:** cada devoto tem a linha **Obrigações**. **Violou** zera os PM e prende a recuperação até o dia seguinte; de novo na mesma aventura, até **Cumprir** a penitência (T$ 100 por nível ou uma missão). O mestre pode **Liberar os PM**. Devoto de **deus menor** em classe divina recebe na ficha os PM do lugar do segundo poder concedido (1 + status do deus, até o nível), e as magias divinas param no círculo igual ao status.
 
 ![Automações](img/automacoes.webp)
 
@@ -200,7 +216,9 @@ Com o **troco realista** (Regras da mesa, ligado por padrão) o dia a dia é em 
 
 ![Loja, vender](img/loja-vender.webp)
 
-**Balcão:** compras e vendas juntas, com o saldo. **Barganhar** faz o teste de Diplomacia contra a Vontade do negociante.
+**Procurar itens raros** (aba Mestre, desligado de início): arma de fogo, item superior ou mágico pede Investigação CD 20 a 40 antes de ir ao balcão. Quem falha não acha o item até o fim da aventura (Atlas de Arton p. 169). Com um **Setor de Vectora** escolhido, vale a regra de Uma Visita a Vectora (p. 9): quem acha recebe de −30% a +60% no preço, a especialização do setor vale +5 ou −5, e dá para procurar de novo. O preço ajustado aparece no carrinho.
+
+**Balcão:** compras e vendas juntas, com o saldo. **Barganhar** faz o teste de Diplomacia contra a Vontade do negociante. O mestre pode ligar a **Barganha intensa** na aba Mestre (regra da cidade de Aslavi, em Coração de Rubi): o preço muda 15% ou 30%, mas quem perde por 5 ou mais é enganado.
 
 ![Loja, balcão](img/loja-balcao.webp)
 
@@ -228,7 +246,7 @@ O mestre escolhe quanto cada jogador vê de **PV e PM dos colegas** (números, s
 
 ![Grupo, laços](img/grupo-lacos.webp)
 
-**Tesouro:** escolha o ND, o tipo e quantas criaturas, e role a Tabela 8-1 (JdA p. 328). O resultado vai para o estoque ou para uma ficha.
+**Tesouro:** escolha o ND, o tipo e quantas criaturas, e role a Tabela 8-1 (JdA p. 328). O resultado vai para o estoque ou para uma ficha. **Dinheiro Atrai Dinheiro** soma 5% por membro com o poder, a partir de dois (Heróis de Arton p. 94). Se alguém do grupo tem **Armas e Espólios**, cada coluna sai duas vezes e você escolhe; com **Toque de Esmeralda**, cada riqueza sai duas vezes e fica a melhor (Guia de Deuses Menores).
 
 O mestre escolhe **como rolar**: tudo de uma vez ou **passo a passo**, um dado por vez (dinheiro, itens, tipo, melhorias, riquezas). No passo a passo, quem rola pode ser o mestre, na própria janela, ou um jogador: ele recebe uma janela com o botão Rolar e a rolagem aparece no chat. O mestre pode rolar no lugar de quem demorar ou cancelar.
 
@@ -244,7 +262,7 @@ Pelas regras de Heróis de Arton (p. 244–251).
 
 ![Bases, visão geral](img/bases-visao-geral.webp)
 
-**Cômodos:** os construídos (danificar, demolir, escolher quem dorme na suíte) e a lista para construir, com pré-requisitos, quem paga e o teste.
+**Cômodos:** os construídos (danificar, demolir, escolher quem dorme na suíte) e a lista para construir, com pré-requisitos, quem paga e o teste. **Âmago de Escultor**: quem tem o poder paga 20% a menos em cômodos e mobílias, e a base aceita um cômodo a mais; vale também para as construções do domínio que ele rege.
 
 ![Bases, cômodos](img/bases-comodos.webp)
 
@@ -312,9 +330,17 @@ Só o mestre. À esquerda, as ameaças dos compêndios (e fichas de NPC arrastad
 
 O montador tem 40 estruturas em seis grupos (básicas, solo, especial, lacaios, misto, bando e chefe final): cada uma acha o ND de cada parte que fecha o ND alvo (AdA p. 9). Os filtros **Subtipo** (o texto da ficha, como "dragão" ou "morto-vivo") e **Ambiente** (aquático: só quem nada; aéreo: só quem voa) valem para a lista e para as sugestões.
 
-No diretório de atores, o menu de uma ameaça tem **Chefe Final…**: escolha a arena e os recursos e o Toolkit cria uma cópia "(Chefe Final)" na mesma pasta, com os ajustes de AdA p. 368. A ficha original não muda.
+No diretório de atores, o menu de uma ameaça tem **Chefe Final…**: escolha o arquétipo e o Toolkit cria uma cópia "(Chefe Final)" na mesma pasta, com os ajustes de AdA p. 368. A ficha original não muda. Os arquétipos também estão na janela Encontros:
+
+- **Rei da Arena** (AdA p. 368): arena e recursos.
+- **Mestre da Fonte** (Bestiário p. 175): fonte de poder e emanação. No menu do chefe, **Fonte e emanação…** posta cada estágio (resistência com dano e condição, ou teste estendido), o teste contra a fonte e marca a fonte como desabilitada. No turno do chefe o mestre recebe o lembrete do benefício. Os estágios em que cada personagem faz vários testes saem só como cartão.
+- **Vilão Modular** (Bestiário p. 179): três a cinco partes, cada uma com ficha própria, 40% dos PV do chefe (que não dobram). A iniciativa das partes acompanha a do chefe, −5, −10 e assim por diante, e o mestre é avisado quando uma parte cai e quando o chefe já pode ser afetado. O Toolkit não bloqueia dano no chefe antes disso.
+
+**Outra raça…**, no mesmo menu e em cada criatura do encontro, troca a raça de um NPC humanoide pelos ajustes do Guia de NPCs (p. 67–68): anão, dahllan, elfo, goblin, hynne, lefou, minotauro, qareen, sereia, suraggel e trog. O Toolkit muda atributos, Defesa, resistências, PV, tamanho, deslocamento, sentidos, armas e habilidades, e tira antes os ajustes da raça que a ficha já tinha. Escolha **Humano** só para tirar. Também combina com Bando e Chefe Final.
 
 ![Encontros, montar](img/encontros-montar.webp)
+
+No tesouro, a opção **pelo ND do encontro** faz uma conta só para XP e tesouro (AdA p. 376). **Recursos naturais** sorteia o que dá para extrair de cada criatura (p. 401), e **Dado de encontro** rola se o grupo topa com algo na viagem e a linha da tabela (p. 422).
 
 **Salvos:** os encontros guardados para abrir na sessão.
 
@@ -326,7 +352,31 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 
 - **Em lote:** dano, metade, dobro, cura (com a RD do tipo), gastar ou recuperar PM.
 - **Condição:** aplicar ou tirar.
-- **Pedir teste:** de perícia ou resistência, para os marcados.
+- **Pedir teste:** de perícia ou resistência, para os marcados. O campo da CD sugere as dificuldades da Tabela 5-1 (5 fácil, 15 difícil, 25 formidável...).
+- **Perigos:** armadilhas, perigos do ambiente (queda, fogo, lava, clima, fome e sede, sono, altitude, sufocamento, rio congelado, lodo e outros de Ameaças de Arton, Tormenta com os fenômenos rubros), doenças e maldições. Licantropia (Bestiário p. 109) tem duas entradas: a mordida e o teste da noite, com CD +5 por teste anterior. A maldição pede a CD do ritual e muda a ficha de quem falha. **Disparar nos marcados** pede o teste, aplica o dano e a condição. Nos que se repetem, a CD sobe sozinha e o andamento fica na lista até você **Encerrar**. Quem está doente recebe o teste a cada dia que passa. Atributo perdido e morte por doença ou fome ficam com você.
+- **Perseguição:** escolha quem foge e quem persegue. O cartão no chat rola a corrida de todos a cada rodada, com ou sem evento da tabela, cobra o fôlego e diz quem foi alcançado ou escapou.
+- **Teste estendido:** marque quem participa e diga a tarefa, a complexidade (3, 5 ou 7 sucessos antes de três falhas) e a CD. Escolha até três perícias, com os sucessos exigidos em cada, ou nenhuma para o teste aberto, em que cada perícia só vale uma vez. Se quiser, a CD sobe a cada teste ou a cada falha e quem falha sofre dano. O cartão no chat tem um botão por participante, um teste por rodada, e se fecha no sucesso ou na falha total.
+- **Jornada:** a viagem resolvida em poucos testes (JdA p. 320). Escolha o tamanho e o terreno. A cada falha, todos perdem 2d6 PV; com três, todos ficam com −1 PM máximo por nível até *Fim da aventura*.
+- **Lugar da cena:** marque se a cena fica em área de caos arcano, em Vectora, em Salistick ou em Galrasia (Atlas de Arton p. 114, 168, 229 e 352). Quem conjura ali recebe o cartão com o teste de Misticismo ou o custo a mais, com o efeito colateral sorteado no caos arcano, e o descanso em Galrasia rende mais. Cura em dobro e +5 contra doenças ficam como lembrete.
+- **Visita a Vectora:** com o lugar da cena em Vectora, o botão rola o encontro do dia (p. 37), as incursões de cinco testes (Milícia, Catedral Invertida e Garganta do Caos: o grupo escolhe quem faz cada teste, as perdas de PV e PM máximos vão para a ficha e o tesouro abre no Grupo), o torneio do Circo da Verdade e a audiência com o Conselho.
+- **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), e dez de Ameaças de Arton (biblioteca em ruínas, briga de taverna, ciclone arcano, construção em colapso, grama carnívora, inundação de esgoto, labirinto, naufrágio, pesquisa e tempestade de areia, alguns com escolha de tamanho), e cinco da Dragão Brasil (luta contra capangas, ponte sob flechas, despistar perseguidores, exorcismo e influência no banquete), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
+- **Batalha** (Guerra Artoniana p. 370): marque os heróis, diga o tamanho, a Guerra de cada general e os fatores de cada exército. A cada rodada de 30 minutos, **Sortear evento** pede a posição do grupo e **Fechar a rodada** recebe o dano e os testes, rola os dois generais e conta os pontos de vitória, a fuga e as baixas.
+- **Contadores:** um valor que sobe e desce na aventura, como Lei & Ordem (Fim dos Tempos, Arco 2 p. 74). Pode mudar sozinho a cada sessão, gastar 1 por atividade na cidade e ficar secreto.
+- **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
+- **Masmorra de cartas** (Dragão Brasil 224): escolha quem mora ali (cultistas, bandidos, kobolds ou mortos-vivos) e quantas câmaras. O cartão, só do mestre, puxa a carta de cada corredor e câmara. **Oráculo dos Deuses** (Dragão Brasil 225) sorteia a divindade e a bênção ou maldição, que entra na ficha dos marcados e sai ao encerrar.
+- **Improviso** (Dragão Brasil 218): nome e detalhes de taverna, rumor, problema, viagem, câmara, tesouro e habitante de masmorra.
+- **Itens estranhos:** sorteia um item inteligente (atributos, sentidos, poderes, PM e ego) ou põe até três maldições num item de quem está marcado (Heróis de Arton p. 269 e 271). O cartão vai só para o mestre; Temerária, Desleixado, Exaustivo e Desengonçado mudam os números da ficha, e as outras são lembretes.
+- **Aventura:** sorteia um enredo e as cartas que ele pede, como no Baralho de Aventuras. Dá para escolher o enredo e mandar o resultado ao chat só para o mestre.
+- **Mais ferramentas** (botão no alto da coluna lateral): regras de uso ocasional, em grupos, com busca, uma frase e a página do livro de cada uma. Marque quem participa e escolha:
+  - **Cenário:** clima da cena, viagem (horas e dias pelo deslocamento), portas e paredes com ficha própria, morte por velhice, barril do gigante, mercado de Durtras.
+  - **Cenas** (cartões com um botão por participante): luta na arena com firulas (DB 166), Wyrt Dimensional (Coração de Rubi p. 58), combate naval (Guerra Artoniana p. 135), melhorias do acampamento (Revista T20 #17) e testes úteis no encontro.
+  - **Personagens:** licantropos (formas, teste da noite, aversão a mitral), vampiros (sede, tipos de sangue, sol, descanso no solo natal), Masaru, montaria selvagem, aço sillariano e kum'shrak.
+  - **Reações ameaçadoras** (DB 216): escolha entre 21 e elas entram na ficha da ameaça com os números do ND.
+  - **Criador de perigos** (DB 207): monte um perigo complexo com as suas ações, perícias e CDs; ele fica salvo e roda no chat por rodadas.
+  - **Organizações** (DB 216 e 217): fundar, tamanho, influência, manutenção, 24 tipos de agentes e as ações entre aventuras. O bônus do líder entra na ficha.
+  - **Candeh'ssa** (A Libertação de Valkaria p. 24): duas ações por visita, afinidade com os 29 habitantes, honrarias, missões sorteadas e a aposta na arena. O que é número fixo entra na ficha; o resto fica escrito no efeito.
+  - **Combate:** cobertura leve, fronte e escudo, e escalar criatura, quando as regras estão ligadas.
+- **Nomes:** sorteia nomes por raça e gênero (12 raças) e, com **Dar aos marcados**, renomeia os tokens de NPC marcados.
 - **Ritmo:** Encerrar cena, Descanso e Passar os dias.
 - **Pedidos sem mestre:** o que os jogadores pediram com você desconectado (estoque, entregas, testes, dano, efeitos de magia, Bases, Negócios, Domínios). Faça um a um ou **Fazer todos**.
 - **Registro do combate**, com o resumo no fim, e **Desfazer** das últimas 30 mudanças de PV, PM e efeitos.
@@ -348,6 +398,53 @@ Só o mestre. Crie cômodos e mobílias de base, construções de domínio, ativ
 Só o mestre. Na seção Mesa: o cartão de dano tem **Desfazer** e, depois de desfeito, **Refazer**; a rolagem trocada pelo chat ganha o resultado original riscado; e, ao posicionar a área de uma magia, **Alt + roda do mouse** aumenta ou diminui o molde.
 
 As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
+
+**Estilos de jogo** (Heróis de Arton p. 328): **Tática**, **Épica** e **Velha Guarda** ligam de uma vez as regras que o livro sugere para cada um. Nada do que já estava ligado é desligado, fora os métodos de atributos, que Épica e Velha Guarda trocam.
+
+**Combate avançado** (Heróis de Arton, cap. 4), cada regra com a sua chave, todas desligadas de início:
+
+- **Efeitos críticos** e **Ataques mirados:** o crítico sorteia parte do corpo e severidade; a linha **Mirar** na janela do ataque escolhe a parte. O cartão tem o botão que aplica a condição ou o ferimento.
+- **Falhas críticas:** o 1 natural rola na tabela de d%, em todo ataque ou só no primeiro da rodada.
+- **Contador de ações por turno** (JdA p. 233), na seção Mesa e desligado de início: na ordem de iniciativa, quem está agindo ganha os marcadores **Padrão** e **Movimento**. O primeiro ataque com arma do turno e as magias (padrão, movimento ou completa) marcam sozinhos; poderes, itens e deslocamento são um clique, que também desfaz. As setas trocam a padrão por outra de movimento e o **+** dá uma ação extra. Passar do limite só avisa. No turno seguinte os marcadores voltam. O jogador mexe nos seus e vê os dos outros personagens; os das ameaças, só o mestre vê.
+- **Ataques de oportunidade:** o chat avisa quem pode atacar quando alguém ao alcance atira, conjura, se levanta, usa um item complexo ou sai de um quadrado ameaçado, e conta os usos da rodada. O ataque é rolado na ficha.
+- **Morte alternativa**, **Lesões** e **Desafiando a Morte:** trocam a queda a 0 PV dos personagens; os cartões trazem o teste de Constituição e os primeiros socorros.
+- **Ameaças e morte** (Ameaças de Arton p. 375): inimigos a 0 PV não sangram; no fim do combate, lacaios morrem e solos e especiais têm 50% de chance de estar vivos.
+- **Superação de complicação** (p. 287): a partir do 11º nível, um treinamento na Fabricação supera a complicação, e o poder que ela deu continua.
+- **Posicionamento** (p. 304): cada token tem uma fronte. O escudo só cobre a fronte e o flanco da mão dele, e o ataque pela retaguarda pega a vítima vulnerável. A Defesa do cartão de ataque muda sozinha.
+- **Cobertura leve e efeitos** (p. 297), **Escalando criaturas** (p. 300) e **Mais armas ágeis** (p. 304): a cobertura e a escalada também ficam em Mais ferramentas, no Painel do Mestre.
+- **Defesa Épica**, **Armas leves e ágeis** e **Lancinante revisado:** o sistema já faz, mas escondia a opção.
+
+**Dragão Brasil**, cada regra com a sua chave, todas desligadas de início:
+
+- **Iniciativa simplificada** (DB 213): valor fixo ao entrar no combate, Iniciativa mais três vezes a Destreza; no empate, o personagem age antes.
+- **Sucesso custoso** (DB 213): quem falha por 5 ou menos pode pagar 3 PM para passar, uma vez por cena. O custo pode subir por patamar.
+- **Pontos heroicos** (DB 214) e **Vínculos** (DB 215): botões na janela Grupo e, no menu da rolagem no chat, as opções de gastar o ponto ou evocar o vínculo no teste.
+- **Condições novas** (DB 219): 21 condições, com as reações entre elas, no menu do token. Pede para recarregar o mundo.
+- **Reputação** (DB 226): a lista de quem conhece o grupo, com o valor e o título, na janela Grupo.
+- **Índole** (DB 193): sete visões de mundo com virtudes, violações e tabu. Os pontos valem +1d6 num teste (menu da rolagem no chat), PM ou a habilidade da índole, na janela Grupo.
+- **Epitáfio** (DB 174): em combate, o personagem que morreria age mais um turno e cai no fim dele.
+- **PM por interpretação** (DB 164): o mestre dá 1 PM temporário pela janela Grupo.
+- **Zonas de distância** (DB 213) e **Alinhamento por atitudes** (DB 165): duas ferramentas do Painel do Mestre, em Mais ferramentas.
+
+**Avanço por marcos** (JdA p. 326), desligado de início: o mestre avisa o marco em Mais ferramentas, o grupo fica pronto para subir de nível e os encontros deixam de dar XP.
+
+**CD fixa de itens mágicos** (Tormenta20 1ª edição, p. 319), desligada de início: 20, 25 ou 30 pela categoria do item, nos cartões de resistência.
+
+**Jornadas Heroicas**, também desligadas de início:
+
+- **Época da campanha:** troca os deuses maiores do Planejador pelos da Guerra Artoniana (Keenn, Ragnar e Tauron) ou da Libertação de Valkaria (os três e Glórienn). Os poderes concedidos deles precisam de um compêndio que os tenha.
+- **Grupo unido** (Fim dos Tempos, Arco 1 p. 60): na janela Grupo, o líder dá +1 em Iniciativa por membro para dividir, e todos podem usar os PM da base.
+- **Atividades na cidade** (Fim dos Tempos, Arco 2 p. 76): na Fabricação, aba Trabalho, 66 atividades com bônus até *Fim da aventura*. Magias, usos de habilidade e resistências a magia ficam como lembrete.
+
+**Batalha** (Guerra Artoniana p. 375), desligadas de início: **Lobos Solitários** (cada herói numa posição, um evento por posição) e **Dano Médio** (mostra o dano fixo de cada arma dos marcados).
+
+**Magia de deus rival** (Deuses de Arton p. 64), desligada de início: avisa o mestre quando um devoto lança uma magia com o nome de outro deus, com o botão que pede o teste de Religião.
+
+**Campanha avançada:** **Papéis no grupo** e **Objetivos heroicos** (botões na janela Grupo, aba Membros) e **Culinária avançada** (custo, CD e Tempero especial por prato, na Fabricação).
+
+**Distinções:** o compêndio do sistema traz os poderes de distinção da edição anterior ao Jogo do Ano. Quando a versão atual da mesma distinção está nos compêndios do mundo, o Planejador mostra só ela; a regra opcional **Distinções da edição original** mostra as duas. Alguns poderes desse compêndio têm efeito diferente do próprio texto (bônus menor, efeito que nunca desliga, PM cobrados em dobro): o Toolkit corrige o poder ao entrar na ficha e, nas fichas que já tinham, uma vez, com um cartão só para o mestre dizendo o que mudou.
+
+**Itens do compêndio do sistema:** o mesmo vale para o Livro Básico. Poderes, magias, equipamentos, itens mágicos, poções, parceiros e a raça minotauro cujo efeito não bate com o texto do Jogo do Ano são corrigidos ao entrar na ficha: por exemplo, os vários relâmpagos de *Relâmpago* causam 6d6 (não 12d6), *Tentáculos de Trevas* cobra +2 PM pelo dano e o *Anel da Vitalidade* dá os +10 PV. O compêndio não muda, itens de outros módulos também não, e um item que o mestre já arrumou fica como está.
 
 ![Regras da mesa](img/regras-da-mesa.webp)
 

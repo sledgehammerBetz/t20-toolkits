@@ -683,6 +683,26 @@ export function poderesBatch(context) {
       assert.equal(B.baluarteLevel(cavaleiro), 7);
     });
 
+    it('Obrigações & Restrições: zera os PM, prende a recuperação e a segunda pede penitência (JdA p. 96)', async () => {
+      const D = await tk('devocao/devocao-rules.js');
+      const A = await tk('devocao/devocao-actions.js');
+      assert.equal(D.kallyOffering(3, 4), 80);
+      assert.equal(D.kallyOffering(3, 4, { half: true }), 200);
+      assert.isTrue(D.sceneOmen('Aharadak').hits(3));
+      assert.isFalse(D.sceneOmen('Nimb').hits(3));
+      const god = cavaleiro.system.detalhes.divindade ?? '';
+      await cavaleiro.update({ 'system.detalhes.divindade': 'Khalmyr', 'system.attributes.pm.value': 3 });
+      try {
+        assert.equal((await A.violate(cavaleiro, { ask: false })).ate, 'dia');
+        await cavaleiro.update({ 'system.attributes.pm.value': 2 });
+        assert.equal(Number(cavaleiro.system.attributes.pm.value), 0, 'PM presos');
+        assert.equal((await A.violate(cavaleiro, { ask: false })).ate, 'penitencia');
+        await A.releasePm(cavaleiro);
+        await cavaleiro.update({ 'system.attributes.pm.value': 2 });
+        assert.equal(Number(cavaleiro.system.attributes.pm.value), 2);
+      } finally { await cavaleiro.update({ 'system.detalhes.divindade': god, 'flags.t20-toolkit.-=aventura': null }); }
+    });
+
     it('sem a opção de aliados: só o cavaleiro recebe', async () => {
       const item = cavaleiro.items.find(i => i.type === 'poder');
       await B.afterBaluarte(cavaleiro, fakeUse(item), { token: tokC });

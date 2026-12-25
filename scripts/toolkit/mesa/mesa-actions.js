@@ -181,6 +181,21 @@ export async function replaceRoll(message, index, roll, entry) {
   return roll;
 }
 
+/** Rolagem com `formula` somada no fim (as opções e os dados da original continuam). Devolve { roll, value }. */
+export async function addToRoll(old, formula) {
+  const extra = await new Roll(String(formula)).evaluate();
+  if (extra.dice.length) await game.dice3d?.showForRoll?.(extra, game.user, true);
+  const data = old.toJSON();
+  const op = new foundry.dice.terms.OperatorTerm({ operator: '+' }).toJSON();
+  op.evaluated = true;
+  data.terms = [...data.terms, op, ...extra.terms.map(t => t.toJSON())];
+  data.formula = `${old.formula} + ${formula}`;
+  data.total = (Number(old.total) || 0) + (Number(extra.total) || 0);
+  const roll = foundry.dice.Roll.fromData(data);
+  roll._total = data.total;
+  return { roll, value: extra.total };
+}
+
 async function onReroll(li) {
   const message = game.messages.get(li.dataset.messageId);
   const i = await pickRoll(message, 'Rerolar');
@@ -213,6 +228,7 @@ function historyHtml(history) {
     if (h.kind === 'missa') {
       return `<li><i class="fa-solid fa-hands-praying" inert></i> Superar as Limitações (+1d6: ${t(h.die)}) por ${escapeHtml(h.user)}${h.title ? ` (${escapeHtml(h.title)})` : ''}: ${t(h.from)} → ${t(h.to)}</li>`;
     }
+    if (h.kind === 'bonus') return `<li><i class="fa-solid fa-star" inert></i> ${t(h.label)}: ${t(h.from)} → ${t(h.to)} (+${t(h.die)}) por ${escapeHtml(h.user)}</li>`;
     const what = h.kind === 'insert' ? 'Resultado inserido' : 'Rerolado';
     const crit = h.critical === true ? ' · agora é crítico' : h.critical === false ? ' · deixou de ser crítico' : '';
     const dmg = h.damage ? ` · ${escapeHtml(h.damage.title)}: ${t(h.damage.from)} → ${t(h.damage.to)}` : '';
@@ -544,6 +560,7 @@ export function halfCostRefundFor(actor, item, message) {
  */
 async function onHalfCost(message, userId) {
   if (userId !== game.user.id || !rules().halfCostFix || isToolkitMessage(message)) return;
+  if (message.flags?.[MODULE_ID]?.ritual) return;   // o cartão do ritual já acerta os PM (magias-actions.js)
   if (!game.settings.get('tormenta20', 'automaticManaSpend')) return;
   const actor = ChatMessage.getSpeakerActor(message.speaker);
   if (!actor?.isOwner) return;

@@ -82,8 +82,15 @@ Voltar ao [guia](GUIA.md).
 | `fabricacao.recipes` | recipes() → catálogo de receitas dos compêndios. |
 | `fabricacao.foods` | foods(actor?) → comidas no inventário e o benefício de cada uma. |
 | `fabricacao.eat` | eat(actor, item) come uma unidade (nome, id ou item). |
+| `fabricacao.avariar` | avariar(item) deixa o item avariado (−5); de novo, destruído (Ameaças de Arton p. 375). |
+| `fabricacao.restaurar` | restaurar(item) tira a condição avariado ou destruído. |
+| `fabricacao.ajudas` | ajudas(actor) lista os contatos e preparos da aba Trabalho: [{ id, title, label, ok }]. |
+| `fabricacao.ajuda` | ajuda(actor, id) executa um deles: 'hire', 'extract', 'gossip', 'track', 'medicine', 'marry', 'wedding' e os dos poderes da ficha. |
+| `fabricacao.parceiro` | parceiro(actor, { type: 'combatente', level: 'iniciante'\|'veterano'\|'mestre', skills }) dá um parceiro até o fim da cena; sem type, pergunta. |
+| `fabricacao.psicografia` | psicografia(actor) escolhe uma magia divina desconhecida e fabrica o pergaminho (CD +5). |
 | `fabricacao.clearFood` | clearFood(actor?) encerra as refeições do dia. |
-| `fabricacao.craftList` | craftList(actor, [{ uuid } \| { spellId, kind: pergaminho\|pocao }, two?], { pay, advance }) fabrica a lista e posta um cartão. |
+| `fabricacao.servico` | servico(actor, 'stay' \| 'fare' \| 'healer' \| 'spell', { stay: 'comum' \| 'confortavel' \| 'luxuosa', care, fare: 'terrestre' \| 'maritima' \| 'aerea' \| 'mensageiro', km, pm }): paga o serviço. A estadia já faz o descanso. |
+| `fabricacao.craftList` | craftList(actor, [{ uuid } \| { spellId, kind: pergaminho\|pocao }, two?, fast?], { pay, advance }) fabrica a lista e posta um cartão. |
 
 ## Golpe Pessoal
 
@@ -146,6 +153,15 @@ Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', 
 | `grupo.level` | level() → nível médio do grupo. |
 | `grupo.stash` | stash() → ficha do estoque comum (ou null). |
 | `grupo.skills` | skills() → perícias que algum membro tem. |
+| `grupo.papel` | papel(actor, 'xerife', pericia?) dá um papel do grupo (regra opcional). '' tira; sem nada abre a janela. |
+| `grupo.objetivo` | objetivo(actor, acao?) abre o objetivo heroico (regra opcional) ou faz a ação: 'beneficio', 'penalidade', 'fimDaAventura'. |
+| `grupo.heroico` | heroico(actor, acao?) abre os pontos heroicos (regra opcional) ou faz a ação: 'ponto', 'protecao', 'pv', 'pm'. heroico(null, 'sessao') começa a sessão. |
+| `grupo.vinculos` | vinculos(actor, lista?) abre os vínculos (regra opcional) ou grava [{ nome, emocoes }]. |
+| `grupo.indole` | indole(actor, acao?, id?) abre a índole (regra opcional) ou faz a ação: 'escolher' (com o id), 'virtude', 'violacao', 'pm', 'especial', 'premio' (1 PM por interpretação, mestre); indole(null, 'sessao') começa a sessão. |
+| `grupo.atividade` | atividade(actor, 'hynne', { pericia?, junto? }) faz uma atividade na cidade (regra opcional): cobra, dá o bônus até o fim da aventura e gasta o contador, a menos que seja junto de outro personagem. |
+| `grupo.lider` | lider(actor, { [idDoAtor]: bonus }?) escolhe o líder do grupo (regra opcional) e divide a Iniciativa; '' tira, sem nada abre a janela. **mestre** |
+| `grupo.pmDaBase` | pmDaBase(actor, n?) usa PM da base do grupo (regra opcional). |
+| `grupo.reputacao` | reputacao(alvo?, { valor, hostil }?) abre a reputação do grupo (regra opcional) ou cria uma entrada. **mestre** |
 | `grupo.add` | add(actor) põe no grupo. **mestre** |
 | `grupo.remove` | remove(actor) tira do grupo. **mestre** |
 | `grupo.rest` | rest() abre o descanso do sistema com todo o grupo. **mestre** |
@@ -159,9 +175,15 @@ Exemplo: `game.t20Toolkit.temporarios.conceder(_token, { nome: 'Escudo da Fé', 
 |---|---|
 | `encontros.open` | Encontros. |
 | `encontros.list` | list() → encontros salvos. **mestre** |
-| `encontros.summary` | summary(nome ou entradas, { level, characters }) → ND, dificuldade e XP. |
+| `encontros.summary` | summary(nome ou entradas, { level, characters, mode: 'criatura' \| 'encontro' }) → ND, dificuldade e XP. |
 | `encontros.place` | place(nome ou entradas, { hidden, combat }) põe os tokens na cena. **mestre** |
-| `encontros.awardXp` | awardXp(nome ou entradas, { outcome }) dá a XP ao grupo. **mestre** |
+| `encontros.outraRaca` | outraRaca(ator ou uuid, raça, { choice, from }) → cópia da ameaça com a raça trocada (Guia de NPCs, p. 67–68). **mestre** |
+| `encontros.awardXp` | awardXp(nome ou entradas, { outcome, mode: 'criatura' \| 'encontro' }) dá a XP ao grupo. **mestre** |
+| `encontros.chefe` | chefe(ameaça, { arena, recursos }) cria a cópia Chefe Final; { arquetipo: 'fonte', fonte, emanacao } ou { arquetipo: 'modular', partes: [3 a 5] } usam os arquétipos do Bestiário p. 175. **mestre** |
+| `encontros.estagio` | estagio(chefe, 1\|2\|3, { alvos, energia: 'fogo', resist: 'refl' }) posta o estágio da emanação do Mestre da Fonte (Bestiário p. 176). **mestre** |
+| `encontros.fonte` | fonte(chefe, { alvos }) posta o teste contra a fonte de poder; fonte(chefe, { desabilitada: true }) encerra a emanação. **mestre** |
+| `encontros.recursos` | recursos(nome ou entradas) sorteia o recurso natural de cada ameaça (Ameaças de Arton p. 401). **mestre** |
+| `encontros.aleatorio` | aleatorio({ misses: 0, level: 1 }) rola o dado de encontro e a linha da tabela (Ameaças de Arton p. 422). **mestre** |
 
 ## Mesa
 
@@ -196,7 +218,7 @@ Outros módulos e macros podem ouvir os eventos com `Hooks.on('t20Toolkit.<event
 | `t20Toolkit.combatEnd` | combate apagado | `combat`, `started`, `round` | mestre ativo |
 | `t20Toolkit.sceneEnd` | botão "Terminar Cena" do sistema ou `eventos.encerrarCena()` | `scene` (número da cena que acabou), `next`, `source` (sistema ou toolkit), `message` | mestre ativo |
 | `t20Toolkit.dayPass` | o relógio do mundo vira um ou mais dias | `days`, `day`, `worldTime` | mestre ativo |
-| `t20Toolkit.rest` | descanso do sistema (`actor.descanso`) | `actor`, `condicao` (ruim, normal, confortavel, luxuosa), `recuperou` { pv, pm } | quem descansou |
+| `t20Toolkit.rest` | descanso do sistema (`actor.descanso`) | `actor`, `condicao` (ruim, normal, confortavel, luxuosa ou outra; já com as habilidades da ficha, como Estoico e golem), `recuperou` { pv, pm } | quem descansou |
 | `t20Toolkit.preUseItem` | antes de usar um item (`Hooks.call`) | `(item, { actor, args })`; devolver `false` cancela | quem usa |
 
 O botão "Terminar Cena" do sistema só tira os efeitos de cena dos personagens; com a opção **Terminar Cena: limpar NPCs também** (ligada por padrão) o Toolkit tira os dos NPCs da cena. Os contadores "por cena" zeram a cada fim de cena, os "por dia" quando o relógio do mundo vira o dia, e "por rodada" a cada rodada do combate (fora de combate valem como por cena).
@@ -261,6 +283,8 @@ As decisões da janela de uso também são entradas do registro (`janela-marca`,
 
 Poderes com execução **Reação** (Rolamento Defensivo, Bloqueio Divino, Esquiva Técnica, Convicção Heroica...) têm o gatilho lido do texto. Quando ele acontece, o mestre ativo pergunta ao jogador dono conectado (senão a ele mesmo) numa janela pequena que fecha sozinha; nada espera a resposta. **Usar** rola o poder pelo sistema (PM, cartão e uso limitado) e, se o poder reduz o dano à metade, devolve os PV. Poder com usos esgotados não pergunta. Opções: **Poderes: perguntar pelas reações** (dono, só o mestre, desligado) e **segundos para responder** (20 por padrão).
 
+`reduzir` aceita `'metade'`, `'tudo'`, um número ou `{ pericia: 'inti' }`: o jogador rola a perícia e o dano cai no resultado (Intimidar a Morte, Manobras Defensivas).
+
 Gatilhos de reação: `atacado`, `atingido`, `errou`, `aliadoAtingido` (cartão de ataque), `danoSofrido`, `aliadoDano`, `queda` (PV da ficha). Dano numa outra criatura ("quando um inimigo adjacente sofre dano") fica de fora. Para trocar o que o texto diz, use a flag do item ou uma entrada:
 
 ```js
@@ -283,6 +307,7 @@ await game.t20Toolkit.poderes.registrar({ id: 'aparar', poder: 'Aparar', reacao:
 | `poderes.eventos` | eventos() → ganchos do registro. |
 | `poderes.reacoes` | reacoes(actor) → poderes de Reação da ficha e o gatilho acompanhado. |
 | `poderes.reacao` | reacao(actor, poder, { gatilho, corpo, alcance, reduzir }) troca o gatilho (false: não perguntar; null: volta ao texto). |
+| `poderes.corrigirDistincoes` | corrigirDistincoes(actor) → confere os poderes, magias, itens e a raça vindos dos compêndios do sistema e corrige o que não bate com o texto: [{ item, texto }]. |
 | `poderes.reagir` | reagir(actor, { trigger, loss }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido. |
 
 | Gancho | Quando | Dados principais | `writer` |
@@ -314,6 +339,34 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `mestre.criaturas` | criaturas() → linhas do painel com PV, PM, Defesa e condições. |
 | `mestre.lote` | lote(alvos, { modo, valor, tipo }) — modo: dano, metade, dobro, cura, pmMenos, pmMais; valor: número ou fórmula. |
 | `mestre.condicao` | condicao(alvos, id, { acao: 'aplicar'\|'remover', duracao }). |
+| `mestre.nomes` | nomes('elfo', { genero: 'f' ou 'm', quantos: 5 }): nomes sorteados pela raça. |
+| `mestre.renomear` | renomear(alvos, { raca: 'goblin', genero }): um nome sorteado para cada token de NPC. |
+| `mestre.perigo` | perigo(alvos, 'queda', { metros: 9 }): armadilha, perigo do ambiente ou doença. |
+| `mestre.encerrarPerigo` | encerrarPerigo(alvos, 'fome'): o perigo ou a doença acabou. |
+| `mestre.perseguicao` | perseguicao(alvos): monta uma perseguição. |
+| `mestre.testeEstendido` | testeEstendido(alvos, { title, cd, need, skills: ['sobr'] ou [{ key, need }], step, failStep, damage, damageType, maxFails, secret }): posta o teste estendido. Sem opções abre a janela; sem `skills` é aberto. |
+| `mestre.jornada` | jornada(alvos, { need: 3, 5 ou 7, cd: 15, 20, 25 ou 30 }): Jornada pelos ermos, um teste estendido aberto. Sem opções abre a janela. |
+| `mestre.perigoComplexo` | perigoComplexo(alvos, 'avalanche' \| 'sala' \| 'tempestade' \| 'vento' \| 'pantano' \| 'cataclismo' \| 'biblioteca' \| 'briga' \| 'ciclone' \| 'construcao' \| 'grama' \| 'esgoto' \| 'labirinto' \| 'naufragio' \| 'pesquisa' \| 'areia', { percebeu: alvos, tamanho: 0 }): perigo por rodadas; `tamanho` é a posição na lista de tamanhos (0 é o menor). Sem o nome abre a janela. |
+| `mestre.lugar` | lugar('caos' \| 'vectora' \| 'salistick' \| 'galrasia') marca o lugar na cena vista (Atlas de Arton); lugar() tira. |
+| `mestre.masmorra` | masmorra(alvos, { nome }): cartão de exploração com encontro, barulho, tempo e noite de sono. |
+| `mestre.contador` | contador() lista os contadores da aventura; contador(nome, -1) muda; contador(nome, { valor, sessao, atividade, publico, nota }) cria. **mestre** |
+| `mestre.batalha` | batalha(alvos, { title, size, limit, aliados: { nome, guerra, mod }, inimigos }) posta o cartão da batalha; sem opções abre a janela. Tamanhos: escaramuca, pequena, media, grande, epica. **mestre** |
+| `mestre.cartas` | cartas(alvos, { naipes: ['copas', 'paus'], camaras: 6 }) posta a masmorra de cartas; sem opções abre a janela. **mestre** |
+| `mestre.ferramentas` | ferramentas(alvos, id?) abre Mais ferramentas ou vai direto a uma: 'viagem', 'arena', 'wyrt', 'naval', 'acampamento', 'testes', 'montaria', 'licantropo', 'vampiro', 'masaru', 'estilhas', 'kumshrak', 'reacoes', 'criador', 'organizacoes', 'candehssa'... **mestre** |
+| `mestre.clima` | clima('chuva'?) põe o clima na cena vista; clima('') tira. **mestre** |
+| `mestre.objeto` | objeto('porta', { magic: 'menor'\|'medio'\|'maior', moving, count }) cria a ficha do objeto com Defesa, RD e PV. **mestre** |
+| `mestre.testesUteis` | testesUteis([{ skill: 'atle', cd: 20, action: 'movimento', text: 'derruba o lustre' }]) posta o que dá para tentar na cena. **mestre** |
+| `mestre.alinhamento` | alinhamento(actor, 'leal'\|'caotico'\|'bondoso'\|'maligno'?, motivo?) anota uma atitude; sem ela, devolve o alinhamento. **mestre** |
+| `mestre.marco` | marco('texto') avisa o marco e deixa o grupo pronto para subir de nível. **mestre** |
+| `mestre.reacoes` | reacoes(alvos, ['revidar', 'castigo']) põe reações ameaçadoras na ficha das ameaças. **mestre** |
+| `mestre.perigoProprio` | perigoProprio() lista os seus perigos; perigoProprio(alvos, nome) começa um deles. **mestre** |
+| `mestre.organizacao` | organizacao() → organizações do mundo; organizacao(nome, 'arregimentar'\|'convocar'\|'expandir'\|'mudar'\|'reformar', x?) faz a ação. **mestre** |
+| `mestre.danoMedio` | danoMedio('2d10+25', 3) → dano médio (Guerra Artoniana p. 375); o segundo número é o multiplicador do crítico. |
+| `mestre.tabela` | tabela('taverna') sorteia uma tabela de improviso → { label, text }. 'nome' é o nome da taverna. **mestre** |
+| `mestre.itemInteligente` | itemInteligente('menor' \| 'medio' \| 'maior' \| 'artefato'): sorteia o item e mostra só ao mestre. |
+| `mestre.amaldicoar` | amaldicoar(item, 'temeraria'?): põe uma maldição no item; sem o nome, sorteia. amaldicoar(item, false) tira todas. |
+| `mestre.vectora` | vectora(alvos) abre a janela; vectora(alvos, 'milicia'\|'catedral'\|'garganta') rola a incursão com as melhores chances; vectora([], 'encontro', { force }) rola o encontro do dia (Uma Visita a Vectora). **mestre** |
+| `mestre.aventura` | aventura(enredo?) → enredo e cartas sorteadas (trabalho, jornada, resgate, perseguicao, conflito, diplomacia, misterio). |
 | `mestre.teste` | teste(alvos, { skill, cd, secret }) pede o teste. |
 | `mestre.descanso` | descanso(alvos?) abre o descanso do sistema. |
 | `mestre.fila` | fila() → pedidos feitos sem mestre. |
@@ -333,6 +386,23 @@ O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestr
 | `t20Toolkit.batchApplied` | lote do painel | `modo`, `total`, `actors` | mestre |
 | `t20Toolkit.combatSummary` | fim do combate | `combat`, `rows`, `totals` | mestre ativo |
 | `t20Toolkit.undone` | Desfazer geral | `group`, `ops` | mestre |
+
+## Combate avançado
+
+Regras opcionais de Heróis de Arton. `critico`, `falha` e `lesoes` funcionam mesmo com a regra desligada.
+
+| Chamada | O que faz |
+|---|---|
+| `combate.critico` | critico(alvo, { mirar: 'perna' \| 'braco' \| 'tronco' \| 'cabeca', tipos: ['corte'], mult: 2 }) sorteia um efeito crítico. |
+| `combate.cobertura` | cobertura(actor, true\|false?) liga ou desliga a cobertura leve (+5 na Defesa). |
+| `combate.fronte` | fronte(token, 'n'\|'l'\|'s'\|'o') vira o token (regra opcional Posicionamento). |
+| `combate.erguerEscudo` | erguerEscudo(token, 'retaguarda'\|'direita') cobre mais um lado até o próximo turno. |
+| `combate.escalar` | escalar(actor) pede o teste para escalar a criatura marcada como alvo (regra opcional). |
+| `combate.forma` | forma(actor, 'hibrida'\|'lobo') põe a forma do licantropo; forma(actor, '') volta ao normal. |
+| `combate.alimentar` | alimentar(actor, 'humanoide'\|'animal'\|'espirito'\|'monstro') registra a refeição do vampiro. |
+| `combate.falha` | falha(actor, valor?) rola na tabela de falhas críticas, ou usa o valor de 1 a 100. |
+| `combate.desafiar` | desafiar(actor) desafia a morte até o fim da cena. |
+| `combate.lesoes` | lesoes(actor, n?) → quantas lesões tem; com n, deixa a ficha com n lesões. |
 
 ## Bases
 

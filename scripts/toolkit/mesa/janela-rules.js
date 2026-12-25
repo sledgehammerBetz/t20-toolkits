@@ -135,6 +135,16 @@ export const TOOL_EFFECTS = Object.freeze({
     description: `Teste de manobra: ataque corpo a corpo oposto, com o modificador de tamanho (${BOOK.manobra}). O dano rolado não se aplica.`,
     changes: (value = 0) => [{ key: 'ataque', mode: 2, value: String(value), priority: 0 }]
   }),
+  mira: Object.freeze({
+    name: 'Mirando', img: 'icons/svg/target.svg', targets: { attack: true },
+    description: 'Ataque mirado em perna, braço ou tronco: −5 no ataque (regra opcional, Heróis de Arton p. 297).',
+    changes: () => [{ key: 'ataque', mode: 2, value: '-5', priority: 0 }]
+  }),
+  miraCabeca: Object.freeze({
+    name: 'Mirando na cabeça', img: 'icons/svg/target.svg', targets: { attack: true },
+    description: 'Ataque mirado na cabeça: −10 no ataque (regra opcional, Heróis de Arton p. 297).',
+    changes: () => [{ key: 'ataque', mode: 2, value: '-10', priority: 0 }]
+  }),
   max: Object.freeze({
     name: 'Dano máximo', img: 'icons/svg/upgrade.svg', targets: { attack: true, spell: true, power: true, consumable: true, equipment: true },
     description: 'O dano sai no valor máximo de cada dado (poderes e efeitos que maximizam o dano, ou decisão do mestre).',
@@ -161,13 +171,15 @@ export function toolEffectData(kind, { origin = null, value = 0, moduleId = 't20
   };
 }
 
-/** Quais efeitos do Toolkit valem para este item: { flanco, manobra, max, min } (booleanos). */
+/** Quais efeitos do Toolkit valem para este item: { flanco, manobra, mira, miraCabeca, max, min } (booleanos). */
 export function relevantKinds(item, { powerNames = [], rules = {} } = {}) {
   const melee = item?.type === 'arma' && isMeleeWeapon(item.system);
   const hasDamage = (item?.system?.rolls ?? []).some(r => r?.type === 'dano' && r.parts?.[0]?.[0]);
+  const aim = !!(rules.aimedAttacks && item?.type === 'arma');
   return {
     flanco: !!(rules.autoFlank && canFlankWith(item, powerNames)),
     manobra: !!(rules.maneuver && melee),
+    mira: aim, miraCabeca: aim,
     max: !!(rules.damageExtremes && hasDamage),
     min: !!(rules.damageExtremes && hasDamage)
   };

@@ -55,12 +55,28 @@ export function lojaBatch(context) {
       assert.equal(R.sellUnitTC(0.5, shop), 2);
     });
 
+    it('procurar itens raros: CD de Investigação (Atlas de Arton p. 169)', async () => {
+      const L = await tk('loja/loja-rules.js');
+      const magic = { type: 'equipamento', tipo: 'acessorio', category: 'magicos' };
+      assert.deepEqual([4500, 25500, 30000].map(price => L.searchDC({ ...magic, price })), [30, 35, 40]);
+      assert.equal(L.searchDC({ name: 'Pistola', type: 'arma', proficiencia: 'fogo', category: 'armas' }), 20);
+      assert.equal(L.searchDC({ name: 'Corda', category: 'aventura' }), 0);
+      assert.isFalse(L.normalizeShop({}).search, 'desligado de início');
+      assert.equal(L.normalizeShop({ sector: 'xx' }).sector, '');
+      assert.equal(L.searchDC({ category: 'pocoes' }, 'magus'), 25, 'Uma Visita a Vectora p. 9');
+      assert.deepEqual(['mucro', 'numen', 'avaris'].map(k => L.sectorBonus(k, { type: 'arma', category: 'magicos' })), [5, -5, 0]);
+      assert.deepEqual([30, 34, 35, 45, 90].map(t => L.priceDie(t, 30)), [10, 10, 8, 4, 4]);
+      assert.deepEqual([1, 4, 10].map(L.pricePct), [-30, 0, 60]);
+    });
+
     it('barganha: 10%, 20%, ofensa e empate', () => {
       assert.include(R.barganhaResult({ total: 15, willTotal: 14 }), { pct: 10, offended: false });
       assert.include(R.barganhaResult({ total: 24, willTotal: 14 }), { pct: 20 });
       assert.include(R.barganhaResult({ total: 9, willTotal: 14 }), { pct: 0, offended: true });
       assert.include(R.barganhaResult({ total: 12, willTotal: 14 }), { pct: 0, offended: false });
       assert.equal(R.barganhaResult({ total: 14, bonus: 6, willTotal: 14, willBonus: 2 }).pct, 10);
+      assert.include(R.barganhaResult({ total: 24, willTotal: 14, intense: true }), { pct: 30, cheated: false }, 'barganha intensa');
+      assert.include(R.barganhaResult({ total: 9, willTotal: 14, intense: true }), { pct: 0, offended: false, cheated: true });
       assert.equal(R.barganhaResult({ total: 14, bonus: 2, willTotal: 14, willBonus: 2 }).pct, 0);
     });
 

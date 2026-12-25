@@ -11,8 +11,10 @@
  * Alguns itens mudam a regra no próprio texto ("A CD para fabricar ... aumenta em +5", "Ofício (cozinheiro) com CD 20",
  * "pode usar Sobrevivência no lugar de Ofício (cozinheiro)"): isso é lido da descrição.
  */
+import { PSICO_DC, oneCreature } from './frade-rules.js';
 import { toTC } from '../core/wallet.js';
 import { mealBatch, MEAL_TIME } from './forja-rules.js';
+import { FAST_LABEL, FAST_PENALTY, fasterTime, timeSeconds } from './tempo-rules.js';
 
 export const CRAFT_SKILLS = Object.freeze({
   cozi: Object.freeze({ key: 'cozi', label: 'Ofício (cozinheiro)', short: 'cozinheiro' }),
@@ -37,8 +39,11 @@ export const TWO_UNITS_PENALTY = -5;
 export const NO_TOOLS_PENALTY = -5;
 export const CRAFT_TIME = '1 dia';
 /** Tempo de trabalho da receita: pratos especiais levam 1 hora (JdA p. 162); outros consumíveis, 1 dia. */
-export const craftTime = recipe => (recipe?.kind === 'prato' ? MEAL_TIME : CRAFT_TIME);
-export const craftSeconds = recipe => (recipe?.kind === 'prato' ? 3600 : 86400);
+const baseTime = recipe => (recipe?.kind === 'prato' ? MEAL_TIME : CRAFT_TIME);
+/** A receita pode ser feita em uma categoria de tempo menor (Fabricação acelerada)? Pratos já levam uma hora. */
+export const canFast = recipe => !!fasterTime(baseTime(recipe));
+export const craftTime = (recipe, { fast = false } = {}) => (fast && fasterTime(baseTime(recipe))) || baseTime(recipe);
+export const craftSeconds = (recipe, { fast = false } = {}) => timeSeconds(craftTime(recipe, { fast }));
 
 const ACCENT = { acute: '́', grave: '̀', circ: '̂', tilde: '̃', uml: '̈', cedil: '̧' };
 const NAMED = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ndash: '–', mdash: '—', ordm: 'º', ordf: 'ª', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
@@ -56,6 +61,13 @@ const plain = html => decodeEntities(String(html ?? '').replace(/<[^>]*>/g, ' ')
   .replace(/@UUID\[[^\]]*\](\{([^}]*)\})?/g, (_, __, label) => label ?? '')
   .replace(/\s+/g, ' ').trim();
 
+/**
+ * Itens da Dragão Brasil que ninguém fabrica: saem de uma criatura ou têm fórmula secreta (lista "Preços de itens
+ * mágicos", Tormenta20, 2022). Comparação sem acento; "Meteorito (1º círculo)" também conta.
+ */
+const NOT_CRAFTABLE = /^(tomo do rancor|dentes do wisphago|sangue do dragao[- ]rei|metal da ancora odiosa|meteorito)\b/;
+export const isCraftable = name => !NOT_CRAFTABLE.test(String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim());
+
 /** Veneno: o texto diz o tipo ("Tipo: Contato.", "Inalação, vítima..."), com maiúscula. */
 export const isPoisonText = text => /(?:^|[\s.:;])(Ingest[ãa]o|Contato|Inala[çc][ãa]o)\s*[.,:]/.test(plain(text));
 
@@ -69,7 +81,7 @@ export const isCatalystText = text => /\b(magias?|catalisador(?:es)?)\b/i.test(p
 export function classifyRecipe(entry) {
   const s = entry?.system ?? {};
   if (entry?.type && entry.type !== 'consumivel') return null;
-  if (!RECIPE_TYPES.includes(s.tipo)) return null;
+  if (!RECIPE_TYPES.includes(s.tipo) || !isCraftable(entry?.name)) return null;
   const text = plain(s.description?.value ?? '');
   const kind = s.tipo === 'food' ? KINDS.prato : isPoisonText(text) ? KINDS.veneno : isCatalystText(text) ? KINDS.catalisador : KINDS.preparado;
   let dc = kind.dc;
@@ -91,6 +103,9 @@ export function classifyRecipe(entry) {
   };
 }
 
+/** Matéria-prima (TC) de uma receita: os ingredientes da Culinária avançada (`material`), ou um terço do preço. */
+export const recipeCost = (recipe, o = {}) => (Number.isFinite(recipe?.material) ? toTC(recipe.material) : materialCost(recipe?.price, o));
+
 /** Matéria-prima em TC: um terço do preço (T$) de cada unidade. `half` = Catalisador Instável. */
 export function materialCost(price, { units = 1, half = false } = {}) {
   const tc = toTC(((Number(price) || 0) * Math.max(1, units)) / 3);
@@ -100,16 +115,18 @@ export function materialCost(price, { units = 1, half = false } = {}) {
 /**
  * CD e modificadores do teste de fabricação.
  * @param {{dc:number}} recipe
- * @param {{units?:number, tools?:boolean}} o
+ * @param {{units?:number, tools?:boolean, fast?:boolean}} o (fast: regra opcional Fabricação acelerada)
  * @returns {{ dc:number, mods: Array<{label:string, value:number}> }}
  */
-export function craftCheck(recipe, { units = 1, tools = true, meal = {} } = {}) {
+export function craftCheck(recipe, { units = 1, tools = true, meal = {}, fast = false, freeDouble = false } = {}) {
   const mods = [];
   if (recipe?.kind === 'prato') {
     // Pratos especiais (JdA p. 162): até cinco pratos com −5; Gororoba e Água no Feijão tiram a penalidade.
-    const { penalty } = mealBatch(units, meal);
+    // Culinária avançada (`group`): uma fornada já serve o grupo.
+    const { penalty } = recipe.group ? { penalty: 0 } : mealBatch(units, meal);
     if (penalty) mods.push({ label: `${units} pratos`, value: penalty });
-  } else if (units > 1) mods.push({ label: 'Duas unidades', value: TWO_UNITS_PENALTY });
+  } else if (units > 1 && !(freeDouble && recipe?.kind === 'pergaminho')) mods.push({ label: 'Duas unidades', value: TWO_UNITS_PENALTY });
+  if (fast && canFast(recipe)) mods.push({ label: FAST_LABEL, value: FAST_PENALTY });
   if (!tools) mods.push({ label: 'Sem instrumentos de ofício', value: NO_TOOLS_PENALTY });
   return { dc: recipe.dc, mods };
 }
@@ -187,14 +204,14 @@ export const FOOD_FLAG = 'food';
  * - um efeito "do dia", que guarda o benefício (o descanso lê `restPV`/`restPM` dele);
  * - se houver dado de bônus, um efeito opcional "no uso" para testes, que aparece desmarcado na janela de rolagem do sistema.
  */
-export function foodEffects({ name, img = '', description = '', benefit, worldTime = 0, origin = null, moduleId = 't20-toolkit' }) {
+export function foodEffects({ name, img = '', description = '', benefit, changes = [], worldTime = 0, origin = null, moduleId = 't20-toolkit' }) {
   const until = worldTime + DAY_SECONDS;
   const duration = { seconds: DAY_SECONDS, startTime: worldTime };
   const flag = extra => ({ [moduleId]: { [FOOD_FLAG]: { name, until, ...extra } } });
   const lines = benefitLines(benefit);
   const out = [{
     name: `Refeição do dia: ${name}`, img: img || 'icons/consumables/food/bowl-stew-brown.webp', origin, disabled: false, transfer: false,
-    duration, changes: [], description: `${lines.length ? `<p><b>${lines.join('; ')}.</b></p>` : ''}${description}`,
+    duration, changes, description: `${lines.length ? `<p><b>${lines.join('; ')}.</b></p>` : ''}${description}`,
     flags: flag({ day: true, restPV: benefit?.restPV || 0, restPM: benefit?.restPM || 0, tempPV: benefit?.tempPV || 0, tempPM: benefit?.tempPM || 0 })
   }];
   if (benefit?.testDie) {
@@ -295,6 +312,7 @@ export function magicRights(powers = []) {
   const has = n => set.has(n);
   const escrever = has('escrever pergaminho');
   const tinta = has('tinta do mago');
+  const copista = has('copista');
   const potionSources = [];
   let potionCircle = 0;
   if (has('preparar pocao')) { potionCircle = Math.max(potionCircle, 2); potionSources.push('Preparar Poção'); }
@@ -303,10 +321,14 @@ export function magicRights(powers = []) {
   if (has('alquimista iniciado')) { potionCircle = Math.max(potionCircle, 2); potionSources.push('Alquimista Iniciado'); }
   if (has('mestre alquimista')) { potionCircle = 5; potionSources.push('Mestre Alquimista'); }
   return {
-    scroll: escrever || tinta,
+    scroll: escrever || tinta || copista,
     scrollHalf: escrever && tinta,
+    scrollDouble: escrever && copista, // Deuses de Arton p. 40: o dobro ao mesmo tempo, sem a penalidade
+    psicografia: has('psicografia'),
+    zelador: has('zelador dos vinhedos'),
+    abadia: has('cozinheiro da abadia'),
     potionCircle,
-    sources: { scroll: [escrever ? 'Escrever Pergaminho' : '', tinta ? 'Tinta do Mago' : ''].filter(Boolean), potion: potionSources }
+    sources: { scroll: [escrever ? 'Escrever Pergaminho' : '', tinta ? 'Tinta do Mago' : '', copista ? 'Copista' : ''].filter(Boolean), potion: potionSources }
   };
 }
 
@@ -344,28 +366,38 @@ export function augmentedPM(basePM, augments = [], chosen = {}) {
  * Receita de poção ou pergaminho a partir de uma magia da ficha ({ id, uuid, name, img, system, effects }).
  * `kind`: 'pocao' | 'pergaminho'. `chosen`: aprimoramentos (só poção).
  */
-export function magicRecipe(spell, kind, { chosen = {} } = {}) {
+export function magicRecipe(spell, kind, { chosen = {}, psico = false, drink = false } = {}) {
   const k = KINDS[kind];
   if (!k?.magic) return null;
   const system = spell?.system ?? {};
   const basePM = spellPM(system);
   const augments = kind === 'pocao' ? spellAugments(spell?.effects) : [];
   const aug = augmentedPM(basePM, augments, kind === 'pocao' ? chosen : {});
-  const label = kind === 'pocao' ? potionLabel(system) : 'Pergaminho';
+  const label = drink ? 'Bebida' : kind === 'pocao' ? potionLabel(system) : 'Pergaminho';
   const price = magicPrice(aug.pm);
   return {
-    kind, kindLabel: kind === 'pocao' ? label : k.label, skill: k.skill, dc: magicDC(aug.pm), notes: [], substitutes: [],
+    kind, kindLabel: kind === 'pocao' ? label : k.label, skill: drink ? 'cozi' : k.skill, dc: magicDC(aug.pm) + (psico ? PSICO_DC : 0), notes: psico ? ['Psicografia: magia que você não conhece, CD +5.'] : drink ? ['Zelador dos Vinhedos: beber é uma ação padrão.'] : [], substitutes: [], psico, drink,
     price, priced: true, spellId: spell?.id ?? spell?._id ?? null, spellName: spell?.name ?? '', circle: Number(system.circulo) || 1,
     basePM, pm: aug.pm, augments, chosen: aug.list,
     name: `${label} de ${spell?.name ?? ''}`, img: spell?.img ?? '', description: system?.description?.value ?? '',
-    potionOk: potionAllowed(system)
+    potionOk: potionAllowed(system), oneCreature: oneCreature(system), divine: ['div', 'uni'].includes(system.tipo)
   };
 }
 
 /** Pode fabricar esta receita mágica com estes direitos? Devolve { ok, reason }. */
 export function magicAllowed(recipe, rights) {
+  if (recipe.psico) {
+    if (!rights.psicografia) return { ok: false, reason: 'Precisa de Psicografia.' };
+    if (!recipe.divine) return { ok: false, reason: 'Psicografia só serve para magias divinas.' };
+    if (rights.divineCircle !== undefined && recipe.circle > rights.divineCircle) return { ok: false, reason: `Você tem acesso a magias até o ${rights.divineCircle}º círculo.` };
+    return { ok: true, reason: '' };
+  }
+  if (recipe.drink) {
+    if (!rights.zelador) return { ok: false, reason: 'Precisa de Zelador dos Vinhedos.' };
+    return recipe.oneCreature ? { ok: true, reason: '' } : { ok: false, reason: 'Zelador dos Vinhedos só serve para magias com alvo 1 criatura.' };
+  }
   if (recipe.kind === 'pergaminho') {
-    return rights.scroll ? { ok: true, reason: '' } : { ok: false, reason: 'Precisa de Escrever Pergaminho (ou Tinta do Mago).' };
+    return rights.scroll ? { ok: true, reason: '' } : { ok: false, reason: 'Precisa de Escrever Pergaminho (ou Tinta do Mago, ou Copista).' };
   }
   if (!recipe.potionOk) return { ok: false, reason: 'Poções só com magias que tenham alvo (criatura ou objeto) ou área.' };
   if (!rights.potionCircle) return { ok: false, reason: 'Precisa de Preparar Poção (ou Alquimista Iniciado).' };
@@ -405,7 +437,7 @@ export function bakeDamage(rolls = [], effects = [], chosen = []) {
 
 /** Horas de trabalho de uma linha da lista: pratos 1 hora, o resto 1 dia (8 horas de trabalho). */
 export const WORKDAY_HOURS = 8;
-export const planHours = recipe => (recipe?.kind === 'prato' ? 1 : WORKDAY_HOURS);
+export const planHours = (recipe, { fast = false } = {}) => (craftSeconds(recipe, { fast }) <= 3600 ? 1 : WORKDAY_HOURS);
 
 /**
  * Totais da lista: `rows` = [{ cost (TC), hours, chance (0–100) }].

@@ -15,7 +15,9 @@ import { fold } from './t20.js';
 export const VARIANT_OF = Object.freeze({
   alquimista: 'inventor', atleta: 'lutador', burgues: 'nobre', duelista: 'bucaneiro', ermitao: 'druida',
   inovador: 'guerreiro', 'machado de pedra': 'barbaro', magimarcialista: 'bardo', necromante: 'arcanista',
-  santo: 'paladino', seteiro: 'cacador', usurpador: 'clerigo', ventanista: 'ladino', vassalo: 'cavaleiro'
+  santo: 'paladino', seteiro: 'cacador', usurpador: 'clerigo', ventanista: 'ladino', vassalo: 'cavaleiro',
+  // Dragão Brasil #222, #223 e #231
+  comandante: 'nobre', sentinela: 'arcanista', capanga: 'ladino', cruzado: 'clerigo', 'miragem (cacador)': 'cacador'
 });
 
 /** Classe básica de uma classe (ela mesma se não for variante), normalizada. */

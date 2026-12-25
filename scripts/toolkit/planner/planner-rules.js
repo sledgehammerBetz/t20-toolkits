@@ -4,10 +4,13 @@
  * - "Poder de <classe>" pode ser trocado por um poder geral (JdA, cap. 2: poderes gerais).
  * - Pré-requisitos lidos do texto "Pré-requisito(s): ..." da descrição do poder.
  */
-import { PROGRESSION } from './progression.js';
+import { PROGRESSION as BOOK_PROGRESSION } from './progression.js';
+import { DB_PROGRESSION } from './progression-db.js';
 import { fold } from '../core/t20.js';
 
-/** Classes com tabela de progressão (14 do JdA + variantes de Heróis/Deuses de Arton). */
+const PROGRESSION = Object.freeze({ ...BOOK_PROGRESSION, ...DB_PROGRESSION });
+
+/** Classes com tabela de progressão (14 do JdA + variantes de Heróis/Deuses de Arton e da Dragão Brasil). */
 export const BASE_CLASSES = Object.freeze(Object.keys(PROGRESSION));
 
 function entryFor(className) {
@@ -15,9 +18,11 @@ function entryFor(className) {
   return key ? PROGRESSION[key] : null;
 }
 
-/** Poderes da classe básica que a variante não pode escolher (Usurpador: HA p. 41). */
+/** Poderes da classe básica que a variante não pode escolher (Usurpador: HA p. 41; Miragem do caçador: DB #231). */
 export const EXCLUDED_CLASS_POWERS = Object.freeze({
-  usurpador: ['conhecimento magico']
+  usurpador: ['conhecimento magico'],
+  // DB #231 p. 14. Escaramuça Distante não entra: a revista a escreveu para esta variante.
+  'miragem (cacador)': ['escaramuca', 'escaramuca superior']
 });
 
 /** No compêndio o nome traz a classe ("Conhecimento Mágico (Clérigo)"): compara pelo começo do nome. */

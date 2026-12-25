@@ -15,21 +15,28 @@
  *    aviso "Sustentar Magia" do sistema); sem pagar até o fim do turno, a magia acaba (opção da mesa). Só uma magia
  *    sustentada por vez: lançar outra encerra a anterior (habilidades sustentadas podem ser várias).
  *
+ * 6. Celebrar Ritual: quem tem o poder ganha uma caixa na janela da magia. Limite de PM dobrado, T$ 10 por PM cobrados da
+ *    ficha quando o cartão sai e, com a regra opcional da 1ª edição, metade dos PM de volta.
+ *
  * Quem grava: quem lança grava o cartão, o registro e os alvos da área; o mestre ativo apaga efeitos de outros, cobra o
  * PM do cartão de sustentar e varre as conjurações vencidas. Regras em magias-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, messageItem, actorLevel } from '../core/t20.js';
+import { escapeHtml, messageItem, actorLevel, hasPower } from '../core/t20.js';
+import { getTableRules } from '../core/table-rules.js';
+import { coinsOf, totalTC, toTC, pay } from '../core/wallet.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
 import { hookName } from '../core/events-rules.js';
 import { registerUseGate, clock } from '../core/events.js';
+import { defyLimit } from '../combate/morte-actions.js';
 import { chatCard } from '../ui/chat.js';
 import {
-  MAGIAS_EVENTS, castCost, baseCastCost, pmLimit, writtenPmLimit, limitBasis, sustainedToReplace, pmCheck, costLine, pointInTemplate, tokenSquares, areaFilter, AREA_MODES,
+  MAGIAS_EVENTS, castCost, baseCastCost, pmLimit, writtenPmLimit, limitBasis, sustainedToReplace, pmCheck, ritualPlan, ritualCheck, costLine, pointInTemplate, tokenSquares, areaFilter, AREA_MODES,
   tracksDuration, castingRecord, castingExpired, castingDurationText, castingList, normalizeSustain, withSustainState,
   pendingSustain, SUSTAIN_MODES, BOOK
 } from './magias-rules.js';
 
+import { askCastChecks, installDificil } from './dificil-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 export const SETTING_PM = 'magiasPM';
@@ -41,6 +48,7 @@ export const ACTIVE_FLAG = 'magiasAtivas';
 export const SUSTAIN_FLAG = 'sustentar';
 export const AREA_FLAG = 'area';
 export const APPLIED_FLAG = 'efeitosAplicados';
+export const RITUAL_FLAG = 'ritual';
 
 const log = error => console.error('[T20 Toolkit] Magias:', error);
 const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
@@ -97,22 +105,32 @@ export function npcWrittenLimit(actor) {
   return null;
 }
 
+/** Quem desafia a morte (regra opcional, Heróis de Arton p. 297) tem +2 no limite. */
+const raised = (limit, actor) => (limit === null ? null : limit + defyLimit(actor));
+
 /** Fatos da ficha para conferir o custo. */
 function pmFacts(actor) {
   const pm = actor?.system?.attributes?.pm ?? {};
   const written = npcWrittenLimit(actor);
   return {
     pm: Number(pm.value) || 0, temp: Number(pm.temp) || 0, custoPM: Number(actor?.system?.modificadores?.custoPM) || 0,
-    limit: pmLimit({ type: actor?.type, level: actorLevel(actor), nd: actor?.system?.attributes?.nd, written }),
+    limit: raised(pmLimit({ type: actor?.type, level: actorLevel(actor), nd: actor?.system?.attributes?.nd, written }), actor),
     basis: limitBasis(actor?.type, written)
   };
 }
 
 const autoSpend = () => { try { return game.settings.get('tormenta20', 'automaticManaSpend') !== false; } catch { return true; } };
 
+const halfRitual = () => !!getTableRules().ritualHalf;
+const canRitual = (actor, item) => isSpell(item) && hasPower(actor, 'Celebrar Ritual');
+
 /** Confere o custo `cost` na ficha. Sem gasto automático do sistema, só o limite vale. Exportada para testes. */
-export function checkCost(actor, cost, { spell = true } = {}) {
+export function checkCost(actor, cost, { spell = true, ritual = false } = {}) {
   const f = pmFacts(actor);
+  if (ritual) {
+    // Sem o gasto automático do sistema, só o limite e o dinheiro contam.
+    return ritualCheck({ cost, pm: autoSpend() ? f.pm : Math.max(f.pm, cost), temp: f.temp, limit: f.limit, basis: f.basis, half: halfRitual(), tibares: totalTC(coinsOf(actor)) / 10 });
+  }
   const r = pmCheck({ cost, pm: f.pm, temp: f.temp, limit: spell ? f.limit : null, basis: f.basis });
   if (autoSpend() || !r.short) return r;
   // Sem o gasto automático do sistema, faltar PM não impede: só o limite por magia conta.
@@ -127,7 +145,7 @@ export async function pmGate(item) {
   if (mode === 'off' || !actor || !hasCost(item) || !['magia', 'poder'].includes(item.type)) return true;
   const cost = baseCastCost({ custo: item.system.ativacao.custo, custoPM: pmFacts(actor).custoPM });
   const r = checkCost(actor, cost, { spell: isSpell(item) });
-  if (r.ok) return true;
+  if (r.ok || (canRitual(actor, item) && checkCost(actor, cost, { ritual: true }).ok)) return true;
   if (mode === 'bloquear' && !game.user.isGM) {
     ui.notifications.warn(`${item.name}: ${r.text}.`);
     return false;
@@ -160,7 +178,8 @@ export function dialogCost(form, item) {
 function onAbilityDialog(app, html) {
   const mode = pmMode();
   const item = app?.item;
-  if (mode === 'off' || !item?.actor || !['magia', 'poder'].includes(item.type)) return;
+  const ritualOk = canRitual(item?.actor, item);
+  if ((mode === 'off' && !ritualOk) || !item?.actor || !['magia', 'poder'].includes(item.type)) return;
   const el = app.element?.[0] ?? html?.[0] ?? html;
   const form = el?.querySelector?.('form');
   if (!form || form.querySelector('.t20tk-magia-pm')) return;
@@ -168,13 +187,14 @@ function onAbilityDialog(app, html) {
   line.className = 't20tk-magia-pm notes';
   (form.querySelector('.total-cost') ?? form.lastElementChild)?.after(line);
   let current = null;
+  const ritual = ritualOk ? ritualBox(app, item, line) : null;
   const refresh = () => {
     const c = dialogCost(form, item);
     if (!c.hasCost && !c.truque) { line.hidden = true; current = null; return; }
-    current = checkCost(item.actor, c.total, { spell: isSpell(item) });
+    current = checkCost(item.actor, c.total, { spell: isSpell(item), ritual: !!ritual?.checked });
     line.hidden = false;
     line.dataset.state = current.ok ? 'ok' : 'warn';
-    line.textContent = `${c.truque ? 'Truque: sem custo' : costLine(current)}${c.half ? ' (metade do custo)' : ''}${current.ok ? '' : ` — ${current.text}`}`;
+    line.textContent = `${c.truque ? 'Truque: sem custo' : costLine(current)}${current.tibares ? ` · T$ ${current.tibares}` : ''}${c.half ? ' (metade do custo)' : ''}${current.ok ? '' : ` — ${current.text}`}`;
     app.setPosition?.({ height: 'auto' });
   };
   form.addEventListener('change', refresh);
@@ -195,6 +215,74 @@ function onAbilityDialog(app, html) {
     if (ev.key === 'Enter' && !(ev.target instanceof HTMLTextAreaElement)) stop(ev);
   };
   window.addEventListener('keydown', onKey, true);
+}
+
+/* ---------- ritual ---------- */
+
+/** Magias marcadas como ritual na janela, até o cartão sair: uuid do item. */
+const rituals = new Set();
+
+/** Caixa "Celebrar como ritual" na janela da magia. Fechar sem lançar desmarca. Devolve o input. */
+function ritualBox(app, item, line) {
+  rituals.delete(item.uuid);
+  const label = document.createElement('label');
+  label.className = 't20tk-magia-ritual notes';
+  label.innerHTML = `<input type="checkbox"> Celebrar como ritual: execução de 1 hora, limite de PM dobrado e T$ 10 por PM${halfRitual() ? '; metade dos PM volta' : ''}`;
+  line.before(label);
+  const input = label.querySelector('input');
+  const el = app.element?.[0] ?? app.element;
+  let used = false;
+  input.addEventListener('change', () => { if (input.checked) rituals.add(item.uuid); else rituals.delete(item.uuid); });
+  el.addEventListener('click', ev => {
+    if (ev.target.closest?.('[data-button="use"]')) used = true;
+    if (ev.target.closest?.('[data-button="brew"]') && input.checked) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      ui.notifications.warn('Magia lançada como ritual não pode ser guardada em item (JdA p. 131).');
+    }
+  }, true);
+  const onKey = ev => { if (ev.key === 'Enter' && !(ev.target instanceof HTMLTextAreaElement)) used = true; };
+  window.addEventListener('keydown', onKey, true);
+  const hook = Hooks.on('closeAbilityUseDialog', closed => {
+    if (closed !== app) return;
+    Hooks.off('closeAbilityUseDialog', hook);
+    window.removeEventListener('keydown', onKey, true);
+    if (!used) rituals.delete(item.uuid);
+  });
+  return input;
+}
+
+/** Cartão da magia marcada na janela: leva a marca de ritual. */
+function stampRitual(message, userId) {
+  if (userId !== game.user?.id || !rituals.size || !message.flags?.tormenta20?.itemData) return;
+  const item = messageItem(speakerActor(message), message);
+  if (item && rituals.delete(item.uuid)) message.updateSource({ [`flags.${MODULE_ID}.${RITUAL_FLAG}`]: true });
+}
+
+/** Acerta o ritual depois do cartão: cobra os T$, devolve metade dos PM (regra opcional) e explica no chat. */
+export async function settleRitual(actor, item, message) {
+  const t20 = message.flags?.tormenta20 ?? {};
+  const { usedAsTruque } = await import('../mesa/mesa-rules.js');
+  const { halfCostRefundFor } = await import('../mesa/mesa-actions.js');
+  const custo = Number(t20.itemData?.ativacao?.custo) || 0;
+  if (usedAsTruque(item.type, t20.onUseEffects) || !(custo > 0)) return null;
+  const spent = Math.max(1, custo) + pmFacts(actor).custoPM;
+  const reduced = getTableRules().halfCostFix ? halfCostRefundFor(actor, item, message) : 0;
+  const plan = ritualPlan({ cost: spent - reduced, half: halfRitual() });
+  const refund = autoSpend() ? Math.max(0, spent - plan.pm) : 0;
+  const paid = await pay(actor, toTC(plan.tibares));
+  if (refund) {
+    const pm = actor.system.attributes.pm;
+    await actor.update({ 'system.attributes.pm.value': Math.min(Number(pm.max) || 0, (Number(pm.value) || 0) + refund) });
+  }
+  const rows = [['Execução', '1 hora (ou o dobro, se for maior)'], ['Custo', `${plan.pm} PM${refund ? ` (${refund} de volta)` : ''}`],
+    ['Oferendas', paid ? `T$ ${plan.tibares} pagos` : `faltam T$ ${plan.tibares}: nada foi cobrado`]];
+  await ChatMessage.create({
+    speaker: ChatMessage.getSpeaker({ actor }),
+    content: chatCard({ tool: 'mesa', title: `Ritual: ${item.name}`, tone: paid ? 'info' : 'warning', rows }),
+    ...(actor.hasPlayerOwner ? {} : { whisper: ChatMessage.getWhisperRecipients('GM').map(u => u.id) })
+  });
+  return { ...plan, refund, paid: !!paid };
 }
 
 /* ---------- 2. área ---------- */
@@ -409,6 +497,8 @@ async function onRoll(payload) {
   const message = payload.message;
   const castId = message?.flags?.[MODULE_ID]?.[CAST_FLAG];
   const actor = payload.actor;
+  if (message?.flags?.[MODULE_ID]?.[RITUAL_FLAG] && actor?.isOwner && payload.item) await settleRitual(actor, payload.item, message).catch(log);
+  if (actor?.isOwner && payload.item && isSpell(payload.item)) await askCastChecks(actor, payload.item, message, castId ?? '').catch(log);
   if (!castId || !actor?.isOwner || activeOf(actor)[castId]) return;
   const itemData = message.flags?.tormenta20?.itemData ?? {};
   const rec = castingRecord({
@@ -646,12 +736,13 @@ export function installMagias() {
   if (installed) return;
   installed = true;
   registerUseGate('magias', pmGate);
+  installDificil();
   try { wrapTemplate(); } catch (error) { log(error); }
   Hooks.once('ready', () => { try { wrapTemplate(); } catch (error) { log(error); } });
   Hooks.on('renderAbilityUseDialog', (app, html) => { try { onAbilityDialog(app, html); } catch (error) { log(error); } });
   Hooks.on('preCreateChatMessage', (...args) => {
     if (!dropSystemReminder(args[0])) return false;
-    try { stampCasting(...args); } catch (error) { log(error); }
+    try { stampRitual(args[0], args[3]); stampCasting(...args); } catch (error) { log(error); }
     return true;
   });
   Hooks.on('createMeasuredTemplate', (...args) => { onTemplateCreated(...args).catch(log); });

@@ -27,6 +27,7 @@ import { useState, SETTING_USES } from '../poderes/registro.js';
 import { applyCondition, removeCondition, SYSTEM_CONDITIONS, DAY_FLAG } from '../condicoes/condicoes-actions.js';
 import { EXPIRY_FLAG } from '../core/expiry.js';
 import { pmLimit, baseCastCost } from '../magias/magias-rules.js';
+import { defyLimit } from '../combate/morte-actions.js';
 
 export const FICHA_PREFS_SETTING = 'fichaPrefs';
 /** Tipos de item contados na aba Inventário. */
@@ -303,7 +304,8 @@ export function makeFichaSheet(Base) {
         const truque = (f.custo === '' || f.custo === undefined) && !!f.self;
         return { id: e.id, name: e.name, cost: truque ? 'Truque' : (f.custo ?? ''), repeat: !!f.aumenta, truque };
       });
-      const limit = pmLimit({ type: this.actor.type, level: sys.attributes?.nivel?.value, nd: sys.attributes?.nd });
+      const base = pmLimit({ type: this.actor.type, level: sys.attributes?.nivel?.value, nd: sys.attributes?.nd });
+      const limit = base === null ? null : base + defyLimit(this.actor);
       const plan = { ...spellPlan({ base: custo, custoPM, upgrades, picks: this._fcPicks.get(doc.id) ?? {}, limit }), base: baseCastCost({ custo, custoPM }) };
       cache.set(doc.id, plan);
       return plan;

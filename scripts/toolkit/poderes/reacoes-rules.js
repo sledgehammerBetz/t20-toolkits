@@ -82,18 +82,35 @@ export function reactionOf({ name = '', execucao = '', description = '', flag = 
  * @param {{ trigger, melee?: boolean|null, dist?: number|null }} ev  melee: o ataque foi corpo a corpo (null = não sei);
  *   dist: metros entre quem reage e quem atacou (null = não sei)
  */
-export function reactionApplies(reacao, { trigger, melee = null, dist = null, arma = null, pericia = null, poder = '', teste = null, passed = null } = {}) {
+export function reactionApplies(reacao, { trigger, melee = null, dist = null, arma = null, pericia = null, poder = '', teste = null, passed = null, weapon = '', emCombate = false } = {}) {
   if (!reacao || reacao.gatilho === 'manual' || reacao.gatilho !== trigger) return false;
   if (reacao.corpo && melee === false) return false;
   if (reacao.distancia && melee === true) return false;
   if (reacao.alcance && dist !== null && Number.isFinite(Number(dist)) && Number(dist) > reacao.alcance) return false;
   // Filtros dos gatilhos de ação (o arquivo não diz = não vale, para não perguntar à toa).
   if (reacao.arma?.length && !(arma && reacao.arma.some(k => arma[k]))) return false;
+  if (reacao.exceto && fold(weapon).startsWith(fold(reacao.exceto))) return false;
+  if (reacao.foraDeCombate && emCombate) return false;
   if (reacao.pericias?.length && !reacao.pericias.includes(pericia)) return false;
   if (reacao.poderUsado?.length && !reacao.poderUsado.some(p => fold(poder).startsWith(fold(p)))) return false;
   if (reacao.teste && teste !== reacao.teste) return false;
   if (reacao.resultado && (passed === null || passed === undefined || (reacao.resultado === 'passou') !== !!passed)) return false;
   return true;
+}
+
+/** Reação cujo quanto depende de um teste: chave da perícia ({ pericia: 'inti' }) ou ''. */
+export const reductionSkill = reduzir => String(reduzir?.pericia ?? '');
+
+/**
+ * Entrada do Toolkit para a versão do poder que está na ficha: o mesmo nome muda de regra entre a edição original e o
+ * Jogo do Ano, e o texto do item diz qual é. `versions`: REACTION_VERSIONS. Devolve a entrada (a mesma ou a da versão).
+ */
+export function versionedReaction(entry, text, versions = {}) {
+  const list = versions[fold(entry?.poderes?.[0] ?? '')];
+  if (!list) return entry;
+  const f = fold(plain(text));
+  const v = list.find(x => x.se.test(f));
+  return v ? normalizeEntry({ id: entry.id, poder: [...entry.poderes], livro: entry.livro, limite: entry.limite, reacao: v.reacao, texto: v.texto }) : entry;
 }
 
 /** PV que voltam quando a reação reduz o dano (`'metade'`, `'tudo'` ou um número), sem passar do que foi perdido. */
@@ -116,6 +133,7 @@ const WHAT = Object.freeze({
   ataque: ev => `${ev.attacker || 'Você'} atacou${ev.weapon ? ` com ${ev.weapon}` : ''}.`,
   acerto: ev => `${ev.attacker || 'Você'} acertou ${ev.victim || 'o alvo'}${ev.weapon ? ` com ${ev.weapon}` : ''}.`,
   aliadoAcertou: ev => `${ev.ally || 'Um aliado'} acertou ${ev.victim || 'um inimigo'}.`,
+  aliadoManobra: ev => `${ev.ally || 'Um aliado'} agarrou ou derrubou ${ev.victim || 'um inimigo'}.`,
   aliadoCritico: ev => `${ev.ally || 'Um aliado'} fez um acerto crítico em ${ev.victim || 'um inimigo'}.`,
   magia: ev => `${ev.attacker || 'Você'} lançou ${ev.spell || 'uma magia'}.`,
   magiaInimiga: ev => `${ev.attacker || 'Um inimigo'} lançou ${ev.spell || 'uma magia'}.`,
@@ -129,7 +147,8 @@ export function promptText(entry, ev = {}) {
   const what = (WHAT[ev.trigger] ?? (() => ''))(ev);
   const r = entry?.reacao ?? {};
   const how = r.reduzir === 'metade' ? 'reduz esse dano à metade' : r.reduzir === 'tudo' ? 'reduz esse dano a 0' : `reduz ${r.reduzir} desse dano`;
-  const back = r.reduzir && ev.loss ? ` (+${reductionAmount(r.reduzir, ev.loss)} PV)` : '';
+  const skill = reductionSkill(r.reduzir);
+  const back = r.reduzir && !skill && ev.loss ? ` (+${reductionAmount(r.reduzir, ev.loss)} PV)` : '';
   const extra = r.pergunta ? `${r.pergunta}${back}` : (r.reduzir ? `Usar ${entry.poderes[0]} ${how}${ev.loss ? ` (+${reductionAmount(r.reduzir, ev.loss)} PV)` : ''}?` : `Usar ${entry?.poderes?.[0] ?? 'a reação'}?`);
   return { what, ask: extra };
 }

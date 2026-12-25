@@ -283,7 +283,7 @@ export function mesaBatch(context) {
       assert.equal(again.manobra.changes[0].value, '2', 'Grande: +2 na manobra');
       await guerreiro.update({ 'system.tracos.tamanho': 'med' });
       const kinds = JR.relevantKinds(espada, { rules: T.getTableRules() });
-      assert.deepEqual(kinds, { flanco: true, manobra: true, max: true, min: true });
+      assert.deepEqual(kinds, { flanco: true, manobra: true, mira: false, miraCabeca: false, max: true, min: true });
     });
 
     it('janela: o sistema aplica Flanqueando (+2) e Dano máximo e mínimo', async () => {

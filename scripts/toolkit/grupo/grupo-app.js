@@ -3,8 +3,16 @@
  * Membros (cartões com retrato, PV, PM, Defesa e as melhores perícias), Perícias (o melhor do grupo em cada uma),
  * Estoque (moedas e itens em comum) e Tesouro (Tabela 8-1 por ND, entregue no estoque ou numa ficha).
  */
+import { ROLES, GOALS } from './papeis-rules.js';
+import { roleOf, goalOf, chooseRole, openGoal } from './papeis-actions.js';
+import { bondsOf, heroOf, openBonds, openHero, openReputation, reputationList, startSession } from '../dragao/opcionais-actions.js';
+import { indoleOf, indoleSession, openIndole, rewardRoleplay } from '../dragao/indole-actions.js';
+import { INDOLES, maxIndole } from '../dragao/indole-rules.js';
+import { basePoolNow, drawBasePM, leaderId, openLeader } from '../campanha/campanha-actions.js';
+import { intensity, maxHeroPoints, reputationTier, MOTIVATIONS } from '../dragao/opcionais-rules.js';
+import { getTableRules } from '../core/table-rules.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { escapeHtml, fold } from '../core/t20.js';
+import { actorLevel, escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -135,6 +143,17 @@ export class GrupoApp extends ApplicationV2 {
       giveCoins: GrupoApp.#onGiveCoins,
       t20nav: onNavigate,
       theme: onTheme,
+      role: GrupoApp.#onRole,
+      goal: GrupoApp.#onGoal,
+      hero: GrupoApp.#onHero,
+      dbBonds: GrupoApp.#onDbBonds,
+      heroSession: GrupoApp.#onHeroSession,
+      reputation: GrupoApp.#onReputation,
+      leader: GrupoApp.#onLeader,
+      basePM: GrupoApp.#onBasePM,
+      indole: GrupoApp.#onIndole,
+      indoleSession: GrupoApp.#onIndoleSession,
+      roleplay: GrupoApp.#onRoleplay,
       openSheet: GrupoApp.#onOpenSheet
     }
   };
@@ -222,7 +241,63 @@ export class GrupoApp extends ApplicationV2 {
       <button type="button" class="t20tk-ui-button" data-action="refresh">${ico('refresh')}Atualizar</button>
       ${gm ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="addPlayers" title="Põe no grupo o personagem de cada jogador. Para outra ficha, arraste-a para a linha de retratos.">${ico('plus')}Adicionar personagens dos jogadores</button>` : ''}
     </footer>`;
-    return `<div class="t20tk-gr-portraits" data-grupo-drop-row>${cards.join('')}</div>${foot}${gmBar}`;
+    return `<div class="t20tk-gr-portraits" data-grupo-drop-row>${cards.join('')}</div>${foot}${this.#renderRoles(members)}${this.#renderDragao(members)}${gmBar}`;
+  }
+
+  /** Papéis e objetivos heroicos (regras opcionais): uma linha por membro, com os botões de quem controla a ficha. */
+  #renderRoles(members) {
+    const rules = getTableRules();
+    if (!rules.groupRoles && !rules.heroicGoals) return '';
+    const rows = members.map(m => {
+      const goal = rules.heroicGoals ? goalOf(m) : null;
+      const text = [
+        rules.groupRoles ? ROLES[roleOf(m)]?.label ?? 'sem papel' : '',
+        rules.heroicGoals ? (goal ? `${GOALS[goal.tipo].label}${goal.texto ? `: ${goal.texto}` : ''}${goal.estado !== 'ativo' ? ` (${goal.estado === 'concluido' ? 'concluído' : 'abandonado'})` : goal.usado ? ' (benefício usado)' : ''}` : 'sem objetivo') : ''
+      ].filter(Boolean).join(' · ');
+      const button = (action, label) => (m.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="${action}" data-id="${m.id}">${label}</button>` : '');
+      return `<li><span><b>${escapeHtml(m.name)}</b><small>${escapeHtml(text)}</small></span><span>${rules.groupRoles ? button('role', 'Papel…') : ''} ${rules.heroicGoals ? button('goal', 'Objetivo…') : ''}</span></li>`;
+    });
+    return `<section class="t20tk-fab-section">${sectionHead('star', [rules.groupRoles ? 'Papéis' : '', rules.heroicGoals ? 'Objetivos heroicos' : ''].filter(Boolean).join(' e '))}<ol class="t20tk-ms-mini">${rows.join('')}</ol></section>`;
+  }
+
+  /** Pontos heroicos, vínculos e reputação (regras opcionais da Dragão Brasil). */
+  #renderDragao(members) {
+    const rules = getTableRules(), gm = !!game.user?.isGM;
+    let out = '';
+    if (rules.heroPoints || rules.bonds) {
+      const rows = members.map(m => {
+        const hero = rules.heroPoints ? heroOf(m) : null;
+        const text = [
+          hero ? `${hero.ph} de ${maxHeroPoints(actorLevel(m))} PH${hero.motivacao ? ` (${MOTIVATIONS[hero.motivacao][0]})` : ''}` : '',
+          rules.bonds ? bondsOf(m).map(b => `${b.nome} ${intensity(b)}`).join(', ') || 'sem vínculos' : ''
+        ].filter(Boolean).join(' · ');
+        const button = (action, label) => (m.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="${action}" data-id="${m.id}">${label}</button>` : '');
+        return `<li><span><b>${escapeHtml(m.name)}</b><small>${escapeHtml(text)}</small></span><span>${rules.heroPoints ? button('hero', 'Heroicos…') : ''} ${rules.bonds ? button('dbBonds', 'Vínculos…') : ''}</span></li>`;
+      });
+      out += `<section class="t20tk-fab-section">${sectionHead('star', [rules.heroPoints ? 'Pontos heroicos' : '', rules.bonds ? 'Vínculos' : ''].filter(Boolean).join(' e '))}<ol class="t20tk-ms-mini">${rows.join('')}</ol>${rules.heroPoints && gm ? `<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="heroSession">Sessão nova: 1 PH para cada</button></div>` : ''}</section>`;
+    }
+    if (rules.indole || (rules.roleplayPM && gm)) {
+      const rows = members.map(m => {
+        const s = indoleOf(m), button = (action, label) => `<button type="button" class="t20tk-ui-button" data-action="${action}" data-id="${m.id}">${label}</button>`;
+        const text = !rules.indole ? '' : s.id ? `${INDOLES[s.id].label}: ${s.pontos} de ${maxIndole(actorLevel(m))}${s.violou ? ' (violou)' : ''}` : 'sem índole';
+        return `<li><span><b>${escapeHtml(m.name)}</b><small>${escapeHtml(text)}</small></span><span>${rules.indole && m.isOwner ? button('indole', 'Índole…') : ''} ${rules.roleplayPM && gm ? button('roleplay', '+1 PM') : ''}</span></li>`;
+      });
+      out += `<section class="t20tk-fab-section">${sectionHead('star', [rules.indole ? 'Índole' : '', rules.roleplayPM && gm ? 'PM por interpretação' : ''].filter(Boolean).join(' e '))}<ol class="t20tk-ms-mini">${rows.join('')}</ol>${rules.indole && gm ? '<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="indoleSession">Sessão nova da índole</button></div>' : ''}</section>`;
+    }
+    if (rules.groupUnity) {
+      const lead = members.find(m => m.id === leaderId()), pool = basePoolNow();
+      const mine = members.filter(m => m.isOwner).map(m => `<button type="button" class="t20tk-ui-button" data-action="basePM" data-id="${m.id}" ${pool.left ? '' : 'disabled'}>${escapeHtml(m.name)}: usar PM da base…</button>`).join('');
+      out += `<section class="t20tk-fab-section">${sectionHead('star', 'Grupo unido')}<p class="t20tk-bz-note">Líder: <b>${escapeHtml(lead?.name ?? 'nenhum')}</b>. Base: <b>${pool.left} de ${pool.pool} PM</b>, só para quem está nela. Ajudar outro membro vale +1 a mais.</p>
+        <div class="t20tk-wz-chips">${gm ? '<button type="button" class="t20tk-ui-button" data-action="leader">Líder…</button>' : ''}${mine}</div></section>`;
+    }
+    if (rules.reputation) {
+      const rows = reputationList().map(r => {
+        const t = reputationTier(r.valor, r.hostil);
+        return `<li><span><b>${escapeHtml(r.alvo)}</b><small>${r.valor} · ${t.label} · ${t.attitude}</small></span><span>${gm ? `<button type="button" class="t20tk-ui-button" data-action="reputation" data-id="${escapeHtml(r.id)}">Mudar…</button>` : ''}</span></li>`;
+      });
+      out += `<section class="t20tk-fab-section">${sectionHead('star', 'Reputação')}${rows.length ? `<ol class="t20tk-ms-mini">${rows.join('')}</ol>` : '<p class="t20tk-bz-note">Nenhum alvo registrado.</p>'}${gm ? '<div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="reputation">Novo alvo…</button></div>' : ''}</section>`;
+    }
+    return out;
   }
 
   /** Mestre: descanso do grupo e pedido de teste de perícia. */
@@ -773,6 +848,31 @@ export class GrupoApp extends ApplicationV2 {
     if (done) this.delivered = done;
     this.render();
   }
+
+  static async #onRole(event, target) {
+    const taken = groupMembers().filter(m => m.id !== target.dataset.id).map(roleOf);
+    await this.#run(() => chooseRole(game.actors.get(target.dataset.id), { taken }));
+  }
+
+  static async #onGoal(event, target) { await this.#run(() => openGoal(game.actors.get(target.dataset.id))); }
+
+  static async #onHero(event, target) { await this.#run(() => openHero(game.actors.get(target.dataset.id))); this.render(); }
+  static async #onDbBonds(event, target) { await this.#run(() => openBonds(game.actors.get(target.dataset.id))); this.render(); }
+  static async #onHeroSession() { await this.#run(() => startSession()); this.render(); }
+  static async #onIndole(event, target) { await this.#run(() => openIndole(game.actors.get(target.dataset.id))); this.render(); }
+  static async #onLeader() { await this.#run(() => openLeader()); this.render(); }
+  static async #onBasePM(_e, target) {
+    const actor = game.actors.get(target.dataset.id), pool = basePoolNow();
+    const n = await toolkitDialog().prompt({
+      window: { title: `PM da base: ${actor?.name ?? ''}` }, content: `<div class="form-group"><label>PM</label><input type="number" name="n" min="1" max="${pool.left}" value="1"></div><p class="hint">Restam ${pool.left}.</p>`,
+      ok: { label: 'Usar', callback: (_ev, button) => Number(button.form.elements.n.value) || 0 }, rejectClose: false
+    });
+    if (n) await this.#run(() => drawBasePM(actor, n));
+    this.render();
+  }
+  static async #onIndoleSession() { await this.#run(() => indoleSession()); this.render(); }
+  static async #onRoleplay(event, target) { await this.#run(() => rewardRoleplay(game.actors.get(target.dataset.id))); }
+  static async #onReputation(event, target) { await this.#run(() => openReputation(target.dataset.id ?? '')); this.render(); }
 
   static async #onRest() { await this.#run(() => restGroup()); }
 

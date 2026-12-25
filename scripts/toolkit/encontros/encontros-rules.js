@@ -4,7 +4,7 @@
  * - ND do encontro: Ameaças de Arton p. 9 (amplia Tormenta20 JdA p. 283, "Vários Inimigos").
  * - XP: JdA p. 326 (ND × 1.000 ÷ personagens; desafio 5+ abaixo do nível não rende XP; empate ½, derrota ¼).
  * - Tesouro: JdA p. 327 (uma rolagem por criatura, categoria Nenhum/Metade/Padrão/Dobro da ficha).
- * - Chefe Final e Rei da Arena: AdA p. 368–370.
+ * - Chefe Final e Rei da Arena: AdA p. 368–370 (Mestre da Fonte e Vilão Modular em arquetipos-rules.js).
  * - Bando: AdA p. 17 (habilidade) e p. 388–389 (como criar), com a Tabela 2-3 (p. 382–384).
  *
  * Nada aqui toca no Foundry: o sorteio chega por `rng` (0 ≤ x < 1) para os testes.
@@ -111,16 +111,19 @@ export function difficulty(nd, level) {
 
 /**
  * Uma entrada do encontro: { uuid, name, img, nd (texto da ficha), role, tipo, size, tesouro (texto), kind, qty,
- * chefe: { arena, recursos: [] } | null, bando: { nd, comp } | null }.
+ * chefe: { arena, recursos: [] } ou { arquetipo: 'fonte'|'modular', fonte, emanacao, partes: [] } | null, bando: { nd, comp } | null }.
  * ND efetivo para o cálculo do encontro: o do bando quando for bando; o chefe final mantém o ND (o +2 é só XP e tesouro).
  */
 export const encounterNdOf = e => (e?.bando ? ndValue(e.bando.nd) : ndValue(e?.nd)) ?? 0;
 
-/** ND para XP e tesouro: chefe final +2 (abaixo de 1 vira 2, AdA p. 368); bando usa o ND novo. */
+/** Partes de Vilão Modular além da terceira (Bestiário p. 179). */
+const extraParts = chefe => (chefe?.arquetipo === 'modular' ? Math.min(2, Math.max(0, (chefe.partes?.length ?? 0) - 3)) : 0);
+
+/** ND para XP e tesouro: chefe final +2 (abaixo de 1 vira 2, AdA p. 368), e +1 por parte de Vilão Modular além da terceira; bando usa o ND novo. */
 export function rewardNdOf(e) {
   const nd = encounterNdOf(e);
   if (!nd) return 0;
-  if (e?.chefe) return nd < 1 ? 2 : Math.min(20, nd + 2);
+  if (e?.chefe) return Math.min(20, (nd < 1 ? 2 : nd + 2) + extraParts(e.chefe));
   return nd;
 }
 
@@ -135,12 +138,14 @@ export const OUTCOMES = Object.freeze([
 
 /**
  * XP do encontro (JdA p. 326): cada criatura pelo seu ND × 1.000; ND 5 ou mais abaixo do nível do grupo não rende.
+ * `mode: 'encontro'` com `encounter`: uma conta só, pelo ND do encontro (Recompensas por Vários Inimigos, AdA p. 376).
  * Devolve { total, each, rows: [{ name, qty, nd, xp, irrelevant }] }.
  */
-export function encounterXp(entries, { level = 1, characters = 4, outcome = 'vitoria' } = {}) {
+export function encounterXp(entries, { level = 1, characters = 4, outcome = 'vitoria', mode = 'criatura', encounter = 0 } = {}) {
   const factor = OUTCOMES.find(o => o.id === outcome)?.factor ?? 1;
   const lvl = Math.max(1, Number(level) || 1);
-  const rows = (entries ?? []).map(e => {
+  const whole = Math.max(encounter, ...(entries ?? []).map(rewardNdOf), 0);
+  const rows = mode === 'encontro' ? (whole ? [{ name: 'Encontro', qty: 1, nd: whole, irrelevant: false, xp: Math.floor(whole * 1000) }] : []) : (entries ?? []).map(e => {
     const nd = rewardNdOf(e);
     const qty = Math.max(1, Math.floor(Number(e.qty) || 1));
     const irrelevant = nd <= lvl - 5;
@@ -168,13 +173,60 @@ export function treasureKind(text) {
   return { kind: fold(m[1]), extra: m[2].trim() };
 }
 
-/** Pedidos de rolagem do tesouro: por criatura (padrão) ou uma vez pelo ND do encontro. */
+/** Pedidos de rolagem do tesouro: por criatura (padrão) ou uma vez pelo ND do encontro, na categoria da criatura de maior ND (AdA p. 376). */
 export function treasureRequests(entries, { mode = 'criatura', encounter = 0 } = {}) {
-  if (mode === 'encontro') return encounter > 0 ? [{ nd: treasureRow(encounter), kind: 'padrao', count: 1, label: `Encontro (ND ${ndLabel(encounter)})` }] : [];
+  if (mode === 'encontro') {
+    const list = entries ?? [], top = [...list].sort((a, b) => rewardNdOf(b) - rewardNdOf(a))[0], kind = top?.kind ?? 'padrao', whole = Math.max(encounter, rewardNdOf(top));
+    const extra = list.map(e => treasureKind(e.tesouro).extra).filter(Boolean).join('; ');
+    return whole > 0 ? [{ nd: treasureRow(whole), kind, count: kind === 'nenhum' ? 0 : 1, label: `Encontro (ND ${ndLabel(whole)})`, ...(extra ? { extra } : {}) }] : [];
+  }
   return (entries ?? []).filter(e => (e.kind ?? 'padrao') !== 'nenhum').map(e => ({
     nd: treasureRow(rewardNdOf(e)), kind: e.kind ?? 'padrao', count: Math.max(1, Math.floor(Number(e.qty) || 1)),
     label: `${e.name}${e.qty > 1 ? ` ×${e.qty}` : ''} (ND ${treasureRow(rewardNdOf(e))})`, extra: treasureKind(e.tesouro).extra
   }));
+}
+
+/* ---------- recursos naturais (AdA p. 401–402, opcional) ---------- */
+
+export const RESOURCES = Object.freeze({
+  carapaca: 'Carapaça: couraça, loriga segmentada, meia armadura, armadura completa e escudo pesado. Item natural; 10% de chance de quebrar a cada crítico sofrido (não vale para lenda ou item mágico).',
+  couro: 'Couro: armadura acolchoada, de couro, gibão de peles e escudo leve. Dez de lenda: −1 PM ao fabricar versão mágica.',
+  fonte: 'Fonte: itens esotéricos. Dez de lenda: −1 PM ao fabricar acessório mágico.',
+  ingrediente: 'Ingrediente: itens alquímicos e poções.',
+  mantimento: 'Mantimento: cada porção alimenta quatro. Iniciante, refeição comum; veterano e campeão, prato especial; lenda, dois pratos.',
+  osso: 'Osso: armas. De veterano ou mais, melhorias espinhosa e macabra. Dez de lenda: −1 PM em maça do terror, tumular ou assustador.',
+  sucata: 'Sucata: engenhocas e itens de metal. Uma peça numa engenhoca: Ofício +2 (veterano), +5 (campeão), +10 (lenda).'
+});
+/** Tabela 3-5, 1d6 por tipo de criatura (`esp` serve também para qualquer incorpórea). */
+const RESOURCE_TABLE = Object.freeze({
+  ani: ['carapaca', 'couro', 'couro', 'mantimento', 'mantimento', 'osso'], con: ['carapaca', 'carapaca', 'fonte', 'fonte', 'fonte', 'sucata'],
+  esp: ['fonte', 'fonte', 'fonte', 'ingrediente', 'ingrediente', 'ingrediente'], hum: ['carapaca', 'couro', 'fonte', 'mantimento', 'osso', 'osso'],
+  mon: ['carapaca', 'couro', 'fonte', 'ingrediente', 'mantimento', 'osso'], mor: ['carapaca', 'fonte', 'fonte', 'osso', 'osso', 'osso']
+});
+const RESOURCE_VALUE = Object.freeze([[20, 'itens normais'], [100, 'itens superiores'], [500, 'itens mágicos'], [2500, 'itens mágicos']]);
+
+/** Recurso natural de uma criatura: { id, text, qty, value, use, cd }, ou null (Minúscula não rende). `d6`: resultado do dado. */
+export function naturalResource({ tipo = 'mon', nd = 1, size = 'med' } = {}, d6 = 1) {
+  const qty = { min: 0, peq: 1, med: 1, gra: 2, eno: 2, col: 5 }[size] ?? 1;
+  if (!qty) return null;
+  const id = (RESOURCE_TABLE[tipo] ?? RESOURCE_TABLE.mon)[Math.min(6, Math.max(1, d6)) - 1];
+  const [value, use] = RESOURCE_VALUE[Math.min(3, tier(nd))];
+  return { id, text: RESOURCES[id], qty, value, use, cd: 15 + Math.floor(ndValue(nd) ?? 0) };
+}
+
+/* ---------- encontros aleatórios (AdA p. 422) ---------- */
+
+/** Soma no d% da tabela de encontros pelo patamar do grupo. */
+export const RANDOM_TIER = Object.freeze([0, 30, 70, 110]);
+/**
+ * Dado de encontro: 1d20 + 1 por rolagem anterior sem encontro; com 20 ou mais, há encontro e sai o d% da tabela.
+ * `d(n)`: dado de n lados. Devolve { roll, total, hit, d100, result, rhandomm }.
+ */
+export function randomEncounter({ misses = 0, level = 1 } = {}, d) {
+  const roll = d(20), total = roll + Math.max(0, misses);
+  if (total < 20) return { roll, total, hit: false, d100: 0, result: 0, rhandomm: false };
+  const d100 = d(100);
+  return { roll, total, hit: true, d100, result: d100 + RANDOM_TIER[level >= 17 ? 3 : level >= 11 ? 2 : level >= 5 ? 1 : 0], rhandomm: d100 === 100 && d(4) === 1 };
 }
 
 /* ---------- Tabela 2-3: parâmetros de criaturas (AdA p. 382–384) ---------- */
@@ -229,15 +281,15 @@ export function saveCategory(row, value) {
 /** RD por patamar: veterano 5, campeão 10, lenda 20 (S e S+ contam como lenda). */
 export const CHEFE_RD = Object.freeze([0, 5, 10, 20, 20]);
 
-/** Ajustes do chefe final: { pvMax, pmAdd, rd, rewardNd }. */
-export function chefePlan({ nd, pv = 0, pm = 0 }) {
+/** Ajustes do chefe final: { pvMax, pmAdd, rd, rewardNd }. O Vilão Modular não dobra os PV (Bestiário p. 179). */
+export function chefePlan({ nd, pv = 0, pm = 0, chefe = null }) {
   const v = ndValue(nd) ?? 0;
   const t = tier(nd);
   return {
-    pvMax: Math.max(1, Math.floor(Number(pv) || 0)) * 2,
+    pvMax: Math.max(1, Math.floor(Number(pv) || 0)) * (chefe?.arquetipo === 'modular' ? 1 : 2),
     pmAdd: Number(pm) > 0 ? Math.floor(2 * Math.max(1, v)) : 0,
     rd: CHEFE_RD[t],
-    rewardNd: v < 1 ? 2 : Math.min(20, v + 2),
+    rewardNd: Math.min(20, (v < 1 ? 2 : v + 2) + extraParts(chefe)),
     tier: t
   };
 }
@@ -445,7 +497,7 @@ const NUMERIC_NDS = [0.25, 0.5, ...Array.from({ length: 20 }, (_, i) => i + 1)];
 
 /** Entrada nova a partir de uma criatura do índice. */
 export function entryOf(c, qty = 1) {
-  return { uuid: c.uuid, name: c.name, img: c.img, nd: c.nd, role: c.role || 'solo', tipo: c.tipo ?? '', size: c.size ?? 'med', tesouro: c.tesouro ?? '', kind: treasureKind(c.tesouro).kind, qty, chefe: null, bando: null };
+  return { uuid: c.uuid, name: c.name, img: c.img, nd: c.nd, role: c.role || 'solo', tipo: c.tipo ?? '', size: c.size ?? 'med', tesouro: c.tesouro ?? '', kind: treasureKind(c.tesouro).kind, qty, chefe: null, bando: null, raca: null };
 }
 
 /**
@@ -549,3 +601,6 @@ export function suggestParts(parts, target, pool, rng = Math.random) {
     return e;
   });
 }
+
+/** Ajuste do encontro ao tamanho do grupo (quadro Equilíbrio de Só Aventuras p. 5). O livro cobre 3 e 5 personagens. */
+export const partySizeNote = characters => (characters === 4 ? '' : `Com ${characters} personage${characters === 1 ? 'm' : 'ns'}, ${characters < 4 ? 'baixe' : 'suba'} em 2 o nível do inimigo que luta sozinho, ou ponha 25% ${characters < 4 ? 'a menos' : 'a mais'} de inimigos no grupo; em perigos complexos, CD ${characters < 4 ? '−2' : '+2'} (Só Aventuras p. 5).`);

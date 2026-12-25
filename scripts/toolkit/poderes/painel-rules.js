@@ -7,6 +7,7 @@
  */
 
 export const HELP = Object.freeze({
+  devocao: 'Violar as Obrigações & Restrições zera os PM e prende a recuperação até o dia seguinte; de novo na mesma aventura, até uma penitência de T$ 100 por nível ou uma missão sagrada (JdA p. 96 e 122).',
   poderes: 'Marca da Presa, Sangue dos Inimigos, Sanguinário, Sequência de Golpes e Estudar o Adversário: valem até a cena ou o combate mudar. Corrija um número se a mesa decidiu diferente.',
   combo: 'Combinações do Lutador: contagem por oponente; zera se passar uma rodada sem acertar uma Combinação nele.',
   golpe: 'Golpe Pessoal: PM gastos na rodada (limite por rodada), PM do Sifão na cena e acertos do Sequencial.',
@@ -32,12 +33,13 @@ export function isTempEffect(e, moduleId = 't20-toolkit') {
  *   effects: [{ id, name, flags, disabled }]; name(id): nome de um token pelo id; item(id): nome de um item
  * @returns {Array<{ id, title, help, rows: Array<{ key, label, value, number?:boolean, clear?:string }> }>}
  */
-export function panelSections({ poderes = {}, combo = {}, golpe = {}, golpeKeys = {}, venenos = [], effects = [], magias = [], usos = [], name = id => id, item = id => id, moduleId = 't20-toolkit' } = {}) {
+export function panelSections({ poderes = {}, combo = {}, golpe = {}, golpeKeys = {}, venenos = [], effects = [], magias = [], usos = [], devocao = [], name = id => id, item = id => id, moduleId = 't20-toolkit' } = {}) {
   const out = [];
   const m = magias.map(x => ({ key: `magia.${x.id}`, label: x.name, value: x.duracao || 'ativa', clear: 'Encerrar' }));
   if (m.length) out.push({ id: 'magias', title: 'Magias ativas', help: HELP.magias, rows: m });
   const u = usos.map(x => ({ key: `uso.${x.id}`, label: `${x.name} (${x.max} por ${x.per})`, value: num(x.used), number: true }));
   if (u.length) out.push({ id: 'usos', title: 'Usos limitados', help: HELP.usos, rows: u });
+  if (devocao.length) out.push({ id: 'devocao', title: 'Devoção', help: HELP.devocao, rows: devocao });
   const p = [];
   if (poderes.marca?.targets?.length) {
     p.push({ key: 'poderes.marca', label: 'Marca da Presa', value: poderes.marca.targets.map(name).join(', '), clear: 'Esquecer a presa' });

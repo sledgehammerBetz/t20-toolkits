@@ -17,8 +17,11 @@
  *   (encantos-chat.js); a magia da Conjuradora é guardada pela aba de melhorias.
  */
 import { MODULE_ID } from '../../constants.js';
+import { installAcessorios, isEquipped as equipped } from './acessorios.js';
 import { installEncantosChat, storedSpell, storeSpell, clearStored } from './encantos-chat.js';
 import { escapeHtml } from '../core/t20.js';
+import { isActiveGM } from '../core/socket.js';
+import { hookName } from '../core/events-rules.js';
 import { getTableRules } from '../core/table-rules.js';
 import { forgeCategory, currentUpgrades, forgeProblems, CATEGORIES, MATERIALS } from '../fabricacao/forja-rules.js';
 import { baseItemPrice, enchantLabel, upgradeLabel, isSpecificMagic } from '../fabricacao/forja-actions.js';
@@ -327,13 +330,67 @@ export function onRenderItemSheet(app, html) {
   }
 }
 
+/* ---------- limite de itens mágicos (regra opcional) ---------- */
+
+/** Limite de itens mágicos entre armaduras, escudos e acessórios (Tormenta20 1ª edição, p. 319). */
+export const MAGIC_LIMIT = 3;
+
+/** Item permanente com encanto, ou mágico específico. */
+export const isMagicItem = i => ['arma', 'equipamento'].includes(i.type) && (!!i.flags?.[MODULE_ID]?.forged?.artista || !!currentUpgrades(i).enchants.length || isSpecificMagic(i));
+
+/** Itens mágicos equipados que contam no limite (armas, poções e pergaminhos não contam). */
+export const magicWorn = actor => [...(actor?.items ?? [])]
+  .filter(i => i.type === 'equipamento' && equipped(i) && (currentUpgrades(i).enchants.length || isSpecificMagic(i)));
+
+/** Equipou um item mágico além do limite: avisa quem equipou. */
+function warnMagicLimit(item, changes, userId) {
+  if (userId !== game.user?.id || !getTableRules().magicLimit || item.actor?.type !== 'character') return;
+  if (!('equipado' in (changes?.system ?? {})) && !('equipado2' in (changes?.system ?? {}))) return;
+  const worn = magicWorn(item.actor);
+  if (worn.length <= MAGIC_LIMIT || !worn.some(i => i.id === item.id)) return;
+  ui.notifications.warn(`${item.actor.name}: ${worn.length} itens mágicos em uso (${worn.map(i => i.name).join(', ')}). O limite é ${MAGIC_LIMIT}: ${item.name} não tem efeito até outro ser removido.`);
+}
+
+/* ---------- Polida ---------- */
+
+const logPolished = error => console.error('[T20 Toolkit] Polida:', error);
+const isPolished = effect => effect?.flags?.tormenta20?.upgrade === 'polished';
+const combatActors = combat => [...new Set([...(combat?.combatants ?? [])].map(c => c.actor).filter(Boolean))];
+/** O personagem está na primeira rodada de um combate? */
+const polishedActive = actor => !!actor && [...(game.combats ?? [])].some(c => c.started && Number(c.round) === 1 && combatActors(c).includes(actor));
+
+/**
+ * Polida dá +5 na Defesa só na primeira rodada (JdA p. 166), mas o efeito do sistema 1.5.015 fica sempre ligado.
+ * Liga o efeito na rodada 1 e desliga nas outras e fora de combate. Devolve quantos itens mudaram.
+ */
+export async function syncPolished(actors = [], round = 0) {
+  if (!getTableRules().polishedRound) return 0;
+  const disabled = Number(round) !== 1;
+  let changed = 0;
+  for (const actor of actors) for (const item of actor.items ?? []) {
+    const updates = [...(item.effects ?? [])].filter(e => isPolished(e) && !!e.disabled !== disabled).map(e => ({ _id: e.id, disabled }));
+    if (!updates.length) continue;
+    await item.updateEmbeddedDocuments('ActiveEffect', updates);
+    changed++;
+  }
+  return changed;
+}
+
 let installed = false;
 export function installMelhorias() {
   if (installed) return;
   installed = true;
+  Hooks.on('updateItem', (item, changes, _options, userId) => warnMagicLimit(item, changes, userId));
+  Hooks.on('preCreateActiveEffect', effect => { if (getTableRules().polishedRound && isPolished(effect) && !polishedActive(effect.parent?.actor)) effect.updateSource({ disabled: true }); });
+  Hooks.on(hookName('roundStart'), p => { if (p?.writer) syncPolished(combatActors(p.combat), p.round).catch(logPolished); });
+  Hooks.on(hookName('combatEnd'), p => { if (p?.writer) syncPolished(combatActors(p.combat), 0).catch(logPolished); });
+  Hooks.once('ready', () => {
+    if (isActiveGM()) syncPolished([...(game.actors ?? [])].filter(a => a.hasPlayerOwner && !polishedActive(a)), 0).catch(logPolished);
+  });
   Hooks.on('preUpdateItem', onPreUpdateItem);
   Hooks.on('renderItemSheet', onRenderItemSheet);
   Hooks.on('updateItem', onUpdateItem);
   Hooks.on('createItem', onCreateItem);
   installEncantosChat();
+  installAcessorios();
 }

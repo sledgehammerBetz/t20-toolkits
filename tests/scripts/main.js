@@ -21,6 +21,7 @@ import { basesBatch } from './batches/bases.js';
 import { negociosBatch } from './batches/negocios.js';
 import { dominiosBatch } from './batches/dominios.js';
 import { homebrewBatch } from './batches/homebrew.js';
+import { combateBatch } from './batches/combate.js';
 import { setupBatch } from './batches/setup.js';
 import { apiBatch } from './batches/api.js';
 import { fichaBatch } from './batches/ficha.js';
@@ -35,6 +36,10 @@ import { mestreBatch } from './batches/mestre.js';
 import { reacoesBatch } from './batches/reacoes.js';
 import { missasBatch } from './batches/missas.js';
 import { temporariosBatch } from './batches/temporarios.js';
+import { distincoesBatch } from './batches/distincoes.js';
+import { dragaoBatch } from './batches/dragao.js';
+import { campanhaBatch } from './batches/campanha.js';
+import { cenasBatch } from './batches/cenas.js';
 import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
@@ -56,6 +61,7 @@ const BATCHES = [
   ['t20-toolkit.negocios', 'T20 Toolkit: Negócios', negociosBatch],
   ['t20-toolkit.dominios', 'T20 Toolkit: Domínios', dominiosBatch],
   ['t20-toolkit.homebrew', 'T20 Toolkit: Homebrew do mestre', homebrewBatch],
+  ['t20-toolkit.combate', 'T20 Toolkit: Combate avançado', combateBatch],
   ['t20-toolkit.setup', 'T20 Toolkit: Configuração guiada', setupBatch],
   ['t20-toolkit.api', 'T20 Toolkit: API para macros', apiBatch],
   ['t20-toolkit.ficha', 'T20 Toolkit: Ficha modular', fichaBatch],
@@ -69,7 +75,11 @@ const BATCHES = [
   ['t20-toolkit.mestre', 'T20 Toolkit: Ferramentas do Mestre', mestreBatch],
   ['t20-toolkit.reacoes', 'T20 Toolkit: Poderes: reações e janela de uso', reacoesBatch],
   ['t20-toolkit.missas', 'T20 Toolkit: Missas', missasBatch],
-  ['t20-toolkit.temporarios', 'T20 Toolkit: PV e PM temporários', temporariosBatch]
+  ['t20-toolkit.temporarios', 'T20 Toolkit: PV e PM temporários', temporariosBatch],
+  ['t20-toolkit.distincoes', 'T20 Toolkit: Distinções', distincoesBatch],
+  ['t20-toolkit.dragao', 'T20 Toolkit: Dragão Brasil', dragaoBatch],
+  ['t20-toolkit.campanha', 'T20 Toolkit: Jornadas Heroicas', campanhaBatch],
+  ['t20-toolkit.cenas', 'T20 Toolkit: Mais ferramentas do mestre', cenasBatch]
 ];
 
 Hooks.on('quenchReady', quench => {

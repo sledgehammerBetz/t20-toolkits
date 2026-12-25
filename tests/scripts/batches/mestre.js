@@ -126,6 +126,121 @@ export function mestreBatch(context) {
       assert.isTrue(new socket.QueuedRequest({ label: 'x' }).queued);
     });
 
+    it('perigos: queda, fome que se agrava e encerrar', async () => {
+      const P = await tk('perigos/perigos-actions.js');
+      const R2 = await tk('perigos/perigos-rules.js');
+      const pv = Number(ana.system.attributes.pv.value);
+      await P.triggerHazard([ana.uuid], 'queda', { metros: 3 });
+      assert.isBelow(Number(ana.system.attributes.pv.value), pv);
+      assert.strictEqual(R2.fallDice(300), 40);
+      const fome = R2.hazard('fome');
+      const one = R2.nextTrack(fome, null, false);
+      assert.strictEqual(one.effect.cond, 'fatigado');
+      assert.strictEqual(R2.nextTrack(fome, one.state, false).clear, 'fatigado');
+      await ana.update({ 'flags.t20-toolkit.perigos.fome': one.state });
+      assert.lengthOf(P.activeHazards(ana), 1);
+      assert.strictEqual(await P.endHazard([ana.uuid], 'fome'), 1);
+      assert.lengthOf(P.activeHazards(ana), 0);
+    });
+
+    it('Ameaças de Arton: perigos com id único e os 10 perigos complexos começam', async () => {
+      const P = await tk('perigos/perigos-rules.js'), T = await tk('perigos/complexos-ameacas-rules.js');
+      const ids = P.HAZARDS.map(h => h.id);
+      assert.lengthOf(new Set(ids), ids.length);
+      const C = await tk('perigos/complexos-actions.js');
+      for (const id of Object.keys(T.THREATS)) {
+        const message = await C.startComplexHazard([ana.uuid], id);
+        assert.isOk(C.complexOf(message), id);
+        await message.delete();
+      }
+    });
+
+    it('lugar da cena: magia em caos arcano, Vectora, Salistick e Galrasia', async function () {
+      const L = await tk('mestre/lugares-rules.js'), A = await tk('mestre/lugares-actions.js');
+      assert.strictEqual(L.placeSpell('caos', { type: 'arc', cost: 3 }).cd, 28);
+      assert.isNull(L.placeSpell('caos', { type: 'div' }));
+      assert.strictEqual(L.placeSpell('vectora', { school: 'enc', cost: 1 }).cd, 26);
+      assert.strictEqual(L.placeSpell('salistick', { type: 'div' }).pm, 1);
+      assert.strictEqual(L.placeSpell('galrasia', { negative: true, cost: 3 }).cd, 23);
+      if (!game.scenes.viewed && !game.scenes.active) this.skip();
+      const before = A.currentPlace();
+      await A.setPlace('galrasia');
+      assert.strictEqual(A.currentPlace(), 'galrasia');
+      await A.setPlace(before);
+    });
+
+    it('item avariado: −5, destruído na segunda vez e restaurado', async () => {
+      const V = await tk('fabricacao/avaria-actions.js');
+      const [arma] = await ana.createEmbeddedDocuments('Item', [{ name: '[Teste] Espada avariada', type: 'arma' }]);
+      assert.strictEqual(await V.damageItem(arma), 'avariado');
+      assert.strictEqual(arma.effects.contents[0].changes[0].value, '-5');
+      assert.strictEqual(await V.damageItem(arma), 'destruido');
+      assert.strictEqual(arma.effects.size, 0);
+      assert.isTrue(await V.restoreItem(arma));
+      assert.strictEqual(V.damageOf(arma), '');
+      await arma.delete();
+      const M2 = await tk('combate/ameacas-morte.js');
+      assert.strictEqual(M2.threatFate('lackey', 2), 'morto');
+      assert.strictEqual(M2.threatFate('solo', 2), 'vivo');
+    });
+
+    it('nomes: sorteio por raça sem repetir e token de NPC renomeado', async function () {
+      const N = await tk('mestre/nomes-rules.js');
+      const five = N.rollNames('goblin', { gender: 'f', count: 5 });
+      assert.lengthOf(new Set(five), 5);
+      assert.isTrue(five.every(n => N.NAME_TABLES.goblin.f.includes(n)));
+      assert.include(N.namePool('lefou'), 'Furacão Eterno');
+      assert.include(N.namePool('lefou'), 'Estrela da Perdição');
+      if (!tokenOf(npc) || !tokenOf(ana)) this.skip();
+      const token = tokenOf(npc), before = token.name;
+      const out = await M.renameTokens([token.uuid, tokenOf(ana).uuid], { raca: 'anao' });
+      assert.lengthOf(out, 1, 'personagem não muda de nome');
+      assert.include(N.namePool('anao'), token.name);
+      await token.update({ name: before });
+    });
+
+    it('teste estendido: anota os testes, sobe a CD, tira PV de quem falha e fecha', async () => {
+      const E = await tk('perigos/estendido-actions.js');
+      const message = await E.startExtended([ana.uuid], { title: 'Travessia', cd: 1, need: 2, skills: ['sobr'], step: 50, damage: '1', maxFails: 2 });
+      const send = total => socket.gmCall('mestre.estendido', { messageId: message.id, uuid: ana.uuid, key: 'sobr', total });
+      const pv = Number(ana.system.attributes.pv.value);
+      assert.isTrue((await send(10)).passed, 'CD 1');
+      assert.isFalse((await send(10)).passed, 'CD 51');
+      assert.strictEqual(Number(ana.system.attributes.pv.value), pv - 1);
+      assert.strictEqual((await send(10)).ended, 'falha');
+      assert.strictEqual(E.extendedOf(message).log.length, 3);
+      await E.editExtended(message, { desfazer: true });
+      assert.strictEqual(E.extendedOf(message).ended, '');
+      const R3 = await tk('perigos/estendido-rules.js');
+      const open = R3.recordTest(R3.normalizeExtended({ open: true, cd: 5, need: 3, actors: [{ uuid: 'a' }] }), { uuid: 'a', key: 'luta', total: 9 });
+      assert.match(R3.skillBlock(open, 'luta'), /já foi usada/);
+    });
+
+    it('perigo complexo: anota a ação, fecha a rodada e tira PV; jornada fere todos', async () => {
+      const C = await tk('perigos/complexos-actions.js');
+      const message = await C.startComplexHazard([ana.uuid], 'sala');
+      const act = total => socket.gmCall('mestre.complexo', { messageId: message.id, uuid: ana.uuid, action: 'porta', total, natural: 10 });
+      const pv = Number(ana.system.attributes.pv.value);
+      for (let i = 0; i < 3; i++) { await act(30); await C.closeRound(message); }
+      assert.strictEqual(C.complexOf(message).ended, 'sucesso', 'três sucessos derrubam a porta');
+      assert.strictEqual(Number(ana.system.attributes.pv.value), pv);
+      const R4 = await tk('perigos/complexos-rules.js');
+      let s = R4.startComplex('avalanche', [{ uuid: 'a', name: 'A' }]), out;
+      for (let i = 0; i < 5; i++) { out = R4.resolveRound(s); s = out.state; }
+      assert.deepEqual(out.effects.map(e => e.damage ?? e.cond), ['16d6', 'imovel']);
+      const R3 = await tk('perigos/estendido-rules.js');
+      const trip = R3.normalizeExtended({ ...R3.journeyTest({ need: 5, cd: 20 }), log: [{ key: 'sobr', passed: true }, { key: 'luta', passed: true }] });
+      assert.strictEqual(R3.skillBlock(trip, 'sobr'), '');
+      assert.match(R3.skillBlock(trip, 'luta'), /já foi usada/);
+    });
+
+    it('aventura: o enredo sai com as cartas que ele pede, sem repetir', async () => {
+      const A = await tk('mestre/aventura-rules.js');
+      const a = A.drawAdventure('resgate');
+      assert.deepEqual(a.cards.slice(1).map(c => c.type), ['local', 'local', 'ameaca', 'ameaca', 'ameaca', 'ameaca']);
+      assert.lengthOf(new Set(a.cards.map(c => c.card)), a.cards.length);
+    });
+
     it('registro do combate: soma dano e cura por personagem e posta o resumo no fim', async function () {
       if (!scene() || !tokenOf(npc) || !tokenOf(ana)) this.skip();
       await npc.update({ 'system.attributes.pv.value': 60 });
@@ -145,6 +260,19 @@ export function mestreBatch(context) {
       const card = game.messages.filter(m => m.flags?.[MODULE_ID]?.resumoCombate).at(-1);
       assert.isTrue(card.whisper.length > 0, 'só para o mestre');
       assert.include(card.content, 'sofreu 9');
+    });
+
+    it('Uma Visita a Vectora: opções dos testes, resultado e perdas na ficha', async () => {
+      const V = await tk('mestre/vectora-rules.js'), X = await tk('mestre/vectora-actions.js');
+      assert.lengthOf(V.ENCOUNTERS, 20);
+      const team = [{ uuid: 'a', name: 'A', caster: false, skills: [{ key: 'luta', label: 'Luta', value: 12 }, { key: 'mist', label: 'Misticismo', value: 20 }, { key: 'pont', label: 'Pontaria', value: 9 }] }];
+      assert.deepEqual(V.incursionOptions(V.INCURSIONS.catedral.tests[1], team).map(o => [o.key, o.bonus]), [['pont', 9], ['luta', 7]], 'sem magia, sem Misticismo');
+      assert.deepEqual([0, 2, 3, 4, 5].map(w => V.incursionResult('garganta', w).loot), [0, 0, 11, 11, 13]);
+      assert.include(V.arenaTest(12), { cd: 32, need: 5, damage: '6d12' });
+      const r = await X.runIncursion([npc.uuid], 'garganta');
+      const hurt = npc.effects.find(e => e.flags?.[MODULE_ID]?.vectora === 'garganta');
+      assert.equal(!!hurt, r.wins < 5);
+      if (hurt) await hurt.delete();
     });
 
     it('a janela abre, lista a cena e marca todos', async function () {

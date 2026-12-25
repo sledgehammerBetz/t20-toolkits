@@ -26,7 +26,7 @@ export function casterContext(actor) {
   const classes = actorClasses(actor);
   const known = actorSpells(actor);
   const profiles = applySpellPowers(
-    buildCasterProfiles({ classes, arcanistPaths: arcanistPaths(actor), schoolsByClass: readSchools(actor), extra: crossClassExtra(actor, classes) }),
+    buildCasterProfiles({ classes, arcanistPaths: arcanistPaths(actor), schoolsByClass: readSchools(actor), extra: crossClassExtra(actor, classes), god: actor?.system?.detalhes?.divindade }),
     spellPowers(actor), known);
   return { classes, profiles, known, capacity: learningCapacity(profiles, known) };
 }

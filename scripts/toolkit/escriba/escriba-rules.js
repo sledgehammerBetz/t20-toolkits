@@ -29,10 +29,22 @@ export function checkRequirements({ isMago, hasPower, scribeSkill }) {
   return { status, items };
 }
 
-/** Pode copiar esta magia? Precisa ser arcana/universal e de um círculo que o Mago já lança. */
-export function canCopy(spell, { maxCircle, ownedKeys }) {
+/**
+ * Pode copiar esta magia? Precisa ser arcana/universal e de um círculo que o Mago já lança.
+ * `divine`: círculos em que ainda cabe uma magia divina. Teurgista Místico deixa o mago aprender até uma por círculo
+ * (Jogo do Ano p. 135), e a cópia respeita esse limite (STR, Dragão Brasil 207 p. 17 e 224 p. 17). Sem o poder, null.
+ */
+export function canCopy(spell, { maxCircle, ownedKeys, divine = null }) {
   if (ownedKeys.has(spell.key)) return { ok: false, reason: 'Já está na ficha.' };
-  if (!['arc', 'uni'].includes(spell.type)) return { ok: false, reason: 'Só magias arcanas ou universais.' };
+  if (!['arc', 'uni', ...(divine ? ['div'] : [])].includes(spell.type)) return { ok: false, reason: 'Só magias arcanas ou universais.' };
   if (!spell.circle || spell.circle > maxCircle) return { ok: false, reason: `${spell.circle ?? '?'}º círculo: o Mago lança até o ${maxCircle}º.` };
+  if (spell.type === 'div' && !divine.has(spell.circle)) return { ok: false, reason: `Teurgista Místico: já aprendeu a magia divina do ${spell.circle}º círculo.` };
   return { ok: true, reason: '' };
+}
+
+/** Círculos (até `maxCircle`) em que o Teurgista Místico ainda aceita uma magia divina, pelo perfil do Arcanista. */
+export function freeDivineCircles(profile) {
+  const grant = (profile?.grants ?? []).find(g => g.label === 'Teurgista Místico');
+  if (!grant) return null;
+  return new Set(Array.from({ length: profile.maxCircle }, (_, i) => i + 1).filter(c => !grant.usedCircles.has(c)));
 }

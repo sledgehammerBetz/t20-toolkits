@@ -20,6 +20,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   customOrigins: true,          // Sua Própria Origem (JdA p. 95): o jogador monta a origem, combinando com o mestre
   customCreations: true,        // homebrew: criar raça, divindade, poderes e itens próprios na criação, combinando com o mestre
   distinctions: false,
+  oldDistinctions: false,       // Distinções da edição original ao lado das atuais (Tormenta20: Distinções)
   extraGains: 'gm',             // 'off' | 'gm' | 'all' — ganhos fora da progressão no Planejador
   retrain: 'off',               // 'off' | 'levelUp' (uma troca por nível de personagem) | 'free' — retreino no Planejador
   // Mesa (ferramentas de jogo no chat e no mapa)
@@ -29,14 +30,68 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   rangeRuler: false,            // régua de medir conta a diagonal como 1,5 m
   areaResize: true,             // Alt + roda muda o tamanho do molde de área ao posicionar
   halfCostFix: true,            // Alta Arcana e Artista Completo: devolve o PM que o sistema cobra a mais
+  castChecks: true,             // Testes para conjurar caído, agarrado ou (arcana) de armadura (JdA p. 170–171)
+  ritualHalf: false,            // Celebrar Ritual pela metade dos PM (Tormenta20 1ª edição, p. 130)
   testPopup: true,              // teste pedido pelo mestre abre uma janela na tela do jogador
   // Janela de uso
   maneuver: true,               // linha Manobra (modificador de tamanho) nas armas corpo a corpo
   autoFlank: true,              // linha Flanqueando (+2), marcada sozinha pelo mapa
   damageExtremes: true,         // linhas Dano máximo e Dano mínimo
   takeChoice: true,             // Escolher 0/10/20 na janela de teste de perícia
+  // Devoção
+  playMinorGod: false,          // Jogar como deus menor: status divino, dádivas e desafios (Deuses de Arton p. 233)
+  rivalSpells: false,           // Magia com o nome de um deus rival cobra um preço (Deuses de Arton p. 64)
+  devoteeOmens: true,           // d6 de Aharadak e de Nimb no início do combate (JdA p. 96 e 102)
+  kallyHalf: false,             // Oferenda a Kallyadranoch pela metade da diferença (Tormenta20 1ª edição, p. 99)
+  // Perigos e tempo entre aventuras
+  hungerWeak: false,            // Fome e sede: fraco e debilitado (Tormenta20 1ª edição, p. 303), em vez de fatigado e exausto
+  lifestyleCharisma: false,     // Custo de vida muda as perícias de Carisma: −2, 0, +1, +2 (Tormenta20 1ª edição, p. 263)
+  oldSkillUses: false,          // Rastrear e interrogar com as CDs da edição original (p. 120 e 123)
+  keepTraining: false,          // Benefícios de treinamento não saem ao subir de nível (JdA p. 277, a critério do mestre)
   // Itens
+  fastCraft: false,             // Fabricação acelerada (Tormenta20 1ª edição, p. 121): −5 para uma categoria de tempo menor
+  magicLimit: false,            // Até 3 itens mágicos entre armaduras, escudos e acessórios (Tormenta20 1ª edição, p. 319)
+  itemDC: false,                // CD fixa de itens mágicos (1ª ed. p. 319)
+  polishedRound: true,          // Polida: +5 na Defesa só na primeira rodada (o efeito do sistema fica sempre ligado)
   upgradePrice: true,           // preço do item acompanha melhorias, material e encantos (aba de melhorias)
+  // Combate avançado (Heróis de Arton p. 296–304)
+  critEffects: false,           // Efeitos críticos por tipo de dano e parte do corpo
+  aimedAttacks: false,          // Ataques mirados
+  fumbles: 'off',               // 'off' | 'first' (só o primeiro ataque da rodada) | 'all' — falhas críticas (d%)
+  opportunity: false,           // Ataques de oportunidade
+  positioning: false,           // Posicionamento: fronte, flancos e retaguarda (Heróis p. 304)
+  coverReflex: false,           // Cobertura leve dá +5 em Reflexos (Heróis p. 297)
+  climbCreatures: false,        // Escalando criaturas (Heróis p. 300)
+  actionCounter: false,         // Contador de ações por turno na ordem de iniciativa (JdA p. 233)
+  zones: false,                 // zonas de distância (DB #213)
+  battleLone: false,            // batalha: Lobos Solitários
+  battleAverage: false,         // batalha: dano médio
+  moreAgile: false,             // Azagaia, bordão e lança são ágeis (Heróis p. 304)
+  altDeath: false,              // Morte alternativa: sem PV negativos, teste de Constituição
+  injuries: 'off',              // 'off' | 'lesao' (−2 em perícias) | 'permanente' (−1 num atributo) ao cair
+  defyDeath: false,             // Desafiando a Morte
+  threatDeath: false,           // Ameaças e Morte (Ameaças de Arton p. 375): sem sangramento, destino no fim do combate
+  // Campanha avançada (Heróis de Arton p. 292–309)
+  groupRoles: false,            // Papéis no grupo
+  heroicGoals: false,           // Objetivos heroicos
+  advancedCooking: false,       // Culinária avançada
+  // Dragão Brasil (coluna Caverna do Saber)
+  simpleInitiative: false,      // Iniciativa simplificada: valor fixo (DB #213)
+  costlySuccess: 'off',         // 'off' | 'flat' (3 PM) | 'tier' (+1 PM por patamar) — sucesso custoso (DB #213)
+  heroPoints: false,            // Pontos heroicos (DB #214)
+  bonds: false,                 // Vínculos (DB #215)
+  dbConditions: false,          // Condições novas (DB #219)
+  reputation: false,            // Reputação (DB #226)
+  indole: false,                // Índole (DB #193)
+  alignment: false,             // alinhamento (DB #165)
+  overcome: false,              // Superação de complicação (Heróis p. 287)
+  epitaph: false,               // Epitáfio: um último turno (DB #174)
+  roleplayPM: false,            // 1 PM temporário por interpretação (DB #164)
+  milestones: false,            // avanço por marcos (JdA p. 326)
+  // Jornadas Heroicas
+  epoch: 'atual',               // 'atual' | 'guerra' | 'libertacao': deuses maiores que existem na campanha
+  groupUnity: false,            // Grupo com nome, líder e base (Fim dos Tempos, Arco 1 p. 60)
+  cityActivities: false,        // Atividades na cidade, com bônus até o fim da aventura (Fim dos Tempos, Arco 2 p. 76)
   // Dinheiro
   realChange: true,             // troco realista: prata no dia a dia, ouro a partir do limiar
   goldThreshold: 1000,          // limiar do ouro, em T$
@@ -44,6 +99,24 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
 });
 
 export const MONEY_MONITOR_MODES = Object.freeze(['off', 'players', 'all']);
+
+export const FUMBLE_RULES = Object.freeze(['off', 'first', 'all']);
+
+export const INJURY_RULES = Object.freeze(['off', 'lesao', 'permanente']);
+
+/** Estilos de jogo (Heróis de Arton p. 328): o que cada um liga. `system`: opções do sistema Tormenta20. */
+export const PLAY_STYLES = Object.freeze({
+  tatica: Object.freeze({ label: 'Tática', text: 'As minúcias do combate.', rules: { opportunity: true, aimedAttacks: true, critEffects: true, fumbles: 'first', altDeath: true }, system: { lancinatingVersion: 'revised' } }),
+  epica: Object.freeze({ label: 'Épica', text: 'O mais exagerado: dragões, deuses e a Tormenta.', rules: { defyDeath: true, pointBudget: 15 }, methods: ['points', 'epic'], system: { progressiveDefense: true } }),
+  velhaGuarda: Object.freeze({ label: 'Velha Guarda', text: 'Baixo poder e bem punitiva.', rules: { groupRoles: true, critEffects: true, fumbles: 'all', injuries: 'permanente' }, methods: ['classic'] })
+});
+/** Mudanças de um estilo sobre as regras atuais. Só liga: o que já estava ligado continua. */
+export function stylePatch(id, rules = TABLE_RULES_DEFAULTS) {
+  const s = PLAY_STYLES[id];
+  if (!s) throw new Error(`Estilo desconhecido: ${id}.`);
+  const methods = s.methods ? Object.fromEntries(Object.keys(rules.methods).map(m => [m, s.methods.includes(m)])) : rules.methods;
+  return { rules: { ...s.rules, methods }, system: s.system ?? {} };
+}
 
 export const REROLL_MODES = Object.freeze(['off', 'gm', 'own']);
 
@@ -79,6 +152,7 @@ export function normalizeRules(raw = {}) {
     customOrigins: !!(raw.customOrigins ?? d.customOrigins),
     customCreations: !!(raw.customCreations ?? d.customCreations),
     distinctions: !!(raw.distinctions ?? d.distinctions),
+    oldDistinctions: !!(raw.oldDistinctions ?? d.oldDistinctions),
     extraGains: ['off', 'gm', 'all'].includes(raw.extraGains) ? raw.extraGains : d.extraGains,
     retrain: RETRAIN_MODES.includes(raw.retrain) ? raw.retrain : d.retrain,
     rerollMode: REROLL_MODES.includes(raw.rerollMode) ? raw.rerollMode : d.rerollMode,
@@ -87,12 +161,60 @@ export function normalizeRules(raw = {}) {
     rangeRuler: !!(raw.rangeRuler ?? d.rangeRuler),
     areaResize: !!(raw.areaResize ?? d.areaResize),
     halfCostFix: !!(raw.halfCostFix ?? d.halfCostFix),
+    castChecks: !!(raw.castChecks ?? d.castChecks),
+    ritualHalf: !!(raw.ritualHalf ?? d.ritualHalf),
     testPopup: !!(raw.testPopup ?? d.testPopup),
     maneuver: !!(raw.maneuver ?? d.maneuver),
     autoFlank: !!(raw.autoFlank ?? d.autoFlank),
     damageExtremes: !!(raw.damageExtremes ?? d.damageExtremes),
     takeChoice: !!(raw.takeChoice ?? d.takeChoice),
+    playMinorGod: !!(raw.playMinorGod ?? d.playMinorGod),
+    rivalSpells: !!(raw.rivalSpells ?? d.rivalSpells),
+    devoteeOmens: !!(raw.devoteeOmens ?? d.devoteeOmens),
+    kallyHalf: !!(raw.kallyHalf ?? d.kallyHalf),
+    hungerWeak: !!(raw.hungerWeak ?? d.hungerWeak),
+    lifestyleCharisma: !!(raw.lifestyleCharisma ?? d.lifestyleCharisma),
+    oldSkillUses: !!(raw.oldSkillUses ?? d.oldSkillUses),
+    keepTraining: !!(raw.keepTraining ?? d.keepTraining),
+    fastCraft: !!(raw.fastCraft ?? d.fastCraft),
+    magicLimit: !!(raw.magicLimit ?? d.magicLimit),
+    itemDC: !!(raw.itemDC ?? d.itemDC),
+    polishedRound: !!(raw.polishedRound ?? d.polishedRound),
     upgradePrice: !!(raw.upgradePrice ?? d.upgradePrice),
+    critEffects: !!(raw.critEffects ?? d.critEffects),
+    aimedAttacks: !!(raw.aimedAttacks ?? d.aimedAttacks),
+    fumbles: FUMBLE_RULES.includes(raw.fumbles) ? raw.fumbles : d.fumbles,
+    opportunity: !!(raw.opportunity ?? d.opportunity),
+    positioning: !!(raw.positioning ?? d.positioning),
+    coverReflex: !!(raw.coverReflex ?? d.coverReflex),
+    climbCreatures: !!(raw.climbCreatures ?? d.climbCreatures),
+    actionCounter: !!(raw.actionCounter ?? d.actionCounter),
+    zones: !!(raw.zones ?? d.zones),
+    battleLone: !!(raw.battleLone ?? d.battleLone),
+    battleAverage: !!(raw.battleAverage ?? d.battleAverage),
+    moreAgile: !!(raw.moreAgile ?? d.moreAgile),
+    altDeath: !!(raw.altDeath ?? d.altDeath),
+    injuries: INJURY_RULES.includes(raw.injuries) ? raw.injuries : d.injuries,
+    defyDeath: !!(raw.defyDeath ?? d.defyDeath),
+    threatDeath: !!(raw.threatDeath ?? d.threatDeath),
+    groupRoles: !!(raw.groupRoles ?? d.groupRoles),
+    heroicGoals: !!(raw.heroicGoals ?? d.heroicGoals),
+    advancedCooking: !!(raw.advancedCooking ?? d.advancedCooking),
+    simpleInitiative: !!(raw.simpleInitiative ?? d.simpleInitiative),
+    costlySuccess: ['off', 'flat', 'tier'].includes(raw.costlySuccess) ? raw.costlySuccess : d.costlySuccess,
+    heroPoints: !!(raw.heroPoints ?? d.heroPoints),
+    bonds: !!(raw.bonds ?? d.bonds),
+    dbConditions: !!(raw.dbConditions ?? d.dbConditions),
+    reputation: !!(raw.reputation ?? d.reputation),
+    indole: !!(raw.indole ?? d.indole),
+    alignment: !!(raw.alignment ?? d.alignment),
+    overcome: !!(raw.overcome ?? d.overcome),
+    epitaph: !!(raw.epitaph ?? d.epitaph),
+    roleplayPM: !!(raw.roleplayPM ?? d.roleplayPM),
+    milestones: !!(raw.milestones ?? d.milestones),
+    epoch: ['atual', 'guerra', 'libertacao'].includes(raw.epoch) ? raw.epoch : d.epoch,
+    groupUnity: !!(raw.groupUnity ?? d.groupUnity),
+    cityActivities: !!(raw.cityActivities ?? d.cityActivities),
     realChange: !!(raw.realChange ?? d.realChange),
     goldThreshold: Number.isFinite(Number(raw.goldThreshold)) && raw.goldThreshold !== null && raw.goldThreshold !== '' ? Math.max(0, Math.min(1000000, Math.round(Number(raw.goldThreshold)))) : d.goldThreshold,
     moneyMonitor: MONEY_MONITOR_MODES.includes(raw.moneyMonitor) ? raw.moneyMonitor : d.moneyMonitor

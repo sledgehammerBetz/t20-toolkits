@@ -14,12 +14,14 @@ import { KINDS } from '../grupo/tesouro-rules.js';
 import { getGroup, groupMembers, groupLevel } from '../grupo/grupo-actions.js';
 import {
   ndValue, ndLabel, tier, TIER_LABELS, difficulty, rewardNdOf, ND_ROWS, STRUCTURES, STRUCTURE_GROUPS, ENVIRONMENTS, subtypeOptions, suggest, entryOf,
-  ARENAS, RECURSOS, recursosFor, describe, BANDO_COMPS, bandoNdOptions, bandoDefaultNd, OUTCOMES, treasureKind
+  ARENAS, RECURSOS, recursosFor, describe, BANDO_COMPS, bandoNdOptions, bandoDefaultNd, OUTCOMES, treasureKind, partySizeNote
 } from './encontros-rules.js';
 import {
   getStore, saveEncounter, deleteEncounter, threatIndex, invalidateThreats, filterThreats, summarize, toThreat,
-  placeEncounter, rollEncounterTreasure, openTreasureInGrupo, awardXp, postEncounter
-} from './encontros-actions.js';
+  placeEncounter, rollEncounterTreasure, rollResources, rollRandomEncounter, openTreasureInGrupo, awardXp, postEncounter
+} from './encontros-actions.js';
+import { ARCHETYPES, EMANACOES, FONTES, PARTES, PARTS_MAX, archetypeDC, cleanParts, fill } from './arquetipos-rules.js';
+import { askRace, canChangeRace } from './raca-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -28,6 +30,27 @@ const ROLE_LABELS = { solo: 'Solo', lackey: 'Lacaio', special: 'Especial' };
 const TIPO_LABELS = { hum: 'Humanoide', mon: 'Monstro', ani: 'Animal', esp: 'Espírito', mor: 'Morto-vivo', con: 'Construto' };
 const LIST_LIMIT = 150;
 const opt = (value, label, current) => `<option value="${escapeHtml(value)}" ${String(current) === String(value) ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+
+/* ---------- escolhas do Chefe Final por arquétipo ---------- */
+
+const arenaHTML = (e, arena, max) => `<label class="t20tk-pl-field">Arena (Rei da Arena) <select name="arena">${opt('', 'Sem arena', e.chefe.arena)}${ARENAS.map(a => opt(a.id, a.name, e.chefe.arena)).join('')}</select></label>
+${arena ? `<p class="t20tk-bz-note">${escapeHtml(describe(arena, e.nd))}</p>` : ''}
+<p class="t20tk-bz-note">Recursos: ${(e.chefe.recursos ?? []).length}/${max} (dois por patamar).</p>
+<div class="t20tk-wz-chips">${RECURSOS.map(r => {
+  const on = e.chefe.recursos.includes(r.id);
+  return `<label class="t20tk-en-check" title="${escapeHtml(describe(r, e.nd))}"><input type="checkbox" name="recurso" value="${r.id}" ${on ? 'checked' : ''} ${!on && e.chefe.recursos.length >= max ? 'disabled' : ''}> ${escapeHtml(r.name)}</label>`;
+}).join('')}</div>`;
+const fonteHTML = e => {
+  const f = FONTES.find(x => x.id === e.chefe.fonte), m = EMANACOES.find(x => x.id === e.chefe.emanacao);
+  return `<label class="t20tk-pl-field">Fonte de poder <select name="fonte">${opt('', 'Escolha', e.chefe.fonte ?? '')}${FONTES.map(x => opt(x.id, x.name, e.chefe.fonte)).join('')}</select></label>
+<label class="t20tk-pl-field">Emanação <select name="emanacao">${opt('', 'Escolha', e.chefe.emanacao ?? '')}${EMANACOES.map(x => opt(x.id, x.name, e.chefe.emanacao)).join('')}</select></label>
+<p class="t20tk-bz-note">${f ? `${escapeHtml(fill(f.text, e.nd))} ` : ''}${m ? `Benefício: ${escapeHtml(fill(m.benefit, e.nd))} ` : ''}CD ${archetypeDC(e.nd)}. Os estágios saem pelo menu do chefe no diretório de atores, em Fonte e emanação.</p>`;
+};
+const modularHTML = e => {
+  const parts = e.chefe.partes ?? [];
+  return `<p class="t20tk-bz-note">Três a cinco partes, cada uma com ficha própria, 40% dos PV do chefe e um turno na iniciativa dele −5, −10...${parts.length < 3 ? ` <b>${parts.length === 2 ? 'Falta 1' : `Faltam ${3 - parts.length}`}.</b>` : ''}</p>
+${Array.from({ length: Math.min(PARTS_MAX, Math.max(3, parts.length + 1)) }, (_, i) => `<label class="t20tk-pl-field">Parte ${i + 1} <select name="parte">${opt('', 'Nenhuma', parts[i] ?? '')}${PARTES.map(p => opt(p.id, p.name, parts[i])).join('')}</select></label>`).join('')}`;
+};
 
 export class EncontrosApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -42,9 +65,12 @@ export class EncontrosApp extends ApplicationV2 {
       removeEntry: EncontrosApp.#onRemoveEntry,
       toggleChefe: EncontrosApp.#onToggleChefe,
       toggleBando: EncontrosApp.#onToggleBando,
+      toggleRaca: EncontrosApp.#onToggleRaca,
       suggest: EncontrosApp.#onSuggest,
       place: EncontrosApp.#onPlace,
       treasure: EncontrosApp.#onTreasure,
+      resources: EncontrosApp.#onResources,
+      randomEncounter: EncontrosApp.#onRandom,
       xp: EncontrosApp.#onXp,
       save: EncontrosApp.#onSave,
       clear: EncontrosApp.#onClear,
@@ -66,7 +92,7 @@ export class EncontrosApp extends ApplicationV2 {
     this.enc = { id: null, name: 'Encontro', entries: [], level: party.level, characters: party.characters };
     this.ui = {
       view: view ?? 'montar', text: '', ndMin: '', ndMax: '', role: '', tipo: '', source: '', env: '', subtipo: '',
-      target: String(party.level), structure: 'solo', hidden: true, combat: true, treasureMode: 'criatura', outcome: 'vitoria'
+      target: String(party.level), structure: 'solo', hidden: true, combat: true, treasureMode: 'criatura', outcome: 'vitoria', misses: 0
     };
     this.threats = null;
     this.loading = null;
@@ -137,15 +163,11 @@ export class EncontrosApp extends ApplicationV2 {
     const chefe = e.chefe ? (() => {
       const max = recursosFor(e.nd);
       const arena = ARENAS.find(a => a.id === e.chefe.arena);
+      const kind = e.chefe.arquetipo ?? 'arena';
       return `<div class="t20tk-en-sub" data-en-chefe>
-        <p class="t20tk-bz-note">Chefe Final (AdA p. 368): PV ×2, PM +2 por ND, Maior que a Morte${tier(e.nd) ? `, RD ${[0, 5, 10, 20, 20][tier(e.nd)]}` : ''}; ND ${ndLabel(rewardNdOf(e))} para XP e tesouro.${e.role === 'lackey' ? ' <b>Lacaios não são bons chefes finais.</b>' : ''}</p>
-        <label class="t20tk-pl-field">Arena (Rei da Arena) <select name="arena">${opt('', 'Sem arena', e.chefe.arena)}${ARENAS.map(a => opt(a.id, a.name, e.chefe.arena)).join('')}</select></label>
-        ${arena ? `<p class="t20tk-bz-note">${escapeHtml(describe(arena, e.nd))}</p>` : ''}
-        <p class="t20tk-bz-note">Recursos: ${(e.chefe.recursos ?? []).length}/${max} (dois por patamar).</p>
-        <div class="t20tk-wz-chips">${RECURSOS.map(r => {
-          const on = e.chefe.recursos.includes(r.id);
-          return `<label class="t20tk-en-check" title="${escapeHtml(describe(r, e.nd))}"><input type="checkbox" name="recurso" value="${r.id}" ${on ? 'checked' : ''} ${!on && e.chefe.recursos.length >= max ? 'disabled' : ''}> ${escapeHtml(r.name)}</label>`;
-        }).join('')}</div>
+        <p class="t20tk-bz-note">Chefe Final (AdA p. 368): ${kind === 'modular' ? 'PV sem dobrar' : 'PV ×2'}, PM +2 por ND, Maior que a Morte${tier(e.nd) ? `, RD ${[0, 5, 10, 20, 20][tier(e.nd)]}` : ''}; ND ${ndLabel(rewardNdOf(e))} para XP e tesouro.${e.role === 'lackey' ? ' <b>Lacaios não são bons chefes finais.</b>' : ''}</p>
+        <label class="t20tk-pl-field">Arquétipo <select name="arquetipo">${ARCHETYPES.map(a => opt(a.id, `${a.name} (${a.book})`, kind)).join('')}</select></label>
+        ${kind === 'arena' ? arenaHTML(e, arena, max) : kind === 'fonte' ? fonteHTML(e) : modularHTML(e)}
       </div>`;
     })() : '';
     const bando = e.bando ? `<div class="t20tk-en-sub" data-en-bando>
@@ -156,11 +178,12 @@ export class EncontrosApp extends ApplicationV2 {
     return `<li class="t20tk-en-entry" data-en-idx="${i}">
       <div class="t20tk-en-entry-head">
         <img src="${escapeHtml(e.img || 'icons/svg/mystery-man.svg')}" alt="">
-        <span class="t20tk-en-entry-name"><b>${e.bando ? 'Bando de ' : ''}${escapeHtml(e.name)}${e.chefe ? ' (Chefe Final)' : ''}</b><small>ND ${escapeHtml(nd)} · ${ROLE_LABELS[e.role] ?? 'sem papel'}${extra ? ` · especial: ${escapeHtml(extra)}` : ''}</small></span>
+        <span class="t20tk-en-entry-name"><b>${e.bando ? 'Bando de ' : ''}${escapeHtml(e.name)}${e.raca ? ` (${escapeHtml(e.raca.name)})` : ''}${e.chefe ? ' (Chefe Final)' : ''}</b><small>ND ${escapeHtml(nd)} · ${ROLE_LABELS[e.role] ?? 'sem papel'}${extra ? ` · especial: ${escapeHtml(extra)}` : ''}</small></span>
         <label class="t20tk-pl-field">Qtd. <input type="number" name="qty" min="1" max="40" step="1" value="${e.qty}"></label>
         <label class="t20tk-pl-field">Tesouro <select name="kind">${KINDS.map(k => opt(k.id, k.label, kind)).join('')}</select></label>
         <button type="button" class="t20tk-chip ${e.chefe ? 'is-on' : ''}" data-action="toggleChefe" data-idx="${i}">Chefe Final</button>
         <button type="button" class="t20tk-chip ${e.bando ? 'is-on' : ''}" data-action="toggleBando" data-idx="${i}" ${bandoNdOptions(e.nd).length ? '' : 'disabled'}>Bando</button>
+        ${canChangeRace(e.tipo) ? `<button type="button" class="t20tk-chip ${e.raca ? 'is-on' : ''}" data-action="toggleRaca" data-idx="${i}" title="NPCs de outras raças (Guia de NPCs, p. 67–68)">Outra raça</button>` : ''}
         <button type="button" class="t20tk-bz-link" data-action="removeEntry" data-idx="${i}" aria-label="Tirar do encontro"><i class="fa-solid fa-xmark" inert></i></button>
       </div>${chefe}${bando}
     </li>`;
@@ -168,7 +191,7 @@ export class EncontrosApp extends ApplicationV2 {
 
   #renderEncounter() {
     const enc = this.enc;
-    const sum = summarize(enc.entries, { level: enc.level, characters: enc.characters, outcome: this.ui.outcome });
+    const sum = summarize(enc.entries, { level: enc.level, characters: enc.characters, outcome: this.ui.outcome, mode: this.ui.treasureMode });
     const diff = difficulty(sum.nd, enc.level);
     const conta = sum.groups.length > 1 ? `Conta (AdA p. 9): base ${ndLabel(sum.base)}${sum.groups.slice(1).map(g => ` + grupo ND ${ndLabel(g.nd)}`).join('')} → ${ndLabel(sum.nd)}.` : '';
     const head = `<div class="t20tk-en-party" data-en-party>
@@ -180,7 +203,7 @@ export class EncontrosApp extends ApplicationV2 {
       <div class="t20tk-metric t20tk-en-diff is-${diff.tone}"><span>Dificuldade</span><strong>${escapeHtml(diff.label)}</strong></div>
       ${metric('XP por personagem', sum.xp.each ? sum.xp.each.toLocaleString('pt-BR') : '—')}
     </div>
-    <p class="t20tk-bz-note">ND igual ao nível do grupo é o combate equilibrado para quatro personagens; o grupo aguenta um ou dois desses antes de descansar (JdA p. 282).${enc.characters !== 4 ? ` Com ${enc.characters} personagens, ajuste o ND ${enc.characters < 4 ? 'para baixo' : 'para cima'}.` : ''} ${conta}</p>`;
+    <p class="t20tk-bz-note">ND igual ao nível do grupo é o combate equilibrado para quatro personagens; o grupo aguenta um ou dois desses antes de descansar (JdA p. 282).${enc.characters !== 4 ? ` ${escapeHtml(partySizeNote(enc.characters))}` : ''} ${conta}</p>`;
     const builder = `<details class="t20tk-disclosure t20tk-en-builder" ${enc.entries.length ? '' : 'open'}><summary>Montar por estrutura</summary><div class="t20tk-disclosure-body" data-en-builder>
       <div class="t20tk-en-party">
         <label class="t20tk-pl-field">ND alvo <select name="target">${Array.from({ length: 20 }, (_, i) => opt(String(i + 1), `ND ${i + 1}`, this.ui.target)).join('')}</select></label>
@@ -199,7 +222,8 @@ export class EncontrosApp extends ApplicationV2 {
       </div>
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="treasure" ${disabled}><i class="fa-solid fa-coins" inert></i> Rolar tesouro</button>
-        <label class="t20tk-pl-field"><select name="treasureMode">${opt('criatura', 'uma rolagem por criatura', this.ui.treasureMode)}${opt('encontro', 'uma rolagem pelo ND do encontro', this.ui.treasureMode)}</select></label>
+        <label class="t20tk-pl-field" title="Pelo ND do encontro: XP e tesouro numa conta só (Ameaças de Arton p. 376)"><select name="treasureMode">${opt('criatura', 'tesouro e XP por criatura', this.ui.treasureMode)}${opt('encontro', 'tesouro e XP pelo ND do encontro', this.ui.treasureMode)}</select></label>
+        <button type="button" class="t20tk-ui-button" data-action="resources" ${disabled} title="Regra opcional: o que dá para extrair de cada criatura (Ameaças de Arton p. 401)"><i class="fa-solid fa-bone" inert></i> Recursos naturais</button>
       </div>
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="xp" ${disabled}><i class="fa-solid fa-star" inert></i> Dar XP ao grupo</button>
@@ -208,6 +232,7 @@ export class EncontrosApp extends ApplicationV2 {
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="save" ${disabled}><i class="fa-solid fa-floppy-disk" inert></i> ${enc.id ? 'Salvar' : 'Salvar encontro'}</button>
         <button type="button" class="t20tk-ui-button" data-action="chat" ${disabled}><i class="fa-solid fa-comment" inert></i> Mostrar no chat (mestre)</button>
+        <button type="button" class="t20tk-ui-button" data-action="randomEncounter" title="1d20, +1 por rolagem sem encontro; com 20, sai a linha da tabela (Ameaças de Arton p. 422)"><i class="fa-solid fa-dice-d20" inert></i> Dado de encontro${this.ui.misses ? ` (+${this.ui.misses})` : ''}</button>
         <button type="button" class="t20tk-ui-button" data-action="clear"><i class="fa-solid fa-file" inert></i> Novo</button>
       </div>
     </div>`;
@@ -222,7 +247,7 @@ export class EncontrosApp extends ApplicationV2 {
       return cardHTML({
         img: s.entries[0]?.img ?? '', name: s.name,
         meta: `ND ${ndLabel(sum.nd)} · ${s.entries.reduce((n, e) => n + (Number(e.qty) || 1), 0)} criatura(s) · grupo de nível ${s.level}`,
-        sub: s.entries.map(e => `${e.qty > 1 ? `${e.qty}× ` : ''}${e.bando ? 'Bando de ' : ''}${e.name}${e.chefe ? ' (Chefe)' : ''}`).join(', '),
+        sub: s.entries.map(e => `${e.qty > 1 ? `${e.qty}× ` : ''}${e.bando ? 'Bando de ' : ''}${e.name}${e.raca ? ` (${e.raca.name})` : ''}${e.chefe ? ' (Chefe)' : ''}`).join(', '),
         side: `<button type="button" class="t20tk-ui-button" data-action="load" data-id="${s.id}"><i class="fa-solid fa-folder-open" inert></i> Abrir</button>
           <button type="button" class="t20tk-bz-link" data-action="remove" data-id="${s.id}">Apagar</button>`
       });
@@ -259,7 +284,7 @@ export class EncontrosApp extends ApplicationV2 {
       const t = ev.target;
       if (t.type === 'checkbox') this.ui[t.name] = t.checked;
       else if (t.name) this.ui[t.name] = t.value;
-      if (t.name === 'outcome') this.render();
+      if (['outcome', 'treasureMode'].includes(t.name)) this.render();
     });
     el.querySelector('[data-en-entries]')?.addEventListener('change', ev => {
       const row = ev.target.closest('[data-en-idx]');
@@ -268,7 +293,8 @@ export class EncontrosApp extends ApplicationV2 {
       const t = ev.target;
       if (t.name === 'qty') e.qty = Math.max(1, Math.min(40, Math.floor(Number(t.value) || 1)));
       else if (t.name === 'kind') e.kind = t.value;
-      else if (t.name === 'arena' && e.chefe) e.chefe.arena = t.value;
+      else if (['arquetipo', 'arena', 'fonte', 'emanacao'].includes(t.name) && e.chefe) e.chefe[t.name] = t.value;
+      else if (t.name === 'parte' && e.chefe) e.chefe.partes = cleanParts([...row.querySelectorAll('[name="parte"]')].map(s => s.value));
       else if (t.name === 'recurso' && e.chefe) {
         const set = new Set(e.chefe.recursos);
         if (t.checked) set.add(t.value); else set.delete(t.value);
@@ -294,7 +320,7 @@ export class EncontrosApp extends ApplicationV2 {
   }
 
   #add(t) {
-    const same = this.enc.entries.find(e => e.uuid === t.uuid && !e.chefe && !e.bando);
+    const same = this.enc.entries.find(e => e.uuid === t.uuid && !e.chefe && !e.bando && !e.raca);
     if (same) same.qty += 1;
     else this.enc.entries.push(entryOf(t));
     this.render();
@@ -336,6 +362,19 @@ export class EncontrosApp extends ApplicationV2 {
     this.render();
   }
 
+  static async #onToggleRaca(event, target) {
+    const e = this.enc.entries[Number(target.dataset.idx)];
+    if (!e) return;
+    if (e.raca) e.raca = null;
+    else {
+      const doc = await fromUuid(e.uuid);
+      const raca = await askRace({ name: e.name, raca: doc?.system?.detalhes?.raca });
+      if (!raca) return;
+      e.raca = raca;
+    }
+    this.render();
+  }
+
   static #onSuggest() {
     const pool = filterThreats(this.threats, { tipo: this.ui.tipo, source: this.ui.source, subtipo: this.ui.subtipo, env: this.ui.env });
     const list = suggest(this.ui.structure, Number(this.ui.target), pool);
@@ -358,15 +397,23 @@ export class EncontrosApp extends ApplicationV2 {
     this.render();
   }
 
+  static async #onResources() { await this.#run(() => rollResources(this.enc.entries)); }
+
+  static async #onRandom() {
+    const r = await this.#run(() => rollRandomEncounter({ misses: this.ui.misses, level: this.enc.level }));
+    if (r) this.ui.misses = r.hit ? 0 : this.ui.misses + 1;
+    this.render();
+  }
+
   static async #onXp(event, target) {
-    const sum = summarize(this.enc.entries, { level: this.enc.level, characters: this.enc.characters, outcome: this.ui.outcome });
+    const sum = summarize(this.enc.entries, { level: this.enc.level, characters: this.enc.characters, outcome: this.ui.outcome, mode: this.ui.treasureMode });
     const ok = await toolkitDialog().confirm({
       window: { title: 'Dar XP ao grupo' },
       content: `<p>Dar ${sum.xp.total.toLocaleString('pt-BR')} XP (${OUTCOMES.find(o => o.id === this.ui.outcome)?.label.toLowerCase()}) divididos entre os membros do grupo?</p>`
     });
     if (!ok) return;
     target.disabled = true;
-    const xp = await this.#run(() => awardXp(this.enc.entries, { level: this.enc.level, outcome: this.ui.outcome }));
+    const xp = await this.#run(() => awardXp(this.enc.entries, { level: this.enc.level, outcome: this.ui.outcome, mode: this.ui.treasureMode }));
     if (xp) ui.notifications.info(`Cada membro recebeu ${xp.each.toLocaleString('pt-BR')} XP.`);
     this.render();
   }

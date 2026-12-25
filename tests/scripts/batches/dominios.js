@@ -59,6 +59,8 @@ export function dominiosBatch(context) {
       assert.equal(R.maxLevel({ ...d, terrain: 'floresta', racial: true }), 6);
       assert.isNull(R.governCost({ ...d, terrain: 'subterraneo' }), 'subterrâneo para no 2');
       assert.equal(R.maxBuildings(d), 6);
+      assert.equal(R.buildCost({ cost: 4 }, true), 3, 'Âmago de Escultor: 20% a menos, para baixo');
+      assert.equal(R.buildCost({ cost: 1 }, true), 1);
       assert.match(R.canBuild(d, 'castelo').reason, /Forte/);
       assert.match(R.canBuild(d, 'mina').reason, /montanha/);
       assert.isTrue(R.canBuild({ ...d, buildings: ['povoado-afastado'] }, 'mina').ok, 'povoado afastado libera um terreno');

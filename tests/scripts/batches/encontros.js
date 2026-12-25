@@ -107,6 +107,18 @@ export function encontrosBatch(context) {
       assert.deepEqual(R.treasureRequests([], { mode: 'encontro', encounter: 0 }), []);
     });
 
+    it('pelo ND do encontro, recursos naturais e dado de encontro (AdA p. 376, 401 e 422)', () => {
+      const e = [{ name: 'Goblin', nd: '1/4', qty: 4, kind: 'metade' }, { name: 'Ogro', nd: '5', qty: 1, kind: 'dobro' }];
+      assert.equal(R.encounterXp(e, { mode: 'encontro', encounter: 6, characters: 4 }).each, 1500);
+      assert.deepEqual(R.treasureRequests(e, { mode: 'encontro', encounter: 6 }).map(r => [r.nd, r.kind, r.count]), [['6', 'dobro', 1]], 'categoria da criatura de maior ND');
+      const r = R.naturalResource({ tipo: 'ani', nd: '7', size: 'eno' }, 1);
+      assert.deepEqual([r.id, r.qty, r.value, r.cd], ['carapaca', 2, 100, 22]);
+      assert.isNull(R.naturalResource({ size: 'min' }, 1));
+      const dice = [19, 34];
+      assert.include(R.randomEncounter({ misses: 1, level: 6 }, () => dice.shift()), { hit: true, d100: 34, result: 64 });
+      assert.isFalse(R.randomEncounter({ misses: 0 }, () => 19).hit);
+    });
+
     it('Chefe Final: PV ×2, PM +2/ND, RD por patamar, ND +2 só para recompensa', () => {
       assert.deepEqual(R.chefePlan({ nd: '1/2', pv: 10 }), { pvMax: 20, pmAdd: 0, rd: 0, rewardNd: 2, tier: 0 });
       const p = R.chefePlan({ nd: '12', pv: 600, pm: 30 });
@@ -187,6 +199,49 @@ export function encontrosBatch(context) {
       assert.include(arena.system.description.value, 'Cura acelerada 10');
       assert.deepEqual(actor.getFlag('t20-toolkit', 'chefe'), { arena: 'templo', recursos: ['fonte', 'torreta'], rewardNd: 7 });
       assert.isAbove(notes.length, 0);
+    });
+
+    it('Mestre da Fonte: estágios por patamar, cartões e fonte desabilitada', async () => {
+      const Q = await import('../../../scripts/toolkit/encontros/arquetipos-rules.js');
+      const X = await import('../../../scripts/toolkit/encontros/arquetipos-actions.js');
+      assert.deepEqual(Q.stagePlan('campo', 1, { nd: '5' }).save, { key: 'fort', effect: 'metade', damage: '2d6', hazard: 'emanacao-campo' });
+      assert.deepEqual(Q.stagePlan('tempestade', 2, { nd: '12', resist: 'fort' }).extended, { skills: ['acro', 'atle', 'fort'], need: 5, damage: '3d6' });
+      const boss = await A.makeChefe(ogro, { arquetipo: 'fonte', fonte: 'fluxo', emanacao: 'vortice' });
+      created.push(boss);
+      assert.equal(boss.system.attributes.pv.max, 400);
+      assert.include(boss.items.find(i => i.name === 'Mestre da Fonte: Vórtice de Mana').system.description.value, 'CD 25');
+      const before = game.messages.size;
+      await X.postStage(boss, 1, { alvos: [ogro.uuid] });
+      const test = [...game.messages].slice(before).find(m => m.flags?.['t20-toolkit']?.estendido);
+      assert.equal(test.flags['t20-toolkit'].estendido.cd, 25);
+      await X.toggleSource(boss, true);
+      assert.isTrue(boss.getFlag('t20-toolkit', 'chefe').desabilitada);
+    });
+
+    it('Vilão Modular: PV sem dobrar, fichas das partes, iniciativa e parte que cai', async () => {
+      const Q = await import('../../../scripts/toolkit/encontros/arquetipos-rules.js');
+      assert.deepEqual(Q.partInitiatives(27, [true, false, true, true]), [22, null, 17, 12], 'exemplo do livro; a blindagem não tem turno');
+      let err = null;
+      try { await A.makeChefe(ogro, { arquetipo: 'modular', partes: ['asas'] }); } catch (e) { err = e; }
+      assert.match(err?.message ?? '', /3 a 5 partes/);
+      const boss = await A.makeChefe(ogro, { arquetipo: 'modular', partes: ['asas', 'blindagem', 'braco', 'braco'] });
+      const parts = game.actors.filter(a => a.getFlag('t20-toolkit', 'parte')?.chefe === boss.id);
+      created.push(boss, ...parts);
+      assert.equal(boss.system.attributes.pv.max, 200);
+      assert.equal(boss.getFlag('t20-toolkit', 'chefe').rewardNd, 8);
+      assert.sameMembers(parts.map(p => p.system.attributes.pv.max), [80, 160, 80, 80]);
+      const combat = await Combat.create({});
+      try {
+        const turn = parts.filter(p => p.getFlag('t20-toolkit', 'parte').turno);
+        const list = await combat.createEmbeddedDocuments('Combatant', [boss, ...turn].map(a => ({ actorId: a.id })));
+        await list[0].update({ initiative: 27 });
+        await wait(300);
+        assert.sameMembers(list.slice(1).map(c => c.initiative), [22, 17, 12]);
+        await turn[0].update({ 'system.attributes.pv.value': 0 });
+        await wait(300);
+        assert.isTrue(turn[0].getFlag('t20-toolkit', 'parte').desabilitada);
+        assert.isTrue(combat.combatants.find(c => c.actorId === turn[0].id).defeated);
+      } finally { await combat.delete(); }
     });
 
     it('ficha do Bando: ND, tamanho, PV, Defesa, CD, ataque, dano e resistências', async () => {
@@ -285,6 +340,42 @@ export function encontrosBatch(context) {
       assert.isTrue(tokens.every(t => t.hidden));
       assert.equal(canvas.scene.tokens.size - before, 3);
       await canvas.scene.deleteEmbeddedDocuments('Token', tokens.map(t => t.id));
+    });
+
+    /* ---------- outra raça ---------- */
+
+    it('outra raça: ajustes do Guia de NPCs (p. 67–68)', async () => {
+      const RR = await tk('encontros/raca-rules.js');
+      assert.equal(RR.raceOfSheet('Humano')?.id, 'humano');
+      assert.equal(RR.raceOfSheet('hobgoblin'), null, 'hobgoblin não é goblin');
+      assert.equal(RR.racePlan('anao', { nd: '3' }).pv, 6);
+      assert.equal(RR.racePlan('anao', { nd: '1/2' }).pv, 1);
+      assert.deepEqual(RR.racePlan('humano', { nd: '1', fromId: 'goblin' }).atr, { des: -1, car: 1 }, 'humano só tira a raça antiga');
+      assert.equal(RR.addFlat('1d8+10', 1), '1d8+11');
+      assert.equal(RR.addFlat('1d6+1', -1), '1d6');
+      assert.equal(RR.axeDamage('1d8+3'), '1d10+3');
+      assert.equal(RR.axeDamage('4d6+20'), '4d6+20', 'arma aumentada fica com os dados dela');
+
+      const guard = await makeNpc('Guarda', { nd: '1', role: 'solo', pv: 20, def: 12, attrs: { for: 2, des: 1, con: 1, sab: 0, car: 0 }, items: [weapon('Maça', '1d8+5')] });
+      await guard.update({ 'system.detalhes.tipo': 'hum', 'system.detalhes.raca': 'humano' });
+      const RA = await tk('encontros/raca-actions.js');
+      const v = (a, k) => a.system.pericias[k].value;
+      const goblin = await RA.makeRace(guard, { id: 'goblin' });
+      assert.equal(goblin.system.attributes.defesa.value, guard.system.attributes.defesa.value + 1);
+      assert.deepEqual(['fort', 'refl', 'inic'].map(k => v(goblin, k) - v(guard, k)), [2, 1, 1]);
+      assert.equal(goblin.system.tracos.tamanho, 'peq');
+      assert.ok(goblin.system.attributes.sentidos.value.has('escuro'));
+      const back = await RA.makeRace(goblin, { id: 'humano' });
+      assert.equal(back.system.attributes.defesa.value, guard.system.attributes.defesa.value);
+      assert.deepEqual(['fort', 'refl', 'inic', 'luta'].map(k => v(back, k) - v(guard, k)), [0, 0, 0, 0]);
+
+      const mino = await RA.makeRace(guard, { id: 'minotauro' });
+      assert.equal(v(mino, 'luta') - v(guard, 'luta'), 1);
+      assert.equal(v(mino, 'vont') - v(guard, 'vont'), -1);
+      assert.equal(mino.items.getName('Maça').system.rolls[1].parts[0][0], '1d8+6');
+      assert.ok(mino.items.getName('Chifres'));
+      assert.equal(guard.items.getName('Maça').system.rolls[1].parts[0][0], '1d8+5', 'a original não muda');
+      await Actor.deleteDocuments([guard, goblin, back, mino].map(a => a.id));
     });
 
     /* ---------- janela ---------- */

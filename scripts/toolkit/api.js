@@ -97,6 +97,46 @@ const walletFormat = async tibares => (await load(W)).formatTC(await tibaresToTC
 
 const G = './grupo/grupo-actions.js';
 const grupoMembers = async () => (await load(G)).groupMembers();
+const grupoPapel = async (actor, id, pericia = '') => {
+  const PP = await load('./grupo/papeis-actions.js');
+  return id === undefined ? PP.chooseRole(actor) : PP.setRole(actor, id, pericia);
+};
+const grupoObjetivo = async (actor, acao = '') => {
+  const PP = await load('./grupo/papeis-actions.js');
+  const run = { '': PP.openGoal, beneficio: PP.goalBenefit, penalidade: PP.goalPenalty, fimDaAventura: PP.endGoalAdventure }[acao];
+  if (!run) throw new Error("T20 Toolkit: use 'beneficio', 'penalidade', 'fimDaAventura' ou nada.");
+  return run(actor);
+};
+const DB = './dragao/opcionais-actions.js';
+const grupoHeroico = async (actor, acao = '') => {
+  const D = await load(DB);
+  if (acao === 'sessao') return D.startSession();
+  const a = resolveActor(actor), run = { '': D.openHero, ponto: x => D.heroGain(x), protecao: D.heroProtection, pv: x => D.heroRecovery(x, 'pv'), pm: x => D.heroRecovery(x, 'pm') }[acao];
+  if (!run) throw new Error("T20 Toolkit: use 'ponto', 'protecao', 'pv', 'pm', 'sessao' ou nada.");
+  return run(a);
+};
+const grupoVinculos = async (actor, lista) => { const D = await load(DB); return lista ? D.setBonds(resolveActor(actor), lista) : D.openBonds(resolveActor(actor)); };
+const grupoReputacao = async (alvo = '', opts) => { const D = await load(DB); return alvo && opts ? D.addReputation(alvo, opts) : D.openReputation(); };
+const CAMP = './campanha/campanha-actions.js';
+const grupoAtividade = async (actor, id, opts = {}) => (await load(CAMP)).doActivity(resolveActor(actor), id, { pick: opts.pericia ?? '', free: !!opts.junto });
+const grupoLider = async (actor, divisao) => { const C = await load(CAMP); return actor === undefined ? C.openLeader() : C.setLeader(actor ? resolveActor(actor).id : '', divisao ?? null); };
+const grupoPmDaBase = async (actor, n = 1) => (await load(CAMP)).drawBasePM(resolveActor(actor), n);
+const msContador = async (nome, mudanca) => {
+  const C = await load(CAMP);
+  if (!nome) return C.counterList();
+  if (mudanca && typeof mudanca === 'object') return C.addCounter({ ...mudanca, nome });
+  const c = C.counterList().find(x => x.nome === nome || x.id === nome);
+  if (!c) throw new Error(`T20 Toolkit: contador não encontrado: ${nome}.`);
+  return C.changeCounter(c.id, Number(mudanca) || 0);
+};
+const msBatalha = async (refs, opts) => { const B = await load('./campanha/batalha-actions.js'); return opts ? B.startBattle(msRefs(refs), opts) : B.openBattle(msRefs(refs)); };
+const grupoIndole = async (actor, acao = '', id = '') => {
+  const X = await load('./dragao/indole-actions.js');
+  if (acao === 'sessao') return X.indoleSession();
+  const a = resolveActor(actor), run = { '': X.openIndole, escolher: x => X.setIndole(x, id), virtude: X.indoleVirtue, violacao: X.indoleViolation, pm: X.indoleMana, especial: X.indoleSpecial, premio: X.rewardRoleplay }[acao];
+  if (!run) throw new Error("T20 Toolkit: use 'escolher', 'virtude', 'violacao', 'pm', 'especial', 'premio', 'sessao' ou nada.");
+  return ['virtude', 'violacao'].includes(acao) ? run(a, id) : run(a);
+};
 const grupoLevel = async () => { const g = await load(G); return g.groupLevel(g.groupMembers()); };
 const grupoStash = async () => (await load(G)).getStash();
 const grupoSkills = async () => (await load(G)).groupSkills();
@@ -143,16 +183,36 @@ async function encontrosSummary(entriesOrName, opts = {}) {
   const R = await load('./encontros/encontros-rules.js');
   const level = opts.level ?? enc.level ?? 1;
   const characters = opts.characters ?? enc.characters ?? 4;
-  const s = (await load(E)).summarize(enc.entries, { level, characters, outcome: opts.outcome ?? 'vitoria' });
+  const s = (await load(E)).summarize(enc.entries, { level, characters, outcome: opts.outcome ?? 'vitoria', mode: opts.mode ?? 'criatura' });
   return { ...s, ndLabel: R.ndLabel(s.nd), difficulty: R.difficulty(s.nd, level) };
 }
 async function encontrosPlace(ref, opts = {}) {
   const enc = typeof ref === 'string' ? await savedEncounter(ref) : { name: opts.name ?? 'Encontro', entries: ref ?? [] };
   return (await load(E)).placeEncounter(enc.entries, { name: enc.name, ...opts });
 }
+async function encontrosRace(ref, race, opts = {}) {
+  const { RACE_TEMPLATES } = await load('./encontros/raca-rules.js');
+  const byName = v => RACE_TEMPLATES.find(r => r.id === fold(v) || r.match.includes(fold(v)) || fold(r.name) === fold(v));
+  const to = byName(race);
+  if (!to) throw new Error(`T20 Toolkit: raça "${race}" não tem ajuste. Há: ${RACE_TEMPLATES.map(r => r.name).join(', ')}.`);
+  const from = opts.from === undefined ? null : byName(opts.from)?.id ?? '';
+  const actor = typeof ref === 'string' && ref.startsWith('Compendium.') ? await fromUuid(ref) : resolveActor(ref);
+  return (await load('./encontros/raca-actions.js')).makeRace(actor, { id: to.id, fromId: from, choice: opts.choice ?? '' });
+}
+async function encontrosResources(ref) {
+  const enc = typeof ref === 'string' ? await savedEncounter(ref) : { entries: ref ?? [] };
+  return (await load(E)).rollResources(enc.entries);
+}
+const AQ = './encontros/arquetipos-actions.js';
+/** Tokens passam a ficha deles; os alvos podem ser fichas, tokens ou uuids. */
+const encontrosStage = async (ref, n, { alvos = [], ...opts } = {}) => (await load(AQ)).postStage(resolveActor(ref), Number(n), { ...opts, alvos: msRefs(alvos) });
+const encontrosSource = async (ref, { alvos = [], desabilitada } = {}) => {
+  const X = await load(AQ);
+  return desabilitada === undefined ? X.postSource(resolveActor(ref), { alvos: msRefs(alvos) }) : X.toggleSource(resolveActor(ref), desabilitada);
+};
 async function encontrosXp(ref, opts = {}) {
   const enc = typeof ref === 'string' ? await savedEncounter(ref) : { entries: ref ?? [] };
-  return (await load(E)).awardXp(enc.entries, { level: opts.level ?? enc.level ?? 1, outcome: opts.outcome ?? 'vitoria', members: opts.members?.map(a => resolveActor(a)) ?? null });
+  return (await load(E)).awardXp(enc.entries, { level: opts.level ?? enc.level ?? 1, outcome: opts.outcome ?? 'vitoria', mode: opts.mode ?? 'criatura', members: opts.members?.map(a => resolveActor(a)) ?? null });
 }
 
 /* ---------- mesa ---------- */
@@ -175,6 +235,12 @@ async function eat(ref, item) {
   const actor = owned(resolveActor(ref));
   return (await load(F)).eatFood(actor, resolveItem(actor, item, { type: 'consumivel' }));
 }
+const servico = async (ref, kind, opts = {}) => (await load('./fabricacao/servicos-actions.js')).hireService(owned(resolveActor(ref)), kind, opts);
+const HELP = './fabricacao/ajudas-actions.js';
+const ajuda = async (ref, id) => (await load(HELP)).runHelp(owned(resolveActor(ref)), id);
+const ajudas = async ref => (await load(HELP)).helpList(resolveActor(ref)).flatMap(h => h.buttons.map(([id, label, ok]) => ({ id, title: h.title, label, ok })));
+const parceiroCena = async (ref, opts = {}) => (await load(HELP)).scenePartner(owned(resolveActor(ref)), opts);
+const psicografia = async ref => (await load(F)).psicografia(owned(resolveActor(ref)));
 const clearFood = async (ref, opts = {}) => (await load(F)).clearFood(owned(resolveActor(ref)), opts);
 const recipes = async (opts = {}) => (await load(F)).getRecipeCatalog(opts);
 const craftList = async (ref, entries, opts = {}) => (await load(F)).craftPlan(owned(resolveActor(ref)), entries, opts);
@@ -319,6 +385,11 @@ const rcReagir = async (ref, ev = {}) => {
   const d = tokenOrActor(ref);
   return (await load(RC)).offerReactions(d?.documentName === 'Token' ? d.actor : d, ev);
 };
+const dtCorrigir = async ref => {
+  const a = resolveActor(ref);
+  if (!a?.isOwner) throw new Error('T20 Toolkit: você não controla essa ficha.');
+  return (await load('./distincoes/distincoes-actions.js')).repairActor(a);
+};
 const rcDefinir = async (ref, item, def) => {
   const a = resolveActor(ref);
   const it = resolveItem(a, item);
@@ -337,6 +408,63 @@ const msRefs = refs => [].concat(refs ?? []).map(r => {
   const a = tokenOrActor(r);
   return a?.uuid ?? r;
 });
+const PG = './perigos/perigos-actions.js';
+const msPerigo = async (refs, id, opts = {}) => (await load(PG)).triggerHazard(msRefs(refs), id, opts);
+const msNomes = async (raca = 'humano', { genero = '', quantos = 1 } = {}) => {
+  const N = await load('./mestre/nomes-rules.js');
+  if (!N.NAME_TABLES[raca]) throw new Error(`T20 Toolkit: raça "${raca}" sem tabela de nomes. Use: ${Object.keys(N.NAME_TABLES).join(', ')}.`);
+  return N.rollNames(raca, { gender: genero, count: Math.max(1, Math.min(50, Math.floor(Number(quantos)) || 1)) });
+};
+const msRenomear = async (refs, opts = {}) => (await load(MS)).renameTokens(msRefs(refs), opts);
+const msFimPerigo = async (refs, id) => (await load(PG)).endHazard(msRefs(refs), id);
+const msPerseguir = async refs => (await load(PG)).setupChase(msRefs(refs));
+const msEstendido = async (refs, opts = null) => {
+  const E = await load('./perigos/estendido-actions.js');
+  return opts ? E.startExtended(msRefs(refs), opts) : E.setupExtended(msRefs(refs));
+};
+const msJornada = async (refs, opts = null) => {
+  const E = await load('./perigos/estendido-actions.js');
+  if (!opts) return E.setupJourney(msRefs(refs));
+  const { journeyTest } = await load('./perigos/estendido-rules.js');
+  return E.startExtended(msRefs(refs), journeyTest(opts));
+};
+const msComplexo = async (refs, id = '', opts = {}) => {
+  const C = await load('./perigos/complexos-actions.js');
+  return id ? C.startComplexHazard(msRefs(refs), id, { extra: opts.percebeu ? msRefs(opts.percebeu) : [], size: Number(opts.tamanho) || 0 }) : C.setupComplex(msRefs(refs));
+};
+const msMasmorra = async (refs, opts = {}) => (await load('./perigos/masmorra-actions.js')).startDungeon(msRefs(refs), opts);
+const msCartas = async (refs, opts) => { const C = await load('./perigos/cartas-actions.js'); return opts ? C.startCards(msRefs(refs), opts) : C.openCards(msRefs(refs)); };
+const msTabela = async (id = 'nome') => (await load('./mestre/tabelas-rules.js')).drawTable(id);
+const FR = './mestre/ferramentas-actions.js', CN = './dragao/cenas-actions.js', PC = './combate/posicao-actions.js', CR = './campanha/criaturas-actions.js';
+const msFerramentas = async (refs = [], id = '') => (await load(FR)).openTools(msRefs(refs), id);
+const msClima = async (id = '') => (await load('./mestre/cenario-actions.js')).setWeather(id);
+const msObjeto = async (id, opts = {}) => (await load('./mestre/cenario-actions.js')).createObject(id, opts);
+const msUteis = async lista => (await load(CN)).postChecks(lista);
+const msAlinhamento = async (ref, atitude = '', motivo = '') => { const X = await load(CN), a = resolveActor(ref); return atitude ? X.addDeed(a, atitude, motivo) : X.alignOf(a); };
+const msMarco = async (texto = '') => (await load(CN)).reachMilestone(texto);
+const msReacoes = async (refs, ids) => (await load('./mestre/reacoes-ameaca.js')).addReactions(msRefs(refs), [].concat(ids));
+const msProprio = async (refs = null, nome = '') => { const X = await load('./perigos/criador-actions.js'); return nome ? X.runHazard(msRefs(refs), nome) : X.customHazards(); };
+const msOrg = async (nome = '', acao = '', x = '') => { const X = await load('./campanha/organizacoes-actions.js'); return acao ? X.orgDo(nome, acao, x) : X.orgList(); };
+const msDanoMedio = async (formula, critico = 1) => (await load('./campanha/batalha-rules.js')).averageDamage(formula, critico);
+const cbCobertura = async (ref, on = null) => (await load(PC)).toggleCover(resolveActor(ref), on);
+const cbToken = ref => { const t = tokenOrActor(ref), doc = t?.document ?? t; return doc?.documentName === 'Actor' ? doc.getActiveTokens?.(false, true)?.[0] : doc; };
+const cbFronte = async (ref, direcao) => (await load(PC)).setFacing(cbToken(ref), direcao);
+const cbErguer = async (ref, lado = 'retaguarda') => (await load(PC)).raiseShield(cbToken(ref), lado);
+const cbEscalar = async ref => (await load(PC)).climbCreature(resolveActor(ref));
+const cbForma = async (ref, id = 'hibrida') => { const X = await load(CR), a = resolveActor(ref); return id ? X.takeForm(a, id) : X.revertForm(a); };
+const cbAlimentar = async (ref, tipo = 'humanoide') => (await load(CR)).feed(resolveActor(ref), tipo);
+const msInteligente = async categoria => (await load('./mestre/itens-actions.js')).rollSmartItem(categoria);
+const msAmaldicoar = async (item, id = '') => { const X = await load('./mestre/itens-actions.js'); return id === false ? X.liftCurses(item) : X.curseItem(item, id); };
+const cbActor = ref => { const a = ref?.actor ?? ref; if (!a) throw new Error('T20 Toolkit: informe o personagem.'); return a; };
+const cbCritico = async (ref, opts = {}) => (await load('./combate/criticos-actions.js')).postCritical(cbActor(ref), opts);
+const cbFalha = async (ref, valor = null) => (await load('./combate/criticos-actions.js')).postFumble(cbActor(ref), valor);
+const cbDesafiar = async ref => (await load('./combate/morte-actions.js')).defyDeath(cbActor(ref));
+const cbLesoes = async (ref, n) => { const X = await load('./combate/morte-actions.js'); return n === undefined ? X.injuriesOf(cbActor(ref)) : X.setInjuries(cbActor(ref), n); };
+const msAventura = async (enredo = '') => {
+  const A = await load('./mestre/aventura-rules.js');
+  if (enredo && !A.PLOTS[enredo]) throw new Error(`T20 Toolkit: enredo desconhecido: ${enredo}. Use: ${Object.keys(A.PLOTS).join(', ')}.`);
+  return A.drawAdventure(enredo);
+};
 const msLote = async (refs, opts = {}) => (await load(MS)).applyBatch(msRefs(refs), opts);
 const msCondicao = async (refs, id, opts = {}) => (await load(MS)).conditionBatch(msRefs(refs), id, opts);
 const msTeste = async (refs, opts = {}) => (await load(MS)).requestBatchTest(msRefs(refs), opts);
@@ -382,8 +510,15 @@ export function apiEntries(base = {}) {
     ['fabricacao.recipes', recipes, 'recipes() → catálogo de receitas dos compêndios.'],
     ['fabricacao.foods', foods, 'foods(actor?) → comidas no inventário e o benefício de cada uma.'],
     ['fabricacao.eat', eat, 'eat(actor, item) come uma unidade (nome, id ou item).'],
+    ['fabricacao.avariar', async item => (await load('./fabricacao/avaria-actions.js')).damageItem(item), 'avariar(item) deixa avariado (−5); de novo, destruído (Ameaças de Arton p. 375).'],
+    ['fabricacao.restaurar', async item => (await load('./fabricacao/avaria-actions.js')).restoreItem(item), 'restaurar(item) tira a condição avariado ou destruído.'],
     ['fabricacao.clearFood', clearFood, 'clearFood(actor?) encerra as refeições do dia.'],
-    ['fabricacao.craftList', craftList, 'craftList(actor, [{ uuid } | { spellId, kind: pergaminho|pocao }, two?], { pay, advance }) fabrica a lista e posta um cartão.'],
+    ['fabricacao.servico', servico, "servico(actor, 'stay'|'fare'|'healer'|'spell', { stay: 'comum'|'confortavel'|'luxuosa', care, fare: 'terrestre'|'maritima'|'aerea'|'mensageiro', km, pm }) paga o serviço; a estadia já faz o descanso."],
+    ['fabricacao.ajudas', ajudas, "ajudas(actor) lista os contatos e preparos da aba Trabalho: [{ id, title, label, ok }]."],
+    ['fabricacao.ajuda', ajuda, "ajuda(actor, id) executa um deles: 'hire', 'extract', 'gossip', 'track', 'medicine', 'marry', 'wedding' e os dos poderes da ficha."],
+    ['fabricacao.parceiro', parceiroCena, "parceiro(actor, { type: 'combatente', level: 'iniciante'|'veterano'|'mestre', skills }) dá um parceiro até o fim da cena; sem type, pergunta."],
+    ['fabricacao.psicografia', psicografia, "psicografia(actor) escolhe uma magia divina desconhecida e fabrica o pergaminho (CD +5)."],
+    ['fabricacao.craftList', craftList, 'craftList(actor, [{ uuid } | { spellId, kind: pergaminho|pocao }, two?, fast?], { pay, advance }) fabrica a lista e posta um cartão.'],
 
     ['golpe.open', opener('./golpe/golpe-app.js', 'openGolpe'), 'Golpe Pessoal.'],
     ['missas.open', opener('./missas/missas-app.js', 'openMissas'), "Celebrar Missa ({ actor, pick: 'bencao' })."],
@@ -409,6 +544,15 @@ export function apiEntries(base = {}) {
     ['grupo.level', grupoLevel, 'level() → nível médio do grupo.'],
     ['grupo.stash', grupoStash, 'stash() → ficha do estoque comum (ou null).'],
     ['grupo.skills', grupoSkills, 'skills() → perícias que algum membro tem.'],
+    ['grupo.papel', grupoPapel, "papel(actor, 'xerife', pericia?) dá um papel do grupo (regra opcional); '' tira, sem nada abre a janela."],
+    ['grupo.objetivo', grupoObjetivo, "objetivo(actor, acao?) abre o objetivo heroico (regra opcional) ou faz a ação: 'beneficio', 'penalidade', 'fimDaAventura'."],
+    ['grupo.heroico', grupoHeroico, "heroico(actor, acao?) abre os pontos heroicos (regra opcional) ou faz a ação: 'ponto', 'protecao', 'pv', 'pm'; heroico(null, 'sessao') começa a sessão."],
+    ['grupo.vinculos', grupoVinculos, 'vinculos(actor, lista?) abre os vínculos (regra opcional) ou grava [{ nome, emocoes }].'],
+    ['grupo.indole', grupoIndole, "indole(actor, acao?, id?) abre a índole (regra opcional) ou faz a ação: 'escolher' (com o id), 'virtude', 'violacao', 'pm', 'especial', 'premio' (1 PM por interpretação, mestre); indole(null, 'sessao') começa a sessão."],
+    ['grupo.atividade', grupoAtividade, "atividade(actor, 'hynne', { pericia?, junto? }) faz uma atividade na cidade (regra opcional): cobra, dá o bônus até o fim da aventura e gasta o contador, a menos que seja junto de outro personagem."],
+    ['grupo.lider', grupoLider, "lider(actor, { [idDoAtor]: bonus }?) escolhe o líder do grupo (regra opcional) e divide a Iniciativa; '' tira, sem nada abre a janela.", true],
+    ['grupo.pmDaBase', grupoPmDaBase, 'pmDaBase(actor, n?) usa PM da base do grupo (regra opcional).'],
+    ['grupo.reputacao', grupoReputacao, 'reputacao(alvo?, { valor, hostil }?) abre a reputação do grupo (regra opcional) ou cria uma entrada.', true],
     ['grupo.add', grupoAdd, 'add(actor) põe no grupo.', true],
     ['grupo.remove', grupoRemove, 'remove(actor) tira do grupo.', true],
     ['grupo.rest', grupoRest, 'rest() abre o descanso do sistema com todo o grupo.', true],
@@ -418,9 +562,15 @@ export function apiEntries(base = {}) {
 
     ['encontros.open', opener('./encontros/encontros-app.js', 'openEncontros'), 'Encontros.'],
     ['encontros.list', encontrosList, 'list() → encontros salvos.', true],
-    ['encontros.summary', encontrosSummary, 'summary(nome ou entradas, { level, characters }) → ND, dificuldade e XP.'],
+    ['encontros.summary', encontrosSummary, "summary(nome ou entradas, { level, characters, mode: 'criatura'|'encontro' }) → ND, dificuldade e XP."],
     ['encontros.place', encontrosPlace, 'place(nome ou entradas, { hidden, combat }) põe os tokens na cena.', true],
-    ['encontros.awardXp', encontrosXp, 'awardXp(nome ou entradas, { outcome }) dá a XP ao grupo.', true],
+    ['encontros.outraRaca', encontrosRace, 'outraRaca(ator ou uuid, raça, { choice, from }) → cópia da ameaça com a raça trocada (Guia de NPCs, p. 67–68).', true],
+    ['encontros.awardXp', encontrosXp, "awardXp(nome ou entradas, { outcome, mode: 'criatura'|'encontro' }) dá a XP ao grupo.", true],
+    ['encontros.chefe', async (ref, opts = {}) => (await load(E)).makeChefe(resolveActor(ref), opts), "chefe(ameaça, { arena, recursos }) cria a cópia Chefe Final; { arquetipo: 'fonte', fonte, emanacao } ou { arquetipo: 'modular', partes: [3 a 5] } usam os arquétipos do Bestiário p. 175.", true],
+    ['encontros.estagio', encontrosStage, "estagio(chefe, 1|2|3, { alvos, energia: 'fogo', resist: 'refl' }) posta o estágio da emanação do Mestre da Fonte (Bestiário p. 176).", true],
+    ['encontros.fonte', encontrosSource, 'fonte(chefe, { alvos }) posta o teste contra a fonte de poder; fonte(chefe, { desabilitada: true }) encerra a emanação.', true],
+    ['encontros.recursos', encontrosResources, 'recursos(nome ou entradas) sorteia o recurso natural de cada ameaça (Ameaças de Arton p. 401).', true],
+    ['encontros.aleatorio', async (opts = {}) => (await load(E)).rollRandomEncounter(opts), 'aleatorio({ misses: 0, level: 1 }) rola o dado de encontro e a linha da tabela (Ameaças de Arton p. 422).', true],
 
     ['mesa.undo', mesaUndo, 'undo(mensagem?) desfaz o cartão de dano (sem nada: o último).'],
 
@@ -444,7 +594,7 @@ export function apiEntries(base = {}) {
     ['testes.pedirResistencia', call(TS, 'requestSaveFromMessage'), 'pedirResistencia(mensagem?, { alvos? }) põe no chat o pedido de resistência do cartão do item (sem nada: o último com resistência).'],
     ['testes.rolarNpcs', call(TS, 'rollNpcSaves'), 'rolarNpcs(idDaMensagem) rola a resistência dos alvos sem dono jogador.', true],
     ['testes.aplicarTodos', call(TS, 'applyAll'), 'aplicarTodos(idDaMensagem) aplica dano e efeitos em quem já rolou.', true],
-    ['testes.oposto', testesOposto, "oposto({ actor?, target?, pair: 'enganar' } ou { skill: 'furt', targetSkill: 'perc' }) posta um teste oposto."],
+    ['testes.oposto', testesOposto, "oposto({ actor?, target?, pair: 'enganar' } ou { skill: 'furt', targetSkill: 'perc' } ou { maneuver: 'derrubar' }) posta um teste oposto."],
     ['testes.capanga', async (actor, on = true) => (await load(TS)).setMinion(resolveActor(actor), on), 'capanga(actor, true|false|null) marca a ficha como capanga (falha automática em resistência e teste oposto, STR DB #219); null volta a valer o nome ("capanga" no nome já conta).'],
     ['testes.pares', testesPares, 'pares() → pares comuns de teste oposto (ids para oposto({ pair })).'],
     ['testes.eventos', testesEventos, 'eventos() → ganchos t20Toolkit.* desta fase (saveRequest, saveResult, saveApplied, opposedResult).'],
@@ -483,12 +633,51 @@ export function apiEntries(base = {}) {
     ['poderes.eventos', rgEventos, 'eventos() → ganchos t20Toolkit.* do registro (powerTriggered, reactionOffered, reactionUsed).'],
     ['poderes.reacoes', rcLista, 'reacoes(actor) → poderes de Reação da ficha e o gatilho que o Toolkit acompanha (atacado, atingido, danoSofrido, acerto, magia, resistencia...; manual = lembrete, com o texto de quando usar).'],
     ['poderes.reacao', rcDefinir, "reacao(actor, poder, { gatilho: 'atingido', corpo, alcance, reduzir: 'metade' }) troca o gatilho lido do texto (false: não perguntar; null: volta ao texto)."],
+    ['poderes.corrigirDistincoes', dtCorrigir, 'corrigirDistincoes(actor) → confere os poderes, magias, itens e a raça vindos dos compêndios do sistema e corrige o que não bate com o texto: [{ item, texto }].'],
     ['poderes.reagir', rcReagir, "reagir(actor, { trigger: 'danoSofrido', loss: 8 }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido."],
     ['mestre.open', opener('./mestre/mestre-app.js', 'openMestre'), 'Painel do Mestre: todos da cena, lote, ritmo, pedidos e Desfazer.', true],
     ['mestre.criaturas', call(MS, 'panelRows'), 'criaturas() → linhas do painel (tokens da cena e membros do grupo fora dela) com PV, PM, Defesa e condições.'],
     ['mestre.lote', msLote, "lote(alvos, { modo: 'dano'|'metade'|'dobro'|'cura'|'pmMenos'|'pmMais', valor: '12' ou '2d6+3', tipo: 'fogo' }) aplica em todos (uma rolagem só).", true],
     ['mestre.condicao', msCondicao, "condicao(alvos, 'abalado', { acao: 'aplicar'|'remover', duracao: '1d4 rodadas' }) em lote.", true],
     ['mestre.teste', msTeste, "teste(alvos, { skill: 'vont', cd: 15, secret }) pede o teste (perícia ou resistência) às fichas.", true],
+    ['mestre.perigo', msPerigo, "perigo(alvos, 'queda', { metros: 9 }) dispara uma armadilha, um perigo do ambiente ou uma doença (ids em perigos/perigos-rules.js).", true],
+    ['mestre.nomes', msNomes, "nomes('elfo', { genero: 'f'|'m', quantos: 5 }) → nomes sorteados. Raças: humano, anao, dahllan, elfo, goblin, hynne, lefou, minotauro, qareen, sereia, silfide, trog."],
+    ['mestre.renomear', msRenomear, "renomear(alvos, { raca: 'goblin', genero }) dá um nome sorteado a cada token de NPC.", true],
+    ['mestre.encerrarPerigo', msFimPerigo, "encerrarPerigo(alvos, 'fome') apaga o andamento e as condições de um perigo que se repete ou de uma doença.", true],
+    ['mestre.perseguicao', msPerseguir, 'perseguicao(alvos) monta uma perseguição com as criaturas.', true],
+    ['mestre.testeEstendido', msEstendido, "testeEstendido(alvos, { title, cd: 20, need: 5, skills: ['sobr'], step, failStep, damage: '3d6' }) posta o teste estendido; sem opções abre a janela; sem skills é aberto.", true],
+    ['mestre.jornada', msJornada, "jornada(alvos, { need: 3|5|7, cd: 15|20|25|30 }) posta a Jornada pelos ermos (teste estendido aberto); sem opções abre a janela.", true],
+    ['mestre.perigoComplexo', msComplexo, "perigoComplexo(alvos, 'avalanche'|'sala'|'tempestade'|'vento'|'pantano'|'cataclismo'|'biblioteca'|'briga'|'ciclone'|'construcao'|'grama'|'esgoto'|'labirinto'|'naufragio'|'pesquisa'|'areia', { percebeu: alvos, tamanho: 0 }) posta o perigo por rodadas; tamanho é a posição na lista de tamanhos; sem o nome abre a janela.", true],
+    ['mestre.lugar', async (id = '') => (await load('./mestre/lugares-actions.js')).setPlace(id), "lugar('caos'|'vectora'|'salistick'|'galrasia') marca o lugar na cena vista (Atlas de Arton); lugar() tira.", true],
+    ['mestre.masmorra', msMasmorra, 'masmorra(alvos, { nome }) posta o cartão de exploração: encontro, barulho, tempo e noite de sono.', true],
+    ['mestre.contador', msContador, "contador() lista os contadores da aventura; contador(nome, -1) muda; contador(nome, { valor, sessao, atividade, publico, nota }) cria.", true],
+    ['mestre.batalha', msBatalha, "batalha(alvos, { title, size, limit, aliados: { nome, guerra, mod }, inimigos }) posta o cartão da batalha; sem opções abre a janela. Tamanhos: escaramuca, pequena, media, grande, epica.", true],
+    ['mestre.cartas', msCartas, "cartas(alvos, { naipes, camaras }) posta a masmorra de cartas; sem opções abre a janela. Naipes: copas, ouros, espadas, paus.", true],
+    ['mestre.ferramentas', msFerramentas, "ferramentas(alvos, id?) abre Mais ferramentas ou vai direto a uma: 'viagem', 'arena', 'wyrt', 'naval', 'acampamento', 'testes', 'montaria', 'licantropo', 'vampiro', 'masaru', 'estilhas', 'kumshrak', 'reacoes', 'criador', 'organizacoes', 'candehssa'...", true],
+    ['mestre.clima', msClima, "clima('chuva'?) põe o clima na cena vista; clima('') tira.", true],
+    ['mestre.objeto', msObjeto, "objeto('porta', { magic: 'menor'|'medio'|'maior', moving, count }) cria a ficha do objeto com Defesa, RD e PV.", true],
+    ['mestre.testesUteis', msUteis, "testesUteis([{ skill: 'atle', cd: 20, action: 'movimento', text: 'derruba o lustre' }]) posta o que dá para tentar na cena.", true],
+    ['mestre.alinhamento', msAlinhamento, "alinhamento(actor, 'leal'|'caotico'|'bondoso'|'maligno'?, motivo?) anota uma atitude; sem ela, devolve o alinhamento.", true],
+    ['mestre.marco', msMarco, "marco('texto') avisa o marco e deixa o grupo pronto para subir de nível.", true],
+    ['mestre.reacoes', msReacoes, "reacoes(alvos, ['revidar', 'castigo']) põe reações ameaçadoras na ficha das ameaças.", true],
+    ['mestre.perigoProprio', msProprio, "perigoProprio() lista os seus perigos; perigoProprio(alvos, nome) começa um deles.", true],
+    ['mestre.organizacao', msOrg, "organizacao() → organizações do mundo; organizacao(nome, 'arregimentar'|'convocar'|'expandir'|'mudar'|'reformar', x?) faz a ação.", true],
+    ['mestre.danoMedio', msDanoMedio, "danoMedio('2d10+25', 3) → dano médio (Guerra Artoniana p. 375); o segundo número é o multiplicador do crítico."],
+    ['mestre.tabela', msTabela, "tabela('taverna') sorteia uma tabela de improviso → { label, text }. 'nome' é o nome da taverna.", true],
+    ['mestre.itemInteligente', msInteligente, "itemInteligente('menor'|'medio'|'maior'|'artefato') sorteia atributos, sentidos, poderes, PM e ego.", true],
+    ['mestre.amaldicoar', msAmaldicoar, "amaldicoar(item, 'temeraria'?) põe uma maldição no item (sem nome: sorteia); amaldicoar(item, false) tira todas.", true],
+    ['combate.critico', cbCritico, "critico(alvo, { mirar: 'perna'|'braco'|'tronco'|'cabeca', tipos: ['corte'], mult: 2 }) sorteia um efeito crítico."],
+    ['combate.cobertura', cbCobertura, "cobertura(actor, true|false?) liga ou desliga a cobertura leve (+5 na Defesa)."],
+    ['combate.fronte', cbFronte, "fronte(token, 'n'|'l'|'s'|'o') vira o token (regra opcional Posicionamento)."],
+    ['combate.erguerEscudo', cbErguer, "erguerEscudo(token, 'retaguarda'|'direita') cobre mais um lado até o próximo turno."],
+    ['combate.escalar', cbEscalar, "escalar(actor) pede o teste para escalar a criatura marcada como alvo (regra opcional)."],
+    ['combate.forma', cbForma, "forma(actor, 'hibrida'|'lobo') põe a forma do licantropo; forma(actor, '') volta ao normal."],
+    ['combate.alimentar', cbAlimentar, "alimentar(actor, 'humanoide'|'animal'|'espirito'|'monstro') registra a refeição do vampiro."],
+    ['combate.falha', cbFalha, 'falha(actor, valor?) rola (ou usa o valor 1 a 100) na tabela de falhas críticas.'],
+    ['combate.desafiar', cbDesafiar, 'desafiar(actor) desafia a morte até o fim da cena (regra opcional).'],
+    ['combate.lesoes', cbLesoes, 'lesoes(actor, n?) → quantas lesões tem; com n, deixa a ficha com n lesões.'],
+    ['mestre.vectora', async (refs, id = '', opts = {}) => { const V = await load('./mestre/vectora-actions.js'); return id === 'encontro' ? V.dayEncounter(opts) : id ? V.runIncursion(msRefs(refs), id) : V.openVectora(msRefs(refs)); }, "vectora(alvos) abre a janela; vectora(alvos, 'milicia'|'catedral'|'garganta') rola a incursão com as melhores chances; vectora([], 'encontro', { force }) rola o encontro do dia (Uma Visita a Vectora).", true],
+    ['mestre.aventura', msAventura, "aventura(enredo?) → enredo e cartas sorteadas. Enredos: trabalho, jornada, resgate, perseguicao, conflito, diplomacia, misterio."],
     ['mestre.descanso', msDescanso, 'descanso(alvos?) abre o descanso do sistema com os personagens (sem nada: o grupo).', true],
     ['mestre.fila', call(MS, 'pendingQueue'), 'fila() → pedidos que os jogadores fizeram sem mestre conectado.'],
     ['mestre.executarFila', call(MS, 'runQueue'), 'executarFila(userId, ids?, { recusar }) faz (ou recusa) os pedidos de um jogador.', true],

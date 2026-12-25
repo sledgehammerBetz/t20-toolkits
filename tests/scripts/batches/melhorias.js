@@ -44,6 +44,22 @@ export function melhoriasBatch(context) {
       assert.deepEqual(M.mergedUpgrades({ melhoria1: 'a' }, { 'system.upgrades.melhoria2': 'b', name: 'x' }), { melhoria1: 'a', melhoria2: 'b' });
     });
 
+    it('limite de itens mágicos (1ª edição): contam armadura, escudo e acessório equipados, não armas', () => {
+      const eq = (type, on, enchant) => ({ type, system: { equipado: on, upgrades: enchant ? { encanto1: 'protection' } : {} } });
+      const items = [eq('equipamento', 1, true), eq('equipamento', 1, false), eq('equipamento', 0, true), eq('arma', 1, true)];
+      assert.lengthOf(MA.magicWorn({ items }), 1);
+    });
+
+    it('Polida: o efeito só fica ligado na primeira rodada (JdA p. 166)', async () => {
+      const [armor] = await addItems(smith, [{ name: '[Teste] Couro Polido', type: 'equipamento', system: { tipo: 'leve' } }]);
+      const [fx] = await armor.createEmbeddedDocuments('ActiveEffect', [{ name: 'Polida', flags: { tormenta20: { upgrade: 'polished' } } }]);
+      assert.isTrue(fx.disabled, 'fora de combate nasce desligado');
+      await MA.syncPolished([smith], 1);
+      assert.isFalse(fx.disabled);
+      await MA.syncPolished([smith], 2);
+      assert.isTrue(fx.disabled);
+    });
+
     it('trocar melhorias, material e encantos refaz o preço e guarda o preço base', async () => {
       assert.equal(price(), 15);
       await sword.update({ 'system.upgrades.melhoria1': 'accurate' });
@@ -335,6 +351,20 @@ export function melhoriasBatch(context) {
       const req = CR.resolveRequires(CR.parseRequires('banhado a ouro ou cravejado de gemas'), [{ key: 'golden', label: 'Banhado a Ouro' }, { key: 'gems', label: 'Cravejado de Gemas' }]);
       assert.deepEqual(req.oneOf, ['golden', 'gems']);
       assert.equal(CR.missingRequirement('bib-x', req, ['bib-x'], k => k), 'bib-x exige golden ou gems.');
+    });
+
+    it('Medalhão de Lena cura 100 PV ao cair, uma vez por dia (JdA p. 345); demora de uso é lida do texto', async () => {
+      const L = await tk('melhorias/acessorios.js');
+      const actor = await Actor.create({ name: 'Teste Lena', type: 'character' });
+      try {
+        await actor.createEmbeddedDocuments('Item', [{ name: 'Medalhão de Lena', type: 'equipamento', system: { equipado: 1 } }]);
+        const max = actor.system.attributes.pv.max;
+        await actor.update({ 'system.attributes.pv.value': max });
+        assert.isNull(await L.lenaRescue(actor, max), 'sem queda não há uso');
+        assert.equal(L.wearDelay('Você recebe +5 PM (somente após um dia de uso).'), 'dia');
+        assert.equal(L.wearDelay('Os efeitos só se ativam após uma semana de uso.'), 'semana');
+        assert.equal(L.wearDelay('Só funciona uma vez por dia.'), '');
+      } finally { await actor.delete(); }
     });
 
     it('com a Biblioteca ativa, as melhorias e encantos de Heróis entram na aba e na Forja', async function () {

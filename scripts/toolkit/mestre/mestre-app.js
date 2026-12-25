@@ -5,6 +5,7 @@
  * combate e Desfazer geral. Ações em mestre-actions.js; regras em mestre-rules.js. Só o mestre abre.
  */
 import { escapeHtml } from '../core/t20.js';
+import { postCard } from '../ui/chat.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { clock, endScene, passDays } from '../core/events.js';
@@ -12,9 +13,24 @@ import { sheetSkills } from '../core/sheet-skills.js';
 import { SYSTEM_CONDITIONS } from '../condicoes/condicoes-rules.js';
 import { ROLL_MODES } from '../grupo/teste-rules.js';
 import {
-  panelRows, applyBatch, conditionBatch, requestBatchTest, restBatch, pendingQueue, runQueue, runAllQueues,
+  panelRows, renameTokens, applyBatch, conditionBatch, requestBatchTest, restBatch, pendingQueue, runQueue, runAllQueues,
   historyList, undoLast, combatLog, REFRESH_HOOK
 } from './mestre-actions.js';
+import { GROUPS, hazard } from '../perigos/perigos-rules.js';
+import { triggerHazard, endHazard, activeHazards, setupChase } from '../perigos/perigos-actions.js';
+import { setupExtended, setupJourney } from '../perigos/estendido-actions.js';
+import { setupComplex } from '../perigos/complexos-actions.js';
+import { openStrangeItems } from './itens-actions.js';
+import { PLACES } from './lugares-rules.js';
+import { currentPlace, setPlace } from './lugares-actions.js';
+import { startDungeon } from '../perigos/masmorra-actions.js';
+import { PLOTS, drawAdventure } from './aventura-rules.js';
+import { BOOK as TABLES_BOOK, TABLES, drawTable } from './tabelas-rules.js';
+import { openCards } from '../perigos/cartas-actions.js';
+import { counterList, changeCounter, counterSession, openCounter } from '../campanha/campanha-actions.js';
+import { openBattle } from '../campanha/batalha-actions.js';
+import { openTools } from './ferramentas-actions.js';
+import { NAME_TABLES, GENDERS, DIFFICULTIES, rollNames } from './nomes-rules.js';
 import { PANEL_FILTERS, BATCH_MODES, filterRows, hpTone, clockText, combatLine } from './mestre-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -60,6 +76,8 @@ export class MestreApp extends ApplicationV2 {
       openRow: MestreApp.#onOpenRow, batch: MestreApp.#onBatch, condition: MestreApp.#onCondition, test: MestreApp.#onTest,
       endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
       runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
+      hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase, complex: MestreApp.#onComplex, dungeon: MestreApp.#onDungeon, strangeItems: MestreApp.#onStrangeItems, tools: MestreApp.#onTools, vectora: MestreApp.#onVectora, journey: MestreApp.#onJourney, extended: MestreApp.#onExtended,
+      adventure: MestreApp.#onAdventure, adventureChat: MestreApp.#onAdventureChat, cards: MestreApp.#onCards, battle: MestreApp.#onBattle, counter: MestreApp.#onCounter, counterStep: MestreApp.#onCounterStep, counterSession: MestreApp.#onCounterSession, table: MestreApp.#onTable, tableChat: MestreApp.#onTableChat, names: MestreApp.#onNames, rename: MestreApp.#onRename,
       undo: MestreApp.#onUndo, removeCond: MestreApp.#onRemoveCond
     }
   };
@@ -69,7 +87,10 @@ export class MestreApp extends ApplicationV2 {
     this.actor = actor;
     this._hooks = [];
     this.selected = new Set();
-    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1 };
+    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3, perigoCd: '', nomeRaca: 'humano', nomeGenero: '', enredo: '', tabela: 'nome' };
+    this.names = [];
+    this.adventure = null;
+    this.tables = [];
   }
 
   async _renderHTML() {
@@ -124,6 +145,7 @@ export class MestreApp extends ApplicationV2 {
           ${h.done ? '' : `<button type="button" class="t20tk-ui-button" data-action="undo" data-id="${escapeHtml(h.id)}">${ico('undo')}Desfazer</button>`}</li>`).join('')}</ol>` : '<p class="t20tk-bz-note">As mudanças de PV, PM e efeitos desta sessão aparecem aqui.</p>'}</section>`;
 
     const side = `
+      <section class="t20tk-ms-sect" data-ms="ferramentas"><button type="button" class="t20tk-ui-button t20tk-ms-tools" data-action="tools" data-tooltip="Clima, viagem, arena, navios, reações, perigos próprios, organizações e outras regras de uso raro">${ico('gear')}Mais ferramentas</button></section>
       <section class="t20tk-ms-sect" data-ms="ritmo"><h4 class="t20tk-gr-sidehead">${ico('clock')}Ritmo · ${escapeHtml(clockText(c))}</h4>
         <div class="t20tk-ms-btns">
           <button type="button" class="t20tk-ui-button" data-action="endScene" data-tooltip="Tira os efeitos de cena de todos e zera os usos por cena">${ico('star')}Encerrar cena</button>
@@ -147,11 +169,16 @@ export class MestreApp extends ApplicationV2 {
       </section>
       <section class="t20tk-ms-sect" data-ms="teste"><h4 class="t20tk-gr-sidehead">${ico('dice')}Pedir teste</h4>
         <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Perícia <select name="skill">${skillChoices(all).map(([k, l]) => `<option value="${escapeHtml(k)}" ${sel(k, this.ui.skill)}>${escapeHtml(l)}</option>`).join('')}</select></label>
-          <label class="t20tk-ms-field">CD <input type="number" name="cd" min="0" step="1" value="${escapeHtml(this.ui.cd)}" placeholder="—"></label></div>
+          <label class="t20tk-ms-field">CD <input type="number" name="cd" min="0" step="1" value="${escapeHtml(this.ui.cd)}" placeholder="—" list="t20tk-ms-cds"></label>
+          <datalist id="t20tk-ms-cds">${DIFFICULTIES.map(([cd, label]) => `<option value="${cd}" label="${label}"></option>`).join('')}</datalist></div>
         <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Quem vê <select name="rollMode">${ROLL_MODES.map(m => `<option value="${m.value}" ${sel(m.value, this.ui.rollMode)}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
           <label class="t20tk-bz-check"><input type="checkbox" name="secret" ${this.ui.secret ? 'checked' : ''}> CD secreta</label></div>
-        <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="test" ${chosen ? '' : 'disabled'}>${ico('dice')}Pedir aos marcados</button>
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="test" ${chosen ? '' : 'disabled'}>${ico('dice')}Pedir aos marcados</button>
+          <button type="button" class="t20tk-ui-button" data-action="extended" ${chosen ? '' : 'disabled'} data-tooltip="Vários sucessos antes de três falhas (JdA p. 222)">${ico('target')}Teste estendido</button></div>
       </section>
+      ${this.#hazardHTML(all, chosen)}
+      ${this.#namesHTML(chosen)}
+      ${this.#countersHTML()}${this.#adventureHTML()}${this.#tablesHTML()}
       ${queueHTML}${fightHTML}${histHTML}`;
 
     const inScene = all.filter(r => !r.offScene).length;
@@ -161,6 +188,87 @@ export class MestreApp extends ApplicationV2 {
       chips: [{ ico: 'map', text: viewedSceneName() }, { ico: 'clock', text: clockText(c) }],
       stats: [{ ico: 'users', label: 'Na cena', value: inScene }, { ico: 'checkc', label: 'Marcados', value: chosen }, { ico: 'bell', label: 'Pedidos', value: queue.length, tone: queue.length ? 'gold' : '' }]
     }, `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-ms-col">${main}</div><aside class="t20tk-gr-side t20tk-ms-side">${side}</aside></div>`);
+  }
+
+  /** Armadilhas, ambiente, doenças e perseguição para os marcados. */
+  #hazardHTML(all, chosen) {
+    const h = hazard(this.ui.perigo) ?? GROUPS[0][1][0];
+    const save = h.save ?? (h.track ? { key: h.track.key, cd: h.track.cd } : null);
+    const saveName = save ? SAVES.find(([k]) => k === save.key)[1] : '';
+    const facts = [
+      h.nd ? `ND ${h.nd}` : '', h.check ? `Acrobacia CD ${h.check.cd}` : save ? `${saveName} CD ${save.cd}${h.track?.step ? ` (+${h.track.step} por teste anterior)` : ''}` : 'Sem teste', h.via ?? '', h.per ? `um teste por ${h.per}` : '',
+      h.find ? `Investigação CD ${h.find}, Ladinagem CD ${h.disarm}` : '', h.magic ? 'mágica' : ''
+    ].filter(Boolean).join(' · ');
+    const option = x => `<option value="${x.id}" ${sel(x.id, h.id)}>${escapeHtml(x.label)}${x.nd ? ` (ND ${x.nd})` : ''}</option>`;
+    const running = all.flatMap(r => {
+      const doc = globalThis.fromUuidSync?.(r.uuid);
+      return activeHazards(doc?.documentName === 'Actor' ? doc : doc?.actor).map(x => ({ ...x, uuid: r.uuid, name: r.name }));
+    });
+    return `<section class="t20tk-ms-sect" data-ms="perigos"><h4 class="t20tk-gr-sidehead">${ico('flame')}Perigos</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Perigo <select name="perigo">${GROUPS.map(([label, list]) => `<optgroup label="${label}">${list.map(option).join('')}</optgroup>`).join('')}</select></label>
+          ${h.meters ? `<label class="t20tk-ms-field">Altura (m) <input type="number" name="metros" min="1.5" step="1.5" value="${escapeHtml(this.ui.metros)}"></label>` : ''}
+          ${h.askCd ? `<label class="t20tk-ms-field">CD <input type="number" name="perigoCd" min="1" placeholder="${h.save.cd}" value="${escapeHtml(this.ui.perigoCd)}"></label>` : ''}</div>
+        <p class="t20tk-bz-note">${escapeHtml([facts, h.note ?? '', h.curse ? `${h.curse.text} Remover: ${h.curse.remove}` : ''].filter(Boolean).join('. '))}</p>
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="hazard" ${chosen ? '' : 'disabled'}>${ico('flame')}Disparar nos marcados</button>
+          <button type="button" class="t20tk-ui-button" data-action="chase" ${chosen > 1 ? '' : 'disabled'} data-tooltip="Monta uma perseguição com os marcados">${ico('target')}Perseguição</button>
+          <button type="button" class="t20tk-ui-button" data-action="battle" ${chosen ? '' : 'disabled'} data-tooltip="Exércitos em rodadas de 30 minutos, com os marcados como heróis (Guerra Artoniana p. 370)">${ico('swords')}Batalha</button></div>
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="complex" ${chosen ? '' : 'disabled'} data-tooltip="Avalanche, naufrágio, briga de taverna, labirinto e outros, por rodadas (JdA p. 319, Deuses de Arton p. 316, Ameaças de Arton p. 363)">${ico('flame')}Perigo complexo</button>
+          <button type="button" class="t20tk-ui-button" data-action="journey" ${chosen ? '' : 'disabled'} data-tooltip="Viagem resolvida em poucos testes (JdA p. 320)">${ico('map')}Jornada</button>
+          <button type="button" class="t20tk-ui-button" data-action="dungeon" ${chosen ? '' : 'disabled'} data-tooltip="Dado de encontro, barulho, segmentos de tempo e noite de sono (Heróis de Arton p. 310)">${ico('map')}Masmorra</button>
+          <button type="button" class="t20tk-ui-button" data-action="cards" data-tooltip="Corredores e câmaras sorteados com cartas, e o Oráculo dos Deuses (Dragão Brasil 224 e 225)">${ico('map')}Masmorra de cartas</button>
+          <button type="button" class="t20tk-ui-button" data-action="strangeItems" data-tooltip="Sorteia um item inteligente ou amaldiçoa um item dos marcados (Heróis de Arton p. 269 e 271)">${ico('star')}Itens estranhos</button></div>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field" data-tooltip="Atlas de Arton: o lugar vale para magias e descanso nesta cena">Lugar da cena <select name="lugar"><option value="">Comum</option>${Object.entries(PLACES).map(([k, x]) => `<option value="${k}" ${sel(k, currentPlace())}>${escapeHtml(x.label)}</option>`).join('')}</select></label>${currentPlace() === 'vectora' ? `<button type="button" class="t20tk-ui-button" data-action="vectora" data-tooltip="Encontro do dia, incursões, torneio e audiência (Uma Visita a Vectora)">${ico('map')}Visita a Vectora</button>` : ''}</div>
+        ${currentPlace() ? `<p class="t20tk-bz-note">${escapeHtml(PLACES[currentPlace()].text)}</p>` : ''}
+        ${running.length ? `<ol class="t20tk-ms-mini">${running.map(x => `<li><span><b>${escapeHtml(x.name)}</b><small>${escapeHtml(x.text)}</small></span>
+          <button type="button" class="t20tk-ui-button" data-action="endHazard" data-uuid="${escapeHtml(x.uuid)}" data-id="${x.id}" data-tooltip="Acabou: tira o andamento e as condições dele">${ico('check')}Encerrar</button></li>`).join('')}</ol>` : ''}
+      </section>`;
+  }
+
+  /** Nomes por raça para NPCs improvisados. */
+  #namesHTML(chosen) {
+    const races = Object.entries(NAME_TABLES).map(([k, t]) => `<option value="${k}" ${sel(k, this.ui.nomeRaca)}>${escapeHtml(t.label)}</option>`).join('');
+    const genders = Object.entries(GENDERS).map(([k, l]) => `<option value="${k}" ${sel(k, this.ui.nomeGenero)}>${escapeHtml(l)}</option>`).join('');
+    return `<section class="t20tk-ms-sect" data-ms="nomes"><h4 class="t20tk-gr-sidehead">${ico('dice')}Nomes</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Raça <select name="nomeRaca">${races}</select></label>
+          <label class="t20tk-ms-field">Gênero <select name="nomeGenero">${genders}</select></label></div>
+        ${this.names.length ? `<p class="t20tk-bz-meta">${this.names.map(escapeHtml).join(', ')}</p>` : ''}
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="names">${ico('dice')}Sortear</button>
+          <button type="button" class="t20tk-ui-button" data-action="rename" ${chosen ? '' : 'disabled'} data-tooltip="Cada token de NPC marcado recebe um nome sorteado">${ico('check')}Dar aos marcados</button></div>
+      </section>`;
+  }
+
+  /** Enredo e cartas sorteadas (Baralho de Aventuras). */
+  #adventureHTML() {
+    const a = this.adventure;
+    return `<section class="t20tk-ms-sect" data-ms="aventura"><h4 class="t20tk-gr-sidehead">${ico('book2')}Aventura</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field">Enredo <select name="enredo"><option value="">Sortear</option>${Object.entries(PLOTS).map(([k, p]) => `<option value="${k}" ${sel(k, this.ui.enredo)}>${escapeHtml(p.label)}</option>`).join('')}</select></label></div>
+        ${a ? `<p class="t20tk-bz-meta"><b>${escapeHtml(a.label)}.</b> ${escapeHtml([a.text, a.note].filter(Boolean).join(' '))}</p>
+        <ol class="t20tk-ms-mini">${a.cards.map(c => `<li><span><b>${escapeHtml(c.card)}</b><small>${escapeHtml(`${c.typeLabel} · ${c.role}`)}</small></span></li>`).join('')}</ol>` : ''}
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="adventure">${ico('dice')}Sortear</button>
+          <button type="button" class="t20tk-ui-button" data-action="adventureChat" ${a ? '' : 'disabled'} data-tooltip="Só o mestre vê">${ico('check')}Mandar ao chat</button></div>
+      </section>`;
+  }
+
+  /** Contadores da aventura (modelo: Lei & Ordem, de Fim dos Tempos). */
+  #countersHTML() {
+    const list = counterList();
+    const step = (c, n) => `<button type="button" class="t20tk-ui-button" data-action="counterStep" data-id="${escapeHtml(c.id)}" data-step="${n}" aria-label="${escapeHtml(c.nome)}: ${n > 0 ? 'mais' : 'menos'} 1">${ico(n > 0 ? 'plus' : 'minus')}</button>`;
+    return `<section class="t20tk-ms-sect" data-ms="contadores"><h4 class="t20tk-gr-sidehead">${ico('clock')}Contadores</h4>
+        ${list.length ? `<ol class="t20tk-ms-mini">${list.map(c => `<li><span><b>${escapeHtml(c.nome)}: ${c.valor}</b><small>${escapeHtml([c.publico ? '' : 'secreto', c.sessao ? `${c.sessao > 0 ? '+' : '−'}${Math.abs(c.sessao)} por sessão` : '', c.nota].filter(Boolean).join(' · '))}</small></span>
+          <span>${step(c, -1)}${step(c, 1)}<button type="button" class="t20tk-ui-button" data-action="counter" data-id="${escapeHtml(c.id)}">Editar…</button></span></li>`).join('')}</ol>` : ''}
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="counter" data-tooltip="Um valor que sobe e desce ao longo da aventura, como Lei &amp; Ordem (Fim dos Tempos, Arco 2 p. 74)">${ico('plus')}Contador novo</button>
+          ${list.some(c => c.sessao) ? `<button type="button" class="t20tk-ui-button" data-action="counterSession">${ico('clock')}Sessão nova</button>` : ''}</div>
+      </section>`;
+  }
+
+  /** Tabelas para improvisar (Dragão Brasil 218): os últimos sorteios ficam na lista. */
+  #tablesHTML() {
+    return `<section class="t20tk-ms-sect" data-ms="tabelas"><h4 class="t20tk-gr-sidehead">${ico('dice')}Improviso</h4>
+        <div class="t20tk-ms-btns"><label class="t20tk-ms-field" data-tooltip="${TABLES_BOOK}, Heróis de Arton p. 98–100 e Deuses de Arton p. 309 e 312">Tabela <select name="tabela"><option value="nome">Nome de taverna</option>${Object.entries(TABLES).map(([k, t]) => `<option value="${k}" ${sel(k, this.ui.tabela)}>${escapeHtml(t.label)}</option>`).join('')}</select></label></div>
+        ${this.tables.length ? `<ol class="t20tk-ms-mini">${this.tables.map(t => `<li><span><b>${escapeHtml(t.label)}</b><small>${escapeHtml(t.text)}</small></span></li>`).join('')}</ol>` : ''}
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="table">${ico('dice')}Sortear</button>
+          <button type="button" class="t20tk-ui-button" data-action="tableChat" ${this.tables.length ? '' : 'disabled'} data-tooltip="Só o mestre vê">${ico('check')}Mandar ao chat</button></div>
+      </section>`;
   }
 
   _replaceHTML(result, content) { content.innerHTML = result; }
@@ -176,7 +284,8 @@ export class MestreApp extends ApplicationV2 {
     for (const input of el.querySelectorAll('.t20tk-ms-side [name]')) {
       const save = () => { this.ui[input.name] = input.type === 'checkbox' ? input.checked : input.value; };
       input.addEventListener('input', save);
-      input.addEventListener('change', () => { save(); if (input.name === 'dias') this.render(); });
+      if (input.name === 'lugar') { input.addEventListener('change', () => setPlace(input.value).then(() => this.render()).catch(error => ui.notifications.error(error.message))); continue; }
+      input.addEventListener('change', () => { save(); if (['dias', 'perigo'].includes(input.name)) this.render(); });
     }
   }
 
@@ -239,6 +348,36 @@ export class MestreApp extends ApplicationV2 {
     return this.#run(() => requestBatchTest([...this.selected], { skill: this.ui.skill, cd: this.ui.cd, secret: this.ui.secret, rollMode: this.ui.rollMode }),
       r => `Teste pedido a ${r.count}${r.skipped ? ` (${r.skipped} NPC sem ficha própria ficou de fora)` : ''}.`);
   }
+  static #onHazard() {
+    return this.#run(() => triggerHazard([...this.selected], this.ui.perigo, { metros: this.ui.metros, cd: hazard(this.ui.perigo)?.askCd ? Number(this.ui.perigoCd) || 0 : 0 }),
+      r => `${hazard(this.ui.perigo).label}: ${r.count} atingido${r.count === 1 ? '' : 's'}.${r.skipped.length ? ` De fora: ${r.skipped.join(', ')}.` : ''}`);
+  }
+  static #onEndHazard(_e, target) { return this.#run(() => endHazard([target.dataset.uuid], target.dataset.id)); }
+  static #onNames() { this.names = rollNames(this.ui.nomeRaca, { gender: this.ui.nomeGenero, count: 5 }); this.render(); }
+  static #onRename() {
+    return this.#run(() => renameTokens([...this.selected], { raca: this.ui.nomeRaca, genero: this.ui.nomeGenero }),
+      r => (r.length ? r.map(x => `${x.antes}: ${x.nome}`).join(' · ') : 'Nenhum token de NPC entre os marcados.'));
+  }
+  static #onExtended() { return this.#run(() => setupExtended([...this.selected])); }
+  static #onAdventure() { this.adventure = drawAdventure(this.ui.enredo); this.render(); }
+  static #onBattle() { return this.#run(() => openBattle([...this.selected])); }
+  static #onCounter(_e, target) { return this.#run(() => openCounter(target.dataset.id ?? '')); }
+  static #onCounterStep(_e, target) { return this.#run(() => changeCounter(target.dataset.id, Number(target.dataset.step))); }
+  static #onCounterSession() { return this.#run(() => counterSession()); }
+  static #onCards() { return this.#run(() => openCards([...this.selected])); }
+  static #onTable() { this.tables = [drawTable(this.ui.tabela || 'nome'), ...this.tables].slice(0, 5); this.render(); }
+  static #onTableChat() { return this.#run(() => postCard(null, { whisper: 'gm', tool: 'mestre', title: 'Improviso', items: this.tables.map(t => ({ name: t.label, note: t.text })), note: [...new Set(this.tables.map(t => t.book ?? TABLES_BOOK))].join('; ') })); }
+  static #onAdventureChat() {
+    const a = this.adventure;
+    return a ? this.#run(() => postCard(null, { whisper: 'gm', tool: 'mestre', title: `Aventura: ${a.label}`, items: a.cards.map(c => ({ name: c.card, note: `${c.typeLabel} · ${c.role}` })), note: [a.text, a.note].filter(Boolean).join(' ') })) : null;
+  }
+  static #onComplex() { return this.#run(() => setupComplex([...this.selected])); }
+  static #onStrangeItems() { return this.#run(() => openStrangeItems([...this.selected])); }
+  static #onVectora() { return this.#run(async () => (await import('./vectora-actions.js')).openVectora([...this.selected])); }
+  static #onTools() { return this.#run(() => openTools([...this.selected])); }
+  static #onDungeon() { return this.#run(() => startDungeon([...this.selected])); }
+  static #onJourney() { return this.#run(() => setupJourney([...this.selected])); }
+  static #onChase() { return this.#run(() => setupChase([...this.selected])); }
   static #onEndScene() { return this.#run(() => endScene(), 'Cena encerrada.'); }
   static #onRest() { return this.#run(() => restBatch([...this.selected])); }
   static #onPassDays() {

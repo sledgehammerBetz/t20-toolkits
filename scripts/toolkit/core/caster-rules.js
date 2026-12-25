@@ -5,6 +5,7 @@
  * Deuses de Arton (Frade p.38), Dragão Brasil 233 (Místico).
  */
 import { fold } from './t20.js';
+import { minorGod } from './minor-gods.js';
 
 const FULL = [1, 5, 9, 13, 17]; // 2º círculo no 5º nível, a cada quatro níveis
 const HALF = [1, 6, 10, 14];    // Bardo/Druida: 2º no 6º, 3º no 10º, 4º no 14º
@@ -17,6 +18,8 @@ export const CASTER_CLASSES = Object.freeze({
   arcanista:       { label: 'Arcanista', tradition: 'arc', table: FULL, key: 'int', known: knownFull, source: 'JdA p. 36' },
   necromante:      { label: 'Necromante', tradition: 'arc', table: FULL, key: 'int', known: knownFull, necromancer: true, source: 'Heróis de Arton p. 34' },
   clerigo:         { label: 'Clérigo', tradition: 'div', table: FULL, key: 'sab', known: knownFull, source: 'JdA p. 56' },
+  sentinela:       { label: 'Sentinela', tradition: 'arc', table: FULL, key: 'int', known: knownFull, source: 'Dragão Brasil 222 p. 60' },
+  cruzado:         { label: 'Cruzado', tradition: 'div', table: FULL, key: 'sab', known: knownFull, source: 'Dragão Brasil 223 p. 65' },
   frade:           { label: 'Frade', tradition: 'div', table: FULL, key: 'sab', known: knownFull, source: 'Deuses de Arton p. 38' },
   usurpador:       { label: 'Usurpador', tradition: 'div', table: FULL, key: 'car', known: () => 0, usurper: true, source: 'Heróis de Arton p. 40' },
   bardo:           { label: 'Bardo', tradition: 'arc', table: HALF, key: 'car', known: knownHalf, schools: 3, source: 'JdA p. 43' },
@@ -35,17 +38,21 @@ export function maxCircle(table, level) {
 
 /**
  * Monta os perfis de conjurador a partir de dados simples.
- * @param {{classes:{name:string,level:number}[], arcanistPaths:string[], schoolsByClass?:Record<string,string[]>}} input
+ * @param {{classes:{name:string,level:number}[], arcanistPaths:string[], schoolsByClass?:Record<string,string[]>, god?:string}} input
+ *   `god`: divindade da ficha. Deus menor limita as magias divinas ao círculo igual ao status dele (GdDM p. 4).
  */
-export function buildCasterProfiles({ classes = [], arcanistPaths = [], schoolsByClass = {}, extra = [] }) {
+export function buildCasterProfiles({ classes = [], arcanistPaths = [], schoolsByClass = {}, extra = [], god = '' }) {
   const profiles = [];
+  const minor = minorGod(god);
   // `extra`: Magias vindas de poderes de outra classe (core/class-levels.js, crossClassCasters).
   for (const cls of [...classes, ...extra.map(x => ({ ...x, name: x.cls, extra: x }))]) {
     const id = fold(cls.name);
     const def = CASTER_CLASSES[id];
     if (!def) continue;
     const level = cls.level;
-    const circles = maxCircle(def.table, level);
+    const reached = maxCircle(def.table, level);
+    const capped = !!minor && def.tradition === 'div' && !def.usurper && reached > minor.status;
+    const circles = capped ? minor.status : reached;
     const profile = {
       id, label: cls.extra ? `${def.label} (${cls.extra.label})` : def.label,
       level, tradition: def.tradition, maxCircle: circles,
@@ -53,6 +60,7 @@ export function buildCasterProfiles({ classes = [], arcanistPaths = [], schoolsB
       schools: null, schoolsRequired: def.schools ?? 0,
       necromancer: !!def.necromancer, usurper: !!def.usurper, path: null, fromPower: !!cls.extra
     };
+    if (capped) profile.notes.push(`${minor.name} é um deus menor de status ${minor.status}: magias divinas só até o ${minor.status}º círculo (Guia de Deuses Menores p. 4).`);
     if (id === 'arcanista' && !cls.extra) {
       if (arcanistPaths.length > 1) profile.warnings.push(`A ficha tem mais de um Caminho do Arcanista (${arcanistPaths.join(', ')}). Remova o que não vale.`);
       else if (arcanistPaths.length === 0) profile.warnings.push('Falta o poder "Caminho do Arcanista" na ficha. Usando a regra básica (Bruxo).');
@@ -207,8 +215,10 @@ export function applySpellPowers(profiles, powers = [], knownSpells = []) {
       p.notes.push(`Teurgista Místico: uma magia de cada círculo pode ser ${p.tradition === 'arc' ? 'divina' : 'arcana'}.`);
     }
   }
-  // Vagas já usadas: magias da outra tradição aprendidas pela classe (sem registro = primeira classe).
-  const owner = s => profiles.find(p => p.id === s.learnedBy && !p.fromPower) ?? (s.learnedBy ? null : own[0]);
+  // Vagas já usadas: magias da outra tradição aprendidas pela classe (sem registro = primeira classe). As copiadas
+  // com Escriba Arcano são do Arcanista.
+  const classOf = s => (s.learnedBy === 'escriba' ? 'arcanista' : s.learnedBy);
+  const owner = s => profiles.find(p => p.id === classOf(s) && !p.fromPower) ?? (s.learnedBy ? null : own[0]);
   const ordered = [...knownSpells].sort((a, b) => (a.circle ?? 0) - (b.circle ?? 0));
   for (const s of ordered) {
     const p = owner(s);

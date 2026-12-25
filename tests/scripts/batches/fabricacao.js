@@ -37,6 +37,14 @@ export function fabricacaoBatch(context) {
     });
     after(cleanup);
 
+    it('tempo entre aventuras: CD, benefícios e resultado da busca', async () => {
+      const E = await tk('fabricacao/entreaventuras-rules.js');
+      assert.strictEqual(E.trainingDC(5), 12);
+      assert.strictEqual(E.questDC(5, true), 27);
+      assert.deepEqual(E.trainingChoices(4, ['pv']).map(c => c[0]), ['pm', 'habilidade']);
+      assert.deepEqual(E.questOutcome(2, true), { got: true, rewards: 2, punishments: 0 });
+    });
+
     it('carteira: paga com cobre, prata e ouro e devolve o troco', () => {
       assert.deepEqual(W.payCoins({ tc: 0, tp: 0, to: 2 }, 167), { tc: 3, tp: 3, to: 0 });
       assert.isNull(W.payCoins({ tc: 0, tp: 1, to: 0 }, 11));
@@ -83,6 +91,41 @@ export function fabricacaoBatch(context) {
       await cook.descanso(1, 0, 0, false, false, false);
       assert.equal(cook.system.attributes.pv.value, 1 + 2, 'nível 1: 1 do descanso normal + 1 do prato');
       assert.isTrue(!!A.activeFood(cook)[0].flags['t20-toolkit'].food.restUsed);
+    });
+
+    it('condição de descanso: golem fica em normal, Estoico sobe uma categoria, cuidados são +1 PV por nível', async () => {
+      const rest = async (powers, ...args) => {
+        const actor = await makeActor('Descanso', { items: [await classData('Inventor', 7), ...(await Promise.all(powers.map(p => itemData(p, { type: 'poder' }))))] });
+        await actor.update({ 'system.attributes.pv.value': 1, 'system.attributes.pm.value': 0 });
+        const text = await actor.descanso(...args);
+        return { pv: actor.system.attributes.pv.value - 1, pm: actor.system.attributes.pm.value, text, actor };
+      };
+      const plain = await rest([], 0.5, 0, 0, true, false, false);
+      assert.deepEqual([plain.pv, plain.pm], [10, 3], 'ruim com cuidados prolongados: 0,5 + 1 PV por nível');
+      const stoic = await rest(['Estoico'], 1, 0, 0, false, false, false);
+      assert.deepEqual([stoic.pv, stoic.pm], [14, 14], 'normal vira confortável');
+      assert.match(stoic.text, /Estoico/);
+      const golem = await rest(['Criatura Artificial', 'Estoico'], 0.5, 0, 0, false, false, false);
+      assert.deepEqual([golem.pv, golem.pm], [7, 7], 'golem: sempre normal');
+      const src = await compendiumItem('Prato do Aventureiro', { type: 'consumivel' });
+      const [dish] = await addItems(golem.actor, [game.items.fromCompendium(src)]);
+      await A.eatFood(golem.actor, dish);
+      assert.lengthOf(A.activeFood(golem.actor), 0, 'golem não se beneficia de alimentação');
+    });
+
+    it('serviços: a estadia cobra e descansa; dormir de armadura pesada deixa fatigado', async () => {
+      const S = await tk('fabricacao/servicos-actions.js');
+      const guest = await makeActor('Hóspede', { system: { dinheiro: { tp: 100 } }, items: [await classData('Inventor', 4)] });
+      const plate = await compendiumItem('Brunea', { type: 'equipamento' });
+      await guest.update({ 'system.attributes.pv.value': 1 });
+      await S.hireService(guest, 'stay', { stay: 'confortavel' });
+      assert.equal(guest.system.attributes.pv.value, 1 + 8);
+      assert.equal(W.totalTC(W.coinsOf(guest)), 960);
+      assert.isFalse(guest.statuses.has('fatigado'));
+      const [armor] = await addItems(guest, [game.items.fromCompendium(plate)]);
+      await armor.update({ 'system.equipado': true, 'system.equipado2.slot': 1 });
+      await guest.descanso(1, 0, 0, false, false, false);
+      assert.isTrue(guest.statuses.has('fatigado'));
     });
 
     it('a janela abre sem erro', async () => {
@@ -271,6 +314,54 @@ export function fabricacaoBatch(context) {
       await app.render();
       assert.match(app.element.textContent, /Fabricar tudo/);
       assert.match(app.element.textContent, /1 dia de trabalho/);
+      await app.close();
+    });
+
+    it('Fabricação acelerada: −5 desce um degrau de tempo, só com a regra ligada (Tormenta20 1ª edição, p. 121)', async () => {
+      const TR = await tk('core/table-rules.js');
+      assert.isFalse(TR.normalizeRules({}).fastCraft, 'desligada por padrão');
+      const FR = await tk('fabricacao/fabricacao-rules.js');
+      assert.isFalse(FR.isCraftable('Sangue do Dragão-Rei'), 'item da Dragão Brasil sem fabricação');
+      assert.isTrue(FR.isCraftable('Bomba'));
+      const bomba = (await A.getRecipeCatalog()).find(r => r.name === 'Bomba' && r.core);
+      assert.equal(R.craftTime(bomba, { fast: true }), '1 hora');
+      assert.equal(A.craftTest(cook, bomba, {}).bonus - A.craftTest(cook, bomba, { fast: true }).bonus, 5);
+      const info = A.crafterInfo(cook);
+      const off = A.planLine(cook, { uuid: bomba.uuid, fast: true }, { recipes: [bomba], info: { ...info, fastCraft: false } });
+      const on = A.planLine(cook, { uuid: bomba.uuid, fast: true }, { recipes: [bomba], info: { ...info, fastCraft: true } });
+      assert.equal(off.hours, 8);
+      assert.equal(on.hours, 1);
+      const none = { upgrades: [], material: '', enchants: [] };
+      assert.equal(F.forgeQuote({ basePrice: 15, cat: 'arma', after: none, fast: true }).time, '1 dia');
+      assert.equal(F.forgeQuote({ basePrice: 15, cat: 'arma', after: { ...none, upgrades: ['cruel'] }, fast: true }).time, '1 semana');
+    });
+
+    it('forja: treinado no Ofício fabrica o item comum sem poder; consertar custa um décimo do preço', async () => {
+      const smith = await makeActor('Armeiro comum', { system: { pericias: { arme: { treinado: true } } }, items: [classData('Guerreiro', 1)] });
+      const info = Fo.forgeInfo(smith);
+      assert.isTrue(F.canForgeCommon(info.trained, 'arma'));
+      assert.isFalse(F.canForgeCommon(info.trained, 'traje'));
+      const src = { entry: { cat: 'arma', price: 15, dc: 20, name: 'Espada Longa' } };
+      assert.isEmpty(Fo.forgePlan(info, src, { upgrades: [], material: '', enchants: [] }).problems);
+      assert.isNotEmpty(Fo.forgePlan(info, src, { upgrades: ['cruel'], material: '', enchants: [] }).problems);
+      const [sword] = await addItems(smith, [game.items.fromCompendium(await compendiumItem('Espada Longa', { type: 'arma' }))]);
+      assert.include(Fo.repairPlan(info, sword), { dc: 20, cost: 15 });
+    });
+
+    it('trabalho: sustento, apresentação e apostas pelas tabelas do livro (JdA p. 116, 120 e 122)', async () => {
+      const T = await tk('fabricacao/trabalho-rules.js');
+      assert.deepEqual([14, 15, 20].map(T.livingGain), [0, 1, 6]);
+      assert.deepEqual([19, 20, 25].map(T.showDice), [0, 1, 2]);
+      assert.equal(T.showGain(7, 'ruim'), 35);
+      assert.deepEqual([9, 10, 15, 20, 30, 40].map(T.betMultiplier), [0, 0.5, 1, 2, 3, 5]);
+      assert.include(T.betResult(7, 12), { paid: 70, back: 35, net: -35 });
+      assert.deepEqual([14, 15, 20].map(T.thiefGain), [0, 2, 12], 'Punguista: o dobro');
+      assert.deepEqual(T.GAMBLES.slice(0, 5).map(g => [g.stake, g.dc]), [[100, 15], [200, 20], [400, 25], [800, 30], [1600, 35]]);
+      assert.deepEqual([19, 20, 24, 25, 40].map(t => T.wyrtTrick('blefar', t)), [-5, 2, 2, 3, 6], 'Uma Visita a Vectora p. 34');
+      assert.deepEqual([24, 25].map(t => T.wyrtTrick('trapacear', t)), [0, 10]);
+      assert.deepEqual([24, 25, 34, 35].map(t => T.wyrtNet(t, 25)), [-1, 1, 1, 4]);
+      const app = await openApp(() => game.t20Toolkit.fabricacao.open({ actor: cook, view: 'trabalho' }));
+      assert.match(app.element.textContent, /Trabalhar uma semana/);
       await app.close();
     });
 

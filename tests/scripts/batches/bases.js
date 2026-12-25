@@ -57,6 +57,8 @@ export function basesBatch(context) {
       assert.equal(R.roomDC('mod'), 23);
       const bas = R.baseState({ porte: 'bas', rooms: [{ uid: 's', id: 'suite', name: 'Suíte' }] });
       assert.isTrue(R.canBuildRoom(bas, 'suite').ok, 'suíte pode repetir');
+      assert.equal(R.roomLimit({ ...bas, extraRooms: 1 }), R.maxRooms(bas) + 1, 'Âmago de Escultor');
+      assert.equal(R.sculptorPrice(1000, true), 800);
     });
 
     it('segurança: tipo, guarita, casa da guarda, capitão, gárgula e teto 20; invasores', () => {

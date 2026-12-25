@@ -64,6 +64,12 @@ export function conjuracaoBatch(context) {
       assert.strictEqual(R.castCost({ base: 3, rows: [{ cost: '2', qty: 2 }], custoPM: 1 }).total, 8);
       assert.isTrue(R.castCost({ base: 1, rows: [{ cost: 'T', qty: 1 }] }).truque);
       assert.strictEqual(R.castCost({ base: 5, half: true }).total, 2);
+      // Celebrar Ritual: T$ 10 por PM, limite dobrado; na regra opcional da 1ª edição, metade dos PM.
+      assert.deepEqual(R.ritualPlan({ cost: 16 }), { pm: 16, tibares: 160 });
+      assert.deepEqual(R.ritualPlan({ cost: 16, half: true }), { pm: 8, tibares: 160 });
+      assert.isTrue(R.ritualCheck({ cost: 16, pm: 20, limit: 8, tibares: 160 }).ok);
+      assert.isTrue(R.ritualCheck({ cost: 17, pm: 20, limit: 8 }).over);
+      assert.isTrue(R.ritualCheck({ cost: 16, pm: 20, limit: 8, tibares: 100 }).poor);
       const c = R.pmCheck({ cost: 4, pm: 6, limit: 3 });
       assert.isTrue(c.over && !c.short && !c.ok);
       // Ameaças: limite de PM padrão = ND (fracionário vira 1); sem ND, sem limite.
@@ -187,6 +193,23 @@ export function conjuracaoBatch(context) {
       assert.deepEqual(M.activeCastings(maga).filter(c => c.sustained).map(c => c.id), [id2]);
       await M.endCasting(maga, id2);
       await waitFor(() => !M.activeCastings(maga).some(c => c.id === id2), { what: 'limpar a segunda' });
+    });
+
+    it('conjurar em dificuldade: CD por condição e armadura, e o cartão dos testes (JdA p. 170–171)', async () => {
+      const D = await tk('magias/dificil-rules.js');
+      const A = await tk('magias/dificil-actions.js');
+      assert.deepEqual(D.castChecks({ cost: 3, statuses: ['caido'] }).map(c => [c.skill, c.dc]), [['vont', 18]]);
+      assert.deepEqual(D.castChecks({ cost: 3, statuses: ['caido', 'agarrado'] }).map(c => c.dc), [23], 'vale só a pior condição');
+      assert.deepEqual(D.castChecks({ cost: 1, arcane: true, armor: 'pesada', penalty: 5 }).map(c => [c.skill, c.dc, c.mod]), [['mist', 21, -5]]);
+      assert.isEmpty(D.castChecks({ cost: 1, arcane: true, armor: 'leve', bard: true }), 'bardo de armadura leve');
+      assert.isEmpty(D.castChecks({ cost: 1, arcane: true, armor: 'pesada', exempt: true }));
+      await maga.toggleStatusEffect('caido', { active: true });
+      try {
+        const card = await A.askCastChecks(maga, spell, { flags: { tormenta20: { itemData: { ativacao: { custo: 1 } } } } });
+        assert.exists(card, 'caída: o cartão sai');
+        const next = await A.rollCastCheck(card.id, 'concentracao', { shiftKey: true });
+        assert.include(['perdida', 'lancada'], D.castOutcome(next));
+      } finally { await maga.toggleStatusEffect('caido', { active: false }); }
     });
 
     it('Painel de Automações abre com a ficha', async () => {

@@ -64,7 +64,7 @@ export function registerMissasSettings() {
 
 const attrOf = (actor, key) => num(actor?.system?.atributos?.[key]?.value);
 // Variantes contam como clérigo (Heróis de Arton p. 21): o Usurpador também chega a Compartilhar Milagre no 17º.
-const clericLevel = actor => actorClasses(actor).filter(c => ['clerigo', 'frade', 'usurpador'].includes(c.key)).reduce((s, c) => s + c.level, 0);
+const clericLevel = actor => actorClasses(actor).filter(c => ['clerigo', 'cruzado', 'frade', 'usurpador'].includes(c.key)).reduce((s, c) => s + c.level, 0);
 const powerNames = actor => actorPowers(actor).map(p => p.name);
 const findItem = (actor, match) => [...(actor?.items ?? [])].find(i => fold(i.name) === match || fold(i.name).startsWith(`${match} `));
 const qtyOf = item => Math.max(0, num(item?.system?.qtd ?? 1));
@@ -323,22 +323,6 @@ async function spendBenefit(actor, entry) {
   return left;
 }
 
-/** Roll de d20 + 1d6 já rolado (as opções e os dados do d20 continuam). */
-async function addD6(old) {
-  const d6 = await new Roll('1d6').evaluate();
-  await game.dice3d?.showForRoll?.(d6, game.user, true);
-  const data = old.toJSON();
-  const OperatorTerm = foundry.dice.terms.OperatorTerm;
-  const op = new OperatorTerm({ operator: '+' }).toJSON();
-  op.evaluated = true;
-  data.terms = [...data.terms, op, ...d6.terms.map(t => t.toJSON())];
-  data.formula = `${old.formula} + 1d6`;
-  data.total = num(old.total) + num(d6.total);
-  const roll = foundry.dice.Roll.fromData(data);
-  roll._total = num(old.total) + num(d6.total);
-  return { roll, d6: d6.total };
-}
-
 /** Superar as Limitações: +1d6 no teste desta mensagem (a primeira rolagem com d20). */
 export async function superar(messageId) {
   const message = game.messages.get(messageId);
@@ -349,8 +333,8 @@ export async function superar(messageId) {
   if (!entry) throw new Error(`${actor?.name ?? 'O personagem'} não tem Superar as Limitações para usar.`);
   if (!actor.isOwner) throw new Error(`Você não controla ${actor.name}.`);
   if (message.flags?.[MODULE_ID]?.missaSuperar) throw new Error('Este teste já recebeu o +1d6.');
-  const { roll: next, d6 } = await addD6(roll);
-  const { replaceRoll } = await import('../mesa/mesa-actions.js');
+  const { addToRoll, replaceRoll } = await import('../mesa/mesa-actions.js');
+  const { roll: next, value: d6 } = await addToRoll(roll, '1d6');
   if (message.isOwner) {
     await replaceRoll(message, 0, next, { kind: 'missa', user: game.user.name, title: roll.options?.title || '', from: roll.total, to: next.total, die: d6 });
     await message.update({ [`flags.${MODULE_ID}.missaSuperar`]: d6 });

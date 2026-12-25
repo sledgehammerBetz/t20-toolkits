@@ -193,7 +193,7 @@ export function estimateText(e) {
 export function normalizeAttackCard(raw = {}) {
   const targets = (Array.isArray(raw.targets) ? raw.targets : []).filter(t => t && t.id).map(t => ({
     id: String(t.id), uuid: String(t.uuid ?? ''), name: String(t.name ?? ''), actor: String(t.actor ?? ''),
-    player: !!t.player, defesa: finite(t.defesa) ? Number(t.defesa) : null
+    player: !!t.player, defesa: finite(t.defesa) ? Number(t.defesa) : null, ...(t.ajuste ? { ajuste: String(t.ajuste) } : {})
   }));
   const applied = {};
   for (const [id, a] of Object.entries(raw.applied ?? {})) {

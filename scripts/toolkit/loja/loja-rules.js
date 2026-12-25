@@ -63,6 +63,9 @@ export const DEFAULT_SHOP = Object.freeze({
   sell: 50,                // % do preço que a loja paga
   barganha: true,          // o negociante aceita barganhar
   will: 2,                 // bônus de Vontade do negociante
+  intense: false,          // barganha intensa (Aslavi, Coração de Rubi p. 49): 15% ou 30%, e quem perde feio é enganado
+  search: false,           // procurar itens raros (Compras em Vectora, Atlas de Arton p. 169): Investigação antes de comprar
+  sector: '',              // setor de Vectora (Uma Visita a Vectora p. 8): muda a procura para a regra desse livro
   magic: false,            // vende itens mágicos permanentes
   potions: true,           // vende poções e pergaminhos
   spells: true,            // faz pergaminhos e poções de qualquer magia (aba Magias)
@@ -93,6 +96,29 @@ export function normalizeStock(stock) {
   return out;
 }
 
+/**
+ * Setores de Vectora (Uma Visita a Vectora p. 8 a 31) e as categorias em que cada um é especializado: +5 para procurar
+ * essas, −5 para as outras. Avaris não tem especialização. Nas Profundezas (itens perigosos) o mestre dá o +5 à mão.
+ */
+export const SECTORS = Object.freeze([
+  { id: 'avaris', name: 'Avaris', cats: null }, { id: 'bara', name: 'Bara', cats: ['alimentacao'], match: /instrumento/ }, { id: 'mucro', name: 'Mucro', cats: ['armas', 'protecao', 'municao'] },
+  { id: 'numen', name: 'Numen', cats: ['esoterico'], match: /catalisador/ }, { id: 'magus', name: 'Magus', cats: ['esoterico', 'alquimia', 'pocoes', 'magicos'] },
+  { id: 'galmi', name: "Gal'mi", cats: ['aventura'] }, { id: 'profundezas', name: 'Mercado das Profundezas', cats: null }
+].map(Object.freeze));
+
+/** Bônus do setor para procurar `entry`: +5, −5 ou 0. */
+export function sectorBonus(sector, entry) {
+  const s = SECTORS.find(x => x.id === sector);
+  if (!s?.cats) return 0;
+  const forged = { arma: 'armas' }[entry?.type] ?? (['leve', 'pesada', 'escudo'].includes(entry?.tipo) ? 'protecao' : entry?.category);
+  return s.cats.includes(entry?.category) || s.cats.includes(forged) || s.match?.test(String(entry?.name ?? '').toLowerCase()) ? 5 : -5;
+}
+
+/** Dado do preço em Vectora: 1d10, um passo menor a cada 5 pontos acima da CD, até 1d4. */
+export const priceDie = (total, cd) => Math.max(4, 10 - 2 * Math.floor(Math.max(0, total - cd) / 5));
+/** Dado → ajuste em %: (dado − 4) × 10. */
+export const pricePct = die => (die - 4) * 10;
+
 /** Junta a configuração salva com o padrão e corrige valores fora da faixa. */
 export function normalizeShop(raw = {}) {
   const s = { ...DEFAULT_SHOP, ...(raw && typeof raw === 'object' ? raw : {}) };
@@ -104,6 +130,9 @@ export function normalizeShop(raw = {}) {
     sell: clampPct(s.sell, 0, 100, DEFAULT_SHOP.sell),
     barganha: s.barganha !== false,
     will: clampPct(s.will, -10, 40, DEFAULT_SHOP.will),
+    intense: !!s.intense,
+    search: !!s.search,
+    sector: SECTORS.some(x => x.id === s.sector) ? s.sector : '',
     magic: !!s.magic,
     potions: s.potions !== false,
     spells: s.spells !== false,
@@ -154,13 +183,16 @@ export const sellUnitTC = (price, shop = DEFAULT_SHOP) => Math.floor(toTC(n(pric
 
 /**
  * Resultado da barganha (teste oposto). Empate: vence quem tem o maior bônus; persistindo, nada muda.
- * Devolve { pct: 0|10|20, offended, margin, won }.
+ * `intense` (opcional, por loja): 15% ou 30%; perder por 5 ou mais não ofende, engana (`cheated`): o que foi comprado
+ * não tem valor real.
+ * Devolve { pct: 0|10|20|15|30, offended, cheated, margin, won }.
  */
-export function barganhaResult({ total, bonus = 0, willTotal, willBonus = 0 }) {
+export function barganhaResult({ total, bonus = 0, willTotal, willBonus = 0, intense = false }) {
   const margin = n(total) - n(willTotal);
   const won = margin > 0 || (margin === 0 && n(bonus) > n(willBonus));
-  const pct = won ? (margin >= 10 ? 20 : 10) : 0;
-  return { pct, offended: margin <= -5, margin, won };
+  const pct = won ? (margin >= 10 ? 20 : 10) * (intense ? 1.5 : 1) : 0;
+  const lost = margin <= -5;
+  return { pct, offended: lost && !intense, cheated: lost && intense, margin, won };
 }
 
 /** Nome sem acento, minúsculo. */
@@ -391,6 +423,23 @@ export function upgradeQuote({ cat, before, add, basePrice }) {
   if (a.upgrades.length === b.upgrades.length && a.enchants.length === b.enchants.length && a.material === b.material) return null;
   const q = forgeQuote({ basePrice, cat, before: b, after: a });
   return { cat, before: b, after: a, basePrice, price: q.price, oldPrice: q.oldPrice, diff: Math.max(0, q.price - q.oldPrice) };
+}
+
+/**
+ * CD de Investigação para achar um item raro (Compras em Vectora, Atlas de Arton p. 169), ou 0 se está à mostra.
+ * Com setor (Uma Visita a Vectora p. 9), poção e pergaminho pedem CD 25 e arma de fogo comum não pede teste.
+ * Acessório mágico pelo preço das Tabelas 8-13 a 8-15: menor até T$ 9.000, maior a partir de T$ 30.000.
+ */
+export function searchDC(entry, sector = '') {
+  const pick = entry?.forge?.pick;
+  if (pick?.enchants?.length) return [30, 35, 40][Math.min(3, pick.enchants.length) - 1];
+  if (pick) return (pick.upgrades?.length ?? 0) > 2 ? 30 : 25;
+  if (entry?.category === 'magicos') {
+    if (entry.type === 'arma' || ['leve', 'pesada', 'escudo'].includes(entry.tipo)) return 40;
+    return n(entry.price) >= 30000 ? 40 : n(entry.price) > 9000 ? 35 : 30;
+  }
+  if (sector) return entry?.category === 'pocoes' ? 25 : 0;
+  return buyTags(entry).firearm ? 20 : 0;
 }
 
 /** Uma semana em segundos (negociante ofendido). */

@@ -8,6 +8,7 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
 import { prerequisiteText, evaluatePower, isRepeatable } from './planner-rules.js';
 import { getTableRules, retrainStatus } from '../core/table-rules.js';
+import { distinctionChoices } from '../distincoes/distincoes-rules.js';
 import { postCard } from '../ui/chat.js';
 import { powerCard, chipRow, toggleRow, bf, catOf, GENERAL_CATS } from './level-view.js';
 import { canRedo } from './retro-view.js';
@@ -93,7 +94,9 @@ function poolFor(app, old) {
   if (tipo === 'concedido') return P.filter(p => p.tipo === 'concedido');
   if (tipo === 'origem') return P.filter(p => p.tipo === 'origem');
   const classKeys = new Set(app.ctxData.classes.map(x => x.key));
-  return P.filter(p => (p.tipo === 'classe' && (classKeys.has(p.subtipo) || p.subtipo === 'geral')) || p.tipo === 'geral' || (p.tipo === 'distincao' && getTableRules().distinctions));
+  const rules = getTableRules();
+  const distinctions = new Set(rules.distinctions ? distinctionChoices(P, { originals: rules.oldDistinctions }) : []);
+  return P.filter(p => (p.tipo === 'classe' && (classKeys.has(p.subtipo) || p.subtipo === 'geral')) || p.tipo === 'geral' || distinctions.has(p));
 }
 
 function retrainContext(app, old) {

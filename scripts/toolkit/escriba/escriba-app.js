@@ -7,12 +7,13 @@ import { watchActor, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
 import { SPELL_SCHOOLS, escapeHtml, fold, actorClasses, arcanistPaths, actorSpells, hasPower, trainedSkillMatching } from '../core/t20.js';
-import { buildCasterProfiles } from '../core/caster-rules.js';
+import { buildCasterProfiles, applySpellPowers } from '../core/caster-rules.js';
+import { spellPowers } from '../core/caster-context.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { getSpellIndex } from '../core/spell-index.js';
-import { copyCost, checkRequirements, canCopy } from './escriba-rules.js';
+import { copyCost, checkRequirements, canCopy, freeDivineCircles } from './escriba-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
@@ -52,7 +53,7 @@ export class EscribaApp extends ApplicationV2 {
     if (!this.index || !this.catalog) {
       [this.index, this.catalog] = await Promise.all([getSpellIndex(), getSpellCatalog()]);
       // Listas que só dependem dos compêndios: montadas uma vez, não a cada redesenho.
-      this.arcane = this.catalog.spells.filter(s => ['arc', 'uni'].includes(s.type));
+      this.arcane = this.catalog.spells.filter(s => ['arc', 'uni', ...(hasPower(this.actor, 'Teurgista Místico') ? ['div'] : [])].includes(s.type));
       this.sfOptions = filterOptions(this.arcane, this.catalog.packs);
       this.byUuid = new Map(this.index.spells.map(s => [s.uuid, s]));
       this.byKey = new Map(this.index.spells.map(s => [s.key, s]));
@@ -62,8 +63,8 @@ export class EscribaApp extends ApplicationV2 {
     const actor = this.actor;
     const classes = actorClasses(actor);
     const paths = arcanistPaths(actor);
-    const arc = buildCasterProfiles({ classes, arcanistPaths: paths }).find(p => p.id === 'arcanista');
     const owned = actorSpells(actor);
+    const arc = applySpellPowers(buildCasterProfiles({ classes, arcanistPaths: paths }), spellPowers(actor), owned).find(p => p.id === 'arcanista');
     const req = checkRequirements({
       isMago: paths.includes('mago'),
       hasPower: hasPower(actor, 'Escriba Arcano'),
@@ -74,6 +75,7 @@ export class EscribaApp extends ApplicationV2 {
       .map(i => ({ item: i, spell: this.#scrollSpell(i, this.byUuid, this.byKey) }));
     this.ctxData = {
       arc, req, scrolls,
+      divine: freeDivineCircles(arc),
       maxCircle: arc?.maxCircle ?? 0,
       ownedKeys: new Set(owned.map(s => s.key)),
       // Carteira inteira em TC (ouro, prata e cobre), como na Loja e na Fabricação.

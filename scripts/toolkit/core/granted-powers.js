@@ -12,6 +12,14 @@
 import { fold } from './t20.js';
 import { GRANTED_POWERS, POWER_ALIASES } from '../usurpador/usurpador-rules.js';
 
+/** Panteão antigo (A Libertação de Valkaria p. 12 a 14, Guerra Artoniana p. 12 e 13): só com a época da campanha. */
+const PAST_POWERS = Object.freeze({
+  'Glórienn': ['Arquearia de Outrora', 'Beleza Protetora', 'Centelha Mágica', 'Esgrima do Povo Ancestral', 'Vingança Élfica'],
+  'Keenn': ['Aura Bélica', 'Coragem Total', 'Cura Desafiadora', 'Desprezar Cura', 'Fúria Divina', 'Sede de Batalha'],
+  'Ragnar': ['Arma de Morte', 'Carícia Sombria', 'Fúria Divina', 'Olhar Amedrontador', 'Rejeição Divina', 'Toque da Ruína'],
+  'Tauron': ['Coragem Total', 'Fúria Divina', 'Legião Tapistana', 'Músculos Divinos', 'Proteger os Fracos', 'Sangue de Ferro']
+});
+
 export const MAJOR_GODS = Object.freeze(Object.keys(GRANTED_POWERS));
 
 /** Domínios que o sistema usa no subtipo dos poderes concedidos → deus maior. */
@@ -22,7 +30,7 @@ export const GOD_DOMAINS = Object.freeze({
   tormenta: 'Aharadak', traicao: 'Sszzaas', trapaca: 'Hyninn', trevas: 'Tenebra', vida: 'Lena'
 });
 
-const GOD_BY_KEY = new Map(MAJOR_GODS.map(g => [fold(g), g]));
+const GOD_BY_KEY = new Map([...MAJOR_GODS, ...Object.keys(PAST_POWERS)].map(g => [fold(g), g]));
 
 /** Deuses maiores indicados pelo subtipo do poder ("Goblinóides e Monstros" → Thwor, Megalokk). */
 export function powerGods(subtipo) {
@@ -52,7 +60,7 @@ export function grantedPowersOf(god, powers = [], { book = true } = {}) {
   for (const p of granted) if (!byKey.has(p.key)) byKey.set(p.key, p);
   const out = [];
   const seen = new Set();
-  for (const name of GRANTED_POWERS[god] ?? []) {
+  for (const name of GRANTED_POWERS[god] ?? PAST_POWERS[god] ?? []) {
     const found = bookPower(name, byKey);
     const key = found?.key ?? fold(name);
     if (seen.has(key)) continue;

@@ -42,7 +42,16 @@ export const TURN_RULES = Object.freeze({
     name: 'Em Chamas',
     systemRoll: '1d6[fogo]',
     endAction: 'Apagar o fogo (ação padrão)',
+    endText: 'Apagou o fogo: a condição acabou.',
     text: 'No início de cada turno sofre 1d6 de dano de fogo. Uma ação padrão apaga o fogo com as mãos; imersão em água também apaga.'
+  }),
+  // Dragão Brasil #219 (regra opcional; condicoes-db.js)
+  eletrificado: Object.freeze({
+    name: 'Eletrificado',
+    systemRoll: '1d6[eletricidade]',
+    endAction: 'Descarregar (ação padrão)',
+    endText: 'Descarregou a eletricidade: a condição acabou.',
+    text: 'No início de cada turno sofre 1d6 de dano de eletricidade. Uma ação padrão descarrega, tocando metal ou chão de terra.'
   }),
   sangrando: Object.freeze({
     name: 'Sangrando',
