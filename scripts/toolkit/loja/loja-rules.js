@@ -47,6 +47,7 @@ export const CATEGORIES = Object.freeze([
   Object.freeze({ id: 'municao', label: 'Munição', icon: 'fa-bullseye' }),
   Object.freeze({ id: 'pocoes', label: 'Poções e pergaminhos', icon: 'fa-flask-vial' }),
   Object.freeze({ id: 'magicos', label: 'Itens mágicos', icon: 'fa-hat-wizard' }),
+  Object.freeze({ id: 'servicos', label: 'Serviços e atividades', icon: 'fa-bell-concierge' }),
   Object.freeze({ id: 'diversos', label: 'Materiais e diversos', icon: 'fa-box-open' })
 ]);
 export const CATEGORY = Object.freeze(Object.fromEntries(CATEGORIES.map(c => [c.id, c])));
@@ -160,12 +161,13 @@ export function classifyItem(entry, pack = '') {
   const tipo = String(entry?.system?.tipo ?? '');
   let category;
   if (pack === 'magicos') category = 'magicos';
+  else if (pack === 'servicos') category = 'servicos';
   else if (pack === 'pocoes' || (type === 'consumivel' && ['potion', 'scroll'].includes(tipo))) category = 'pocoes';
   else if (type === 'arma') category = 'armas';
   else if (type === 'equipamento') category = ['leve', 'pesada', 'escudo'].includes(tipo) ? 'protecao' : tipo === 'traje' ? 'vestuario' : tipo === 'esoterico' ? 'esoterico' : 'aventura';
   else if (type === 'consumivel') category = tipo === 'food' ? 'alimentacao' : tipo === 'alchemy' ? 'alquimia' : tipo === 'ammo' ? 'municao' : 'diversos';
   else category = 'aventura';
-  return { category, magic: category === 'magicos', mundane: category !== 'magicos' };
+  return { category, magic: category === 'magicos', mundane: !['magicos', 'servicos'].includes(category) };
 }
 
 /** A loja vende esta categoria? */
