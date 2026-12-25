@@ -23,16 +23,21 @@ import { clock } from '../core/events.js';
 import { EXPIRY_FLAG, turnOf, untilNext, expiryFlags } from '../core/expiry.js';
 import { chatCard } from '../ui/chat.js';
 import {
-  BOOK, SYSTEM_CONDITIONS, TURN_RULES, turnConditions, confusedResult, direction, turnTestPassed,
+  BOOK, SECONDS, SYSTEM_CONDITIONS, TURN_RULES, turnConditions, confusedResult, direction, turnTestPassed,
   parseDuration, durationExpired, durationData, dayExpired, systemImmune, immuneNow, immunityEntry,
-  normalizeTurnCard, withTurnDone
+  normalizeTurnCard, withTurnDone, sceneExpired, conditionDurationFrom, rollSimple, remainingText, roundsLeft
 } from './condicoes-rules.js';
 
 export const SETTING_TURN = 'condicoesTurno';
 export const SETTING_DAMAGE = 'condicoesDano';
 export const SETTING_DURATION = 'condicoesDuracao';
 export const TURN_FLAG = 'condTurn';
+export const SETTING_TEXT = 'condicoesDoTexto';
 export const DAY_FLAG = 'expiraDia';
+/** Número da cena em que o efeito já não vale ("3 cenas"). */
+export const SCENE_FLAG = 'expiraCena';
+/** Duração dada em rodadas fora de combate: passa a contar em rodadas quando o combate começa. */
+export const ROUNDS_FLAG = 'emRodadas';
 export const IMMUNITY_FLAG = 'imunidades';
 
 const log = error => console.error('[T20 Toolkit] Condições:', error);
@@ -59,7 +64,12 @@ export function registerCondicoesSettings() {
   });
   game.settings.register(MODULE_ID, SETTING_DURATION, {
     name: 'Durações acabam sozinhas',
-    hint: 'Efeitos com duração em rodadas, turnos, minutos, horas ou dias são apagados quando o tempo passa (o mestre recebe a lista no chat). Condições "até o fim da cena" continuam com o botão Terminar Cena.',
+    hint: 'Efeitos com duração em rodadas, turnos, minutos, horas, dias ou várias cenas são apagados quando o tempo passa (o mestre recebe a lista no chat). Condições "até o fim da cena" continuam com o botão Terminar Cena.',
+    scope: 'world', config: true, type: Boolean, default: true
+  });
+  game.settings.register(MODULE_ID, SETTING_TEXT, {
+    name: 'Condições usam a duração do poder ou da magia',
+    hint: 'O sistema põe toda condição até o fim da cena, mesmo quando o texto diz "atordoado por 1 rodada". Ligado, o Toolkit lê a duração no texto (ou no campo de duração do item) e a grava na condição.',
     scope: 'world', config: true, type: Boolean, default: true
   });
 }
@@ -139,11 +149,13 @@ async function readDuration(duracao) {
 }
 
 /** Põe a duração nos dados de um efeito. `owner`: de quem é o "próximo turno". */
-async function writeDuration(data, parsed, owner) {
+function writeDuration(data, parsed, owner) {
   const d = durationData(parsed, nowState());
-  data.duration = { ...(data.duration ?? {}), rounds: null, turns: null, seconds: null, ...d.duration };
-  data.flags = foundry.utils.mergeObject(data.flags ?? {}, { tormenta20: { durationScene: d.scene } });
+  data.duration = { ...(data.duration ?? {}), rounds: null, turns: null, seconds: null, combat: null, startRound: null, startTurn: null, startTime: null, ...d.duration };
+  data.flags = foundry.utils.mergeObject(data.flags ?? {}, { tormenta20: { durationScene: d.scene }, [MODULE_ID]: { duracaoDada: true } });
   if (d.dia !== null) foundry.utils.setProperty(data, `flags.${MODULE_ID}.${DAY_FLAG}`, d.dia);
+  if (d.cena) foundry.utils.setProperty(data, `flags.${MODULE_ID}.${SCENE_FLAG}`, d.cena);
+  if (d.rodadas) foundry.utils.setProperty(data, `flags.${MODULE_ID}.${ROUNDS_FLAG}`, true);
   if (d.turn) data.flags = foundry.utils.mergeObject(data.flags, expiryFlags(untilNext(turnOf(owner), d.turn)));
   return data;
 }
@@ -154,9 +166,47 @@ export async function applyTimedEffect(ref, data, duracao) {
   if (!actor) throw new Error('T20 Toolkit: personagem não encontrado.');
   const effect = foundry.utils.mergeObject({ flags: { tormenta20: { onuse: false } } }, data);
   const parsed = await readDuration(duracao);
-  if (parsed) await writeDuration(effect, parsed, actor);
+  if (parsed) writeDuration(effect, parsed, actor);
   const [created] = await actor.createEmbeddedDocuments('ActiveEffect', [effect]);
   return created ?? null;
+}
+
+/** Efeito `id` (ou condição `id`) de um personagem. */
+const findEffect = (actor, id) => actor?.effects?.get?.(id) ?? effectsOf(actor, id)[0] ?? null;
+
+/**
+ * Troca a duração de um efeito que já está na ficha. `id`: id do efeito ou da condição; `duracao`: o mesmo texto de
+ * `aplicar` ("2 rodadas", "3 cenas", "1 dia", "permanente"). Conta a partir de agora. Devolve o texto do que falta.
+ */
+export async function setEffectDuration(ref, id, duracao, { turnoDe = null } = {}) {
+  const actor = await actorFrom(ref);
+  if (!actor?.isOwner) throw new Error('T20 Toolkit: só o dono da ficha ou o mestre muda a duração.');
+  const effect = findEffect(actor, id);
+  if (!effect) throw new Error(`T20 Toolkit: ${actor.name} não tem esse efeito.`);
+  const parsed = await readDuration(duracao);
+  if (!parsed) throw new Error('T20 Toolkit: escreva a duração.');
+  const data = writeDuration({ duration: {}, flags: {} }, parsed, turnoDe ? (await actorFrom(turnoDe)) ?? actor : actor);
+  const mine = data.flags[MODULE_ID];
+  const patch = { _id: effect.id, duration: data.duration, 'flags.tormenta20.durationScene': !!data.flags.tormenta20.durationScene };
+  for (const k of [DAY_FLAG, SCENE_FLAG, ROUNDS_FLAG, EXPIRY_FLAG]) patch[mine[k] === undefined || mine[k] === null ? `flags.${MODULE_ID}.-=${k}` : `flags.${MODULE_ID}.${k}`] = mine[k] ?? null;
+  await actor.updateEmbeddedDocuments('ActiveEffect', [patch]);
+  return remainingOf(actor.effects.get(effect.id));
+}
+
+/** Quanto falta de um efeito, em texto. */
+export function remainingOf(effect) {
+  const f = effect?.flags?.[MODULE_ID] ?? {};
+  return remainingText({
+    duration: effect?._source?.duration ?? effect?.duration ?? {}, scene: !!effect?.flags?.tormenta20?.durationScene,
+    dia: f[DAY_FLAG] ?? null, cena: f[SCENE_FLAG] ?? null, turno: f[EXPIRY_FLAG] ?? null
+  }, nowState());
+}
+
+/** Efeitos com fim marcado de um personagem: [{ id, name, condition, left }]. */
+export async function listDurations(ref) {
+  const actor = await actorFrom(ref);
+  return [...(actor?.effects ?? [])].filter(e => !e.disabled && !e.flags?.tormenta20?.onuse)
+    .map(e => ({ id: e.id, name: e.name, condition: !!e.statuses?.size, left: remainingOf(e) })).filter(e => e.left);
 }
 
 /** Quem trata uma condição aplicada de novo em quem já a tem (condicoes-db-actions.js). `fn(actor, id)` → true se tratou. */
@@ -177,7 +227,7 @@ async function applyNow(actor, id, { duracao = null, origem = null, turnoDe = nu
   const data = effect.toObject();
   delete data._id;
   if (origem) data.origin = origem;
-  if (parsed) await writeDuration(data, parsed, turnoDe ? (await actorFrom(turnoDe)) ?? actor : actor);
+  if (parsed) writeDuration(data, parsed, turnoDe ? (await actorFrom(turnoDe)) ?? actor : actor);
   const [created] = await actor.createEmbeddedDocuments('ActiveEffect', [data]);
   emit('conditionApplied', { actor, id, effect: created ?? null, duration: parsed ?? null, writer: true });
   return { applied: !!created, effect: created?.uuid ?? null, duration: parsed ?? null };
@@ -224,7 +274,7 @@ function expiredEffects(actor, now, { endedCombat = null } = {}) {
     const d = e._source?.duration ?? e.duration ?? {};
     const rounds = Number(d.rounds) || 0, turns = Number(d.turns) || 0;
     const byCombat = !!endedCombat && (rounds || turns) && rounds < 999 && d.combat === endedCombat;
-    if (byCombat || durationExpired(d, now) || dayExpired(e.flags?.[MODULE_ID]?.[DAY_FLAG], now.dia)) out.push(e);
+    if (byCombat || durationExpired(d, now) || dayExpired(e.flags?.[MODULE_ID]?.[DAY_FLAG], now.dia) || sceneExpired(e.flags?.[MODULE_ID]?.[SCENE_FLAG], now.cena)) out.push(e);
   }
   return out;
 }
@@ -237,9 +287,9 @@ export function sweepDurations(reason = '', opts = {}) {
   return run;
 }
 
-async function sweepNow(reason, { all = false, endedCombat = null } = {}) {
+async function sweepNow(reason, { all = false, endedCombat = null, cena = null } = {}) {
   if (!isActiveGM() || !durationOn()) return [];
-  const now = nowState();
+  const now = { ...nowState(), ...(cena ? { cena } : {}) };
   const removed = [];
   for (const actor of actorsInPlay({ all })) {
     const effects = expiredEffects(actor, now, { endedCombat });
@@ -269,8 +319,24 @@ async function sweepNow(reason, { all = false, endedCombat = null } = {}) {
  * Também garante flags.tormenta20 ({ onuse: false }): o gancho de turno do sistema (combat.mjs) lê ae.flags.tormenta20.onuse sem
  * conferir, e um efeito sem essa flag (criado por macro ou módulo) derruba as rolagens de Em Chamas e Sangrando.
  */
+function stampItemDuration(effect) {
+  const src = effect._source ?? {};
+  const id = [...(src.statuses ?? [])][0];
+  const rounds = Number(src.duration?.rounds) || 0;
+  if (!id || !statusEffect(id) || setting(SETTING_TEXT, true) === false) return;
+  // Só a condição que saiu de um item, sem duração própria: a do sistema vem com 999 rodadas ou vazia.
+  if (src.flags?.[MODULE_ID]?.duracaoDada || (rounds && rounds < 999) || Number(src.duration?.seconds) > 0 || !/Item\.\w+$/.test(src.origin ?? '')) return;
+  const item = globalThis.fromUuidSync?.(src.origin, { strict: false });
+  let parsed = item?.system ? parseDuration(conditionDurationFrom(item.system, id)) : null;
+  if (!parsed || ['instantanea', 'permanente', 'cena', 'sustentada'].includes(parsed.type)) return;
+  if (parsed.formula) parsed = { type: parsed.type, n: rollSimple(parsed.formula, faces => Math.floor(CONFIG.Dice.randomUniform() * faces) + 1) * (parsed.per ?? 1) };
+  const data = writeDuration({ duration: {}, flags: {} }, parsed, effect.parent);
+  effect.updateSource({ duration: data.duration, flags: data.flags });
+}
+
 function stampDuration(effect, _data, _options, userId) {
   if (userId !== game.user?.id || effect.parent?.documentName !== 'Actor') return;
+  stampItemDuration(effect);
   const d = effect._source?.duration ?? {};
   const rounds = Number(d.rounds) || 0, turns = Number(d.turns) || 0;
   const patch = {};
@@ -280,8 +346,27 @@ function stampDuration(effect, _data, _options, userId) {
   if ((rounds || turns) && rounds < 999 && combat && (d.startRound == null || !d.combat)) {
     Object.assign(patch, { 'duration.combat': combat.id, 'duration.startRound': Number(combat.round) || 0, 'duration.startTurn': Number(combat.turn) || 0 });
   }
+  if ((rounds || turns) && rounds < 99 && !combat && !effect._source?.flags?.tormenta20?.durationScene && durationOn()) {
+    // Fora de combate não há rodada para contar: vale o relógio (6 segundos por rodada) até um combate começar.
+    Object.assign(patch, { 'duration.rounds': null, 'duration.turns': null, 'duration.seconds': Math.max(1, rounds || turns) * SECONDS.rodada, 'duration.startTime': Number(game.time?.worldTime) || 0, [`flags.${MODULE_ID}.${ROUNDS_FLAG}`]: true });
+  }
   if (Number(d.seconds) > 0 && d.startTime == null) patch['duration.startTime'] = Number(game.time?.worldTime) || 0;
   if (Object.keys(patch).length) effect.updateSource(patch);
+}
+
+/** Mestre ativo, no começo do combate: o que foi dado em rodadas fora de combate passa a contar em rodadas. */
+export async function startCounting(combat) {
+  if (!isActiveGM() || !durationOn() || !combat?.started) return 0;
+  const worldTime = Number(game.time?.worldTime) || 0;
+  let n = 0;
+  for (const actor of new Set([...combat.combatants].map(c => c.actor).filter(Boolean))) {
+    const patches = [...actor.effects].filter(e => e.flags?.[MODULE_ID]?.[ROUNDS_FLAG] && Number(e._source?.duration?.seconds) > 0).map(e => ({
+      _id: e.id, [`flags.${MODULE_ID}.-=${ROUNDS_FLAG}`]: null,
+      duration: { rounds: roundsLeft(e._source.duration, worldTime), turns: 0, seconds: null, startTime: null, combat: combat.id, startRound: Number(combat.round) || 1, startTurn: Number(combat.turn) || 0 }
+    }));
+    if (patches.length) { await actor.updateEmbeddedDocuments('ActiveEffect', patches); n += patches.length; }
+  }
+  return n;
 }
 
 /**
@@ -574,6 +659,41 @@ function decorate(message, html) {
   }
 }
 
+/* ---------- duração no menu do token ---------- */
+
+const HUD_CHOICES = ['1 rodada', '2 rodadas', '3 rodadas', '1d4 rodadas', '1d6 rodadas', 'fim do próximo turno', '1 minuto', '10 minutos', '1 hora', '1 dia', '2 cenas', '3 cenas'];
+let hudChoice = '';
+
+/**
+ * Botão direito no token, ícone de condições: um seletor de duração em cima dos ícones. Com uma duração escolhida, o
+ * clique na condição a aplica com esse tempo nos tokens selecionados; em condição que já está lá, troca o tempo.
+ * "Do sistema" deixa o clique como era.
+ */
+function hudDuration(app, html) {
+  const root = html?.[0] ?? html;
+  const palette = root?.querySelector?.('.status-effects');
+  if (!palette || palette.querySelector('[data-t20tk-hud-dur]')) return;
+  palette.insertAdjacentHTML('afterbegin', `<label class="t20tk-hud-dur" data-t20tk-hud-dur><span>Duração</span><select aria-label="Duração da condição">${['', ...HUD_CHOICES].map(v => `<option value="${v}"${v === hudChoice ? ' selected' : ''}>${v || 'do sistema'}</option>`).join('')}</select></label>`);
+  const select = palette.querySelector('[data-t20tk-hud-dur] select');
+  select.addEventListener('change', () => { hudChoice = select.value; });
+  for (const ev of ['click', 'pointerdown', 'contextmenu']) select.parentElement.addEventListener(ev, e => e.stopPropagation());
+  palette.addEventListener('click', ev => {
+    const id = ev.target?.closest?.('[data-status-id]')?.dataset.statusId;
+    if (!hudChoice || !id || !statusEffect(id)) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    const tokens = canvas?.tokens?.controlled?.length ? canvas.tokens.controlled : [app.object].filter(Boolean);
+    (async () => {
+      for (const actor of new Set(tokens.map(t => t.actor).filter(Boolean))) {
+        const has = effectsOf(actor, id).length > 0;
+        if (has) { await setEffectDuration(actor, id, hudChoice); continue; }
+        const r = await applyCondition(actor, id, { duracao: hudChoice });
+        if (r?.immune) ui.notifications.info(`${actor.name} é imune a ${conditionName(id)}.`);
+      }
+    })().catch(error => { log(error); ui.notifications.error(`Condições: ${error.message}`); });
+  }, true);
+}
+
 /* ---------- instalar ---------- */
 
 let installed = false;
@@ -587,11 +707,14 @@ export function installCondicoes() {
     if (turnOn() && p.actor) postTurnCard(p).catch(log);
   });
   Hooks.on(hookName('combatEnd'), p => { if (p?.writer) sweepDurations('Fim do combate', { endedCombat: p.combat?.id ?? null }).catch(log); });
+  Hooks.on(hookName('roundStart'), p => { if (p?.writer && !p.previous) startCounting(p.combat).catch(log); });
+  Hooks.on(hookName('sceneEnd'), p => { if (p?.writer) sweepDurations('Fim da cena', { all: true, cena: p.next }).catch(log); });
   Hooks.on(hookName('dayPass'), p => { if (p?.writer) sweepDurations(`Passou ${p.days} dia(s)`, { all: true }).catch(log); });
   // Minutos e horas: o relógio do mundo andou sem virar o dia.
   Hooks.on('updateWorldTime', (_t, dt) => { if (Number(dt) > 0 && isActiveGM()) sweepDurations('O tempo passou').catch(log); });
   Hooks.on('preCreateActiveEffect', (...args) => { try { stampDuration(...args); } catch (error) { log(error); } });
   Hooks.once('ready', () => { fixMissingSystemFlags().catch(log); });
+  Hooks.on('renderTokenHUD', (app, html) => { try { hudDuration(app, html); } catch (error) { log(error); } });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorate(message, html); } catch (error) { log(error); } });
   registerGmAction('condicoes.turno', (payload, user) => queued(payload?.messageId ?? '', () => resolveTurn(payload, user)));
   registerGmAction('condicoes.aplicar', async ({ uuid, id, ...opts }, user) => {

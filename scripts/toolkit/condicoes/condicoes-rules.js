@@ -105,10 +105,12 @@ export const SECONDS = Object.freeze({ rodada: 6, minuto: 60, hora: 3600, dia: 8
  * Lê uma duração escrita ("1 rodada", "1d4 rodadas", "cena", "sustentada", "1 dia", "até o fim do seu próximo
  * turno", "10 minutos"). Devolve um objeto de duração ou null quando não reconhece:
  * { type: 'rodadas', n } | { type: 'rodadas', formula } | { type: 'turno', at: 'start'|'end' } | { type: 'cena' }
- * | { type: 'dia', n } | { type: 'segundos', n } | { type: 'sustentada' } | { type: 'instantanea' } | { type: 'permanente' }
+ * | { type: 'cenas', n } | { type: 'dia', n } | { type: 'segundos', n } | { type: 'sustentada' } | { type: 'instantanea' }
+ * | { type: 'permanente' }. Aceita número por extenso ("uma rodada", "duas cenas").
  */
+const WORDS = Object.freeze({ um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 });
 export function parseDuration(text) {
-  const f = fold(text);
+  const f = fold(text).replace(/^(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\b(?=\s+(?:rodada|turno|cena|minuto|hora|dia|semana))/, w => WORDS[w]);
   if (!f) return null;
   if (/^instant/.test(f)) return { type: 'instantanea' };
   if (/^permanente|^indefinid/.test(f)) return { type: 'permanente' };
@@ -116,13 +118,14 @@ export function parseDuration(text) {
   const turn = f.match(/(inicio|fim|final)\s+d[oe]\s+(?:seu\s+|sua\s+)?proximo\s+turno/);
   if (turn) return { type: 'turno', at: turn[1] === 'inicio' ? 'start' : 'end' };
   if (/\bcena\b/.test(f)) return { type: 'cena' };
-  const m = f.match(/^(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)\s*(rodadas?|turnos?|minutos?|horas?|dias?|semanas?)\b/);
+  const m = f.match(/^(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)\s*(cenas|rodadas?|turnos?|minutos?|horas?|dias?|semanas?)\b/);
   if (!m) return null;
   const amount = m[1].replace(/\s+/g, '');
   const unit = m[2];
   const isFormula = /d/.test(amount);
   const n = isFormula ? null : Math.max(1, Number(amount));
   if (/^(rodada|turno)/.test(unit)) return isFormula ? { type: 'rodadas', formula: amount } : { type: 'rodadas', n };
+  if (unit === 'cenas') return isFormula ? { type: 'cenas', formula: amount } : n > 1 ? { type: 'cenas', n } : { type: 'cena' };
   if (/^dia/.test(unit)) return isFormula ? { type: 'dia', formula: amount } : { type: 'dia', n };
   if (/^semana/.test(unit)) return isFormula ? { type: 'dia', formula: `(${amount})*7` } : { type: 'dia', n: n * 7 };
   const per = /^minuto/.test(unit) ? SECONDS.minuto : SECONDS.hora;
@@ -155,12 +158,15 @@ export function durationExpired(d = {}, now = {}) {
 export function durationData(parsed, now = {}, roll = null) {
   if (!parsed) return { duration: {}, scene: false, dia: null, turn: null };
   const n = parsed.formula && typeof roll === 'function' ? Math.max(1, Number(roll(parsed.formula)) * (parsed.per ?? 1)) : parsed.n;
+  if (parsed.type === 'cenas') return n > 1
+    ? { duration: {}, scene: false, dia: null, turn: null, cena: (Number(now.cena) || 1) + n }
+    : { duration: {}, scene: true, dia: null, turn: null };
   if (parsed.type === 'cena' || parsed.type === 'sustentada') return { duration: {}, scene: true, dia: null, turn: null };
   if (parsed.type === 'turno') return { duration: {}, scene: !now.combat, dia: null, turn: parsed.at ?? 'end' };
   if (parsed.type === 'rodadas') {
     if (now.combat) return { duration: { rounds: n, turns: 0, combat: now.combat, startRound: Number(now.round) || 0, startTurn: Number(now.turn) || 0 }, scene: false, dia: null, turn: null };
-    // Fora de combate a rodada é de 6 segundos no relógio do mundo.
-    return { duration: { seconds: n * SECONDS.rodada, startTime: Number(now.worldTime) || 0 }, scene: false, dia: null, turn: null };
+    // Fora de combate a rodada é de 6 segundos no relógio do mundo; `rodadas` lembra de contar em rodadas se um combate começar.
+    return { duration: { seconds: n * SECONDS.rodada, startTime: Number(now.worldTime) || 0 }, scene: false, dia: null, turn: null, rodadas: n };
   }
   if (parsed.type === 'dia') return { duration: {}, scene: false, dia: (Number(now.dia) || 0) + (Number(n) || 1), turn: null };
   if (parsed.type === 'segundos') return { duration: { seconds: n, startTime: Number(now.worldTime) || 0 }, scene: false, dia: null, turn: null };
@@ -169,6 +175,91 @@ export function durationData(parsed, now = {}, roll = null) {
 
 /** Efeito com fim marcado por dia (flag `expiraDia` do Toolkit) já acabou? */
 export const dayExpired = (until, dia) => Number.isFinite(Number(until)) && until !== null && Number(dia) >= Number(until);
+
+/** Efeito que dura várias cenas (flag `expiraCena`: número da cena em que ele já não vale) acabou? */
+export const sceneExpired = (until, cena) => until !== null && until !== undefined && Number.isFinite(Number(until)) && Number(cena) >= Number(until);
+
+/* ---------- duração escrita no texto do poder ou da magia ---------- */
+
+/** Radical de cada condição para achar no texto (masculino, feminino e plural). */
+const STEMS = Object.freeze({ emchamas: 'em chamas', lento: 'lent[oa]s?', imovel: 'imove(?:l|is)', invisivel: 'invisive(?:l|is)', sangrando: 'sangrando', confuso: 'confus[oa]s?', surdo: 'surd[oa]s?', cego: 'ceg[oa]s?', pasmo: 'pasm[oa]s?', morto: 'mort[oa]s?', inconsciente: 'inconscientes?', vulneravel: 'vulnerave(?:l|is)', fraco: 'frac[oa]s?', doente: 'doentes?', indefeso: 'indefes[oa]s?', exausto: 'exaust[oa]s?' });
+const stemOf = id => STEMS[id] ?? (/[oa]$/.test(id) ? `${id.slice(0, -1)}[oa]s?` : `${id}s?`);
+const AMOUNT = '(?:\\d+d\\d+(?:\\s*[+-]\\s*\\d+)?|\\d+|uma?|dois|duas|tres|quatro|cinco|seis|dez)';
+const LENGTH = new RegExp(`(?:por|durante)\\s+(?:apenas\\s+)?(${AMOUNT}\\s+(?:rodadas?|turnos?|cenas?|minutos?|horas?|dias?|semanas?))|(?:por|durante|ate)\\s+(?:[ao]\\s+)?((?:fim\\s+d[ae]\\s+)?(?:toda\\s+)?(?:a\\s+)?cena)\\b|ate\\s+o\\s+((?:inicio|fim|final)\\s+d[oe]\\s+(?:seu\\s+)?proximo\\s+turno)`);
+
+/**
+ * Duração que o texto dá a uma condição: "fica atordoado por 1 rodada" → "1 rodada"; "abalado por 1d4 rodadas";
+ * "cego até o fim da cena". Olha só a mesma frase, depois da condição. Sem duração escrita: null.
+ */
+export function durationInText(text, id) {
+  const plain = fold(String(text ?? '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/@\w+\[[^\]]*\]\{([^}]*)\}/g, '$1')).replace(/\s+/g, ' ');
+  const find = new RegExp(`\\b${stemOf(id)}\\b`, 'g');
+  for (const sentence of plain.split(/[.;](?!\d)/)) {
+    find.lastIndex = 0;
+    for (let m = find.exec(sentence); m; m = find.exec(sentence)) {
+      const got = LENGTH.exec(sentence.slice(m.index + m[0].length));
+      if (got) return got[1] ?? (got[2] ? 'cena' : got[3]);
+    }
+  }
+  return null;
+}
+
+const UNITS = Object.freeze({ turn: 'rodada', round: 'rodada', minute: 'minuto', hour: 'hora', day: 'dia', scene: 'cena', sust: 'sustentada' });
+/** Duração do campo do item do sistema ({ value, units, special }) em texto, ou null (instantânea, permanente, vazia). */
+export function itemDuration(duracao = {}) {
+  const u = String(duracao?.units ?? '');
+  if (u === 'special') return parseDuration(duracao.special) ? String(duracao.special) : null;
+  if (u === 'month') return `${(Number(duracao.value) || 1) * 30} dias`;
+  if (!UNITS[u]) return null;
+  if (u === 'scene' || u === 'sust') return UNITS[u];
+  return `${Number(duracao.value) || 1} ${UNITS[u]}${(Number(duracao.value) || 1) > 1 ? 's' : ''}`;
+}
+
+/** Duração de uma condição que vem de um item: a do texto e, sem ela, a do campo de duração. */
+export const conditionDurationFrom = (system = {}, id = '') => durationInText(system?.description?.value, id) ?? itemDuration(system?.duracao);
+
+/** Total de uma fórmula simples ("1d4+1", "(1d4)*7") com `die(faces)`; para quando não dá para esperar uma rolagem. */
+export function rollSimple(formula, die) {
+  const m = /^\(?(\d+)d(\d+)(?:([+-])(\d+))?\)?(?:\*(\d+))?$/.exec(String(formula ?? '').replace(/\s+/g, ''));
+  if (!m) return Math.max(1, Number(formula) || 1);
+  let total = 0;
+  for (let i = 0; i < Number(m[1]); i++) total += die(Number(m[2]));
+  if (m[3]) total += (m[3] === '-' ? -1 : 1) * Number(m[4]);
+  return Math.max(1, total * (Number(m[5]) || 1));
+}
+
+/* ---------- quanto falta ---------- */
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/**
+ * Quanto falta de um efeito, em texto ("faltam 2 rodadas", "até o fim da cena", "mais 3 cenas"). '' = sem fim marcado.
+ * `e`: { duration, scene, dia, cena, turno }; `now`: { combat, round, turn, worldTime, dia, cena }.
+ */
+export function remainingText({ duration: d = {}, scene = false, dia = null, cena = null, turno = null } = {}, now = {}) {
+  if (turno) return `até o ${turno.at === 'start' ? 'início' : 'fim'} do próximo turno`;
+  if (cena !== null && cena !== undefined) { const n = Math.max(0, Number(cena) - (Number(now.cena) || 1)); return n <= 1 ? 'até o fim da cena' : `mais ${n} cenas, contando esta`; }
+  if (scene) return 'até o fim da cena';
+  if (dia !== null && dia !== undefined) { const n = Math.max(0, Number(dia) - (Number(now.dia) || 0)); return n <= 1 ? 'até amanhã' : `mais ${n} dias`; }
+  const rounds = Number(d?.rounds) || 0;
+  if (rounds && rounds < 999) {
+    if (!d.combat || d.startRound == null || now.combat !== d.combat) return plural(rounds, 'rodada', 'rodadas');
+    const gone = Number(now.round) - Number(d.startRound) - (Number(now.turn) < (Number(d.startTurn) || 0) ? 1 : 0);
+    const left = Math.max(0, rounds - Math.max(0, gone));
+    return left === 1 ? 'falta 1 rodada' : `faltam ${left} rodadas`;
+  }
+  const seconds = Number(d?.seconds) || 0;
+  if (seconds) {
+    const left = Math.max(0, d.startTime == null ? seconds : Number(d.startTime) + seconds - (Number(now.worldTime) || 0));
+    if (left < 60) return plural(Math.max(1, Math.ceil(left / SECONDS.rodada)), 'rodada', 'rodadas');
+    if (left < 3600) return `${Math.ceil(left / 60)} min`;
+    if (left < 86400) return `${Math.ceil(left / 3600)} h`;
+    return plural(Math.ceil(left / 86400), 'dia', 'dias');
+  }
+  return '';
+}
+
+/** Rodadas que ainda faltam de um efeito contado em segundos fora de combate, para passar a contar no combate. */
+export const roundsLeft = (d = {}, worldTime = 0) => Math.max(1, Math.ceil(((Number(d.startTime) || 0) + (Number(d.seconds) || 0) - (Number(worldTime) || 0)) / SECONDS.rodada));
 
 /* ---------- imunidade ---------- */
 
