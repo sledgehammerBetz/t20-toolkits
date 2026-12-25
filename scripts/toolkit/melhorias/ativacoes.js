@@ -282,7 +282,7 @@ export function installAtivacoes() {
   Hooks.on('createChatMessage', (message, _o, userId) => {
     if (userId !== game.user.id || isToolkitMessage(message)) return;
     const actor = message.speakerActor ?? ChatMessage.getSpeakerActor(message.speaker), item = actor && messageItem(actor, message);
-    if (item?.type === 'equipamento' && inUse(item)) postActivations(item).catch(log);
+    if (item?.type === 'equipamento' && isEquipped(item)) postActivations(item).catch(log);
   });
   Hooks.on('renderChatMessageHTML', (message, html) => {
     const data = message.getFlag?.(MODULE_ID, CARD);
