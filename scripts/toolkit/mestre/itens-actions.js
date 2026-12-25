@@ -29,7 +29,7 @@ export async function rollSmartItem(categoria = 'menor') {
 export const cursesOf = item => [...(item?.flags?.[MODULE_ID]?.[CURSE_FLAG] ?? [])];
 
 /** Põe a maldição `id` no item (até três). Sem `id`, sorteia. O efeito numérico entra no portador. */
-export async function curseItem(item, id = '') {
+export async function curseItem(item, id = '', { tipo = '' } = {}) {
   requireGM();
   if (!item || !TYPES.includes(item.type)) throw new Error('Escolha uma arma, armadura, escudo ou acessório.');
   const has = cursesOf(item), options = cursesFor(item.type).filter(c => !has.includes(c.id));
@@ -43,9 +43,20 @@ export async function curseItem(item, id = '') {
       flags: { tormenta20: { onuse: false, durationScene: false }, [MODULE_ID]: { maldicao: curse.id } }
     }]);
   }
-  await item.update({ [`flags.${MODULE_ID}.${CURSE_FLAG}`]: [...has, curse.id], ...(curse.slots ? { 'system.espacos': (Number(item.system?.espacos) || 0) + curse.slots } : {}) });
+  // Modesto: a perícia de maior bônus (menos Luta e Pontaria) rola dois dados e fica com o pior.
+  const best = curse.id === 'modesto' ? Object.entries(item.actor?.system?.pericias ?? {}).filter(([k]) => !['luta', 'pont'].includes(k)).sort((a, b) => (Number(b[1].value) || 0) - (Number(a[1].value) || 0))[0] : null;
+  if (best) {
+    const name = game.i18n.localize(best[1].label ?? CONFIG.T20.pericias?.[best[0]]?.label ?? best[0]);
+    await item.createEmbeddedDocuments('ActiveEffect', [{
+      name: `Maldição: Modesto (${name}, pior de dois dados)`, img: 'icons/svg/skull.svg', transfer: true, disabled: false, description: `<p>${curse.text}</p>`,
+      changes: [{ key: 'roll', mode: 0, value: 'kl', priority: 0 }], flags: { tormenta20: { onuse: true, skill: true, items: name, durationScene: false }, [MODULE_ID]: { maldicao: curse.id } }
+    }]);
+  }
+  const kinds = Object.keys(CONFIG.T20.creatureTypes ?? {});
+  const type = curse.id === 'procriatura' ? (tipo || kinds[die(kinds.length) - 1]) : '';
+  await item.update({ ...(type ? { [`flags.${MODULE_ID}.maldicaoTipo`]: type } : {}), [`flags.${MODULE_ID}.${CURSE_FLAG}`]: [...has, curse.id], ...(curse.slots ? { 'system.espacos': (Number(item.system?.espacos) || 0) + curse.slots } : {}) });
   await postCard(item.actor, {
-    whisper: 'gm', tool: 'mestre', tone: 'warning', title: `${item.name}: maldição`, rows: [[curse.label, curse.text]],
+    whisper: 'gm', tool: 'mestre', tone: 'warning', title: `${item.name}: maldição`, rows: [[curse.label, curse.text], ...(type ? [['Tipo de criatura', game.i18n.localize(CONFIG.T20.creatureTypes[type])]] : [])],
     note: `Depois de usar, o portador não larga o item. Purificação com +3 PM liberta o portador; Desejo ou Intervenção Divina tira a maldição. ${BOOK.maldicao}.`
   });
   return curse;

@@ -333,6 +333,13 @@ const condImunizar = async (ref, key, opts = {}) => (await load(CD)).grantImmuni
 const condImune = async (ref, key) => (await load(CD)).isTemporarilyImmune(tokenOrActor(ref)?.actor ?? tokenOrActor(ref), key);
 const condEstabilizar = async (ref, healer = null, opts = {}) => (await load(CD)).stabilize(tokenOrActor(ref), healer ? tokenOrActor(healer) : null, opts);
 const condDuracao = async text => (await load('./condicoes/condicoes-rules.js')).parseDuration(text);
+const condDuracoes = async ref => (await load(CD)).listDurations(tokenOrActor(ref));
+const condMudar = async (ref, id, text) => (await load(CD)).setEffectDuration(tokenOrActor(ref), id, text);
+const danoDefesas = async ref => (await load('./combate/dano-actions.js')).openDefenses(owned(resolveActor(ref)));
+const danoLer = async ref => (await load('./combate/dano-actions.js')).defenseLines(resolveActor(ref));
+const danoSomar = async (ref, data = {}) => (await load('./combate/dano-actions.js')).setDefenses(owned(resolveActor(ref)), data);
+const danoDuracoes = async ref => (await load('./combate/dano-ferramentas.js')).openDurations(owned(resolveActor(ref)));
+const melAtivar = async (item, key = '') => { const m = await load('./melhorias/ativacoes.js'), i = typeof item === 'string' ? await fromUuid(item) : item; return key ? m.activateEnchant(i, key) : m.postActivations(i); };
 const condTurno = async () => Object.entries((await load('./condicoes/condicoes-rules.js')).TURN_RULES).map(([id, r]) => ({ id, nome: r.name, regra: r.text }));
 const condEventos = async () => Object.entries((await load('./condicoes/condicoes-rules.js')).CONDITION_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
 
@@ -605,6 +612,13 @@ export function apiEntries(base = {}) {
     ['condicoes.imunizar', condImunizar, "imunizar(actor, 'abalado', { per: 'cena'|'dia'|'rodada' }) imunidade temporária até o fim do período. Só o dono da ficha ou o mestre."],
     ['condicoes.imune', condImune, "imune(actor, 'abalado') → true enquanto a imunidade temporária vale."],
     ['condicoes.duracao', condDuracao, "duracao('1d4 rodadas') → como o Toolkit lê a duração (rodadas, turno, cena, dia, segundos)."],
+    ['condicoes.duracoes', condDuracoes, 'duracoes(actor ou token) → [{ id, name, condition, left }] efeitos com fim marcado e quanto falta de cada um.'],
+    ['condicoes.mudarDuracao', condMudar, "mudarDuracao(actor ou token, id do efeito ou da condição, '3 rodadas') troca a duração a partir de agora."],
+    ['condicoes.janelaDuracoes', danoDuracoes, 'janelaDuracoes(actor) abre a lista dos efeitos com o que falta de cada um, para trocar.'],
+    ['dano.defesas', danoDefesas, 'defesas(actor) abre a janela Defesas: fortificação, chance de falha, camuflagem e o que a criatura ignora.'],
+    ['dano.ler', danoLer, 'ler(actor) → [[rótulo, texto]] defesas que o Toolkit achou na ficha.'],
+    ['dano.somar', danoSomar, "somar(actor, { fortificacao: 25, falha, falhaTudo, camuflagem: 'leve'|'total', ignora: ['critico', 'fogo'], semDano: ['fogo'], rdMagica }) grava defesas à mão."],
+    ['melhorias.ativar', melAtivar, "ativar(item ou UUID, 'frightful'?) ativa um encanto do item; sem a chave, posta o cartão com os que ele tem."],
     ['condicoes.estabilizar', condEstabilizar, "estabilizar(alvo, curandeiro?) rola Cura (CD 15) de quem cura (sem ele: o token selecionado ou o seu personagem); passou: tira o sangrando. → { passed, total }."],
     ['condicoes.turno', condTurno, 'turno() → condições com efeito no início do turno (Em Chamas, Sangrando, Confuso).'],
     ['condicoes.varrer', call(CD, 'sweepDurations'), 'varrer() apaga agora os efeitos cuja duração acabou.', true],

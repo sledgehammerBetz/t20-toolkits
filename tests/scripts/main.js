@@ -40,6 +40,7 @@ import { distincoesBatch } from './batches/distincoes.js';
 import { dragaoBatch } from './batches/dragao.js';
 import { campanhaBatch } from './batches/campanha.js';
 import { cenasBatch } from './batches/cenas.js';
+import { danoBatch } from './batches/dano.js';
 import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
@@ -51,6 +52,7 @@ const BATCHES = [
   ['t20-toolkit.criacao', 'T20 Toolkit: Criação e níveis', criacaoBatch],
   ['t20-toolkit.fabricacao', 'T20 Toolkit: Fabricação', fabricacaoBatch],
   ['t20-toolkit.melhorias', 'T20 Toolkit: Melhorias e encantos', melhoriasBatch],
+  ['t20-toolkit.dano', 'T20 Toolkit: Dano, defesas e encantos', danoBatch],
   ['t20-toolkit.golpe', 'T20 Toolkit: Golpe Pessoal', golpeBatch],
   ['t20-toolkit.poderes', 'T20 Toolkit: Automações de poderes', poderesBatch],
   ['t20-toolkit.loja', 'T20 Toolkit: Loja', lojaBatch],

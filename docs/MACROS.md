@@ -236,6 +236,18 @@ O cartão de ataque do sistema ganha uma faixa com cada alvo marcado na hora da 
 | `ataques.estimar` | estimar(mensagem, actor ou token, mult = 1) → { damage, loss, heal, rd, immune, vulnerable } sem aplicar. |
 | `ataques.eventos` | eventos() → ganchos desta fase. |
 
+### Defesas e durações
+
+| Macro | O que faz |
+|---|---|
+| `dano.defesas` | defesas(actor) abre a janela Defesas: fortificação, chance de falha, camuflagem e o que a criatura ignora. |
+| `dano.ler` | ler(actor) → defesas que o Toolkit achou na ficha, com a origem de cada uma. |
+| `dano.somar` | somar(actor, { fortificacao: 25, falha, falhaTudo, camuflagem: 'leve', ignora: ['critico'], semDano: ['fogo'], rdMagica }) grava defesas à mão. |
+| `condicoes.duracoes` | duracoes(actor ou token) → efeitos com fim marcado e quanto falta de cada um. |
+| `condicoes.mudarDuracao` | mudarDuracao(actor ou token, id do efeito ou da condição, '3 rodadas') troca a duração a partir de agora. |
+| `condicoes.janelaDuracoes` | janelaDuracoes(actor) abre a lista dos efeitos para trocar as durações. |
+| `melhorias.ativar` | ativar(item ou UUID, 'frightful'?) ativa um encanto; sem a chave, posta o cartão com os que o item tem. |
+
 | Gancho | Quando | Dados principais | `writer` |
 |---|---|---|---|
 | `t20Toolkit.attackResolved` | cartão de ataque com resultado por alvo | `message`, `card`, `attack`, `rows` [{ id, name, defesa, verdict { hit, critical, margin }, applied }] | autor da mensagem |

@@ -1,0 +1,115 @@
+/**
+ * Dano por acerto (RD, os dois tipos de imunidade, fortificação), durações variadas e os efeitos dos encantos, das
+ * inovações e das maldições. Personagem com 100 PV.
+ */
+import { makeActor, cleanup, tk, waitFor } from '../helpers.js';
+
+const MODULE_ID = 't20-toolkit';
+
+export function danoBatch(context) {
+  const { describe, it, assert, before, after } = context;
+
+  describe('Dano, defesas e encantos', function () {
+    this.timeout(60000);
+    let D, C, M, X, E, I, ana, saved;
+    const pv = () => Number(ana.system.attributes.pv.value);
+    const reset = () => ana.update({ 'system.attributes.pv.value': 100, 'system.attributes.pv.temp': 0 });
+    const roll = f => new Roll(f, {}, { type: 'damage' }).evaluate();
+    const clear = () => ana.deleteEmbeddedDocuments('ActiveEffect', ana.effects.map(e => e.id));
+    const armor = async upgrades => {
+      const [item] = await ana.createEmbeddedDocuments('Item', [{ name: 'Peça de Teste', type: 'equipamento', system: { tipo: 'pesada', equipado: 1, equipado2: { slot: 1, type: 'body' }, enableAutoUpgrades: true, upgrades } }]);
+      await M.syncEnchantEffects(item);
+      return item;
+    };
+
+    before(async () => {
+      D = await tk('combate/dano-actions.js');
+      C = await tk('condicoes/condicoes-actions.js');
+      M = await tk('melhorias/melhorias-actions.js');
+      X = await tk('melhorias/ativacoes.js');
+      E = await tk('melhorias/efeitos-rules.js');
+      I = await tk('mestre/itens-actions.js');
+      saved = game.settings.get(MODULE_ID, D.SETTING_DAMAGE);
+      await game.settings.set(MODULE_ID, D.SETTING_DAMAGE, true);
+      ana = await makeActor('Blindada', { attrs: { for: 3, con: 2, car: 2 } });
+      await ana.update({ 'system.attributes.pv.max': 100, 'system.attributes.pv.value': 100, 'system.attributes.pm.value': 20 });
+    });
+    after(async () => { await game.settings.set(MODULE_ID, D.SETTING_DAMAGE, saved); await cleanup(); });
+
+    it('ignorar o dano de fogo zera só o dano; ignorar fogo também impede ficar em chamas', async () => {
+      await D.setDefenses(ana, { semDano: ['fogo'], ignora: [] });
+      await reset();
+      await ana.applyDamageV2(await roll('10[fogo]'), 1);
+      assert.equal(pv(), 100);
+      assert.isTrue((await C.applyCondition(ana, 'emchamas')).applied);
+      await C.removeCondition(ana, 'emchamas');
+      await D.setDefenses(ana, { semDano: [], ignora: ['fogo'] });
+      assert.isFalse((await C.applyCondition(ana, 'emchamas')).applied);
+      await D.setDefenses(ana, { ignora: [] });
+    });
+
+    it('duas rolagens do mesmo acerto descontam a RD uma vez só', async () => {
+      await ana.update({ 'system.tracos.resistencias.dano.base': 5 });
+      await reset();
+      const rd = Number(ana.system.tracos.resistencias.dano.value);
+      await D.applyRolls(ana, [await roll('10[corte]'), await roll('10[corte]')], 1, { chance: null });
+      assert.equal(pv(), 100 - (20 - rd));
+      await ana.update({ 'system.tracos.resistencias.dano.base': 0 });
+    });
+
+    it('durações: 3 rodadas, 2 cenas e troca depois de aplicada', async () => {
+      await C.applyCondition(ana, 'abalado', { duracao: '3 rodadas' });
+      assert.match(C.remainingOf(ana.effects.find(e => e.statuses.has('abalado'))), /3 rodadas/);
+      await C.setEffectDuration(ana, 'abalado', '2 cenas');
+      assert.match(C.remainingOf(ana.effects.find(e => e.statuses.has('abalado'))), /cena/);
+      await clear();
+    });
+
+    it('armadura: Fortificado soma nas defesas; Gélido dá 10 PV temporários por 2 PM', async () => {
+      const item = await armor({ encanto1: 'ortification', encanto2: 'frost' });
+      assert.include(D.defenseLines(ana).map(l => l.join(' ')).join('|'), '50%');
+      const pm = Number(ana.system.attributes.pm.value);
+      assert.isTrue(await X.activateEnchant(item, 'frost'));
+      assert.equal(Number(ana.system.attributes.pv.temp), 10);
+      assert.equal(Number(ana.system.attributes.pm.value) + Number(ana.system.attributes.pm.temp || 0), pm - 2);
+      await item.delete();
+      await reset();
+    });
+
+    it('arma: Anticriatura e Destruidora viram opções dela, e somem com o encanto', async () => {
+      const [arma] = await ana.createEmbeddedDocuments('Item', [{ name: 'Lâmina de Teste', type: 'arma', system: { equipado: 1, enableAutoUpgrades: true, upgrades: { encanto1: 'bane', encanto2: 'destructive' } } }]);
+      await M.syncEnchantEffects(arma);
+      const kinds = () => arma.effects.map(e => e.flags[MODULE_ID]?.encantos).filter(Boolean);
+      assert.includeMembers(kinds(), ['enc-bane', 'enc-destructive']);
+      assert.isTrue(M.enchantEffectsInSync(arma));
+      await arma.update({ 'system.upgrades.encanto1': '' });
+      await waitFor(() => !kinds().includes('enc-bane'), { what: 'opção sair' });
+      await arma.delete();
+    });
+
+    it('Delicada muda o limite de Destreza do item, e volta ao tirar', async () => {
+      const item = await armor({ melhoria1: 'delicate' });
+      const max = Number(item.system.armadura.maxAtr);
+      assert.isAtLeast(max, 1);
+      await item.update({ 'system.upgrades.melhoria1': '' });
+      await waitFor(() => Number(item.system.armadura.maxAtr) === max - 1, { what: 'limite voltar' });
+      await item.delete();
+    });
+
+    it('maldição Avarenta corta o dano para o múltiplo de 10', async () => {
+      const [arma] = await ana.createEmbeddedDocuments('Item', [{ name: 'Cobiça', type: 'arma' }]);
+      await I.curseItem(arma, 'avarenta');
+      const r = await roll('17[corte]');
+      r.options.t20tk = { ...D.attackContext(ana, arma), k: foundry.utils.randomID() };
+      assert.equal(D.previewRolls(ana, [r], 1).damage, 10);
+      await arma.delete();
+    });
+
+    it('inovações: limite de quatro e só armas de fogo', () => {
+      const known = ['a', 'b', 'c', 'd', 'e'].map(k => ({ key: k, label: k, cat: 'arma', req: '' }));
+      assert.lengthOf(E.innovationProblems('arma', ['a', 'b'], known), 0);
+      assert.isNotEmpty(E.innovationProblems('arma', ['a', 'b', 'c', 'd', 'e'], known));
+      assert.isNotEmpty(E.innovationProblems('arma', ['a'], known, { fogo: false }));
+    });
+  });
+}

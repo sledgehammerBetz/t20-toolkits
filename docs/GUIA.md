@@ -324,6 +324,21 @@ Na ficha de uma arma, armadura ou escudo, a aba de melhorias ganha a conta do pr
 
 ![Aba de melhorias do item](img/melhorias-aba-do-item.webp)
 
+### O que os encantos, materiais e inovações fazem sozinhos
+
+Com a automação de melhorias do item ligada:
+
+- **Na janela de ataque:** Anticriatura, Destruidora, Sagrada, Profana, Tumular, Assassina, Veloz e os encantos da Biblioteca de Arton aparecem como opção, com o custo em PM. Os que valem sempre já vêm marcados.
+- **No cartão depois do ataque:** Congelante, Corrosiva, Venenosa, Excruciante, Trovejante, Drenante, Sanguinária, Manáfaga, Vampírica e a Pena de kraken (no crítico) têm botão. O Toolkit cobra os PM, limita a uma vez por rodada e conta a duração.
+- **Armadura e escudo:** use o item, ou o botão **Ativar encantos** na aba de melhorias. Assustador, Hipnótico e Reluzente pedem o teste aos inimigos em alcance curto; Incandescente queima os adjacentes no início do seu turno; Relampejante devolve dano a quem ataca corpo a corpo; Alado cobra 1 PM por turno.
+- **Resistência:** Abascanto, Abençoado, madeira Tollon e couro de dragão somam o bônus só contra a fonte certa, quando o teste é pedido pelo cartão do Toolkit.
+- **Inovações** (Deuses de Arton): na aba de melhorias de armas de fogo e munições, até quatro. Quem tem Improvisar o Progresso ganha ali a melhoria até o fim da cena.
+- **Maldições:** Avarenta, Pró-Criatura, Frustrante, Acalentadora, Isenta, Mendicante, Preguiçosa, Hesitante, Indecisa, Bailarina, Desastrado, Cético e Modesto agem sozinhas. As outras são de interpretação e continuam como texto.
+
+### Defesas: ignorar o dano e ignorar a fonte
+
+Em **Painel do Mestre › Mais ferramentas › Defesas** (ou `game.t20Toolkit.dano.defesas()`), a janela mostra o que o Toolkit achou na ficha e deixa somar à mão. *Ignora só o dano de fogo* zera o dano, mas o resto do efeito acontece. *Ignora fogo* anula a fonte inteira, inclusive ficar em chamas. **Fortificação** é a chance de ignorar só o dano adicional de crítico e de Ataque Furtivo; o dano normal continua. Camuflagem e matéria vermelha rolam a chance de o ataque errar. O resultado de cada rolagem aparece na linha do alvo. A chave **Cálculo de dano completo**, nas Configurações do módulo, volta à conta do sistema.
+
 ## Encontros
 
 Só o mestre. À esquerda, as ameaças dos compêndios (e fichas de NPC arrastadas para cá) com filtros de ND, papel, tipo e fonte. À direita, o encontro: ND, dificuldade para o nível do grupo e XP. **Montar por estrutura** sugere criaturas para um ND alvo. Cada criatura pode virar **Chefe Final** ou **Bando**. Embaixo: colocar na cena, rolar tesouro, dar XP e salvar.

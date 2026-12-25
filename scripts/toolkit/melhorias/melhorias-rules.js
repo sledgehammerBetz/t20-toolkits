@@ -157,12 +157,13 @@ export function applyItemHomebrew(T20, { melhorias = [], encantos = [] } = {}) {
 
 /**
  * Põe as melhorias e encantos lidos dos compêndios (compendio-rules.js, parseCompendiumAugment) nas listas da aba de
- * melhorias do sistema (CONFIG.T20, objeto passado), tirando antes os que já estavam. Sem efeito automático (lembrete).
+ * melhorias do sistema (CONFIG.T20, objeto passado), tirando antes os que já estavam. `automated(id)`: o item do
+ * compêndio traz efeitos, que o Toolkit copia (efeitos-rules.js); os outros ficam como lembrete.
  * Resolve os pré-requisitos pelos nomes das opções da mesma lista. `loc` traduz os rótulos do sistema.
  * Devolve { forge: [{ key, label, cats, note, req, compendium }], forgeEnchants: [{ key, label, cats, note }],
  * enchantRequires: { [key]: req } }. `forgeEnchants`: encantos de esotéricos e acessórios, que não têm lista no sistema.
  */
-export function applyCompendiumAugments(T20, entries = [], loc = v => String(v ?? '')) {
+export function applyCompendiumAugments(T20, entries = [], loc = v => String(v ?? ''), automated = () => false) {
   const out = { forge: [], forgeEnchants: [], enchantRequires: {} };
   if (!T20 || typeof T20 !== 'object') return out;
   const drop = obj => { if (obj && typeof obj === 'object') for (const k of Object.keys(obj)) if (k.startsWith(COMPENDIUM_PREFIX)) delete obj[k]; };
@@ -176,7 +177,7 @@ export function applyCompendiumAugments(T20, entries = [], loc = v => String(v ?
     if (!name) continue;
     (T20[name] ??= {})[e.id] = e.name;
     (T20[`${name}Tooltips`] ??= {})[e.id] = [e.short, e.source].filter(Boolean).join(' — ');
-    if (U) for (const n of STATUS_SLOTS[cat]) if (U[n]) (U[n].status ??= {})[e.id] = 'MANUAL';
+    if (U) for (const n of STATUS_SLOTS[cat]) if (U[n]) (U[n].status ??= {})[e.id] = automated(e.id) ? 'DONE' : 'MANUAL';
   }
   for (const e of list) {
     const known = e.cats.flatMap(c => Object.entries(T20[SYSTEM_LISTS[e.kind]?.[c]] ?? {}).map(([key, label]) => ({ key, label: loc(label) })));
@@ -205,7 +206,8 @@ export function applyCompendiumAugments(T20, entries = [], loc = v => String(v ?
 export const WEAPON_ENCHANT_FX = Object.freeze({
   formidable: { ataque: 2, dano: 2 },
   magnificent: { ataque: 4, dano: 4 },
-  energy: { ataque: 4 },
+  energy: { ataque: 4, ignoraRD: 9999, tipo: 'essencia' },
+  lacerating: { critico: 10 },
   keen: { keen: true },
   flaming: { dice: '1d6[fogo]' },
   frost: { dice: '1d6[frio]' },
@@ -258,6 +260,8 @@ export function enchantChanges(cat, enchants = [], { crit = 20 } = {}) {
     if (atk) use.push(change('ataque', atk));
     if (dmg) use.push(change('dano', dmg));
     for (const f of fx) if (f.dice) use.push(change('dano', f.dice));
+    for (const f of fx) if (f.critico && !enchants.includes('lancinating')) use.push(change('danoCritico', f.critico));
+    for (const f of fx) if (f.ignoraRD) use.push(change('ignoraRD', f.ignoraRD), change('tipoDano', f.tipo, 5));
     const range = 21 - (Number(crit) || 20);
     if (fx.some(f => f.keen) && range > 0) use.push(change('criticoM', -range));
   }
@@ -394,6 +398,9 @@ export function materialChanges(cat, material, { breath = '' } = {}) {
     case 'bib-tixonessica':
       if (cat === 'traje') actor.push(change('system.attributes.defesa.bonus', 2));
       break;
+    case 'rainbow-metal':
+      if (weapon) options.push({ id: 'arco-iris', label: 'Metal arco-íris: +1 do elemento a que o alvo é vulnerável', changes: [change('dano', '1[perda]')], custo: '', spell: false });
+      break;
     default:
   }
   return { use, actor, options };
@@ -433,7 +440,7 @@ export function materialNotes(cat, material) {
   switch (material) {
     case 'ruby-steel':
       if (weapon) out.push('Aço-rubi: ignora a imunidade a crítico de lefeu.');
-      if (armor) out.push(`Aço-rubi: ${cat === 'pesada' ? '50% (qualquer valor par em qualquer dado)' : '25% (1 em 1d4)'} de chance de ignorar o dano extra de acertos críticos e ataques furtivos (cumulativo com escudo/armadura).`);
+      if (armor) out.push(`Aço-rubi: ${cat === 'pesada' ? '50% (qualquer valor par em qualquer dado)' : '25% (1 em 1d4)'} de chance de ignorar o dano extra de acertos críticos e ataques furtivos (cumulativo com escudo/armadura; o Toolkit rola).`);
       if (eso) out.push('Aço-rubi: a magia também ignora as imunidades a dano de lefeu.');
       break;
     case 'dark-wood':
@@ -447,7 +454,7 @@ export function materialNotes(cat, material) {
       break;
     case 'kaiju-plating':
       if (weapon) out.push('Couraça de kaiju: 2 PM para ignorar um efeito do alvo que reduz o dano do ataque (como Durão), exceto RD.');
-      if (armor) out.push('Couraça de kaiju: a RD é "/mágico": ataques mágicos a ignoram (desconte à mão).');
+      if (armor) out.push('Couraça de kaiju: a RD é "/mágico": ataques mágicos a ignoram (automático).');
       if (eso) out.push('Couraça de kaiju: 2 PM para ignorar efeitos dos alvos que reduzem o dano da magia (como Durão ou Evasão), exceto RD e passar no teste.');
       break;
     case 'bulette-leather':
@@ -466,13 +473,13 @@ export function materialNotes(cat, material) {
       if (weapon) out.push('Lanajuste: ignora penalidades por combate submerso; devotos do Oceano podem usar.');
       break;
     case 'kraken-feather':
-      if (weapon) out.push('Pena de kraken: no acerto crítico, o dano aumenta dois passos (antes de multiplicar).');
-      if (armor) out.push(`Pena de kraken: quem erra um ataque corpo a corpo contra você perde ${cat === 'pesada' ? 10 : 5} PV.`);
+      if (weapon) out.push('Pena de kraken: no acerto crítico, o cartão do ataque traz o botão do dano dois passos maior.');
+      if (armor) out.push(`Pena de kraken: quem erra um ataque corpo a corpo contra você perde ${cat === 'pesada' ? 10 : 5} PV (automático).`);
       if (eso) out.push('Pena de kraken: bônus numéricos do item aumentam em +1.');
       break;
     case 'silver':
       if (weapon) out.push('Prata: conta como mágica para atacar espíritos e mortos-vivos.');
-      if (armor) out.push(`Prata: RD ${cat === 'pesada' ? 10 : 5} contra dano de espíritos e mortos-vivos.`);
+      if (armor) out.push(`Prata: RD ${cat === 'pesada' ? 10 : 5} contra dano de espíritos e mortos-vivos (automático).`);
       out.push('Prata pode ser combinada com um segundo material (cada um conta como uma melhoria).');
       break;
     case 'razza-chitin':
@@ -503,7 +510,7 @@ export function materialNotes(cat, material) {
       break;
     case 'red-matter':
       if (weapon) out.push('Matéria vermelha: lefou e lefeu são imunes ao dano extra e à perda de vida.');
-      if (armor) out.push(`Matéria vermelha: ${cat === 'pesada' ? '25%' : '10%'} de chance de falha para cada ataque contra você (cumulativas; lefeu ignoram).`);
+      if (armor) out.push(`Matéria vermelha: ${cat === 'pesada' ? '25%' : '10%'} de chance de falha para cada ataque contra você (cumulativas; lefeu ignoram; o Toolkit rola).`);
       if (eso) out.push('Matéria vermelha: você e todos os inimigos em alcance curto sofrem −2 em testes de resistência contra efeitos mágicos.');
       break;
     default:
@@ -519,7 +526,8 @@ export const automatedMaterial = (cat, material) => {
 
 /** Matéria vermelha: quem acerta com a arma perde 1 PV (JdA p. 167). */
 export const MATERIAL_CHAT = Object.freeze({
-  'red-matter': Object.freeze({ action: 'perderpv', label: 'Perder 1 PV', pm: 0, self: true, loss: 1, when: 'acerto', note: 'Matéria vermelha: se acertou, você perde 1 PV (lefou e lefeu não perdem).' })
+  'red-matter': Object.freeze({ action: 'perderpv', label: 'Perder 1 PV', pm: 0, self: true, loss: 1, when: 'acerto', note: 'Matéria vermelha: se acertou, você perde 1 PV (lefou e lefeu não perdem).' }),
+  'kraken-feather': Object.freeze({ action: 'kraken', label: 'Rolar o dano maior', pm: 0, self: true, kraken: true, when: 'critico', note: 'Pena de kraken: no crítico, o dano da arma sobe dois passos. O Toolkit rola os dados novos e aplica a diferença.' })
 });
 
 /* ---------- encantos com ação no chat (fase c) ---------- */
@@ -540,6 +548,16 @@ export const CHAT_ENCHANTS = Object.freeze({
   draining: Object.freeze({ action: 'drenar', label: 'Drenar', pm: 0, formula: '2d10', status: 'fraco', when: 'critico', note: 'Acerto crítico em criatura viva: ela fica fraca e você ganha PV temporários.' }),
   bloodthirsty: Object.freeze({ action: 'sangrar', label: 'Sangrar', pm: 0, status: 'sangrando', when: 'acerto', note: 'Criatura viva atingida fica sangrando.' }),
   // Fase d (JdA p. 335 e duração sustentada, p. 227).
+  frost: Object.freeze({ action: 'congelar', label: 'Congelar', pm: 2, rodada: true, status: 'enredado', dura: '1 rodada', when: 'acerto', note: 'Se acertou: a vítima fica enredada por 1 rodada.' }),
+  corrosive: Object.freeze({ action: 'corroer', label: 'Corroer', pm: 2, rodada: true, atraso: '4d4[acido]', when: 'acerto', aplicar: 'Aplicar o ácido', note: 'Se acertou: 4d4 de ácido no início do próximo turno da vítima.' }),
+  poisonous: Object.freeze({ action: 'envenenar', label: 'Envenenar', pm: 2, rodada: true, veneno: Object.freeze({ name: 'Arma venenosa', formula: '1d12', rounds: 3 }), when: 'acerto', aplicar: 'Aplicar o veneno', note: 'Se acertou: envenenada, perde 1d12 PV por rodada durante 3 rodadas.' }),
+  excruciating: Object.freeze({ action: 'excruciar', label: 'Dor', pm: 0, status: 'fraco', pior: 'debilitado', when: 'acerto', note: 'Criatura viva atingida fica fraca; se já estava, debilitada.' }),
+  thundering: Object.freeze({ action: 'trovejar', label: 'Trovão', pm: 0, self: true, resiste: Object.freeze({ key: 'fort', status: 'atordoado', dura: '1 rodada', marca: 'trovejante' }), when: 'critico', note: 'Acerto crítico: Fortitude ou atordoada por 1 rodada. Quem passa não é mais atordoado por este efeito na cena.' }),
+  'bib-manafaga': Object.freeze({ action: 'sugar', label: 'Sugar mana', pm: 0, self: true, resiste: Object.freeze({ key: 'vont', marca: 'manafaga' }), when: 'acerto', note: 'Se acertou: Vontade ou o alvo perde 1d4 PM e você recebe 1 PM temporário.' }),
+  'bib-brumosa': Object.freeze({ action: 'nevoa', label: 'Névoa', pm: 0, self: true, proprio: Object.freeze({ nome: 'Brumosa: camuflagem leve', dura: '1 rodada', changes: Object.freeze([['flags.t20-toolkit.def.camuflagem', 'leve', 5]]) }), when: 'acerto', note: 'Se acertou: camuflagem leve por 1 rodada.' }),
+  'bib-cuidadora': Object.freeze({ action: 'cuidar', label: 'Proteger', pm: 0, self: true, proprio: Object.freeze({ nome: 'Cuidadora', dura: '1 rodada', changes: Object.freeze([['system.attributes.defesa.bonus', '2', 2]]) }), when: 'sempre', note: 'Se errou: +2 na Defesa por 1 rodada.' }),
+  'bib-vampirica': Object.freeze({ action: 'vampirar', label: 'Recuperar os PV', pm: 0, self: true, cura: 'trevas', when: 'usada', usada: 'vampirica', note: 'Se acertou: você recupera PV igual ao dano de trevas do encanto.' }),
+  'bib-sepulcral': Object.freeze({ action: 'sepultar', label: 'Impedir a cura', pm: 0, marca: Object.freeze({ nome: 'Sepulcral: não recupera PV', dura: '1d4 rodadas' }), when: 'usada', usada: 'tumular', aplicar: 'Aplicar', note: 'Usou o Tumular e acertou: a criatura não recupera PV por 1d4 rodadas.' }),
   dancing: Object.freeze({ action: 'dancar', label: 'Fazer dançar', pm: 1, self: true, when: 'sempre', note: 'Ação de movimento: a arma flutua e ataca uma criatura em alcance curto, com as suas estatísticas. Sustentada: 1 PM no início de cada turno seu.' }),
   caster: Object.freeze({ action: 'soltar', label: 'Soltar a magia', pm: 0, self: true, when: 'guardada', note: 'Se acertou: ação livre, sem pagar o custo; o alvo é a criatura atingida (ou o ponto de origem da área).' })
 });
@@ -548,10 +566,10 @@ export const CHAT_ENCHANTS = Object.freeze({
  * Ações que o ataque oferece: [{ key, ...CHAT_ENCHANTS[key] }]. Drenante só no crítico; Conjuradora só com magia
  * guardada. O material da arma entra no fim (MATERIAL_CHAT, chave = a do material).
  */
-export function chatEnchantActions(enchants = [], { crit = false, stored = false, material = '' } = {}) {
-  const ok = k => CHAT_ENCHANTS[k] && (CHAT_ENCHANTS[k].when !== 'critico' || crit) && (CHAT_ENCHANTS[k].when !== 'guardada' || stored);
+export function chatEnchantActions(enchants = [], { crit = false, stored = false, material = '', usados = '' } = {}) {
+  const ok = k => CHAT_ENCHANTS[k] && (CHAT_ENCHANTS[k].when !== 'critico' || crit) && (CHAT_ENCHANTS[k].when !== 'guardada' || stored) && (CHAT_ENCHANTS[k].when !== 'usada' || usados.includes(CHAT_ENCHANTS[k].usada));
   const out = enchants.filter(ok).map(k => ({ key: k, ...CHAT_ENCHANTS[k] }));
-  if (MATERIAL_CHAT[material]) out.push({ key: material, ...MATERIAL_CHAT[material] });
+  if (MATERIAL_CHAT[material] && (MATERIAL_CHAT[material].when !== 'critico' || crit)) out.push({ key: material, ...MATERIAL_CHAT[material] });
   return out;
 }
 

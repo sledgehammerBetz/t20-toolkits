@@ -15,6 +15,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, actorPowers, fold } from '../core/t20.js';
+import { applyRolls, chanceForMessage, chanceText, ignoresMessage, ignoresStatus, saveBonusAgainst } from '../combate/dano-actions.js';
 import { isActiveGM, registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
 import { hookName, d20Info } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
@@ -195,6 +196,16 @@ export async function requestSaveFromMessage(message = null, { alvos = null } = 
 
 const tokenActor = async uuid => docActor(await fromUuid(uuid));
 
+/** Soma um bônus com nome a uma rolagem já feita. */
+async function addTerm(roll, { label, value }) {
+  const { OperatorTerm, NumericTerm } = foundry.dice.terms;
+  const op = new OperatorTerm({ operator: '+' }), n = new NumericTerm({ number: value, options: { flavor: label } });
+  for (const t of [op, n]) t._evaluated = true;
+  roll.terms.push(op, n);
+  roll._formula = roll.constructor.getFormula(roll.terms);
+  roll._total = roll._evaluateTotal();
+}
+
 /** Rola a resistência de um alvo do pedido pela rolagem do sistema e manda o total ao mestre. */
 export async function rollSave(messageId, targetId, event = null) {
   const message = game.messages.get(messageId);
@@ -208,6 +219,13 @@ export async function rollSave(messageId, targetId, event = null) {
   if (!actor.isOwner) { ui.notifications.warn(`Só o dono de ${target.name} (ou o mestre) rola esta resistência.`); return null; }
   const roll = await actor.rollPericia(r.key, { message: false, event: { shiftKey: !!event?.shiftKey } });
   if (!roll) return null;
+  // O bônus depende da fonte (magia, necromancia, frio...), que a janela da perícia não conhece: entra na rolagem pronta.
+  const against = saveBonusAgainst(actor, game.messages.get(r.origin), r.key);
+  if (against.dois) {
+    const die = roll.dice?.[0], again = await new Roll('1d20').evaluate(), diff = again.total - (Number(die?.total) || 0);
+    if (die?.faces === 20 && diff > 0) { Object.assign(die.results.find(x => x.active) ?? {}, { result: again.total }); roll._total = roll._evaluateTotal(); }
+  }
+  for (const b of against.bonus) await addTerm(roll, b);
   const natural = d20Info(roll)?.natural ?? null;
   const doc = await fromUuid(target.uuid);
   const token = doc?.documentName === 'Actor' ? undefined : doc;
@@ -263,7 +281,8 @@ async function applyEffects(actor, origin, sourceUuid) {
       data.origin ??= sourceUuid || null;
       return data;
     });
-    if (!group.length) continue;
+    // Quem ignora fogo ou veneno não recebe a condição que vem deles.
+    if (!group.length || group.some(g => (g.statuses ?? []).some(id => ignoresStatus(actor, id)))) continue;
     await actor.createEmbeddedDocuments('ActiveEffect', group);
     n += group.length;
   }
@@ -290,12 +309,15 @@ async function applyNow(messageId, targetId, choice = {}, user = game.user) {
   const actor = await tokenActor(target.uuid);
   if (!actor) throw new Error(`${target.name} não está mais na cena.`);
   const origin = game.messages.get(r.origin) ?? null;
+  const chance = origin && (mult > 0 || fx) ? chanceForMessage(origin, actor) : null;
+  const ignored = ignoresMessage(actor, origin) || (chance?.falhou ? chanceText(chance) : '');
+  if (ignored) ui.notifications.info(`${target.name}: ${chance?.falhou ? ignored : `ignora ${ignored}`}. Nada foi aplicado.`);
   if (mult > 0) {
     const rolls = damageRolls(origin);
     if (!rolls.length) ui.notifications.warn('O cartão do item não tem mais a rolagem de dano; aplique o dano à mão.');
-    for (const roll of rolls) await actor.applyDamageV2(roll, mult);
+    if (!ignored) await applyRolls(actor, rolls, mult, { chance });
   }
-  const added = fx ? await applyEffects(actor, origin, r.item || r.source) : 0;
+  const added = fx && !ignored ? await applyEffects(actor, origin, r.item || r.source) : 0;
   const applied = { damage: mult > 0 && damageRolls(origin).length ? mult : 0, effects: added > 0 };
   await message.update({ [`flags.${MODULE_ID}.==${SAVE_FLAG}`]: withApplied(r, targetId, applied) });
   emit('saveApplied', { message, request: r, target, actor, applied, writer: true });
