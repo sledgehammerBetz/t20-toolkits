@@ -29,7 +29,7 @@ export function weaponEnchantOptions(enchants = [], ctx = {}) {
   if (has('destructive')) out.push(use('enc-destructive', 'Destruidora: +2 no ataque e +2d8 contra construto ou objeto', [add('ataque', 2), add('dano', '2d8')]));
   if (has('holy')) out.push(use('enc-holy', 'Sagrada: +2d8 contra criatura maligna ou devoto do Mal', [add('dano', '2d8')]));
   if (has('unholy')) out.push(use('enc-unholy', 'Profana: +2d8 contra criatura bondosa ou devoto do Bem', [add('dano', '2d8')]));
-  if (has('sepulchral')) out.push(use('enc-sepulchral', 'Tumular: +1d8 de trevas a mais; você sofre 1d8 (1 vez por rodada)', [add('dano', '1d8[trevas]')], { custo: '2' }));
+  if (has('sepulchral')) out.push(use('enc-sepulchral', 'Tumular: +1d8 de trevas a mais; você perde 1d8 PV (1 vez por rodada)', [add('dano', '1d8[trevas]')], { custo: '2' }));
   if (has('speed')) out.push(use('enc-speed', ctx.ataqueExtra ? 'Veloz: Ataque Extra custa −1 PM' : 'Veloz: Ataque Extra com esta arma', [], { custo: ctx.ataqueExtra ? '-1' : '2' }));
   if (has('assassin') && /d6/i.test(ctx.furtivo ?? '')) {
     const d8 = String(ctx.furtivo).replace(/d6/gi, 'd8');

@@ -18,6 +18,10 @@ import { toolkitDialog } from '../ui/dialog.js';
 import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
 import { isSpecificMagic } from '../fabricacao/forja-actions.js';
 import { isEquipped } from '../melhorias/acessorios.js';
+import { tokenDistance } from '../poderes/aura-actions.js';
+import { getTableRules } from '../core/table-rules.js';
+import { gearRD, stackFix } from './acumulo-rules.js';
+import { effectItem, gearGeneralRD, gearTotals } from './acumulo-actions.js';
 import {
   DAMAGE_TYPES, SOURCE_TAGS, tagLabel, readTerms, markTerms, readDefenses, fortTotal, missChances, rollChances, chanceText,
   sourceTags, ignoresSource, ignoresCondition, resolveDamage
@@ -25,6 +29,11 @@ import {
 
 export const SETTING_DAMAGE = 'danoCompleto';
 export const DEFENSES_FLAG = 'defesas';
+/** Quanto dos PV que faltam foi tirado por dano não letal. */
+const NONLETHAL_FLAG = 'pvNaoLetal';
+export const nonLethalOf = actor => Math.max(0, Number(actor?.flags?.[MODULE_ID]?.[NONLETHAL_FLAG]) || 0);
+const tokenOf = actor => actor?.token ?? actor?.getActiveTokens?.(true, true)?.[0] ?? null;
+const originType = e => { try { return e.origin ? fromUuidSync(e.origin)?.type ?? '' : ''; } catch { return ''; } };
 /** Chave dos dados do ataque nas opções da rolagem. */
 const CTX = 't20tk';
 
@@ -46,29 +55,46 @@ const d100 = () => 1 + Math.floor((CONFIG.Dice?.randomUniform?.() ?? Math.random
 const powers = actor => [...(actor?.items ?? [])].filter(i => i.type === 'poder');
 const tormentaCount = actor => powers(actor).filter(p => fold(p.system?.subtipo) === 'tormenta').length;
 
-/** Lefeu, lefou e aberrantes (matéria vermelha e aço-rubi os tratam à parte). */
+/** Lefeu, lefou e aberrantes: imunes ao dano extra da matéria vermelha (JdA p. 167). */
 export function isAberrant(actor) {
   if (!actor) return false;
   const names = [actor.name, actor.system?.detalhes?.raca, ...[...(actor.items ?? [])].filter(i => i.type === 'raca' || /imunidades aberrantes/.test(fold(i.name))).map(i => i.name)];
   return names.some(n => /\b(?:lefeu|lefou|aberrantes?)\b/.test(fold(n)));
 }
 
+/** Lefeu de verdade, sem os lefou: só eles ignoram a chance de falha da matéria vermelha e perdem as imunidades para o aço-rubi. */
+export const isLefeu = actor => isAberrant(actor) && ![actor.name, actor.system?.detalhes?.raca, ...[...(actor.items ?? [])].filter(i => i.type === 'raca').map(i => i.name)].some(n => /\blefou\b/.test(fold(n)));
+
 const manualOf = actor => actor?.flags?.[MODULE_ID]?.[DEFENSES_FLAG] ?? {};
+
+/** Tipos de dano a que os efeitos do item dão imunidade (Fonte Elemental). */
+const elementsOf = item => [...(item.effects ?? [])].filter(e => !e.disabled).flatMap(e => [...(e.changes ?? [])]).map(c => /resistencias\.(\w+)\.imunidade$/.exec(c.key ?? '')?.[1]).filter(Boolean);
+
+/** RD contra o próximo dano (esotérico de casco de monstro): sai no primeiro dano sofrido. */
+export const NEXT_HIT = 'rdProximoDano';
+const nextHitEffects = actor => [...(actor?.effects ?? [])].filter(e => !e.disabled && e.flags?.[MODULE_ID]?.[NEXT_HIT]);
 
 /** Defesas de um personagem agora (saída de readDefenses). */
 export function defensesOf(actor) {
   if (!actor) return readDefenses();
+  const rd = gearGeneralRD(actor), next = nextHitEffects(actor);
   const items = [...(actor.items ?? [])].filter(i => ['poder', 'equipamento', 'arma'].includes(i.type)).map(i => {
     const cat = i.type === 'equipamento' ? forgeCategory(i) : null;
     const st = cat ? currentUpgrades(i) : { material: '', enchants: [] };
-    return { name: i.name, type: i.type, equipped: isEquipped(i), cat, material: st.material, enchants: st.enchants, text: actor.type === 'npc' && i.type === 'poder' ? plainText(i.system?.description?.value) : '' };
+    return { name: i.name, type: i.type, equipped: isEquipped(i), cat, material: st.material, enchants: st.enchants, rd: rd.get(i.id) ?? 0, proxima: Math.max(0, ...next.filter(e => effectItem(actor, e) === i).map(e => Number(e.flags[MODULE_ID][NEXT_HIT]) || 0)), text: actor.type === 'npc' && i.type === 'poder' ? plainText(i.system?.description?.value) : '', imunes: fold(i.name).startsWith('fonte elemental') ? elementsOf(i) : [] };
   });
   const effects = [...(actor.appliedEffects ?? actor.effects ?? [])].filter(e => !e.disabled && !e.flags?.tormenta20?.onuse)
-    .map(e => ({ name: e.name, changes: e.changes ?? [] }));
-  return readDefenses({
+    .map(e => ({ name: e.name, changes: e.changes ?? [], magia: /magias?\b/.test(e.origin ?? '') || originType(e) === 'magia' }));
+  const def = readDefenses({
     items, effects, statuses: [...(actor.statuses ?? [])], ic: [...(actor.system?.tracos?.ic?.value ?? [])],
-    tormenta: tormentaCount(actor), npc: actor.type === 'npc', manual: manualOf(actor)
+    tormenta: tormentaCount(actor), npc: actor.type === 'npc', texto: plainText(actor.system?.detalhes?.resistencias ?? ''), manual: manualOf(actor)
   });
+  // Mesa sem a regra do melhor item: os itens contam como um só, somados.
+  if (def.rdItens.length > 1 && !getTableRules().itemStack) {
+    const sum = k => def.rdItens.reduce((n, r) => n + r[k], 0);
+    def.rdItens = [{ label: def.rdItens.map(r => r.label).join(' + '), total: sum('total'), kaiju: sum('kaiju'), prata: sum('prata'), proxima: sum('proxima') }];
+  }
+  return def;
 }
 
 /* ---------- dados do ataque na rolagem ---------- */
@@ -79,11 +105,12 @@ const SMELL = i => ['poder', 'raca'].includes(i.type) && (fold(i.name) === 'faro
 /** O que o ataque tem de especial: { mágico, camuflagem ignorada, crítico contra lefeu... }. */
 export function attackContext(actor, item, message = null) {
   const st = item && forgeCategory(item) ? currentUpgrades(item) : { material: '', enchants: [] };
+  const piedosa = st.enchants.includes('merciful') && !item.flags?.[MODULE_ID]?.piedosaOff;
   const used = (message?.flags?.tormenta20?.onUseEffects ?? []).map(u => fold(u?.description)).join('|');
   const name = fold(item?.name);
   const weapon = item?.type === 'arma';
   const tags = sourceTags(item);
-  const naoletal = weapon && (st.enchants.includes('merciful') || /\bbrando\b/.test(used)
+  const naoletal = weapon && (piedosa || /\bbrando\b/.test(used)
     || (name.startsWith('ataque desarmado') && !hasPower(actor, 'Estilo Desarmado') && !hasPower(actor, 'Briga')));
   if (naoletal) tags.push('naoletal');
   return {
@@ -93,7 +120,9 @@ export function attackContext(actor, item, message = null) {
     materia: st.material === 'red-matter',
     converte: weapon && st.enchants.includes('energy') ? 'essencia' : '',
     maldicoes: weapon ? [...(item?.flags?.[MODULE_ID]?.maldicoes ?? [])] : [], contraTipo: item?.flags?.[MODULE_ID]?.maldicaoTipo ?? '',
+    incorporeo: !!(actor && item?.type === 'arma' && defensesOf(actor).incorporeo),
     contra: actor?.system?.detalhes?.tipo ?? '',
+    danoLefeu: item?.type === 'magia' && used.includes('aco-rubi'),
     critLefeu: weapon && (st.material === 'ruby-steel' || name.startsWith('katana da determinacao') || /destruir anticriacao/.test(used)),
     ignoraImunidade: IGNORES_ALL.test(name) || [...(actor?.effects ?? [])].some(e => !e.disabled && fold(e.name).startsWith('trazemos a luz')) ? ['critico'] : [],
     atk: {
@@ -102,7 +131,7 @@ export function attackContext(actor, item, message = null) {
       faro: [...(actor?.items ?? [])].some(SMELL),
       reduzCamuflagem: (weapon && item.system?.proposito === 'disparo' && hasPower(actor, 'Arquearia de Lariandhas') ? 20 : 0) + (hasPower(actor, 'Visão Noturna') ? 10 : 0),
       cego: !!actor?.statuses?.has?.('cego'),
-      aberrante: isAberrant(actor),
+      lefeu: isLefeu(actor),
       repete: hasPower(actor, 'Sentidos Aguçados') || hasPower(actor, 'Olhos do Vigia')
     }
   };
@@ -151,10 +180,17 @@ const partsOf = (rolls, type) => rolls.flatMap(r => {
   return ctx.converte ? parts.map(p => (p.type in DAMAGE_TYPES || p.type === 'dano' ? { ...p, type: ctx.converte } : p)) : parts;
 });
 
+/** Faro só vale em alcance curto (JdA p. 229). Sem os dois tokens em cena, vale. */
+function nearBy(uuid, target) {
+  const doc = uuid ? fromUuidSync(uuid) : null, a = tokenOf(doc?.actor ?? doc), b = tokenOf(target);
+  return !a || !b || a.parent !== b.parent || tokenDistance(a, b) <= 9.01;
+}
+
 /** Rola as chances de um alvo contra as rolagens dadas; null quando nada se aplica. */
 export function chanceFor(actor, ctx, { extra = false } = {}) {
-  const def = defensesOf(actor);
-  const c = rollChances({ def, atk: ctx.atk ?? {}, ataque: !!ctx.arma, extra: extra && !forcedCrit(actor, ctx).length, repete: !!ctx.atk?.repete }, d100);
+  const def = defensesOf(actor), atk = { ...(ctx.atk ?? {}) };
+  if (atk.faro) atk.faro = nearBy(ctx.ator, actor);
+  const c = rollChances({ def, atk, ataque: !!ctx.arma, extra, forcado: forcedCrit(actor, ctx).length > 0, repete: !!ctx.atk?.repete }, d100);
   return c.falhas.length || c.fort ? c : null;
 }
 
@@ -183,7 +219,7 @@ function chanceOnApply(actor, ctx, parts) {
 
 /* ---------- calcular e aplicar ---------- */
 
-const forcedCrit = (actor, ctx) => [...(ctx.ignoraImunidade ?? []), ...(ctx.critLefeu && isAberrant(actor) ? ['critico'] : [])];
+const forcedCrit = (actor, ctx) => [...(ctx.ignoraImunidade ?? []), ...(ctx.critLefeu && isLefeu(actor) ? ['critico'] : [])];
 
 function compute(actor, rolls, mult, { type = 'dano', chance } = {}) {
   const ctx = rolls.find(r => r.options?.[CTX])?.options[CTX] ?? {};
@@ -192,7 +228,7 @@ function compute(actor, rolls, mult, { type = 'dano', chance } = {}) {
   const out = resolveDamage({
     parts, mult, resistencias: actor.system?.tracos?.resistencias ?? {}, def: defensesOf(actor),
     rdIgnorada: Math.max(0, ...rolls.map(r => Math.abs(Number(r.options?.rd) || 0))),
-    ctx: { ...ctx, magico, ignoraImunidade: forcedCrit(actor, ctx), aberrante: isAberrant(actor) },
+    ctx: { ...ctx, magico, ignoraImunidade: forcedCrit(actor, ctx), ignoraDanoImune: !!ctx.danoLefeu && isLefeu(actor), aberrante: isAberrant(actor) },
     chance: chance === undefined && mult > 0 ? chanceOnApply(actor, ctx, parts) : chance ?? null
   });
   // Maldições da arma: Avarenta arredonda o dano para o múltiplo de 10; Pró-Criatura cura o tipo escolhido.
@@ -219,13 +255,20 @@ async function commit(actor, out, ctx, mult) {
   const { pv, pm } = actor.system.attributes;
   const loss = out.damage + out.loss;
   const temp = Math.min(Number(pv.temp) || 0, loss);
+  const cur = Number(pv.value) || 0, min = Number(pv.min) || 0, now = Math.clamp(cur + out.heal - (loss - temp), pv.min, pv.max);
   const updates = {
     'system.attributes.pv.temp': (Number(pv.temp) || 0) - temp + out.tempHP,
-    'system.attributes.pv.value': Math.clamp(pv.value + out.heal - (loss - temp), pv.min, pv.max),
+    'system.attributes.pv.value': now,
     'system.attributes.pm.temp': (Number(pm.temp) || 0) + out.tempMP,
     'system.attributes.pm.value': Math.clamp(pm.value + out.manaGain, pm.min, pm.max)
   };
-  await actor.update(updates, ctx.naoletal && loss > 0 ? { t20tkNaoLetal: true } : {});
+  // Quanto dos PV perdidos foi por dano não letal (JdA p. 236). Letal além do mínimo de PV come a parte não letal.
+  const soft = nonLethalOf(actor), over = Math.max(0, min - (cur + out.heal - (loss - temp)));
+  const next = ctx.naoletal ? soft + Math.max(0, cur - now) : Math.max(0, soft - over);
+  if (next !== soft) updates[`flags.${MODULE_ID}.${NONLETHAL_FLAG}`] = next;
+  await actor.update(updates);
+  const spent = mult > 0 && !out.missed && out.raw > 0 ? nextHitEffects(actor).map(e => e.id) : [];
+  if (spent.length) await actor.deleteEmbeddedDocuments('ActiveEffect', spent);
   const card = Object.fromEntries(Object.entries(out.byType).map(([k, v]) => [k, { value: v, vuln: 0, rd: 0, final: v }]));
   await actor.displayDamageCard?.(card, { damage: out.damage, loss: out.loss, heal: out.heal, tempHP: out.tempHP, mana: 0, manaGain: out.manaGain, tempMP: out.tempMP }, mult);
 }
@@ -315,7 +358,26 @@ export function saveBonusAgainst(actor, message, key) {
   const ids = (message.flags?.tormenta20?.effects ?? []).flat().flatMap(e => [...(e?.statuses ?? [])]);
   const tags = [...sourceTags(item), ...(rolls[0]?.options?.[CTX]?.tags ?? []), ...ids.map(i => sources[i]).filter(Boolean)];
   const items = [...(actor?.items ?? [])].filter(i => forgeCategory(i) && isEquipped(i) && i.system?.enableAutoUpgrades).map(i => ({ cat: forgeCategory(i), ...currentUpgrades(i) }));
-  return saveBonuses(items, { tags, types: partsOf(rolls).map(p => p.type), key });
+  const out = saveBonuses(items, { tags, types: partsOf(rolls).map(p => p.type), key });
+  if (tags.some(t => ['magico', 'arcano', 'divino'].includes(t)) && redMatterNear(actor)) out.bonus = [...out.bonus, { label: 'Matéria vermelha (esotérico)', value: -2 }];
+  return out;
+}
+
+/** Usa, ou tem inimigo em alcance curto que usa, um esotérico de matéria vermelha (JdA p. 167). */
+function redMatterNear(actor) {
+  const holds = a => [...(a?.items ?? [])].some(i => i.system?.enableAutoUpgrades && isEquipped(i) && forgeCategory(i) === 'esoterico' && currentUpgrades(i).material === 'red-matter');
+  if (holds(actor)) return true;
+  const me = tokenOf(actor), neutral = CONST.TOKEN_DISPOSITIONS.NEUTRAL;
+  if (!me || me.disposition === neutral) return false;
+  return [...(me.parent?.tokens ?? [])].some(t => t.id !== me.id && t.actor && t.disposition !== neutral && t.disposition !== me.disposition && holds(t.actor) && tokenDistance(me, t) <= 9.01);
+}
+
+/** Nome de uma chave de acumulo-rules.js. */
+function stackLabel(key) {
+  const rd = /resistencias\.(\w+)\./.exec(key)?.[1], skill = /pericias\.(\w+)\.bonus$/.exec(key)?.[1];
+  if (rd) return rd === 'dano' ? 'RD' : `Redução de ${tagLabel(rd)}`;
+  if (skill) { const p = CONFIG.T20?.pericias?.[skill]; return game.i18n.localize(typeof p === 'string' ? p : p?.label ?? skill); }
+  return key.includes('defesa') ? 'Defesa de acessórios' : 'Testes de resistência';
 }
 
 /** Resumo das defesas em linhas [rótulo, texto]. */
@@ -328,8 +390,17 @@ export function defenseLines(actor) {
   if (ig.length) out.push(['Ignora a fonte inteira', ig.map(([k, why]) => `${tagLabel(k)} (${why})`).join(', ')]);
   const zero = Object.entries(DAMAGE_TYPES).filter(([k]) => d.semDano[k] || actor?.system?.tracos?.resistencias?.[k]?.imunidade).map(([, l]) => l);
   if (zero.length) out.push(['Ignora só o dano de', zero.join(', ')]);
-  if (d.rdMagica) out.push(['RD que ataque mágico ignora', String(d.rdMagica)]);
-  for (const r of d.rdContra) out.push([`RD ${r.value}`, r.label]);
+  if (d.incorporeo) out.push(['Incorpóreo', 'só armas mágicas o atingem']);
+  for (const [k, why] of Object.entries(d.cura)) out.push(['Dano mágico vira cura', `${tagLabel(k)}, metade (${why})`]);
+  if (nonLethalOf(actor)) out.push(['PV perdidos por dano não letal', String(nonLethalOf(actor))]);
+  const magic = d.rdMagica + Math.max(0, -gearRD(d.rdItens, { magico: true }));
+  if (magic) out.push(['RD que ataque mágico ignora', String(magic)]);
+  for (const r of d.rdItens) {
+    if (r.prata) out.push([`RD ${r.prata}`, `${r.label} (prata): contra espíritos e mortos-vivos`]);
+    if (r.proxima) out.push([`RD ${r.proxima}`, `${r.label}: contra o próximo dano`]);
+  }
+  const lost = Object.entries(getTableRules().itemStack ? stackFix(gearTotals(actor)) : {}).filter(([, v]) => v < 0);
+  if (lost.length) out.push(['Itens que não somam', lost.map(([k, v]) => `${stackLabel(k)} ${v}`).join(', ') + ' (vale o melhor item, JdA p. 226)']);
   return out;
 }
 
@@ -361,6 +432,31 @@ export async function openDefenses(actor) {
   return setDefenses(actor, { fortificacao: get('fortificacao'), falha: get('falha'), falhaTudo: get('falhaTudo'), rdMagica: get('rdMagica'), camuflagem: get('camuflagem'), ignora: on('ignora'), semDano: on('semDano') });
 }
 
+/* ---------- aprimoramentos de magia que mudam a defesa ---------- */
+
+/** Magia → [aprimoramento usado, mudança que o efeito dela ganha]. */
+const AUGMENTED = Object.freeze({
+  'camuflagem ilusoria': [/camuflagem leve para 50%/, 'camuflagem', 'densa'],                 // JdA p. 183
+  'ossos de adamante': [/fortificacao para 50%/, 'fortificacao', '50']                          // Heróis de Arton p. 254
+});
+function augmentDefenses(message, item) {
+  const def = item?.type === 'magia' ? AUGMENTED[fold(item.name)] : null;
+  if (!def || !(message.flags.tormenta20.onUseEffects ?? []).some(u => def[0].test(fold(u?.description)))) return;
+  const key = `flags.${MODULE_ID}.def.${def[1]}`;
+  const patch = e => (Array.isArray(e) ? e.map(patch) : fold(e?.name).startsWith(fold(item.name)) ? { ...e, changes: [...(e.changes ?? []), { key, value: def[2], mode: 5, priority: 0 }] } : e);
+  message.updateSource({ 'flags.tormenta20.effects': foundry.utils.deepClone(message.flags.tormenta20.effects ?? []).map(patch) });
+}
+
+/* ---------- dano não letal ---------- */
+
+/** "Efeitos de cura recuperam primeiro pontos de vida perdidos por dano não letal" (JdA p. 236). */
+function healSoftFirst(actor, change) {
+  const value = foundry.utils.getProperty(change, 'system.attributes.pv.value'), soft = nonLethalOf(actor);
+  if (value === undefined || !soft) return;
+  const gain = Number(value) - (Number(actor.system?.attributes?.pv?.value) || 0);
+  if (gain > 0) foundry.utils.setProperty(change, `flags.${MODULE_ID}.${NONLETHAL_FLAG}`, Number(value) >= Number(actor.system.attributes.pv.max) ? 0 : Math.max(0, soft - gain));
+}
+
 /* ---------- instalar ---------- */
 
 let installed = false;
@@ -369,9 +465,11 @@ export function installDano() {
   if (installed) return;
   installed = true;
   replaceApplyDamageV2();
+  Hooks.on('preUpdateActor', (actor, change) => { try { healSoftFirst(actor, change); } catch (error) { log(error); } });
+  Hooks.on('preUpdateActorDelta', (delta, change) => { try { if (delta?.parent?.actor) healSoftFirst(delta.parent.actor, change); } catch (error) { log(error); } });
   Hooks.on('preCreateChatMessage', (message, _data, _options, userId) => {
     if (userId !== game.user?.id || !damageOn() || !message.flags?.tormenta20?.itemData) return;
-    try { const actor = message.speakerActor; stampRolls(message, actor, messageItem(actor, message)); } catch (error) { log(error); }
+    try { const actor = message.speakerActor; const item = messageItem(actor, message); augmentDefenses(message, item); stampRolls(message, actor, item); } catch (error) { log(error); }
   });
 }
 

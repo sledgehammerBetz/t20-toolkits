@@ -19,6 +19,8 @@ import { grantTemp } from '../core/temporarios.js';
 import { applyCondition, applyTimedEffect } from '../condicoes/condicoes-actions.js';
 import { spendActorUse, usesLeft } from '../core/events.js';
 import { krakenDice } from './ativacoes-rules.js';
+import { dosesOf, takeDose } from './injecao.js';
+import { isAberrant } from '../combate/dano-actions.js';
 import { chatEnchantActions, chatActionDef, forDesCD, danceUpkeep } from './melhorias-rules.js';
 
 const FLAG = 'encantoAcoes';
@@ -43,13 +45,16 @@ export function encantoData(actor, item, message, targets = targetsNow()) {
   const crit = isCriticalRoll(roll);
   const stored = storedSpell(item);
   const st = currentUpgrades(item);
-  const actions = chatEnchantActions(st.enchants, { crit, stored: !!stored, material: st.material, usados: usedText(message) });
+  const dose = dosesOf(item)[0] ?? null, improv = item.flags?.[MODULE_ID]?.improviso?.melhoria;
+  const keys = [...st.enchants, ...(dose && [...st.upgrades, improv].includes('injection') ? ['injection'] : [])];
+  // Lefou e lefeu não perdem PV com a matéria vermelha (JdA p. 167).
+  const actions = chatEnchantActions(keys, { crit, stored: !!stored, dose: !!dose, material: st.material, usados: usedText(message) }).filter(a => a.action !== 'perderpv' || !isAberrant(actor));
   if (!actions.length) return null;
   const s = actor.system ?? {};
   const cd = forDesCD({ cd: s.attributes?.cd, forca: s.atributos?.for?.value, des: s.atributos?.des?.value });
   return {
     actorUuid: actor.uuid, itemUuid: item.uuid, itemName: item.name, messageId: message.id ?? '', crit, cd, attack: roll.total, targets,
-    actions: actions.map(a => ({ key: a.key, action: a.action, label: (CHAT_MATERIAL_KEYS.has(a.key) ? MATERIALS[a.key]?.label ?? a.key : enchantLabel('arma', a.key)) + (a.action === 'soltar' ? `: ${stored.name}` : ''), state: 'open', total: null, targets: [] }))
+    actions: actions.map(a => ({ key: a.key, action: a.action, label: (CHAT_MATERIAL_KEYS.has(a.key) ? MATERIALS[a.key]?.label ?? a.key : a.key === 'injection' ? `Injeção alquímica: ${dose.name}` : enchantLabel('arma', a.key)) + (a.action === 'soltar' ? `: ${stored.name}` : ''), state: 'open', total: null, targets: [] }))
   };
 }
 
@@ -99,6 +104,15 @@ export async function rollEncanto(message, action) {
     await update(message, withAction(data, action, { state: 'done' }));
     return { ...a, state: 'done' };
   }
+  if (action === 'injetar') {
+    const dose = await takeDose(fromUuidSync(data.itemUuid));
+    if (!dose) { ui.notifications.info(`${a.label}: a arma está sem doses.`); return null; }
+    const roll = await new Roll(dose.formula).evaluate();
+    await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: `Injeção alquímica: ${dose.name}` });
+    const next = withAction(data, action, { state: 'rolled', total: roll.total, tipo: dose.tipo, status: dose.status, contra: dose.contra });
+    await update(message, next);
+    return next.actions.find(x => x.action === action);
+  }
   const useId = `encanto-${a.key}`;
   if (def.rodada && !usesLeft(actor, useId, { per: 'rodada' })) { ui.notifications.warn(`${a.label}: já usado nesta rodada.`); return null; }
   if (def.resiste || def.proprio || def.cura || def.kraken) {
@@ -108,6 +122,15 @@ export async function rollEncanto(message, action) {
   }
   if (!await spendPM(actor, def.pm)) return null;
   if (def.rodada) await spendActorUse(actor, useId, { per: 'rodada' });
+  if (action === 'piedosa') {
+    const item = fromUuidSync(data.itemUuid);
+    if (item) {
+      await item.setFlag(MODULE_ID, 'piedosaOff', !item.flags?.[MODULE_ID]?.piedosaOff);
+      await (await import('./melhorias-actions.js')).syncEnchantEffects(item);
+    }
+    await update(message, withAction(data, action, { state: 'done' }));
+    return { ...a, state: 'done' };
+  }
   if (action === 'dancar') {
     await startDance(actor, fromUuidSync(data.itemUuid) ?? { id: '', name: data.itemName, uuid: data.itemUuid });
     await update(message, withAction(data, action, { state: 'done' }));
@@ -276,15 +299,17 @@ export async function applyEncanto(message, action, { half = false } = {}) {
   const done = [];
   for (const [i, target] of actors.entries()) {
     if (!target) continue;
-    if (def.formula && def.action !== 'drenar') {
-      const type = def.formula.match(/\[(\w+)\]/)?.[1] ?? 'dano';
+    if (a.contra?.length && !a.contra.includes(target.system?.detalhes?.tipo)) { ui.notifications.info(`${list[i].name}: ${a.label} é inofensiva contra essa criatura.`); continue; }
+    if ((def.formula || a.tipo) && def.action !== 'drenar') {
+      const type = a.tipo || (def.formula.match(/\[(\w+)\]/)?.[1] ?? 'dano');
       const n = half ? Math.floor((Number(a.total) || 0) / 2) : Number(a.total) || 0;
       const roll = await new Roll(`${n}[${type}]`).evaluate();
       await target.applyDamageV2(roll, 1, 'dano');
       done.push({ name: list[i].name, damage: n });
     }
-    if (def.status) {
-      const id = def.pior && target.statuses?.has?.(def.status) ? def.pior : def.status;
+    const status = a.status || def.status;
+    if (status) {
+      const id = def.pior && target.statuses?.has?.(status) ? def.pior : status;
       const r = await applyCondition(target, id, { duracao: def.dura ?? null, origem: data.actorUuid });
       if (r?.applied) done.push({ name: list[i].name, status: id });
       else if (r?.immune) ui.notifications.info(`${list[i].name} é imune (${id}).`);
@@ -326,11 +351,11 @@ export function installEncantosChat() {
     if (userId !== game.user.id || isToolkitMessage(message)) return;
     const actor = ChatMessage.getSpeakerActor(message.speaker);
     const item = actor && messageItem(actor, message);
-    // Tumular: quem usa a opção de 2 PM sofre 1d8 de trevas.
+    // Tumular: quem usa a opção de 2 PM perde 1d8 PV (perda de vida, sem RD: JdA p. 336).
     if (item?.type === 'arma' && usedText(message).includes('tumular: +1d8')) {
-      const roll = await new Roll('1d8[trevas]', {}, { type: 'damage' }).evaluate();
-      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: 'Tumular: você sofre' });
-      await actor.applyDamageV2(roll, 1);
+      const roll = await new Roll('1d8').evaluate();
+      await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: 'Tumular: você perde PV' });
+      await loseHP(actor, roll.total);
     }
     const data = item ? encantoData(actor, item, message) : null;
     if (data) await postEncantoCard(actor, data).catch(error => console.error('[T20 Toolkit] Encantos:', error));

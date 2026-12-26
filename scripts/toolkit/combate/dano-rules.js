@@ -9,12 +9,14 @@
  * Chances (d100, uma vez por ataque e por alvo):
  * - Fortificação (elmos, aço-rubi, Fortificado, Anatomia Insana...): se passa, o alvo conta como imune a crítico e
  *   furtivo naquele ataque: o dano adicional sai e o resto continua.
- * - Chance de falha (camuflagem, matéria vermelha...): se acontece, o ataque erra.
+ * - Chance de falha (camuflagem, matéria vermelha...): se acontece, o ataque erra. As fontes se somam até 75% (JdA p. 226).
+ * Itens não acumulam com itens, nem magias com magias; habilidades acumulam (JdA p. 226).
  *
  * O sistema 1.5.015 cobra a RD por rolagem, não conhece crítico na hora de aplicar e muda a RD da ficha quando a
  * rolagem a ignora. Aqui um acerto é uma conta só, sobre uma cópia da RD. Ganchos em dano-actions.js.
  */
 import { fold } from '../core/t20.js';
+import { gearRD } from './acumulo-rules.js';
 
 /** Tipos de dano do sistema (CONFIG.T20.damageTypes), sem "dano" e "perda". */
 export const DAMAGE_TYPES = Object.freeze({
@@ -35,7 +37,10 @@ export const CONDITION_SOURCE = Object.freeze({
   emchamas: 'fogo', congelado: 'frio', arrefecido: 'frio', eletrizado: 'eletricidade', eletrificado: 'eletricidade', envenenado: 'veneno'
 });
 
-export const CONCEALMENT = Object.freeze({ leve: 20, total: 50 });
+/** JdA p. 238–239. `densa`: a camuflagem leve com chance de 50% (Camuflagem Ilusória, +3 PM, JdA p. 183). */
+export const CONCEALMENT = Object.freeze({ leve: 20, densa: 50, total: 50 });
+/** Chance de falha nunca acumula acima disto (JdA p. 226). */
+export const MAX_MISS = 75;
 
 const HEAL = Object.freeze({ curapv: 'heal', curatpv: 'tempHP', curapm: 'manaGain', curatpm: 'tempMP' });
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -119,7 +124,7 @@ export function markTerms(terms = [], extras = []) {
 
 /* ---------- defesas do alvo ---------- */
 
-export const EMPTY_DEFENSES = Object.freeze({ fortificacao: [], falha: [], ignora: {}, semDano: {}, rdMagica: 0, rdContra: [] });
+export const EMPTY_DEFENSES = Object.freeze({ fortificacao: [], falha: [], ignora: {}, semDano: {}, rdMagica: 0, rdItens: [], cura: {}, incorporeo: '' });
 
 /** Fortificação e chance de falha por material (JdA p. 166–167). */
 const MATERIAL_DEF = Object.freeze({
@@ -136,14 +141,16 @@ const ITEM_DEF = Object.freeze({
 /** Poderes sempre ligados. `t`: poderes da Tormenta na ficha; `n`: cópias do poder. */
 const POWER_DEF = Object.freeze({
   'anatomia insana': ({ t }) => ({ fortificacao: 25 * (1 + Math.floor(Math.max(0, t - 1) / 2)) }),
-  'coracao imortal': () => ({ fortificacao: 100, ignora: [] }),
+  incorporeo: () => ({ incorporeo: true }),
   'borrao de tigre-de-hyninn': ({ n }) => ({ falha: n > 1 ? 50 : 25 })
 });
 
 /** Efeitos ligados na ficha, pelo começo do nome. */
 const EFFECT_DEF = Object.freeze([
   ['corpo de areia', () => ({ fortificacao: 25, ignora: ['movimento'] })],
-  ['ossos de adamante', () => ({ fortificacao: 25 })],
+  // Magias de Heróis de Arton (p. 252 e 254).
+  ['ossos de adamante', () => ({ fortificacao: 25, origem: 'magia' })],
+  ['coracao imortal', () => ({ fortificacao: 100, origem: 'magia' })],
   ['vingador santificado', () => ({ ignora: ['critico'] })],
   ['camuflagem ilusoria', () => ({ camuflagem: 'leve' })],
   ['invisibilidade', () => ({ camuflagem: 'total' })],
@@ -171,6 +178,7 @@ export function immunitiesInText(text) {
     let dano = false;
     for (const raw of m[1].split(/\s*,\s*|\s+e(?:\/ou)?\s+/)) {
       let w = raw.trim().replace(/^(?:a|ao|aos|as|efeitos? de)\s+/, '');
+      if (/^(?:reducao|rd|resistencia|vulnerabilidade|fortificacao|cura acelerada)\b/.test(w)) break; // outra defesa da lista
       const d = /^danos? (?:de|por) (.+)$/.exec(w);
       if (d) { dano = true; w = d[1]; }
       const key = NAMES[w];
@@ -183,19 +191,22 @@ export function immunitiesInText(text) {
 /**
  * Tudo o que protege o alvo:
  * @param {object} o
- * @param {{ name, type, equipped, cat, material, enchants, text }[]} o.items
+ * @param {{ name, type, equipped, cat, material, enchants, text, imunes, rd, proxima }[]} o.items  `imunes`: tipos que os
+ *   efeitos do item dão; `rd`: RD geral que ele dá na ficha; `proxima`: RD contra o próximo dano (casco de monstro)
  * @param {{ name, changes: {key,value}[] }[]} o.effects  efeitos ligados
  * @param {string[]} o.statuses
  * @param {string[]} o.ic            `system.tracos.ic.value`
  * @param {number} o.tormenta        poderes da Tormenta na ficha
  * @param {boolean} o.npc
+ * @param {string} o.texto           linha de resistências da ficha de criatura
  * @param {object} o.manual          janela Defesas: { fortificacao, falha, falhaTudo, camuflagem, ignora[], semDano[], rdMagica }
  */
-export function readDefenses({ items = [], effects = [], statuses = [], ic = [], tormenta = 0, npc = false, manual = {} } = {}) {
-  const d = { fortificacao: [], falha: [], ignora: {}, semDano: {}, rdMagica: 0, rdContra: [] };
+export function readDefenses({ items = [], effects = [], statuses = [], ic = [], tormenta = 0, npc = false, texto = '', manual = {} } = {}) {
+  const d = { fortificacao: [], falha: [], ignora: {}, semDano: {}, rdMagica: 0, rdItens: [], cura: {}, incorporeo: '' };
   const cover = [];
   const add = (def, label) => {
-    if (num(def.fortificacao) > 0) d.fortificacao.push({ value: pct(def.fortificacao), label });
+    if (num(def.fortificacao) > 0) d.fortificacao.push({ value: pct(def.fortificacao), label, origem: def.origem ?? 'habilidade', fonte: def.fonte ?? label });
+    if (def.incorporeo) d.incorporeo ||= label;
     if (num(def.falha) > 0) d.falha.push({ value: pct(def.falha), label, tudo: !!def.tudo });
     if (CONCEALMENT[def.camuflagem]) cover.push({ tipo: def.camuflagem, label });
     for (const k of def.ignora ?? []) d.ignora[k] ??= label;
@@ -209,33 +220,43 @@ export function readDefenses({ items = [], effects = [], statuses = [], ic = [],
       const fn = POWER_DEF[name];
       if (fn && !done.has(name)) { done.add(name); add(fn({ t: tormenta, n: items.filter(i => i.type === 'poder' && fold(i.name) === name).length }), it.name); }
       if (npc && /imun/.test(name)) add(immunitiesInText(it.text), it.name);
+      // Golem: dano mágico do elemento dele vira cura de metade (JdA p. 27).
+      if (name.startsWith('fonte elemental')) for (const t of it.imunes ?? []) d.cura[t] ??= it.name;
       continue;
     }
     if (!it.equipped) continue;
-    if (ITEM_DEF[name]) add(ITEM_DEF[name], it.name);
+    const fonte = `${it.name}#${items.indexOf(it)}`;
+    if (ITEM_DEF[name]) add({ ...ITEM_DEF[name], origem: 'item', fonte }, it.name);
+    const body = ['leve', 'pesada', 'escudo'].includes(it.cat), big = it.cat === 'pesada';
+    const kaiju = body && it.material === 'kaiju-plating' ? (big ? 20 : 10) : 0, prata = body && it.material === 'silver' ? (big ? 10 : 5) : 0;
+    const total = num(it.rd ?? kaiju), proxima = num(it.proxima);
+    if (total || prata || proxima) d.rdItens.push({ label: it.name, total, kaiju: Math.min(kaiju, total), prata, proxima });
     if (!it.cat) continue;
     const m = MATERIAL_DEF[it.material];
-    if (m?.[it.cat]) add({ [m.grupo]: m[it.cat] }, `${it.name} (${it.material === 'ruby-steel' ? 'aço-rubi' : 'matéria vermelha'})`);
-    if (['leve', 'pesada', 'escudo'].includes(it.cat)) {
+    if (m?.[it.cat]) add({ [m.grupo]: m[it.cat], origem: 'material', fonte }, `${it.name} (${it.material === 'ruby-steel' ? 'aço-rubi' : 'matéria vermelha'})`);
+    if (body) {
       const has = k => !!it.enchants?.includes(k); // "ortification" é a chave do sistema 1.5.015 (falta o f)
-      if (['ortification', 'fortification'].some(has) && name !== 'muralha') add({ fortificacao: it.cat === 'escudo' ? 25 : 50 }, `${it.name} (Fortificado)`);
-      if (has('bib-geomantico')) add({ fortificacao: 25 }, `${it.name} (Geomântico)`);
-      if (it.material === 'kaiju-plating') add({ rdMagica: it.cat === 'pesada' ? 20 : 10 }, it.name);
-      if (it.material === 'silver') d.rdContra.push({ value: it.cat === 'pesada' ? 10 : 5, contra: ['esp', 'mor'], label: `${it.name} (prata)` });
+      if (['ortification', 'fortification'].some(has) && name !== 'muralha') add({ fortificacao: it.cat === 'escudo' ? 25 : 50, origem: 'encanto', fonte }, `${it.name} (Fortificado)`);
+      if (has('bib-geomantico')) add({ fortificacao: 25, origem: 'encanto', fonte }, `${it.name} (Geomântico)`);
     }
   }
   for (const e of effects) {
     const name = fold(e.name);
     const hit = EFFECT_DEF.find(([k]) => name.startsWith(k));
     if (hit) add(hit[1]({ t: tormenta }), e.name);
+    const magia = e.magia || hit?.[1]({ t: tormenta }).origem === 'magia';
     for (const c of e.changes ?? []) {
       const k = /^flags\.t20-toolkit\.def\.(\w+)$/.exec(c.key ?? '')?.[1];
       if (!k) continue;
       if (k === 'ignora' || k === 'semDano') add({ [k]: String(c.value).split(/[\s,]+/).filter(Boolean) }, e.name);
       else if (k === 'camuflagem') add({ camuflagem: String(c.value) }, e.name);
       else if (k === 'falhaTudo') add({ falha: c.value, tudo: true }, e.name);
-      else add({ [k]: c.value }, e.name);
+      else add({ [k]: c.value, ...(magia ? { origem: 'magia' } : {}) }, e.name);
     }
+  }
+  if (npc && texto) {
+    add(immunitiesInText(texto), 'ficha');
+    if (/\bincorpore[oa]\b/.test(fold(texto))) d.incorporeo ||= 'Incorpóreo';
   }
   if (statuses.includes('invisivel')) cover.push({ tipo: 'total', label: 'Invisível' });
   const MAN = 'Defesas da ficha';
@@ -245,55 +266,69 @@ export function readDefenses({ items = [], effects = [], statuses = [], ic = [],
   // "Uma criatura imune a acertos críticos também é imune a ataques furtivos" (Ataque Furtivo, JdA p. 73).
   if (d.ignora.critico) d.ignora.furtivo ??= d.ignora.critico;
   // Camuflagem não soma consigo mesma: vale a melhor.
-  const best = cover.find(c => c.tipo === 'total') ?? cover[0];
+  const best = cover.find(c => c.tipo === 'total') ?? cover.find(c => c.tipo === 'densa') ?? cover[0];
   if (best) {
     const expert = items.some(i => i.type === 'poder' && fold(i.name) === 'especialista em camuflagens');
-    d.falha.push({ value: expert ? { leve: 50, total: 70 }[best.tipo] : CONCEALMENT[best.tipo], label: best.label, camuflagem: best.tipo, tudo: items.some(i => i.type === 'poder' && fold(i.name) === 'camuflagem do cacador') });
+    d.falha.push({ value: expert ? { leve: 50, densa: 50, total: 70 }[best.tipo] : CONCEALMENT[best.tipo], label: best.label, camuflagem: best.tipo === 'total' ? 'total' : 'leve', tudo: items.some(i => i.type === 'poder' && fold(i.name) === 'camuflagem do cacador') });
   }
   return d;
 }
 
-/** Fortificação total (as fontes se somam, até 100%). */
-export const fortTotal = def => pct((def?.fortificacao ?? []).reduce((n, f) => n + f.value, 0));
+const sumOf = list => list.reduce((n, f) => n + f.value, 0);
+const maxIn = list => Math.max(0, ...list.map(f => f.value));
 
 /**
- * Chances de falha que valem contra este ataque: [{ label, value }]. As que não são camuflagem se somam (matéria
- * vermelha é "cumulativa"); a camuflagem rola à parte.
- * `atk`: { ignoraCamuflagem, faro, reduzCamuflagem, aberrante, cego }.
+ * Fortificação total, até 100%. Acúmulo (JdA p. 226): habilidades somam entre si; de magias, só a maior; de itens, só o
+ * melhor item, com duas exceções escritas: aço-rubi é "cumulativo entre si" (p. 166) e o material soma com o encanto
+ * (p. 334: bônus de encantos não se acumulam, mas somam com os das melhorias).
+ */
+export function fortTotal(def) {
+  const list = def?.fortificacao ?? [], of = o => list.filter(f => f.origem === o);
+  const gear = Math.max(maxIn(of('item')), sumOf(of('material')) + maxIn(of('encanto')));
+  const other = list.filter(f => !['item', 'material', 'encanto', 'magia'].includes(f.origem));
+  return pct(sumOf(other) + maxIn(of('magia')) + gear);
+}
+
+/**
+ * Chance de falha que vale contra este ataque: [] ou [{ label, value, outras, camuflagem }]. Tudo soma num dado só, até
+ * 75% (JdA p. 226). `outras`: a parte que não vem de camuflagem.
+ * `atk`: { ignoraCamuflagem, faro, reduzCamuflagem, lefeu, cego }.
  */
 export function missChances(def, atk = {}, { ataque = true } = {}) {
-  const list = (def?.falha ?? []).filter(f => (ataque || f.tudo) && !(atk.aberrante && /matéria vermelha/.test(f.label)));
+  const list = (def?.falha ?? []).filter(f => (ataque || f.tudo) && !(atk.lefeu && /matéria vermelha/.test(f.label)));
   const other = list.filter(f => !f.camuflagem);
-  const out = [];
-  if (other.length) out.push({ label: other.map(f => f.label).join(' + '), value: pct(other.reduce((n, f) => n + f.value, 0)) });
+  const outras = sumOf(other), labels = other.map(f => f.label);
+  let hidden = 0;
   let cover = list.find(f => f.camuflagem);
   if (ataque && atk.cego && cover?.camuflagem !== 'total') cover = { value: CONCEALMENT.total, camuflagem: 'total', label: 'atacante cego' };
   if (cover && !atk.ignoraCamuflagem) {
     let v = cover.value;
     if (atk.faro && cover.camuflagem === 'total') v = Math.min(v, CONCEALMENT.leve);
-    v = pct(v - num(atk.reduzCamuflagem));
-    if (v) out.push({ label: `camuflagem ${cover.camuflagem} (${cover.label})`, value: v, camuflagem: true });
+    hidden = pct(v - num(atk.reduzCamuflagem));
+    if (hidden) labels.push(`camuflagem ${cover.camuflagem} (${cover.label})`);
   }
-  return out;
+  const value = Math.min(MAX_MISS, outras + hidden);
+  return value ? [{ label: labels.join(' + '), value, outras: Math.min(value, outras), camuflagem: hidden > 0 }] : [];
 }
 
 /**
  * Rola as chances de um alvo. `d100`: função que devolve 1 a 100 (injetada: o Foundry usa o gerador dele).
+ * `forcado`: o ataque passa pela imunidade a crítico (a fortificação, que é outra coisa, ainda rola).
  * Devolve { falhas: [{ label, value, roll, ok }], falhou, fort: { value, roll, ok } | null }. `ok`: a chance aconteceu.
  */
-export function rollChances({ def, atk = {}, ataque = true, extra = false, repete = false }, d100) {
+export function rollChances({ def, atk = {}, ataque = true, extra = false, repete = false, forcado = false }, d100) {
   const falhas = [];
   for (const c of missChances(def, atk, { ataque })) {
     let roll = d100();
     // Sentidos Aguçados / Olhos do Vigia: rola de novo o dado da falha por camuflagem.
-    const again = repete && c.camuflagem && roll <= c.value ? d100() : null;
+    const again = repete && c.camuflagem && roll > c.outras && roll <= c.value ? d100() : null;
     falhas.push({ ...c, roll, ...(again !== null ? { again } : {}), ok: (again ?? roll) <= c.value });
     if (falhas.at(-1).ok) break;
   }
   const falhou = falhas.some(f => f.ok);
   let fort = null;
   const value = extra && !falhou && !atk.ignoraFortificacao ? fortTotal(def) : 0;
-  if (value && !def.ignora?.critico) { const roll = d100(); fort = { value, roll, ok: roll <= value }; }
+  if (value && (!def.ignora?.critico || forcado)) { const roll = d100(); fort = { value, roll, ok: roll <= value }; }
   return { falhas, falhou, fort };
 }
 
@@ -348,7 +383,7 @@ export const ignoresCondition = (def, id) => (def?.ignora?.[CONDITION_SOURCE[id]
  * @param {object} o.resistencias     system.tracos.resistencias
  * @param {number} o.rdIgnorada       RD que o ataque ignora
  * @param {object} o.def              saída de readDefenses
- * @param {object} o.ctx              { magico, tags, contra: tipo de criatura do atacante, ignoraImunidade: ['critico'], aberrante }
+ * @param {object} o.ctx              { arma, magico, tags, contra: tipo de criatura do atacante, ignoraImunidade: ['critico'], ignoraDanoImune, aberrante, incorporeo }
  * @param {object} o.chance           saída de rollChances
  * @returns {{ damage, loss, heal, tempHP, manaGain, tempMP, rd, raw, immune, vulnerable, tirado, missed, notes, byType }}
  */
@@ -374,6 +409,12 @@ export function resolveDamage({ parts = [], mult = 1, resistencias = {}, rdIgnor
   const whole = ignoresSource(def, { tags: ctx.tags ?? [] });
   if (whole) {
     if (Object.keys(types).length) { res.immune.push(whole); res.notes.push(`ignora ${whole}`); }
+    return res;
+  }
+  // Incorpóreo: só armas e efeitos mágicos, ou criaturas incorpóreas, o afetam (JdA p. 229).
+  if (def.incorporeo && ctx.arma && !ctx.magico && !ctx.incorporeo) {
+    res.immune.push('arma não mágica');
+    res.notes.push('incorpóreo: arma não mágica não o afeta');
     return res;
   }
   // Dano adicional de crítico e furtivo: sai com a imunidade ou com a fortificação que passou.
@@ -404,9 +445,11 @@ export function resolveDamage({ parts = [], mult = 1, resistencias = {}, rdIgnor
   const rdOf = k => Math.max(0, num(resistencias?.[k]?.value));
   let ignore = Math.abs(num(rdIgnorada));
   const less = v => { const cutRd = Math.min(v, ignore); ignore -= cutRd; return v - cutRd; };
-  let general = Math.max(0, rdOf('dano') - (ctx.magico ? num(def.rdMagica) : 0));
-  if (ctx.magico && num(def.rdMagica)) res.notes.push('ataque mágico: ignora a RD /mágico');
-  for (const r of def.rdContra ?? []) if (r.contra.includes(ctx.contra)) { general += r.value; res.notes.push(`RD ${r.value} (${r.label})`); }
+  const gear = def.rdItens ?? [], prata = ['esp', 'mor'].includes(ctx.contra);
+  let general = Math.max(0, rdOf('dano') - (ctx.magico ? num(def.rdMagica) : 0) + gearRD(gear, { magico: !!ctx.magico, prata }));
+  if (ctx.magico && (num(def.rdMagica) || gear.some(r => r.kaiju))) res.notes.push('ataque mágico: ignora a RD /mágico');
+  if (prata) for (const r of gear.filter(x => x.prata)) res.notes.push(`RD ${r.prata} (${r.label}, prata)`);
+  for (const r of gear.filter(x => x.proxima)) res.notes.push(`RD ${r.proxima} contra este dano (${r.label})`);
   general = less(general);
   const except = Object.entries(resistencias ?? {}).filter(([, v]) => num(v?.excecao) > 0);
   const exKeys = new Set(except.map(([k]) => k));
@@ -417,10 +460,16 @@ export function resolveDamage({ parts = [], mult = 1, resistencias = {}, rdIgnor
     const r = resistencias?.[type] ?? {};
     let v = Math.max(0, t.value);
     res.raw += Math.floor(v * m);
-    if (def.ignora?.[type] || def.semDano?.[type] || r.imunidade) { if (v) res.immune.push(type); res.byType[type] = 0; continue; }
-    if (r.vulnerabilidade) { v = Math.floor(v * 1.5); res.vulnerable.push(type); }
-    else if (r.danoPorDado) v += t.dice;
-    v = Math.floor(v * m);
+    if (ctx.magico && def.cura?.[type]) {
+      const back = Math.floor(Math.floor(v * m) / 2);
+      res.heal += back; res.byType[type] = 0; res.immune.push(type);
+      if (back) res.notes.push(`${def.cura[type]}: recupera ${back} PV`);
+      continue;
+    }
+    if (!ctx.ignoraDanoImune && (def.ignora?.[type] || def.semDano?.[type] || r.imunidade)) { if (v) res.immune.push(type); res.byType[type] = 0; continue; }
+    // O resultado do teste de resistência entra primeiro; multiplicadores se juntam num só: ×2 e ×1,5 dão ×2,5 (JdA p. 226).
+    if (r.vulnerabilidade) { v = m < 1 ? Math.floor(Math.floor(v * m) * 1.5) : Math.floor(v * (m + 0.5)); res.vulnerable.push(type); }
+    else v = Math.floor((v + (r.danoPorDado ? t.dice : 0)) * m);
     if (type !== 'dano') {
       const rd = Math.min(v, less(rdOf(type)));
       v -= rd; res.rd += rd;
