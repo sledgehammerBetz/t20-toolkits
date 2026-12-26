@@ -167,6 +167,9 @@ if (globalThis.Hooks?.on) for (const h of ['createItem', 'updateItem', 'deleteIt
 
 let plannerCache = null;
 
+/** Habilidades e armas naturais de criaturas (Dramatis Arton e o antigo Bestiário de Arton): não são opções de personagem. */
+export const isCreaturePack = pack => /\.habilidades-do-bestiario$/.test(pack?.collection ?? '');
+
 /** Poderes (classe, geral, habilidade de classe), classes, raças e equipamento de todos os compêndios (equipamento do sistema primeiro). */
 export async function getPlannerIndex({ refresh = false, gameRef = globalThis.game } = {}) {
   if (plannerCache && !refresh) return plannerCache;
@@ -176,6 +179,7 @@ export async function getPlannerIndex({ refresh = false, gameRef = globalThis.ga
   const gear = [];
   const loose = [];
   for (const { pack, entries: index } of await getCompendiumIndex({ refresh, gameRef })) {
+    if (isCreaturePack(pack)) continue;
     const label = pack.metadata?.label ?? pack.collection;
     const magicFolders = magicFolderIds(pack);
     for (const e of index) {

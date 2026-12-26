@@ -83,6 +83,12 @@ export function grupoBatch(context) {
       assert.equal(none.rolls.length, 0);
     });
 
+    it('Triplo rola três vezes em cada coluna', async () => {
+      const r = await R.rollTreasure({ nd: '1/4', kind: 'triplo' }, fakeDeps([1, 1, 1, 1, 1, 1]));
+      assert.equal(r.rolls.length, 6);
+      assert.isTrue(R.KINDS.some(k => k.id === 'triplo'));
+    });
+
     it('superior: Pungente (duas melhorias) não cabe em item de uma melhoria; preço da Tabela 3-7', async () => {
       // tipo 1d6 = 1 (arma); item d% 39 (Espada longa); melhoria d% 95 (Pungente, não cabe) → 20 (Certeira).
       const deps = fakeDeps([1, 39, 95, 20]);

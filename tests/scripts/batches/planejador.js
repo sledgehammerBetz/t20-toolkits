@@ -577,6 +577,15 @@ export function planejadorBatch(context) {
       }
     });
 
+    it('habilidades de criatura (Dramatis Arton, Bestiário) ficam fora das listas de personagem', async () => {
+      const SI = await tk('core/spell-index.js');
+      assert.isTrue(SI.isCreaturePack({ collection: 'dramatis-arton.habilidades-do-bestiario' }));
+      assert.isTrue(SI.isCreaturePack({ collection: 'bestiario-de-arton.habilidades-do-bestiario' }));
+      assert.isFalse(SI.isCreaturePack({ collection: 'tormenta20.habilidades-de-criaturas' }));
+      const { powers, gear } = await SI.getPlannerIndex();
+      assert.isFalse([...powers, ...gear].some(p => p.uuid.includes('.habilidades-do-bestiario.')));
+    });
+
     it('Toris aceita caçadores (classe), não como raça (Guia de Deuses Menores)', async () => {
       const { minorGod } = await tk('core/minor-gods.js');
       const t = minorGod('Toris');

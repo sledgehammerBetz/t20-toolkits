@@ -14,10 +14,10 @@ import { KINDS } from '../grupo/tesouro-rules.js';
 import { getGroup, groupMembers, groupLevel } from '../grupo/grupo-actions.js';
 import {
   ndValue, ndLabel, tier, TIER_LABELS, difficulty, rewardNdOf, ND_ROWS, STRUCTURES, STRUCTURE_GROUPS, ENVIRONMENTS, subtypeOptions, suggest, entryOf,
-  ARENAS, RECURSOS, recursosFor, describe, BANDO_COMPS, bandoNdOptions, bandoDefaultNd, OUTCOMES, treasureKind, partySizeNote
+  ARENAS, RECURSOS, recursosFor, describe, BANDO_COMPS, bandoNdOptions, bandoDefaultNd, OUTCOMES, treasureKind, partySizeNote, isBandoSheet, suggestPool
 } from './encontros-rules.js';
 import {
-  getStore, saveEncounter, deleteEncounter, threatIndex, invalidateThreats, filterThreats, summarize, toThreat,
+  getStore, saveEncounter, deleteEncounter, threatIndex, threatDoc, invalidateThreats, filterThreats, summarize, toThreat,
   placeEncounter, rollEncounterTreasure, rollResources, rollRandomEncounter, openTreasureInGrupo, awardXp, postEncounter
 } from './encontros-actions.js';
 import { ARCHETYPES, EMANACOES, FONTES, PARTES, PARTS_MAX, archetypeDC, cleanParts, fill } from './arquetipos-rules.js';
@@ -135,7 +135,7 @@ export class EncontrosApp extends ApplicationV2 {
       <label class="t20tk-pl-field t20tk-en-text">Buscar <input type="search" name="text" value="${escapeHtml(this.ui.text)}" placeholder="Nome da ameaça"></label>
       <label class="t20tk-pl-field">ND de <select name="ndMin">${opt('', '—', this.ui.ndMin)}${nds.map(n => opt(n, n, this.ui.ndMin)).join('')}</select></label>
       <label class="t20tk-pl-field">até <select name="ndMax">${opt('', '—', this.ui.ndMax)}${nds.map(n => opt(n, n, this.ui.ndMax)).join('')}</select></label>
-      <label class="t20tk-pl-field">Papel <select name="role">${opt('', 'Todos', this.ui.role)}${Object.entries(ROLE_LABELS).map(([k, v]) => opt(k, v, this.ui.role)).join('')}</select></label>
+      <label class="t20tk-pl-field">Papel <select name="role">${opt('', 'Todos', this.ui.role)}${Object.entries(ROLE_LABELS).map(([k, v]) => opt(k, v, this.ui.role)).join('')}${opt('sem', 'Sem papel', this.ui.role)}</select></label>
       <label class="t20tk-pl-field">Tipo <select name="tipo">${opt('', 'Todos', this.ui.tipo)}${tipos.map(k => opt(k, TIPO_LABELS[k] ?? k, this.ui.tipo)).join('')}</select></label>
       <label class="t20tk-pl-field">Fonte <select name="source">${opt('', 'Todas', this.ui.source)}${sources.map(s => opt(s, s, this.ui.source)).join('')}</select></label>
       <label class="t20tk-pl-field">Subtipo <select name="subtipo">${opt('', 'Todos', this.ui.subtipo)}${subtypeOptions(this.ui.tipo ? list.filter(t => t.tipo === this.ui.tipo) : list).map(o => opt(o.id, `${o.label} (${o.count})`, this.ui.subtipo)).join('')}</select></label>
@@ -143,7 +143,7 @@ export class EncontrosApp extends ApplicationV2 {
     </div>`;
     const rows = shown.map(t => cardHTML({
       img: t.img, name: t.name, action: 'openThreat', uuid: t.uuid,
-      meta: `ND ${t.nd} · ${ROLE_LABELS[t.role] ?? 'sem papel'}${t.tipo ? ` · ${TIPO_LABELS[t.tipo] ?? t.tipo}` : ''}${t.subtypeLabels?.length ? ` (${t.subtypeLabels.join(', ')})` : ''}${t.swim ? ' · nada' : ''}${t.fly ? ' · voa' : ''}`, source: t.source,
+      meta: `ND ${t.nd} · ${ROLE_LABELS[t.role] ?? 'sem papel'}${t.tipo ? ` · ${TIPO_LABELS[t.tipo] ?? t.tipo}` : ''}${t.subtypeLabels?.length ? ` (${t.subtypeLabels.join(', ')})` : ''}${t.swim ? ' · nada' : ''}${t.fly ? ' · voa' : ''}${t.antiga ? ' · regra antiga' : ''}`, source: t.source,
       side: `<button type="button" class="t20tk-ui-button" data-action="addThreat" data-uuid="${escapeHtml(t.uuid)}" aria-label="Adicionar ${escapeHtml(t.name)}"><i class="fa-solid fa-plus" inert></i></button>`
     })).join('');
     return `<section class="t20tk-fab-section t20tk-en-threats">
@@ -178,11 +178,11 @@ export class EncontrosApp extends ApplicationV2 {
     return `<li class="t20tk-en-entry" data-en-idx="${i}">
       <div class="t20tk-en-entry-head">
         <img src="${escapeHtml(e.img || 'icons/svg/mystery-man.svg')}" alt="">
-        <span class="t20tk-en-entry-name"><b>${e.bando ? 'Bando de ' : ''}${escapeHtml(e.name)}${e.raca ? ` (${escapeHtml(e.raca.name)})` : ''}${e.chefe ? ' (Chefe Final)' : ''}</b><small>ND ${escapeHtml(nd)} · ${ROLE_LABELS[e.role] ?? 'sem papel'}${extra ? ` · especial: ${escapeHtml(extra)}` : ''}</small></span>
+        <span class="t20tk-en-entry-name"><b>${e.bando ? 'Bando de ' : ''}${escapeHtml(e.name)}${e.raca ? ` (${escapeHtml(e.raca.name)})` : ''}${e.chefe ? ' (Chefe Final)' : ''}</b><small>ND ${escapeHtml(nd)} · ${ROLE_LABELS[e.role] ?? 'sem papel'}${e.antiga ? ' · regra antiga' : ''}${extra ? ` · especial: ${escapeHtml(extra)}` : ''}</small></span>
         <label class="t20tk-pl-field">Qtd. <input type="number" name="qty" min="1" max="40" step="1" value="${e.qty}"></label>
         <label class="t20tk-pl-field">Tesouro <select name="kind">${KINDS.map(k => opt(k.id, k.label, kind)).join('')}</select></label>
         <button type="button" class="t20tk-chip ${e.chefe ? 'is-on' : ''}" data-action="toggleChefe" data-idx="${i}">Chefe Final</button>
-        <button type="button" class="t20tk-chip ${e.bando ? 'is-on' : ''}" data-action="toggleBando" data-idx="${i}" ${bandoNdOptions(e.nd).length ? '' : 'disabled'}>Bando</button>
+        <button type="button" class="t20tk-chip ${e.bando ? 'is-on' : ''}" data-action="toggleBando" data-idx="${i}" ${e.pronto ? 'disabled title="Esta ficha já é um bando"' : bandoNdOptions(e.nd).length ? '' : 'disabled'}>Bando</button>
         ${canChangeRace(e.tipo) ? `<button type="button" class="t20tk-chip ${e.raca ? 'is-on' : ''}" data-action="toggleRaca" data-idx="${i}" title="NPCs de outras raças (Guia de NPCs, p. 67–68)">Outra raça</button>` : ''}
         <button type="button" class="t20tk-bz-link" data-action="removeEntry" data-idx="${i}" aria-label="Tirar do encontro"><i class="fa-solid fa-xmark" inert></i></button>
       </div>${chefe}${bando}
@@ -354,9 +354,19 @@ export class EncontrosApp extends ApplicationV2 {
     this.render();
   }
 
-  static #onToggleBando(event, target) {
+  static async #onToggleBando(event, target) {
     const e = this.enc.entries[Number(target.dataset.idx)];
     if (!e) return;
+    // O índice só traz o subtipo; a habilidade Bando está nos itens da ficha.
+    if (!e.bando) {
+      const { doc } = await threatDoc(e);
+      if (isBandoSheet(doc?.system?.detalhes?.raca, doc?.items)) {
+        e.pronto = true;
+        ui.notifications.info(`${e.name} já é um bando.`);
+        this.render();
+        return;
+      }
+    }
     e.bando = e.bando ? null : { comp: 'dez', nd: bandoDefaultNd(e.nd, 'dez') };
     if (e.bando && !bandoNdOptions(e.nd).includes(e.bando.nd)) e.bando.nd = bandoNdOptions(e.nd).at(-1);
     this.render();
@@ -367,7 +377,7 @@ export class EncontrosApp extends ApplicationV2 {
     if (!e) return;
     if (e.raca) e.raca = null;
     else {
-      const doc = await fromUuid(e.uuid);
+      const { doc } = await threatDoc(e);
       const raca = await askRace({ name: e.name, raca: doc?.system?.detalhes?.raca });
       if (!raca) return;
       e.raca = raca;
@@ -376,7 +386,7 @@ export class EncontrosApp extends ApplicationV2 {
   }
 
   static #onSuggest() {
-    const pool = filterThreats(this.threats, { tipo: this.ui.tipo, source: this.ui.source, subtipo: this.ui.subtipo, env: this.ui.env });
+    const pool = filterThreats(suggestPool(this.threats, this.ui.source), { tipo: this.ui.tipo, source: this.ui.source, subtipo: this.ui.subtipo, env: this.ui.env });
     const list = suggest(this.ui.structure, Number(this.ui.target), pool);
     if (!list.length) return ui.notifications.warn('Nenhuma combinação com essas ameaças para esse ND. Mude o tipo, o subtipo, o ambiente, a fonte ou a estrutura.');
     this.enc.entries = list;

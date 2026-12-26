@@ -11,7 +11,7 @@ import { isActiveGM } from '../core/socket.js';
 import {
   ndValue, ndLabel, tier, TIER_LABELS, encounterNd, encounterNdOf, rewardNdOf, encounterXp, treasureRequests, treasureKind, naturalResource, randomEncounter,
   chefePlan, bandoPlan, multiplyFormula, describe, ARENAS, RECURSOS, SIZE_LABELS, SIZE_SQUARES, BANDO_COMPS, OUTCOMES,
-  subtypesOf, moveMeters, fitsEnvironment, recursosFor
+  subtypesOf, moveMeters, fitsEnvironment, recursosFor, isBandoSheet
 } from './encontros-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -63,6 +63,9 @@ export async function deleteEncounter(id) {
 /** Compêndios de Actor do sistema Tormenta20 (sistema e módulos). */
 export const actorPacks = (gameRef = globalThis.game) => [...(gameRef?.packs ?? [])].filter(p => p.documentName === 'Actor' && (!p.metadata?.system || p.metadata.system === 'tormenta20'));
 
+/** Compêndio de fichas da regra anterior ao Jogo do Ano (Dragão Brasil até a #183 e Blog Jambô). */
+const OLD_RULES_PACK = /^Compendium\.dramatis-arton\.regra-antiga\./;
+
 /** Registro simples de uma ameaça a partir de uma entrada de índice ou de uma ficha. */
 export function toThreat(e, { uuid, source }) {
   const s = e.system ?? {};
@@ -71,7 +74,8 @@ export function toThreat(e, { uuid, source }) {
     nd: String(s.attributes?.nd ?? '').trim(), role: s.detalhes?.role ?? '', tipo: s.detalhes?.tipo ?? '',
     tesouro: s.detalhes?.tesouro ?? '', size: s.tracos?.tamanho ?? 'med', key: fold(e.name),
     subtypes: subtypesOf(s.detalhes?.raca), subtypeLabels: subtypeLabels(s.detalhes?.raca),
-    swim: moveMeters(s.attributes?.movement?.swim) > 0, fly: moveMeters(s.attributes?.movement?.fly) > 0
+    swim: moveMeters(s.attributes?.movement?.swim) > 0, fly: moveMeters(s.attributes?.movement?.fly) > 0,
+    pronto: isBandoSheet(s.detalhes?.raca, e.items), antiga: OLD_RULES_PACK.test(uuid ?? '')
   };
 }
 
@@ -121,7 +125,7 @@ export function filterThreats(list, f = {}) {
   return list.filter(t => {
     const v = ndValue(t.nd);
     if (v < lo || v > hi) return false;
-    if (f.role && (t.role || 'solo') !== f.role) return false;
+    if (f.role && (t.role || 'sem') !== f.role) return false;
     if (f.tipo && t.tipo !== f.tipo) return false;
     if (f.source && t.source !== f.source) return false;
     if (f.env && !fitsEnvironment(t, f.env)) return false;
@@ -294,9 +298,27 @@ async function encounterFolder(name) {
     ?? Folder.create({ name, type: 'Actor', folder: root.id });
 }
 
+/**
+ * Ficha de uma entrada. Quando o compêndio dela não está mais no mundo (encontro salvo com o Bestiário de Arton antigo),
+ * procura nos compêndios ativos a ficha com o mesmo id ou, sem ela, a de mesmo nome (de preferência com o mesmo ND).
+ * Devolve { doc, moved }; `moved` diz que a ficha veio de outro compêndio.
+ */
+export async function threatDoc(entry, { find = u => fromUuid(u), list = threatIndex } = {}) {
+  const uuid = String(entry?.uuid ?? '');
+  const doc = await Promise.resolve(find(uuid)).catch(() => null);
+  if (doc || !uuid.startsWith('Compendium.')) return { doc: doc ?? null, moved: false };
+  const id = uuid.split('.').at(-1), key = fold(entry.name);
+  const all = (await list()).filter(t => t.uuid.startsWith('Compendium.'));
+  const named = all.filter(t => t.key === key);
+  const hit = all.find(t => t.uuid.endsWith(`.${id}`)) ?? named.find(t => ndValue(t.nd) === ndValue(entry.nd)) ?? named[0];
+  const other = hit ? await find(hit.uuid) : null;
+  return { doc: other ?? null, moved: !!other };
+}
+
 /** Ficha no mundo para uma entrada: reaproveita a ficha do mundo sem ajustes; senão cria (com Chefe/Bando). */
 export async function actorFor(entry, { folder } = {}) {
-  let doc = await fromUuid(entry.uuid);
+  const found = await threatDoc(entry);
+  let doc = found.doc;
   if (!doc) throw new Error(`Ficha não encontrada: ${entry.name}.`);
   if (doc.documentName !== 'Actor') throw new Error(`${entry.name} não é uma ficha.`);
   if (!doc.pack && !entry.chefe && !entry.bando && !entry.raca) return { actor: doc, notes: [] };
@@ -307,8 +329,13 @@ export async function actorFor(entry, { folder } = {}) {
   delete data._id;
   data.folder = folder?.id ?? null;
   const notes = [...(race?.notes ?? [])];
+  if (found.moved) {
+    const nd = found.doc.system.attributes?.nd;
+    notes.push(`${entry.name}: o compêndio antigo não está ativo; usada a ficha de ${found.doc.compendium?.metadata?.label ?? 'outro compêndio'}${ndValue(nd) === ndValue(entry.nd) ? '' : `, que tem ND ${nd} (o encontro conta ND ${entry.nd})`}.`);
+  }
   let bandoRun = null;
-  if (entry.bando) {
+  if (entry.bando && isBandoSheet(doc.system?.detalhes?.raca, doc.items)) notes.push(`${entry.name} já é um bando: a ficha ficou como está, com ND ${doc.system.attributes?.nd}.`);
+  else if (entry.bando) {
     bandoRun = await applyBando(data, doc, entry.bando);
     const p = bandoRun.plan;
     notes.push(`Bando ND ${p.nd} (${TIER_LABELS[tier(p.nd)]}), ${SIZE_LABELS[p.size] ?? p.size}, ${p.pv} PV${p.damage > 1 ? `, dano ×${p.damage}` : ''}.`);
