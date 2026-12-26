@@ -138,6 +138,23 @@ export function encontrosBatch(context) {
       assert.lengthOf(A.filterThreats([{ ...solo, key: 'ogro' }, { ...vago, key: 'sem papel' }], { role: 'sem' }), 1);
     });
 
+    it('ficha sem ND no fim da lista e fora dos filtros de ND; livro e página da ficha', () => {
+      const t = A.toThreat({ name: 'Rival Espelho', system: { attributes: { nd: '???' } }, flags: { 'dramatis-arton': { fonte: 'Só Aventuras (pág. 86)' } } }, { uuid: 'x', source: 'Aventuras' });
+      assert.equal(t.fonte, 'Só Aventuras (pág. 86)');
+      assert.equal(R.entryOf(t).fonte, t.fonte);
+      assert.lengthOf(A.filterThreats([t], {}), 1);
+      assert.lengthOf(A.filterThreats([t], { ndMin: '1/4' }), 0);
+      assert.lengthOf(A.filterThreats([t], { ndMax: '20' }), 0);
+    });
+
+    it('ficha sem ND: o ND dado no encontro vale para a ficha criada e para o Bando', async () => {
+      const semNd = await makeNpc('Sem ND', { nd: '—', role: 'lackey', pv: 14 });
+      const { actor } = await A.actorFor({ uuid: semNd.uuid, name: semNd.name, nd: '2', role: 'lackey', qty: 1, bando: { nd: '5', comp: 'dez' } });
+      created.push(actor);
+      assert.equal(actor.system.attributes.nd, '5');
+      assert.equal(semNd.system.attributes.nd, '—', 'a original não muda');
+    });
+
     it('encontro salvo com ficha de um compêndio que saiu do mundo: acha pelo id, depois pelo nome', async () => {
       const list = async () => [
         { uuid: 'Actor.w', key: 'ogro', nd: '5' },
@@ -220,6 +237,10 @@ export function encontrosBatch(context) {
     it('ambiente e subtipos: natação, voo e o texto livre do subtipo', () => {
       assert.deepEqual(R.subtypesOf('Morto-vivo, Humano / bando'), ['morto-vivo', 'humano']);
       assert.deepEqual(R.subtypesOf(''), []);
+      assert.deepEqual(R.subtypesOf('Humana, deusa menor'), ['humano', 'deus menor']);
+      const pares = ['humano', 'Humana', 'humano, humana'].map(raca => A.toThreat({ name: 'X', system: { detalhes: { raca } } }, { uuid: 'x', source: '' }));
+      assert.deepEqual(R.subtypeOptions(pares), [{ id: 'humano', label: 'humano/humana', count: 3 }]);
+      assert.deepEqual(pares[1].subtypeLabels, ['Humana'], 'a lista mostra como está na ficha');
       assert.equal(R.moveMeters({ base: 12, bonus: [] }), 12);
       assert.equal(R.moveMeters(9), 9);
       assert.isTrue(R.fitsEnvironment({ swim: true }, 'aquatico'));
@@ -353,11 +374,13 @@ export function encontrosBatch(context) {
       assert.equal(actor.id, ogro.id);
     });
 
-    it('índice: fichas de NPC do mundo e compêndios, com ND legível', async () => {
+    it('índice: fichas de NPC do mundo e compêndios, as sem ND no fim', async () => {
       A.invalidateThreats();
       const list = await A.threatIndex();
       assert.isTrue(list.some(t => t.uuid === ogro.uuid && t.role === 'solo' && t.nd === '5'));
-      assert.isTrue(list.every(t => R.ndValue(t.nd) !== null));
+      assert.isTrue(list.every(t => t.nd !== ''));
+      const firstNone = list.findIndex(t => R.ndValue(t.nd) === null);
+      assert.isTrue(firstNone < 0 || list.slice(firstNone).every(t => R.ndValue(t.nd) === null));
       const hits = A.filterThreats(list, { text: 'ogro', ndMin: '5', ndMax: '5', role: 'solo' });
       assert.isTrue(hits.some(t => t.uuid === ogro.uuid));
       const swimmers = A.filterThreats(list, { env: 'aquatico' });
