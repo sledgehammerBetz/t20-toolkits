@@ -1,6 +1,6 @@
 /**
  * Encontros — janela do mestre.
- * Esquerda: ameaças dos compêndios (Bestiário de Arton, sistema e outros módulos) e fichas de NPC do mundo, com filtros.
+ * Esquerda: ameaças dos compêndios (Dramatis Arton, sistema e outros módulos) e fichas de NPC do mundo, com filtros.
  * Direita: o encontro (ND pela regra de AdA p. 9, dificuldade para o grupo, XP), Chefe Final e Bando por criatura,
  * montador por estrutura, colocar na cena, tesouro pela Tabela 8-1 (entregue pelo Grupo) e XP.
  * Aba Salvos: encontros preparados guardados no mundo.
@@ -109,7 +109,7 @@ export class EncontrosApp extends ApplicationV2 {
     }
     const ICO = { montar: 'swords', salvos: 'save' };
     const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}">${ico(ICO[id])}${label}${id === 'salvos' ? ` <span class="t20tk-count">${getStore().saved.length}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span></div>`;
-    const subtitle = 'Ameaças dos compêndios e do Bestiário de Arton, ND do encontro, Chefe Final e Bando.';
+    const subtitle = 'Ameaças dos compêndios (sistema, Dramatis Arton e outros módulos), ND do encontro, Chefe Final e Bando.';
     if (this.ui.view === 'salvos') return frame(`${tabs}${this.#renderSaved()}`, subtitle);
     // Figma "Encontros": estrutura, o que está no encontro e a busca de ameaças à esquerda; Resumo e ações no painel.
     const e = this.#renderEncounter();
@@ -143,13 +143,13 @@ export class EncontrosApp extends ApplicationV2 {
     </div>`;
     const rows = shown.map(t => cardHTML({
       img: t.img, name: t.name, action: 'openThreat', uuid: t.uuid,
-      meta: `ND ${t.nd} · ${ROLE_LABELS[t.role] ?? 'sem papel'}${t.tipo ? ` · ${TIPO_LABELS[t.tipo] ?? t.tipo}` : ''}${t.subtypeLabels?.length ? ` (${t.subtypeLabels.join(', ')})` : ''}${t.swim ? ' · nada' : ''}${t.fly ? ' · voa' : ''}${t.antiga ? ' · regra antiga' : ''}`, source: t.source,
+      meta: `${ndValue(t.nd) === null ? 'Sem ND' : `ND ${t.nd}`} · ${ROLE_LABELS[t.role] ?? 'sem papel'}${t.tipo ? ` · ${TIPO_LABELS[t.tipo] ?? t.tipo}` : ''}${t.subtypeLabels?.length ? ` (${t.subtypeLabels.join(', ')})` : ''}${t.swim ? ' · nada' : ''}${t.fly ? ' · voa' : ''}${t.antiga ? ' · regra antiga' : ''}`, source: t.fonte ? `${t.source} · ${t.fonte}` : t.source,
       side: `<button type="button" class="t20tk-ui-button" data-action="addThreat" data-uuid="${escapeHtml(t.uuid)}" aria-label="Adicionar ${escapeHtml(t.name)}"><i class="fa-solid fa-plus" inert></i></button>`
     })).join('');
     return `<section class="t20tk-fab-section t20tk-en-threats">
       <h3>Ameaças <span class="t20tk-count">${hits.length}</span> <button type="button" class="t20tk-bz-link" data-action="reindex" title="Ler os compêndios de novo">recarregar</button></h3>
       ${filters}
-      ${list.length ? '' : '<p class="t20tk-bz-note">Nenhuma ficha de NPC com ND nos compêndios. Ative o Bestiário de Arton ou use o compêndio de ameaças do sistema.</p>'}
+      ${list.length ? '' : '<p class="t20tk-bz-note">Nenhuma ficha de NPC com ND nos compêndios. Ative o Dramatis Arton ou use o compêndio de ameaças do sistema.</p>'}
       <ol class="t20tk-bz-list t20tk-en-list">${rows}</ol>
       ${hits.length > LIST_LIMIT ? `<p class="t20tk-bz-note">Mostrando ${LIST_LIMIT} de ${hits.length}. Refine a busca.</p>` : ''}
       <div class="t20tk-loja-drop" data-en-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste fichas de NPC para cá</div>
@@ -178,7 +178,7 @@ export class EncontrosApp extends ApplicationV2 {
     return `<li class="t20tk-en-entry" data-en-idx="${i}">
       <div class="t20tk-en-entry-head">
         <img src="${escapeHtml(e.img || 'icons/svg/mystery-man.svg')}" alt="">
-        <span class="t20tk-en-entry-name"><b>${e.bando ? 'Bando de ' : ''}${escapeHtml(e.name)}${e.raca ? ` (${escapeHtml(e.raca.name)})` : ''}${e.chefe ? ' (Chefe Final)' : ''}</b><small>ND ${escapeHtml(nd)} · ${ROLE_LABELS[e.role] ?? 'sem papel'}${e.antiga ? ' · regra antiga' : ''}${extra ? ` · especial: ${escapeHtml(extra)}` : ''}</small></span>
+        <span class="t20tk-en-entry-name"><b>${e.bando ? 'Bando de ' : ''}${escapeHtml(e.name)}${e.raca ? ` (${escapeHtml(e.raca.name)})` : ''}${e.chefe ? ' (Chefe Final)' : ''}</b><small>ND ${escapeHtml(nd)} · ${ROLE_LABELS[e.role] ?? 'sem papel'}${e.antiga ? ' · regra antiga' : ''}${e.fonte ? ` · ${escapeHtml(e.fonte)}` : ''}${extra ? ` · especial: ${escapeHtml(extra)}` : ''}</small></span>
         <label class="t20tk-pl-field">Qtd. <input type="number" name="qty" min="1" max="40" step="1" value="${e.qty}"></label>
         <label class="t20tk-pl-field">Tesouro <select name="kind">${KINDS.map(k => opt(k.id, k.label, kind)).join('')}</select></label>
         <button type="button" class="t20tk-chip ${e.chefe ? 'is-on' : ''}" data-action="toggleChefe" data-idx="${i}">Chefe Final</button>
@@ -314,15 +314,18 @@ export class EncontrosApp extends ApplicationV2 {
       const doc = await fromUuid(data.uuid);
       if (doc?.type !== 'npc') return ui.notifications.warn('Só fichas de NPC (ameaças) entram no encontro.');
       const t = toThreat(doc, { uuid: doc.uuid, source: doc.pack ? 'Compêndio' : 'Mundo' });
-      if (ndValue(t.nd) === null) return ui.notifications.warn(`${doc.name} não tem ND.`);
-      this.#add(t);
+      await this.#add(t);
     });
   }
 
-  #add(t) {
+  async #add(t) {
     const same = this.enc.entries.find(e => e.uuid === t.uuid && !e.chefe && !e.bando && !e.raca);
     if (same) same.qty += 1;
-    else this.enc.entries.push(entryOf(t));
+    else {
+      const nd = ndValue(t.nd) === null ? await askNd(t.name) : t.nd;
+      if (!nd) return;
+      this.enc.entries.push(entryOf({ ...t, nd }));
+    }
     this.render();
   }
 
@@ -462,6 +465,18 @@ export class EncontrosApp extends ApplicationV2 {
   static #onReindex() { invalidateThreats(); this.threats = null; this.loading = threatIndex({ refresh: true }).then(list => { this.threats = list; this.loading = null; this.render(); }); this.render(); }
 
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
+}
+
+/** ND que o mestre dá a uma ficha que o livro traz sem ND, ou null se desistir. */
+async function askNd(name) {
+  const nd = await toolkitDialog().prompt({
+    window: { title: `ND de ${name}` },
+    content: `<p>O livro não dá ND para esta ficha. Escolha o que vale neste encontro; o compêndio não muda.</p>
+      <div class="form-group"><label>ND</label><select name="nd">${ND_ROWS.filter(r => r !== 'S+').map(r => opt(r, r, '1')).join('')}</select></div>`,
+    ok: { label: 'Adicionar', callback: (event, button) => button.form.elements.nd.value },
+    rejectClose: false
+  });
+  return ndValue(nd) === null ? null : nd;
 }
 
 /** Nível e tamanho do grupo pela janela Grupo (nível médio; quatro personagens se não houver grupo). */

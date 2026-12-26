@@ -466,9 +466,15 @@ export const ENVIRONMENTS = Object.freeze([
 /** Metros de um deslocamento da ficha: número (fichas antigas) ou { base }. */
 export const moveMeters = v => (v && typeof v === 'object' ? Number(v.base ?? v.value) : Number(v)) || 0;
 
-/** Subtipos do texto livre `system.detalhes.raca` ("Morto-vivo, Humano" → ['morto-vivo', 'humano']). "Bando" não conta. */
+/** Subtipos escritos no feminino nas fichas: no filtro valem como o mesmo subtipo do masculino. */
+const SUBTYPE_PAIRS = Object.freeze({ humana: 'humano', elfa: 'elfo', ana: 'anao', vampira: 'vampiro', 'deusa menor': 'deus menor' });
+const PAIR_LABELS = Object.freeze({ humano: 'humano/humana', elfo: 'elfo/elfa', anao: 'anão/anã', vampiro: 'vampiro/vampira', 'deus menor': 'deus/deusa menor' });
+/** Id de um subtipo escrito na ficha ("Humana" → "humano"). */
+export const subtypeId = text => { const k = fold(text); return SUBTYPE_PAIRS[k] ?? k; };
+
+/** Subtipos do texto livre `system.detalhes.raca` ("Morto-vivo, Humana" → ['morto-vivo', 'humano']). "Bando" não conta. */
 export function subtypesOf(raca) {
-  return [...new Set(String(raca ?? '').split(/[,/;]/).map(s => fold(s)).filter(s => s && s !== 'bando'))];
+  return [...new Set(String(raca ?? '').split(/[,/;]/).map(subtypeId).filter(s => s && s !== 'bando'))];
 }
 
 /** A ficha já é um bando? Pelo subtipo ("humano, bando") ou, quando os itens estão à mão, pela habilidade Bando. */
@@ -491,7 +497,7 @@ export function fitsEnvironment(t, env) {
 export function subtypeOptions(list, min = 2) {
   const map = new Map();
   for (const t of list ?? []) for (const [i, id] of (t.subtypes ?? []).entries()) {
-    const row = map.get(id) ?? { id, label: (t.subtypeLabels?.[i] ?? id), count: 0 };
+    const row = map.get(id) ?? { id, label: PAIR_LABELS[id] ?? t.subtypeLabels?.[i] ?? id, count: 0 };
     row.count++;
     map.set(id, row);
   }
@@ -511,7 +517,7 @@ const NUMERIC_NDS = [0.25, 0.5, ...Array.from({ length: 20 }, (_, i) => i + 1)];
 
 /** Entrada nova a partir de uma criatura do índice. */
 export function entryOf(c, qty = 1) {
-  return { uuid: c.uuid, name: c.name, img: c.img, nd: c.nd, role: c.role ?? '', tipo: c.tipo ?? '', size: c.size ?? 'med', tesouro: c.tesouro ?? '', kind: treasureKind(c.tesouro).kind, qty, chefe: null, bando: null, raca: null, ...(c.pronto ? { pronto: true } : {}), ...(c.antiga ? { antiga: true } : {}) };
+  return { uuid: c.uuid, name: c.name, img: c.img, nd: c.nd, role: c.role ?? '', tipo: c.tipo ?? '', size: c.size ?? 'med', tesouro: c.tesouro ?? '', kind: treasureKind(c.tesouro).kind, qty, chefe: null, bando: null, raca: null, ...(c.pronto ? { pronto: true } : {}), ...(c.antiga ? { antiga: true } : {}), ...(c.fonte ? { fonte: c.fonte } : {}) };
 }
 
 /**

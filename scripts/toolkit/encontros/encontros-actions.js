@@ -11,7 +11,7 @@ import { isActiveGM } from '../core/socket.js';
 import {
   ndValue, ndLabel, tier, TIER_LABELS, encounterNd, encounterNdOf, rewardNdOf, encounterXp, treasureRequests, treasureKind, naturalResource, randomEncounter,
   chefePlan, bandoPlan, multiplyFormula, describe, ARENAS, RECURSOS, SIZE_LABELS, SIZE_SQUARES, BANDO_COMPS, OUTCOMES,
-  subtypesOf, moveMeters, fitsEnvironment, recursosFor, isBandoSheet
+  subtypesOf, moveMeters, fitsEnvironment, recursosFor, isBandoSheet, subtypeId
 } from './encontros-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -20,8 +20,8 @@ import { ARCHETYPES, EMANACOES, FONTES, PARTES, PARTS_MAX, PARTS_MIN, normalizeA
 import { archetypeItem, createParts, installArquetipos, isFonte, promptSource } from './arquetipos-actions.js';
 
 export const SETTING = 'encontros';
-const INDEX_KIND = 'npc-index-2';
-const FIELDS = ['system.attributes.nd', 'system.detalhes.role', 'system.detalhes.tipo', 'system.detalhes.tesouro', 'system.tracos.tamanho', 'system.detalhes.raca', 'system.attributes.movement'];
+const INDEX_KIND = 'npc-index-3';
+const FIELDS = ['system.attributes.nd', 'system.detalhes.role', 'system.detalhes.tipo', 'system.detalhes.tesouro', 'system.tracos.tamanho', 'system.detalhes.raca', 'system.attributes.movement', 'flags.dramatis-arton.fonte'];
 /**
  * Compêndios com as habilidades "Bando" e "Maior que a morte", na ordem de busca: Dramatis Arton (pelo id, com o
  * nome de reserva) e o módulo antigo Bestiário de Arton (pelo nome). Só contam os módulos ativos.
@@ -81,12 +81,17 @@ export function toThreat(e, { uuid, source }) {
     tesouro: s.detalhes?.tesouro ?? '', size: s.tracos?.tamanho ?? 'med', key: fold(e.name),
     subtypes: subtypesOf(s.detalhes?.raca), subtypeLabels: subtypeLabels(s.detalhes?.raca),
     swim: moveMeters(s.attributes?.movement?.swim) > 0, fly: moveMeters(s.attributes?.movement?.fly) > 0,
-    pronto: isBandoSheet(s.detalhes?.raca, e.items), antiga: OLD_RULES_PACK.test(uuid ?? '')
+    pronto: isBandoSheet(s.detalhes?.raca, e.items), antiga: OLD_RULES_PACK.test(uuid ?? ''),
+    // Livro e página, quando a ficha traz (Dramatis Arton).
+    fonte: String(e.flags?.['dramatis-arton']?.fonte ?? '')
   };
 }
 
 let indexPromise = null;
-/** Todas as ameaças com ND legível: [{ uuid, source, name, img, nd, role, tipo, tesouro, size }]. */
+/**
+ * Todas as ameaças, em ordem de ND: [{ uuid, source, name, img, nd, role, tipo, tesouro, size, fonte }]. As que o livro
+ * traz sem ND ("—", "???") vão no fim; ficha com o campo vazio fica de fora.
+ */
 export function threatIndex({ refresh = false } = {}) {
   if (indexPromise && !refresh) return indexPromise;
   indexPromise = (async () => {
@@ -107,7 +112,8 @@ export function threatIndex({ refresh = false } = {}) {
       for (const e of entries) if (e.type === 'npc' || !e.type) out.push(toThreat(e, { uuid: e.uuid ?? `Compendium.${pack.collection}.Actor.${e._id}`, source: label }));
     }
     for (const a of game.actors ?? []) if (a.type === 'npc' && !a.getFlag?.(MODULE_ID, 'encontro')) out.push(toThreat(a, { uuid: a.uuid, source: 'Mundo' }));
-    return out.filter(t => ndValue(t.nd) !== null).sort((x, y) => (ndValue(x.nd) - ndValue(y.nd)) || x.name.localeCompare(y.name, 'pt-BR'));
+    const order = t => ndValue(t.nd) ?? 99;
+    return out.filter(t => t.nd !== '').sort((x, y) => (order(x) - order(y)) || x.name.localeCompare(y.name, 'pt-BR'));
   })();
   return indexPromise;
 }
@@ -117,7 +123,7 @@ export const invalidateThreats = () => { indexPromise = null; };
 function subtypeLabels(raca) {
   const seen = new Set();
   return String(raca ?? '').split(/[,/;]/).map(x => x.trim()).filter(x => {
-    const k = fold(x);
+    const k = subtypeId(x);
     if (!k || k === 'bando' || seen.has(k)) return false;
     seen.add(k);
     return true;
@@ -130,7 +136,7 @@ export function filterThreats(list, f = {}) {
   const lo = ndValue(f.ndMin) ?? 0, hi = ndValue(f.ndMax) ?? 99;
   return list.filter(t => {
     const v = ndValue(t.nd);
-    if (v < lo || v > hi) return false;
+    if (v === null ? f.ndMin || f.ndMax : v < lo || v > hi) return false;
     if (f.role && (t.role || 'sem') !== f.role) return false;
     if (f.tipo && t.tipo !== f.tipo) return false;
     if (f.source && t.source !== f.source) return false;
@@ -335,6 +341,12 @@ export async function actorFor(entry, { folder } = {}) {
   if (!doc) throw new Error(`Ficha não encontrada: ${entry.name}.`);
   if (doc.documentName !== 'Actor') throw new Error(`${entry.name} não é uma ficha.`);
   if (!doc.pack && !entry.chefe && !entry.bando && !entry.raca) return { actor: doc, notes: [] };
+  // Ficha sem ND no livro: vale o ND que o mestre deu no encontro.
+  if (ndValue(doc.system?.attributes?.nd) === null && ndValue(entry.nd) !== null) {
+    const base = doc.pack ? game.actors.fromCompendium(doc) : doc.toObject();
+    foundry.utils.setProperty(base, 'system.attributes.nd', String(entry.nd));
+    doc = new CONFIG.Actor.documentClass(foundry.utils.deepClone(base));
+  }
   const race = entry.raca ? await raceData(doc, entry.raca) : null;
   // Com raça trocada, Bando e Chefe Final partem da ficha já ajustada.
   if (race) doc = new CONFIG.Actor.documentClass(foundry.utils.deepClone(race.data));
