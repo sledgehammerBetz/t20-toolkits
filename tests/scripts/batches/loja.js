@@ -48,6 +48,16 @@ export function lojaBatch(context) {
       if (magic) assert.isFalse(magic.mundane);
     });
 
+    it('serviços não são equipamento, e item mágico fora da pasta de mágicos é reconhecido', async () => {
+      const { looksMagic } = await tk('core/spell-index.js');
+      assert.deepInclude(R.classifyItem({ type: 'equipamento', system: { tipo: 'acessorio' } }, 'servicos'), { category: 'servicos', magic: false, mundane: false });
+      assert.isTrue(looksMagic({ type: 'equipamento', system: { tipo: 'acessorio', description: { value: '<p>Acessório menor.</p>' } } }));
+      assert.isTrue(looksMagic({ type: 'arma', system: { preco: 20000 } }));
+      assert.isTrue(looksMagic({ type: 'arma', system: { preco: 10, upgrades: { encanto1: 'defending' } } }));
+      assert.isFalse(looksMagic({ type: 'arma', system: { preco: 1500 } }));
+      assert.isFalse(looksMagic({ type: 'equipamento', system: { tipo: 'acessorio', description: { value: '<p>Uma corda.</p>' } } }));
+    });
+
     it('preços: % da loja na compra e metade na venda', () => {
       const shop = R.normalizeShop({ price: 150, sell: 50 });
       assert.equal(R.buyUnitTC(10, shop), 150);

@@ -10,6 +10,12 @@
 import { fold } from './t20.js';
 import { isSupplementPack } from './supplements.js';
 
+/**
+ * Subtipos de poder geral que não são poder de escolha: vêm de uma aventura (afinidades e bênçãos das Jornadas Heroicas)
+ * ou da idade do personagem (Heróis de Arton p. 288). Ficam fora das listas do Planejador.
+ */
+export const LOOSE_SUBTYPES = Object.freeze(['afinidade', 'bencao', 'idade', 'pontos divinos']);
+
 /** Compêndio de distinções: "tormenta20.poderes-distincao", "suplementos-de-arton.distincoes" ou um homebrew com esse nome. */
 export function isDistinctionPack(pack) {
   return /distin/.test(fold(pack?.collection ?? '')) || /distin/.test(fold(pack?.metadata?.label ?? pack?.title ?? ''));

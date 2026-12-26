@@ -12,7 +12,7 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, actorClasses, arcanistPaths } from '../core/t20.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
 import { getPlannerIndex } from '../core/spell-index.js';
-import { classLevelMap, grantedAbilityKeys, CROSS_CLASS_SOURCES } from '../core/class-levels.js';
+import { classLevelMap, grantedAbilityKeys, CROSS_CLASS_SOURCES, isPowerOfClass } from '../core/class-levels.js';
 import { crossClassExtra } from '../core/caster-context.js';
 import { viaSlots, viaFlag, viaCtx, isAlmaLivrePick, almaLivre } from './cross-class.js';
 import { devotionCheck, mustBeDevout } from '../core/gods.js';
@@ -157,7 +157,7 @@ export class PlannerApp extends ApplicationV2 {
     const key = fold(powerClass || cls);
     return {
       // "Aumento de Atributo" é poder de classe com subtipo "Geral": vale para qualquer classe.
-      cls: this.index.powers.filter(p => p.tipo === 'classe' && (p.subtipo === key || p.subtipo === 'geral') && !excludedPower(cls, p.key)),
+      cls: this.index.powers.filter(p => p.tipo === 'classe' && (isPowerOfClass(p.subtipo, key) || p.subtipo === 'geral') && !excludedPower(cls, p.key)),
       general: this.index.powers.filter(p => p.tipo === 'geral'),
       distinction: getTableRules().distinctions ? distinctionChoices(this.index.powers, { originals: getTableRules().oldDistinctions }) : []
     };

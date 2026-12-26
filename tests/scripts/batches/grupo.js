@@ -157,6 +157,8 @@ export function grupoBatch(context) {
       assert.equal(R.extraSlot({ type: 'consumivel', system: { tipo: 'ammo', preco: 5 } }, 'HdA - Itens/Armas/Munições'), 'arma');
       assert.isNull(R.extraSlot({ type: 'consumivel', system: { tipo: 'food', preco: 5 } }, 'DdA - Alimentação'), 'comida entrou');
       assert.isNull(R.extraSlot({ type: 'equipamento', system: { tipo: 'acessorio', preco: 5 } }, 'DdA - Itens Litúrgicos/Acessórios'), 'litúrgico entrou');
+      for (const path of ['HdA - Itens/Serviços', 'HdA - Itens/Veículos', 'HdA - Itens/Aparatos', 'DB - Itens/Divinas Organizações']) assert.isNull(R.extraSlot({ type: 'equipamento', system: { tipo: 'traje', preco: 5 } }, path), `${path} entrou`);
+      assert.includeMembers(R.BOOKS.map(b => b.pack), ['bestiario-de-arton', 'uma-visita-a-vectora', 'so-aventuras', 'revista-tormenta20', 'dragao-brasil']);
       const extras = { diverso: [{ name: 'Estetoscópio', uuid: 'U.estet', book: 'Heróis de Arton' }], arma: [], armadura: [], esoterico: [] };
       assert.equal(R.extraDie(extras, 'diverso'), 101);
       assert.equal(R.extraDie(null, 'arma'), 100);

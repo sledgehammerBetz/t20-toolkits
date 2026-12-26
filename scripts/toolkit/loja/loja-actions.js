@@ -6,7 +6,7 @@
 import { toolkitDialog } from '../ui/dialog.js';
 import { MODULE_ID } from '../../constants.js';
 import { fold, actorPowers } from '../core/t20.js';
-import { getCompendiumIndex, magicFolderIds } from '../core/spell-index.js';
+import { getCompendiumIndex, magicFolderIds, serviceFolderIds, looksMagic } from '../core/spell-index.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, toTC, formatTC, formatCoins, settlePay, settleReceive, MONEY_OPTION } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
@@ -53,12 +53,12 @@ export async function getShopCatalog({ refresh = false } = {}) {
     const label = pack.metadata?.label ?? pack.collection;
     const kind = packKind(pack.collection, label);
     // Suplementos misturam itens comuns e mágicos no mesmo compêndio: os mágicos ficam em pastas próprias.
-    const magicFolders = magicFolderIds(pack);
+    const magicFolders = magicFolderIds(pack), serviceFolders = serviceFolderIds(pack);
     for (const e of entries) {
       if (!PHYSICAL_TYPES.includes(e.type)) continue;
       const price = Number(e.system?.preco);
       if (!(price > 0)) continue;
-      out.push(Object.freeze(catalogEntry({ ...e, uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}` }, { kind: magicFolders.has(e.folder) ? 'magicos' : kind, label, core: pack.collection.startsWith('tormenta20.') })));
+      out.push(Object.freeze(catalogEntry({ ...e, uuid: e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}` }, { kind: magicFolders.has(e.folder) ? 'magicos' : serviceFolders.has(e.folder) ? 'servicos' : kind || (looksMagic(e) ? 'magicos' : ''), label, core: pack.collection.startsWith('tormenta20.') })));
     }
   }
   out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || (b.core - a.core));
@@ -95,7 +95,9 @@ export async function shopGoods(shop = getShop()) {
 /** Entrada de vitrine a partir de um item (documento de compêndio ou do mundo). */
 export function toStock(doc) {
   const world = !doc.pack;
-  const kind = doc.pack ? packKind(doc.pack, doc.compendium?.metadata?.label ?? '') : '';
+  const folder = doc.folder?.id ?? doc.folder ?? '';
+  const kind = !doc.pack ? '' : magicFolderIds(doc.compendium).has(folder) ? 'magicos' : serviceFolderIds(doc.compendium).has(folder) ? 'servicos'
+    : packKind(doc.pack, doc.compendium?.metadata?.label ?? '') || (looksMagic(doc) ? 'magicos' : '');
   const data = world ? (() => { const d = doc.toObject(); delete d._id; delete d.folder; delete d.ownership; d.flags ??= {}; return d; })() : null;
   return { uuid: doc.uuid, name: doc.name, img: doc.img, price: Number(doc.system?.preco) || 0, type: doc.type, tipo: doc.system?.tipo ?? '', proficiencia: doc.system?.proficiencia ?? '', pack: kind, data };
 }

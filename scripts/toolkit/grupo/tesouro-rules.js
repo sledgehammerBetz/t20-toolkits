@@ -208,12 +208,21 @@ export const BOOKS = Object.freeze([
   Object.freeze({ id: 'herois', label: 'Heróis de Arton', pack: 'herois-de-arton' }),
   Object.freeze({ id: 'ameacas', label: 'Ameaças de Arton', pack: 'ameacas-de-arton' }),
   Object.freeze({ id: 'deuses', label: 'Deuses de Arton', pack: 'deuses-de-arton' }),
-  Object.freeze({ id: 'atlas', label: 'Atlas de Arton', pack: 'atlas-de-arton' })
+  Object.freeze({ id: 'atlas', label: 'Atlas de Arton', pack: 'atlas-de-arton' }),
+  Object.freeze({ id: 'bestiario', label: 'Bestiário de Arton', pack: 'bestiario-de-arton' }),
+  Object.freeze({ id: 'vectora', label: 'Uma Visita a Vectora', pack: 'uma-visita-a-vectora' }),
+  Object.freeze({ id: 'aventuras', label: 'Só Aventuras', pack: 'so-aventuras' }),
+  Object.freeze({ id: 'revista', label: 'Revista Tormenta20', pack: 'revista-tormenta20' }),
+  Object.freeze({ id: 'dragao', label: 'Dragão Brasil', pack: 'dragao-brasil' })
 ]);
 export const EXTRA_SLOTS = Object.freeze(['diverso', 'arma', 'armadura', 'esoterico']);
 
-/** Pastas dos compêndios que não são equipamento comum: mágicos, artefatos, litúrgicos, comida, montaria. */
-const NOT_MUNDANE = /m[aá]gic|artefato|lit[uú]rgic|avatar|aliment|animais|montaria/i;
+/**
+ * Pastas dos compêndios que não são equipamento comum: mágicos, artefatos, litúrgicos, comida, montaria, serviços, veículos,
+ * aparatos (melhoram engenhocas), materiais, partes de criaturas e as matérias da Dragão Brasil com itens mágicos no meio
+ * (Divinas Organizações) ou de antes do Jogo do Ano.
+ */
+const NOT_MUNDANE = /m[aá]gic|artefato|lit[uú]rgic|avatar|aliment|animais|montaria|servi[cç]o|ve[ií]culo|aparato|atividade|materia(l|is) |tesouros? de criatura|divinas organiza|pr[eé]-jogo/i;
 
 /**
  * Em qual tabela um item de outro livro entra: 'diverso' (8-3), 'arma', 'armadura', 'esoterico' (8-4) ou null.

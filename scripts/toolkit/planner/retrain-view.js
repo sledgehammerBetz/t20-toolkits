@@ -10,6 +10,7 @@ import { prerequisiteText, evaluatePower, isRepeatable } from './planner-rules.j
 import { getTableRules, retrainStatus } from '../core/table-rules.js';
 import { distinctionChoices } from '../distincoes/distincoes-rules.js';
 import { postCard } from '../ui/chat.js';
+import { powerClassKeys } from '../core/class-levels.js';
 import { powerCard, chipRow, toggleRow, bf, catOf, GENERAL_CATS } from './level-view.js';
 import { canRedo } from './retro-view.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -96,7 +97,7 @@ function poolFor(app, old) {
   const classKeys = new Set(app.ctxData.classes.map(x => x.key));
   const rules = getTableRules();
   const distinctions = new Set(rules.distinctions ? distinctionChoices(P, { originals: rules.oldDistinctions }) : []);
-  return P.filter(p => (p.tipo === 'classe' && (classKeys.has(p.subtipo) || p.subtipo === 'geral')) || p.tipo === 'geral' || distinctions.has(p));
+  return P.filter(p => (p.tipo === 'classe' && powerClassKeys(p.subtipo).some(k => k === 'geral' || classKeys.has(k))) || p.tipo === 'geral' || distinctions.has(p));
 }
 
 function retrainContext(app, old) {

@@ -60,6 +60,8 @@ Depois da criação, a tela tem três partes:
 - **O nível escolhido**, no meio, com as abas **Subir de nível**, **Criar personagem**, **Retreino** e **Registro retroativo**, e as setas para o nível anterior e o próximo. Escolha a classe do nível (ou multiclasse) e os poderes, com os pré-requisitos conferidos.
 - **Prévia**, à direita: PV, PM, Defesa, atributos e os avisos dos níveis que ainda pedem escolha. No fim da Prévia ficam os botões do nível, como **Aplicar à ficha**, que aplica um nível por vez.
 
+Afinidades, bênçãos e efeitos de idade não aparecem entre os poderes gerais: vêm da aventura ou da idade, não de uma escolha de nível. Os poderes dracônicos têm categoria própria.
+
 Fichas que já existiam aparecem como "Na ficha, sem registro".
 
 ![Planejador, próximos níveis](img/planejador-niveis.webp)
@@ -204,7 +206,7 @@ Compra e venda com o dinheiro da ficha, com troco. As abas são Vitrine, Magias,
 
 Com o **troco realista** (Regras da mesa, ligado por padrão) o dia a dia é em prata: abaixo do limiar de ouro (padrão T$ 1.000) paga-se com prata e cobre, e acima dele com ouro primeiro; o cartão mostra as moedas entregues e o troco. O **monitor de dinheiro** (Regras da mesa, desligado por padrão) sussurra ao mestre um cartão quando as moedas de uma ficha mudam fora da Loja, da Fabricação e da Forja.
 
-**Vitrine:** o catálogo, com busca e categorias. **Adicionar** põe o item no balcão. A estrela no cartão do item abre a versão **superior** (melhorias, material especial e, se a loja vende itens mágicos, encantos), pelo preço do livro.
+**Vitrine:** o catálogo, com busca e categorias. Hospedagem, transporte e atividades de aventura ficam em **Serviços e atividades**, fora do equipamento. **Adicionar** põe o item no balcão. A estrela no cartão do item abre a versão **superior** (melhorias, material especial e, se a loja vende itens mágicos, encantos), pelo preço do livro.
 
 ![Loja, vitrine](img/loja-vitrine.webp)
 
@@ -250,7 +252,7 @@ O mestre escolhe quanto cada jogador vê de **PV e PM dos colegas** (números, s
 
 O mestre escolhe **como rolar**: tudo de uma vez ou **passo a passo**, um dado por vez (dinheiro, itens, tipo, melhorias, riquezas). No passo a passo, quem rola pode ser o mestre, na própria janela, ou um jogador: ele recebe uma janela com o botão Rolar e a rolagem aparece no chat. O mestre pode rolar no lugar de quem demorar ou cancelar.
 
-Em **Livros no tesouro** o mestre liga Heróis, Ameaças, Deuses ou Atlas de Arton (precisa da Biblioteca de Arton ou do Suplementos de Arton): os itens comuns desses livros (sem os mágicos, litúrgicos, comidas e montaria) entram nas Tabelas 8-3 e 8-4, cada um com um número a mais no dado. Desligados, as tabelas são só as do livro básico.
+Em **Livros no tesouro** o mestre liga Heróis, Ameaças, Deuses ou Atlas de Arton (precisa da Biblioteca de Arton ou do Suplementos de Arton) e, só com a Biblioteca, Bestiário de Arton, Uma Visita a Vectora, Só Aventuras, Revista Tormenta20 e Dragão Brasil: os itens comuns desses livros (sem os mágicos, litúrgicos, comidas, montaria, serviços, veículos e aparatos) entram nas Tabelas 8-3 e 8-4, cada um com um número a mais no dado. Desligados, as tabelas são só as do livro básico.
 
 ![Grupo, tesouro](img/grupo-tesouro.webp)
 
@@ -338,6 +340,7 @@ Com a automação de melhorias do item ligada:
 - **Resistência:** Abascanto, Abençoado, madeira Tollon e couro de dragão somam o bônus só contra a fonte certa, quando o teste é pedido pelo cartão do Toolkit.
 - **Inovações** (Deuses de Arton): na aba de melhorias de armas de fogo e munições, até quatro. Quem tem Improvisar o Progresso ganha ali a melhoria até o fim da cena.
 - **Maldições:** Avarenta, Pró-Criatura, Frustrante, Acalentadora, Isenta, Mendicante, Preguiçosa, Hesitante, Indecisa, Bailarina, Desastrado, Cético e Modesto agem sozinhas. As outras são de interpretação e continuam como texto.
+- **Da Biblioteca de Arton**, no mesmo botão **Ativar encantos**: Anulador pergunta o círculo da magia e cobra 3 PM por círculo, Estígio deixa você com 1 PV e Injetora guarda uma dose de poção ou preparado. Encadeado (esotérico) manda metade do dano da sua última magia ao alvo marcado, com a mesma resistência. Reforjado, Usado, Prudente e Brasonado contam o uso por cena ou por dia. Compacto não ocupa espaços, e Magistral e Obra-prima levam o bônus do Aprimorado a +2 e +3. Imperioso, Insistente, Khalmyrita, Nímbico, Ligeiro, Ligeira e Prontidão continuam como lembrete.
 
 ### O que soma e o que não soma
 
