@@ -101,6 +101,7 @@ export function encontrosBatch(context) {
       assert.deepEqual(R.treasureKind('Padrão mais adaga da Tormenta.'), { kind: 'padrao', extra: 'adaga da Tormenta' });
       assert.equal(R.treasureKind('1d4 doses de veneno de aranha gigante.').kind, 'nenhum');
       assert.equal(R.treasureKind('').kind, 'padrao');
+      assert.deepEqual(R.treasureKind('Triplo mais 10 peças de couro de dragão (CD 35 para extrair)'), { kind: 'triplo', extra: '10 peças de couro de dragão (CD 35 para extrair)' });
       const reqs = R.treasureRequests([{ name: 'Goblin', nd: '1/2', qty: 3, kind: 'metade' }, { name: 'Lobo', nd: '1', qty: 1, kind: 'nenhum' }, { name: 'Ogro', nd: '5', qty: 1, kind: 'padrao', chefe: {} }]);
       assert.deepEqual(reqs.map(r => [r.nd, r.kind, r.count]), [['1/2', 'metade', 3], ['7', 'padrao', 1]]);
       assert.deepEqual(R.treasureRequests([], { mode: 'encontro', encounter: 6 }).map(r => [r.nd, r.kind, r.count]), [['6', 'padrao', 1]]);
@@ -117,6 +118,50 @@ export function encontrosBatch(context) {
       const dice = [19, 34];
       assert.include(R.randomEncounter({ misses: 1, level: 6 }, () => dice.shift()), { hit: true, d100: 34, result: 64 });
       assert.isFalse(R.randomEncounter({ misses: 0 }, () => 19).hit);
+    });
+
+    it('montador: sem papel só na falta de outra, regra antiga só pela fonte, bando pronto não vira bando', () => {
+      const solo = { uuid: 'a', name: 'Ogro', nd: '5', role: 'solo' }, vago = { uuid: 'b', name: 'Sem papel', nd: '5', role: '' };
+      for (const r of [0, 0.5, 0.99]) assert.equal(R.suggest('solo', 5, [vago, solo], () => r)[0].uuid, 'a');
+      assert.equal(R.suggest('solo', 5, [vago], () => 0)[0].uuid, 'b');
+      const velha = { ...solo, uuid: 'c', antiga: true };
+      assert.deepEqual(R.suggestPool([solo, velha]).map(t => t.uuid), ['a']);
+      assert.lengthOf(R.suggestPool([solo, velha], 'Regra antiga'), 2);
+      assert.isTrue(R.isBandoSheet('humano, bando'));
+      assert.isTrue(R.isBandoSheet('', [{ name: 'Bando' }]));
+      assert.isFalse(R.isBandoSheet('goblin', [{ name: 'Bandoleira de Poções' }]));
+      const lacaio = { uuid: 'd', name: 'Goblin', nd: '2', role: 'lackey' };
+      assert.deepEqual(R.suggest('bando', 5, [{ ...lacaio, pronto: true }], () => 0), []);
+      assert.equal(R.suggest('bando', 5, [lacaio], () => 0)[0].bando.nd, '5');
+      const t = A.toThreat({ name: 'X', system: { detalhes: { raca: 'bando' } } }, { uuid: 'Compendium.dramatis-arton.regra-antiga.Actor.x', source: 'Regra antiga' });
+      assert.include(t, { pronto: true, antiga: true });
+      assert.lengthOf(A.filterThreats([{ ...solo, key: 'ogro' }, { ...vago, key: 'sem papel' }], { role: 'sem' }), 1);
+    });
+
+    it('encontro salvo com ficha de um compêndio que saiu do mundo: acha pelo id, depois pelo nome', async () => {
+      const list = async () => [
+        { uuid: 'Actor.w', key: 'ogro', nd: '5' },
+        { uuid: 'Compendium.dramatis-arton.x.Actor.n1', key: 'ogro', nd: '7' },
+        { uuid: 'Compendium.dramatis-arton.x.Actor.n2', key: 'ogro', nd: '5' },
+        { uuid: 'Compendium.dramatis-arton.y.Actor.velho', key: 'outro nome', nd: '5' }
+      ];
+      const find = async u => (u.startsWith('Compendium.dramatis-arton.') ? { uuid: u } : null);
+      const go = e => A.threatDoc(e, { find, list });
+      const old = id => `Compendium.bestiario-de-arton.criaturas.Actor.${id}`;
+      assert.deepEqual(await go({ uuid: old('velho'), name: 'Ogro', nd: '5' }), { doc: { uuid: 'Compendium.dramatis-arton.y.Actor.velho' }, moved: true });
+      assert.equal((await go({ uuid: old('zzz'), name: 'Ogro', nd: '5' })).doc.uuid, 'Compendium.dramatis-arton.x.Actor.n2');
+      assert.isNull((await go({ uuid: old('zzz'), name: 'Nada', nd: '5' })).doc);
+      assert.isNull((await go({ uuid: 'Actor.apagado', name: 'Ogro', nd: '5' })).doc, 'ficha do mundo apagada não é trocada');
+      assert.isFalse((await go({ uuid: 'Compendium.dramatis-arton.x.Actor.n1', name: 'Ogro', nd: '7' })).moved);
+    });
+
+    it('Bando numa ficha que já é bando: fica como está, com aviso', async () => {
+      const pronto = await makeNpc('Turba', { nd: '4', role: 'lackey', pv: 50, items: [{ name: 'Bando', type: 'poder', system: { tipo: 'racial' } }] });
+      const { actor, notes } = await A.actorFor({ uuid: pronto.uuid, name: 'Turba', nd: '4', role: 'lackey', qty: 1, bando: { nd: '7', comp: 'dez' } });
+      created.push(actor);
+      assert.equal(actor.system.attributes.nd, '4');
+      assert.notMatch(actor.name, /^Bando de /);
+      assert.isTrue(notes.some(n => /já é um bando/.test(n)));
     });
 
     it('Chefe Final: PV ×2, PM +2/ND, RD por patamar, ND +2 só para recompensa', () => {

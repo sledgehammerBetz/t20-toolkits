@@ -168,7 +168,7 @@ const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 export function treasureKind(text) {
   const raw = String(text ?? '').trim().replace(/\.$/, '').trim();
   if (!raw) return { kind: 'padrao', extra: '', unknown: true };
-  const m = raw.match(/^(nenhum|padr[aã]o|metade|dobro)(?![\wÀ-ÿ])[\s.,;:]*(?:(?:mais|e)\s+)?(.*)$/i);
+  const m = raw.match(/^(nenhum|padr[aã]o|metade|dobro|triplo)(?![\wÀ-ÿ])[\s.,;:]*(?:(?:mais|e)\s+)?(.*)$/i);
   if (!m) return { kind: 'nenhum', extra: raw };
   return { kind: fold(m[1]), extra: m[2].trim() };
 }
@@ -471,6 +471,13 @@ export function subtypesOf(raca) {
   return [...new Set(String(raca ?? '').split(/[,/;]/).map(s => fold(s)).filter(s => s && s !== 'bando'))];
 }
 
+/** A ficha já é um bando? Pelo subtipo ("humano, bando") ou, quando os itens estão à mão, pela habilidade Bando. */
+export const isBandoSheet = (raca, items = []) => String(raca ?? '').split(/[,/;()]/).some(s => fold(s) === 'bando')
+  || [...(items ?? [])].some(i => fold(i?.name) === 'bando');
+
+/** Ameaças que o montador sorteia: as da regra antiga (Dramatis Arton) só entram quando a fonte delas é a escolhida. */
+export const suggestPool = (list, source = '') => (source ? list : list.filter(t => !t.antiga));
+
 /** A ameaça serve ao ambiente? Sem ambiente, todas servem. */
 export function fitsEnvironment(t, env) {
   const e = ENVIRONMENTS.find(x => x.id === env);
@@ -492,12 +499,19 @@ export function subtypeOptions(list, min = 2) {
 }
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length) % list.length];
-const ofNd = (pool, nd, roles) => pool.filter(c => ndValue(c.nd) === nd && (!roles || roles.includes(c.role || 'solo')));
+/** Criaturas do ND com um dos papéis. As fichas sem papel contam como solo só quando não há outra que sirva. */
+const ofNd = (pool, nd, roles) => {
+  const list = pool.filter(c => ndValue(c.nd) === nd);
+  const known = list.filter(c => roles.includes(c.role));
+  return known.length || !roles.includes('solo') ? known : list.filter(c => !c.role);
+};
+/** Lacaios que podem virar bando (os que já são bandos ficam de fora). */
+const bandoBases = (pool, nd) => ofNd(pool, nd, ['lackey']).filter(c => !c.pronto);
 const NUMERIC_NDS = [0.25, 0.5, ...Array.from({ length: 20 }, (_, i) => i + 1)];
 
 /** Entrada nova a partir de uma criatura do índice. */
 export function entryOf(c, qty = 1) {
-  return { uuid: c.uuid, name: c.name, img: c.img, nd: c.nd, role: c.role || 'solo', tipo: c.tipo ?? '', size: c.size ?? 'med', tesouro: c.tesouro ?? '', kind: treasureKind(c.tesouro).kind, qty, chefe: null, bando: null, raca: null };
+  return { uuid: c.uuid, name: c.name, img: c.img, nd: c.nd, role: c.role ?? '', tipo: c.tipo ?? '', size: c.size ?? 'med', tesouro: c.tesouro ?? '', kind: treasureKind(c.tesouro).kind, qty, chefe: null, bando: null, raca: null, ...(c.pronto ? { pronto: true } : {}), ...(c.antiga ? { antiga: true } : {}) };
 }
 
 /**
@@ -547,7 +561,7 @@ export function suggest(structure, target, pool, rng = Math.random) {
       for (const comp of BANDO_COMPS) for (let up = comp.ndMin; up <= comp.ndMax; up++) {
         const bnd = t - up;
         if (bnd < 1) continue;
-        const c = ofNd(pool, bnd, ['lackey']);
+        const c = bandoBases(pool, bnd);
         if (!c.length) continue;
         const e = entryOf(pick(c, rng));
         e.bando = { nd: String(t), comp: comp.id };
@@ -587,7 +601,7 @@ export function suggestParts(parts, target, pool, rng = Math.random) {
     const lists = parts.map((x, i) => {
       if (!x.bando) return ofNd(pool, nds[i], [x.role]);
       const base = nds[i] - (x.bando === 'cem' ? 7 : 3);
-      return base >= 1 ? ofNd(pool, base, ['lackey']) : [];
+      return base >= 1 ? bandoBases(pool, base) : [];
     });
     if (lists.some(l => !l.length)) continue;
     hits.push({ nds, combo, lists });

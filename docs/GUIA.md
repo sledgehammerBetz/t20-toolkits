@@ -360,6 +360,8 @@ Só o mestre. À esquerda, as ameaças dos compêndios (e fichas de NPC arrastad
 
 O montador tem 40 estruturas em seis grupos (básicas, solo, especial, lacaios, misto, bando e chefe final): cada uma acha o ND de cada parte que fecha o ND alvo (AdA p. 9). Os filtros **Subtipo** (o texto da ficha, como "dragão" ou "morto-vivo") e **Ambiente** (aquático: só quem nada; aéreo: só quem voa) valem para a lista e para as sugestões.
 
+Com o Dramatis Arton, as fichas do compêndio *Regra antiga* ficam na lista, marcadas, mas só entram nas sugestões quando você escolhe essa fonte. As fichas sem papel são sugeridas como solo só na falta de outra. Se um encontro salvo usa fichas do Bestiário de Arton antigo e ele não está ativo, o Toolkit procura a mesma ficha nos compêndios ativos e avisa no cartão.
+
 No diretório de atores, o menu de uma ameaça tem **Chefe Final…**: escolha o arquétipo e o Toolkit cria uma cópia "(Chefe Final)" na mesma pasta, com os ajustes de AdA p. 368. A ficha original não muda. Os arquétipos também estão na janela Encontros:
 
 - **Rei da Arena** (AdA p. 368): arena e recursos.

@@ -3,7 +3,7 @@
  *
  * - Tabela 8-1 (p. 328–329): para cada criatura derrotada, uma rolagem de d% na coluna Dinheiro e outra na coluna
  *   Itens, na linha do ND. "Metade": divide pela metade o que sair na coluna Dinheiro. "Dobro": rola duas vezes em
- *   cada coluna. "Nenhum": sem tesouro. O mestre pode rolar uma vez por criatura ou uma vez no ND do combate.
+ *   cada coluna ("Triplo", de algumas fichas: três). "Nenhum": sem tesouro. O mestre pode rolar uma vez por criatura ou uma vez no ND do combate.
  *   +% : +20 no d% que define o tipo de riqueza ou de poção (acima de 100 conta como 100).
  *   2D : no d6 do tipo de equipamento ou de item mágico, rola dois e escolhe um.
  * - Tabela 8-2 (p. 330): riquezas menor/média/maior, com o valor de cada uma.
@@ -27,6 +27,7 @@ export const KINDS = Object.freeze([
   Object.freeze({ id: 'padrao', label: 'Padrão' }),
   Object.freeze({ id: 'metade', label: 'Metade' }),
   Object.freeze({ id: 'dobro', label: 'Dobro' }),
+  Object.freeze({ id: 'triplo', label: 'Triplo' }),
   Object.freeze({ id: 'nenhum', label: 'Nenhum' })
 ]);
 
@@ -439,7 +440,7 @@ export async function rollTreasure({ nd, kind = 'padrao', count = 1, homebrew = 
   ndRow(nd);
   const rolls = [];
   if (kind === 'nenhum') return { nd: String(nd), kind, count, rolls };
-  const times = Math.max(1, Math.floor(Number(count) || 1)) * (kind === 'dobro' ? 2 : 1);
+  const times = Math.max(1, Math.floor(Number(count) || 1)) * ({ dobro: 2, triplo: 3 }[kind] ?? 1);
   for (let i = 0; i < times; i++) {
     const who = times > 1 ? ` ${i + 1}/${times}` : '';
     const pick = async (column, label, result) => {
