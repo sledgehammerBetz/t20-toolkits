@@ -22,8 +22,14 @@ import { archetypeItem, createParts, installArquetipos, isFonte, promptSource } 
 export const SETTING = 'encontros';
 const INDEX_KIND = 'npc-index-2';
 const FIELDS = ['system.attributes.nd', 'system.detalhes.role', 'system.detalhes.tipo', 'system.detalhes.tesouro', 'system.tracos.tamanho', 'system.detalhes.raca', 'system.attributes.movement'];
-/** Habilidades do Bestiário de Arton, quando o módulo está ativo ("Bando", "Maior que a morte"). */
-const ABILITY_PACK = 'bestiario-de-arton.habilidades-do-bestiario';
+/**
+ * Compêndios com as habilidades "Bando" e "Maior que a morte", na ordem de busca: Dramatis Arton (pelo id, com o
+ * nome de reserva) e o módulo antigo Bestiário de Arton (pelo nome). Só contam os módulos ativos.
+ */
+const ABILITY_PACKS = Object.freeze([
+  Object.freeze({ pack: 'dramatis-arton.habilidades-do-bestiario', ids: Object.freeze({ bando: 'ncgWwovDjtNag7OG', 'maior que a morte': 'lHnXVBHFQvgsYJnZ' }) }),
+  Object.freeze({ pack: 'bestiario-de-arton.habilidades-do-bestiario', ids: Object.freeze({}) })
+]);
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 export function registerEncontrosSetting() {
@@ -141,17 +147,24 @@ export function summarize(entries, { level = 1, characters = 4, outcome = 'vitor
 /* ---------- fichas: Chefe Final e Bando ---------- */
 
 const abilityCache = new Map();
-/** Habilidade pelo nome no compêndio do Bestiário; sem ele, um poder simples com o resumo da regra. */
+/** Documento da habilidade no primeiro compêndio de ABILITY_PACKS que a tiver, ou null. */
+export async function findAbility(name, packs = game.packs) {
+  const key = fold(name);
+  for (const { pack: id, ids } of ABILITY_PACKS) {
+    const pack = packs.get(id);
+    if (!pack) continue;
+    const index = [...await pack.getIndex()];
+    const entry = index.find(e => e._id === ids[key]) ?? index.find(e => fold(e.name) === key);
+    if (entry) return pack.getDocument(entry._id);
+  }
+  return null;
+}
+/** Habilidade pelo compêndio (Dramatis Arton ou Bestiário); sem eles, um poder simples com o resumo da regra. */
 async function abilityData(name, fallback) {
   const key = fold(name);
   if (!abilityCache.has(key)) {
-    let data = null;
-    const pack = game.packs.get(ABILITY_PACK);
-    const entry = pack ? (await pack.getIndex()).find(e => fold(e.name) === key) : null;
-    if (entry) {
-      const doc = await pack.getDocument(entry._id);
-      data = game.items.fromCompendium(doc);
-    }
+    const doc = await findAbility(name);
+    const data = doc ? game.items.fromCompendium(doc) : null;
     abilityCache.set(key, data ?? { name, type: 'poder', img: 'icons/svg/aura.svg', system: { tipo: 'ability', description: { value: `<p>${fallback}</p>` } } });
   }
   const data = foundry.utils.deepClone(abilityCache.get(key));

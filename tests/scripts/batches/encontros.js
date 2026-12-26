@@ -267,6 +267,19 @@ export function encontrosBatch(context) {
       assert.equal(actor.prototypeToken.width, 1);
     });
 
+    it('Bando e Maior que a morte: Dramatis Arton primeiro, depois o Bestiário antigo', async () => {
+      const pack = (id, rows) => [id, { getIndex: async () => rows, getDocument: async _id => ({ pack: id, _id }) }];
+      const dramatis = pack('dramatis-arton.habilidades-do-bestiario', [{ _id: 'outro', name: 'Bando' }, { _id: 'ncgWwovDjtNag7OG', name: 'Bando' }, { _id: 'lHnXVBHFQvgsYJnZ', name: 'Maior que a Morte' }]);
+      const antigo = pack('bestiario-de-arton.habilidades-do-bestiario', [{ _id: 'b', name: 'Bando' }, { _id: 'm', name: 'Maior que a Morte' }]);
+      const both = new Map([antigo, dramatis]);
+      assert.deepEqual(await A.findAbility('Bando', both), { pack: dramatis[0], _id: 'ncgWwovDjtNag7OG' });
+      assert.deepEqual(await A.findAbility('Maior que a morte', both), { pack: dramatis[0], _id: 'lHnXVBHFQvgsYJnZ' });
+      assert.deepEqual(await A.findAbility('Bando', new Map([antigo])), { pack: antigo[0], _id: 'b' });
+      const outroId = pack(dramatis[0], [{ _id: 'x', name: 'Bando' }]);
+      assert.equal((await A.findAbility('Bando', new Map([outroId])))._id, 'x', 'sem o id, vale o nome');
+      assert.isNull(await A.findAbility('Bando', new Map()));
+    });
+
     it('Chefe Final pelo menu do ator: cópia na mesma pasta, original igual, recursos até o limite', async () => {
       const pvBefore = ogro.system.attributes.pv.max;
       const boss = await A.makeChefe(ogro, { arena: 'templo', recursos: ['fonte', 'torreta', 'selo', 'linhas', 'orbe'] });
