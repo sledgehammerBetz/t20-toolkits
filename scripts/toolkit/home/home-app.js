@@ -19,7 +19,8 @@ import { crossClassExtra, spellPowers } from '../core/caster-context.js';
 import { buildTimeline, gainsAt } from '../planner/planner-rules.js';
 import { getTableRules, retrainStatus } from '../core/table-rules.js';
 import { engenhocaState, isEngenhoca, isInventorClass } from '../engenhocas/engenhocas-rules.js';
-import { dayKey } from '../grimorio/grimorio-rules.js';
+import { dayKey, canStudyWith, GRIMORIO_LOSS_TEXT } from '../grimorio/grimorio-rules.js';
+import { studyState } from '../grimorio/grimorio-item.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const TOOL_OF = { leveler: 'planner' };
@@ -70,7 +71,9 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
     relevant.add('grimorio'); relevant.add('escriba');
     const g = actor?.getFlag?.(MODULE_ID, 'grimorio') ?? {};
     const prepared = known.filter(s => s.prepared).length;
-    if (g.lastStudyDay !== day) todo.push({ tone: 'info', tool: 'grimorio', text: `Ainda não estudou hoje (${plural(prepared, 'magia memorizada', 'magias memorizadas', 'nenhuma magia memorizada')} de ontem).`, action: 'Estudar' });
+    const book = studyState(actor);
+    if (!canStudyWith(book)) todo.push({ tone: 'warn', tool: 'grimorio', text: `${GRIMORIO_LOSS_TEXT[book]} Não dá para trocar as magias memorizadas.`, action: 'Recuperar' });
+    else if (g.lastStudyDay !== day) todo.push({ tone: 'info', tool: 'grimorio', text: `Ainda não estudou hoje (${plural(prepared, 'magia memorizada', 'magias memorizadas', 'nenhuma magia memorizada')} de ontem).`, action: 'Estudar' });
     else info.push({ tool: 'grimorio', text: `Estudou hoje: ${plural(prepared, 'magia memorizada', 'magias memorizadas', 'nenhuma magia memorizada')}.` });
   }
   if (items.some(i => i.type === 'poder' && fold(i.name) === 'escriba arcano')) relevant.add('escriba');

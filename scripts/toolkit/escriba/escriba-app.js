@@ -1,5 +1,6 @@
 /**
- * Escriba Arcano — copiar magias de pergaminhos (do inventário) ou de grimórios de outros magos (compêndios).
+ * Escriba Arcano — copiar magias de pergaminhos (do inventário) ou de grimórios de outros magos (o item de grimório no
+ * inventário ou com um colega; sem ele, a lista dos compêndios). A magia copiada entra sozinha no grimório do Mago.
  * Cria a magia na ficha com flags['t20-toolkit'].learnedBy = 'escriba', que o Buscador não conta no limite do nível.
  * Pergaminhos do sistema: item `consumivel` com system.tipo 'scroll' e flags.core.sourceId apontando para a magia.
  */
@@ -17,8 +18,9 @@ import { copyCost, checkRequirements, canCopy, freeDivineCircles } from './escri
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
-import { coinsOf, totalTC, toTC, formatTC, pay } from '../core/wallet.js';
+import { coinsOf, totalTC, toTC, formatTC, pay } from '../core/wallet.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { otherGrimorios, grimorioState } from '../grimorio/grimorio-state.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const money = n => `T$ ${Number(n).toLocaleString('pt-BR')}`;
@@ -32,6 +34,7 @@ export class EscribaApp extends ApplicationV2 {
     actions: {
       copy: EscribaApp.#onCopy,
       switchView: EscribaApp.#onTab,
+      pickBook: EscribaApp.#onPickBook,
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: EscribaApp.#onOpenSheet
@@ -41,7 +44,7 @@ export class EscribaApp extends ApplicationV2 {
   constructor({ actor = null, ...options } = {}) {
     super({ id: `t20tk-escriba-${actor?.id ?? 'livre'}`, ...options });
     this.actor = actor;
-    this.view = { tab: 'scrolls' };
+    this.view = { tab: 'scrolls', book: null };
     this.sf = { ...EMPTY_FILTERS, panel: false };
     this.index = null;
     this._hooks = [];
@@ -75,6 +78,8 @@ export class EscribaApp extends ApplicationV2 {
       .map(i => ({ item: i, spell: this.#scrollSpell(i, this.byUuid, this.byKey) }));
     this.ctxData = {
       arc, req, scrolls,
+      books: otherGrimorios(actor),
+      ownBook: grimorioState(actor),
       divine: freeDivineCircles(arc),
       maxCircle: arc?.maxCircle ?? 0,
       ownedKeys: new Set(owned.map(s => s.key)),
@@ -112,6 +117,7 @@ export class EscribaApp extends ApplicationV2 {
     const c = this.ctxData;
     const frame = { tool: 'escriba', extra: 't20tk-es', actor: this.actor, who: c?.arc ? `${escapeHtml(c.arc.label)} ${c.arc.level} · até ${c.maxCircle}º círculo` : 'sem Arcanista', eyebrow: 'Magias e estudo', title: 'Escriba Arcano', subtitle: 'Copie magias de pergaminhos e grimórios: 1 dia e T$ 250 por PM. Não gasta escolhas de nível.' };
     if (!this.actor) return toolFrame({ ...frame, who: '' }, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p></div>');
+    const book = this.#book();
     const rows = this.#rows();
     frame.stats = [{ ico: 'scroll', label: 'Pergaminhos', value: c.scrolls.length }, { ico: 'book2', label: 'Copiadas', value: c.copied.length }, { ico: 'coins', label: 'Tibares', value: formatTC(c.wallet), tone: 'gold' }];
     frame.chips = [c.arc ? { ico: 'wand', text: `${this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0]} · ${c.arc.label} ${c.arc.level}` } : null, { ico: 'coins', text: formatTC(c.wallet) }].filter(Boolean);
@@ -123,9 +129,14 @@ export class EscribaApp extends ApplicationV2 {
         <button type="button" role="tab" data-action="switchView" data-view="scrolls" aria-pressed="${this.view.tab === 'scrolls'}">${ico('scroll')}Pergaminhos <span class="t20tk-count">${c.scrolls.length}</span></button>
         <button type="button" role="tab" data-action="switchView" data-view="grimoire" aria-pressed="${this.view.tab === 'grimoire'}">${ico('book2')}Grimórios</button>
       </div><span class="t20tk-gr-tabsfill"></span></div>`;
+    const lostBook = ['perdido', 'destruido'].includes(c.ownBook)
+      ? `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}O seu grimório está ${c.ownBook === 'perdido' ? 'perdido' : 'destruído'}. A magia copiada entra na ficha e é escrita nele quando você o recuperar.</p>` : '';
+    const pick = (id, label, title = '') => `<button type="button" class="t20tk-chip ${(book?.id ?? '') === id ? 'is-on' : ''}" data-action="pickBook" data-book="${escapeHtml(id)}" aria-pressed="${(book?.id ?? '') === id}" title="${escapeHtml(title)}">${escapeHtml(label)}</button>`;
+    const books = this.view.tab === 'grimoire' && c.books.length
+      ? `<div class="t20tk-es-reqbox"><p class="t20tk-loja-label">De qual grimório</p><div class="t20tk-es-reqchips">${c.books.map(b => pick(b.id, `${b.name} (${b.where})`, `${b.spells.length} magias`)).join('')}${pick('', 'Outro (todas as magias)')}</div></div>` : '';
     const main = `${tabs}
-      <div class="t20tk-es-reqbox"><p class="t20tk-loja-label">Requisitos</p><div class="t20tk-es-reqchips">${req}</div></div>${reqNote}
-      ${this.view.tab === 'grimoire' ? `<div class="t20tk-es-filters">${spellFilterPanel(this.sf, this.sfOptions, { count: `${rows.length} magias`, packs: this.catalog.packs })}</div>` : ''}
+      <div class="t20tk-es-reqbox"><p class="t20tk-loja-label">Requisitos</p><div class="t20tk-es-reqchips">${req}</div></div>${reqNote}${lostBook}${books}
+      ${this.view.tab === 'grimoire' && !book ? `<div class="t20tk-es-filters">${spellFilterPanel(this.sf, this.sfOptions, { count: `${rows.length} magias`, packs: this.catalog.packs })}</div>` : ''}
       <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('package')}Fontes disponíveis</h4>
       <ol class="t20tk-gr-items t20tk-es-list" data-region="results">${this.#renderRows()}</ol>
       <p class="t20tk-gr-callout t20tk-es-note">${ico('scroll')}O pergaminho e o grimório de origem ficam na ficha depois da cópia; se a mesa considerar que o pergaminho se gasta, apague-o à mão.</p>
@@ -137,13 +148,22 @@ export class EscribaApp extends ApplicationV2 {
     return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
 
+  /** Grimório escolhido como fonte (o primeiro disponível, até a pessoa escolher). null: a lista completa. */
+  #book() {
+    if (this.view.book === '') return null;
+    const books = this.ctxData.books;
+    return books.find(b => b.id === this.view.book) ?? books[0] ?? null;
+  }
+
   /** Linhas da aba atual. A contagem e a lista pedem o mesmo resultado: fica guardado até a ficha, a aba ou um filtro mudar. */
   #rows() {
     const c = this.ctxData;
-    const key = `${this.view.tab}|${JSON.stringify(this.sf)}`;
+    const book = this.#book();
+    const key = `${this.view.tab}|${book?.id ?? ''}|${JSON.stringify(this.sf)}`;
     if (this._rows?.ctx === c && this._rows.key === key) return this._rows.list;
     const list = this.view.tab === 'scrolls'
       ? c.scrolls.map(({ item, spell }) => ({ spell, label: item.name, scroll: item }))
+      : book ? book.spells.map(s => ({ spell: this.byUuid.get(s.uuid) ?? this.byKey.get(s.key) ?? null, label: s.name }))
       : filterSpells(this.arcane, this.sf).results.map(({ spell, via }) => ({ spell, via, label: spell.name }));
     this._rows = { ctx: c, key, list };
     return list;
@@ -154,7 +174,7 @@ export class EscribaApp extends ApplicationV2 {
     const rows = this.#rows();
     if (!rows.length) return `<li class="t20tk-bz-empty">${this.view.tab === 'scrolls' ? 'Nenhum pergaminho no inventário. Pergaminhos são consumíveis do tipo "pergaminho".' : 'Nenhuma magia encontrada.'}</li>`;
     return rows.map(({ spell, label, scroll, via }) => {
-      if (!spell) return `<li class="t20tk-gr-item" data-status="review"><span class="t20tk-gr-item-ico">${ico('alert')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(label)}</b><small>Não encontrei a magia deste pergaminho nos compêndios.</small></span></li>`;
+      if (!spell) return `<li class="t20tk-gr-item" data-status="review"><span class="t20tk-gr-item-ico">${ico('alert')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(label)}</b><small>Não encontrei esta magia nos compêndios.</small></span></li>`;
       const can = canCopy(spell, c);
       const cost = copyCost(spell.circle);
       const owned = c.ownedKeys.has(spell.key);
@@ -190,9 +210,12 @@ export class EscribaApp extends ApplicationV2 {
 
   static #onTab(event, target) { this.view.tab = target.dataset.view; this.render(); }
 
+  static #onPickBook(event, target) { this.view.book = target.dataset.book; this.render(); }
+
   static async #onCopy(event, target) {
     const actor = this.actor;
     const c = this.ctxData;
+    const book = target.dataset.scroll ? null : this.#book();
     if (!actor?.isOwner) return ui.notifications.warn('Você não tem permissão para alterar esta ficha.');
     const spell = this.byUuid.get(target.dataset.uuid);
     if (!spell) return;
@@ -230,7 +253,7 @@ export class EscribaApp extends ApplicationV2 {
       await Promise.all([actor.createEmbeddedDocuments('Item', [data]), choice.pay && enough ? pay(actor, due) : null]);
       if (choice.advance && gm) await game.time.advance(cost.days * 86400);
       await postCard(actor, {
-        tool: 'escriba', tone: 'success', title: `${spell.name} copiada`, subtitle: `${actor.name} · ${target.dataset.scroll ? 'de um pergaminho' : 'de um grimório'}`,
+        tool: 'escriba', tone: 'success', title: `${spell.name} copiada`, subtitle: `${actor.name} · ${target.dataset.scroll ? 'de um pergaminho' : book ? `de ${book.name}` : 'de um grimório'}`,
         items: [{ name: spell.name, img: spell.img, note: `${spell.circle}º círculo · ${SPELL_SCHOOLS[spell.school] ?? ''}` }],
         rows: [['Trabalho', `${cost.days} dia${cost.days > 1 ? 's' : ''}`], ['Custo', `${money(cost.tibares)}${choice.pay && enough ? ' (pago)' : ' (a acertar)'}`]],
         note: 'Magia copiada com Escriba Arcano: não ocupa as escolhas de nível.'

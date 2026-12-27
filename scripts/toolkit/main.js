@@ -4,6 +4,7 @@ import { readGrimorio } from './grimorio/grimorio-state.js';
 import { RegrasApp, openRegras, registerSetupSetting, maybeOpenSetup } from './regras/regras-app.js';
 import { registerTableRulesSetting, getTableRules } from './core/table-rules.js';
 import { registerCastingGuardSetting, installCastingGuard } from './grimorio/casting-guard.js';
+import { registerGrimorioItemSetting, installGrimorioItem } from './grimorio/grimorio-item.js';
 import { casterContext } from './core/caster-context.js';
 import { installToolkitSheetButton } from './sheet-button.js';
 import { registerDirectUseSetting, installDirectUse } from './engenhocas/direct-use.js';
@@ -155,6 +156,7 @@ if (globalThis.Hooks?.once) {
     registerMissasSettings();
     registerTemporariosSettings();
     registerCastingGuardSetting();
+    registerGrimorioItemSetting();
     registerTableRulesSetting();
     registerOpcionaisSettings();
     registerCampanhaSettings();
@@ -186,6 +188,7 @@ if (globalThis.Hooks?.once) {
   Hooks.once('setup',()=>{
     // Eventos primeiro: o portão de uso de item (Item#roll) e as leituras do chat valem para tudo que vem depois.
     installEvents(); installCastingGuard(); installDirectUse();
+    try { installGrimorioItem(); } catch(error) { console.error('[T20 Toolkit] Grimório:',error); }
     try { installTestes(); } catch(error) { console.error('[T20 Toolkit] Testes:',error); }
     try { installCondicoes(); } catch(error) { console.error('[T20 Toolkit] Condições:',error); }
     try { installAcumulo(); } catch(error) { console.error('[T20 Toolkit] Acúmulo:',error); }

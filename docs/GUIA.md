@@ -82,6 +82,12 @@ Memorização diária do Mago (JdA p. 37): marque metade das magias que conhece 
 
 O mestre vê duas opções a mais: **Avançar o relógio do mundo em 1 hora** (marcada, o estudo passa o relógio) e **Liberar memorização**, que deixa estudar de novo no mesmo dia.
 
+O grimório é um item do inventário (JdA p. 37). Ele entra na ficha com o poder **Caminho do Arcanista: Mago**, ou no próximo estudo em fichas antigas, e a lista de magias na descrição acompanha a ficha: aprendeu, copiou ou apagou uma magia, o item muda junto.
+
+- **Perda:** apagou o item ou passou para outra ficha, o grimório está perdido. As magias memorizadas continuam valendo, mas não podem ser trocadas. **Recuperar grimório** cobra uma semana de trabalho e T$ 100, e ele volta com todas as magias. Se o item voltar ao inventário, vale na hora.
+- **Dano:** RD 10 e PV iguais à metade dos do Mago. **Sofrer dano** desconta a RD; o descanso conserta o que não foi destruído.
+- O mestre pode desligar a regra de perda em **Regras da mesa**, e sempre pode registrar um estudo.
+
 ![Grimório](img/grimorio.webp)
 
 ## Escriba Arcano
@@ -92,7 +98,9 @@ Aba **Pergaminhos**, com os pergaminhos do inventário:
 
 ![Escriba, pergaminhos](img/escriba-pergaminhos.webp)
 
-Aba **Grimórios**, com a lista completa de magias arcanas e os filtros, para copiar do grimório de outro mago:
+A magia copiada entra sozinha no item de grimório do Mago.
+
+Aba **Grimórios**: escolha o grimório de outro mago, no inventário ou com um personagem que você pode ver, e a lista mostra só as magias escritas nele. **Outro (todas as magias)** traz a lista completa de magias arcanas e os filtros:
 
 ![Escriba, grimórios](img/escriba-grimorios.webp)
 

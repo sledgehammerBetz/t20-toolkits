@@ -2,7 +2,8 @@
  * Grimório do Mago — janela ApplicationV2 (Foundry V13).
  * Usa o campo nativo `system.preparada` das magias e a flag nativa `flags.tormenta20.mago`,
  * que fazem a ficha do Tormenta20 mostrar o sol de "preparada" em cada magia.
- * Estado próprio: flags['t20-toolkit'].grimorio = { lastStudyDay, lastStudyTime, memorized[] }.
+ * Estado próprio: flags['t20-toolkit'].grimorio = { lastStudyDay, lastStudyTime, memorized[], itemId }.
+ * O grimório em si é um item do inventário (grimorio-item.js).
  */
 import { watchActor, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
@@ -12,10 +13,11 @@ import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-fil
 import { MODULE_ID } from '../../constants.js';
 import { postCard } from '../ui/chat.js';
 import { SPELL_SCHOOLS, escapeHtml, actorSpells, actorClasses } from '../core/t20.js';
-import { magoSpells, memorizationLimit, dayKey, validateStudy } from './grimorio-rules.js';
+import { magoSpells, memorizationLimit, dayKey, validateStudy, canStudyWith, GRIMORIO_LOSS_TEXT } from './grimorio-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { readGrimorio, isMago } from './grimorio-state.js';
+import { readGrimorio, isMago, ownGrimorio, grimorioState } from './grimorio-state.js';
+import { ensureGrimorio, syncGrimorio, promptDamage, promptRecover, lossRuleOn, studyState } from './grimorio-item.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { plural } from '../ui/components.js';
 
@@ -36,6 +38,10 @@ export class GrimorioApp extends ApplicationV2 {
     actions: {
       study: GrimorioApp.#onStudy,
       release: GrimorioApp.#onRelease,
+      bookCreate: GrimorioApp.#onBook,
+      bookOpen: GrimorioApp.#onBook,
+      bookDamage: GrimorioApp.#onBook,
+      bookRecover: GrimorioApp.#onBook,
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: GrimorioApp.#onOpenSheet,
@@ -68,6 +74,9 @@ export class GrimorioApp extends ApplicationV2 {
       prepared: known.filter(s => s.prepared).length,
       studiedToday: data.lastStudyDay === day,
       mago: isMago(actor),
+      book: actor ? ownGrimorio(actor) : null,
+      bookState: actor ? grimorioState(actor) : 'nunca',
+      canStudy: !actor || canStudyWith(studyState(actor)),
       level: actorClasses(actor).find(c => c.key === 'arcanista')?.level ?? null
     };
     return this.ctxData;
@@ -86,7 +95,7 @@ export class GrimorioApp extends ApplicationV2 {
     ] : [];
     const chips = this.actor ? [
       c.level ? { ico: 'wand', text: `Mago ${c.level}` } : null,
-      { ico: 'clock', text: c.studiedToday ? 'Estudo: hoje feito' : 'Estudo: pode estudar hoje' }
+      { ico: 'clock', text: c.studiedToday ? 'Estudo: hoje feito' : c.canStudy ? 'Estudo: pode estudar hoje' : 'Estudo: sem o grimório' }
     ].filter(Boolean) : [];
     const name = this.actor ? this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0] : '';
     return toolFrame({
@@ -106,7 +115,9 @@ export class GrimorioApp extends ApplicationV2 {
     const notes = [];
     if (!c.mago) notes.push(`<p class="t20tk-bz-warn">O Grimório segue a regra do Arcanista <b>Mago</b>. Adicione o poder "Caminho do Arcanista: Mago" à ficha. ${game.user.isGM ? 'Como mestre, você ainda pode usar esta janela.' : ''}</p>`);
     if (!c.known.length) notes.push(`<p class="t20tk-bz-warn">Nenhuma magia arcana de Arcanista na ficha. <button type="button" class="t20tk-bz-link" data-action="openBuscador">Abrir o Buscador de Magias</button></p>`);
-    const locked = c.studiedToday && !game.user.isGM;
+    const locked = (c.studiedToday || !c.canStudy) && !game.user.isGM;
+    const lost = GRIMORIO_LOSS_TEXT[c.bookState];
+    if (c.mago && lost) notes.push(`<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}${lost} ${lossRuleOn() ? 'As magias memorizadas continuam valendo, mas não podem ser trocadas até recuperá-lo.' : 'A regra de perda está desligada nas Regras da mesa.'}</p>`);
     // filtros compartilhados: as linhas fora do filtro ficam escondidas (não somem), para não perder a seleção
     if (!this.classified) {
       this.classified = c.known.map(s => classifySpell({ ...(s.item.toObject?.() ?? s.item), uuid: s.id }));
@@ -145,16 +156,31 @@ export class GrimorioApp extends ApplicationV2 {
     const pct = (a, b) => (b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0);
     const bar = (icon, label, a, b) => `<div class="t20tk-grim-bar"><span>${ico(icon)}<b>${label}</b><b>${a} / ${b}</b></span><i><em style="width:${pct(a, b)}%"></em></i></div>`;
     const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${v}</b></li>`;
-    const side = `<h4 class="t20tk-gr-sidehead">${ico('clock')}Estudo do dia</h4>
+    const side = `${c.mago ? this.#renderBook(kv, bar) : ''}<h4 class="t20tk-gr-sidehead">${ico('clock')}Estudo do dia</h4>
       ${bar('star', 'Vagas', on.length, c.limit)}
       ${bar('clock', 'Minutos de estudo', c.studiedToday ? 60 : 0, 60)}
-      <ul class="t20tk-gr-kv">${kv('clock', 'Duração', '1 hora')}${kv('book2', 'Conhece', `${c.known.length} arcanas`)}${kv('alert', 'Hoje', c.studiedToday ? 'já estudou' : 'pode estudar', c.studiedToday ? 'error' : 'ok')}</ul>
+      <ul class="t20tk-gr-kv">${kv('clock', 'Duração', '1 hora')}${kv('book2', 'Conhece', `${c.known.length} arcanas`)}${kv('alert', 'Hoje', c.studiedToday ? 'já estudou' : c.canStudy ? 'pode estudar' : 'sem o grimório', c.studiedToday || !c.canStudy ? 'error' : 'ok')}</ul>
       <p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Trocar magias só no próximo estudo (uma vez por dia, no relógio do mundo). JdA p. 37.</p>
       ${gm ? `<label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" name="advanceTime" ${this.advanceTime ? 'checked' : ''}> Avançar o relógio do mundo em 1 hora</label>` : ''}
       <div class="t20tk-gr-pair">${gm && c.studiedToday ? `<button type="button" class="t20tk-ui-button" data-action="release">${ico('undo')}Liberar memorização</button>` : ''}<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="openBuscador">${ico('search')}Abrir no Buscador</button></div>
       <span class="t20tk-gr-tabsfill"></span>
       <button type="button" class="t20tk-ui-button t20tk-ui-button--primary t20tk-gr-split-all" data-action="study" ${locked || !this.actor.isOwner ? 'disabled' : ''}>${ico('book2')}Estudar e memorizar</button>`;
     return `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-grim-col">${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`;
+  }
+
+  /** Painel do item: PV, magias escritas e o que dá para fazer com ele. */
+  #renderBook(kv, bar) {
+    const c = this.ctxData;
+    const button = (action, icon, label) => `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="${action}">${ico(icon)}${label}</button>`;
+    const owner = this.actor.isOwner;
+    const head = `<h4 class="t20tk-gr-sidehead">${ico('book2')}O grimório</h4>`;
+    if (c.bookState === 'nunca') return `${head}<p class="t20tk-bz-note">Esta ficha ainda não tem o grimório no inventário. Ele entra sozinho no próximo estudo.</p>${owner ? `<div class="t20tk-gr-pair">${button('bookCreate', 'plus', 'Pôr no inventário')}</div>` : ''}`;
+    if (c.bookState === 'perdido') return `${head}<ul class="t20tk-gr-kv">${kv('alert', 'Situação', 'perdido', 'error')}${kv('clock', 'Recuperar', '1 semana')}${kv('coins', 'Custo', 'T$ 100', 'gold')}</ul>${owner ? `<div class="t20tk-gr-pair">${button('bookRecover', 'undo', 'Recuperar grimório')}</div>` : ''}`;
+    const pv = c.book.system?.pv ?? {};
+    const destroyed = c.bookState === 'destruido';
+    return `${head}${bar('book2', 'PV', Number(pv.value) || 0, Number(pv.max) || 0)}
+      <ul class="t20tk-gr-kv">${kv(destroyed ? 'alert' : 'check', 'Situação', destroyed ? 'destruído' : c.bookState === 'danificado' ? 'danificado' : 'inteiro', destroyed ? 'error' : 'ok')}${kv('book2', 'Magias escritas', String(c.known.length))}</ul>
+      <div class="t20tk-gr-pair">${button('bookOpen', 'book2', 'Abrir item')}${owner ? (destroyed ? button('bookRecover', 'undo', 'Recuperar') : button('bookDamage', 'alert', 'Sofrer dano')) : ''}</div>`;
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
@@ -174,6 +200,8 @@ export class GrimorioApp extends ApplicationV2 {
 
   _onFirstRender() {
     watchActor(this, { ignore: COMBAT_PATHS });
+    // PV do Mago também mudam por poderes e efeitos: confere o item ao abrir.
+    if (this.actor) syncGrimorio(this.actor).catch(error => console.error('[T20 Toolkit] Grimório:', error));
   }
 
   _onClose(options) {
@@ -187,7 +215,7 @@ export class GrimorioApp extends ApplicationV2 {
     if (!actor?.isOwner) return ui.notifications.warn('Você não tem permissão para alterar esta ficha.');
     const c = this.ctxData;
     const selectedIds = [...this.element.querySelectorAll('input[name="memorize"]:checked')].map(b => b.value);
-    const check = validateStudy({ selectedIds, known: c.known, lastStudyDay: c.data.lastStudyDay, today: c.day, isGM: game.user.isGM });
+    const check = validateStudy({ selectedIds, known: c.known, lastStudyDay: c.data.lastStudyDay, today: c.day, isGM: game.user.isGM, grimorio: studyState(actor) });
     if (!check.ok) return ui.notifications.warn(check.errors.join(' '));
     if (selectedIds.length < check.limit) {
       const ok = await toolkitDialog().confirm({
@@ -221,6 +249,8 @@ export class GrimorioApp extends ApplicationV2 {
       await Promise.all([updates.length ? actor.updateEmbeddedDocuments('Item', updates) : null, actor.update(flagUpdate)]);
       saved = true;
       this.pending = null;
+      // Ficha de antes do grimório virar item: ele entra no inventário no primeiro estudo.
+      if (c.bookState === 'nunca') await ensureGrimorio(actor).catch(error => console.error('[T20 Toolkit] Grimório:', error));
       if (advance && game.user.isGM) await game.time.advance(3600);
       const memo = c.known.filter(s => chosen.has(s.id));
       await postCard(actor, {
@@ -240,6 +270,16 @@ export class GrimorioApp extends ApplicationV2 {
     if (!game.user.isGM) return;
     await this.actor.update({ [`flags.${MODULE_ID}.grimorio.lastStudyDay`]: null });
     ui.notifications.info('Novo estudo liberado para hoje.');
+  }
+
+  /** Botões do painel do item. */
+  static async #onBook(event, target) {
+    const actor = this.actor;
+    const run = { bookCreate: () => ensureGrimorio(actor), bookOpen: () => ownGrimorio(actor)?.sheet?.render(true), bookDamage: () => promptDamage(actor), bookRecover: () => promptRecover(actor) }[target.dataset.action];
+    try { await run?.(); } catch (error) {
+      console.error('[T20 Toolkit] Grimório:', error);
+      ui.notifications.error(`Não foi possível alterar o grimório: ${error.message}`);
+    }
   }
 
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
