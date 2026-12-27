@@ -40,7 +40,8 @@ export function dayKey(components, worldTime = 0) {
 /**
  * "Caso não possa estudar (por não ter tempo, por ter perdido o grimório...), não poderá trocar suas magias memorizadas.
  * Um grimório tem as mesmas estatísticas de um foco e pode ser recuperado da mesma forma." O foco (Bruxo): RD 10, PV iguais
- * à metade dos do personagem, restaurado quando ele recupera PM, e uma semana de trabalho e T$ 100 para recuperar.
+ * à metade dos do personagem, restaurado quando ele recupera PM por descanso, e uma semana de trabalho e T$ 100 para recuperar.
+ * FAQ p. 9: recuperado, o Mago mantém as magias que conhecia; destruído, ele não fica atordoado como o Bruxo.
  */
 export const GRIMORIO_RD = 10;
 export const GRIMORIO_RECOVERY = Object.freeze({ days: 7, tibares: 100 });
