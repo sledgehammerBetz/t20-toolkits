@@ -6,7 +6,8 @@
  */
 import { escapeHtml } from '../core/t20.js';
 import { isHosted, showTool } from './shell-app.js';
-import { getToolkitTheme, themeButton, themeClasses, themeAttrs, paletteButton, switchTheme } from './theme-controller.js';
+import { headerBgHTML } from './cabecalho.js';
+import { getToolkitTheme, themeButton, themeClasses, themeAttrs, paletteButton, switchTheme, presetDrawing } from './theme-controller.js';
 
 /**
  * Fonte única da navegação (Figma "Menu lateral", A3): ordem, grupos e ícones dos três menus
@@ -94,7 +95,7 @@ export function frameParts({ tool, actor = null, who = '', eyebrow = '', title =
   const heading = title ? `<div class="t20tk-titlebar-text">${eyebrow ? `<p class="t20tk-eyebrow">${escapeHtml(eyebrow)}</p>` : ''}<h2>${escapeHtml(title)}</h2>${subtitle ? `<p class="t20tk-subtitle">${subtitle}</p>` : ''}${chipsHTML(chips)}</div>` : '';
   // Planejador (Figma): retrato do personagem num anel no lugar do ícone da ferramenta.
   const hero = portrait ? `<span class="t20tk-hero-portrait"><img src="${escapeHtml(portrait)}" alt=""></span>` : `<span class="t20tk-hero-ico">${ico(toolInfo(tool)?.ico ?? 'home')}</span>`;
-  const titlebar = `<header class="t20tk-titlebar">${hero}${heading}${statsHTML(stats)}${person}<span class="t20tk-head-tools">${paletteButton()}${themeButton(theme)}</span></header>`;
+  const titlebar = `<header class="t20tk-titlebar">${headerBgHTML({ actor, drawing: presetDrawing() })}${hero}${heading}${statsHTML(stats)}${person}<span class="t20tk-head-tools">${paletteButton()}${themeButton(theme)}</span></header>`;
   return { theme, rail, titlebar };
 }
 
@@ -128,7 +129,7 @@ export async function navigateTool(app, target) {
 export function onNavigate(event, target) { return navigateTool(this, target); }
 
 /** Handler do botão de tema (ação "theme"). */
-export function onTheme(event, target) { return switchTheme(target.dataset.themeValue); }
+export function onTheme(event, target) { return switchTheme(target.dataset.themeValue, { actor: this?.actor ?? null }); }
 
 /** Traz para frente uma janela já aberta; se ela falhou ao desenhar, tenta desenhar de novo. */
 export async function reopen(app) {

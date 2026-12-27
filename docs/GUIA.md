@@ -1,6 +1,6 @@
 # Guia do T20 Toolkit
 
-Um passeio por cada ferramenta, com capturas de tela. As capturas são da 0.16.0-beta.3 com o tema escuro e o preset Rubro; com outro tema ou preset, as janelas mudam só de cor. Para as macros, veja [Macros e API](MACROS.md).
+Um passeio por cada ferramenta, com capturas de tela. As capturas são da 0.16.0-beta.3 com o tema escuro e a cor antiga (Rubro); hoje as janelas abrem na cor Tormenta20 e com um desenho no cabeçalho. Para as macros, veja [Macros e API](MACROS.md).
 
 **Para o jogador:** [Abrir o Toolkit](#abrir-o-toolkit) · [Início](#início) · [Planejador](#planejador) · [Buscador de Magias](#buscador-de-magias) · [Grimório](#grimório) · [Escriba Arcano](#escriba-arcano) · [Usurpador](#usurpador) · [Golpe Pessoal](#golpe-pessoal) · [Missas](#missas) · [Engenhocas](#engenhocas) · [Fabricação](#fabricação) · [Automações](#automações) · [Loja](#loja) · [Grupo](#grupo) · [Bases](#bases) · [Negócios](#negócios) · [Domínios](#domínios) · [Aparência](#aparência) · [Ficha modular](#ficha-modular) · [Melhorias e encantos](#melhorias-e-encantos)
 
@@ -306,7 +306,12 @@ Pela paleta na barra de título ou no cartão do personagem. Vale só para você
 
 - **Modo:** Claro, Escuro ou Seguir o Foundry.
 - **Tamanho da interface:** Compacto, Normal, Grande ou Muito grande.
-- **Preset:** 10 combinações de cores. Rubro (o padrão), Arcano, Floresta e Foundry, e uma para cada aventura: Libertação de Valkaria, Guerra Artoniana, Coração de Rubi, Duelo de Dragões, Fulgor dos Deuses e Fim dos Tempos.
+- **Cor:** 19 combinações, uma do Foundry e uma para cada livro, aventura e romance de Tormenta. Tormenta20 é o padrão. Cada cor traz um desenho próprio no cabeçalho das janelas.
+- **Minha paleta:** escolha o fundo e o destaque, e o Toolkit calcula as outras cores para o claro e o escuro, sempre com texto legível. Dá para começar de Rubro, Arcano, Floresta, As Torres de Wynlla ou de uma imagem sua. Quem usava Rubro, Arcano ou Floresta continua com as mesmas cores, agora aqui.
+- **Desenho do cabeçalho:** o da cor, nenhum ou qualquer um dos outros.
+- **Cabeçalho próprio:** use uma imagem sua (tamanho ideal: 1440 × 300) em todas as janelas ou só em um personagem. Ajuste altura, aproximação e o véu que protege o texto, e tire a cor de destaque da imagem se quiser.
+
+As mesmas opções estão no Personalizar da ficha.
 
 ![Aparência](img/aparencia.webp)
 

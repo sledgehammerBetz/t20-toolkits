@@ -79,7 +79,7 @@ export class ToolkitShell extends ApplicationV2 {
     window: { title: 'T20 Toolkit', icon: 'fa-solid fa-dungeon', resizable: true },
     position: { width: 1440, height: 900 },
     actions: {
-      t20tkShellPalette: () => openAppearance(),
+      t20tkShellPalette: function () { return openAppearance({ actor: this.current?.actor ?? this.actor }); },
       t20tkShellAlerts: function () { return navigateTool({ actor: this.current?.actor ?? this.actor }, { dataset: { tool: 'hub' } }); },
       t20tkShellMinimize: function () { return this.minimized ? this.maximize() : this.minimize(); }
     }
@@ -124,7 +124,7 @@ export class ToolkitShell extends ApplicationV2 {
       if (!btn) return;
       event.preventDefault();
       const actor = this.current?.actor ?? this.actor;
-      if (btn.dataset.shell === 'appearance') return openAppearance();
+      if (btn.dataset.shell === 'appearance') return openAppearance({ actor });
       if (btn.dataset.shell === 'sheet') return actor?.sheet?.render(true);
       if (btn.dataset.tool) return navigateTool({ actor }, btn);
     });

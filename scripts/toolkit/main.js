@@ -37,7 +37,7 @@ import { renderToolkitHub } from './ui/hub-view.js';
 import { createApi } from './api.js';
 import { registerSingleWindowSetting } from './ui/shell-app.js';
 import { registerChatSkinSetting, paintChatSkin } from './ui/chat-skin.js';
-import { registerToolkitThemeSetting, getToolkitTheme, setToolkitTheme, getToolkitPreset, setToolkitPreset, openAppearance } from './ui/theme-controller.js';
+import { registerToolkitThemeSetting, getToolkitTheme, setToolkitTheme, getToolkitPreset, setToolkitPreset, openAppearance, migrateOldPreset, paintTheme } from './ui/theme-controller.js';
 import { installErrorLog, registerBetaSettings, openReport, diagnostics, errorLog, betaWelcome } from './beta.js';
 
 /**
@@ -242,6 +242,7 @@ if (globalThis.Hooks?.once) {
   });
   Hooks.once('ready',async()=>{
     installSocket();
+    try { await migrateOldPreset(); paintTheme(getToolkitTheme()); } catch(error) { console.warn('[T20 Toolkit] Cores:',error); }
     try { paintChatSkin(); } catch(error) { console.warn('[T20 Toolkit] Visual do chat:',error); }
     try { applyHomebrew(); } catch(error) { console.warn('[T20 Toolkit] Homebrew:',error); }
     // Materiais que o sistema não tem e melhorias e encantos da Biblioteca de Arton (Heróis, Deuses, Vectora) na aba do item e na Forja.

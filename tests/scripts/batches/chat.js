@@ -34,11 +34,11 @@ export function chatBatch(context) {
       document.body.append(box);
       try {
         const header = box.querySelector('.t20tk-chat header');
-        await game.settings.set('t20-toolkit', 'preset', 'arcano');
-        assert.equal(document.body.dataset.t20tkPreset, 'arcano');
-        assert.equal(getComputedStyle(header).borderBottomColor, 'rgb(47, 79, 168)', 'Arcano claro (#2f4fa8)');
-        await game.settings.set('t20-toolkit', 'preset', 'rubro');
-        assert.equal(getComputedStyle(header).borderBottomColor, 'rgb(164, 29, 44)', 'Rubro claro (#a41d2c)');
+        await game.settings.set('t20-toolkit', 'preset', 'joia');
+        assert.equal(document.body.dataset.t20tkPreset, 'joia');
+        assert.equal(getComputedStyle(header).borderBottomColor, 'rgb(31, 61, 132)', 'A Joia da Alma no claro (#1f3d84)');
+        await game.settings.set('t20-toolkit', 'preset', 'tormenta20');
+        assert.equal(getComputedStyle(header).borderBottomColor, 'rgb(14, 95, 116)', 'Tormenta20 no claro (#0e5f74)');
       } finally { box.remove(); }
     });
 
@@ -50,7 +50,7 @@ export function chatBatch(context) {
       try {
         const [ok, info] = box.querySelectorAll('.t20tk-chat header');
         assert.notEqual(getComputedStyle(ok).borderBottomColor, getComputedStyle(info).borderBottomColor, 'sucesso não vira a cor do preset');
-        assert.equal(getComputedStyle(info).borderBottomColor, 'rgb(164, 29, 44)', 'info segue o preset (Rubro)');
+        assert.equal(getComputedStyle(info).borderBottomColor, 'rgb(14, 95, 116)', 'info segue o preset (Tormenta20)');
       } finally { box.remove(); }
     });
 

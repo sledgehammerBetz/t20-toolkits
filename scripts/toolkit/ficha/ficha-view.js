@@ -5,6 +5,7 @@
  */
 import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
 import { plural } from '../ui/components.js';
+import { HEADER_CHOICES, headerBgHTML } from '../ui/cabecalho.js';
 import {
   layoutTabs, blockLabel, FICHA_BLOCKS, GROUPINGS, DENSITIES, hostChoices, groupPowers, powerAction, isActive,
   powerCost, shortDescription, barPct, ACTION_GROUPS, NO_FOLDER, sideBlocks, spellCasting, usesBadge, usesNote
@@ -392,6 +393,7 @@ export function blockHTML(id, data, ctx, asTab, { dup = false } = {}) {
 export function sideHTML(data, ctx) {
   const side = sideBlocks(ctx.layout);
   return `<aside class="t20tk-fc-side" aria-label="Personagem">
+    ${headerBgHTML({ actor: ctx.headerActor, drawing: ctx.drawing, header: ctx.header })}
     ${headerHTML(data, { editable: ctx.editable, temps: ctx.temps, quick: !!ctx.quick, last: ctx.last ?? null, conds: ctx.conds ?? null })}
     ${side.ids.map(id => blockHTML(id, data, ctx, false)).join('')}
   </aside>`;
@@ -401,10 +403,14 @@ export function sideHTML(data, ctx) {
 /*  Painel Personalizar                                                   */
 /* ---------------------------------------------------------------------- */
 
-export function panelHTML(layout, { presets = [], preset = 'rubro', mode = 'foundry', open = false } = {}) {
+export function panelHTML(layout, { presets = [], preset = 'tormenta20', mode = 'foundry', open = false, header, drawing = null } = {}) {
+  // Meio fundo, meio destaque (Figma 373:16650); `colors` já vem com o claro e o escuro.
+  const half = colors => `<span style="background:linear-gradient(90deg, ${colors[0]} 50%, ${colors[1]} 50%)"></span>`;
   const swatches = presets.map(p => `<button type="button" class="t20tk-fc-swatch" data-fc="preset" data-t20-preset="${p.id}" aria-pressed="${p.id === preset}" title="${escapeHtml(p.label)}">
-      <span style="background:${p.swatch[0]}"></span><small>${escapeHtml(p.label)}</small></button>`).join('');
-  const more = `<button type="button" class="t20tk-fc-swatch is-more" data-fc="appearance" title="Mais paletas (aventuras)"><span>…</span><small>Mais</small></button>`;
+      ${half(p.colors)}<small>${escapeHtml(p.short)}</small></button>`).join('');
+  const mine = `<div class="t20tk-fc-mine"><button type="button" class="t20tk-fc-swatch" data-fc="preset" data-t20-preset="minha" aria-pressed="${preset === 'minha'}">${half(['var(--t20-minha-bg-surface)', 'var(--t20-minha-accent)'])}<small>Minha paleta</small></button>
+      <button type="button" class="t20tk-fc-btn" data-fc="palette">Montar com as minhas cores</button></div>`;
+  const drawings = `<select class="t20tk-fc-host" data-fc="header-drawing" data-t20-drawing-select aria-label="Desenho do cabeçalho">${header?.imagem ? '<option value="" selected disabled hidden>A sua imagem</option>' : ''}${HEADER_CHOICES.map(c => `<option value="${c.id}"${!header?.imagem && c.id === header?.desenho ? ' selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}</select>`;
   const modes = [['foundry', 'Seguir o Foundry'], ['light', 'Claro'], ['dark', 'Escuro']]
     .map(([v, l]) => `<button type="button" class="t20tk-fc-seg" data-fc="mode" data-t20-mode="${v}" aria-pressed="${v === mode}">${l}</button>`).join('');
   const last = layout.blocks.length - 1;
@@ -426,9 +432,12 @@ export function panelHTML(layout, { presets = [], preset = 'rubro', mode = 'foun
   const dens = DENSITIES.map(d => `<button type="button" class="t20tk-fc-seg" data-fc="density" data-value="${d.id}" aria-pressed="${d.id === layout.density}">${d.label}</button>`).join('');
   return `<aside class="t20tk-fc-panel" role="dialog" aria-label="Personalizar ficha"${open ? '' : ' hidden'}>
     <div class="t20tk-fc-panel-head"><h2 tabindex="-1">Personalizar ficha</h2><button type="button" class="t20tk-fc-x" data-fc="panel-close" aria-label="Fechar Personalizar" data-tooltip="Fechar (Esc)">✕</button></div>
-    <h4>Paleta</h4><p class="t20tk-fc-panel-hint">Vale para a ficha e para todas as janelas do Toolkit.</p>
-    <div class="t20tk-fc-swatches">${swatches}${more}</div>
+    <h4>Cor</h4><p class="t20tk-fc-panel-hint">Vale para a ficha e para todas as janelas do Toolkit.</p>
+    <div class="t20tk-fc-swatches">${swatches}</div>${mine}
     <h4>Modo</h4><div class="t20tk-fc-segs" role="group" aria-label="Modo">${modes}</div>
+    <h4>Cabeçalho</h4><p class="t20tk-fc-panel-hint">Siga a cor, troque o desenho ou use uma imagem sua.</p>
+    <div class="t20tk-fc-hpreview">${headerBgHTML({ drawing, header })}</div>
+    <div class="t20tk-fc-hpick">${drawings}<button type="button" class="t20tk-fc-btn" data-fc="header-image">Usar imagem minha</button></div>
     <h4>Layout</h4><p class="t20tk-fc-panel-hint">Arraste pelo ⋮⋮ ou use as setas para reordenar. Cada bloco pode ser uma aba própria ou uma seção dentro de outra aba.</p>
     <ul class="t20tk-fc-layout">${rows}</ul>
     <h4>Densidade</h4><div class="t20tk-fc-segs" role="group" aria-label="Densidade">${dens}</div>
@@ -455,7 +464,8 @@ function tabCount(id, data, ctx) {
 
 /**
  * `ctx`: { layout, theme, preset, owner, editable, editMode, partial(name), level(item), typeLabel(t), folder(item),
- *          collapsed:Set, filter, showAllSkills, counts:{[aba]: n}, panel:{presets, preset, mode, open} }
+ *          collapsed:Set, filter, showAllSkills, counts:{[aba]: n}, panel:{presets, preset, mode, open, header, drawing},
+ *          headerActor, header, drawing (fundo do cabeçalho: ui/cabecalho.js) }
  * Direção B (Figma Ficha — Desktop 1280 11:27): painel lateral + principal. No modo Editar não há painel: o
  * cabeçalho do sistema entra em cima e os blocos do Resumo ficam na aba (os campos não podem aparecer duas vezes).
  */

@@ -25,7 +25,17 @@
 /* Moldura (Direção B, Figma Ficha — Desktop 1280 11:27): painel lateral de 320px + principal (abas e corpo). */
 .t20tk-fc-frame { flex: 1; min-height: 0; display: flex; }
 .t20tk-fc-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--t20-bg-window); }
-.t20tk-fc-side { flex: 0 0 320px; width: 320px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--t20-space-5); padding: var(--t20-space-6) var(--t20-space-5); background: var(--t20-bg-surface); border-right: 1px solid var(--t20-border-subtle); scrollbar-width: thin; }
+.t20tk-fc-side { --fc-side-y: var(--t20-space-6); --fc-foto: 56px; position: relative; flex: 0 0 320px; width: 320px; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--t20-space-5); padding: var(--t20-space-6) var(--t20-space-5); background: var(--t20-bg-surface); border-right: 1px solid var(--t20-border-subtle); scrollbar-width: thin; }
+
+/* Fundo do cabeçalho (ui/cabecalho.js): faixa atrás da identidade, com o desenho apagado para o nome continuar legível.
+ * Com imagem do jogador, a faixa sobe 64px e a identidade desce, para o nome não ficar em cima dela. */
+.t20tk-fc-side > .t20tk-hero-bg { bottom: auto; height: calc(var(--fc-side-y) + var(--fc-foto) + var(--t20-space-4)); border-bottom: 2px solid var(--t20-gold); }
+.t20tk-fc-side > :not(.t20tk-hero-bg) { position: relative; }
+.t20tk-fc-side .t20tk-desenho { opacity: .45; -webkit-mask-position: 63% center; mask-position: 63% center; -webkit-mask-size: auto 166px; mask-size: auto 166px; }
+.t20tk-ficha.themed .t20tk-fc-side.t20tk-fc-side:has(> .is-image) { padding-top: calc(var(--fc-side-y) + 64px); }
+.t20tk-fc-side > .t20tk-hero-bg.is-image { height: calc(var(--fc-side-y) + 64px + var(--fc-foto) + var(--t20-space-4)); }
+.t20tk-fc-side > .is-image img { bottom: auto; height: 88px; }
+.t20tk-fc-side .t20tk-hero-veil { bottom: auto; height: 89px; background: linear-gradient(180deg, transparent 45%, var(--t20-bg-surface) 86%); }
 
 /* Cabeçalho (Figma "Painel lateral da ficha" 306:1970: Identidade, Recursos, Números) */
 .t20tk-fc-header { display: flex; flex-direction: column; gap: var(--t20-space-5); }
@@ -343,10 +353,15 @@
 .t20tk-ficha button.t20tk-fc-x { width: 26px; height: 26px; margin: 0; padding: 0; border: 0; background: none; color: var(--t20-text-secondary); font-size: var(--t20-fs-xl); }
 .t20tk-fc-panel h4 { margin-top: var(--t20-space-3) !important; font-size: var(--t20-fs-md); font-weight: 700; }
 .t20tk-fc-panel-hint { font-size: var(--t20-fs-md); color: var(--t20-text-secondary); }
-.t20tk-fc-swatches { display: flex; gap: var(--t20-space-3); flex-wrap: wrap; }
+.t20tk-fc-swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--t20-space-4) var(--t20-space-3); }
+.t20tk-fc-mine { display: flex; align-items: center; justify-content: space-between; gap: var(--t20-space-3); margin-top: var(--t20-space-3); }
+.t20tk-ficha .t20tk-fc-mine button.t20tk-fc-swatch { flex-direction: row; }
+.t20tk-fc-hpreview { position: relative; flex: 0 0 64px; overflow: hidden; border-radius: var(--t20-radius-s); background: var(--t20-bg-surface-alt); }
+.t20tk-fc-hpreview .t20tk-hero-veil { display: none; }
+.t20tk-fc-hpick { display: flex; flex-wrap: wrap; gap: var(--t20-space-3); }
+.t20tk-ficha .t20tk-fc-hpick select.t20tk-fc-host { max-width: 170px; }
 .t20tk-ficha button.t20tk-fc-swatch { display: flex; flex-direction: column; align-items: center; gap: var(--t20-space-2); width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: var(--t20-text-secondary); }
-.t20tk-fc-swatch > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--t20-radius-pill); border: 2px solid transparent; }
-.t20tk-fc-swatch.is-more > span { border: 1px dashed var(--t20-border-strong); color: var(--t20-text-secondary); }
+.t20tk-fc-swatch > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--t20-radius-pill); border: 1px solid var(--t20-border-strong); }
 .t20tk-fc-swatch[aria-pressed="true"] > span { box-shadow: 0 0 0 2px var(--t20-bg-surface), 0 0 0 4px var(--t20-text-primary); }
 .t20tk-fc-swatch small { font-size: var(--t20-fs-xs); }
 .t20tk-fc-swatch[aria-pressed="true"] small { color: var(--t20-text-primary); font-weight: 700; }
@@ -378,7 +393,7 @@
 /* Densidade compacta */
 .t20tk-ficha.is-compacta .t20tk-fc-avatar { flex-basis: 44px; width: 44px; height: 44px; }
 .t20tk-ficha.is-compacta .t20tk-fc-avatar.is-initial { font-size: var(--t20-fs-title-s); }
-.t20tk-ficha.is-compacta .t20tk-fc-side { gap: var(--t20-space-4); padding: var(--t20-space-5) var(--t20-space-4); }
+.t20tk-ficha.is-compacta .t20tk-fc-side { --fc-side-y: var(--t20-space-5); --fc-foto: 44px; gap: var(--t20-space-4); padding: var(--t20-space-5) var(--t20-space-4); }
 .t20tk-ficha.is-compacta .t20tk-fc-row-desc { display: none; }
 .t20tk-ficha.is-compacta .t20tk-fc-thumb { flex-basis: 24px; width: 24px; height: 24px; border-radius: var(--t20-radius-xs); font-size: var(--t20-fs-xs); }
 
@@ -393,7 +408,7 @@
   .t20tk-fc-frame { flex-direction: column; overflow-y: auto; }
   .t20tk-fc-main { flex: 1 0 auto; min-height: 60%; }
   .t20tk-fc-body { overflow: visible; }
-  .t20tk-fc-side { flex: 0 0 auto; width: auto; overflow: visible; gap: var(--t20-space-4); padding: var(--t20-space-5) var(--t20-space-6); border-right: 0; border-bottom: 1px solid var(--t20-border-subtle); }
+  .t20tk-fc-side { --fc-side-y: var(--t20-space-5); flex: 0 0 auto; width: auto; overflow: visible; gap: var(--t20-space-4); padding: var(--t20-space-5) var(--t20-space-6); border-right: 0; border-bottom: 1px solid var(--t20-border-subtle); }
   .t20tk-fc-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--t20-space-4) var(--t20-space-5); align-items: center; }
   .t20tk-fc-avatar { flex-basis: 56px; }
   .t20tk-fc-name { font-size: var(--t20-fs-title-l); }
@@ -422,7 +437,8 @@
 }
 /* Celular (Figma Celular 390, ≤560): cabeçalho curto com "DEF 22", atributos voltam ao Resumo, abas embaixo com ícone em cima. */
 @container (max-width: 560px) {
-  .t20tk-fc-side { padding: var(--t20-space-4) var(--t20-space-5); }
+  .t20tk-fc-side { --fc-side-y: var(--t20-space-4); --fc-foto: 40px; padding: var(--t20-space-4) var(--t20-space-5); }
+  .t20tk-fc-side .t20tk-desenho { opacity: .3; }
   .t20tk-fc-header { grid-template-columns: minmax(0, 1fr); }
   .t20tk-fc-stats { grid-column: 1; grid-row: 3; }
   .t20tk-fc-conds { grid-row: 4; }
