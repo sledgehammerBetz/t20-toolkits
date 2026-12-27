@@ -10,6 +10,7 @@
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
@@ -95,8 +96,8 @@ export class FabricacaoApp extends ApplicationV2 {
   /* ---------- dados ---------- */
 
   rows() {
-    const q = fold(this.ui.query);
-    return (this.recipes ?? []).filter(r => (!this.ui.kind || r.kind === this.ui.kind) && (!q || r.key.includes(q) || fold(r.packLabel).includes(q)));
+    const words = searchWords(this.ui.query);
+    return sortByRelevance((this.recipes ?? []).filter(r => (!this.ui.kind || r.kind === this.ui.kind) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.query);
   }
 
   /* ---------- render ---------- */
@@ -200,8 +201,8 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   forgeRows() {
-    const q = fold(this.ui.forgeQuery);
-    return (this.forgeCatalog ?? []).filter(r => (!this.ui.forgeCat || r.cat === this.ui.forgeCat) && (!q || r.key.includes(q) || fold(r.packLabel).includes(q)));
+    const words = searchWords(this.ui.forgeQuery);
+    return sortByRelevance((this.forgeCatalog ?? []).filter(r => (!this.ui.forgeCat || r.cat === this.ui.forgeCat) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.forgeQuery);
   }
 
   #renderForgeRows(f = this.actor ? forgeInfo(this.actor) : null) {
@@ -249,6 +250,7 @@ export class FabricacaoApp extends ApplicationV2 {
     const filters = `<section class="t20tk-bz-filters">
       <label class="t20tk-search"><span aria-hidden="true"><i class="fa-solid fa-magnifying-glass" inert></i></span><input type="search" data-forge-query value="${escapeHtml(this.ui.forgeQuery)}" placeholder="Buscar pelo nome ou livro…" aria-label="Buscar item"></label>
       <div class="t20tk-chips" role="group" aria-label="Tipo">${chip('', 'Todos')}${Object.values(CATEGORIES).map(c => chip(c.id, c.label, counts[c.id])).join('')}</div>
+      <span class="t20tk-bz-count" data-forge-count>${this.forgeRows().length} itens</span>
     </section>`;
     return `${head}<section class="t20tk-fab-section"><h3>Itens da ficha</h3>${ownList}</section>
       <section class="t20tk-fab-section"><h3>Forjar item novo</h3>${filters}<ol class="t20tk-bz-list" data-region="forge-results">${this.#renderForgeRows(f)}</ol></section>`;
@@ -446,6 +448,8 @@ export class FabricacaoApp extends ApplicationV2 {
         this.ui.forgeQuery = ev.target.value;
         const list = this.element.querySelector('[data-region="forge-results"]');
         if (list) list.innerHTML = this.#renderForgeRows();
+        const count = this.element.querySelector('[data-forge-count]');
+        if (count) count.textContent = `${this.forgeRows().length} itens`;
       }, 150);
     });
     const input = this.element.querySelector('[data-fab-query]');

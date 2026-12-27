@@ -6,6 +6,8 @@
 import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, SPELL_SCHOOLS, plainText } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance, recordText } from '../core/search.js';
+import { typeMatches } from '../core/spells/spell-filter.js';
 import { ATTRS, attributeRequirements, placeRollsForFloors } from './creation-rules.js';
 import { ORIGINS, originAvailable, findOriginPower, regionsWithPowers, regionalPowersFor, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName, customBenefitDone } from './origins.js';
 import { CUSTOM_RACE, CUSTOM_GOD, CUSTOM_COMPLICATION, CUSTOM_SOURCE, CUSTOM_POWER_TYPES, raceAbilities, godName, customPowerUuid, customItemUuid, nextId, isCustom } from './custom-creations.js';
@@ -110,9 +112,12 @@ const clearBtn = (app, kind) => activeCount(app, kind) || wizardState(app).q[kin
 
 const matches = (app, kind, name, source) => {
   const w = wizardState(app);
-  const q = fold(w.q[kind] ?? '');
-  return (!q || fold(name).includes(q)) && (!w.src[kind] || w.src[kind] === source);
+  const words = searchWords(w.q[kind]);
+  return (!words.length || matchesWords(words, fold(name))) && (!w.src[kind] || w.src[kind] === source);
 };
+
+/** As linhas da etapa com os nomes mais parecidos com a busca primeiro. */
+const ranked = (app, kind, rows, keyOf) => sortByRelevance(rows, wizardState(app).q[kind], keyOf);
 
 const viewToggle = (app, kind, hasDetail, count) => {
   const v = wizardState(app).view[kind] ?? (hasDetail ? 'detail' : 'list');
@@ -128,9 +133,9 @@ function stepRace(app, cr, rules, info) {
   const idx = app.index;
   const sources = [...new Set(idx.races.map(r => r.packLabel))];
   const ATTR_OPTS = ATTRS.map(a => ({ value: a, label: a.toUpperCase() }));
-  const rows = idx.races.filter(r => !r.custom && matches(app, 'race', r.name, r.packLabel)
+  const rows = ranked(app, 'race', idx.races.filter(r => !r.custom && matches(app, 'race', r.name, r.packLabel)
     && multiOk(app, 'race', 'plus', a => Number(r.atributos?.[a]) > 0 || r.dynamic.includes(a))
-    && multiOk(app, 'race', 'minus', a => Number(r.atributos?.[a]) < 0));
+    && multiOk(app, 'race', 'minus', a => Number(r.atributos?.[a]) < 0)));
   const race = info.race;
   const modText = r => ATTRS.filter(a => Number(r.atributos?.[a])).map(a => `${a.toUpperCase()} ${sign(Number(r.atributos[a]))}`).join(' · ') || (r.dynamic.length ? 'atributos à escolha' : '');
   const own = rules.customCreations && !wizardState(app).src.race ? card({ name: 'Criar raça', sub: 'Monte a sua: nome, modificadores de atributo e habilidades, combinando com o mestre.', tags: [{ text: CUSTOM_SOURCE, tone: 'accent' }], selected: cr.race === CUSTOM_RACE, value: CUSTOM_RACE, kind: 'race' }) : '';
@@ -318,16 +323,16 @@ function stepOrigin(app, cr, rules, info) {
   const allSkills = [...new Set(offered.flatMap(originSkills))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const atlasOnly = offered.some(o => o.region && o.source === w.src.origin);
   const regions = [...new Set(offered.filter(o => !w.src.origin || o.source === w.src.origin).flatMap(o => (o.region ?? '').split(/,\s*/)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const rows = offered.filter(o => (matches(app, 'origin', o.name, o.source) || (o.region && matches(app, 'origin', o.region, o.source)))
+  const rows = ranked(app, 'origin', offered.filter(o => matches(app, 'origin', `${o.name} ${o.region ?? ''}`, o.source)
     && multiOk(app, 'origin', 'region', v => (o.region ?? '').split(/,\s*/).includes(v))
     && multiOk(app, 'origin', 'skills', v => originSkills(o).includes(v))
-    && (!fstate(app, 'origin').kind || (fstate(app, 'origin').kind === 'fixed' ? !!o.fixed : fstate(app, 'origin').kind === 'items' ? (ORIGIN_ITEMS[o.name] ?? []).length > 0 : !o.fixed)));
+    && (!fstate(app, 'origin').kind || (fstate(app, 'origin').kind === 'fixed' ? !!o.fixed : fstate(app, 'origin').kind === 'items' ? (ORIGIN_ITEMS[o.name] ?? []).length > 0 : !o.fixed))), o => fold(o.name));
   const origin = originOf(S);
   const slotTabs = slots.length > 1 ? `<div class="t20tk-wz-field"><span>Origem</span>${chips('wzSlot', slots.map(j => ({ value: j, label: `${j + 1}ª${originSlot(cr, j).origin ? ` · ${originName(originSlot(cr, j))}` : ''}` })), k)}</div>` : '';
   const benefits = o => o.fixed ? `${o.fixed.power}${o.fixed.skills.length ? ` · ${o.fixed.skills.join(', ')}` : ''}` : [...o.skills, ...o.powers].join(', ');
   // Sua Própria Origem (JdA p. 95): primeiro cartão da lista, se a mesa permite.
   const own = rules.customOrigins && !w.src.origin ? card({ name: 'Criar origem', sub: 'Monte a sua: nome, dois benefícios (perícias, poderes ou um poder único) e itens, combinando com o mestre.', tags: [{ text: CUSTOM_ORIGIN_SOURCE, tone: 'accent' }], selected: S.origin === CUSTOM_ORIGIN, value: CUSTOM_ORIGIN, kind: `origin:${k}` }) : '';
-  const list = `<ul class="t20tk-wz-list">${own}${rows.map(o => card({ name: o.name, sub: benefits(o), tags: [{ text: o.edition ?? o.source }, ...(o.region ? [{ text: o.region, tone: 'info' }] : [])], selected: o.name === S.origin, value: o.name, kind: `origin:${k}`, disabled: taken.has(o.name), reason: 'Já escolhida em outra vaga' })).join('')}</ul>`;
+  const list = `<ul class="t20tk-wz-list">${own}${rows.map(o => card({ name: o.name, sub: benefits(o), tags: [{ text: o.edition ?? o.source }, ...(o.region ? [{ text: o.region, tone: 'info' }] : [])], selected: o.name === S.origin, value: o.name, kind: `origin:${k}`, disabled: taken.has(o.name), reason: 'Já escolhida em outra vaga' })).join('') || '<li class="t20tk-bz-empty">Nenhuma origem com esse filtro.</li>'}</ul>`;
   let detail = '';
   if (origin) {
     const labels = skillLabels();
@@ -441,16 +446,16 @@ function stepClass(app, cr, _rules) {
   const sources = [...new Set(idx.classes.map(c => c.packLabel))];
   const casterOf = c => CASTER_CLASSES[c.key]?.tradition ?? CASTER_CLASSES[fold(classInfo(c.name)?.variantOf ?? '')]?.tradition ?? '';
   const fc = fstate(app, 'class');
-  const rows = idx.classes.filter(c => matches(app, 'class', c.name, c.packLabel)
+  const rows = ranked(app, 'class', idx.classes.filter(c => matches(app, 'class', c.name, c.packLabel)
     && (!fc.caster || (fc.caster === 'none' ? !casterOf(c) : casterOf(c) === fc.caster))
     && (!fc.variant || (fc.variant === 'variant' ? !!classInfo(c.name)?.variantOf : !classInfo(c.name)?.variantOf))
-    && (!fc.pv || String(c.pv) === fc.pv));
+    && (!fc.pv || String(c.pv) === fc.pv)));
   const cls = idx.classes.find(c => c.uuid === cr.cls);
   const list = `<ul class="t20tk-wz-list">${rows.map(c => {
     const info = classInfo(c.name);
     const tags = [{ text: c.packLabel }, ...(info?.variantOf ? [{ text: `variante de ${info.variantOf}`, tone: 'accent' }] : []), ...(!gainsAt(c.name, 1).modeled ? [{ text: 'progressão manual', tone: 'warn' }] : [])];
     return card({ img: c.img, name: c.name, sub: `PV ${c.pv ?? '?'} · PM ${c.pm ?? '?'} por nível`, tags, selected: c.uuid === cr.cls, value: c.uuid, kind: 'class' });
-  }).join('')}</ul>`;
+  }).join('') || '<li class="t20tk-bz-empty">Nenhuma classe com esse filtro.</li>'}</ul>`;
   let detail = '';
   if (cls) {
     const g1 = gainsAt(cls.name, 1);
@@ -534,7 +539,7 @@ function stepComplication(app, cr) {
   const power = idx.powerByUuid.get(cr.complicationPower);
   const tab = comp && w.compTab === 'power' ? 'power' : 'comp';
   const text = p => strip(p.description).replace(/@UUID\[[^\]]*\]\{([^}]*)\}/g, '$1');
-  const found = (kind, p) => { const q = fold(w.q[kind] ?? ''); return !q || p.key.includes(q) || fold(text(p)).includes(q); };
+  const found = (kind, p) => { const words = searchWords(w.q[kind]); return !words.length || matchesWords(words, recordText(p)); };
   const tabs = `<div class="t20tk-wz-field"><span>Escolher</span><div class="t20tk-wz-seg">
     <button type="button" data-action="wzCompTab" data-value="comp" aria-pressed="${tab === 'comp'}">Complicação</button>
     <button type="button" data-action="wzCompTab" data-value="power" aria-pressed="${tab === 'power'}" ${comp ? '' : 'disabled title="Escolha a complicação primeiro"'}>Poder geral extra</button></div></div>`;
@@ -550,7 +555,7 @@ function stepComplication(app, cr) {
     const fc = fstate(app, 'comp');
     const pool = idx.powers.filter(p => !p.custom && p.tipo === 'complicacao' && (!p.subtipo || (clsKey && p.subtipo === clsKey)));
     const ownComp = getTableRules().customCreations && !fc.group ? card({ name: 'Criar complicação', sub: 'Invente a sua: nome e o que ela atrapalha, combinando com o mestre. Em troca, o poder geral extra.', tags: [{ text: CUSTOM_SOURCE, tone: 'accent' }], selected: cr.complication === CUSTOM_COMPLICATION, value: CUSTOM_COMPLICATION, kind: 'complication' }) : '';
-    const rows = pool.filter(p => found('comp', p) && (!fc.group || (fc.group === 'class' ? !!p.subtipo : !p.subtipo)));
+    const rows = ranked(app, 'comp', pool.filter(p => found('comp', p) && (!fc.group || (fc.group === 'class' ? !!p.subtipo : !p.subtipo))));
     const list = `<ul class="t20tk-wz-list">${ownComp}${rows.map(p => card({ img: p.img, name: p.name, sub: snippet(p), tags: [{ text: p.subtipo ? `De ${cls?.name ?? p.subtipo}` : 'Geral', tone: p.subtipo ? 'accent' : '' }, { text: p.packLabel }], selected: p.uuid === cr.complication, value: p.uuid, kind: 'complication' })).join('') || '<li class="t20tk-bz-empty">Nenhuma complicação com esse filtro.</li>'}</ul>`;
     const classNote = comp?.subtipo ? '<p class="t20tk-bz-note">Complicação de classe: o poder só vale enquanto pelo menos metade dos seus níveis forem nessa classe.</p>' : '';
     const detail = comp?.custom ? `<div class="t20tk-wz-detail"><h4>${escapeHtml(comp.name)}</h4>${customComplicationEditor(cr)}<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="wzCompTab" data-value="power">${power ? 'Trocar o poder geral extra →' : 'Escolher o poder geral extra →'}</button></div>` : comp ? detailOf(comp, `${classNote}<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="wzCompTab" data-value="power">${power ? 'Trocar o poder geral extra →' : 'Escolher o poder geral extra →'}</button>`) : '';
@@ -559,7 +564,7 @@ function stepComplication(app, cr) {
       `${viewToggle(app, 'comp', !!comp, `${rows.length} complicações`)}${showDetail(app, 'comp', !!comp) ? detail : list}`);
   }
   const fp = fstate(app, 'compPower');
-  const rows = idx.powers.filter(p => p.tipo === 'geral' && found('compPower', p) && (!fp.cat || catOf(p) === fp.cat));
+  const rows = ranked(app, 'compPower', idx.powers.filter(p => p.tipo === 'geral' && found('compPower', p) && (!fp.cat || catOf(p) === fp.cat)));
   const pctx = creationPrereqContext(idx, cr);
   const list = `<ul class="t20tk-wz-list">${rows.map(p => {
     const pre = prerequisiteText(p.description);
@@ -596,7 +601,7 @@ function stepGod(app, cr, rules) {
     const sub = alt ? `${alt.label}: sem deus` : d?.any ? 'Qualquer devoto' : d ? [...(d.races ?? []), ...(d.classes ?? [])].join(', ') : '';
     const tags = [...(mg ? [{ text: `Deus menor · status ${mg.status}` }] : []), ...(r.level === 'block' ? [{ text: 'não pode', tone: 'warn' }] : r.level === 'warn' ? [{ text: 'confira', tone: 'accent' }] : [])];
     return card({ name: alt ? alt.label : mg ? minorGodLabel(mg) : g, sub, tags, selected: cr.god === g, value: g, kind: 'god', disabled: r.level === 'block', reason: r.reason });
-  }).join('')}</ul>`;
+  }).join('') || '<li class="t20tk-bz-empty">Nenhuma divindade com esse filtro.</li>'}</ul>`;
   let detail = '';
   if (cr.god === CUSTOM_GOD) detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(godName(cr))}</h4>${customGodDetail(app, cr, grantedPowerCount(cr.god, dv.classes))}</div>`;
   else if (cr.god) {
@@ -660,20 +665,20 @@ function renderPicker(app, cr) {
   const pk = w.pick;
   const idx = app.index;
   const f = fstate(app, 'pick');
-  const q = fold(w.q.pick ?? '');
+  const words = searchWords(w.q.pick);
   const current = valueAt(cr, pk.path);
   const text = p => strip(p.description).replace(/@UUID\[[^\]]*\]\{([^}]*)\}/g, '$1');
   let filters = '', list, count;
   if (pk.pool === 'gear') {
     const GEAR_TYPES = { arma: 'Arma', equipamento: 'Equipamento', consumivel: 'Consumível', tesouro: 'Tesouro' };
     const all = idx.gear ?? [];
-    const rows = all.filter(g => (!q || g.key.includes(q)) && (!f.type || g.type === f.type));
+    const rows = ranked(app, 'pick', all.filter(g => matchesWords(words, g.key) && (!f.type || g.type === f.type)));
     filters = oneFilter(app, 'pick', 'type', 'Tipo', Object.entries(GEAR_TYPES).map(([value, label]) => ({ value, label })));
-    count = `${rows.length} itens`;
+    count = `${rows.length} itens${rows.length > 300 ? ' (mostrando 300: use a busca)' : ''}`;
     list = rows.slice(0, 300).map(g => card({ img: g.img, name: g.name, sub: GEAR_TYPES[g.type] ?? '', tags: [{ text: g.packLabel }], selected: current === g.uuid, value: g.uuid, kind: 'pick' })).join('');
   } else if (pk.pool === 'spell') {
     const all = (w.spells ?? []).filter(spellSlotFilter({ type: pk.type || undefined, school: pk.school || undefined, names: pk.names ? pk.names.split('|') : null }));
-    const rows = all.filter(s => (!q || s.key.includes(q)) && (!f.type || s.type === f.type) && (!f.school || s.school === f.school));
+    const rows = ranked(app, 'pick', all.filter(s => matchesWords(words, s.key) && (!f.type || typeMatches(s.type, f.type)) && (!f.school || s.school === f.school)));
     const types = [...new Set(all.map(s => s.type))].filter(t => SPELL_TYPES[t]);
     const schools = [...new Set(all.map(s => s.school))].filter(Boolean).sort();
     filters = `${types.length > 1 ? oneFilter(app, 'pick', 'type', 'Tipo', types.map(t => ({ value: t, label: SPELL_TYPES[t] }))) : ''}${schools.length > 1 ? oneFilter(app, 'pick', 'school', 'Escola', schools.map(v => ({ value: v, label: SPELL_SCHOOLS[v] ?? v }))) : ''}`;
@@ -684,8 +689,8 @@ function renderPicker(app, cr) {
     // Vaga de outra classe (Diferentão): só classes que o personagem não tem, nível efetivo da fonte nos pré-requisitos.
     const viaDef = String(pk.pool).startsWith('via:') ? CROSS_CLASS_SOURCES[pk.pool.slice(4)] : null;
     const all = viaDef ? idx.powers.filter(p => p.tipo === 'classe' && sourceAccepts(viaDef, p.subtipo, { own: pctx.ownClasses })) : idx.powers.filter(powerGroupFilter(pk.pool));
-    const rows = all.filter(p => (!q || p.key.includes(q) || fold(text(p)).includes(q))
-      && (!f.kind || p.tipo === f.kind) && (!f.cat || p.tipo !== 'geral' || catOf(p) === f.cat) && (!f.cls || isPowerOfClass(p.subtipo, f.cls)));
+    const rows = ranked(app, 'pick', all.filter(p => (!words.length || matchesWords(words, recordText(p)))
+      && (!f.kind || p.tipo === f.kind) && (!f.cat || (p.tipo === 'geral' && catOf(p) === f.cat)) && (!f.cls || isPowerOfClass(p.subtipo, f.cls))));
     const kinds = [...new Set(all.map(p => p.tipo))];
     const hasGeneral = all.some(p => p.tipo === 'geral') && !['combate', 'tormenta'].includes(pk.pool);
     const classes = pk.pool === 'classe' || viaDef ? [...new Set(all.flatMap(p => powerClassKeys(p.subtipo)))].sort() : [];
@@ -896,7 +901,16 @@ export const WIZARD_ACTIONS = {
     this.render();
   },
   wzFilterMode(event, target) { fstate(this, target.dataset.kind)[`${target.dataset.key}Mode`] = target.dataset.value; this.render(); },
-  wzFilterOne(event, target) { fstate(this, target.dataset.kind)[target.dataset.key] = target.dataset.value; wizardState(this).view[target.dataset.kind] = 'list'; this.render(); },
+  wzFilterOne(event, target) {
+    const { kind, key, value } = target.dataset;
+    const st = fstate(this, kind);
+    st[key] = value;
+    // Na escolha de poder, a categoria só existe nos gerais: vale o último filtro escolhido.
+    if (kind === 'pick' && key === 'cat' && value) { if (st.kind !== 'geral') st.kind = ''; st.cls = ''; }
+    if (kind === 'pick' && value && ((key === 'kind' && value !== 'geral') || key === 'cls')) st.cat = '';
+    wizardState(this).view[kind] = 'list';
+    this.render();
+  },
   wzFilterClear(event, target) { const w = wizardState(this); const k = target.dataset.kind; w.f[k] = {}; w.q[k] = ''; w.src[k] = ''; this.render(); },
   wzCompTab(event, target) { wizardState(this).compTab = target.dataset.value; this.render(); },
   async wzPickOpen(event, target) {

@@ -11,6 +11,7 @@
  * Combinações contraditórias ("Sem resistência" + "Reflexos", "Não causa condição" + "Paralisado") são recusadas.
  */
 import { fold } from '../t20.js';
+import { searchWords, matchesWords, sortByRelevance } from '../search.js';
 import { EXEC_FILTER_ORDER, DURATION_FILTER_ORDER, DURATION_FILTER_LABELS, RANGE_FILTER_ORDER, eng4ExecutionLabel, eng4RangeLabel, resistanceSkillLabel, TYPE_LABELS, SCHOOL_LABELS } from './spell-metadata.js';
 import { eng5RangeKeyFromText, eng5ExecutionKeyFromText, eng5DurationKeyFromText, eng5ResistanceKeyFromText, eng5ResistanceRemoved } from './enhancement-parsers.js';
 import { buildEnhancementMetaFromIndex } from './enhancement-meta.js';
@@ -78,6 +79,9 @@ export function filterOptions(spells, packs = []) {
   };
   const conditionOrder = Object.keys(CONDITION_LABELS).sort((a, b) => CONDITION_LABELS[a].localeCompare(CONDITION_LABELS[b], 'pt-BR'));
   const opt = (cat, list) => list.map(v => ({ value: v, label: valueLabel(cat, v) }));
+  // Opção que nenhuma magia atende sem aprimoramento: o rótulo avisa, senão a lista vazia parece um erro.
+  const semanticOpt = (cat, list) => opt(cat, list).map(o => (!spells.some(s => baseMatches(s, cat, o.value)) && spells.some(s => enhancementMatches(s, cat, o.value))
+    ? { ...o, label: `${o.label} (só com aprimoramento)` } : o));
   return {
     circle: opt('circle', [1, 2, 3, 4, 5]),
     type: opt('type', ['arc', 'div', 'uni']),
@@ -88,25 +92,28 @@ export function filterOptions(spells, packs = []) {
     resistanceType: opt('resistanceType', RES_TYPES.filter(v => v === 'other' || spells.some(s => s.resistanceSkill === v))),
     duration: opt('duration', has('durationKey', DURATION_FILTER_ORDER)),
     range: opt('range', has('rangeKey', RANGE_FILTER_ORDER)),
-    application: opt('application', ['target', 'area', 'effect', 'none']),
-    function: opt('function', union(p => p.functions, FUNCTION_ORDER)),
-    element: opt('element', union(p => p.elements, ELEMENT_ORDER)),
+    application: opt('application', ['target', 'area', 'effect', 'none'].filter(v => spells.some(s => s.applicationKinds?.includes(v)))),
+    function: semanticOpt('function', union(p => p.functions, FUNCTION_ORDER)),
+    element: semanticOpt('element', union(p => p.elements, ELEMENT_ORDER)),
     conditionPresence: opt('conditionPresence', ['yes', 'no']),
-    conditionType: opt('conditionType', union(p => p.conditions, conditionOrder)),
-    targetType: opt('targetType', union(p => p.targetTypes, TARGET_TYPE_ORDER)),
-    targetRelation: opt('targetRelation', union(p => p.targetRelations, TARGET_RELATION_ORDER)),
-    targetCount: opt('targetCount', union(p => (p.targetCount?.category ? [p.targetCount.category] : []), TARGET_COUNT_ORDER)),
-    defenseType: opt('defenseType', union(p => p.defenses, DEFENSE_ORDER))
+    conditionType: semanticOpt('conditionType', union(p => p.conditions, conditionOrder)),
+    targetType: semanticOpt('targetType', union(p => p.targetTypes, TARGET_TYPE_ORDER)),
+    targetRelation: semanticOpt('targetRelation', union(p => p.targetRelations, TARGET_RELATION_ORDER)),
+    targetCount: semanticOpt('targetCount', union(p => (p.targetCount?.category ? [p.targetCount.category] : []), TARGET_COUNT_ORDER)),
+    defenseType: semanticOpt('defenseType', union(p => p.defenses, DEFENSE_ORDER))
   };
 }
 
 /* ---------- correspondência ---------- */
 
+/** Magias universais são arcanas e divinas ao mesmo tempo: entram nos dois filtros. "Universal" mostra só elas. */
+export const typeMatches = (type, wanted) => type === wanted || (type === 'uni' && ['arc', 'div'].includes(wanted));
+
 export function baseMatches(spell, category, value) {
   if (!value) return true;
   switch (category) {
     case 'circle': return String(spell.circle) === String(value);
-    case 'type': return spell.type === value;
+    case 'type': return typeMatches(spell.type, value);
     case 'school': return spell.school === value;
     case 'pack': return spell.packId === value;
     case 'execution': return spell.executionKey === value;
@@ -163,11 +170,11 @@ function evidence(spell, category, wanted) {
 export function filterSpells(spells, state = {}) {
   const combo = validateFilterCombination(state);
   if (!combo.valid) return { results: [], error: combo.conflicts.map(c => c.message).join(' ') || 'Combinação de filtros contraditória.', warning: '' };
-  const q = norm(state.query ?? '');
+  const words = searchWords(state.query);
   const results = [];
   let multi = false;
   for (const spell of spells) {
-    if (q && !(spell.searchText ?? spell.key ?? norm(spell.name)).includes(q)) continue;
+    if (!matchesWords(words, spell.searchText ?? spell.key ?? norm(spell.name))) continue;
     let ok = true;
     const via = [];
     for (const cat of ['circle', 'type', 'school', 'pack', ...ENHANCEABLE]) {
@@ -190,7 +197,9 @@ export function filterSpells(spells, state = {}) {
     results.push({ spell, via });
   }
   sortResults(results, state.sort);
-  return { results, error: '', warning: multi ? 'Alguns resultados dependem de aprimoramentos diferentes ao mesmo tempo.' : '' };
+  // Na ordem padrão, quem tem a busca no nome vem primeiro; uma ordem escolhida (PM, fonte...) é respeitada.
+  const ranked = words.length && (state.sort ?? 'circle') === 'circle' ? sortByRelevance(results, state.query, r => r.spell.key ?? norm(r.spell.name)) : results;
+  return { results: ranked, error: '', warning: multi ? 'Alguns resultados dependem de aprimoramentos diferentes ao mesmo tempo.' : '' };
 }
 
 export const SORTS = Object.freeze({ circle: 'Círculo + nome', name: 'Nome', pmAsc: 'PM menor → maior', pmDesc: 'PM maior → menor', source: 'Fonte + nome' });

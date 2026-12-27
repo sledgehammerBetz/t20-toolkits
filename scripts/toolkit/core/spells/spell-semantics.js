@@ -309,6 +309,8 @@ function conditionIsPrevented(before) {
  */
 function effectClauses(text) {
   return text
+    // "Se falhar na resistência, fica inconsciente": o teste citado não é resistência À condição.
+    .replace(/\b(falh\w*|pass\w*)\s+(?:n[oa]s?|em)\s+(?:(?:seus?|um)\s+)?(?:testes?\s+de\s+)?resistencias?\b/g, "$1")
     .split(/[.!?;\n]+|,?\s+\b(?:mas|porem|contudo|entretanto)\b\s+|\s+e\s+(?=(?:(?:(?:o|a|os|as)\s+)?(?:alvos?|criaturas?|inimigos?|aliados?)\s+)?(?:fica|ficam|deixa|deixam|causa|causam|sofre|sofrem|recebe|recebem|remove|removem|elimina|eliminam|cura|curam|impede|impedem|evita|evitam|ignora|ignoram|torna|tornam|aplica|aplicam)\b)/)
     .map(chunk => chunk.trim())
     .filter(Boolean);
@@ -329,7 +331,8 @@ function extractConditions(text) {
           const after = clause.slice(index + match[0].length);
           if (conditionIsPrevented(before)) continue;
 
-          const applies = /\b(?:fica|ficam|ficara|ficarao|deixa|deixam|torna|tornam|causa|causam|sofre|sofrem|recebe|recebem|passa a ficar|passam a ficar|permanece|permanecem|impoe|aplica|aplicam)\b[^.!?;]{0,52}$/.test(before)
+          const applies = /\b(?:fica|ficam|ficara|ficarao|deixa|deixam|torna|tornam|causa|causam|sofre|sofrem|recebe|recebem|passa a ficar|passam a ficar|permanece|permanecem|impoe|aplica|aplicam|deixando|causando|ficando|tornando|mantem|mantendo)\b[^.!?;]{0,52}$/.test(before)
+            || /\b(?:criatura|vitima|alvo) e $/.test(before)
             || /\b(?:causa|causam|impoe|aplica|aplicam)\s+(?:a\s+)?condicao\s+[^.!?;]{0,25}$/.test(before)
             || /^\s*(?:por|durante|ate)\b/.test(after) && /\b(?:fica|ficam|causa|causam)\b/.test(before);
 
@@ -544,14 +547,16 @@ function causesDamage(text) {
 function healsHitPoints(text) {
   // O alvo pode receber cura E PV temporários na mesma magia. A restrição
   // vale só ao recurso junto ao verbo, não ao documento inteiro.
-  return /\b(?:cura|curam|recupera|recuperam|restaura|restauram)\b[^.!?;]{0,65}?\b(?:pv|pontos? de vida)\b(?!\s+temporarios\b)/.test(text);
+  // "(ou curando 2d8+2 PV, se for um morto-vivo)" é exceção de uma magia de dano, não cura.
+  return /\b(?:cura|curam|(?<!\bou )curando|recupera|recuperam|recuperando|restaura|restauram|restaurando)\b[^.!?;]{0,65}?\b(?:pv|pontos? de vida)\b(?!\s+temporarios\b)/.test(text);
 }
 
 function classifyFunctions({ text, conditions, defenses, rolls }) {
   const found = [];
 
-  const damage = hasDamageRoll(rolls) || causesDamage(text);
   const healing = healsHitPoints(text);
+  // Algumas magias de cura têm a rolagem gravada como "dano": sem dano no texto, vale a cura.
+  const damage = (hasDamageRoll(rolls) && !(healing && !/\bdano\b/.test(text))) || causesDamage(text);
   const defense = defenses.length > 0;
 
   const movement = hasAny(text, [

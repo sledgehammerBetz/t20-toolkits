@@ -6,6 +6,7 @@
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
@@ -91,8 +92,8 @@ export class LojaApp extends ApplicationV2 {
   rows(list = this.goods) {
     const key = `${this.ui.category}|${this.ui.query}`;
     if (this._rows?.list === list && this._rows.key === key) return this._rows.out;
-    const q = fold(this.ui.query);
-    const out = (list ?? []).filter(r => (!this.ui.category || r.category === this.ui.category) && (!q || r.key.includes(q) || fold(r.packLabel).includes(q)));
+    const words = searchWords(this.ui.query);
+    const out = sortByRelevance((list ?? []).filter(r => (!this.ui.category || r.category === this.ui.category) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.query);
     this._rows = { list, key, out };
     return out;
   }
@@ -281,8 +282,8 @@ export class LojaApp extends ApplicationV2 {
   /* ---------- magias ---------- */
 
   spellRows() {
-    const q = fold(this.ui.query);
-    return (this.spells ?? []).filter(s => (!this.ui.circle || (s.circle ?? 1) === this.ui.circle) && (!q || s.key.includes(q)));
+    const words = searchWords(this.ui.query);
+    return sortByRelevance((this.spells ?? []).filter(s => (!this.ui.circle || (s.circle ?? 1) === this.ui.circle) && matchesWords(words, s.key)), this.ui.query);
   }
 
   /** Magias (Figma): filtros de forma e círculo, linhas com o preço e um painel com a magia escolhida e os aprimoramentos. */

@@ -60,6 +60,7 @@ export class BuscadorApp extends ApplicationV2 {
       select: BuscadorApp.#onSelect,
       t20nav: onNavigate,
       theme: onTheme,
+      showHidden: BuscadorApp.#onShowHidden,
       saveSchools: BuscadorApp.#onSaveSchools,
       saveDuplo: BuscadorApp.#onSaveDuplo,
       reload: BuscadorApp.#onReload,
@@ -125,13 +126,14 @@ export class BuscadorApp extends ApplicationV2 {
     if (this._filtered?.rows === rows && this._filtered.key === key) return this._filtered.list;
     const byUuid = this._rows.byUuid;
     const res = filterSpells(rows.map(r => r.spell), st);
-    this.filterError = res.error || res.warning;
-    const list = res.results.map(({ spell, via }) => ({ ...byUuid.get(spell.uuid), via })).filter(({ status, owned }) => {
+    this.filterError = res.warning;
+    const found = res.results.map(({ spell, via }) => ({ ...byUuid.get(spell.uuid), via }));
+    const list = found.filter(({ status, owned }) => {
       if (st.hideOwned && owned) return false;
       if (st.onlyAllowed && this.actor && !['allowed', 'review', 'owned'].includes(status)) return false;
       return true;
     });
-    this._filtered = { rows, key, list };
+    this._filtered = { rows, key, list, hidden: found.length - list.length };
     return list;
   }
 
@@ -288,7 +290,11 @@ export class BuscadorApp extends ApplicationV2 {
   #renderResults() {
     const rows = this.filtered();
     if (!this.index.spells.length) return `<li class="t20tk-bz-empty">Nenhuma magia encontrada nos compêndios. Confira se o sistema Tormenta20 está ativo.</li>`;
-    if (!rows.length) return `<li class="t20tk-bz-empty">Nenhuma magia com esses filtros.</li>`;
+    // Magias que a busca achou, mas as caixas "Só o que posso aprender" e "Ocultar as que já tenho" esconderam.
+    const n = this._filtered.hidden;
+    const hidden = n && (!rows.length || this.filters.query.trim())
+      ? `<li class="t20tk-bz-empty">${n === 1 ? 'Mais 1 magia foi achada, mas está oculta' : `Mais ${n} magias foram achadas, mas estão ocultas`} por ${[this.actor && this.filters.onlyAllowed ? '"Só o que posso aprender"' : '', this.filters.hideOwned ? '"Ocultar as que já tenho"' : ''].filter(Boolean).join(' e ')}. <button type="button" class="t20tk-bz-link" data-action="showHidden">Mostrar</button></li>` : '';
+    if (!rows.length) return hidden || `<li class="t20tk-bz-empty">Nenhuma magia com esses filtros.</li>`;
     // Linha do Figma: ícone, nome com o estado (Pode aprender, Na ficha, Fora da regra), escola · círculo · PM · alcance e Aprender.
     return rows.map(({ spell, status, reasons, via }) => {
       const selected = this.filters.selected === spell.uuid;
@@ -303,7 +309,7 @@ export class BuscadorApp extends ApplicationV2 {
         <span class="t20tk-gr-item-text"><b>${escapeHtml(spell.name)}${badge}</b><small title="${escapeHtml(spell.book || spell.packLabel)}">${ico(spell.type === 'div' ? 'sun' : 'wand')}${escapeHtml(meta)}</small>${viaTags(via)}</span>
         <span class="t20tk-gr-item-act">${why}${canAdd ? `<button type="button" class="t20tk-ui-button" data-action="add" data-uuid="${spell.uuid}">${ico('plus')}${status === 'allowed' ? 'Aprender' : 'Aprender…'}</button>` : ''}</span>
       </li>`;
-    }).join('');
+    }).join('') + hidden;
   }
 
   #renderDetail() {
@@ -358,6 +364,12 @@ export class BuscadorApp extends ApplicationV2 {
   }
 
   /* ---------- ações ---------- */
+
+  /** Desliga as duas caixas que escondem magias; a busca e os outros filtros ficam. */
+  static #onShowHidden() {
+    Object.assign(this.filters, { onlyAllowed: false, hideOwned: false });
+    this.render({ filtersOnly: true });
+  }
 
   static async #onSelect(event, target) {
     const uuid = target.dataset.uuid;

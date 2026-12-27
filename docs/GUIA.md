@@ -72,7 +72,7 @@ Fichas que já existiam aparecem como "Na ficha, sem registro".
 
 ## Buscador de Magias
 
-Todas as magias dos compêndios ativos, com busca, filtros e círculo. **Só o que posso aprender** mostra o que cabe no personagem agora; o topo diz quantas magias ele tem e quantas ainda pode escolher. **Adicionar** põe a magia na ficha, e o painel da direita mostra a descrição e os aprimoramentos.
+Todas as magias dos compêndios ativos, com busca, filtros e círculo. A busca aceita as palavras em qualquer ordem, e as magias com o nome parecido vêm primeiro. **Só o que posso aprender** mostra o que cabe no personagem agora; se ela esconder algo que a busca achou, a lista avisa e **Mostrar** traz tudo; o topo diz quantas magias ele tem e quantas ainda pode escolher. **Adicionar** põe a magia na ficha, e o painel da direita mostra a descrição e os aprimoramentos.
 
 ![Buscador de Magias](img/buscador-de-magias.webp)
 

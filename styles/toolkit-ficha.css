@@ -173,8 +173,8 @@
 .t20tk-ficha .t20tk-fc-group-bar .t20tk-fc-head { flex: 1 1 auto; min-width: 0; margin: 0; padding: var(--t20-space-5) var(--t20-space-4) var(--t20-space-2); }
 .t20tk-ficha button.t20tk-fc-group-head { all: unset; display: inline-flex; align-items: center; gap: var(--t20-space-3); cursor: pointer; border-radius: var(--t20-radius-xs); }
 .t20tk-ficha button.t20tk-fc-group-head:hover .t20tk-fc-head-title { text-decoration: underline; }
-.t20tk-fc-group.is-collapsed .t20tk-fc-caret { transform: rotate(-90deg); }
-.t20tk-fc-group.is-collapsed .t20tk-fc-rows { display: none; }
+.t20tk-fc-groups:not(.is-filtering) .t20tk-fc-group.is-collapsed .t20tk-fc-caret { transform: rotate(-90deg); }
+.t20tk-fc-groups:not(.is-filtering) .t20tk-fc-group.is-collapsed .t20tk-fc-rows { display: none; }
 /* FM4: sem opacidade (a .6 os ícones ficavam entre 2.26 e 2.69:1, abaixo de 3:1). */
 .t20tk-fc-group-tools { display: flex; gap: var(--t20-space-1); }
 .t20tk-ficha .t20tk-fc-group-tools button.t20tk-fc-icon-btn:is(:hover, :focus-visible) { color: var(--t20-accent); }
