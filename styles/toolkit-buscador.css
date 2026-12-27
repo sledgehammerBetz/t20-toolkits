@@ -319,6 +319,8 @@
 .t20tk-bz .t20tk-policy-opts button[aria-pressed="true"][data-tone="off"] { border-color: var(--t20-error); }
 .t20tk-bz .t20tk-policy-opts button:disabled { opacity: 1; cursor: default; }
 .t20tk-bz .t20tk-policy-opts button:disabled:not([aria-pressed="true"]) { opacity: .55; }
+.t20tk-policy-num { display: inline-flex; align-items: center; gap: var(--t20-space-2); font-size: var(--t20-fs-md); color: var(--t20-text-secondary); white-space: nowrap; }
+.t20tk-bz .t20tk-policy-num input[type="number"] { width: 72px; height: 26px; text-align: center; }
 .t20tk-policy .t20tk-chips .t20tk-chip { height: 34px; }
 .t20tk-impact { display: inline-flex; align-items: center; gap: var(--t20-space-2); padding: var(--t20-space-1) var(--t20-space-3); border-radius: var(--t20-radius-pill); border: 1px solid currentColor; font-size: var(--t20-fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; cursor: help; }
 .t20tk-impact[data-impact="baixo"] { color: var(--t20-success); }

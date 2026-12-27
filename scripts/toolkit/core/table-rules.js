@@ -138,18 +138,27 @@ export function retrainStatus(rules, { level = 0, usedAt = 0, isGM = false } = {
 
 /* ---------- configuração ---------- */
 
+/** Mais vagas do que origens existentes: só evita que um número digitado errado trave a criação. */
+export const MAX_ORIGINS = 200;
+
+/** Número inteiro digitado pelo mestre: vazio ou inválido vira o padrão. */
+const whole = (value, fallback, min = 0, max = Number.MAX_SAFE_INTEGER) => {
+  const n = value === '' || value === null || value === undefined ? NaN : Math.floor(Number(value));
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+};
+
 export function normalizeRules(raw = {}) {
   const d = TABLE_RULES_DEFAULTS;
   const methods = { ...d.methods, ...(raw.methods ?? {}) };
   if (!Object.values(methods).some(Boolean)) methods.points = true;
   return {
     methods,
-    pointBudget: [5, 10, 15].includes(Number(raw.pointBudget)) ? Number(raw.pointBudget) : Math.max(1, Math.min(30, Number(raw.pointBudget) || d.pointBudget)),
+    pointBudget: whole(raw.pointBudget, d.pointBudget),
     openRaces: !!(raw.openRaces ?? d.openRaces),
     openDevotions: normalizeDevotion(raw.openDevotions),
     complications: !!(raw.complications ?? d.complications),
     ages: normalizeAges(raw),
-    originsCount: Math.max(1, Math.min(3, Number(raw.originsCount) || 1)),
+    originsCount: whole(raw.originsCount, d.originsCount, 1, MAX_ORIGINS),
     startLevel: Math.max(1, Math.min(20, Math.floor(Number(raw.startLevel) || 1))),
     customOrigins: !!(raw.customOrigins ?? d.customOrigins),
     customCreations: !!(raw.customCreations ?? d.customCreations),

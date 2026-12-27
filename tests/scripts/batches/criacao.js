@@ -43,6 +43,40 @@ export function criacaoBatch(context) {
       assert.equal(TR.normalizeRules({}).startLevel, 1);
     });
 
+    it('pontos da compra e origens por personagem aceitam o número que a mesa quiser', async () => {
+      const TR = await tk('core/table-rules.js');
+      for (const n of [0, 7, 25, 60]) assert.equal(TR.normalizeRules({ pointBudget: n }).pointBudget, n);
+      for (const n of [1, 4, 12]) assert.equal(TR.normalizeRules({ originsCount: n }).originsCount, n);
+      assert.include(TR.normalizeRules({}), { pointBudget: 10, originsCount: 1 });
+      assert.include(TR.normalizeRules({ pointBudget: '', originsCount: 'x' }), { pointBudget: 10, originsCount: 1 });
+      assert.include(TR.normalizeRules({ pointBudget: -3, originsCount: 0 }), { pointBudget: 0, originsCount: 1 });
+    });
+
+    it('orçamento acima do que a compra gasta não trava a criação', async () => {
+      const CR = await tk('planner/creation-rules.js');
+      for (let n = 0; n <= 37; n++) assert.equal(CR.spendTarget(n), n);
+      assert.equal(CR.spendTarget(41), 39);
+      assert.equal(CR.spendTarget(100), 42);
+      const all4 = { for: 4, des: 4, con: 4, int: 4, sab: 4, car: 4 };
+      assert.isTrue(CR.validatePoints(all4, 100).ok);
+      assert.isFalse(CR.validatePoints({ ...all4, car: 3 }, 100).ok);
+    });
+
+    it('De onde veio: todas as fontes, Alma Livre quando está na ficha e texto livre', async () => {
+      const RV = await tk('planner/retro-view.js');
+      const poder = (id, name, tipo) => ({ id, name, type: 'poder', system: { tipo, subtipo: '' }, flags: {} });
+      const items = [poder('a', 'Alma Livre', 'geral'), poder('b', 'Cegueira', 'complicacao')];
+      const actor = { isOwner: true, items, getFlag: () => [] };
+      const app = { actor, ctxData: { current: 0, history: {}, classes: [] }, rtrSrc: { a: 'item' }, rtrText: { a: 'Anel do mestre' } };
+      const div = document.createElement('div');
+      div.innerHTML = RV.renderRetroPage(app);
+      const values = [...div.querySelectorAll('[data-action=rtrSource][data-item=a]')].map(b => b.dataset.value);
+      assert.deepEqual(values, ['raca', 'origem', 'classe', 'devocao', 'distincao', 'complicacao', 'idade', 'poder', 'item', 'treino', 'via:alma livre', 'extra', 'outro']);
+      assert.equal(div.querySelector('[data-rtrtext=a]').value, 'Anel do mestre');
+      assert.isNull(div.querySelector('[data-rtrtext=b]'));
+      assert.equal(RV.suggestedSource(items[1]), 'complicacao');
+    });
+
     it('carrinho: soma em TC, acusa estouro e devolve a sobra em moedas', () => {
       const s = G.cartSummary([{ price: 10, qty: 1 }, { price: 0.5, qty: 3 }], 14);
       assert.equal(s.spentTC, 115);
