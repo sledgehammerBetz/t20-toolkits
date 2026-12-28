@@ -1,29 +1,46 @@
 /**
  * Negócios — janela do Toolkit (Fim dos Tempos, p. 309–312).
- * Lista dos negócios, detalhes (nível, ativos, escolhas, quem tem acesso, benefícios), subir de nível, rendimento,
- * Cassino e Mercado Multinivelado, e abrir um negócio novo (ou a partir de uma base do tipo Empreendimento).
+ * A fachada (Figma) mostra o negócio inteiro: uma vitrine por ativo e uma janela por nível que falta. Embaixo, os ativos
+ * que dá para escolher; no painel, o rendimento da aventura (com Cassino e Mercado Multinivelado), o próximo nível, quem
+ * tem acesso e o diário. A outra aba abre um negócio novo (ou a partir de uma base do tipo Empreendimento).
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { cardHTML, metric, sectionHead } from '../ui/components.js';
-import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
+import { cardHTML, sectionHead, disclosure, plural } from '../ui/components.js';
+import { sceneHead, sideHead, kvList, chipFilter, pickCard, cardGrid, primary, button, note, attrs } from '../ui/cenas.js';
+import { formatTC, toTC, coinsOf, formatCoins, totalTC } from '../core/wallet.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
 import { worldBases } from '../bases/bases-actions.js';
 import {
   ATIVOS, CREATE_COST, CREATE_DC, MAX_LEVEL, PAGE, ativoOf, canTakeAsset, freeSlots, levelUpCost, incomeOf, businessBenefits,
-  beneficiaries, has, logLines
+  beneficiaries, has, logLines, gambleOf
 } from './negocios-rules.js';
 import {
-  getBusinesses, businessOp, createBusiness, levelUpBusiness, collectBusinessIncome, gamble, whoOf, linkedBusiness
-} from './negocios-actions.js';
+  getBusinesses, businessOp, createBusiness, levelUpBusiness, collectBusinessIncome, gamble, whoOf, linkedBusiness, walletOf
+} from './negocios-actions.js';
+
 import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const tib = v => formatTC(toTC(v));
+/** Valor na moeda do rendimento: "T$ 400" ou "TO 400". */
+const money = (v, currency = 'T$') => `${currency} ${Number(v).toLocaleString('pt-BR')}`;
+const joinNames = names => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`);
+
+/** Ícone de cada ativo na vitrine (os que faltam aqui usam a estrela). */
+const ASSET_ICON = {
+  academia: 'swords', alfaiataria: 'palette', alojamentos: 'moon', altar: 'sun', arena: 'swords', bazar: 'store', botica: 'flask', cassino: 'dice', 'centro-de-pesquisa': 'gear',
+  'circulo-de-poder': 'target', clinica: 'heart', cocheira: 'backpack', conservatorio: 'star', cozinha: 'flame', creche: 'users', dojo: 'swords', emporio: 'coins', escritorio: 'briefcase',
+  'espionagem-industrial': 'eye', estagiarios: 'users', estudio: 'pencil', fachada: 'lock', forjaria: 'hammer', fortificacao: 'shield', 'galeria-de-arte': 'palette', ginasio: 'str',
+  'guilda-de-aventureiros': 'users', integracao: 'link', 'laboratorio-secreto': 'flask', livraria: 'book2', jardim: 'moon', logistica: 'backpack', 'laboratorio-alquimico': 'flask', ourivesaria: 'crown', palco: 'star', 'patio-de-treinamento': 'target', 'plano-de-carreira': 'up', 'salao-de-baile': 'crown', santuario: 'sun', 'torre-arcana': 'wand', 'mercado-multinivelado': 'up', oficina: 'hammer',
+  propaganda: 'bell', 'salao-comunal': 'users', 'salao-de-marah': 'heart'
+};
+const assetIcon = a => ASSET_ICON[a?.id] ?? 'star';
+
 const opt = (value, label, selected) => `<option value="${escapeHtml(value)}" ${selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
 
 export class NegociosApp extends ApplicationV2 {
@@ -35,6 +52,8 @@ export class NegociosApp extends ApplicationV2 {
     position: { width: 980, height: 800 },
     actions: {
       pick: NegociosApp.#onPick,
+      asset: NegociosApp.#onAsset,
+      filter: NegociosApp.#onFilter,
       newBusiness: NegociosApp.#onNew,
       create: NegociosApp.#onCreate,
       fromBase: NegociosApp.#onFromBase,
@@ -54,7 +73,7 @@ export class NegociosApp extends ApplicationV2 {
   constructor({ actor = null, id = null, ...options } = {}) {
     super(options);
     this.actor = actor;
-    this.ui = { id, creating: false, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false, name: '', asset: '', dedicate: false, npcs: 1 };
+    this.ui = { id, creating: false, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false, name: '', asset: '', dedicate: false, npcs: 1, sel: '', filter: 'ok' };
     this._hooks = [];
   }
 
@@ -75,19 +94,15 @@ export class NegociosApp extends ApplicationV2 {
     const b = this.ui.creating ? null : this.business;
     if (b) this.ui.id = b.id;
     const name = id => game.actors.get(id)?.name ?? '—';
-    const side = `<section class="t20tk-ng-side"><h4 class="t20tk-gr-sidehead">${ico('briefcase')}Negócios<span class="t20tk-grim-n">${list.length}</span></h4>
-      ${list.length ? `<ol class="t20tk-bz-list">${list.map(x => cardHTML({ name: x.name, meta: `nível ${x.level} • ${name(x.ownerId)}`, sub: x.assets.map(a => ativoOf(a)?.name).join(', '), action: 'pick', uuid: x.id, selected: b?.id === x.id })).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhum negócio ainda.</p>'}
-      <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="newBusiness"><i class="fa-solid fa-plus" inert></i> Novo negócio</button></div></section>`;
-    const main = b ? this.#renderBusiness(b) : this.#renderNew();
+    const view = b ? this.#viewBusiness(b) : this.#viewNew();
+    const picker = list.length > 1 ? `<label class="t20tk-cn-pick"><select name="business" aria-label="Negócio aberto">${b ? '' : opt('', '— escolha —', true)}${list.map(x => opt(x.id, `${x.name}, ${name(x.ownerId)}`, x.id === b?.id)).join('')}</select></label>` : '';
     return toolFrame({
-      tool: 'negocios', extra: 't20tk-eng t20tk-negocios t20tk-mx', actor: this.actor,
-      eyebrow: 'Negócios', title: b?.name ?? 'Novo negócio',
-      stats: b ? [{ ico: 'up', label: 'Nível', value: `${b.level}/${MAX_LEVEL}` }, { ico: 'package', label: 'Ativos', value: `${b.assets.length}/${b.level}` }, { ico: 'coins', label: 'Rendimento', value: `${incomeOf(b).currency} ${incomeOf(b).amount.toLocaleString('pt-BR')}`, tone: 'gold' }] : [],
-      subtitle: `Tavernas, oficinas, lojas: ativos que ajudam o dono e o grupo, e um rendimento por aventura (${PAGE}).`
-    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main"><div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist"><button type="button" role="tab" data-action="pick" data-uuid="${escapeHtml(this.ui.id ?? '')}" aria-pressed="${!this.ui.creating && !!list.length}" ${list.length ? '' : 'disabled'}>${ico('briefcase')}Negócio</button><button type="button" role="tab" data-action="newBusiness" aria-pressed="${!!this.ui.creating || !list.length}">${ico('plus')}Novo ${'Negócio'.toLowerCase()}</button></div><span class="t20tk-gr-tabsfill"></span></div>${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
+      tool: 'negocios', extra: 't20tk-eng t20tk-negocios t20tk-mx t20tk-cn', actor: this.actor,
+      eyebrow: 'Negócios', title: view.title, subtitle: escapeHtml(view.subtitle), chips: view.chips ?? [], stats: view.stats ?? []
+    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main" data-region="main"><div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist"><button type="button" role="tab" data-action="pick" data-uuid="${escapeHtml(this.ui.id ?? '')}" aria-pressed="${!!b}" ${list.length ? '' : 'disabled'}>${ico('briefcase')}Negócio</button><button type="button" role="tab" data-action="newBusiness" aria-pressed="${!b}">${ico('plus')}Novo negócio</button></div><span class="t20tk-gr-tabsfill"></span>${picker}</div><div class="t20tk-cn-body">${view.main}</div></div><aside class="t20tk-gr-side t20tk-ng-side" data-region="side">${view.side}</aside></div>`);
   }
 
-  #renderWork({ test = true, money = true } = {}) {
+  #wallets() {
     const a = this.actor;
     const stash = getStash();
     const wallets = [
@@ -96,101 +111,171 @@ export class NegociosApp extends ApplicationV2 {
     ];
     if (game.user?.isGM) for (const m of groupMembers()) if (m.id !== a?.id) wallets.push([`actor:${m.id}`, `${m.name} (${formatCoins(coinsOf(m))})`]);
     if (!wallets.some(([v]) => v === this.ui.payer) && wallets.length) this.ui.payer = wallets[0][0];
-    const skills = a ? sheetSkills(a).filter(s => s.key === 'nobr' || globalThis.CONFIG?.T20?.pericias?.[s.key]?.crafting || /^ofi/.test(s.key)) : [];
-    return `<section class="t20tk-fab-section t20tk-ba-work">${sectionHead('coins', test ? 'Dinheiro e teste' : 'Dinheiro')}
-      <div class="t20tk-loja-grid">
-        ${money ? `<label class="t20tk-pl-field">Dinheiro de / para <select name="payer">${wallets.length ? wallets.map(([v, l]) => opt(v, l, v === this.ui.payer)).join('') : '<option value="">ninguém disponível</option>'}</select></label>` : ''}
-        ${test && a ? `<label class="t20tk-pl-field">Teste de <select name="skill">${skills.map(s => opt(s.key, `${s.label} ${s.value >= 0 ? '+' : ''}${s.value}`, s.key === this.ui.skill)).join('')}</select></label>
-        <label class="t20tk-pl-field">Bônus <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label>` : ''}
-      </div>
-      ${game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo e sem teste (mestre)</label>` : ''}
-      ${test && !a ? '<p class="t20tk-bz-note">Abra pela ficha do dono (botão Toolkit na ficha) para rolar o teste.</p>' : ''}
-    </section>`;
+    return wallets;
   }
 
-  #assetCatalog(b, { level, action }) {
-    return `<ol class="t20tk-bz-list">${ATIVOS.map(a => {
-      const check = b ? canTakeAsset(b, a.id, { level }) : canTakeAsset({ assets: [], level: 1, choices: {} }, a.id, { level: 1 });
-      const pre = [a.level > 1 ? `nível ${a.level}` : '', ...a.needs.map(n => ativoOf(n)?.name)].filter(Boolean).join(', ');
-      return cardHTML({
-        name: a.name, source: a.homebrew ? 'Homebrew do mestre' : '', meta: a.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? '' : check.reason].filter(Boolean).join(' • '),
-        side: action ? `<button type="button" class="t20tk-ui-button" data-action="${action}" data-asset="${a.id}" ${check.ok ? '' : 'disabled'}>${action === 'levelUp' ? 'Subir com este' : 'Escolher'}</button>` : ''
-      });
-    }).join('')}</ol>`;
+  #walletField(label) {
+    const wallets = this.#wallets();
+    return `<label class="t20tk-pl-field">${label} <select name="payer">${wallets.length ? wallets.map(([v, l]) => opt(v, l, v === this.ui.payer)).join('') : '<option value="">ninguém disponível</option>'}</select></label>`;
   }
 
-  #renderBusiness(b) {
+  /** Perícia e bônus do teste (Ofício ou Nobreza); sem personagem, o aviso de como abrir. */
+  #testFields() {
+    const a = this.actor;
+    if (!a) return note('Abra pela ficha do dono (botão Toolkit na ficha) para rolar o teste.', 'warn');
+    const skills = sheetSkills(a).filter(x => x.key === 'nobr' || globalThis.CONFIG?.T20?.pericias?.[x.key]?.crafting || /^ofi/.test(x.key));
+    return `<div class="t20tk-cn-test"><label class="t20tk-pl-field">Teste de <select name="skill">${skills.map(x => opt(x.key, `${x.label} ${x.value >= 0 ? '+' : ''}${x.value}`, x.key === this.ui.skill)).join('')}</select></label>
+      <label class="t20tk-pl-field">Bônus <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label></div>`;
+  }
+
+  #freeField() {
+    return game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo e sem teste (mestre)</label>` : '';
+  }
+
+  /** T$ na carteira escolhida. */
+  get #purse() { const w = walletOf(this.wallet); return w ? Math.floor(totalTC(coinsOf(w)) / 10) : 0; }
+
+  /* ---------- aba Negócio ---------- */
+
+  #viewBusiness(b) {
     const gm = !!game.user?.isGM;
     const owner = game.actors.get(b.ownerId);
     const mine = gm || !!owner?.isOwner;
     const inc = incomeOf(b);
     const up = levelUpCost(b);
-    const metrics = `<div class="t20tk-metrics">${metric('Dono', owner?.name ?? '—')}${metric('Nível', `${b.level} / ${MAX_LEVEL}`)}${metric('Ativos', `${b.assets.length} / ${b.level}`)}${metric('Rendimento', `${inc.amount.toLocaleString('pt-BR')} ${inc.currency} por aventura`)}</div>`;
+    const slots = freeSlots(b);
+    const people = beneficiaries({ ...b, away: [] }, getGroup().members).map(id => game.actors.get(id)).filter(Boolean);
     const base = b.baseId ? game.actors.get(b.baseId) : null;
-    const assets = b.assets.length ? `<ol class="t20tk-bz-list">${b.assets.map(id => {
+    const catalog = !mine ? '' : slots || up ? this.#catalog(b, { level: slots ? b.level : up.level, slots }) : note('Negócio no nível máximo, com todos os ativos escolhidos.');
+    return {
+      title: b.name, subtitle: 'Cada nível abre um ativo, e cada ativo acende uma vitrine da fachada.',
+      chips: [{ ico: 'user', text: `Dono: ${owner?.name ?? '—'}` }, base ? { ico: 'bases', text: `Base ${base.name}` } : null].filter(Boolean),
+      stats: [{ ico: 'up', label: 'Nível', value: `${b.level}/${MAX_LEVEL}` }, { ico: 'coins', label: 'Rende', value: money(inc.amount, inc.currency), tone: 'gold' }, { ico: 'star', label: 'Ativos', value: `${b.assets.length}/${b.level}` }],
+      main: `${this.#facade(b, { inc, mine, slots, people })}${catalog}${this.#benefits(b, people)}`,
+      side: this.#businessSide(b, { mine, gm, inc, up, slots, people })
+    };
+  }
+
+  /** Fachada: telhado, uma janela por nível que falta (até três), a placa e uma vitrine por ativo ou vaga. */
+  #facade(b, { inc, mine, slots, people }) {
+    const next = Array.from({ length: Math.min(3, MAX_LEVEL - b.level) }, (_, i) => levelUpCost({ ...b, level: b.level + i })).filter(Boolean);
+    const levels = next.map((u, i) => `<div class="t20tk-ng-level${i ? '' : ' is-next'}"><b>${ico(i ? 'lock' : 'up')}Nível ${u.level}${i ? '' : ' é o próximo'}</b><span>${tib(u.cost)} e 1 mês</span><span>${i ? '' : 'Ofício ou Nobreza '}CD ${u.dc}</span></div>`).join('');
+    const chosen = ativoOf(this.ui.sel);
+    const ghost = slots && chosen && !has(b, chosen.id) ? chosen : null;
+    const shops = b.assets.map(id => {
       const a = ativoOf(id);
-      let extra = '';
-      if (a.choice) extra = `<select name="choice" data-asset="${a.id}" ${mine ? '' : 'disabled'}>${Object.entries(a.choice).map(([k, l]) => opt(k, `+1 em ${l}`, (b.choices[a.id] ?? Object.keys(a.choice)[0]) === k)).join('')}</select>`;
-      if (a.copy) extra = `<select name="choice" data-asset="${a.id}" ${mine ? '' : 'disabled'}>${opt('', '— escolha o ativo copiado —', !b.choices[a.id])}${ATIVOS.filter(x => !x.copy && !has(b, x.id) && canTakeAsset(b, x.id).ok).map(x => opt(x.id, x.name, b.choices[a.id] === x.id)).join('')}</select>`;
-      return cardHTML({ name: a.name, meta: a.short, sub: a.reminder ?? '', side: `${extra}${gm ? `<button type="button" class="t20tk-bz-link" data-action="removeAsset" data-asset="${a.id}">Tirar</button>` : ''}` });
-    }).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhum ativo ainda.</p>';
-    const members = getGroup().members;
-    const people = beneficiaries({ ...b, away: [] }, members).map(id => game.actors.get(id)).filter(Boolean);
-    const access = `<ul class="t20tk-ba-list t20tk-ng-access">${people.map(p => `<li><label class="t20tk-bz-check"><input type="checkbox" data-away="${p.id}" ${b.away.includes(p.id) ? '' : 'checked'} ${gm || p.isOwner ? '' : 'disabled'}> ${escapeHtml(p.name)}${p.id === b.ownerId ? ' (dono)' : ''}</label></li>`).join('')}</ul>
-      <p class="t20tk-bz-note">Desmarque quem está longe do negócio (sem frequentá-lo ao menos uma vez por semana): perde os benefícios depois de 30 dias ou de uma aventura inteira fora.</p>`;
+      const copy = a.copy ? ativoOf(b.choices[a.id]) : null;
+      return `<button type="button" class="t20tk-ng-shop"${attrs({ 'data-action': 'asset', 'data-asset': id, 'aria-pressed': String(this.ui.sel === id) })}><b>${ico(assetIcon(a))}${escapeHtml(a.name)}</b><span>${escapeHtml(copy ? `Copia ${copy.name}: ${copy.short}` : a.short)}</span></button>`;
+    }).join('') + Array.from({ length: slots }, (_, i) => `<div class="t20tk-ng-shop is-free${ghost && !i ? ' is-here' : ''}">${ico('plus')}<b>${ghost && !i ? `${escapeHtml(ghost.name)} aqui` : 'Vitrine livre'}</b></div>`).join('');
+    const names = people.filter(p => !b.away.includes(p.id)).map(p => p.name);
+    return `<section class="t20tk-ng-facade" aria-label="Fachada do negócio"><i class="t20tk-ng-roof" aria-hidden="true"></i>
+      <div class="t20tk-ng-wall">${levels ? `<div class="t20tk-ng-levels">${levels}</div>` : ''}<div class="t20tk-ng-sign">${escapeHtml(b.name)}</div>
+      <div class="t20tk-ng-shops">${shops}</div></div>
+      <footer class="t20tk-ng-ground">${ico('coins')}<b>Rende ${money(inc.amount, inc.currency)} por aventura</b><span>${names.length ? `Os ativos valem para ${escapeHtml(joinNames(names))}` : 'Ninguém aproveita os ativos agora'}${mine && !this.actor ? '. Abra pela ficha para receber' : ''}</span></footer></section>`;
+  }
+
+  #catalog(b, { level, slots }) {
+    const rows = ATIVOS.filter(a => !has(b, a.id)).map(a => ({ a, check: canTakeAsset(b, a.id, { level }) }));
+    const open = rows.filter(x => x.check.ok);
+    const shown = this.ui.filter === 'all' ? rows : open;
+    const cards = shown.map(({ a, check }) => pickCard({
+      icon: assetIcon(a), name: a.name, text: a.short, locked: !check.ok, warn: check.ok ? (a.homebrew ? 'Homebrew do mestre' : '') : check.reason,
+      selected: this.ui.sel === a.id, data: { 'data-action': 'asset', 'data-asset': a.id }
+    }));
+    return `${sceneHead('plus', slots ? 'Escolha um ativo' : `Ativo do nível ${level}`, slots ? plural(slots, 'vitrine livre', 'vitrines livres') : `escolha 1 entre ${open.length}`)}
+      ${chipFilter('filter', [['ok', 'Posso escolher'], ['all', 'Todos']], this.ui.filter, 'Mostrar')}${cardGrid(cards)}`;
+  }
+
+  #businessSide(b, { mine, gm, inc, up, slots, people }) {
+    const chosen = ativoOf(this.ui.sel);
+    const owned = chosen && has(b, chosen.id) ? this.#ownedAsset(b, chosen, { mine, gm }) : '';
+    const access = `${sideHead('users', 'Quem tem acesso')}<ul class="t20tk-ng-access">${people.map(p => `<li><label class="t20tk-bz-check"><input type="checkbox" data-away="${p.id}" ${b.away.includes(p.id) ? '' : 'checked'} ${gm || p.isOwner ? '' : 'disabled'}> ${escapeHtml(p.name)}${p.id === b.ownerId ? ' (dono)' : b.away.includes(p.id) ? ' (longe)' : ''}</label></li>`).join('')}</ul>
+      ${note('Desmarque quem ficou 30 dias ou uma aventura inteira longe do negócio: perde os benefícios até voltar.')}`;
+    if (!mine) return `${owned}${access}${this.#log(b)}`;
+    const win = gambleOf(b, 2), lose = gambleOf(b, 1);
+    const adventure = `${sideHead('coins', 'Nesta aventura')}
+      ${kvList([{ label: 'Rendimento', value: money(inc.amount, inc.currency), tone: 'gold' }, { label: 'Dedicando o mês', value: `teste × ${10 * b.level}${has(b, 'emporio') ? ' em TO' : ''}` },
+    ...(has(b, 'cassino') ? [{ label: 'Cassino, dado par', value: `ganha TO ${win.to}`, tone: 'pos' }, { label: 'Cassino, dado ímpar', value: `perde TO ${-lose.to}` }] : []), b.gambleDebt ? { label: 'Dívida do cassino', value: tib(b.gambleDebt), tone: 'warn' } : null])}
+      ${this.#walletField('Carteira')}
+      <label class="t20tk-bz-check"><input type="checkbox" name="dedicate" ${this.ui.dedicate ? 'checked' : ''}> Alguém dedicou o mês (rola o teste)</label>${this.ui.dedicate ? this.#testFields() : ''}
+      ${has(b, 'cassino') ? button({ icon: 'dice', text: 'Apostar no cassino', disabled: !this.actor, data: { 'data-action': 'gamble' } }) : ''}
+      ${has(b, 'mercado-multinivelado') ? `<label class="t20tk-pl-field">NPCs recrutados (T$ ${b.level * 100} cada, até ${b.level}) <input type="number" name="npcs" min="0" max="${b.level}" step="1" value="${this.ui.npcs}"></label>${button({ icon: 'users', text: 'Receber do Mercado Multinivelado', data: { 'data-action': 'recruit' } })}` : ''}`;
+    const pick = chosen && !has(b, chosen.id) ? chosen : null;
+    return `${owned}${adventure}${slots ? this.#pickSide(b, pick) : up ? this.#levelSide(b, up, pick) : ''}
+      ${access}${this.#log(b)}
+      ${disclosure(gm ? 'Nome e ajustes do mestre' : 'Nome do negócio', `<label class="t20tk-pl-field">Nome <input type="text" name="rename" value="${escapeHtml(b.name)}"></label>${gm ? button({ icon: 'trash', text: 'Fechar o negócio', tone: 'danger', data: { 'data-action': 'removeBusiness' } }) : ''}`)}
+      <div class="t20tk-cn-foot">${primary({ icon: this.ui.dedicate ? 'dice' : 'coins', text: this.ui.dedicate ? 'Rolar rendimento' : `Receber ${money(inc.amount, inc.currency)}`, disabled: !this.actor, data: { 'data-action': 'income' } })}</div>`;
+  }
+
+  #pickSide(b, pick) {
+    const check = pick ? canTakeAsset(b, pick.id) : null;
+    return `${sideHead('plus', 'Vitrine livre')}${pick ? `<p class="t20tk-cn-lead">${escapeHtml(pick.name)}: ${escapeHtml(pick.short)}</p>${pick.reminder ? note(pick.reminder) : ''}${check.ok ? '' : note(check.reason, 'warn')}` : note('Escolha um ativo na lista.')}
+      ${button({ icon: 'plus', text: pick ? `Abrir ${pick.name}` : 'Abrir a vitrine', disabled: !check?.ok, data: { 'data-action': 'addAsset', 'data-asset': pick?.id ?? '' } })}`;
+  }
+
+  #levelSide(b, up, pick) {
+    const free = this.#free;
+    const purse = this.#purse;
+    const check = pick ? canTakeAsset(b, pick.id, { level: up.level }) : null;
+    const why = !pick ? 'Escolha o ativo novo na lista.' : !check.ok ? check.reason : !free && purse < up.cost ? `Faltam ${tib(up.cost - purse)} na carteira.` : '';
+    return `${sideHead('up', `Para o nível ${up.level}`)}
+      ${kvList([{ ico: 'coins', label: 'Na carteira', value: `T$ ${purse.toLocaleString('pt-BR')} / ${up.cost.toLocaleString('pt-BR')}` }])}
+      <span class="t20tk-cn-progress" aria-hidden="true"><i style="width:${Math.min(100, Math.floor(purse / up.cost * 100))}%"></i></span>
+      ${kvList([{ label: 'Teste', value: `Ofício ou Nobreza CD ${up.dc}` }, has(b, 'escritorio') ? { label: 'Escritório', value: 'metade do custo', tone: 'pos' } : null, has(b, 'estudio') ? { label: 'Estúdio', value: 'CD −5', tone: 'pos' } : null, { label: 'Ativo novo', value: pick?.name ?? 'escolha na lista' }])}
+      ${pick?.reminder ? note(pick.reminder) : ''}${this.ui.dedicate ? '' : this.#testFields()}${this.#freeField()}
+      ${note(why || (free ? 'Sem custo e sem teste.' : 'Um mês de trabalho. O dinheiro é gasto mesmo se o teste falhar.'), why ? 'warn' : '')}
+      ${button({ icon: 'up', text: 'Subir de nível', disabled: !!why || !this.actor, data: { 'data-action': 'levelUp', 'data-asset': pick?.id ?? '' } })}`;
+  }
+
+  /** Vitrine escolhida: o que o ativo faz, a escolha dele e, para o mestre, tirar. */
+  #ownedAsset(b, a, { mine, gm }) {
+    let choice = '';
+    if (a.choice) choice = `<label class="t20tk-pl-field">Benefício <select name="choice" data-asset="${a.id}" ${mine ? '' : 'disabled'}>${Object.entries(a.choice).map(([k, l]) => opt(k, `+1 em ${l}`, (b.choices[a.id] ?? Object.keys(a.choice)[0]) === k)).join('')}</select></label>`;
+    if (a.copy) choice = `<label class="t20tk-pl-field">Ativo copiado <select name="choice" data-asset="${a.id}" ${mine ? '' : 'disabled'}>${opt('', '— escolha —', !b.choices[a.id])}${ATIVOS.filter(x => !x.copy && !has(b, x.id) && canTakeAsset(b, x.id).ok).map(x => opt(x.id, x.name, b.choices[a.id] === x.id)).join('')}</select></label>`;
+    return `${sideHead(assetIcon(a), a.name)}<p class="t20tk-cn-lead">${escapeHtml(a.short)}</p>${a.reminder ? note(a.reminder) : ''}${choice}
+      ${gm ? button({ icon: 'trash', text: 'Tirar o ativo', tone: 'danger', data: { 'data-action': 'removeAsset', 'data-asset': a.id } }) : ''}`;
+  }
+
+  #benefits(b, people) {
     const me = this.actor && people.some(p => p.id === this.actor.id) && !b.away.includes(this.actor.id) ? this.actor : null;
-    let benefits = '';
-    if (me) {
-      const ben = businessBenefits(b, whoOf(me));
-      benefits = `<section class="t20tk-fab-section">${sectionHead('star', `Para ${me.name}`)}
-        ${ben.sources.length ? `<ul class="t20tk-ba-list">${ben.sources.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul><p class="t20tk-bz-note">Já estão na ficha, no efeito "Estruturas" (com bases e outros negócios, cada bônus vale o maior, sem somar).</p>` : '<p class="t20tk-bz-empty">Nada que mexa na ficha.</p>'}
-        ${ben.reminders.length ? `<h4>Lembretes</h4><ul class="t20tk-ba-list is-reminders">${ben.reminders.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul>` : ''}</section>`;
-    }
-    const money = mine ? `${this.#renderWork()}
-      <section class="t20tk-fab-section t20tk-ba-actions">${sectionHead('coins', 'Por aventura (ou mês)')}
-        <div class="t20tk-ba-action"><p><b>Rendimento</b>: ${inc.amount.toLocaleString('pt-BR')} ${inc.currency}. Quem dedica o mês inteiro testa a perícia e rende o resultado × 10 × ${b.level}${has(b, 'emporio') ? ' em TO' : ''}.</p>
-          <label class="t20tk-bz-check"><input type="checkbox" name="dedicate" ${this.ui.dedicate ? 'checked' : ''}> Dedicou o mês (rola o teste)</label>
-          <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="income" ${this.actor ? '' : 'disabled'}><i class="fa-solid fa-coins" inert></i> Receber</button></div>
-        ${has(b, 'cassino') ? `<div class="t20tk-ba-action"><p><b>Cassino</b>: par ganha TO ${10 * b.level * b.level}; ímpar perde TO ${5 * b.level * b.level}.${b.gambleDebt ? ` Dívida: ${tib(b.gambleDebt)}.` : ''}</p><button type="button" class="t20tk-ui-button" data-action="gamble"><i class="fa-solid fa-dice" inert></i> Apostar</button></div>` : ''}
-        ${has(b, 'mercado-multinivelado') ? `<div class="t20tk-ba-action"><p><b>Mercado Multinivelado</b>: T$ ${b.level * 100} por NPC com nome recrutado nesta aventura (até ${b.level}).</p><label class="t20tk-pl-field">NPCs <input type="number" name="npcs" min="0" max="${b.level}" step="1" value="${this.ui.npcs}"></label><button type="button" class="t20tk-ui-button" data-action="recruit"><i class="fa-solid fa-user-plus" inert></i> Receber</button></div>` : ''}
-      </section>` : '';
-    const grow = mine ? (freeSlots(b)
-      ? `<section class="t20tk-fab-section">${sectionHead('plus', 'Escolher ativo', `${freeSlots(b)} vaga(s)`)}${this.#assetCatalog(b, { level: b.level, action: 'addAsset' })}</section>`
-      : up ? `<section class="t20tk-fab-section">${sectionHead('up', `Subir para o nível ${up.level}`)}<p class="t20tk-bz-note">Um mês de trabalho, ${tib(up.cost)}${has(b, 'escritorio') ? ' (Escritório: metade)' : ''} e Ofício ou Nobreza CD ${up.dc}${has(b, 'estudio') ? ' (Estúdio: −5)' : ''}. O dinheiro é gasto mesmo se falhar. Escolha o ativo novo:</p>${this.#assetCatalog(b, { level: up.level, action: 'levelUp' })}</section>`
-        : '<p class="t20tk-bz-note">Nível máximo.</p>') : '';
-    return `<section class="t20tk-fab-section">${sectionHead('briefcase', 'Resumo')}${metrics}${base ? `<p class="t20tk-bz-note">Também é a base ${escapeHtml(base.name)} (Empreendimento, Heróis de Arton p. 245).</p>` : ''}
-        ${mine ? `<label class="t20tk-pl-field">Nome <input type="text" name="rename" value="${escapeHtml(b.name)}"></label>` : ''}</section>
-      <section class="t20tk-fab-section">${sectionHead('package', 'Ativos', b.assets.length)}${assets}</section>
-      <section class="t20tk-fab-section">${sectionHead('users', 'Quem tem acesso')}${access}</section>
-      ${benefits}${money}${grow}
-      ${this.#renderLog(b)}
-      ${gm ? '<div class="t20tk-wz-chips"><button type="button" class="t20tk-bz-link" data-action="removeBusiness">Fechar o negócio</button></div>' : ''}`;
+    if (!me) return '';
+    const ben = businessBenefits(b, whoOf(me));
+    const list = (items, cls = '') => (items.length ? `<ul class="t20tk-ba-list${cls}">${items.map(x => `<li><b>${escapeHtml(x.name)}</b>: ${escapeHtml(x.text)}</li>`).join('')}</ul>` : '');
+    return disclosure(`O que ${me.name} recebe`, `${ben.sources.length ? `${list(ben.sources)}${note('Já estão na ficha, no efeito "Estruturas" (com bases e outros negócios, cada bônus vale o maior, sem somar).')}` : note('Nada que mexa na ficha.')}${ben.reminders.length ? `<h4>Lembretes</h4>${list(ben.reminders, ' is-reminders')}` : ''}`);
   }
 
   /** Diário: o que entrou e saiu do negócio, níveis e ativos, mais novo primeiro. */
-  #renderLog(b) {
+  #log(b) {
     const lines = logLines(b, { lang: game.i18n?.lang || 'pt-BR' });
     const body = lines.length
       ? `<ul class="t20tk-ng-log">${lines.map(l => `<li><small>${escapeHtml([l.when, l.user].filter(Boolean).join(' · '))}</small> ${escapeHtml(l.text)}</li>`).join('')}</ul>`
-      : '<p class="t20tk-bz-empty">Nada anotado ainda. Rendimentos, apostas, níveis e ativos aparecem aqui.</p>';
-    return `<section class="t20tk-fab-section" data-negocio-log>${sectionHead('scroll', 'Diário', lines.length)}${body}</section>`;
+      : note('Nada anotado ainda. Rendimentos, apostas, níveis e ativos aparecem aqui.');
+    return `<section data-negocio-log>${sideHead('scroll', 'Diário do negócio')}${body}</section>`;
   }
 
-  #renderNew() {
+  /* ---------- aba Novo negócio ---------- */
+
+  #viewNew() {
     const a = this.actor;
     const gm = !!game.user?.isGM;
+    const free = this.#free;
     const bases = worldBases().filter(x => /empreendimento/.test(fold(x.system?.tipo)) && !linkedBusiness(x.id) && (gm || [...(x.system?.residentes ?? [])].includes(a?.id)));
     const can = !!a && (gm || a.isOwner) && a.type === 'character';
-    return `<section class="t20tk-fab-section">${sectionHead('store', 'Novo negócio')}
-      <p class="t20tk-bz-note">Um mês de trabalho, ${tib(CREATE_COST)} e Ofício ou Nobreza CD ${CREATE_DC}: negócio de nível 1 com um ativo. O dinheiro é gasto mesmo se falhar. ${a ? `Dono: ${escapeHtml(a.name)}.` : 'Abra pela ficha do dono.'}</p>
-      <div class="t20tk-loja-grid">
-        <label class="t20tk-pl-field">Nome <input type="text" name="name" value="${escapeHtml(this.ui.name)}" placeholder="Ex.: Empório de Armamentos"></label>
-        <label class="t20tk-pl-field">Primeiro ativo <select name="asset">${opt('', '— escolha —', !this.ui.asset)}${ATIVOS.filter(x => x.level <= 1 && !x.needs.length).map(x => opt(x.id, `${x.name} — ${x.short}`, x.id === this.ui.asset)).join('')}</select></label>
-      </div></section>
-      ${this.#renderWork()}
-      <div class="t20tk-wz-chips t20tk-loja-actions"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="create" ${can ? '' : 'disabled'}><i class="fa-solid fa-shop" inert></i> Abrir o negócio</button></div>
-      ${bases.length && can ? `<section class="t20tk-fab-section">${sectionHead('castle', 'Base do tipo Empreendimento')}<p class="t20tk-bz-note">Pela regra de Heróis de Arton (p. 245), a base pode contar como um negócio de nível 1 (sem custo nem teste); o rendimento passa a ser o do negócio.</p>
-        <ol class="t20tk-bz-list">${bases.map(x => cardHTML({ img: x.img, name: x.name, side: `<button type="button" class="t20tk-ui-button" data-action="fromBase" data-base="${x.id}">Virar negócio</button>` })).join('')}</ol></section>` : ''}`;
+    const first = ATIVOS.filter(x => x.level <= 1 && !x.needs.length);
+    const chosen = ativoOf(this.ui.asset);
+    const cards = first.map(x => pickCard({ icon: assetIcon(x), name: x.name, text: x.short, warn: x.homebrew ? 'Homebrew do mestre' : '', selected: x.id === this.ui.asset, data: { 'data-action': 'asset', 'data-asset': x.id } }));
+    return {
+      title: 'Novo negócio', subtitle: `Tavernas, oficinas, lojas: ativos que ajudam o dono e o grupo, e um rendimento por aventura (${PAGE}).`,
+      main: `<section class="t20tk-fab-section">${sectionHead('store', 'Nome')}<label class="t20tk-pl-field">Nome do negócio <input type="text" name="name" value="${escapeHtml(this.ui.name)}" placeholder="Ex.: Empório de Armamentos"></label></section>
+        ${bases.length && can ? `<section class="t20tk-fab-section">${sectionHead('castle', 'Base do tipo Empreendimento')}<p class="t20tk-bz-note">Pela regra de Heróis de Arton (p. 245), a base pode contar como um negócio de nível 1 (sem custo nem teste); o rendimento passa a ser o do negócio.</p>
+          <ol class="t20tk-bz-list">${bases.map(x => cardHTML({ img: x.img, name: x.name, side: `<button type="button" class="t20tk-ui-button" data-action="fromBase" data-base="${x.id}">Virar negócio</button>` })).join('')}</ol></section>` : ''}
+        ${sceneHead('star', 'Primeiro ativo', `escolha 1 entre ${first.length}`)}${cardGrid(cards)}`,
+      side: `${sideHead('briefcase', 'Para abrir')}
+        ${kvList([{ ico: 'user', label: 'Dono', value: a?.name ?? 'abra pela ficha' }, { ico: 'coins', label: 'Custo', value: free ? 'sem custo' : tib(CREATE_COST), tone: 'gold' }, { ico: 'dice', label: 'Teste', value: free ? 'sem teste' : `Ofício ou Nobreza CD ${CREATE_DC}` }, { ico: 'clock', label: 'Tempo', value: '1 mês de trabalho' }, { ico: 'star', label: 'Primeiro ativo', value: chosen?.name ?? 'escolha na lista' }])}
+        ${this.#walletField('Quem paga')}${this.#testFields()}${this.#freeField()}
+        ${free ? '' : note('O dinheiro é gasto mesmo se o teste falhar.', 'warn')}
+        <div class="t20tk-cn-foot">${primary({ icon: 'briefcase', text: 'Abrir o negócio', disabled: !can, data: { 'data-action': 'create' } })}</div>`
+    };
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
@@ -198,6 +283,7 @@ export class NegociosApp extends ApplicationV2 {
   async #onChange(ev) {
     const t = ev.target;
     const b = this.business;
+    if (t.name === 'business') { if (t.value) Object.assign(this.ui, { id: t.value, creating: false, sel: '' }); return this.render(); }
     if (t.dataset.away && b) {
       await this.#run(() => businessOp('away', { id: b.id, actorId: t.dataset.away, away: !t.checked }));
       return this.render();
@@ -208,7 +294,7 @@ export class NegociosApp extends ApplicationV2 {
     if (t.type === 'checkbox') this.ui[t.name] = t.checked;
     else if (t.name === 'bonus' || t.name === 'npcs') this.ui[t.name] = Math.max(t.name === 'bonus' ? -99 : 0, Math.floor(Number(t.value) || 0));
     else this.ui[t.name] = t.value;
-    if (['free', 'payer', 'skill'].includes(t.name)) this.render();
+    if (['free', 'payer', 'skill', 'dedicate'].includes(t.name)) this.render();
   }
 
   _onFirstRender() {
@@ -238,6 +324,14 @@ export class NegociosApp extends ApplicationV2 {
 
   static #onPick(event, target) { this.ui.id = target.dataset.uuid; this.ui.creating = false; this.render(); }
   static #onNew() { this.ui.creating = true; this.render(); }
+  /** Vitrine ou cartão de ativo; na aba Novo negócio, escolhe o primeiro ativo. */
+  static #onAsset(event, target) {
+    const key = this.ui.creating || !this.business ? 'asset' : 'sel';
+    this.ui[key] = this.ui[key] === target.dataset.asset ? '' : target.dataset.asset;
+    this.render();
+  }
+
+  static #onFilter(event, target) { this.ui.filter = target.dataset.value; this.render(); }
 
   static async #onCreate(event, target) {
     if (!this.ui.asset) return ui.notifications.info('Escolha o primeiro ativo.');

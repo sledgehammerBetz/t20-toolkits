@@ -38,7 +38,8 @@
     "styles/toolkit-planner.css",
     "styles/toolkit-icons.css",
     "styles/toolkit-ficha.css",
-    "styles/toolkit-mestre.css"
+    "styles/toolkit-mestre.css",
+    "styles/toolkit-cenas.css"
   ],
   "manifest": "https://gitlab.com/express-sledgehammer-group/t20-toolkits/-/raw/main/module.json",
   "download": "https://gitlab.com/express-sledgehammer-group/t20-toolkits/-/raw/main/releases/t20-toolkit-0.16.0-beta.3.zip",
