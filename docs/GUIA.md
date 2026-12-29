@@ -19,13 +19,13 @@ Na ficha do personagem, clique em **Toolkit** (ícone de livro aberto) no topo d
 Nem tudo passa pela janela. Estes atalhos abrem as funções de onde elas são usadas:
 
 - **Na ficha do personagem:** botões só do que ele usa. No topo, Planejador, Melhor Amigo (Treinador) e as ferramentas de classe (Usurpador, Golpe Pessoal, Missas, Engenhocas). Em Magias, Buscador, Grimório e Escriba. No Inventário, Loja e Fabricação. Cada um abre em janela própria.
-- **Na aba Atores:** o bloco do grupo fica no topo, com os membros, o estoque, as bases, os domínios e os negócios. Clique numa linha para abrir a ficha ou a tela dela em janela própria, ou em **+** para criar. Base, domínio e negócio são atores: aparecem também na lista, onde aceitam pasta, permissão e cópia. Apagar o ator apaga o domínio ou o negócio. Os que já existiam viram atores sozinhos na primeira vez que o mestre entra com esta versão; a lista antiga fica guardada no mundo como cópia. O PV dos colegas segue o que o mestre escolheu em *Configurar grupo*.
+- **Na aba Atores:** ligue o grupo a uma pasta comum. Marque **Pasta do grupo** ao criar ou editar a pasta, ou clique nela com o botão direito e escolha *Usar como pasta do grupo*. Os personagens dentro dela são os membros: arrastar para dentro ou para fora muda o grupo. Quem já era membro e o estoque vão para a pasta sozinhos, e o botão **Grupo** na pasta abre a ficha do grupo. Base, domínio e negócio também são atores: os novos nascem na pasta do grupo, e os antigos podem ser arrastados. Apagar o ator apaga o domínio ou o negócio. Os que já existiam viram atores sozinhos na primeira vez que o mestre entra com esta versão; a lista antiga fica guardada no mundo como cópia. Se você desligar ou apagar a pasta, o grupo continua com os mesmos membros.
 - **No mapa:** em *Controles de token*, botões para Grupo e Loja. O mestre vê também Painel do Mestre e Encontros.
 - **No teclado:** em *Configurar controles › T20 Toolkit*, escolha uma tecla para o Início, Grupo, Loja, Painel do Mestre e Encontros. Eles vêm sem tecla para não brigar com as suas.
 - **No token:** clique com o botão direito e abra o ícone do Toolkit. O mestre aplica dano, metade, dobro, cura e PM em todos os tokens selecionados. O dono da ficha liga a cobertura leve e abre Defesas e Durações. As condições continuam no ícone de condições do Foundry, com a duração em cima.
 - **No combate:** embaixo da ordem de iniciativa, o mestre tem o registro do combate, **Desfazer** (a última mudança de PV, PM ou efeito) e **Encerrar cena**.
 
-Os da ficha, da aba Atores, do mapa, do token e do combate têm uma chave cada um nas configurações do módulo.
+Os da ficha, do mapa, do token e do combate têm uma chave cada um nas configurações do módulo.
 
 Todas as ferramentas abrem na mesma janela. O **menu lateral** troca de ferramenta sem abrir outra janela e tem três grupos:
 

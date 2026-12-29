@@ -354,4 +354,5 @@ export async function gamble({ actor, id, wallet = null }) {
 export function installNegocios() {
   store.install();
   Hooks.on('updateSetting', setting => { if (setting?.key === `${MODULE_ID}.grupo`) syncSoon(); });
+  Hooks.on('t20Toolkit.groupChanged', syncSoon);
 }

@@ -315,31 +315,37 @@ export function mestreBatch(context) {
       }
     });
 
-    it('bloco do grupo na aba Atores: membros e bases, sem duplicar, em janela própria', async () => {
-      const B = await tk('atalhos/atores-bloco.js'), G = await tk('grupo/grupo-actions.js');
-      const members = G.getGroup().members, shown = game.settings.get(MODULE_ID, B.SETTING_BLOCK);
-      let base = null, app = null;
+    it('pasta do grupo: quem está na pasta é membro; ligar traz os de antes e desligar não perde ninguém', async () => {
+      const P = await tk('atalhos/grupo-pasta.js'), F = await tk('grupo/pasta.js'), G = await tk('grupo/grupo-actions.js');
+      const old = F.groupFolder(), home = ana.folder?.id ?? null, raw = game.settings.get(MODULE_ID, 'grupo');
+      let folder = null, bia = null;
       try {
-        await game.settings.set(MODULE_ID, B.SETTING_BLOCK, true);
-        await G.setGroup({ members: [ana.id] });
-        base = await Actor.create({ name: '[Teste] Torre do Bloco', type: 'bases', folder: ana.folder?.id });
-        const data = B.blockData();
-        assert.deepEqual(data.members.map(m => m.id), [ana.id]);
-        assert.isTrue(data.places.some(p => p.kind === 'base' && p.id === base.id));
+        if (old) await old.update({ [`flags.${MODULE_ID}.grupo`]: false });
+        // Direto na configuração e sem estoque: nada do grupo de verdade do mundo muda de pasta.
+        await game.settings.set(MODULE_ID, 'grupo', { members: [ana.id] });
+        bia = await makeActor('Novata da Pasta');
+        folder = await Folder.create({ name: '[Teste] Pasta do grupo', type: 'Actor' });
+        await P.linkFolder(folder.id);
+        await waitFor(() => ana.folder?.id === folder.id, { what: 'quem já era membro na pasta' });
+        await bia.update({ folder: folder.id });
+        assert.sameMembers(G.getGroup().members, [ana.id, bia.id], 'arrastar para a pasta põe no grupo');
+        await G.removeMember(bia.id);
+        assert.isNull(bia.folder, 'tirar do grupo tira da pasta');
         const root = document.createElement('div');
-        root.innerHTML = '<ol class="directory-list"></ol>';
-        B.decorateDirectory(root);
-        B.decorateDirectory(root);
-        assert.lengthOf(root.querySelectorAll('.t20tk-dir'), 1, 'redesenhar não duplica');
-        await foundry.applications.instances.get('t20tk-bases')?.close();
-        app = await B.openRow('base', base.id);
-        await waitFor(() => app.element?.classList.contains('t20tk-alone') && app.base?.id === base.id, { what: 'a base em janela própria' });
-        assert.isTrue(app.element.classList.contains('t20tk-bases-app'), 'as classes da ferramenta continuam');
+        root.innerHTML = `<li data-folder-id="${folder.id}"><header class="folder-header"></header></li>`;
+        P.decorateDirectory(root);
+        P.decorateDirectory(root);
+        assert.lengthOf(root.querySelectorAll('.t20tk-gp'), 1, 'redesenhar não duplica');
+        await P.linkFolder('');
+        await waitFor(() => !F.groupFolder() && G.getGroup().members.join() === ana.id, { what: 'os membros salvos sem a pasta' });
       } finally {
-        await app?.close();
-        await base?.delete();
-        await G.setGroup({ members });
-        await game.settings.set(MODULE_ID, B.SETTING_BLOCK, shown);
+        await ana.update({ folder: home });
+        await folder?.delete();
+        await bia?.delete();
+        await game.settings.set(MODULE_ID, 'grupo', raw ?? {});
+        if (old) await old.update({ [`flags.${MODULE_ID}.grupo`]: true });
+        await wait(300);
+        await game.settings.set(MODULE_ID, 'grupo', raw ?? {});
       }
     });
 

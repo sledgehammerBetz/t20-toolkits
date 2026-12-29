@@ -92,7 +92,7 @@ Outros módulos podem esperar o gancho `t20ToolkitReady`, que recebe a API, e ou
 
 - **Configurações do módulo → Regras da mesa:** liga as regras opcionais da campanha.
 - **Botões na ficha do personagem:** Planejador e ferramentas de classe no topo, Buscador, Grimório e Escriba em Magias, Loja e Fabricação no Inventário; só o que o personagem usa.
-- **Grupo na aba Atores:** membros, estoque, bases, domínios e negócios no topo da lista, cada um abrindo em janela própria.
+- **Pasta do grupo na aba Atores:** ligue o grupo a uma pasta comum (ao criar a pasta, pelo botão direito ou em Configurar grupo). Quem está na pasta é membro, e o botão Grupo na pasta abre a ficha do grupo.
 - **Atalhos fora da janela:** botões em Controles de token, teclas em Configurar controles, menu do token (dano, cura, PM, cobertura, defesas e durações) e rastreador de combate (registro, Desfazer e Encerrar cena).
 - **Painel do Mestre** (Controles de token, menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestre.open()`): todos da cena, ações em lote, fila de pedidos, registro do combate e Desfazer geral.
 - **Configurações do módulo:** cada automação de combate tem a sua chave (Ataque e dano por alvo, Testes de resistência pedidos aos alvos, Condições no início do turno, Magias: PM e limite por magia, Poderes: usos por rodada, cena ou dia, Poderes: perguntar pelas reações, Fila de pedidos sem mestre, Resumo do combate e outras). Várias têm o modo "por botão" (o mestre confirma no cartão) ou "automático".

@@ -1,5 +1,5 @@
 import { registerAtalhosSettings, installAtalhos } from './atalhos/atalhos-actions.js';
-import { registerAtoresSettings, installAtoresBloco } from './atalhos/atores-bloco.js';
+import { installGrupoPasta } from './atalhos/grupo-pasta.js';
 import { registerFichaBotoesSetting, installFichaBotoes } from './atalhos/ficha-botoes.js';
 import { registerPlaceSheet } from './core/actor-store.js';
 import { TOOLKIT_FEATURES } from './features.js';
@@ -157,7 +157,6 @@ if (globalThis.Hooks?.once) {
     registerRegistroSettings();
     registerMestreSettings();
     registerAtalhosSettings();
-    registerAtoresSettings();
     registerFichaBotoesSetting();
     registerMissasSettings();
     registerTemporariosSettings();
@@ -201,7 +200,7 @@ if (globalThis.Hooks?.once) {
     try { installMagias(); } catch(error) { console.error('[T20 Toolkit] Magias:',error); }
     try { installMestre(); } catch(error) { console.error('[T20 Toolkit] Painel do Mestre:',error); }
     try { installFichaBotoes(); } catch(error) { console.error('[T20 Toolkit] Botões na ficha:',error); }
-    try { installAtoresBloco(); } catch(error) { console.error('[T20 Toolkit] Bloco do grupo:',error); }
+    try { installGrupoPasta(); } catch(error) { console.error('[T20 Toolkit] Pasta do grupo:',error); }
     try { installAtalhos(); } catch(error) { console.error('[T20 Toolkit] Atalhos:',error); }
     try { installMissas(); } catch(error) { console.error('[T20 Toolkit] Missas:',error); }
     try { installTemporarios(); } catch(error) { console.error('[T20 Toolkit] Temporários:',error); }

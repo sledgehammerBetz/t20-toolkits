@@ -20,6 +20,7 @@ import { grantTemp } from '../core/temporarios.js';
 import { rollAsOwner, installRemoteRolls } from '../core/remote-roll.js';
 import { registerStructureProvider, syncStructures } from '../core/structures.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
+import { inGroupFolder } from '../grupo/pasta.js';
 import {
   PORTES, TIPOS, BUILD_COST, BUILD_DC, BUY_FACTOR, porteOf, tipoOf, comodoOf, comodoByName, mobiliaOf, mobiliaByName,
   baseState, maxRooms, sculptorPrice, roomDC, upgradeCost, reformCost, repairCost, canBuildRoom, canInstall, security,
@@ -174,7 +175,7 @@ const OPS = {
       name: String(name ?? '').trim() || `Base ${t.label}`, type: 'bases', img: BASE_IMG,
       ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
       system: { tipo: t.label, porte: p.id, rooms: p.rooms, seguranca: { base: 0, bonus: 0 }, residentes: residents.filter(id => game.actors.get(id)?.type === 'character') },
-      flags: { [F]: { base: true } }
+      flags: { [F]: { base: true } }, ...inGroupFolder()
     });
     await syncBase(base);
     return { ok: true, cost, paidBy, baseId: base.id };

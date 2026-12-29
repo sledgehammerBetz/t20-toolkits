@@ -10,6 +10,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { isActiveGM } from './socket.js';
+import { inGroupFolder } from '../grupo/pasta.js';
 
 /** Tela que abre no lugar da ficha do ator, por flag: preenchida por `actorStore`. */
 const SCREENS = new Map();
@@ -39,7 +40,7 @@ export function actorStore({ flag, setting, normalize, img, label, open, onChang
 
   const create = data => Actor.create({
     name: data.name, type: 'simple', img, ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
-    flags: { [MODULE_ID]: { [flag]: data }, core: { sheetClass: SHEET_ID } }
+    flags: { [MODULE_ID]: { [flag]: data }, core: { sheetClass: SHEET_ID } }, ...inGroupFolder()
   });
 
   async function write(changed, removed) {
