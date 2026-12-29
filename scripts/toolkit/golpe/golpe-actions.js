@@ -34,6 +34,27 @@ export const golpePowers = actor => [...(actor?.items ?? [])].filter(i => i.type
 export const sheetWeapons = actor => [...(actor?.items ?? [])].filter(i => i.type === 'arma')
   .map(i => ({ id: i.id, name: i.name, img: i.img, thrown: i.system?.proposito === 'arremesso' }));
 
+/** Números da arma para a comparação do golpe: bônus de ataque, dado, soma e crítico (sem poderes escolhidos na hora). */
+export function weaponNumbers(actor, id) {
+  const item = actor?.items?.get(id);
+  if (!item) return null;
+  const sys = item.system ?? {}, data = item.getRollData?.() ?? actor.getRollData?.() ?? {};
+  const parts = type => (sys.rolls ?? []).find(r => r.type === type)?.parts?.map(p => String(p?.[0] ?? '').trim()).filter(Boolean) ?? [];
+  const value = text => {
+    const skill = Object.entries(actor.system?.pericias ?? {}).find(([k]) => k === text || k === fold(text).slice(0, 4))?.[1];
+    if (/^[a-z]/i.test(text) && skill) return Number(skill.value) || 0;
+    const flat = text.replace(/@([\w.]+)/g, (_, path) => { const v = foundry.utils.getProperty(data, path); return String(Number(v?.value ?? v) || 0); });
+    return /^[-+\d\s]+$/.test(flat) ? (flat.replace(/\s/g, '').match(/[-+]?\d+/g) ?? []).reduce((a, n) => a + Number(n), 0) : 0;
+  };
+  const dano = parts('dano');
+  const dado = dano.find(p => /^\d*d\d+/i.test(p)) ?? '';
+  return {
+    ataque: parts('ataque').filter(p => !/d20/i.test(p)).reduce((a, p) => a + value(p), 0),
+    dado: /^\d*d\d+/i.exec(dado)?.[0] ?? '', soma: dano.filter(p => p !== dado).reduce((a, p) => a + value(p), 0),
+    criticoM: Number(sys.criticoM) || 20, criticoX: Number(sys.criticoX) || 2
+  };
+}
+
 export const readBuild = item => normalizeBuild(item?.getFlag?.(MODULE_ID, 'golpe') ?? item?.flags?.[MODULE_ID]?.golpe ?? {});
 
 /** Efeitos do golpe no personagem (principal e "carregado"). */

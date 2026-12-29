@@ -47,12 +47,13 @@ async function chooseActor(state) {
   return data ? list[Number(data.i)] : null;
 }
 
-export async function pressCard(message, id) {
+/** Aperta o botão `id`. `actor`: quem age, quando a janela já sabe. */
+export async function pressCard(message, id, { actor: chosen = null } = {}) {
   const state = cardState(message), type = TYPES.get(state?.kind);
   if (!type || state.ended) return null;
   const button = type.buttons(state).find(b => b.id === id);
   if (!button || (button.gm && !game.user.isGM)) return null;
-  const actor = button.gm && !button.actor ? null : await chooseActor(state);
+  const actor = button.gm && !button.actor ? null : chosen ?? await chooseActor(state);
   if (!actor && !(button.gm && !button.actor)) return null;
   let pick = null, total = null;
   if (button.pick) {

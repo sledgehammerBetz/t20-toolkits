@@ -1,6 +1,6 @@
 /**
  * Botões das ferramentas dentro da ficha do personagem, no lugar em que cada uma é usada: em Poderes o
- * Planejador e as Automações; no topo o Melhor Amigo e as ferramentas de classe; em Magias o Buscador, o Grimório e o Escriba; no Inventário a Loja e a
+ * Planejador e as Automações; no topo os Parceiros, o Melhor Amigo e as ferramentas de classe; em Magias o Buscador, o Grimório e o Escriba; no Inventário a Loja e a
  * Fabricação. Só entra o que o personagem usa, pelo resumo do personagem (homeSummary). Cada botão abre a
  * ferramenta em janela própria e, ao passar o mouse, diz o que está pendente nela (com um ponto se trava algo). Vale para as duas fichas do sistema e para a ficha modular; só para quem controla.
  */
@@ -11,7 +11,7 @@ import { ico, toolInfo, toolName } from '../ui/frame.js';
 export const SETTING_SHEET = 'fichaBotoes';
 /** Ferramentas de cada lugar, em ordem. `leveler` é o Planejador no resumo. */
 const PLACES = {
-  topo: ['amigo', 'usurpador', 'golpe', 'missas', 'engenhocas'],
+  topo: ['parceiros', 'amigo', 'usurpador', 'golpe', 'missas', 'engenhocas'],
   poderes: ['leveler', 'automacoes'],
   magias: ['buscador', 'grimorio', 'escriba'],
   inventario: ['loja', 'fabricacao']

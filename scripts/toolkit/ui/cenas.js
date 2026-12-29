@@ -12,7 +12,7 @@ export const attrs = (o = {}) => Object.entries(o).filter(([, v]) => v !== null 
 
 /** Título de seção da área principal: ícone, texto, linha e uma nota curta à direita. */
 export const sceneHead = (icon, text, note = '') =>
-  `<h3 class="t20tk-cn-head">${ico(icon)}<span>${escapeHtml(text)}</span><i class="t20tk-cn-line" aria-hidden="true"></i>${note ? `<small>${escapeHtml(note)}</small>` : ''}</h3>`;
+  `<h3 class="t20tk-cn-head">${icon ? ico(icon) : ''}<span>${escapeHtml(text)}</span><i class="t20tk-cn-line" aria-hidden="true"></i>${note ? `<small>${escapeHtml(note)}</small>` : ''}</h3>`;
 
 /** Título do painel lateral. */
 export const sideHead = (icon, text) => `<h4 class="t20tk-gr-sidehead">${ico(icon)}${escapeHtml(text)}</h4>`;

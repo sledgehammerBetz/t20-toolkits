@@ -18,7 +18,7 @@ import { viaSlots, viaFlag, viaCtx, isAlmaLivrePick, almaLivre } from './cross-c
 import { devotionCheck, mustBeDevout } from '../core/gods.js';
 import { classInfo, gainsAt, buildTimeline, evaluatePower, excludedPower } from './planner-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
 import { getTableRules } from '../core/table-rules.js';
 import { distinctionChoices } from '../distincoes/distincoes-rules.js';
@@ -32,6 +32,8 @@ import { powerChoice, powerChoiceLabel } from './power-choices.js';
 import { scalingFor, applyScaling, undoScaling } from './scaling.js';
 import { renderDoneLevel, RETRAIN_ACTIONS } from './retrain-view.js';
 import { renderRetroLevel, renderRetroPage, bindRetro, looseItems, unrecordedLevels, RETRO_ACTIONS } from './retro-view.js';
+import { renderPlanSheet, planSheetFoot, nextPreview, PLAN_SHEET_ACTIONS } from './plan-sheet-view.js';
+import { levelMoment } from '../momentos/momentos.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 /** Ações que gravam várias vezes: a janela redesenha uma vez no fim. */
@@ -70,7 +72,8 @@ export class PlannerApp extends ApplicationV2 {
       ...WIZARD_ACTIONS,
       ...LEVEL_ACTIONS,
       ...RETRAIN_ACTIONS,
-      ...RETRO_ACTIONS
+      ...RETRO_ACTIONS,
+      ...PLAN_SHEET_ACTIONS
     }
   };
 
@@ -207,10 +210,11 @@ export class PlannerApp extends ApplicationV2 {
     const nav = this.#renderLevelNav();
     // Figma: os botões do rodapé de cada página (Aplicar, Registrar, Desfazer…) vão para o fim do painel Prévia.
     let editor = this.#renderEditor();
-    let actions = '';
+    let actions = this.page === 'folha' ? planSheetFoot(this) : '';
     // Qualquer <footer> com a classe t20tk-lv-foot, com outras classes ou atributos em qualquer ordem.
     editor = editor.replace(/<footer\b[^>]*\bt20tk-lv-foot\b[^>]*>([\s\S]*?)<\/footer>/, (m, inner) => { actions = inner; return ''; });
-    return toolFrame({ ...frame, extra: 't20tk-pl t20tk-pl--wz' }, `<div class="t20tk-wz t20tk-pl3">
+    // A Folha do plano já é a lista dos níveis: sem a Jornada ao lado.
+    return toolFrame({ ...frame, extra: 't20tk-pl t20tk-pl--wz' }, `<div class="t20tk-wz t20tk-pl3${this.page === 'folha' ? ' is-sheet' : ''}">
       <nav class="t20tk-wz-nav" aria-label="Jornada"><p class="t20tk-wz-navtitle">${ico('map')}Jornada</p><ol class="t20tk-lv-nav">${nav}</ol>${this.#renderRetroNav()}${this.#renderExtraNav()}</nav>
       <section class="t20tk-wz-main">${this.#renderTabs()}<div class="t20tk-wz-body t20tk-pl-editor">${editor}</div></section>
       <aside class="t20tk-gr-side t20tk-pl-side">${this.#renderSide()}${actions ? `<span class="t20tk-gr-tabsfill"></span><div class="t20tk-pl-actions">${actions}</div>` : ''}</aside>
@@ -222,7 +226,7 @@ export class PlannerApp extends ApplicationV2 {
     const c = this.ctxData;
     const sel = this.selected;
     const row = c.timeline.find(r => r.level === sel);
-    const active = this.page === 'retro' || (row?.done && !c.history[sel]) ? 'retro' : this.page === 'extra' ? 'extra' : row?.done ? 'retreino' : 'subir';
+    const active = this.page === 'retro' || (row?.done && !c.history[sel]) ? 'retro' : this.page === 'extra' ? 'extra' : this.page === 'folha' ? 'folha' : row?.done ? 'retreino' : 'subir';
     const next = Math.min(20, c.current + 1);
     const hasRetro = !!(looseItems(this).length || unrecordedLevels(c).length);
     const tab = (id, label, icon, attrs, off = false) => `<button type="button" role="tab" ${attrs} aria-pressed="${active === id}" ${off ? 'disabled' : ''}>${ico(icon)}${label}</button>`;
@@ -230,6 +234,7 @@ export class PlannerApp extends ApplicationV2 {
     const after = sel < 20 ? `<button type="button" class="t20tk-ui-button t20tk-eng-new" data-action="pickLevel" data-level="${sel + 1}">${ico('right')}Nível ${sel + 1}</button>` : '';
     return `<div class="t20tk-gr-tabsrow t20tk-pl-tabs"><div class="t20tk-es-tabs" role="tablist">
         ${tab('subir', 'Subir de nível', 'up', `data-action="pickLevel" data-level="${next}"`, c.current >= 20)}
+        ${tab('folha', 'Folha do plano', 'scroll', 'data-action="psPage"')}
         ${tab('criar', 'Criar personagem', 'user', 'data-action="pickLevel" data-level="1"', c.current > 0)}
         ${tab('retreino', 'Retreino', 'refresh', `data-action="pickLevel" data-level="${Math.max(1, c.current)}"`, c.current < 1)}
         ${tab('retro', 'Registro retroativo', 'clock', 'data-action="rtrPage"', !hasRetro)}
@@ -239,12 +244,15 @@ export class PlannerApp extends ApplicationV2 {
   /** Painel Prévia (Figma): PV, PM e Defesa, atributos e avisos dos níveis que ainda pedem escolha. */
   #renderSide() {
     const sys = this.actor.system ?? {};
-    const bar = (icon, label, v, max, tone) => `<div class="t20tk-grim-bar t20tk-pl-bar" data-tone="${tone}"><span>${ico(icon)}<b>${label}</b><b>${v}${max ? ` / ${max}` : ''}</b></span><i><em style="width:${max ? Math.min(100, Math.round((v / max) * 100)) : 100}%"></em></i></div>`;
+    // Figma: PV e PM de hoje → no próximo nível, com o quanto sobe; sem próximo nível, o valor atual.
+    const next = nextPreview(this);
+    const bar = (icon, label, v, max, tone, to = null) => `<div class="t20tk-grim-bar t20tk-pl-bar" data-tone="${tone}"><span>${ico(icon)}<b>${label}</b><b>${to ? `${max} → ${to}<small class="t20tk-pl-up">+${to - max}</small>` : `${v}${max ? ` / ${max}` : ''}`}</b></span><i><em style="width:${max ? Math.min(100, Math.round((v / max) * 100)) : 100}%"></em></i></div>`;
     const pv = sys.attributes?.pv ?? {}, pm = sys.attributes?.pm ?? {};
     const ATTR = [['for', 'FOR', 'str'], ['des', 'DES', 'dex'], ['con', 'CON', 'heart'], ['int', 'INT', 'int'], ['sab', 'SAB', 'eye'], ['car', 'CAR', 'crown']];
     const attrs = ATTR.map(([k, l, i]) => {
       const v = Number(sys.atributos?.[k]?.value ?? sys.atributos?.[k]?.mod ?? 0) || 0;
-      return `<span class="t20tk-pl-attr">${ico(i)}<b>${v >= 0 ? '+' : ''}${v}</b><small>${l}</small></span>`;
+      const up = next?.attr[k];
+      return `<span class="t20tk-pl-attr${up ? ' is-up' : ''}">${ico(i)}<b>${v >= 0 ? '+' : ''}${v}</b><small>${l}</small>${up ? `<small class="t20tk-pl-upnote">+1 no nv ${up}</small>` : ''}</span>`;
     }).join('');
     const missing = this._navMissing ?? [];
     const avisos = missing.length
@@ -252,11 +260,12 @@ export class PlannerApp extends ApplicationV2 {
       + (missing.length > 3 ? `<p class="t20tk-bz-note">e mais ${missing.length - 3} nível(is) na Jornada.</p>` : '')
       : `<p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Nenhuma escolha pendente no plano.</p>`;
     return `<h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('star')}Prévia</h4>
-      ${bar('heart', 'PV', Number(pv.value) || 0, Number(pv.max) || 0, 'pv')}
-      ${bar('mana', 'PM', Number(pm.value) || 0, Number(pm.max) || 0, 'pm')}
+      ${bar('heart', 'PV', Number(pv.value) || 0, Number(pv.max) || 0, 'pv', next?.planned ? next.pv : null)}
+      ${bar('mana', 'PM', Number(pm.value) || 0, Number(pm.max) || 0, 'pm', next?.planned && next.pm > (Number(pm.max) || 0) ? next.pm : null)}
       ${bar('shield', 'Defesa', Number(sys.attributes?.defesa?.value) || 0, 0, 'def')}
       <h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('dice')}Atributos</h4>
       <div class="t20tk-pl-attrs">${attrs}</div>
+      <button type="button" class="t20tk-ui-button t20tk-pl-src" data-action="psSources">${ico('sliders')}Atributos por fonte</button>
       <h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('alert')}Avisos</h4>
       ${avisos}`;
   }
@@ -309,6 +318,7 @@ export class PlannerApp extends ApplicationV2 {
   }
 
   #renderEditor() {
+    if (this.page === 'folha') return renderPlanSheet(this);
     if (this.page === 'extra') return renderExtraPage(this);
     if (this.page === 'retro') return renderRetroPage(this);
     const c = this.ctxData;
@@ -448,6 +458,9 @@ export class PlannerApp extends ApplicationV2 {
 
   static #onPickLevel(event, target) { this.selected = Number(target.dataset.level); this.browse = null; this.page = null; this.render(); }
 
+  /** Aplica o nível planejado (o botão do cartão de subida de nível no chat). Pede a mesma confirmação da janela. */
+  applyLevel(level) { return batch(this, async () => { await flushDraft(this.actor); return PlannerApp.#onApply.call(this, null, { dataset: { level: String(level) } }); }); }
+
   static async #onClearLevel(event, target) { await this.#clear(Number(target.dataset.level)); }
 
   static async #onApply(event, target) {
@@ -552,6 +565,7 @@ export class PlannerApp extends ApplicationV2 {
       });
       const createdDocs = created.map(id => actor.items.get(id)).filter(Boolean);
       await postCard(actor, {
+        flags: levelMoment(actor, level, `${row.cls} ${row.classLevel}`),
         tool: 'planner', tone: 'success', title: `${level}º nível`, subtitle: `${actor.name} · ${row.cls} ${row.classLevel}`,
         itemsTitle: 'Adicionado à ficha', items: [...createdDocs.map(d => ({ name: choiceName(d), img: d.img })), ...scaling.map(s => ({ name: s.patch.changed ? `${s.item.name}: ${s.step.from.at(-1)} → ${s.step.to}` : `${s.item.name}: ${s.step.to} (ajuste à mão)`, img: s.item.img })), ...newSkills.map(k => ({ name: `Treinado em ${labels[k] ?? k}` }))],
         note: g.gains.some(x => x.kind === 'spells') ? 'Escolha as magias novas no Buscador.' : ''
@@ -609,7 +623,7 @@ export async function openPlanner({ actor = null } = {}) {
   const id = `t20tk-planner-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new PlannerApp({ actor, ...hosted() });
+  const app = new PlannerApp({ actor, ...hostedWide() });
   await present(app);
   return app;
 }

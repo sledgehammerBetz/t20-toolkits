@@ -21,6 +21,8 @@ import {
   visibleBases, stateOf, residentIds, isResident, canManage, baseOp, constructBase, buildRoom, upgradeBase, reformBase,
   buyFurniture, repairRoom, startAdventure, collectIncome
 } from './bases-actions.js';
+import { cutawayHTML, roomIcon } from './corte.js';
+import { hostedWide } from '../ui/shell-app.js';
 import { draftKind } from '../lugares/criar.js';
 import { linkedBusiness } from '../negocios/negocios-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -46,6 +48,8 @@ export class BasesApp extends ApplicationV2 {
       reform: BasesApp.#onReform,
       repair: BasesApp.#onRepair,
       damage: BasesApp.#onDamage,
+      pickRoom: BasesApp.#onPickRoom,
+      goBuild: BasesApp.#onGoBuild,
       removeItem: BasesApp.#onRemoveItem,
       moveIn: BasesApp.#onMoveIn,
       moveOut: BasesApp.#onMoveOut,
@@ -113,7 +117,7 @@ export class BasesApp extends ApplicationV2 {
       frame.stats = [{ ico: 'home', label: 'Porte', value: p.label }, { ico: 'shield', label: 'Segurança', value: `+${security(state).total}` }, { ico: 'coins', label: 'Manutenção', value: tib(p.upkeep), tone: 'gold' }, { ico: 'package', label: 'Cômodos', value: `${state.rooms.length}/${p.rooms}` }];
       frame.chips = [{ ico: 'users', text: `${residents.length} residente${residents.length === 1 ? '' : 's'}` }, tipoOf(state.tipo) ? { ico: 'star', text: tipoOf(state.tipo).label } : null].filter(Boolean);
       const resHTML = residents.length ? `<ul class="t20tk-loja-slines">${residents.map(r => `<li class="t20tk-loja-sline"><span class="t20tk-gr-item-ico">${r.img ? `<img src="${escapeHtml(r.img)}" alt="">` : ico('user')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(r.name)}</b><small>nível ${r.system?.attributes?.nivel?.value ?? '—'}</small></span></li>`).join('')}</ul>` : '<p class="t20tk-bz-note">Ninguém mora aqui ainda.</p>';
-      side = `<h4 class="t20tk-gr-sidehead">${ico('users')}Residentes</h4>${resHTML}
+      side = `${view === 'comodos' ? this.#renderRoomSide(base) : ''}<h4 class="t20tk-gr-sidehead">${ico('users')}Residentes</h4>${resHTML}
         <p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Benefícios viram efeitos na ficha enquanto o personagem mora na base.</p>
         `;
     }
@@ -203,22 +207,10 @@ export class BasesApp extends ApplicationV2 {
     const manage = canManage(base);
     const gm = !!game.user?.isGM;
     const residents = residentIds(base).map(id => game.actors.get(id)).filter(Boolean);
-    const furnitureIn = uid => state.furniture.filter(f => f.room === uid).map(f => f.name);
-    const built = state.rooms.length ? `<ol class="t20tk-bz-list">${state.rooms.map(r => {
-      const c = comodoOf(r.id);
-      const occ = c?.occupants ? `<span class="t20tk-ba-occ" data-occupants="${r.uid}">${Array.from({ length: c.occupants }, (_, i) => `<select name="occ${i}" aria-label="Quem dorme aqui" ${manage ? '' : 'disabled'}><option value="">— ninguém —</option>${residents.map(a => opt(a.id, a.name, r.occupants[i] === a.id)).join('')}</select>`).join('')}</span>` : '';
-      const fur = furnitureIn(r.uid);
-      const side = [
-        r.damaged && manage ? `<button type="button" class="t20tk-ui-button" data-action="repair" data-id="${r.uid}"><i class="fa-solid fa-screwdriver-wrench" inert></i> Reparar (${tib(repairCost(r))})</button>` : '',
-        gm && !r.damaged ? `<button type="button" class="t20tk-bz-link" data-action="damage" data-id="${r.uid}">Danificar</button>` : '',
-        gm ? `<button type="button" class="t20tk-bz-link" data-action="removeItem" data-id="${r.uid}">Demolir</button>` : ''
-      ].join('');
-      return cardHTML({
-        img: base.items.get(r.uid)?.img, name: r.name, status: r.damaged ? 'blocked' : 'allowed',
-        meta: `${c?.short ?? 'Cômodo do mestre (sem efeito automático)'}${r.damaged ? ' • danificado: sem efeito até reparar' : ''}`,
-        sub: `Mobília: ${fur.length ? fur.join(', ') : 'nenhuma'} (${fur.length}/${roomCapacity(r)})`, side, metaExtra: occ
-      });
-    }).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhum cômodo ainda.</p>';
+    const built = cutawayHTML({
+      state, slots: roomLimit(state), residents, picked: this.#room(state)?.uid ?? '',
+      build: manage ? { cost: tib(BUILD_COST), dc: roomDC(state.porte) } : null, repair: r => (manage ? toTC(repairCost(r)) : null)
+    });
     const full = state.rooms.length >= roomLimit(state);
     const catalog = `<ol class="t20tk-bz-list">${COMODOS.map(c => {
       const check = canBuildRoom(state, c.id);
@@ -228,9 +220,27 @@ export class BasesApp extends ApplicationV2 {
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="build" data-id="${c.id}" ${check.ok ? '' : 'disabled'}><i class="fa-solid fa-trowel-bricks" inert></i> Construir</button>` : ''
       });
     }).join('')}</ol>`;
-    return `<section class="t20tk-fab-section">${sectionHead('home', 'Construídos', `${state.rooms.length}/${roomLimit(state)}`)}${built}</section>
+    return `${built}
       ${manage ? this.#renderWork() : ''}
-      <section class="t20tk-fab-section">${sectionHead('hammer', 'Construir um cômodo')}<p class="t20tk-bz-note">Cada cômodo: ação entre aventuras, ${tib(BUILD_COST)} e teste com CD ${roomDC(state.porte)} (20 + cômodos que a base pode ter). O dinheiro é gasto mesmo se falhar.${state.extraRooms ? ' Âmago de Escultor: um cômodo acima do limite, e 20% a menos quando quem tem o poder paga.' : ''}${full ? ' A base está cheia: amplie o porte para construir mais.' : ''}</p>${catalog}</section>`;
+      <section class="t20tk-fab-section" data-bases-build>${sectionHead('hammer', 'Construir um cômodo')}<p class="t20tk-bz-note">Cada cômodo: ação entre aventuras, ${tib(BUILD_COST)} e teste com CD ${roomDC(state.porte)} (20 + cômodos que a base pode ter). O dinheiro é gasto mesmo se falhar.${state.extraRooms ? ' Âmago de Escultor: um cômodo acima do limite, e 20% a menos quando quem tem o poder paga.' : ''}${full ? ' A base está cheia: amplie o porte para construir mais.' : ''}</p>${catalog}</section>`;
+  }
+
+  /** Cômodo aberto no painel: o escolhido no corte, senão o primeiro. */
+  #room(state) { return state.rooms.find(r => r.uid === this.ui.room) ?? state.rooms[0] ?? null; }
+
+  /** Painel do cômodo escolhido (Figma): benefício, mobília, quem dorme e o que dá para fazer com ele. */
+  #renderRoomSide(base) {
+    const state = stateOf(base), r = this.#room(state);
+    if (!r) return '';
+    const c = comodoOf(r.id), manage = canManage(base), gm = !!game.user?.isGM;
+    const residents = residentIds(base).map(id => game.actors.get(id)).filter(Boolean);
+    const fur = state.furniture.filter(f => f.room === r.uid);
+    const occ = c?.occupants ? `<span class="t20tk-ba-occ" data-occupants="${r.uid}">${Array.from({ length: c.occupants }, (_, i) => `<select name="occ${i}" aria-label="Quem dorme aqui" ${manage ? '' : 'disabled'}><option value="">ninguém dorme aqui</option>${residents.map(a => opt(a.id, a.name, r.occupants[i] === a.id)).join('')}</select>`).join('')}</span>` : '';
+    const btn = (action, icon, text, extra = '') => `<button type="button" class="t20tk-ui-button${action === 'removeItem' ? ' t20tk-cn-danger' : ''}" data-action="${action}" data-id="${r.uid}" ${extra}>${ico(icon)}${text}</button>`;
+    return `<h4 class="t20tk-gr-sidehead">${ico(roomIcon(r.id))}${escapeHtml(r.name)}</h4>
+      <ul class="t20tk-gr-kv"><li>${ico('star')}<span>Benefício</span><b>${escapeHtml(r.damaged ? 'danificado' : c?.short ?? 'do mestre')}</b></li>
+        <li>${ico('package')}<span>Mobília ${fur.length}/${roomCapacity(r)}</span><b>${escapeHtml(fur.map(f => f.name).join(', ') || 'nenhuma')}</b></li></ul>
+      ${occ}<div class="t20tk-bc-acts">${manage ? `<button type="button" class="t20tk-ui-button" data-action="view" data-view="mobilias">${ico('package')}Mobílias</button>` : ''}${r.damaged && manage ? btn('repair', 'hammer', `Reparar (${tib(repairCost(r))})`) : ''}${gm && !r.damaged ? btn('damage', 'alert', 'Danificar') : ''}${gm ? btn('removeItem', 'trash', 'Demolir') : ''}</div>`;
   }
 
   #renderFurniture(base) {
@@ -420,6 +430,9 @@ export class BasesApp extends ApplicationV2 {
     this.render();
   }
 
+  static #onPickRoom(event, target) { this.ui.room = target.dataset.id; this.render(); }
+  static #onGoBuild() { this.element.querySelector('[data-bases-build]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+
   static async #onDamage(event, target) { await this.#run(() => baseOp('damage', { baseId: this.base.id, itemId: target.dataset.id })); this.render(); }
 
   static async #onRemoveItem(event, target) {
@@ -459,10 +472,10 @@ export async function openBases({ actor = null, view = null, baseId = null, nova
   nova ||= view === 'nova';
   const me = actingFor(actor), list = visibleBases();
   const base = nova ? null : baseId ? game.actors.get(baseId) ?? null : list.find(b => isResident(b, me)) ?? list[0] ?? null;
-  if (draftKind(base)) return openWindow('t20tk-bases', base, options => new BasesApp({ actor: me, draftId: base.id, ...options }), () => {});
+  if (draftKind(base)) return openWindow('t20tk-bases', base, options => new BasesApp({ actor: me, draftId: base.id, ...hostedWide(), ...options }), () => {});
   if (baseId && !base) throw new Error('Base não encontrada.');
   const who = base ? actingFor(actor, residentIds(base)) : me;
-  return openWindow('t20tk-bases', base, options => new BasesApp({ actor: who, view, baseId: base?.id ?? null, ...options }), app => {
+  return openWindow('t20tk-bases', base, options => new BasesApp({ actor: who, view, baseId: base?.id ?? null, ...hostedWide(), ...options }), app => {
     if (who && who !== app.actor) setActor(app, who);
     if (view && base) app.ui.view = view;
   });

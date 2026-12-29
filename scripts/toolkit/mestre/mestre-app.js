@@ -18,7 +18,7 @@ import {
 } from './mestre-actions.js';
 import { GROUPS, hazard } from '../perigos/perigos-rules.js';
 import { triggerHazard, endHazard, activeHazards, setupChase } from '../perigos/perigos-actions.js';
-import { setupExtended, setupJourney } from '../perigos/estendido-actions.js';
+import { setupExtended } from '../perigos/estendido-actions.js';
 import { setupComplex } from '../perigos/complexos-actions.js';
 import { openStrangeItems } from './itens-actions.js';
 import { PLACES } from './lugares-rules.js';
@@ -219,7 +219,7 @@ export class MestreApp extends ApplicationV2 {
           <button type="button" class="t20tk-ui-button" data-action="chase" ${chosen > 1 ? '' : 'disabled'} data-tooltip="Monta uma perseguição com os marcados">${ico('target')}Perseguição</button>
           <button type="button" class="t20tk-ui-button" data-action="battle" ${chosen ? '' : 'disabled'} data-tooltip="Exércitos em rodadas de 30 minutos, com os marcados como heróis (Guerra Artoniana p. 370)">${ico('swords')}Batalha</button></div>
         <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="complex" ${chosen ? '' : 'disabled'} data-tooltip="Avalanche, naufrágio, briga de taverna, labirinto e outros, por rodadas (JdA p. 319, Deuses de Arton p. 316, Ameaças de Arton p. 363)">${ico('flame')}Perigo complexo</button>
-          <button type="button" class="t20tk-ui-button" data-action="journey" ${chosen ? '' : 'disabled'} data-tooltip="Viagem resolvida em poucos testes (JdA p. 320)">${ico('map')}Jornada</button>
+          <button type="button" class="t20tk-ui-button" data-action="journey" data-tooltip="Jornada, perigos em andamento e acampamento numa janela. Com marcados, a viagem já começa com eles (JdA p. 320)">${ico('map')}Viagem e perigos</button>
           <button type="button" class="t20tk-ui-button" data-action="dungeon" ${chosen ? '' : 'disabled'} data-tooltip="Dado de encontro, barulho, segmentos de tempo e noite de sono (Heróis de Arton p. 310)">${ico('map')}Masmorra</button>
           <button type="button" class="t20tk-ui-button" data-action="cards" data-tooltip="Corredores e câmaras sorteados com cartas, e o Oráculo dos Deuses (Dragão Brasil 224 e 225)">${ico('map')}Masmorra de cartas</button>
           <button type="button" class="t20tk-ui-button" data-action="strangeItems" data-tooltip="Sorteia um item inteligente ou amaldiçoa um item dos marcados (Heróis de Arton p. 269 e 271)">${ico('star')}Itens estranhos</button></div>
@@ -383,7 +383,7 @@ export class MestreApp extends ApplicationV2 {
   static #onVectora() { return this.#run(async () => (await import('./vectora-actions.js')).openVectora([...this.selected])); }
   static #onTools() { return this.#run(() => openTools([...this.selected])); }
   static #onDungeon() { return this.#run(() => startDungeon([...this.selected])); }
-  static #onJourney() { return this.#run(() => setupJourney([...this.selected])); }
+  static #onJourney() { return this.#run(async () => (await import('../viagem/viagem-app.js')).openViagem({ uuids: [...this.selected] })); }
   static #onChase() { return this.#run(() => setupChase([...this.selected])); }
   static #onEndScene() { return this.#run(() => endScene(), 'Cena encerrada.'); }
   static #onRest() { return this.#run(() => restBatch([...this.selected])); }

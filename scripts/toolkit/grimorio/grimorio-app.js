@@ -15,8 +15,9 @@ import { postCard } from '../ui/chat.js';
 import { SPELL_SCHOOLS, escapeHtml, actorSpells, actorClasses } from '../core/t20.js';
 import { magoSpells, memorizationLimit, dayKey, validateStudy, canStudyWith, GRIMORIO_LOSS_TEXT } from './grimorio-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { primary } from '../ui/cenas.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { primary, sceneHead } from '../ui/cenas.js';
+import { schoolIcon } from '../ui/escolas.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { readGrimorio, isMago, ownGrimorio, grimorioState } from './grimorio-state.js';
 import { ensureGrimorio, syncGrimorio, promptDamage, promptRecover, lossRuleOn, studyState } from './grimorio-item.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -96,6 +97,7 @@ export class GrimorioApp extends ApplicationV2 {
     ] : [];
     const chips = this.actor ? [
       c.level ? { ico: 'wand', text: `Mago ${c.level}` } : null,
+      { ico: 'int', text: `Int ${(n => (n < 0 ? `−${-n}` : `+${n}`))(Number(this.actor.system?.atributos?.int?.value) || 0)}` },
       { ico: 'clock', text: c.studiedToday ? 'Estudo: hoje feito' : c.canStudy ? 'Estudo: pode estudar hoje' : 'Estudo: sem o grimório' }
     ].filter(Boolean) : [];
     const name = this.actor ? this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0] : '';
@@ -132,25 +134,25 @@ export class GrimorioApp extends ApplicationV2 {
     const full = on.length >= c.limit;
     const box = s => `<input type="checkbox" class="t20tk-grim-box" name="memorize" value="${s.id}" ${isOn(s) ? 'checked' : ''} ${locked || (!isOn(s) && full) ? 'disabled' : ''} aria-label="Memorizar ${escapeHtml(s.name)}">`;
     const meta = s => [s.circle ? `${s.circle}º` : '', s.item.system?.ativacao?.custo ? `${s.item.system.ativacao.custo} PM` : ''].filter(Boolean).join(' · ');
-    const tile = s => (s.item.img && !/mystery/.test(s.item.img) ? `<img src="${escapeHtml(s.item.img)}" alt="">` : ico('wand'));
     const school = s => SPELL_SCHOOLS[s.school] ?? s.school ?? '';
-    const card = s => `<li class="t20tk-loja-card is-in t20tk-grim-card"><label class="t20tk-grim-label">${box(s)}
-        <span class="t20tk-loja-card-top"><span class="t20tk-loja-tile">${tile(s)}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(s.name)}</b><small>${escapeHtml(meta(s))}</small></span></span>
-        <span class="t20tk-loja-card-foot"><span class="t20tk-gr-qty t20tk-loja-circle">${ico('book2')}${escapeHtml(school(s))}</span><span class="t20tk-grim-state">${ico('checkc')}${s.prepared ? 'Memorizada' : 'Escolhida'}</span></span></label></li>`;
+    const card = s => `<li class="t20tk-grim-card t20tk-cn-tome" data-school="${escapeHtml(s.school ?? '')}"><label class="t20tk-grim-label">${box(s)}
+        <span class="t20tk-cn-tome-top">${ico(schoolIcon(s.school))}<span class="t20tk-cn-tome-state">${ico('check')}${s.prepared ? 'Memorizada' : 'Escolhida'}</span><span class="t20tk-cn-tome-water" aria-hidden="true">${ico(schoolIcon(s.school))}</span></span>
+        ${s.circle ? `<span class="t20tk-cn-gem"><b>${s.circle}º</b></span>` : ''}
+        <span class="t20tk-cn-tome-text"><b>${escapeHtml(s.name)}</b><small>${escapeHtml(school(s))}</small><em>${s.item.system?.ativacao?.custo ? `${escapeHtml(String(s.item.system.ativacao.custo))} PM` : ''}</em></span></label></li>`;
     const free = Math.max(0, c.limit - on.length);
-    const slot = i => `<li class="t20tk-loja-card t20tk-grim-free"><span class="t20tk-loja-card-top"><span class="t20tk-loja-tile">${ico('plus')}</span><span class="t20tk-gr-item-text"><b>Vaga livre</b><small>Escolha abaixo</small></span></span>${i === 0 ? '<small class="t20tk-grim-hint">Clique numa magia conhecida para memorizar.</small>' : ''}</li>`;
-    const row = s => `<li class="t20tk-gr-item t20tk-grim-row" ${shown.has(s.id) ? '' : 'hidden'}><label class="t20tk-grim-label t20tk-grim-rowlabel">${box(s)}
-        <span class="t20tk-gr-item-ico">${tile(s)}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(s.name)}</b><small>${escapeHtml([school(s), meta(s)].filter(Boolean).join(' · '))}</small>${viaTags(shown.get(s.id))}</span>
+    const slot = i => `<li class="t20tk-loja-card t20tk-grim-free t20tk-cn-tome-free"><span class="t20tk-loja-card-top"><span class="t20tk-loja-tile">${ico('plus')}</span><span class="t20tk-gr-item-text"><b>Vaga livre</b><small>Escolha abaixo</small></span></span>${i === 0 ? '<small class="t20tk-grim-hint">Clique numa magia conhecida para memorizar.</small>' : ''}</li>`;
+    const row = s => `<li class="t20tk-gr-item t20tk-grim-row" data-school="${escapeHtml(s.school ?? '')}" ${shown.has(s.id) ? '' : 'hidden'}><label class="t20tk-grim-label t20tk-grim-rowlabel">${box(s)}
+        <span class="t20tk-cn-tile">${ico(schoolIcon(s.school))}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(s.name)}</b><small>${escapeHtml([school(s), meta(s)].filter(Boolean).join(' · '))}</small>${viaTags(shown.get(s.id))}</span>
         <span class="t20tk-gr-item-act"><span class="t20tk-ui-button t20tk-grim-btn">${ico('plus')}Memorizar</span></span></label></li>`;
     const stage = c.studiedToday ? 2 : on.length ? 1 : 0;
     const step = (i, label, icon) => `<span class="t20tk-gr-stage${stage > i ? ' is-done' : stage === i ? ' is-now' : ''}"><i>${stage > i ? ico('check') : ico(icon)}</i>${label}</span>`;
-    const stepper = `<div class="t20tk-gr-stages">${step(0, 'Escolher magias', 'star')}<span class="t20tk-gr-stage-line"></span>${step(1, 'Estudar 1 hora', 'clock')}<span class="t20tk-gr-stage-line"></span>${step(2, 'Pronto', 'check')}</div>`;
+    const stepper = `<div class="t20tk-gr-stages t20tk-cn-stages">${step(0, 'Escolher magias', 'star')}<span class="t20tk-gr-stage-line"></span>${step(1, 'Estudar 1 hora', 'clock')}<span class="t20tk-gr-stage-line"></span>${step(2, 'Pronto', 'check')}</div>`;
     const panel = c.known.length ? `<details class="t20tk-gr-config t20tk-grim-filters" data-grim-filters ${this.filtersOpen ? 'open' : ''}><summary>${ico('filter')}Filtrar as conhecidas não memorizadas</summary>${spellFilterPanel(this.sf, this.sfOptions, { count: `${off.filter(s => shown.has(s.id)).length} de ${off.length} não memorizadas` })}</details>` : '';
     const other = c.other.length ? `<p class="t20tk-loja-line-note">${ico('alert')}Não entram na memorização: ${c.other.map(s => escapeHtml(s.name)).join(', ')} (magias divinas, de raça, de poderes ou de outra classe).</p>` : '';
     const main = `${stepper}${notes.join('')}
-      <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('star')}Memorizadas<span class="t20tk-grim-n" data-region="counter">${on.length} de ${c.limit}</span></h4>
-      <ol class="t20tk-loja-grid-cards">${on.map(card).join('')}${Array.from({ length: free }, (_, i) => slot(i)).join('')}</ol>
-      <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('book2')}Conhecidas, não memorizadas</h4>
+      <div class="t20tk-cn-headwrap" data-region="counter">${sceneHead('star', 'Memorizadas', `${on.length} de ${c.limit}`)}</div>
+      <ol class="t20tk-cn-tomes">${on.map(card).join('')}${Array.from({ length: free }, (_, i) => slot(i)).join('')}</ol>
+      <div class="t20tk-cn-headwrap">${sceneHead('book2', 'Conhecidas, não memorizadas', off.length ? String(off.length) : '')}</div>
       ${off.length ? `<ol class="t20tk-gr-items">${off.map(row).join('')}</ol>` : '<p class="t20tk-loja-line-note">Todas as magias conhecidas estão escolhidas.</p>'}
       ${panel}${other}`;
     const gm = game.user.isGM;
@@ -292,7 +294,7 @@ export async function openGrimorio({ actor = null } = {}) {
   const id = `t20tk-grimorio-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new GrimorioApp({ actor, ...hosted() });
+  const app = new GrimorioApp({ actor, ...hostedWide() });
   await present(app);
   return app;
 }

@@ -6,6 +6,7 @@
  *
  * Estado (flag da mensagem): { title, need, maxFails, cd, step, failStep, damage, damageType, secret, open,
  *   reuse: [chaves que o teste aberto deixa repetir], damageAll: o dano pega todos, shake: na falha total, −1 PM por nível,
+ *   trip: dados da viagem, quando o teste é uma jornada (viagem/viagem-rules.js),
  *   skills: [{ key, label, need }], actors: [{ uuid, name }], log: [{ uuid, name, key, label, total, cd, passed }], ended }.
  */
 export const COMPLEXITIES = Object.freeze([
@@ -26,7 +27,7 @@ export const TERRAINS = Object.freeze([
   Object.freeze({ cd: 25, label: 'Desertos ou montanhas (CD 25)' }), Object.freeze({ cd: 30, label: 'Planos perigosos ou áreas de Tormenta (CD 30)' })
 ]);
 export const journeyTest = ({ need = 3, cd = 15 } = {}) => ({
-  title: 'Jornada pelos ermos', need: Number(need), cd: Number(cd), open: true, reuse: ['sobr'], damage: '2d6', damageType: 'perda', damageAll: true, shake: true
+  title: 'Jornada pelos ermos', need: Number(need), cd: Number(cd), open: true, reuse: ['sobr'], damage: '2d6', damageType: 'perda', damageAll: true, shake: true, trip: {}
 });
 
 const int = (v, min, max, fallback) => { const n = Math.floor(Number(v)); return v !== '' && v !== null && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; };
@@ -46,7 +47,7 @@ export function normalizeExtended(raw = {}) {
     maxFails: int(r.maxFails, 1, 20, MAX_FAILS), cd: int(r.cd, 1, 99, 20),
     step: int(r.step, 0, 20, 0), failStep: int(r.failStep, 0, 20, 0),
     damage: String(r.damage ?? '').trim(), damageType: String(r.damageType ?? ''), secret: !!r.secret,
-    reuse: (Array.isArray(r.reuse) ? r.reuse : []).map(String), damageAll: !!r.damageAll, shake: !!r.shake,
+    reuse: (Array.isArray(r.reuse) ? r.reuse : []).map(String), damageAll: !!r.damageAll, shake: !!r.shake, ...(r.trip ? { trip: { ...r.trip } } : {}),
     actors: (Array.isArray(r.actors) ? r.actors : []).filter(a => a?.uuid).map(a => ({ uuid: String(a.uuid), name: String(a.name ?? '') })),
     log: (Array.isArray(r.log) ? r.log : []).map(e => ({ ...e })),
     ended: ['sucesso', 'falha', 'encerrado'].includes(r.ended) ? r.ended : ''

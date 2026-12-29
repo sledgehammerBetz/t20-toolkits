@@ -159,5 +159,5 @@
 .t20tk-ficha .t20tk-fb button { border-color: var(--t20-border-strong); background: var(--t20-bg-surface); color: var(--t20-text-primary); }
 .t20tk-ficha .t20tk-fb button:is(:hover, :focus-visible) { border-color: var(--t20-accent); }
 
-.t20tk-ms-more { display: flex; gap: 6px; margin-top: 6px; }
-.t20tk-ms-more button { flex: 1 1 0; min-width: 0; }
+.t20tk-ms-more { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.t20tk-ms-more button { flex: 1 1 auto; min-width: 0; }

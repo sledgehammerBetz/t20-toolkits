@@ -162,7 +162,7 @@ registerActionCard('naval', {
 
 /* ---------- acampamento ---------- */
 
-const startCamp = async () => startActionCard('acampamento', 'Melhorias do acampamento', { done: [] });
+export const startCamp = async () => startActionCard('acampamento', 'Melhorias do acampamento', { done: [] });
 registerActionCard('acampamento', {
   body: s => `<p class="t20tk-chat-sub">T$ ${CAMP_COST.toLocaleString('pt-BR')}, 8 horas e um teste CD ${CAMP_DC} por melhoria. Falhou, perde os dois. (Revista T20 #17 p. 9)</p>${bodyRows(s.done.map(d => [d.label, d.text]))}`,
   buttons: () => [...CAMP.map(c => ({ id: c.id, label: c.label, skills: [...c.skills], cd: CAMP_DC })), { id: 'fim', label: 'Encerrar', gm: true }],
@@ -170,6 +170,7 @@ registerActionCard('acampamento', {
     if (id === 'fim') return { state: { ...s, ended: 'Acampamento desfeito.' } };
     const c = CAMP.find(x => x.id === id), cost = toTC(CAMP_COST), steps = campSteps(n);
     if (!(canAfford(actor, cost) && await pay(actor, cost))) throw new Error(`${actor.name} não tem ${formatTC(cost)}.`);
+    s.who = [...(s.who ?? []), { uuid: actor.uuid, name: actor.name, id, total: n, text: steps ? c.text(steps) : '' }];
     if (steps) {
       const text = c.text(steps);
       s.done = [...s.done.filter(d => d.id !== id), { id, label: c.label, text }];

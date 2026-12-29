@@ -24,7 +24,7 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
   const items = [...(actor?.items ?? [])];
   const todo = [];
   const info = [];
-  const relevant = new Set(['leveler', 'buscador', 'loja', 'grupo']);
+  const relevant = new Set(['leveler', 'buscador', 'loja', 'grupo', 'parceiros']);
 
   // Planejador
   const plan = actor?.getFlag?.(MODULE_ID, 'plan')?.levels ?? {};

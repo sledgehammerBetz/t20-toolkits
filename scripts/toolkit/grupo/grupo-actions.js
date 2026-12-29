@@ -677,6 +677,7 @@ export async function deliverTreasure(result, { actor = null } = {}) {
     await applyUpgradeEffects(created);
   } else await stash({ op: 'add', tc, items });
   const texts = entries.filter(e => e.kind === 'text').map(e => e.name);
+  Hooks.callAll('t20Toolkit.treasure', { tc, items: items.length });
   return { tc, items: items.length, texts, target: actor?.name ?? getStash()?.name ?? 'estoque' };
 }
 
