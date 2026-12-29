@@ -54,6 +54,7 @@ export function basesBatch(context) {
       select.selectedIndex = [...select.options].findIndex(o => o.dataset.lugar === 'negocio');
       select.dispatchEvent(new Event('change', { bubbles: true }));
       const form = select.closest('form');
+      assert.match(form.querySelector('[name="name"]').placeholder, /^Negócio( \(\d+\))?$/, 'nome padrão');
       form.querySelector('[name="name"]').value = '[Teste] Pela janela';
       form.querySelector('button[data-action="ok"], button[type="submit"]').click();
       const made = await waitFor(() => game.actors.getName('[Teste] Pela janela'), { what: 'o ator' });

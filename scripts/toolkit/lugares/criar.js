@@ -26,6 +26,14 @@ export const draftKind = actor => { const kind = actor?.flags?.[MODULE_ID]?.[DRA
 // O que a pessoa escolheu na última janela, caso o Foundry não repasse o campo escondido.
 let asked = null;
 
+/** Nome de quem fica com o campo em branco, numerado como o Foundry faz: "Domínio", "Domínio (2)"… */
+export function defaultName(kind) {
+  const { label } = LUGARES[kind], taken = new Set(game.actors.map(a => a.name));
+  let name = label;
+  for (let i = 2; taken.has(name); i++) name = `${label} (${i})`;
+  return name;
+}
+
 /** Põe as opções na janela de criar ator. Devolve se era ela. */
 export function decorateCreateDialog(app, root) {
   const select = root?.querySelector?.('select[name="type"]');
@@ -46,16 +54,27 @@ export function decorateCreateDialog(app, root) {
   hidden.type = 'hidden';
   hidden.name = FIELD;
   select.after(hidden);
+  const form = select.closest('form') ?? root, name = form.querySelector('input[name="name"]'), original = name?.placeholder ?? '';
+  let ours = null;
+  const hint = () => {
+    const kind = hidden.disabled ? null : hidden.value;
+    if (!name) return;
+    if (kind) name.placeholder = ours = defaultName(kind);
+    else if (ours !== null && name.placeholder === ours) { name.placeholder = original; ours = null; }
+  };
   const picked = () => {
     const kind = select.selectedOptions[0]?.dataset.lugar ?? '';
     hidden.value = kind;
     hidden.disabled = !kind; // campo desligado não vai no formulário
+    hint();
+    setTimeout(hint); // o Foundry também troca a sugestão ao mudar o tipo, com o nome do tipo do sistema
   };
   select.addEventListener('change', picked);
   picked();
-  const form = select.closest('form') ?? root;
   form.addEventListener('click', ev => {
-    if (ev.target.closest?.('button[type="submit"], button[data-action="ok"]')) asked = { kind: hidden.disabled ? null : hidden.value, type: select.value, at: Date.now() };
+    if (!ev.target.closest?.('button[type="submit"], button[data-action="ok"]')) return;
+    if (name && !hidden.disabled && !name.value.trim()) name.value = defaultName(hidden.value);
+    asked = { kind: hidden.disabled ? null : hidden.value, type: select.value, at: Date.now() };
   }, true);
   if (game.user?.isGM) {
     const box = document.createElement('div');

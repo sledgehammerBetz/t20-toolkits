@@ -273,7 +273,7 @@ Os três funcionam igual. Cada um é um ator com ficha própria: clique nele na 
 - **Exportar** baixa a ficha num arquivo. É o mesmo que *Exportar dados* do Foundry.
 - **Permissões** (mestre): quem vê e quem edita.
 - **Ficha do sistema:** a ficha do Tormenta20, com descrição e efeitos.
-- **Criar:** em *Criar ator*, dê o nome e escolha **Base**, **Negócio** ou **Domínio** no tipo. A ficha abre pedindo o que falta (dono, tipo ou primeiro ativo, quem paga e o teste) e, concluído, vira a base, o negócio ou o domínio. O mestre pode criar e deixar para o jogador concluir; um jogador só cria sozinho se tiver a permissão do Foundry de criar atores.
+- **Criar:** em *Criar ator*, dê o nome e escolha **Base**, **Negócio** ou **Domínio** no tipo. Sem nome, ele se chama Base, Negócio ou Domínio. A ficha abre pedindo o que falta (dono, tipo ou primeiro ativo, quem paga e o teste) e, concluído, vira a base, o negócio ou o domínio. O mestre pode criar e deixar para o jogador concluir; um jogador só cria sozinho se tiver a permissão do Foundry de criar atores.
 
 **Levar para outro mundo:** no mundo novo, clique em *Criar ator* e em **Importar base, negócio ou domínio de um arquivo** (mestre).
 
