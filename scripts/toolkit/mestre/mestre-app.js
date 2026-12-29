@@ -80,6 +80,7 @@ export class MestreApp extends ApplicationV2 {
       runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
       hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase, complex: MestreApp.#onComplex, dungeon: MestreApp.#onDungeon, strangeItems: MestreApp.#onStrangeItems, tools: MestreApp.#onTools, vectora: MestreApp.#onVectora, journey: MestreApp.#onJourney, extended: MestreApp.#onExtended,
       adventure: MestreApp.#onAdventure, adventureChat: MestreApp.#onAdventureChat, cards: MestreApp.#onCards, battle: MestreApp.#onBattle, counter: MestreApp.#onCounter, counterStep: MestreApp.#onCounterStep, counterSession: MestreApp.#onCounterSession, table: MestreApp.#onTable, tableChat: MestreApp.#onTableChat, names: MestreApp.#onNames, rename: MestreApp.#onRename,
+      gmTool: (event, target) => game.t20Toolkit[target.dataset.tool].open(),
       undo: MestreApp.#onUndo, removeCond: MestreApp.#onRemoveCond
     }
   };
@@ -147,7 +148,7 @@ export class MestreApp extends ApplicationV2 {
           ${h.done ? '' : `<button type="button" class="t20tk-ui-button" data-action="undo" data-id="${escapeHtml(h.id)}">${ico('undo')}Desfazer</button>`}</li>`).join('')}</ol>` : '<p class="t20tk-bz-note">As mudanças de PV, PM e efeitos desta sessão aparecem aqui.</p>'}</section>`;
 
     // Pedidos dos jogadores e "Mais ferramentas" ficam em cima das abas; o resto só aparece na aba dele.
-    const tools = `<section class="t20tk-ms-sect" data-ms="ferramentas"><button type="button" class="t20tk-ui-button t20tk-ms-tools" data-action="tools" data-tooltip="Clima, viagem, arena, navios, reações, perigos próprios, organizações e outras regras de uso raro">${ico('gear')}Mais ferramentas</button></section>`;
+    const tools = `<section class="t20tk-ms-sect" data-ms="ferramentas"><button type="button" class="t20tk-ui-button t20tk-ms-tools" data-action="tools" data-tooltip="Clima, viagem, arena, navios, reações, perigos próprios, organizações e outras regras de uso raro">${ico('gear')}Mais ferramentas</button><div class="t20tk-ms-more"><button type="button" class="t20tk-ui-button" data-action="gmTool" data-tool="homebrew">${ico('hammer')}Homebrew</button><button type="button" class="t20tk-ui-button" data-action="gmTool" data-tool="regras">${ico('sliders')}Regras da mesa</button></div></section>`;
     const tabs = `<div class="t20tk-ms-tabs" role="group" aria-label="Ferramentas do painel">${TABS.map(([k, label]) => `<button type="button" class="t20tk-ms-chip" data-action="tab" data-tab="${k}" aria-pressed="${this.ui.aba === k}">${label}</button>`).join('')}</div>`;
     const sceneHTML = () => `
       <section class="t20tk-ms-sect" data-ms="ritmo"><h4 class="t20tk-gr-sidehead">${ico('clock')}Ritmo · ${escapeHtml(clockText(c))}</h4>

@@ -315,7 +315,28 @@ export function mestreBatch(context) {
       }
     });
 
-    it('fora do painel cada ferramenta ganha janela própria; clicando dentro do painel, fica nele', async () => {
+    it('o botão Toolkit abre o menu pequeno, só com o que o personagem usa', async () => {
+      const full = game.settings.get(MODULE_ID, 'painelCompleto');
+      const menu = () => foundry.applications.instances.get(`t20tk-menu-${ana.id}`), loja = () => foundry.applications.instances.get(`t20tk-loja-${ana.id}`);
+      try {
+        await game.settings.set(MODULE_ID, 'painelCompleto', false);
+        await loja()?.close();
+        await game.t20Toolkit.open({ actor: ana });
+        const keys = [...menu().element.querySelectorAll('[data-tool]')].map(b => b.dataset.tool);
+        assert.includeMembers(keys, ['planner', 'loja', 'automacoes']);
+        for (const id of ['mestre', 'homebrew', 'grupo', 'golpe']) assert.notInclude(keys, id);
+        menu().element.querySelector('[data-tool="loja"]').click();
+        await waitFor(() => loja()?.element?.classList.contains('t20tk-alone') && !menu(), { what: 'a Loja em janela própria e o menu fechado' });
+      } finally {
+        await loja()?.close();
+        await menu()?.close();
+        await game.settings.set(MODULE_ID, 'painelCompleto', full);
+      }
+    });
+
+    it('com o painel completo: de fora, janela própria; clicando dentro do painel, fica nele', async () => {
+      const full = game.settings.get(MODULE_ID, 'painelCompleto');
+      await game.settings.set(MODULE_ID, 'painelCompleto', true);
       const api = game.t20Toolkit, id = `t20tk-loja-${ana.id}`;
       const loja = () => foundry.applications.instances.get(id);
       const panel = () => foundry.applications.instances.get('t20tk-janela');
@@ -339,6 +360,7 @@ export function mestreBatch(context) {
         press(document.body);
         await loja()?.close();
         await panel()?.close();
+        await game.settings.set(MODULE_ID, 'painelCompleto', full);
       }
     });
 

@@ -5,7 +5,8 @@
  * transição curta (View Transitions API, ~0,25 s). Cada ferramenta continua carregando só quando é aberta.
  *
  * Ferramenta migrada: no open, `new App({ ...hosted(), ... })` e `return present(app)`; reopen() (frame.js)
- * já sabe trazer de volta uma ferramenta hospedada. Opção "janelaUnica" desligada: janelas separadas, como antes.
+ * já sabe trazer de volta uma ferramenta hospedada. Só existe com a opção "painelCompleto"
+ * ligada; sem ela, cada ferramenta tem a janela dela e o botão Toolkit abre atalhos/menu-personagem.js.
  */
 import { MODULE_ID } from '../../constants.js';
 import { navigateTool, sideMenuHTML, toolInfo, toolName, ico } from './frame.js';
@@ -13,20 +14,21 @@ import { getToolkitTheme, getToolkitPreset, themeClasses, themeAttrs, openAppear
 import { actorClasses } from '../core/t20.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-export const SINGLE_WINDOW_SETTING = 'janelaUnica';
+export const SINGLE_WINDOW_SETTING = 'painelCompleto';
 
 export function registerSingleWindowSetting({ gameRef = globalThis.game } = {}) {
   if (!gameRef?.settings?.register) return false;
   gameRef.settings.register(MODULE_ID, SINGLE_WINDOW_SETTING, {
-    name: 'Janela única do T20 Toolkit',
-    hint: 'Vale para o que você abre de dentro do painel do Toolkit: as ferramentas trocam na mesma janela, pelo menu lateral. Desligado: cada uma na sua janela. O que é aberto pela ficha, pelo mapa ou pelo chat sempre ganha janela própria.',
-    scope: 'client', config: true, type: Boolean, default: true, requiresReload: false
+    name: 'Painel completo do T20 Toolkit',
+    hint: 'Ligado: o botão Toolkit abre uma janela grande com o Início e todas as ferramentas num menu lateral. Desligado: ele abre um menu pequeno, só com o que o personagem usa, e cada ferramenta tem a janela dela.',
+    scope: 'client', config: true, type: Boolean, default: false, requiresReload: false
   });
   return true;
 }
 
+/** O painel completo (janela grande com menu) está ligado? */
 export function singleWindow(gameRef = globalThis.game) {
-  try { return gameRef?.settings?.get?.(MODULE_ID, SINGLE_WINDOW_SETTING) !== false; } catch { return true; }
+  try { return gameRef?.settings?.get?.(MODULE_ID, SINGLE_WINDOW_SETTING) === true; } catch { return false; }
 }
 
 /** Roda `open` com as janelas criadas nele em janela própria, sem o menu das ferramentas. `open` chama hosted() antes de qualquer await. */
@@ -53,8 +55,8 @@ export async function leavePanel(tool, actor = null) {
 
 /** Opções extras do construtor: sem moldura do Foundry quando a ferramenta vai morar no painel. `panel`: sempre nele (Início). */
 export function hosted({ alone = false, panel = false } = {}) {
-  if (alone || forceAlone || (singleWindow() && !panel && !fromPanel())) return { classes: ['t20tk-alone'] }; // janela própria, sem o menu das ferramentas (aberta de fora do Toolkit)
-  return singleWindow() ? { window: { frame: false, positioned: false } } : {};
+  if (alone || forceAlone || !singleWindow() || (!panel && !fromPanel())) return { classes: ['t20tk-alone'] }; // janela própria, sem o menu das ferramentas (aberta de fora do Toolkit)
+  return { window: { frame: false, positioned: false } };
 }
 
 export const isHosted = app => !!app?._t20Host;

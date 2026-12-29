@@ -289,6 +289,8 @@ export class HomeApp extends ApplicationV2 {
 
 export async function openHome({ actor = null } = {}) {
   actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
+  // Sem o painel completo, o Início é o menu pequeno do personagem.
+  if (!(await import('../ui/shell-app.js')).singleWindow()) return (await import('../atalhos/menu-personagem.js')).openMenu({ actor });
   const id = `t20tk-home-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);

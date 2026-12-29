@@ -27,7 +27,15 @@ Nem tudo passa pela janela. Estes atalhos abrem as funções de onde elas são u
 
 Os da ficha, do mapa, do token e do combate têm uma chave cada um nas configurações do módulo.
 
-O que você abre pela ficha, pelo mapa, pelo token, pela pasta do grupo ou pelo chat ganha **janela própria**, sem menu. O botão **Toolkit** abre o painel, que reúne tudo numa janela só: ali dentro, o **menu lateral** troca de ferramenta sem abrir outra janela e tem três grupos:
+O botão **Toolkit** da ficha abre um **menu pequeno**, só com o que aquele personagem usa, e mostra o que está pendente em cada ferramenta. Clicar numa linha abre a ferramenta em janela própria. No pé ficam **Aparência** ([ver](#aparência)) e **Relatar problema**. Aberto sem personagem, o menu lista os seus para escolher.
+
+O resto fica no lugar dele:
+
+- **Grupo:** pelo botão da pasta do grupo ou do mapa. Dentro dele há botões para Bases, Negócios e Domínios.
+- **Mestre:** Painel do Mestre e Encontros no mapa. Homebrew e Regras da mesa são botões do Painel do Mestre.
+- **Estoque, domínio e negócio:** também abrem clicando no ator (o estoque, pelo botão Toolkit da ficha dele).
+
+Quem preferir a janela grande liga **Painel completo do T20 Toolkit** nas Configurações do módulo. O botão **Toolkit** passa a abrir o [Início](#início), e um **menu lateral** troca de ferramenta na mesma janela. Ele tem três grupos:
 
 - **Personagem:** Planejador, Buscador, Grimório, Escriba, Usurpador, Golpe Pessoal, Missas, Engenhocas, Fabricação e Automações.
 - **Grupo e mundo:** Loja, Grupo, Bases, Negócios e Domínios. O mestre vê também Encontros.
@@ -39,11 +47,9 @@ Na barra de título da janela ficam três botões: o **sino** leva ao Início (a
 
 ![Menu lateral do Toolkit](img/menu-lateral.webp)
 
-Quem preferir uma janela por ferramenta também dentro do painel desliga **Janela única do T20 Toolkit** nas Configurações do módulo. Aí cada ferramenta abre na sua janela, com um trilho de ícones à esquerda no lugar do menu.
-
 ## Início
 
-O painel do personagem. No topo: nome, classes, raça e origem, a devoção, quantas pendências há, e os quadros de PV, PM, Tibares e Nível.
+Aparece com o **Painel completo** ligado. É o painel do personagem. No topo: nome, classes, raça e origem, a devoção, quantas pendências há, e os quadros de PV, PM, Tibares e Nível.
 
 - **Continuar:** um cartão para cada ferramenta que precisa de você, com um botão que leva direto à solução (Planejar, Escolher magias, Estudar, Celebrar e outros). Os marcados como **Pendente** são os que travam algo.
 - **Todas as ferramentas:** as que fazem sentido para a ficha vêm primeiro.

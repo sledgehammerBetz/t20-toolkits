@@ -31,7 +31,7 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 - Botão **Toolkit** no topo da ficha do personagem, ou
 - Macro: `game.t20Toolkit.open()`
 
-Pela ficha, pelo mapa, pelo token e pelo chat, cada ferramenta abre em janela própria. O botão Toolkit abre o painel, onde o menu lateral troca de ferramenta sem abrir outra janela. Quem preferir uma janela por ferramenta também ali desliga **Janela única do T20 Toolkit** nas Configurações do módulo.
+O botão Toolkit abre um menu pequeno, só com o que o personagem usa, e cada ferramenta tem a janela dela. O que é do grupo fica na pasta e na janela do Grupo; o que é do mestre, no mapa e no Painel do Mestre. Quem preferir a janela grande com todas as ferramentas liga **Painel completo do T20 Toolkit** nas Configurações do módulo.
 
 ## Macros
 
