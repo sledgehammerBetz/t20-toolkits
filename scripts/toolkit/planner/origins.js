@@ -1029,7 +1029,7 @@ const ATLAS_ORIGINS = [
   "name": "Aspirante a herói",
   "region": "Deheon",
   "skills": [],
-  "note": "+1 em um atributo à sua escolha: ajuste na ficha."
+  "note": "+1 em um atributo à sua escolha."
  },
  {
   "name": "Assistente Forense",

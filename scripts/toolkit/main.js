@@ -171,6 +171,7 @@ if (globalThis.Hooks?.once) {
     import('./campanha/batalha-actions.js').then(m=>m.installBatalha()).catch(error=>console.error('[T20 Toolkit] Batalha:',error));
     import('./encontros/encontros-actions.js').then(m=>m.installEncontros()).catch(error=>console.error('[T20 Toolkit] Encontros:',error));
     installOriginTags();
+    import('./planner/library-items.js').then(m=>m.installAgeItems()).catch(error=>console.error('[T20 Toolkit] Itens de idade:',error));
     import('./planner/prereq-watch.js').then(m=>m.installPrereqWatch()).catch(error=>console.error('[T20 Toolkit] Pré-requisitos perdidos:',error));
     try { registerPlaceSheet(); } catch(error) { console.error('[T20 Toolkit] Ficha de domínio e negócio:',error); }
     try { registerFichaSheet(); } catch(error) { console.error('[T20 Toolkit] Ficha modular:',error); }

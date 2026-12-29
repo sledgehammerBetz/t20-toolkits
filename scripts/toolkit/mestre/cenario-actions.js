@@ -3,7 +3,8 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { passDays, usesLeft, spendActorUse } from '../core/events.js';
-import { AGE_COMPLICATIONS, ageComplicationItem } from '../core/table-rules.js';
+import { AGE_COMPLICATIONS } from '../core/table-rules.js';
+import { ageComplicationData, ageOfItem } from '../planner/library-items.js';
 import { isActiveGM } from '../core/socket.js';
 import { rollAsOwner } from '../core/remote-roll.js';
 import { postCard } from '../ui/chat.js';
@@ -113,11 +114,17 @@ export async function createObject(id, opts = {}) {
 
 /* ---------- velhice ---------- */
 
-const ageItems = actor => [...actor.items].filter(i => i.type === 'poder' && i.system?.subtipo === 'Idade');
+/** Complicações de idade da ficha: as do Toolkit (subtipo Idade) e as da Biblioteca soltas à mão, que vêm sem subtipo. */
+const ageItems = actor => [...actor.items].filter(i => i.type === 'poder' && i.system?.tipo === 'complicacao' && (i.system?.subtipo === 'Idade' || AGE_COMPLICATIONS.some(c => c.name === i.name)));
+/** Faixa para a rolagem: a do item de idade de Heróis de Arton ou, sem ele, pela quantidade de complicações. */
+const ageBand = actor => {
+  const bands = [...actor.items].map(ageOfItem).filter(a => a?.rule === 'herois').map(a => a.band);
+  return bands.length ? bands.find(b => ['velho', 'anciao'].includes(b)) ?? '' : ageFrom(ageItems(actor).length);
+};
 
 async function askAge(uuids) {
   const actors = await actorsOf(uuids);
-  const data = await askForm('Morte por velhice', `${actors.map((a, i) => selectField(`a${i}`, a.name, [['', 'Mais novo: não rola'], ['velho', 'Velho (morre com 1)'], ['anciao', 'Ancião (morre com 1 a 3)']], ageFrom(ageItems(a).length))).join('')}${note('No início de cada aventura, um d20. Quem tira o número recebe mais uma complicação de idade nesta aventura e morre no fim dela (Heróis de Arton p. 291).')}`, 'Rolar');
+  const data = await askForm('Morte por velhice', `${actors.map((a, i) => selectField(`a${i}`, a.name, [['', 'Mais novo: não rola'], ['velho', 'Velho (morre com 1)'], ['anciao', 'Ancião (morre com 1 a 3)']], ageBand(a))).join('')}${note('No início de cada aventura, um d20. Quem tira o número recebe mais uma complicação de idade nesta aventura e morre no fim dela (Heróis de Arton p. 291).')}`, 'Rolar');
   return data ? rollAge(actors.map((a, i) => ({ actor: a, band: data[`a${i}`] })).filter(x => x.band)) : null;
 }
 
@@ -131,7 +138,7 @@ export async function rollAge(list) {
     if (!dies) continue;
     const known = new Set(ageItems(actor).map(i => i.name)), pool = AGE_COMPLICATIONS.filter(c => !known.has(c.name));
     const pick = pool[Math.max(0, (await die(`1d${Math.max(1, pool.length)}`)) - 1)];
-    if (pick) await actor.createEmbeddedDocuments('Item', [ageComplicationItem(pick.name)]);
+    if (pick) await actor.createEmbeddedDocuments('Item', [await ageComplicationData(pick.name)]);
     await actor.createEmbeddedDocuments('ActiveEffect', [{ name: 'Última aventura', img: 'icons/svg/tombstone.svg', description: `<p>A velhice chegou: complicação a mais (${escapeHtml(pick?.name ?? 'à escolha do mestre')}) e a morte no fim desta aventura (Heróis de Arton p. 291).</p>`, changes: [], flags: { tormenta20: { onuse: false, durationScene: false }, [MODULE_ID]: { [ADVENTURE_EFFECT]: true } } }]);
     dying.push({ actor, pick: pick?.name ?? '' });
   }
