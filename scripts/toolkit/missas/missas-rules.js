@@ -224,8 +224,5 @@ export function planMissa({ missas = [], participants = [], celebrant = {} } = {
   };
 }
 
-/** Pontos de vida/mana da Missa somados (um efeito por Missa; PV e PM ficam no efeito que os deu). */
-export const sumTemp = (benefits, key) => benefits.reduce((s, b) => s + (Number(b[key]) || 0), 0);
-
 /** Superar as Limitações: o d20 de um teste aceita o +1d6? (primeira rolagem com d20). */
 export const isD20Roll = roll => Number(roll?.dice?.[0]?.faces) === 20;

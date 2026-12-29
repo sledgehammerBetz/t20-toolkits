@@ -76,7 +76,8 @@ export const CORE_RACES = Object.freeze(['Humano', 'Anão', 'Dahllan', 'Elfo', '
 const KNOWN_RACES = [...new Set([...CORE_RACES, ...ANY_GOD_RACES, ...Object.values(DEVOTEES).flatMap(g => g.races ?? [])])];
 const anyGodRace = race => raceInList(race, ANY_GOD_RACES);
 
-export const MUST_BE_DEVOUT = Object.freeze(['Clérigo', 'Druida', 'Paladino']);
+/** Classes com Devoto Fiel: obrigam a ter um deus e dão dois poderes concedidos (Frade: Deuses de Arton p. 38). */
+export const MUST_BE_DEVOUT = Object.freeze(['Clérigo', 'Druida', 'Paladino', 'Frade']);
 
 /** Deuses que a classe pode seguir (Druida: JdA p. 61 + Deuses de Arton p. 24-26; Paladino: JdA p. 82). */
 export const CLASS_GODS = Object.freeze({
@@ -102,7 +103,7 @@ export function altDevotionsFor(classes = []) {
   return Object.keys(ALT_DEVOTIONS).filter(k => names.includes(fold(ALT_DEVOTIONS[k].cls)) && !(k === 'Panteão' && names.includes('cruzado')));
 }
 
-/** Quantos poderes concedidos a devoção dá: 0 sem deus, 2 para clérigo/druida/paladino, 1 para os outros. */
+/** Quantos poderes concedidos a devoção dá: 0 sem deus, 2 para clérigo/druida/paladino/frade, 1 para os outros. */
 export function grantedPowerCount(god, classes = []) {
   if (!god || ALT_DEVOTIONS[god]) return 0;
   if (minorGod(god)) return 1;   // deus menor: um único poder (GdDM p. 3)
@@ -162,6 +163,7 @@ export function devotionCheck({ god, race = '', classes = [], rules = null }) {
   };
   const classCheck = () => {
     if (names.includes(fold('Clérigo'))) return { ok: true, level: 'ok', reason: 'Clérigos podem ser devotos de qualquer deus.' };
+    if (names.includes(fold('Frade'))) return { ok: true, level: 'ok', reason: 'Frades podem ser devotos de qualquer deus.' };
     const cls = g.classes.find(c => names.includes(fold(c)));
     return cls ? { ok: true, level: 'ok', reason: `${cls} pode ser devoto de ${god}.` } : null;
   };
@@ -175,10 +177,10 @@ export function devotionCheck({ god, race = '', classes = [], rules = null }) {
 /** PM no lugar do segundo poder concedido: devoto de deus menor em classe que daria dois (GdDM p. 4). 0 para os outros. */
 export function minorDevoteePm(god, classes = [], level = 1) {
   const g = DEVOTEES[god] ? null : minorGod(god);
-  return g && (mustBeDevout(classes) || classNames(classes).includes('frade')) ? minorGodPm(g, level) : 0;
+  return g && mustBeDevout(classes) ? minorGodPm(g, level) : 0;
 }
 
-/** Classe que obriga a ser devoto (clérigo, druida, paladino — e as variantes delas). */
+/** Classe que obriga a ser devoto (clérigo, druida, paladino, frade — e as variantes delas). */
 export function mustBeDevout(classes = []) {
   if (classes.some(c => fold(c.name) === fold('Usurpador'))) return null;
   const names = classNames(classes);

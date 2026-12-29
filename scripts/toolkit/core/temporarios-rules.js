@@ -11,6 +11,7 @@
  *   fontes anotadas, veio de fora (digitado na ficha, por exemplo) e fica.
  * - Temporário zerado (gasto ou apagado à mão): as fontes daquele recurso saem.
  */
+import { count as int } from './util.js';
 
 export const TEMP_FLAG = 'temporarios';
 export const POOLS = Object.freeze(['pv', 'pm']);
@@ -29,7 +30,6 @@ export const TEMP_EVENTS = Object.freeze({
   tempExpired: 'Fontes de PV/PM temporários venceram (actor, fontes, motivo, antes, depois)'
 });
 
-const int = v => Math.max(0, Math.floor(Number(v) || 0));
 const plain = v => (v && typeof v === 'object' ? v : {});
 
 /** Fontes anotadas no ator como lista. */

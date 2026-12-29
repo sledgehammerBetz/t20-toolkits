@@ -27,7 +27,7 @@ import { forgeCategory, currentUpgrades, forgeProblems, CATEGORIES, MATERIALS } 
 import { baseItemPrice, enchantLabel, upgradeLabel, isSpecificMagic } from '../fabricacao/forja-actions.js';
 import {
   touchesUpgrades, mergedUpgrades, stateOf, repriceUpgrades, priceBreakdown, extrasPrice, BOOK, enchantChanges, automatedEnchants, changesKey,
-  materialChanges, automatedMaterial, materialItemPatch, materialNotes, BREATH_TYPES
+  materialChanges, automatedMaterial, materialItemPatch, materialNotes, BREATH_TYPES, withoutBuiltIn
 } from './melhorias-rules.js';
 
 import { installAtivacoes, itemActivations, postActivations } from './ativacoes.js';
@@ -84,7 +84,10 @@ export function wantedEnchantChanges(item) {
   const enchants = item.flags?.[MODULE_ID]?.piedosaOff ? st.enchants.filter(k => k !== 'merciful') : st.enchants;
   const e = enchantChanges(cat, enchants, { crit: item.system?.criticoM });
   const m = materialChanges(cat, st.material, { breath: breathOf(item) });
-  return { uso: [...e.use, ...m.use], ficha: [...e.actor, ...m.actor] };
+  const uso = [...e.use, ...m.use], ficha = [...e.actor, ...m.actor];
+  if (!isSpecificMagic(item)) return { uso, ficha };
+  const own = { rolls: item.system?.rolls, effects: [...(item.effects ?? [])].filter(fx => !fx.flags?.[MODULE_ID]?.[FX_FLAG] && !fx.flags?.tormenta20?.upgrade) };
+  return { uso: withoutBuiltIn(uso, own), ficha: withoutBuiltIn(ficha, own) };
 }
 
 /* ---------- inovações e melhoria improvisada (Mestre de Armearia, Deuses de Arton) ---------- */

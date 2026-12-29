@@ -1,5 +1,5 @@
 /** Clima, viagem, objetos e morte por velhice — regras puras (JdA p. 239, 267 e 270; Heróis de Arton p. 291). */
-const deep = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v); return Object.freeze(o); };
+import { deepFreeze as deep } from '../core/util.js';
 
 /** `perc` em Percepção, `ranged` em ataques à distância, `hazard`: perigo do Toolkit que vale por rodada. */
 export const WEATHER = deep({

@@ -6,6 +6,7 @@
  * Gambiarras (Aprimorar Bugiganga) e acoplar: no painel da engenhoca que está na mesa.
  */
 import { watchActor } from '../ui/live-refresh.js';
+import { signed } from '../core/util.js';
 import { enrichDescription } from '../ui/enrich.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { SPELL_SCHOOLS, escapeHtml, fold } from '../core/t20.js';
@@ -24,7 +25,6 @@ import { COUPLE_PRICE, coupleBlocker, engenhocaExecution, effectReminders, engen
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
-const signed = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 /** Nome curto das partes da CD (activationDC) nos ladrilhos da bancada. */
 const partLabel = label => (/hoje$/.test(label) ? 'usada hoje' : label.toLowerCase());
 /** Nível de inventor que libera o círculo (o inverso de maxCircle). */

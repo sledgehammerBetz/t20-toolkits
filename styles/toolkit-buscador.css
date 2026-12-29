@@ -122,12 +122,8 @@
 .t20tk-bz-detail h3 { font-family: var(--t20-font-head); font-size: var(--t20-fs-title-s); }
 .t20tk-bz-detail > .t20tk-bz-meta { margin: var(--t20-space-2) 0 0; padding-bottom: var(--t20-space-4); border-bottom: 2px solid var(--t20-border-subtle); font-size: var(--t20-fs-md); }
 .t20tk-bz-detail h4 { margin: var(--t20-space-5) 0 var(--t20-space-2); font-size: var(--t20-fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--t20-accent); }
-.t20tk-bz-reasons { margin: var(--t20-space-4) 0 0; padding: var(--t20-space-3) var(--t20-space-4) var(--t20-space-3) var(--t20-space-6); border-radius: var(--t20-radius); border-left: 4px solid var(--t20-warning); background: var(--t20-bg-surface); font-size: var(--t20-fs-md); }
 .t20tk-bz-description { font-size: var(--t20-fs-md); line-height: 1.55; }
 .t20tk-bz-description p { margin: 0 0 var(--t20-space-3); }
-.t20tk-bz-enh { padding-left: var(--t20-space-5); font-size: var(--t20-fs-md); }
-.t20tk-bz-enh li + li { margin-top: var(--t20-space-2); }
-.t20tk-bz-enh b { color: var(--t20-accent); }
 
 /* ---------- Grimório ---------- */
 
@@ -233,7 +229,6 @@
 
 /* Pílulas e chips */
 .t20tk-pill { display: inline-flex; align-items: center; padding: var(--t20-space-1) var(--t20-space-3); border: 1px solid var(--t20-border-strong); border-radius: var(--t20-radius-pill); background: var(--t20-bg-surface); color: var(--t20-text-primary); font-size: var(--t20-fs-md); font-weight: 700; white-space: nowrap; }
-.t20tk-pills { display: flex; flex-wrap: wrap; gap: var(--t20-space-2); margin-top: var(--t20-space-2); }
 .t20tk-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 var(--t20-space-2); margin-left: var(--t20-space-2); border-radius: var(--t20-radius-pill); background: var(--t20-bg-surface-alt); color: var(--t20-text-secondary); font-size: var(--t20-fs-md); font-weight: 700; }
 .t20tk-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20-space-2); }
 .t20tk-chips-label { font-size: var(--t20-fs-md); font-weight: 700; margin-right: var(--t20-space-1); }
@@ -264,9 +259,6 @@
 .t20tk-card-side .t20tk-ui-button { min-height: 28px; padding: var(--t20-space-2) var(--t20-space-4); }
 
 /* Painel de detalhes: cabeçalho com imagem, métricas, seções que abrem e fecham */
-.t20tk-detail-head { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: var(--t20-space-4); align-items: start; padding-bottom: var(--t20-space-4); border-bottom: 2px solid var(--t20-border-subtle); }
-.t20tk-detail-head img { width: 64px; height: 64px; border-radius: var(--t20-radius); object-fit: cover; }
-.t20tk-detail-head .t20tk-eyebrow { margin: 0 0 var(--t20-space-1); }
 .t20tk-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--t20-space-3); margin: var(--t20-space-4) 0; }
 .t20tk-metric { display: flex; flex-direction: column; gap: var(--t20-space-1); padding: var(--t20-space-3) var(--t20-space-3); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface); }
 .t20tk-metric span { font-size: var(--t20-fs-md); color: var(--t20-text-secondary); }
@@ -280,8 +272,6 @@
 .t20tk-disclosure > summary:hover { background: var(--t20-bg-interactive); }
 .t20tk-disclosure-body { padding: var(--t20-space-2) var(--t20-space-4) var(--t20-space-4); border-top: 1px solid var(--t20-border-subtle); }
 .t20tk-disclosure-body .t20tk-metrics { margin: var(--t20-space-3) 0 0; }
-.t20tk-enh { display: flex; flex-direction: column; gap: var(--t20-space-3); padding-top: var(--t20-space-3); }
-.t20tk-enh-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--t20-space-3); font-size: var(--t20-fs-md); line-height: 1.45; }
 .t20tk-enh-cost { align-self: start; padding: var(--t20-space-1) var(--t20-space-3); border-radius: var(--t20-radius-pill); background: var(--t20-bg-selected); color: var(--t20-accent); font-size: var(--t20-fs-md); font-weight: 700; text-align: center; white-space: nowrap; }
 .t20tk-bz-detail { background: var(--t20-bg-surface-alt); }
 .t20tk-profile-box { margin: 0 var(--t20-pad) var(--t20-space-3); }

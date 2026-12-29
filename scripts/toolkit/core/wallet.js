@@ -12,10 +12,9 @@
  * mesmo; só mudam as moedas que trocam de mão.
  */
 import { getTableRules } from './table-rules.js';
+import { count as n } from './util.js';
 
 export const RATES = Object.freeze({ tc: 1, tp: 10, to: 100 });
-
-const n = v => Math.max(0, Math.floor(Number(v) || 0));
 
 /** Moedas da ficha (só as que a carteira usa). */
 export const coinsOf = actor => {

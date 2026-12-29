@@ -4,6 +4,7 @@
  * janela do sistema; o mestre anota (ação `mestre.estendido`), aplica o dano da falha e o cartão se fecha sozinho.
  */
 import { MODULE_ID } from '../../constants.js';
+import { actorFromUuid as actorOf, actorNow } from '../core/util.js';
 import { escapeHtml, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
@@ -17,8 +18,6 @@ export const EXTENDED_FLAG = 'estendido';
 const PATH = `flags.${MODULE_ID}.==${EXTENDED_FLAG}`;
 const log = error => console.error('[T20 Toolkit] Teste estendido:', error);
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre monta testes estendidos.'); };
-const actorOf = async uuid => { const doc = await fromUuid(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
-const actorNow = uuid => { const doc = globalThis.fromUuidSync?.(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
 
 export const extendedOf = message => { const raw = message?.flags?.[MODULE_ID]?.[EXTENDED_FLAG]; return raw ? normalizeExtended(raw) : null; };
 

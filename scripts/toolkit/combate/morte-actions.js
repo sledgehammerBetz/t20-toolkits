@@ -4,6 +4,7 @@
  * Só vale para personagens. Regras opcionais, desligadas por padrão.
  */
 import { MODULE_ID } from '../../constants.js';
+import { actorFromUuid as actorOf, actorNow } from '../core/util.js';
 import { escapeHtml, actorLevel } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { hookName } from '../core/events-rules.js';
@@ -24,8 +25,6 @@ const DEFY_FLAG = 'morteDesafio';
 /** Opção do update que a própria regra faz (não conta como queda nova). */
 export const OPT = 't20tkMorte';
 const log = error => console.error('[T20 Toolkit] Morte:', error);
-const actorOf = async uuid => { const doc = await fromUuid(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
-const actorNow = uuid => { const doc = globalThis.fromUuidSync?.(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
 const canUse = (actor, user) => !!(user?.isGM || actor?.testUserPermission?.(user, 'OWNER'));
 
 export const stateOf = actor => dyingState(actor?.flags?.[MODULE_ID]?.[DEATH_FLAG], clock().cena);

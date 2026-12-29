@@ -4,6 +4,7 @@
  * Pontos heroicos e vínculos ficam na ficha; a reputação é do grupo e fica no mundo (só o mestre muda).
  */
 import { MODULE_ID } from '../../constants.js';
+import { formData } from '../core/util.js';
 import { actorLevel, escapeHtml, replaceFlag } from '../core/t20.js';
 import { d20Info, hookName } from '../core/events-rules.js';
 import { spendActorUse, usesLeft } from '../core/events.js';
@@ -31,7 +32,6 @@ const rules = () => getTableRules();
 const need = (on, name) => { if (!on) throw new Error(`T20 Toolkit: a regra ${name} está desligada nas Regras da mesa.`); };
 const needGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre faz isso.'); };
 const owned = actor => { if (!actor?.isOwner) throw new Error('T20 Toolkit: escolha um personagem seu.'); return actor; };
-const formData = button => Object.fromEntries(new FormData(button.form));
 
 /* ---------- iniciativa simplificada ---------- */
 

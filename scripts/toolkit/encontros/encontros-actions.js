@@ -4,6 +4,7 @@
  * aplicados na ficha, tesouro pela Tabela 8-1 (reaproveita o Grupo) e XP para os membros do grupo.
  */
 import { MODULE_ID } from '../../constants.js';
+import { num } from '../core/util.js';
 import { fold, escapeHtml } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { readPack, writePack } from '../core/pack-cache.js';
@@ -31,7 +32,7 @@ const ABILITY_PACKS = Object.freeze([
   Object.freeze({ pack: 'dramatis-arton.habilidades-do-bestiario', ids: Object.freeze({ bando: 'ncgWwovDjtNag7OG', 'maior que a morte': 'lHnXVBHFQvgsYJnZ' }) }),
   Object.freeze({ pack: 'bestiario-de-arton.habilidades-do-bestiario', ids: Object.freeze({}) })
 ]);
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
 
 export function registerEncontrosSetting() {
   game.settings.register(MODULE_ID, SETTING, {

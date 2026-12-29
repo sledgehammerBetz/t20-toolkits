@@ -7,12 +7,12 @@
  * Ataques Mirados: −5 em pernas, braços e tronco, −10 na cabeça. Acertou e causou dano: efeito da menor severidade; num
  * crítico, a seguinte (ou o efeito crítico normal naquele local, com as duas regras ligadas).
  */
+import { fold } from '../core/t20.js';
 export const BOOK = Object.freeze({ criticos: 'Heróis de Arton p. 298', mirados: 'Heróis de Arton p. 297', falhas: 'Heróis de Arton p. 300' });
 
 export const PARTS = Object.freeze({ perna: 'Perna', tronco: 'Tronco', braco: 'Braço', cabeca: 'Cabeça' });
 export const DAMAGE_COLUMNS = Object.freeze({ corte: 'corte', impacto: 'impacto', perfuracao: 'perfuração', energia: 'energia' });
 const ENERGY = ['acido', 'eletricidade', 'essencia', 'fogo', 'frio', 'psiquico', 'trevas', 'luz'];
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** Coluna da tabela para os tipos de dano do ataque: o primeiro que a tabela conhece (sem tipo: impacto). */
 export function damageColumn(types = []) {
@@ -37,7 +37,6 @@ export function locationOf(roll, { psychic = false } = {}) {
 export const severityBonus = mult => { const m = Number(mult) || 2; return m >= 5 ? 4 : m === 4 ? 3 : m === 3 ? 2 : 0; };
 /** Linha da tabela (0 a 5) de uma severidade. */
 export const severityRow = n => (n >= 13 ? 5 : n >= 11 ? 4 : n >= 9 ? 3 : n >= 7 ? 2 : n >= 4 ? 1 : 0);
-export const SEVERITY_LABELS = Object.freeze(['1 a 3', '4 a 6', '7 a 8', '9 a 10', '11 a 12', '13 ou mais']);
 
 /**
  * Tabela 4-4. Cada casa é uma lista: 'condicao' ou 'condicao:duração', '*complicação:grau' ou '!texto' (o mestre resolve).
@@ -150,8 +149,6 @@ export const AIMS = Object.freeze({
 });
 
 /* ---------- Falhas Críticas ---------- */
-
-export const FUMBLE_MODES = Object.freeze(['off', 'first', 'all']);
 
 const c = (id, dur = 'cena') => ({ cond: id, dur });
 const pv = (formula, type = '') => ({ pv: formula, type });

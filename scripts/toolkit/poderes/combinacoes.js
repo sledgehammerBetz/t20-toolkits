@@ -9,6 +9,7 @@
  * Contagem na flag `comboState` do lutador (zera quando a cena muda). Regras em combinacoes-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
+import { attackRoll } from '../core/util.js';
 import { escapeHtml, hasPower, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
@@ -84,8 +85,6 @@ function onAbilityDialog(app, html) {
 }
 
 /* ---------- depois do ataque ---------- */
-
-const attackRoll = message => (message?.rolls ?? []).find(r => r?.options?.type === 'attack' || r?.dice?.[0]?.faces === 20) ?? null;
 
 /** Efeito temporário com a marca de duração do Toolkit. */
 async function statusEffectData(statusId, { name, changes = [], until, origin }) {

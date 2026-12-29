@@ -1029,7 +1029,7 @@ const ATLAS_ORIGINS = [
   "name": "Aspirante a herói",
   "region": "Deheon",
   "skills": [],
-  "note": "+1 em um atributo à sua escolha: ajuste na ficha."
+  "note": "+1 em um atributo à sua escolha."
  },
  {
   "name": "Assistente Forense",
@@ -1076,7 +1076,7 @@ const ATLAS_ORIGINS = [
   "name": "Cosmopolita",
   "region": "Valkaria",
   "skills": [],
-  "note": "Escolha um poder geral ou de classe (com 2 níveis na classe) e adicione pela ficha."
+  "note": "Escolha um poder geral ou de classe (com 2 níveis na classe)."
  },
  {
   "name": "Cria da Favela",
@@ -1144,7 +1144,7 @@ const ATLAS_ORIGINS = [
   "name": "Estandarte Vivo",
   "region": "Ermos Púrpuras",
   "skills": [],
-  "note": "Escolha um poder de combate ou da Tormenta e adicione pela ficha."
+  "note": "Escolha um poder de combate ou da Tormenta."
  },
  {
   "name": "Estudante da Academia",
@@ -1403,6 +1403,19 @@ export const ORIGINS = Object.freeze([
   ...ATLAS_ORIGINS.map(o => ({ name: o.name, skills: [], powers: [o.name], items: '', source: 'Atlas de Arton', region: o.region, note: o.note, text: o.text, page: o.page, fixed: { power: o.name, skills: o.skills } })),
   ...DB_ORIGINS.map(o => ({ name: o.name, skills: [], powers: [o.name], items: '', source: 'Dragão Brasil', edition: `Dragão Brasil #${o.issue}`, region: o.region, note: o.note, page: o.page, needsPack: true, fixed: { power: o.name, skills: o.skills } }))
 ]);
+
+/** Origens de benefício fixo que dão um poder à escolha: nome → lista do buscador (powerGroupFilter). */
+export const ORIGIN_POWER_CHOICE = Object.freeze({ 'Cosmopolita': 'geralOuClasse', 'Estandarte Vivo': 'combateOuTormenta' });
+
+/**
+ * Magias que o poder da origem ensina ("aprende e pode lançar X e Y", Sábio Matemático): uuids da frase, na ordem.
+ * Com "ou" ou "escolha" na frase a decisão é do jogador, então nada entra sozinho.
+ */
+export function originSpells(description = '') {
+  const m = /aprende e pode lançar ((?:(?!\.(?:\s|<|$)).)*)/is.exec(String(description).replace(/&nbsp;/g, ' '));
+  if (!m || /\bou\b|escolh/i.test(m[1].replace(/@UUID\[[^\]]*\](?:\{[^}]*\})?/g, ''))) return [];
+  return [...new Set([...m[1].matchAll(/@UUID\[(Compendium\.[\w-]+\.magias\.(?:Item\.)?\w+)\]/g)].map(x => x[1]))];
+}
 
 /** A origem pode ser oferecida? As da Dragão Brasil só com o poder num compêndio ativo (lista de poderes do índice). */
 export const originAvailable = (o, powers = []) => !o?.needsPack || powers.some(p => p.tipo === 'origem' && p.key === fold(o.fixed?.power ?? o.name));

@@ -12,6 +12,7 @@
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
+import { signed as sign } from '../core/util.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { SPELL_SCHOOLS, escapeHtml, fold, actorClasses, actorSpells, plainText } from '../core/t20.js';
@@ -36,7 +37,6 @@ import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const TEST_FLAG = 'usurpadorTeste';
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const showValue = v => (typeof v === 'number' ? sign(v) : String(v));
 const localize = s => (typeof s === 'string' && globalThis.game?.i18n?.localize ? game.i18n.localize(s) : String(s ?? ''));
 /** Efeito "no uso" vale para este item? (flag `items` do sistema: lista de nomes separada por ;) */

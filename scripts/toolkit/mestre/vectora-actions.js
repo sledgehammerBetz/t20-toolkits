@@ -1,5 +1,6 @@
 /** Uma Visita a Vectora pelo Painel do Mestre (regras em vectora-rules.js): encontro do dia, incursões, torneio e audiência. */
 import { MODULE_ID } from '../../constants.js';
+import { formulaBonus as signed, rollTotal as roll } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { rollAsOwner } from '../core/remote-roll.js';
 import { sheetSkills } from '../core/sheet-skills.js';
@@ -10,8 +11,6 @@ import { passDays } from '../core/events.js';
 import { ENCOUNTERS, INCURSIONS, STAY, VECTORIUS, arenaTest, councilTest, exploreClock, incursionOptions, incursionResult, stayCost, vaultTest } from './vectora-rules.js';
 
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre conduz a visita a Vectora.'); };
-const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
-const roll = async formula => (await new Roll(formula).evaluate()).total;
 
 async function teamOf(uuids) {
   const docs = await Promise.all([...new Set(uuids)].map(u => fromUuid(u)));

@@ -26,7 +26,7 @@ const SOURCE_LABEL = { raca: 'Raça', origem: 'Origem', classe: 'Classe', devoca
 /** Fontes que aceitam um texto livre (opcional) dizendo qual foi. */
 const SOURCE_TEXT = { poder: 'Qual poder?', item: 'Qual item?', treino: 'Com quem ou onde?', outro: 'De onde veio?' };
 const TIPO_LABEL = { classe: 'Poder de classe', geral: 'Poder geral', distincao: 'Distinção', concedido: 'Poder concedido', origem: 'Poder de origem', ability: 'Habilidade de classe', racial: 'Habilidade racial', complicacao: 'Complicação' };
-const EXTRA_TYPE = { classe: 'classe', geral: 'geral', concedido: 'concedido', distincao: 'distincao' };
+const EXTRA_TYPE = { classe: 'classe', geral: 'geral', concedido: 'concedido', distincao: 'distincao', origem: 'origem', complicacao: 'complicacao' };
 
 /* ---------- estado ---------- */
 

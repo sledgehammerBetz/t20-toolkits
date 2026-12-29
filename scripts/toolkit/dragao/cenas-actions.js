@@ -1,5 +1,6 @@
 /** Arena, Wyrt, combate naval, acampamento, testes úteis, zonas, alinhamento e montaria na mesa (regras em cenas-rules.js). */
 import { MODULE_ID } from '../../constants.js';
+import { actorFromUuid as doc, formulaBonus as signed } from '../core/util.js';
 import { actorLevel, escapeHtml } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { clock } from '../core/events.js';
@@ -20,9 +21,7 @@ const log = error => console.error('[T20 Toolkit] Cenas:', error);
 const change = ([key, value]) => ({ key, mode: 2, value: String(value), priority: null });
 const total = async formula => (await new Roll(formula).evaluate()).total;
 const find = (state, uuid) => state.parts.find(p => p.uuid === uuid);
-const doc = async uuid => { const d = await fromUuid(uuid); return d?.documentName === 'Actor' ? d : d?.actor ?? null; };
 const alive = state => state.parts.filter(p => !p.out);
-const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
 export const SKILLS = Object.freeze({ acro: 'Acrobacia', ades: 'Adestramento', atle: 'Atletismo', atua: 'Atuação', cava: 'Cavalgar', conh: 'Conhecimento', cura: 'Cura', dipl: 'Diplomacia', enga: 'Enganação', fort: 'Fortitude', furt: 'Furtividade', guer: 'Guerra', inic: 'Iniciativa', inti: 'Intimidação', intu: 'Intuição', inve: 'Investigação', joga: 'Jogatina', ladi: 'Ladinagem', luta: 'Luta', mist: 'Misticismo', nobr: 'Nobreza', ofic: 'Ofício', perc: 'Percepção', pilo: 'Pilotagem', pont: 'Pontaria', refl: 'Reflexos', reli: 'Religião', sobr: 'Sobrevivência', vont: 'Vontade' });
 
 /* ---------- arena ---------- */

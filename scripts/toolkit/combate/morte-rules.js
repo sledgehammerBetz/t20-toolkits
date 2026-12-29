@@ -3,7 +3,6 @@
  * Desafiando a Morte. Regras puras, sem Foundry. Os ganchos ficam em morte-actions.js.
  */
 export const BOOK = Object.freeze({ morte: 'Heróis de Arton p. 300', lesoes: 'Heróis de Arton p. 304', desafio: 'Heróis de Arton p. 297' });
-export const INJURY_MODES = Object.freeze(['off', 'lesao', 'permanente']);
 export const INJURY_PENALTY = -2;
 const int = v => Math.max(0, Math.floor(Number(v)) || 0);
 

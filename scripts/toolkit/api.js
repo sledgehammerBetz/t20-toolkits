@@ -9,6 +9,7 @@
  * Dinheiro: sempre em T$ (pode ter fração: 0,5 = 5 TC). A carteira usa TC, T$ e TO da ficha; TL fica de fora.
  */
 import { MODULE_ID, MODULE_VERSION } from '../constants.js';
+import { fold } from './core/t20.js';
 
 const load = path => import(path);
 const call = (path, name) => async (...args) => (await load(path))[name](...args);
@@ -181,7 +182,6 @@ const requestTest = async (opts = {}) => {
 /* ---------- encontros ---------- */
 
 const E = './encontros/encontros-actions.js';
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 async function savedEncounter(ref) {
   const { saved } = (await load(E)).getStore();
   const enc = saved.find(e => e.id === ref) ?? saved.find(e => fold(e.name) === fold(ref));

@@ -4,6 +4,7 @@
  * para o mestre, a configuração da loja (preços, venda, barganha, vitrine escolhida a dedo).
  */
 import { watchActor } from '../ui/live-refresh.js';
+import { signed as sign } from '../core/util.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
 import { bookList, bookOptions } from '../core/books.js';
@@ -29,7 +30,7 @@ const MAX_ROWS = 300;
 /* Os ícones (ico) são máscaras SVG: as regras .t20tk-ico[data-ico=…] de todos os nomes abaixo estão em styles/toolkit-buscador.css. */
 const VIEW_ICO = { vitrine: 'store', magias: 'wand', aprimorar: 'star', vender: 'coins', balcao: 'users', mestre: 'crown' };
 const CAT_ICO = { '': 'checkc', armas: 'swords', protecao: 'shield', aventura: 'backpack', vestuario: 'user', esoterico: 'wand', alimentacao: 'flame', alquimia: 'flask', municao: 'target', pocoes: 'flask', magicos: 'star', diversos: 'package' };
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
 
 export class LojaApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -381,6 +382,12 @@ export class LojaApp extends ApplicationV2 {
 
   /* ---------- itens superiores ---------- */
 
+  /** Aviso no lugar dos encantos quando o tipo de item os aceita, mas a loja não vende itens mágicos. */
+  #noEnchants(cat, cls = 't20tk-loja-line-note') {
+    if (this.shop.magic || !FORGE_CATS[cat]?.enchant) return '';
+    return `<p class="${cls}" data-no-enchants>${ico('wand')}Sem encantos: esta loja não vende itens mágicos. ${game.user?.isGM ? 'Para oferecer, ligue "Itens mágicos" na aba Mestre.' : 'O mestre pode ligar isso nos ajustes da loja.'}</p>`;
+  }
+
   /** Aprimorar (Figma): itens da bolsa em cartas, melhorias e encantos do item escolhido em linhas e o painel com o preço. */
   #renderUpgrade(info) {
     const hero = { title: 'Melhorias e encantos', subtitle: 'Leve um item da bolsa e pague para receber melhorias ou encantos.' };
@@ -425,6 +432,7 @@ export class LojaApp extends ApplicationV2 {
     const main = `<ol class="t20tk-loja-grid-cards">${cards}</ol>
       <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('hammer')}Melhorias para: ${escapeHtml(r.item.name)}</h4>
       <ol class="t20tk-gr-items">${ups.map(u => row('upgrades', u)).join('')}${matRow}${enchants.map(e => row('enchants', e, ` <span class="t20tk-gr-qty t20tk-loja-circle">${ico('wand')}Encanto</span>`)).join('')}</ol>
+      ${this.#noEnchants(cat)}
       <p class="t20tk-loja-line-note">${ico('alert')}Você paga a diferença entre o preço novo e o antigo (JdA p. 164–167 e 334). Melhorias que o item já tem ficam.</p>`;
     const fresh = { upgrades: pick.upgrades.filter(k => !r.state.upgrades.includes(k)), enchants: pick.enchants.filter(k => !r.state.enchants.includes(k)), material: r.state.material ? '' : pick.material };
     const any = fresh.upgrades.length || fresh.enchants.length || fresh.material;
@@ -456,7 +464,7 @@ export class LojaApp extends ApplicationV2 {
       const bad = problems(pick);
       return `<div class="t20tk-wz-field"><span>Melhorias</span><div class="t20tk-fab-augs">${ups.map(u => box('up', u.key, u.label, pick.upgrades.includes(u.key), before.upgrades.includes(u.key), u.note)).join('')}</div></div>
         ${mats.length ? `<label class="t20tk-pl-field">Material especial <select name="material" ${before.material || !pick.upgrades.includes('specialmaterial') ? 'disabled' : ''}><option value="">—</option>${mats.map(([k, m]) => `<option value="${k}" ${pick.material === k ? 'selected' : ''}>${escapeHtml(m.label)} (+T$ ${materialPrice(k, cat).toLocaleString('pt-BR')})</option>`).join('')}</select></label>` : ''}
-        ${enchants.length ? `<div class="t20tk-wz-field"><span>Encantos</span><div class="t20tk-fab-augs">${enchants.map(e => box('en', e.key, e.label, pick.enchants.includes(e.key), before.enchants.includes(e.key))).join('')}</div></div>` : ''}
+        ${enchants.length ? `<div class="t20tk-wz-field"><span>Encantos</span><div class="t20tk-fab-augs">${enchants.map(e => box('en', e.key, e.label, pick.enchants.includes(e.key), before.enchants.includes(e.key))).join('')}</div></div>` : this.#noEnchants(cat, 't20tk-bz-note')}
         <p>${q ? q.text : 'Escolha ao menos uma melhoria ou encanto.'}</p>
         ${bad.length ? `<p class="t20tk-bz-warn">${bad.map(escapeHtml).join(' ')}</p>` : ''}`;
     };

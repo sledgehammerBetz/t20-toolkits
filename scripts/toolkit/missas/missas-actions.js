@@ -13,9 +13,11 @@
  * Jogador sem mestre conectado: a celebração entra na fila de pedidos do mestre.
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting } from '../core/util.js';
 import { escapeHtml, actorLevel, actorClasses, actorPowers, fold } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall, QueuedRequest } from '../core/socket.js';
 import { hookName } from '../core/events-rules.js';
+import { unlinkedActors } from '../core/scene-actors.js';
 import { clock, registerUseGate, usesLeft, spendActorUse } from '../core/events.js';
 import { allowQueue } from '../mestre/mestre-rules.js';
 import { toTC, canAfford, pay, receive } from '../core/wallet.js';
@@ -36,7 +38,6 @@ const CATHEDRAL_USE = 'missa-catedral';
 const QUIET = { t20tkUndo: true };         // sem o cartão de PV/PM da Mesa
 
 const log = error => console.error('[T20 Toolkit] Missas:', error);
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
 const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
 const num = v => Number(v) || 0;
 
@@ -302,8 +303,7 @@ export const undoMissa = messageId => gmCall('missas.desfazer', { messageId });
 async function sweepMissas() {
   if (!isActiveGM() || setting('condicoesDuracao', true) !== false) return 0;
   const dia = clock().dia;
-  const actors = new Set(game.actors ?? []);
-  for (const s of game.scenes ?? []) for (const t of s.tokens ?? []) if (!t.actorLink && t.actor) actors.add(t.actor);
+  const actors = new Set([...(game.actors ?? []), ...unlinkedActors(data => missaEffects(data).length > 0)]);
   let n = 0;
   for (const a of actors) {
     const ids = missaEffects(a).filter(m => Number(m.effect.flags[MODULE_ID][DAY_FLAG]) <= dia).map(m => m.effect.id);

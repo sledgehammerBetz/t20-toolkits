@@ -4,6 +4,7 @@
  * O ataque é rolado na ficha. Regra opcional, desligada por padrão; precisa de cena com grade quadrada.
  */
 import { MODULE_ID } from '../../constants.js';
+import { actorNow } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { hookName } from '../core/events-rules.js';
@@ -15,7 +16,6 @@ import { BOOK, REASONS, attacksPerRound, canReact, provokes, threatsAt, threatsL
 
 export const OPPORTUNITY_FLAG = 'oportunidade';
 const log = error => console.error('[T20 Toolkit] Ataque de oportunidade:', error);
-const actorNow = uuid => { const doc = globalThis.fromUuidSync?.(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
 const active = () => !!(getTableRules().opportunity && game.combat?.started && canvas?.ready && canvas.grid?.isSquare);
 const maxFor = actor => attacksPerRound({ type: actor?.type, nd: actor?.system?.attributes?.nd });
 

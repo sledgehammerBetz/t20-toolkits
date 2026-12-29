@@ -16,6 +16,8 @@
  * Ganchos e documentos em condicoes/condicoes-actions.js.
  */
 import { periodKey } from '../core/events-rules.js';
+import { fold } from '../core/t20.js';
+import { plural } from '../core/util.js';
 
 export const BOOK = 'JdA, Apêndice: Condições';
 
@@ -95,8 +97,6 @@ export function turnTestPassed(total, cd, natural = null) {
 }
 
 /* ---------- duração ---------- */
-
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** Segundos por unidade de tempo do relógio (rodada de 6 segundos, JdA). */
 export const SECONDS = Object.freeze({ rodada: 6, minuto: 60, hora: 3600, dia: 86400 });
@@ -230,7 +230,6 @@ export function rollSimple(formula, die) {
 
 /* ---------- quanto falta ---------- */
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /**
  * Quanto falta de um efeito, em texto ("faltam 2 rodadas", "até o fim da cena", "mais 3 cenas"). '' = sem fim marcado.
  * `e`: { duration, scene, dia, cena, turno }; `now`: { combat, round, turn, worldTime, dia, cena }.

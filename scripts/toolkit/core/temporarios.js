@@ -12,7 +12,9 @@
  * Opções: temporariosAuto (liga tudo isso), temporariosPadrao (duração de quem não diz: cena, dia ou à mão).
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting, count as int } from './util.js';
 import { hookName } from './events-rules.js';
+import { unlinkedActors } from './scene-actors.js';
 import { clock } from './events.js';
 import { isActiveGM, registerGmAction, gmCall } from './socket.js';
 import { damageParts } from '../ataques/ataques-rules.js';
@@ -27,10 +29,8 @@ const PATH = `flags.${MODULE_ID}.${TEMP_FLAG}.fontes`;
 const OPT = 't20tkTemp';
 
 const log = error => console.error('[T20 Toolkit] Temporários:', error);
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
 const enabled = () => setting(SETTING_AUTO, true) !== false;
 const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
-const int = v => Math.max(0, Math.floor(Number(v) || 0));
 
 /* ---------- configurações ---------- */
 
@@ -132,13 +132,8 @@ export async function clearTemp(actor, pool = null) {
 
 /** Atores com fontes anotadas: os do mundo e os dos tokens não vinculados das cenas. */
 function trackedActors() {
-  const out = new Set();
-  for (const a of game.actors ?? []) if (Object.keys(fontesOf(a)).length) out.add(a);
-  for (const s of game.scenes ?? []) for (const t of s.tokens ?? []) {
-    if (t.actorLink || !t.actor) continue;
-    if (Object.keys(fontesOf(t.actor)).length) out.add(t.actor);
-  }
-  return [...out];
+  const has = data => Object.keys(fontesOf(data)).length > 0;
+  return [...new Set([...(game.actors ?? []), ...unlinkedActors(has)])].filter(has);
 }
 
 /** Mestre: vence as fontes de um motivo em todos os atores. Devolve quantos mudaram. */

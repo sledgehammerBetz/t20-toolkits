@@ -7,7 +7,7 @@
  * - `lasts`: por quanto tempo repetir; `table`: outros perigos sorteados; `check`: teste de perícia no lugar da resistência;
  * - `curse`: maldição { changes, atr, turns, daily, remove }, que vira um efeito na ficha.
  */
-const deep = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v); return Object.freeze(o); };
+import { deepFreeze as deep } from '../core/util.js';
 const save = key => (cd, effect = 'anula') => ({ key, cd, effect });
 const refl = save('refl'), fort = save('fort'), vont = save('vont');
 const METAL = 'Molhado ou de armadura de metal: −5 no teste.';

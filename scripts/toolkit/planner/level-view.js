@@ -430,6 +430,8 @@ const XG_TYPES = [
   { v: 'classe', icon: 'fa-diamond', label: 'Poder de classe', hint: 'de qualquer classe' },
   { v: 'concedido', icon: 'fa-sun', label: 'Poder concedido', hint: 'dado por um deus' },
   { v: 'distincao', icon: 'fa-crown', label: 'Distinção', hint: 'admissão combinada com o mestre', needs: 'distinctions' },
+  { v: 'origem', icon: 'fa-house', label: 'Poder de origem', hint: 'dado pela campanha' },
+  { v: 'complicacao', icon: 'fa-triangle-exclamation', label: 'Complicação', hint: 'além da escolhida na criação', needs: 'complications' },
   { v: 'pericia', icon: 'fa-pen', label: 'Perícia treinada', hint: 'uma perícia nova' },
   { v: 'atributo', icon: 'fa-arrow-up', label: '+1 em atributo', hint: 'soma 1 no valor base' }
 ];

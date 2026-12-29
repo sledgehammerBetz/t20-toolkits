@@ -3,6 +3,7 @@
  * o nome legível. Vale para um personagem ou para todas as janelas, sempre só para este usuário.
  */
 import { actorClasses, escapeHtml } from '../core/t20.js';
+import { icon as icoHTML } from '../core/util.js';
 import { minVeil, paletteFrom, paletteTokens, pickColors } from './cores.js';
 import {
   MY_PRESET, getToolkitTheme, getToolkitPreset, getMyPalette, setMyPalette, presetTokens, themeClasses, themeAttrs, paintTheme
@@ -10,7 +11,6 @@ import {
 import { ZOOM_MAX, getHeader, headerInner, normalizeImage, pickImage, readPixels, setHeader, withImage, withoutImage } from './cabecalho.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const icoHTML = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
 
 export const heightText = y => y < 40 ? 'Mais para cima' : y > 60 ? 'Mais para baixo' : 'No meio';
 

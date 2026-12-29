@@ -34,4 +34,3 @@ export function planOf(entry, classLevel) {
   };
 }
 
-export const ordinal = n => `${n}º`;

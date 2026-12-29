@@ -21,9 +21,9 @@
  */
 
 import { REACTION_CATALOG } from './reacoes-catalogo.js';
+import { num } from '../core/util.js';
 
 export const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 /** Id a partir do nome ("Força dos Penhascos" → "forca-dos-penhascos"). */
 export const slugOf = s => fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'poder';
 
@@ -290,12 +290,6 @@ export function windowEntryFor(entries = [], { kind = '', effectName = '', itemT
   const decision = kind ? entries.find(e => e.janela?.decisao === kind) : null;
   if (decision) return decision.janela.itens.includes(itemType) ? decision : null;
   return entries.find(e => effectMatches(e, effectName)) ?? null;
-}
-
-/** Tira as entradas desligadas (`ativo: false`) e as que elas desligam. */
-export function activeEntries(entries = []) {
-  const off = new Set(entries.filter(e => e.ativo === false).map(e => e.id));
-  return entries.filter(e => e.ativo !== false && !off.has(e.id));
 }
 
 /** PV e PM depois de recuperar, sem passar do máximo (nem tirar quem já está acima). */

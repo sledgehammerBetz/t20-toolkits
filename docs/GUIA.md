@@ -37,6 +37,8 @@ A macro `game.t20Toolkit.open()` abre a ficha do token selecionado ou do seu per
 
 **Criação** em etapas, nesta ordem: classe, raça (e as escolhas da raça), idade, origem, complicação, divindade, atributos, perícias, magias, equipamento e resumo. Cada etapa diz o que falta (em amarelo, ao lado do título) e as listas têm busca e filtros por livro e atributo. Na origem, a busca acha também a perícia ou o poder que ela dá.
 
+**Idade e Aspirante a herói:** com a Biblioteca de Arton 2.5.0 ou mais nova, a idade entra na ficha como item (Criança, Velho…), com os modificadores e os outros efeitos ligados, inclusive o tamanho menor da Criança. As complicações de idade também vêm da Biblioteca, com os efeitos prontos, e Aspirante a herói entra já com o atributo escolhido, como "Aspirante a herói (Força)". Sem a Biblioteca, ou com uma versão antiga, os modificadores são somados na base da ficha. Quando o personagem mudar de faixa, troque o item de idade. Numa ficha criada antes, em que a idade estava na base, basta soltar o item de idade: o Toolkit tira da base o que tinha somado.
+
 ![Planejador, escolha da raça](img/planejador-criacao-raca.webp)
 
 Os atributos seguem o método que o mestre liberou em Regras da mesa (pontos, 4d6 e outros), com o custo de cada ponto e o total já somado com a raça.

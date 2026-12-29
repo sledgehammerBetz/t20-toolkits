@@ -21,6 +21,7 @@
  * Funções puras: as rolagens, a busca de itens e o sorteio nas tabelas do sistema chegam por `deps`.
  */
 import { forgeCategory, materialPrice } from '../fabricacao/forja-rules.js';
+import { fold } from '../core/t20.js';
 
 export const NDS = Object.freeze(['1/4', '1/2', ...Array.from({ length: 20 }, (_, i) => String(i + 1))]);
 export const KINDS = Object.freeze([
@@ -133,7 +134,6 @@ export const SYSTEM_TABLES = Object.freeze({
   acessorio: { menor: 'Acessórios Menores', medio: 'Acessórios Médios', maior: 'Acessórios Maiores' }
 });
 
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const pick = (rows, d) => rows.find(r => d <= r[0]) ?? rows[rows.length - 1];
 
 /** Linha da Tabela 8-1 para o ND (aceita 0.25, '1/4', 3, '3'). */

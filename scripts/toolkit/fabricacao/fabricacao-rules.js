@@ -246,9 +246,6 @@ export function restBonus(effects, moduleId = 't20-toolkit') {
   return { pv, pm, ids };
 }
 
-/** Pontos temporários depois de comer: não somam com os que já tem, fica o maior. */
-export const tempAfter = (current, gain) => Math.max(Number(current) || 0, Number(gain) || 0);
-
 /** Item crafted: nome final e flags. `unstable` = Catalizador Instável (só até o fim da cena). */
 export function craftedName(name, { unstable = false } = {}) {
   return unstable ? `${name} (instável)` : name;

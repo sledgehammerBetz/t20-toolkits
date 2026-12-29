@@ -7,6 +7,7 @@
  * - Histórico de aplicações: as últimas mudanças de PV, PM e efeitos, agrupadas por clique, para o Desfazer geral.
  * - Painel: linhas das criaturas da cena, filtros e o lote (dano, metade, cura, PM).
  */
+import { num } from '../core/util.js';
 
 /** Ganchos t20Toolkit.* desta fase. */
 export const MESTRE_EVENTS = Object.freeze({
@@ -47,7 +48,6 @@ export const queueable = action => Object.hasOwn(QUEUE_ACTIONS, action) || extra
 export const queueLabel = action => QUEUE_ACTIONS[action] ?? extraQueue.get(action) ?? action;
 
 const text = v => String(v ?? '').trim();
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** Fila guardada no usuário: só entradas válidas, mais antigas primeiro. */
 export function normalizeQueue(raw) {

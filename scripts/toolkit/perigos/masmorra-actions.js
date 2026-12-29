@@ -3,6 +3,7 @@
  * o barulho, os segmentos de tempo e a noite de sono. Ferramenta do mestre: só funciona quando ele abre.
  */
 import { MODULE_ID } from '../../constants.js';
+import { actorFromUuid as actorOf } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { endScene } from '../core/events.js';
 import { requestTest } from '../grupo/teste-pedido.js';
@@ -14,7 +15,6 @@ export const DUNGEON_FLAG = 'masmorra';
 const PATH = `flags.${MODULE_ID}.==${DUNGEON_FLAG}`;
 const log = error => console.error('[T20 Toolkit] Masmorra:', error);
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre conduz a masmorra.'); };
-const actorOf = async uuid => { const doc = await fromUuid(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
 export const dungeonOf = message => message?.flags?.[MODULE_ID]?.[DUNGEON_FLAG] ?? null;
 
 /** Posta o cartão da masmorra com as criaturas de `uuids`. Devolve a mensagem. */

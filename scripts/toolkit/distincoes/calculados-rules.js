@@ -1,5 +1,5 @@
 /** Efeitos do sistema que dependem da ficha (ver calculados-actions.js) — regras puras. */
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+import { fold } from '../core/t20.js';
 
 export const DAMAGE_CHOICES = Object.freeze({ acido: 'ácido (terra)', eletricidade: 'eletricidade (ar)', fogo: 'fogo', frio: 'frio (água)', luz: 'luz', trevas: 'trevas' });
 const FOUR = ['acido', 'eletricidade', 'fogo', 'frio'];

@@ -4,6 +4,7 @@
  * Estoque (moedas e itens em comum) e Tesouro (Tabela 8-1 por ND, entregue no estoque ou numa ficha).
  */
 import { ROLES, GOALS } from './papeis-rules.js';
+import { signed as sign } from '../core/util.js';
 import { roleOf, goalOf, chooseRole, openGoal } from './papeis-actions.js';
 import { bondsOf, heroOf, openBonds, openHero, openReputation, reputationList, startSession } from '../dragao/opcionais-actions.js';
 import { indoleOf, indoleSession, openIndole, rewardRoleplay } from '../dragao/indole-actions.js';
@@ -49,7 +50,6 @@ const FEEL_ICO = { respeito: { pos: 'star', neg: 'minus' }, confianca: { pos: 's
 const SKILL_FILTERS = [['todas', 'Todas'], ['treinadas', 'Só treinadas'], ['oficios', 'Ofícios']];
 const joinNames = n => (n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] ?? '');
 const isOficio = r => /^of[ií]cio/i.test(r.label);
-const sign = n =>(n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 const stashItems = s => [...(s?.items ?? [])].filter(i => PHYSICAL_TYPES.includes(i.type));
 

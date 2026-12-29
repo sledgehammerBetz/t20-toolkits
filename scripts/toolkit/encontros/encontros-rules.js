@@ -9,6 +9,7 @@
  *
  * Nada aqui toca no Foundry: o sorteio chega por `rng` (0 ≤ x < 1) para os testes.
  */
+import { fold } from '../core/t20.js';
 
 /* ---------- ND ---------- */
 
@@ -157,8 +158,6 @@ export function encounterXp(entries, { level = 1, characters = 4, outcome = 'vit
 }
 
 /* ---------- tesouro ---------- */
-
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /**
  * Categoria do tesouro a partir do texto livre da ficha: { kind: padrao|metade|dobro|nenhum, extra }.

@@ -4,6 +4,7 @@
  * Toolkit conta os sucessos e aplica o dano e as condições. A Jornada pelos ermos fica em estendido-actions.js.
  */
 import { MODULE_ID } from '../../constants.js';
+import { actorFromUuid as actorOf, actorNow, formulaBonus as signed } from '../core/util.js';
 import { escapeHtml, fold, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { naturalOf } from '../core/system-roll.js';
@@ -20,9 +21,6 @@ export const COMPLEX_FLAG = 'complexo';
 const PATH = `flags.${MODULE_ID}.==${COMPLEX_FLAG}`;
 const log = error => console.error('[T20 Toolkit] Perigo complexo:', error);
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre conduz perigos complexos.'); };
-const actorOf = async uuid => { const doc = await fromUuid(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
-const actorNow = uuid => { const doc = globalThis.fromUuidSync?.(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
-const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
 const d6 = async () => (await new Roll('1d6').evaluate()).total;
 const die = n => Math.floor(CONFIG.Dice.randomUniform() * n) + 1;
 /** CD das ondas: 20 + 1d6 por rodada. */

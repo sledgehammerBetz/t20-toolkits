@@ -16,7 +16,6 @@ import { currentPlace } from '../mestre/lugares-actions.js';
 import { chatFlavor, postCard } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { enabled } from './poderes-actions.js';
-import { setAuraModel } from './aura-modelo.js';
 import { FLAG as AURA_FLAG } from './aura-modelo-rules.js';
 import {
   DISHONOR, DISTINCTION_POWERS, acidDamage, aristocratPM, bringLight, countPowers, helpBonus, magibelicaDC, medicineDice, repairPlan, spillsBowl, wantedPenalty, wynllaDiscount

@@ -3,6 +3,7 @@
  * pontos de vitória, a posição, o evento da rodada e os testes de Guerra dos dois generais.
  */
 import { MODULE_ID } from '../../constants.js';
+import { actorFromUuid as actorOf, formData, formulaBonus as signed } from '../core/util.js';
 import { actorLevel, escapeHtml } from '../core/t20.js';
 import { chatCard, chatRow, postCard } from '../ui/chat.js';
 import { cardButtons, cardLog } from '../mestre/cartao-acoes.js';
@@ -15,10 +16,7 @@ import { BOOK, EVENTS, FACTORS, POSITIONS, SIZES, averageDamage, casualties, clo
 export const BATTLE_FLAG = 'batalha';
 const PATH = `flags.${MODULE_ID}.==${BATTLE_FLAG}`;
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre conduz batalhas.'); };
-const actorOf = async uuid => { const doc = await fromUuid(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
 const actorsOf = async uuids => (await Promise.all(uuids.map(actorOf))).filter(Boolean);
-const formData = button => Object.fromEntries(new FormData(button.form));
-const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
 const warOf = actor => Number(actor?.system?.pericias?.guer?.value) || 0;
 
 export const battleOf = message => { const raw = message?.flags?.[MODULE_ID]?.[BATTLE_FLAG]; return raw ? normalizeBattle(raw) : null; };

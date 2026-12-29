@@ -9,11 +9,11 @@
  * - `track`: o perigo se repete (por dia, rodada...) e o progresso fica na ficha (ver nextTrack).
  */
 import { EVENTS } from './divinos-rules.js';
+import { deepFreeze as deep } from '../core/util.js';
 import { THREAT_EVENTS } from './complexos-ameacas-rules.js';
 import { EMANATION_HAZARDS } from '../encontros/arquetipos-rules.js';
 import { THREAT_TRAPS, THREAT_HAZARDS, THREAT_DISEASES, RED_PHENOMENA, CURSES } from './ameacas-rules.js';
 
-const deep = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v); return Object.freeze(o); };
 const refl = (cd, effect = 'anula') => ({ key: 'refl', cd, effect });
 const fort = (cd, effect = 'anula') => ({ key: 'fort', cd, effect });
 const vont = cd => ({ key: 'vont', cd, effect: 'anula' });

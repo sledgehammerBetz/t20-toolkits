@@ -4,6 +4,7 @@
  * dá para contar, e sai quando a exploração acaba.
  */
 import { MODULE_ID } from '../../constants.js';
+import { formData } from '../core/util.js';
 import { actorLevel, escapeHtml, fold } from '../core/t20.js';
 import { chatCard, postCard, chatRow } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -15,7 +16,6 @@ const PATH = `flags.${MODULE_ID}.==${CARDS_FLAG}`;
 const log = error => console.error('[T20 Toolkit] Masmorra de cartas:', error);
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre conduz a masmorra.'); };
 export const cardsOf = message => message?.flags?.[MODULE_ID]?.[CARDS_FLAG] ?? null;
-const formData = button => Object.fromEntries(new FormData(button.form));
 const d = async sides => (await new Roll(`1d${sides}`).evaluate()).total;
 async function actorsOf(uuids) {
   const out = new Map();

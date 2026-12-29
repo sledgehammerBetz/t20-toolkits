@@ -8,6 +8,25 @@ import { tk, makeActor, cleanup, openApp, clickAndRender, waitFor, compendiumIte
 export function criacaoBatch(context) {
   const { describe, it, assert, before, after } = context;
 
+  describe('Criação: origens de benefício fixo', function () {
+    it('Sábio Matemático ensina as duas magias; com "ou" nada entra sozinho', async () => {
+      const O = await tk('planner/origins.js');
+      const [a, b] = ['lAsj1NrA2J6GbvDi', 'dvq8aLolbWGm7E2Z'].map(id => `Compendium.tormenta20.magias.Item.${id}`);
+      const text = j => `<p>Além disso, aprende e pode lançar @UUID[${a}]{Concentração de Combate} ${j} @UUID[${b}]{Orientação}.</p>`;
+      assert.deepEqual(O.originSpells(text('e')), [a, b]);
+      assert.isEmpty(O.originSpells(text('ou')));
+    });
+
+    it('Cosmopolita e Estandarte Vivo escolhem o poder na criação; Samurai recebe o Código', async () => {
+      const O = await tk('planner/origins.js'), R = await tk('planner/race-choices.js'), P = await tk('planner/planner-rules.js');
+      const pool = name => R.powerGroupFilter(O.ORIGIN_POWER_CHOICE[name]);
+      assert.isTrue(pool('Cosmopolita')({ tipo: 'classe', subtipo: 'Guerreiro' }));
+      assert.isTrue(pool('Estandarte Vivo')({ tipo: 'geral', subtipo: 'tormenta' }));
+      assert.isFalse(pool('Estandarte Vivo')({ tipo: 'geral', subtipo: 'magia' }));
+      assert.include(P.gainsAt('Samurai', 1).gains.map(g => g.item), 'Código do Samurai');
+    });
+  });
+
   describe('Criação: regras do equipamento inicial', function () {
     let G;
     before(async () => { G = await tk('planner/starting-gear.js'); });
@@ -87,6 +106,41 @@ export function criacaoBatch(context) {
 
     it('os itens do kit existem no compêndio do sistema', async () => {
       for (const n of [...G.KIT_ITEMS, ...G.LIGHT_ARMORS, G.HEAVY_START, G.START_SHIELD]) assert.ok(await compendiumItem(n), n);
+    });
+  });
+
+  describe('Criação: idade e Aspirante a herói pela Biblioteca de Arton', function () {
+    this.timeout(60000);
+    let L, app;
+    const creation = { method: 'points', base: { for: 2, des: 1, con: 2, int: 0, sab: 1, car: 0 }, ageRule: 'jda', age: 'velho', origin: 'Aspirante a herói', originAttr: { 'Aspirante a herói': 'con' }, seen: { gear: true } };
+    before(async () => { L = await tk('planner/library-items.js'); });
+    after(async () => { await app?.close(); await cleanup(); });
+
+    it('o bônus entra uma vez só, no item ou na base, e conta nos atributos finais', async () => {
+      const cls = await compendiumItem('Guerreiro', { type: 'classe' });
+      const actor = await makeActor('Aspirante velho');
+      await actor.update({ 'flags.t20-toolkit.plan.creation': { ...creation, cls: cls.uuid } });
+      app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
+      const { applyCreation } = await tk('planner/creation-view.js');
+      const orig = foundry.applications.api.DialogV2.confirm;
+      foundry.applications.api.DialogV2.confirm = async () => true;
+      try { await applyCreation(app); } finally { foundry.applications.api.DialogV2.confirm = orig; }
+      const want = { for: -1, des: -2, con: 0, int: 2, sab: 3, car: 2 };
+      const values = () => Object.fromEntries(Object.keys(want).map(a => [a, actor.system.atributos[a].value]));
+      await waitFor(() => Object.keys(want).every(a => values()[a] === want[a]), { what: 'os atributos finais' }).catch(() => {});
+      assert.deepEqual(values(), want);
+      const hasItem = !!await L.ageItemData('jda', 'velho');
+      assert.equal(actor.items.some(i => L.ageOfItem(i)?.band === 'velho'), hasItem);
+      assert.equal(actor.system.atributos.int.base, hasItem ? 0 : 2);
+    });
+
+    it('ficha antiga, com a idade na base: soltar o item não soma duas vezes', async function () {
+      const data = await L.ageItemData('jda', 'maduro');
+      if (!data) return this.skip();
+      const actor = await makeActor('Maduro antigo', { attrs: { for: -1, des: -1, con: -1, int: 1, sab: 1, car: 1 }, flags: { 't20-toolkit': { creationRules: { ageRule: 'jda', age: 'maduro' } } } });
+      await addItems(actor, [data]);
+      await waitFor(() => actor.system.atributos.int.base === 0, { what: 'a idade sair da base' });
+      assert.deepEqual(['for', 'des', 'con', 'int', 'sab', 'car'].map(a => actor.system.atributos[a].value), [-1, -1, -1, 1, 1, 1]);
     });
   });
 

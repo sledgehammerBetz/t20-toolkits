@@ -3,6 +3,7 @@
  * calcula as outras 13 para o claro e o escuro, sempre dentro do contraste. Só ele vê.
  */
 import { escapeHtml } from '../core/t20.js';
+import { icon as icoHTML } from '../core/util.js';
 import {
   PALETTES, PALETTE_STARTS, SAMPLE_PALETTE, TOKENS, paletteFrom, paletteTokens, accentShift, normalizeHex, hexToHsv, hsvToHex, pickColors
 } from './cores.js';
@@ -10,7 +11,6 @@ import { getToolkitTheme, getToolkitPreset, getMyPalette, setMyPalette, themeCla
 import { getHeader, pickImage, readPixels } from './cabecalho.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const icoHTML = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
 const ROLES = [{ id: 'bg', label: 'Fundo' }, { id: 'accent', label: 'Destaque' }];
 const MODES = [{ id: 'dark', label: 'No escuro' }, { id: 'light', label: 'No claro' }];
 

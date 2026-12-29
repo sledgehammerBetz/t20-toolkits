@@ -3,13 +3,13 @@
  * atores, pela janela Encontros ou pela API. A conta é feita numa ficha só em memória; a original não muda.
  */
 import { MODULE_ID } from '../../constants.js';
+import { num } from '../core/util.js';
 import { fold, escapeHtml, spellCircle } from '../core/t20.js';
 import { postCard } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { RACE_TEMPLATES, raceTemplate, raceOfSheet, racePlan, raceMovement, raceSenses, addFlat, axeDamage } from './raca-rules.js';
 
 const PAGE = 'Guia de NPCs, p. 67–68';
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const meters = v => num(v && typeof v === 'object' ? v.base : v);
 const getP = (o, k) => foundry.utils.getProperty(o, k);
 const setP = (o, k, v) => foundry.utils.setProperty(o, k, v);

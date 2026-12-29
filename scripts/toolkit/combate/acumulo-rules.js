@@ -3,14 +3,19 @@
  *
  * "Efeitos de itens [...] acumulam com os de outras fontes, mas não entre si": de dois itens com o mesmo bônus vale o
  * maior. Dentro de um item, material, melhorias e encantos somam como já vêm calculados. Exceção do livro: o bônus na
- * Defesa de armadura e escudo soma com o de um outro item.
+ * Defesa de armadura e escudo soma com o de um outro item. Os Rubis da Virtude dizem que acumulam e ficam de fora.
  */
+import { num as n } from '../core/util.js';
+import { fold } from '../core/t20.js';
 const ARMOR = ['leve', 'pesada', 'escudo'];
 export const STACK_TYPES = Object.freeze(['arma', 'equipamento']);
 const RD_KEY = /^system\.tracos\.resistencias\.(\w+)\.(?:bonus|value)$/;
 const SKILL_KEY = /^system\.pericias\.\w+\.bonus$/;
 const SAVES = 'system.modificadores.pericias.resistencia';
 const DEFENSE = 'system.attributes.defesa.bonus';
+
+/** Itens cujo texto diz que o bônus se acumula com os outros: Rubis da Virtude ("cumulativos, inclusive com outros rubis"). */
+export const alwaysStacks = (item, effect) => [item?.name, effect?.name].some(n => /^(?:os )?rubis? da virtude\b/.test(fold(n ?? '')));
 
 /** Chave em que o excesso é descontado, ou '' quando os itens podem somar ali. */
 export function stackKey(key, cat = '') {
@@ -61,8 +66,6 @@ export function gearRD(rows = [], { magico = false, prata = false } = {}) {
 }
 
 /* ---------- reduções de PM ---------- */
-
-const n = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /**
  * "Reduções no custo de PM não são cumulativas. Uma habilidade nunca pode ter seu custo reduzido para menos de 1 PM."

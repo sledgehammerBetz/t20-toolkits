@@ -93,7 +93,6 @@ export const campSteps = total => (int(total) < CAMP_DC ? 0 : 1 + Math.floor((in
 
 export const ZONES = o([[1.5, 'Toque'], [6, 'Próxima'], [9, 'Modesta'], [18, 'Mediana'], [30, 'Considerável'], [60, 'Ampla'], [90, 'Longínqua']].map(([max, label]) => o({ max, label })));
 export const zoneOf = meters => ZONES.find(z => (Number(meters) || 0) <= z.max + 0.01)?.label ?? 'Além de tudo';
-export const zoneIndex = meters => { const i = ZONES.findIndex(z => (Number(meters) || 0) <= z.max + 0.01); return i < 0 ? ZONES.length : i; };
 export const zoneRange = meters => { const z = zoneOf(meters); return meters <= 9 ? `${z} (alcance curto)` : meters <= 30 ? `${z} (alcance médio)` : meters <= 90 ? `${z} (alcance longo)` : z; };
 /** Zonas por ação de movimento; correr com Atletismo CD 25 sobe um passo. */
 export const zoneSpeed = meters => (meters <= 6 ? o({ label: 'Lenta', zones: 1 }) : meters <= 12 ? o({ label: 'Média', zones: 2 }) : o({ label: 'Rápida', zones: 3 }));

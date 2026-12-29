@@ -349,6 +349,14 @@ export function planejadorBatch(context) {
       assert.equal(lv('Sckhar', 'Salamandra'), 'ok');
     });
 
+    it('Frade: qualquer deus, obrigatório, e dois poderes concedidos', () => {
+      const frade = [{ name: 'Frade' }];
+      assert.equal(G.mustBeDevout(frade), 'Frade');
+      assert.equal(G.grantedPowerCount('Azgher', frade), 2);
+      assert.equal(G.grantedPowerCount('Azgher', [{ name: 'Guerreiro' }]), 1);
+      assert.equal(G.devotionCheck({ god: 'Khalmyr', race: 'Goblin', classes: frade }).level, 'ok');
+    });
+
     it('deuses menores: 63 deuses (Guia + Gwendolynn, Mauziell e Tibar), um poder, devotos do livro', () => {
       assert.lengthOf(MG.MINOR_GODS, 63);
       const chk0 = (god, race, cls) => G.devotionCheck({ god, race, classes: [{ name: cls }] }).level;

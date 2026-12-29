@@ -25,7 +25,6 @@ export const initiativeOrder = ({ value = 0, character = false, d20 = 1 } = {}) 
 
 /* ---------- sucesso custoso ---------- */
 
-export const COSTLY_MODES = Object.freeze(['off', 'flat', 'tier']);
 /** 3 PM; no modo por patamar, +1 PM por patamar a partir de veterano. */
 export const costlyCost = (level, mode = 'flat') => 3 + (mode === 'tier' ? tier(level) - 1 : 0);
 /** Falhou por 5 ou menos? Sem CD informada, quem decide é o mestre. */

@@ -5,6 +5,7 @@
  * Cada linha tem uma chave (`key`) que diz onde gravar: "poderes.sangue", "combo.<token>", "venenos.<id>",
  * "efeito.<id>", etc. `editState` aplica a correção num estado e devolve o novo.
  */
+import { count as num } from '../core/util.js';
 
 export const HELP = Object.freeze({
   devocao: 'Violar as Obrigações & Restrições zera os PM e prende a recuperação até o dia seguinte; de novo na mesma aventura, até uma penitência de T$ 100 por nível ou uma missão sagrada (JdA p. 96 e 122).',
@@ -16,8 +17,6 @@ export const HELP = Object.freeze({
   magias: 'Magias com duração que este personagem lançou. Encerrar apaga os efeitos e o molde da magia em todos os alvos. Sustentadas pedem 1 PM no início de cada turno.',
   usos: 'Poderes com limite por rodada, cena ou dia: usos gastos no período atual. Zera sozinho quando o período muda; troque o número para corrigir.'
 });
-
-const num = v => Math.max(0, Math.floor(Number(v) || 0));
 
 /** Efeito temporário do Toolkit (não os efeitos de uso fixos dos poderes e da janela). */
 export function isTempEffect(e, moduleId = 't20-toolkit') {

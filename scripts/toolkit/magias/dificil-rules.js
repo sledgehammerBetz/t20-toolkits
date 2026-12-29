@@ -7,10 +7,9 @@
  *   item, nem para o bardo de armadura leve (JdA p. 44).
  * Falhou: a magia se perde e os PM são gastos mesmo assim.
  */
+import { num } from '../core/util.js';
 export const CONDITION_DC = Object.freeze({ ruim: 15, terrivel: 20 });
 export const ARMOR_DC = 20;
-
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /**
  * Testes que a conjuração pede: [{ id, skill, dc, mod, reason }].

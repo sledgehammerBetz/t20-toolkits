@@ -142,9 +142,6 @@ export const dayIndex = (worldTime, secondsPerDay = 86400) => Math.floor((Number
 /** Quantos dias o relógio virou entre dois instantes (negativo quando volta). */
 export const daysCrossed = (before, after, secondsPerDay = 86400) => dayIndex(after, secondsPerDay) - dayIndex(before, secondsPerDay);
 
-/** Períodos dos contadores de uso. */
-export const PERIODS = Object.freeze({ cena: 'cena', dia: 'dia', rodada: 'rodada' });
-
 /**
  * Chave do período em curso. `clock` = { cena, dia, combate, rodada }.
  * Fora de combate, "por rodada" vale como "por cena" (não há rodada para zerar).

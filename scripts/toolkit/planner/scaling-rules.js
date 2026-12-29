@@ -6,6 +6,7 @@
  * (custo em PM ou "aumenta") ficam como estão: valem por uso, não pelo nível.
  * Fórmulas que já leem o nível (@nvl, Esquiva Sagaz, Redução de Dano) não casam com nenhum valor antigo e ficam como estão.
  */
+import { fold } from '../core/t20.js';
 
 /** Valor do rótulo: "Ataque furtivo +2d6" → "2d6"; "Fúria +3" → "3"; "Cura pelas mãos (2d8+2 PV)" → "2d8+2". */
 export function labelValue(label = '') {
@@ -56,7 +57,6 @@ export const SCALING_TARGETS = Object.freeze({
   'cura pelas maos': { rolls: true, effects: [] }
 });
 
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const isAugment = ef => !!ef?.flags?.tormenta20?.aumenta;
 
 function targetFor(name) {

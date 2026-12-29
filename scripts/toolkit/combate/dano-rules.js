@@ -16,6 +16,7 @@
  * rolagem a ignora. Aqui um acerto é uma conta só, sobre uma cópia da RD. Ganchos em dano-actions.js.
  */
 import { fold } from '../core/t20.js';
+import { num } from '../core/util.js';
 import { gearRD } from './acumulo-rules.js';
 
 /** Tipos de dano do sistema (CONFIG.T20.damageTypes), sem "dano" e "perda". */
@@ -43,7 +44,6 @@ export const CONCEALMENT = Object.freeze({ leve: 20, densa: 50, total: 50 });
 export const MAX_MISS = 75;
 
 const HEAL = Object.freeze({ curapv: 'heal', curatpv: 'tempHP', curapm: 'manaGain', curatpm: 'tempMP' });
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const pct = v => Math.max(0, Math.min(100, Math.round(num(v))));
 
 /* ---------- ler a rolagem ---------- */
