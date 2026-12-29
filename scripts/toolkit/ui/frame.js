@@ -22,6 +22,7 @@ export const TOOLS = Object.freeze([
   { id: 'golpe', ico: 'swords', label: 'Golpe Pessoal', group: 'PERSONAGEM' },
   { id: 'missas', ico: 'star', label: 'Missas', group: 'PERSONAGEM' },
   { id: 'amigo', ico: 'paw', label: 'Melhor Amigo', group: 'PERSONAGEM' },
+  { id: 'parceiros', ico: 'handshake', label: 'Parceiros', group: 'PERSONAGEM' },
   { id: 'engenhocas', ico: 'gear', label: 'Engenhocas', group: 'PERSONAGEM' },
   { id: 'fabricacao', ico: 'flask', label: 'Fabricação', group: 'PERSONAGEM' },
   { id: 'automacoes', ico: 'zap', label: 'Automações', group: 'PERSONAGEM' },

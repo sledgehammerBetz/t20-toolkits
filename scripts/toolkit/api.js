@@ -676,6 +676,7 @@ export function apiEntries(base = {}) {
     ['poderes.corrigirDistincoes', dtCorrigir, 'corrigirDistincoes(actor) → confere os poderes, magias, itens e a raça vindos dos compêndios do sistema e corrige o que não bate com o texto: [{ item, texto }].'],
     ['poderes.reagir', rcReagir, "reagir(actor, { trigger: 'danoSofrido', loss: 8 }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido."],
     ['viagem.open', opener('./viagem/viagem-app.js', 'openViagem'), "Viagem e perigos: jornada, perigos em andamento e acampamento. open({ tab: 'perigos' }) abre noutra aba."],
+    ['parceiros.open', opener('./parceiros/parceiros-app.js', 'openParceiros'), 'Parceiros do personagem: quem acompanha, quem ficou na base e o limite.'],
     ['diario.open', opener('./diario/diario-app.js', 'openDiario'), 'Diário da campanha: sessões, pessoas, lugares e pendências.'],
     ['mestre.open', opener('./mestre/mestre-app.js', 'openMestre'), 'Painel do Mestre: todos da cena, lote, ritmo, pedidos e Desfazer.', true],
     ['mestre.criaturas', call(MS, 'panelRows'), 'criaturas() → linhas do painel (tokens da cena e membros do grupo fora dela) com PV, PM, Defesa e condições.'],
