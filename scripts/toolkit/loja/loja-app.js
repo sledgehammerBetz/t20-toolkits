@@ -8,7 +8,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold, SPELL_SCHOOLS } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
 import { CATEGORIES, CATEGORY, SECTORS, buyUnitTC, settle, shopRates, lineAdjText, sellsSpells, filterShopSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
 import { upgradesFor, MATERIALS, materialPrice, CATEGORIES as FORGE_CATS, forgeQuote } from '../fabricacao/forja-rules.js';
@@ -17,6 +17,8 @@ import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cart
   shopSpells, addSpellToCart, extraGoods, addForgeToCart, searchItem, upgradeable, addUpgradeToCart } from './loja-actions.js';
 import { schoolIcon, schoolLine } from '../ui/escolas.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { pickImage } from '../ui/cabecalho.js';
+import { detailHTML, hasMerchant, merchantHTML } from './mercador.js';
 import { offerUndo, mountUndo } from '../ui/undo-toast.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -61,6 +63,8 @@ export class LojaApp extends ApplicationV2 {
       toggleStock: LojaApp.#onToggleStock,
       removeStock: LojaApp.#onRemoveStock,
       forgive: LojaApp.#onForgive,
+      pickGood: LojaApp.#onPickGood,
+      merchantImage: LojaApp.#onMerchantImage,
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: LojaApp.#onOpenSheet
@@ -85,6 +89,7 @@ export class LojaApp extends ApplicationV2 {
     this.allGoods = [...this.goods, ...await extraGoods(this.actor, this.cart, this.goods, this.shop)];
     if (this.ui.view === 'aprimorar' && this.actor) this.forgeables = await upgradeable(this.actor);
     if (this.ui.view === 'magias') this.spells = await shopSpells(this.shop);
+    this.pickedDoc = this.ui.view === 'vitrine' && this.ui.pick ? await fromUuid(this.ui.pick).catch(() => null) : null;
     if (this.ui.view === 'mestre' && game.user?.isGM) this.catalog = await getShopCatalog();
     return {};
   }
@@ -255,7 +260,17 @@ export class LojaApp extends ApplicationV2 {
 
   #renderShop(info) {
     if (!this.goods.length) return `<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">${this.shop.mode === 'vitrine' ? 'A vitrine está vazia. O mestre escolhe os itens na aba Mestre.' : 'Nenhum item com preço nos compêndios.'}</p></div>`;
-    return `<p class="t20tk-loja-label">${this.shop.mode === 'vitrine' ? 'Vitrine' : 'Catálogo'}</p>${this.#filters(this.goods, 'item')}<ol class="t20tk-loja-grid-cards" data-region="results">${this.#renderGoods(info)}</ol>`;
+    return `<p class="t20tk-loja-label">${this.shop.mode === 'vitrine' ? 'Vitrine' : 'Catálogo'}</p>${this.#filters(this.goods, 'item')}<div class="t20tk-loja-floor${hasMerchant(this.shop) ? ' has-merchant' : ''}">${merchantHTML(this.shop, { barganha: this.deal.barganha })}<div class="t20tk-loja-shelf">${this.#renderPicked(info)}<ol class="t20tk-loja-grid-cards" data-region="results">${this.#renderGoods(info)}</ol></div></div>`;
+  }
+
+  /** Item escolhido na vitrine: comparado com o que está em uso, com o botão do balcão. */
+  #renderPicked(info) {
+    const r = this.goods.find(g => g.uuid === this.ui.pick);
+    if (!r) return '';
+    const canBuy = !!this.actor?.isOwner && !(info?.offended && !game.user.isGM), inCart = !!this.cart.buy[r.uuid], unit = buyUnitTC(r.price, this.shop);
+    const act = !canBuy ? '' : inCart ? `<button type="button" class="t20tk-ui-button" data-action="removeLine" data-side="buy" data-key="${escapeHtml(r.uuid)}" data-name="${escapeHtml(r.name)}">${ico('x')}Tirar do balcão</button>`
+      : `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="addBuy" data-uuid="${escapeHtml(r.uuid)}" ${info && info.money < unit ? 'disabled' : ''}>${ico('plus')}${info && info.money < unit ? 'Sem dinheiro' : 'Pôr no balcão'}</button>`;
+    return detailHTML(r, this.pickedDoc, this.actor, { price: unit, act, icon: CAT_ICO[r.category] ?? 'package' });
   }
 
   /** Cartas da vitrine (Figma): ícone em quadro, nome, detalhe, preço e Adicionar (ou No balcão / Sem dinheiro). */
@@ -274,9 +289,9 @@ export class LojaApp extends ApplicationV2 {
         : afford ? `<button type="button" class="t20tk-loja-add" data-action="addBuy" data-uuid="${escapeHtml(r.uuid)}">${ico('plus')}Adicionar</button>`
           : `<span class="t20tk-loja-add is-off">${ico('lock')}Sem dinheiro</span>`;
       const forge = canBuy && this.shop.superior && shopForgeCat(r) ? `<button type="button" class="t20tk-loja-forge" data-action="addForge" data-uuid="${escapeHtml(r.uuid)}" data-tooltip="Superior: com melhorias${this.shop.magic ? ', material especial ou encantos' : ' ou material especial'}" aria-label="Superior">${ico('star')}</button>` : '';
-      return `<li class="t20tk-loja-card${inCart ? ' is-in' : ''}${afford ? '' : ' is-off'}" data-status="${afford ? 'allowed' : 'blocked'}">
+      return `<li class="t20tk-loja-card${r.uuid === this.ui.pick ? ' is-picked' : ''}${inCart ? ' is-in' : ''}${afford ? '' : ' is-off'}" data-status="${afford ? 'allowed' : 'blocked'}">
         <span class="t20tk-loja-card-top"><span class="t20tk-loja-tile">${art ? `<img src="${escapeHtml(r.img)}" alt="">` : ico(CAT_ICO[r.category] ?? 'package')}</span>
-        <span class="t20tk-gr-item-text"><b title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</b><small title="${escapeHtml(meta)}">${escapeHtml(meta)}</small></span>${forge}</span>
+        <span class="t20tk-gr-item-text"><b><button type="button" class="t20tk-loja-name" data-action="pickGood" data-uuid="${escapeHtml(r.uuid)}" title="Ver e comparar ${escapeHtml(r.name)}">${escapeHtml(r.name)}</button></b><small title="${escapeHtml(meta)}">${escapeHtml(meta)}</small></span>${forge}</span>
         <span class="t20tk-loja-card-foot"><span class="t20tk-loja-price">${ico('coins')}${escapeHtml(formatTC(unit))}</span>${act}</span></li>`;
     }).join('');
     return rows.length > MAX_ROWS ? `${html}<li class="t20tk-bz-empty">Mostrando ${MAX_ROWS} de ${rows.length}: refine a busca.</li>` : html;
@@ -601,6 +616,13 @@ export class LojaApp extends ApplicationV2 {
         ${field('scroll', 'Aba Magias', `${toggle('spells', s.spells, s.potions ? '' : 'disabled')}<select name="spellCircle" aria-label="Círculo máximo">${[1, 2, 3, 4, 5].map(c => `<option value="${c}" ${s.spellCircle === c ? 'selected' : ''}>até ${c}º</option>`).join('')}</select>`)}
         ${field('hammer', `Itens superiores${s.magic ? ' e encantos' : ''}`, toggle('superior', s.superior))}
       </ul>
+      <h4 class="t20tk-gr-sidehead">${ico('user')}Quem atende</h4>
+      <ul class="t20tk-gr-kv t20tk-loja-form">
+        ${field('user', 'Nome', `<input type="text" name="merchantName" value="${escapeHtml(s.merchantName)}" placeholder="sem mercador">`)}
+        ${field('hammer', 'Ofício', `<input type="text" name="merchantRole" value="${escapeHtml(s.merchantRole)}">`)}
+        ${field('book2', 'Fala', `<input type="text" name="merchantLine" value="${escapeHtml(s.merchantLine)}">`)}
+        ${field('eye', 'Imagem', `<button type="button" class="t20tk-bz-link" data-action="merchantImage">${s.merchantImg ? 'trocar' : 'escolher'}</button>${s.merchantImg ? '<button type="button" class="t20tk-bz-link" data-action="merchantImage" data-clear="1">tirar</button>' : ''}`)}
+      </ul>
       <p class="t20tk-gr-callout">${ico('eye')}${s.mode === 'vitrine' ? 'Vitrine montada: arraste itens do diretório ou dos compêndios para a lista, ou ponha pelo catálogo. O x tira da vitrine.' : 'Catálogo completo: os jogadores veem todos os itens com preço dos compêndios.'} As mudanças valem na hora.</p>
       ${this.actor?.getFlag?.('t20-toolkit', 'loja')?.offended ? `<p class="t20tk-bz-warn">${escapeHtml(this.actor.name)} ofendeu um negociante.</p><button type="button" class="t20tk-ui-button" data-action="forgive">${ico('undo')}Desfazer a ofensa</button>` : ''}
     </div>`;
@@ -869,6 +891,14 @@ export class LojaApp extends ApplicationV2 {
     } });
   }
 
+  static #onPickGood(event, target) { const u = target.dataset.uuid; this.ui.pick = this.ui.pick === u ? '' : u; this.render(); }
+
+  static async #onMerchantImage(event, target) {
+    if (target.dataset.clear) return setShop({ merchantImg: '' });
+    const path = await pickImage({ current: this.shop.merchantImg });
+    if (path) await setShop({ merchantImg: path });
+  }
+
   static async #onForgive() { if (this.actor) await forgive(this.actor); }
 
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
@@ -882,7 +912,7 @@ export async function openLoja({ actor = null, view = null } = {}) {
     if (view) existing.ui.view = view;
     return reopen(existing);
   }
-  const app = new LojaApp({ actor, view, ...hosted() });
+  const app = new LojaApp({ actor, view, ...hostedWide() });
   await present(app);
   return app;
 }
