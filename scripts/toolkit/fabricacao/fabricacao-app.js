@@ -11,6 +11,7 @@ import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
+import { bookOf, bookList, bookOptions } from '../core/books.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
@@ -76,7 +77,7 @@ export class FabricacaoApp extends ApplicationV2 {
   constructor({ actor = null, view = null, ...options } = {}) {
     super({ id: `t20tk-fabricacao-${actor?.id ?? 'livre'}`, ...options });
     this.actor = actor;
-    this.ui = { view: view ?? 'receitas', kind: '', query: '', forgeCat: '', forgeQuery: '' };
+    this.ui = { view: view ?? 'receitas', kind: '', book: '', query: '', forgeCat: '', forgeBook: '', forgeQuery: '' };
     this.recipes = null;
     this.forgeCatalog = null;
     this.plan = [];
@@ -97,7 +98,7 @@ export class FabricacaoApp extends ApplicationV2 {
 
   rows() {
     const words = searchWords(this.ui.query);
-    return sortByRelevance((this.recipes ?? []).filter(r => (!this.ui.kind || r.kind === this.ui.kind) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.query);
+    return sortByRelevance((this.recipes ?? []).filter(r => (!this.ui.kind || r.kind === this.ui.kind) && (!this.ui.book || bookOf(r) === this.ui.book) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.query);
   }
 
   /* ---------- render ---------- */
@@ -140,12 +141,19 @@ export class FabricacaoApp extends ApplicationV2 {
       <p class="t20tk-bz-note">Na linha de cada receita: Fabricar… faz o teste de Ofício e paga a matéria-prima (um terço do preço); Lista junta várias para fazer de uma vez.</p>`;
   }
 
+  /** Menu "Livro" das Receitas e da Forja. */
+  #bookPick(key, list) {
+    const cur = this.ui[key] ?? '';
+    return cur || bookList(list).length > 1 ? `<label class="t20tk-loja-pick">Livro <select name="fab-${key}" data-fab-book="${key}">${bookOptions(list, cur)}</select></label>` : '';
+  }
+
   #renderRecipes(info) {
     const counts = Object.fromEntries(RECIPE_KINDS.map(k => [k.id, (this.recipes ?? []).filter(r => r.kind === k.id).length]));
     const chip = (value, label, n = null) => `<button type="button" class="t20tk-chip ${this.ui.kind === value ? 'is-on' : ''}" data-action="kind" data-value="${value}">${escapeHtml(label)}${n !== null ? ` <span class="t20tk-count">${n}</span>` : ''}</button>`;
     const filters = `<section class="t20tk-bz-filters">
       <label class="t20tk-search"><span aria-hidden="true"><i class="fa-solid fa-magnifying-glass" inert></i></span><input type="search" data-fab-query value="${escapeHtml(this.ui.query)}" placeholder="Buscar pelo nome ou livro…" aria-label="Buscar receita"></label>
       <div class="t20tk-chips" role="group" aria-label="Tipo">${chip('', 'Todos')}${RECIPE_KINDS.map(k => chip(k.id, k.plural, counts[k.id])).join('')}</div>
+      ${this.#bookPick('book', this.recipes)}
       <span class="t20tk-bz-count" data-fab-count>${this.rows().length} receitas</span>
     </section>`;
     return `${filters}<ol class="t20tk-bz-list" data-region="results">${this.#renderRows(info)}</ol>`;
@@ -202,7 +210,7 @@ export class FabricacaoApp extends ApplicationV2 {
 
   forgeRows() {
     const words = searchWords(this.ui.forgeQuery);
-    return sortByRelevance((this.forgeCatalog ?? []).filter(r => (!this.ui.forgeCat || r.cat === this.ui.forgeCat) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.forgeQuery);
+    return sortByRelevance((this.forgeCatalog ?? []).filter(r => (!this.ui.forgeCat || r.cat === this.ui.forgeCat) && (!this.ui.forgeBook || bookOf(r) === this.ui.forgeBook) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.forgeQuery);
   }
 
   #renderForgeRows(f = this.actor ? forgeInfo(this.actor) : null) {
@@ -250,6 +258,7 @@ export class FabricacaoApp extends ApplicationV2 {
     const filters = `<section class="t20tk-bz-filters">
       <label class="t20tk-search"><span aria-hidden="true"><i class="fa-solid fa-magnifying-glass" inert></i></span><input type="search" data-forge-query value="${escapeHtml(this.ui.forgeQuery)}" placeholder="Buscar pelo nome ou livro…" aria-label="Buscar item"></label>
       <div class="t20tk-chips" role="group" aria-label="Tipo">${chip('', 'Todos')}${Object.values(CATEGORIES).map(c => chip(c.id, c.label, counts[c.id])).join('')}</div>
+      ${this.#bookPick('forgeBook', this.forgeCatalog)}
       <span class="t20tk-bz-count" data-forge-count>${this.forgeRows().length} itens</span>
     </section>`;
     return `${head}<section class="t20tk-fab-section"><h3>Itens da ficha</h3>${ownList}</section>
@@ -440,6 +449,7 @@ export class FabricacaoApp extends ApplicationV2 {
     this.element.querySelector('[data-plan-opts]')?.addEventListener('change', ev => {
       if (ev.target.name in this.planOpts) { this.planOpts[ev.target.name] = ev.target.checked; this.render(); }
     });
+    this.element.querySelectorAll('[data-fab-book]').forEach(s => s.addEventListener('change', () => { this.ui[s.dataset.fabBook] = s.value; this.render(); }));
     const forgeInput = this.element.querySelector('[data-forge-query]');
     let forgeTimer = null;
     forgeInput?.addEventListener('input', ev => {

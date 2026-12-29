@@ -5,12 +5,12 @@
  */
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { escapeHtml, fold, SPELL_SCHOOLS } from '../core/t20.js';
-import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
+import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
+import { bookList, bookOptions } from '../core/books.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
-import { CATEGORIES, CATEGORY, SECTORS, buyUnitTC, settle, shopRates, lineAdjText, sellsSpells, filterShopSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
+import { CATEGORIES, CATEGORY, SECTORS, buyUnitTC, settle, shopRates, lineAdjText, sellsSpells, filterShopSpells, filterShopGoods, SHOP_SORTS, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
 import { upgradesFor, MATERIALS, materialPrice, CATEGORIES as FORGE_CATS, forgeQuote } from '../fabricacao/forja-rules.js';
 import { enchantsFor, enchantLabel } from '../fabricacao/forja-actions.js';
 import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, rollPerkTest, checkout, forgive, toStock,
@@ -70,7 +70,7 @@ export class LojaApp extends ApplicationV2 {
   constructor({ actor = null, view = null, ...options } = {}) {
     super({ id: `t20tk-loja-${actor?.id ?? 'livre'}`, ...options });
     this.actor = actor;
-    this.ui = { view: view ?? 'vitrine', category: '', query: '', circle: 0, spellType: '', spellSchool: '' };
+    this.ui = { view: view ?? 'vitrine', category: '', query: '', book: '', sort: '', circle: 0, spellType: '', spellSchool: '' };
     this.cart = emptyCart();
     this.deal = { barganha: null, contacts: false, smokestone: false, principado: false, quebraGalho: false, nato: 0, natoTotal: null, emporio: false, extra: 0, buyAdj: 0, sellAdj: 0 };
     this.goods = null;
@@ -93,10 +93,9 @@ export class LojaApp extends ApplicationV2 {
 
   /** Itens com a busca e a categoria atuais. A contagem e a lista pedem o mesmo resultado: fica guardado até algo mudar. */
   rows(list = this.goods) {
-    const key = `${this.ui.category}|${this.ui.query}`;
+    const key = [this.ui.category, this.ui.book, this.ui.sort, this.ui.query].join('|');
     if (this._rows?.list === list && this._rows.key === key) return this._rows.out;
-    const words = searchWords(this.ui.query);
-    const out = sortByRelevance((list ?? []).filter(r => (!this.ui.category || r.category === this.ui.category) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.query);
+    const out = filterShopGoods(list, this.ui);
     this._rows = { list, key, out };
     return out;
   }
@@ -250,7 +249,10 @@ export class LojaApp extends ApplicationV2 {
   #filters(list, what) {
     const counts = Object.fromEntries(CATEGORIES.map(c => [c.id, (list ?? []).filter(r => r.category === c.id).length]));
     const chip = (value, label, n = null) => `<button type="button" class="t20tk-gr-filter" data-action="category" data-value="${value}" aria-pressed="${this.ui.category === value}">${ico(CAT_ICO[value] ?? 'package')}${escapeHtml(label)}${n !== null ? ` <span class="t20tk-loja-n">${n}</span>` : ''}</button>`;
-    return `<div class="t20tk-loja-filters" role="group" aria-label="Categoria de ${escapeHtml(what)}">${chip('', 'Todos')}${CATEGORIES.filter(c => counts[c.id]).map(c => chip(c.id, c.label, counts[c.id])).join('')}<span class="t20tk-gr-tabsfill"></span><span class="t20tk-loja-count" data-loja-count>${this.rows(list).length} itens</span></div>`;
+    return `<div class="t20tk-loja-filters" role="group" aria-label="Categoria de ${escapeHtml(what)}">${chip('', 'Todos')}${CATEGORIES.filter(c => counts[c.id]).map(c => chip(c.id, c.label, counts[c.id])).join('')}<span class="t20tk-gr-tabsfill"></span></div>
+      <div class="t20tk-loja-filters">${bookList(list).length > 1 || this.ui.book ? `<label class="t20tk-loja-pick">Livro <select name="shopBook" data-loja-pick="book">${bookOptions(list, this.ui.book)}</select></label>` : ''}
+      <label class="t20tk-loja-pick">Ordenar <select name="shopSort" data-loja-pick="sort">${SHOP_SORTS.map(([v, l]) => `<option value="${v}" ${this.ui.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <span class="t20tk-gr-tabsfill"></span><span class="t20tk-loja-count" data-loja-count>${this.rows(list).length} itens</span></div>`;
   }
 
   #renderShop(info) {
@@ -624,6 +626,7 @@ export class LojaApp extends ApplicationV2 {
     const el = this.element;
     bindRoleButtons(this);
     mountUndo(this);
+    el.querySelectorAll('[data-loja-pick]').forEach(s => s.addEventListener('change', () => { this.ui[s.dataset.lojaPick] = s.value; this.render(); }));
     const input = el.querySelector('[data-loja-query]');
     let timer = null;
     input?.addEventListener('input', ev => {
@@ -685,7 +688,7 @@ export class LojaApp extends ApplicationV2 {
     super._onClose?.(options);
   }
 
-  static #onView(event, target) { this.ui.view = target.dataset.view; this.ui.category = ''; this.ui.query = ''; this.ui.circle = 0; this.ui.spellType = ''; this.ui.spellSchool = ''; this.render(); }
+  static #onView(event, target) { this.ui.view = target.dataset.view; this.ui.category = ''; this.ui.book = ''; this.ui.query = ''; this.ui.circle = 0; this.ui.spellType = ''; this.ui.spellSchool = ''; this.render(); }
   // Clicar de novo no círculo escolhido volta para todos.
   static #onCircle(event, target) { const v = Number(target.dataset.value) || 0; this.ui.circle = this.ui.circle === v ? 0 : v; this.render(); }
   static #onSpellType(event, target) { const v = target.dataset.value; this.ui.spellType = this.ui.spellType === v ? '' : v; this.render(); }

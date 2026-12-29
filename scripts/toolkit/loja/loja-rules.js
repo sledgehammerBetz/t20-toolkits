@@ -33,6 +33,8 @@
  * Quando dois ajustes não se acumulam, vale o melhor para o personagem.
  */
 import { toTC } from '../core/wallet.js';
+import { fold } from '../core/t20.js';
+import { bookOf } from '../core/books.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { typeMatches } from '../core/spells/spell-filter.js';
 import { magicRecipe, augmentTag } from '../fabricacao/fabricacao-rules.js';
@@ -337,6 +339,18 @@ export const sellsSpells = shop => !!shop?.spells && shop?.potions !== false;
 
 /** Chave do balcão de uma magia: tipo, aprimoramentos e UUID. */
 export const spellKey = (uuid, kind, tag = '') => `magia|${kind}|${tag}|${uuid}`;
+
+/** Ordens da vitrine. Sem ordem por preço, vale o nome (e, na busca, o nome mais parecido primeiro). */
+export const SHOP_SORTS = Object.freeze([['', 'Nome'], ['barato', 'Mais barato'], ['caro', 'Mais caro']]);
+
+/** Itens da vitrine com a busca, a categoria, o livro e a ordem escolhidos; vazio não filtra. */
+export function filterShopGoods(goods, { query = '', category = '', book = '', sort = '' } = {}) {
+  const words = searchWords(query);
+  const found = (goods ?? []).filter(r => (!category || r.category === category) && (!book || bookOf(r) === book)
+    && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel))));
+  const out = sortByRelevance(found, query);
+  return sort ? out.sort((a, b) => (sort === 'caro' ? b.price - a.price : a.price - b.price)) : out;
+}
 
 /**
  * Magias da aba com a busca, o círculo, o tipo ('arc' | 'div') e a escola escolhidos; vazio não filtra.

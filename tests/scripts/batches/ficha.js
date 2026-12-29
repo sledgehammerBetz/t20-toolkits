@@ -220,7 +220,7 @@ export function fichaBatch(context) {
 
     it('filtro esconde de verdade as linhas que não batem', () => {
       const r = root();
-      const input = r.querySelector('[data-fc="filter"]');
+      const input = r.querySelector('[data-fc="filter"][data-key="poderes"]');
       input.value = 'golpe';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       const rows = [...r.querySelectorAll('[data-fc-block="poderes"] .t20tk-fc-row')];

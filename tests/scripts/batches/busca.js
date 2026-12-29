@@ -88,6 +88,35 @@ export function buscaBatch(context) {
       assert.notInclude(spellFilterPanel(F.EMPTY_FILTERS, F.filterOptions(spells)), 't20tk-sf-error');
     });
 
+    it('o livro é o mesmo com páginas e jeitos de escrever diferentes', async () => {
+      const K = await tk('core/books.js');
+      for (const [text, name] of [['T20 - Heróis de Arton (pág. 227)', 'Heróis de Arton'], ['Tormenta20 — Edição Jogo do Ano, p. 160', 'Jogo do Ano'], ['Dragão Brasil #219 (pág. 102)', 'Dragão Brasil'],
+        ['Fim dos Tempos Arco 2', 'Fim dos Tempos Arco 2'], ['Marca pag T20, 001', ''], ['', '']]) assert.equal(K.bookName(text), name, text);
+      const list = [{ book: 'T20 - Heróis de Arton (pág. 1)' }, { book: 'Heróis de Arton, p. 9' }, { book: '', packLabel: 'Poções' }];
+      assert.deepEqual(K.bookList(list), [{ name: 'Heróis de Arton', count: 2 }, { name: 'Poções', count: 1 }]);
+      assert.include(K.bookOptions(list, 'Atlas'), 'selected>Atlas (0)', 'o livro escolhido não some do menu');
+    });
+
+    it('Loja: livro e ordem por preço, também durante a busca', async () => {
+      const L = await tk('loja/loja-rules.js');
+      const goods = [['Espada curta', 1000, 'T20 - Heróis de Arton (pág. 1)'], ['Espada', 500, 'Tormenta20 — Edição Jogo do Ano, p. 2'], ['Adaga', 200, 'Tormenta20 — Edição Jogo do Ano, p. 3']]
+        .map(([name, price, book]) => ({ name, key: fold(name), price, book, category: 'armas' }));
+      const list = f => L.filterShopGoods(goods, f).map(g => g.name);
+      assert.deepEqual(list({ book: 'Jogo do Ano' }), ['Espada', 'Adaga']);
+      assert.deepEqual(list({ sort: 'barato' }), ['Adaga', 'Espada', 'Espada curta']);
+      assert.deepEqual(list({ query: 'espada' }), ['Espada', 'Espada curta']);
+      assert.deepEqual(list({ query: 'espada', sort: 'caro' }), ['Espada curta', 'Espada']);
+    });
+
+    it('Encontros: a busca lê o subtipo e o livro', async () => {
+      const E = await tk('encontros/encontros-actions.js');
+      const list = [{ name: 'Ogro', key: 'ogro', nd: '3', subtypeLabels: ['Gigante'], source: 'Ameaças' }, { name: 'Capitão', key: 'capitao', nd: '3', subtypeLabels: ['Humano'], source: 'Dramatis Arton', fonte: 'Guia de NPCs, p. 5' }];
+      const hits = text => E.filterThreats(list, { text }).map(t => t.name);
+      assert.deepEqual(hits('gigante'), ['Ogro']);
+      assert.deepEqual(hits('npcs guia'), ['Capitão']);
+      assert.deepEqual(hits('capitao humano'), ['Capitão']);
+    });
+
     it('Buscador: magia oculta por "Só o que posso aprender" é avisada e pode ser mostrada', async () => {
       const mago = await makeActor('Mago da busca', { attrs: { int: 4 }, items: [classData('Arcanista', 1), itemData('Caminho do Arcanista: Mago')] });
       const app = await openApp(() => game.t20Toolkit.buscador.open({ actor: mago }), { selector: '[data-sf-query]' });

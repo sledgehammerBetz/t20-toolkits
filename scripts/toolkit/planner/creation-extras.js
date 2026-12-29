@@ -170,14 +170,15 @@ export function stepGear(app, cr, age, ui) {
   }
   const f = ui.fstate(app, 'gear');
   const words = searchWords(ui.q('gear'));
-  const rows = sortByRelevance(buyable(idx.gear ?? []).filter(g => matchesWords(words, g.key) && (!f.type || g.type === f.type)), ui.q('gear'));
+  const goods = buyable(idx.gear ?? []);
+  const rows = sortByRelevance(goods.filter(g => matchesWords(words, g.key) && (!f.type || g.type === f.type) && ui.inBook(app, 'gear', g)), ui.q('gear'));
   const list = rows.slice(0, 200).map(g => ui.card({
     img: g.img, name: g.name, sub: `${GEAR_TYPES[g.type] ?? ''} · T$ ${g.price}`, tags: [{ text: g.packLabel }],
     selected: buyList(cr).some(x => x.u === g.uuid), value: g.uuid, kind: 'gearBuy',
     disabled: money === null, reason: 'Role o dinheiro inicial primeiro'
   })).join('');
   const search = `<label class="t20tk-wz-field"><span>Buscar</span><input type="search" name="wzq-gear" data-wzq="gear" value="${escapeHtml(ui.q('gear'))}" placeholder="Nome…"></label>`;
-  return ui.split(`${left}${search}${ui.oneFilter(app, 'gear', 'type', 'Tipo', Object.entries(GEAR_TYPES).map(([value, label]) => ({ value, label })))}`,
+  return ui.split(`${left}${search}${ui.oneFilter(app, 'gear', 'type', 'Tipo', Object.entries(GEAR_TYPES).map(([value, label]) => ({ value, label })))}${ui.bookFilter(app, 'gear', goods)}${ui.clearBtn(app, 'gear')}`,
     `<header class="t20tk-wz-listhead"><span>${rows.length} itens${rows.length > 200 ? ' (mostrando 200: use a busca)' : ''}</span></header><ul class="t20tk-wz-list">${ownCard}${list || '<li class="t20tk-bz-empty">Nada com esse filtro.</li>'}</ul>`);
 }
 
@@ -193,7 +194,7 @@ export function stepSpells(app, cr, spells, ui) {
   const pool = creationSpellPool(spells, profile);
   const f = ui.fstate(app, 'spells');
   const words = searchWords(ui.q('spells'));
-  const rows = sortByRelevance(pool.filter(s => matchesWords(words, s.key) && (!f.school || s.school === f.school) && (!f.only || picks.includes(s.uuid))), ui.q('spells'));
+  const rows = sortByRelevance(pool.filter(s => matchesWords(words, s.key) && (!f.school || s.school === f.school) && (!f.only || picks.includes(s.uuid)) && ui.inBook(app, 'spells', s)), ui.q('spells'));
   const full = picks.length >= profile.known;
   const byUuid = new Map(pool.map(s => [s.uuid, s]));
   const chosen = picks.map(u => byUuid.get(u) ?? (spells ?? []).find(s => s.uuid === u)).filter(Boolean);
@@ -204,6 +205,7 @@ export function stepSpells(app, cr, spells, ui) {
     <label class="t20tk-wz-field"><span>Buscar</span><input type="search" name="wzq-spells" data-wzq="spells" value="${escapeHtml(ui.q('spells'))}" placeholder="Nome…"></label>
     ${ui.oneFilter(app, 'spells', 'school', 'Escola', [...new Set(pool.map(s => s.school))].filter(Boolean).sort().map(v => ({ value: v, label: SPELL_SCHOOLS[v] ?? v })))}
     ${ui.oneFilter(app, 'spells', 'only', 'Mostrar', [{ value: 'picked', label: 'Só as escolhidas' }])}
+    ${ui.bookFilter(app, 'spells', pool)}${ui.clearBtn(app, 'spells')}
     <p class="t20tk-bz-meta">Poderes que dão magias a mais (Conhecimento Mágico e outros) entram depois, no Buscador.</p>`;
   const list = rows.map(s => ui.card({
     img: s.img, name: s.name, sub: [SPELL_TYPES[s.type], SPELL_SCHOOLS[s.school], s.range, s.cost ? `${s.cost} PM` : ''].filter(Boolean).join(' · '),

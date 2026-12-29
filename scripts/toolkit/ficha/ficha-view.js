@@ -248,7 +248,7 @@ export function rowHTML(item, ctx = {}) {
     : '<span class="t20tk-fc-use-gap"></span>';
   const note = spent ? `<p class="t20tk-fc-row-note">${escapeHtml(usesNote(uses))}</p>` : '';
   const open = !!ctx.open?.has?.(item._id);
-  return `<li class="item t20tk-fc-row${open ? ' is-open' : ''}${spent ? ' is-spent' : ''}" data-item-id="${escapeHtml(item._id)}" data-fc-name="${escapeHtml(String(item.name).toLowerCase())}">
+  return `<li class="item t20tk-fc-row${open ? ' is-open' : ''}${spent ? ' is-spent' : ''}" data-item-id="${escapeHtml(item._id)}" data-fc-name="${escapeHtml(`${item.name} ${(spell && SPELL_SCHOOLS[item.system?.escola]) || ''}`.trim().toLowerCase())}">
     <span class="t20tk-fc-grip" aria-hidden="true">⋮⋮</span>
     ${thumbHTML(item)}
     <div class="t20tk-fc-row-main">
@@ -326,6 +326,11 @@ function favoritosHTML(data, ctx) {
   return `<ul class="item-list t20tk-fc-favs">${rows}</ul>`;
 }
 
+/** Campo de busca de um bloco com lista (Poderes, Magias, Inventário) e o aviso de quando nada bate. */
+const filterBox = (id, ctx, label) => `<label class="t20tk-fc-filter">${ico('search')}<input type="search" data-fc="filter" data-key="${id}" placeholder="${label}…" aria-label="${label}" value="${escapeHtml(ctx.filter?.[id] ?? '')}"></label>`;
+const filterNone = text => `<p class="t20tk-fc-empty" data-fc-none hidden>${text}</p>`;
+const filterBar = (id, ctx, label) => `<div class="t20tk-fc-toolbar"><span class="t20tk-fc-spacer"></span>${filterBox(id, ctx, label)}</div>`;
+
 function poderesHTML(data, ctx) {
   const powers = data.actor?.poderes ?? [];
   const g = ctx.layout.grouping;
@@ -341,10 +346,10 @@ function poderesHTML(data, ctx) {
   return `${dupes}<div class="t20tk-fc-toolbar">
       <span class="t20tk-fc-label">Agrupar por</span><div class="t20tk-fc-segs" role="group" aria-label="Agrupar poderes">${seg}</div>
       <span class="t20tk-fc-spacer"></span>${folderTools}
-      <label class="t20tk-fc-filter">${ico('search')}<input type="search" data-fc="filter" placeholder="Filtrar poderes…" aria-label="Filtrar poderes" value="${escapeHtml(ctx.filter)}"></label>
+      ${filterBox('poderes', ctx, 'Filtrar poderes')}
     </div>
     <div class="t20tk-fc-groups">${body}</div>
-    <p class="t20tk-fc-empty" data-fc-none hidden>Nenhum poder com esse nome.</p>
+    ${filterNone('Nenhum poder com esse nome.')}
     ${g === 'pastas' ? '<p class="t20tk-fc-hint">Para trocar um poder de pasta, arraste pelo ⋮⋮ ou use a seta → na linha dele.</p>' : ''}`;
 }
 
@@ -362,7 +367,7 @@ function magiasHTML(data, ctx) {
   const groups = Object.entries(circles).filter(([, c]) => c?.spells?.length)
     .map(([n, c]) => ({ id: `c${n}`, label: `${n}º círculo`, items: c.spells }));
   if (!groups.length) return '<div class="t20tk-fc-card t20tk-fc-emptycard"><p>Nenhuma magia conhecida.</p><small>Use ✎ Editar para adicionar magias à mão.</small></div>';
-  return `${castingHTML(data)}<div class="t20tk-fc-groups">${groups.map(gr => groupHTML(gr, gr.items.map(m => rowHTML(m, ctx)).join(''), { collapsed: ctx.collapsed.has(`m:${gr.id}`) })).join('')}</div>`;
+  return `${castingHTML(data)}${filterBar('magias', ctx, 'Nome ou escola')}<div class="t20tk-fc-groups">${groups.map(gr => groupHTML(gr, gr.items.map(m => rowHTML(m, ctx)).join(''), { collapsed: ctx.collapsed.has(`m:${gr.id}`) })).join('')}</div>${filterNone('Nenhuma magia com esse nome ou escola.')}`;
 }
 
 const legacy = (html, cls = '') => `<div class="t20tk-fc-legacy ${cls}">${html}</div>`;
@@ -382,7 +387,7 @@ export function blockHTML(id, data, ctx, asTab, { dup = false } = {}) {
     case 'favoritos': return sectionWrap(id, favoritosHTML(data, ctx), { count: favItems(data).length || null, dup });
     case 'poderes': return sectionWrap(id, poderesHTML(data, ctx), { title: !asTab });
     case 'magias': return sectionWrap(id, magiasHTML(data, ctx), { title: !asTab });
-    case 'inventario': return sectionWrap(id, legacy(ctx.partial('tormenta20.list-inventory'), 'inventory'), { title: !asTab });
+    case 'inventario': return sectionWrap(id, `${filterBar(id, ctx, 'Filtrar itens')}${legacy(ctx.partial('tormenta20.list-inventory'), 'inventory')}${filterNone('Nenhum item com esse nome.')}`, { title: !asTab });
     case 'proficiencias': return sectionWrap(id, legacy(ctx.partial('tormenta20.traits'), 'traits'));
     case 'diario': return sectionWrap(id, legacy(ctx.partial('tormenta20.journal'), 'journal flexrow'), { title: !asTab });
     case 'efeitos': return sectionWrap(id, legacy(`${ctx.partial('tormenta20.active-effects')}${ctx.partial('tormenta20.modifiers')}`, 'effects'), { title: !asTab });

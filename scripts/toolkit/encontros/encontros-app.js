@@ -29,6 +29,8 @@ const VIEWS = [['montar', 'Montar'], ['salvos', 'Salvos']];
 const ROLE_LABELS = { solo: 'Solo', lackey: 'Lacaio', special: 'Especial' };
 const TIPO_LABELS = { hum: 'Humanoide', mon: 'Monstro', ani: 'Animal', esp: 'Espírito', mor: 'Morto-vivo', con: 'Construto' };
 const LIST_LIMIT = 150;
+/** Filtros da lista de ameaças, vazios. */
+const NO_FILTERS = Object.freeze({ text: '', ndMin: '', ndMax: '', role: '', tipo: '', source: '', env: '', subtipo: '' });
 const opt = (value, label, current) => `<option value="${escapeHtml(value)}" ${String(current) === String(value) ? 'selected' : ''}>${escapeHtml(label)}</option>`;
 
 /* ---------- escolhas do Chefe Final por arquétipo ---------- */
@@ -78,6 +80,7 @@ export class EncontrosApp extends ApplicationV2 {
       load: EncontrosApp.#onLoad,
       remove: EncontrosApp.#onRemoveSaved,
       reindex: EncontrosApp.#onReindex,
+      clearFilters: EncontrosApp.#onClearFilters,
       openThreat: EncontrosApp.#onOpenThreat,
       t20nav: onNavigate,
       theme: onTheme,
@@ -91,7 +94,7 @@ export class EncontrosApp extends ApplicationV2 {
     const party = partyDefaults();
     this.enc = { id: null, name: 'Encontro', entries: [], level: party.level, characters: party.characters };
     this.ui = {
-      view: view ?? 'montar', text: '', ndMin: '', ndMax: '', role: '', tipo: '', source: '', env: '', subtipo: '',
+      view: view ?? 'montar', ...NO_FILTERS,
       target: String(party.level), structure: 'solo', hidden: true, combat: true, treasureMode: 'criatura', outcome: 'vitoria', misses: 0
     };
     this.threats = null;
@@ -132,7 +135,7 @@ export class EncontrosApp extends ApplicationV2 {
     const hits = filterThreats(list, this.ui);
     const shown = hits.slice(0, LIST_LIMIT);
     const filters = `<div class="t20tk-en-filters" data-en-filters>
-      <label class="t20tk-pl-field t20tk-en-text">Buscar <input type="search" name="text" value="${escapeHtml(this.ui.text)}" placeholder="Nome da ameaça"></label>
+      <label class="t20tk-pl-field t20tk-en-text">Buscar <input type="search" name="text" value="${escapeHtml(this.ui.text)}" placeholder="Nome, subtipo ou livro"></label>
       <label class="t20tk-pl-field">ND de <select name="ndMin">${opt('', '—', this.ui.ndMin)}${nds.map(n => opt(n, n, this.ui.ndMin)).join('')}</select></label>
       <label class="t20tk-pl-field">até <select name="ndMax">${opt('', '—', this.ui.ndMax)}${nds.map(n => opt(n, n, this.ui.ndMax)).join('')}</select></label>
       <label class="t20tk-pl-field">Papel <select name="role">${opt('', 'Todos', this.ui.role)}${Object.entries(ROLE_LABELS).map(([k, v]) => opt(k, v, this.ui.role)).join('')}${opt('sem', 'Sem papel', this.ui.role)}</select></label>
@@ -140,6 +143,7 @@ export class EncontrosApp extends ApplicationV2 {
       <label class="t20tk-pl-field">Fonte <select name="source">${opt('', 'Todas', this.ui.source)}${sources.map(s => opt(s, s, this.ui.source)).join('')}</select></label>
       <label class="t20tk-pl-field">Subtipo <select name="subtipo">${opt('', 'Todos', this.ui.subtipo)}${subtypeOptions(this.ui.tipo ? list.filter(t => t.tipo === this.ui.tipo) : list).map(o => opt(o.id, `${o.label} (${o.count})`, this.ui.subtipo)).join('')}</select></label>
       <label class="t20tk-pl-field">Ambiente <select name="env">${opt('', 'Qualquer', this.ui.env)}${ENVIRONMENTS.map(e => opt(e.id, `${e.label} (${e.move === 'swim' ? 'natação' : 'voo'})`, this.ui.env)).join('')}</select></label>
+      ${Object.keys(NO_FILTERS).some(k => this.ui[k]) ? '<button type="button" class="t20tk-bz-link" data-action="clearFilters">Limpar filtros</button>' : ''}
     </div>`;
     const rows = shown.map(t => cardHTML({
       img: t.img, name: t.name, action: 'openThreat', uuid: t.uuid,
@@ -150,7 +154,7 @@ export class EncontrosApp extends ApplicationV2 {
       <h3>Ameaças <span class="t20tk-count">${hits.length}</span> <button type="button" class="t20tk-bz-link" data-action="reindex" title="Ler os compêndios de novo">recarregar</button></h3>
       ${filters}
       ${list.length ? '' : '<p class="t20tk-bz-note">Nenhuma ficha de NPC com ND nos compêndios. Ative o Dramatis Arton ou use o compêndio de ameaças do sistema.</p>'}
-      <ol class="t20tk-bz-list t20tk-en-list">${rows}</ol>
+      <ol class="t20tk-bz-list t20tk-en-list">${rows || (list.length ? '<li class="t20tk-bz-empty">Nenhuma ameaça com esses filtros.</li>' : '')}</ol>
       ${hits.length > LIST_LIMIT ? `<p class="t20tk-bz-note">Mostrando ${LIST_LIMIT} de ${hits.length}. Refine a busca.</p>` : ''}
       <div class="t20tk-loja-drop" data-en-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste fichas de NPC para cá</div>
     </section>`;
@@ -436,6 +440,8 @@ export class EncontrosApp extends ApplicationV2 {
     if (row) { this.enc.id = row.id; ui.notifications.info(`Encontro "${row.name}" salvo.`); }
     this.render();
   }
+
+  static #onClearFilters() { Object.assign(this.ui, NO_FILTERS); this.render(); }
 
   static #onClear() {
     const party = partyDefaults();

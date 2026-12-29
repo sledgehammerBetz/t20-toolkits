@@ -7,12 +7,13 @@
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance, recordText } from '../core/search.js';
+import { bookOf } from '../core/books.js';
 import { prerequisiteText, evaluatePower, isRepeatable } from './planner-rules.js';
 import { getTableRules, retrainStatus } from '../core/table-rules.js';
 import { distinctionChoices } from '../distincoes/distincoes-rules.js';
 import { postCard } from '../ui/chat.js';
 import { powerClassKeys } from '../core/class-levels.js';
-import { powerCard, chipRow, toggleRow, bf, catOf, GENERAL_CATS } from './level-view.js';
+import { powerCard, chipRow, toggleRow, bf, bookField, catOf, GENERAL_CATS } from './level-view.js';
 import { canRedo } from './retro-view.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
@@ -120,12 +121,13 @@ function renderRetrainBrowser(app) {
     && (!f.group || groupOf(p) === f.group)
     && (!words.length || matchesWords(words, recordText(p)))
     && (!f.cat || (p.tipo === 'geral' && catOf(p) === f.cat))
+    && (!f.book || bookOf(p) === f.book)
     && (!f.hideOwned || isRepeatable(p.description) || !app.ownsPower(p.name))), f.q);
   const rows = f.eligible ? found.filter(p => evaluatePower(p, ctx).status !== 'missing') : found;
   const hidden = found.length - rows.length;
   const groups = ['classe', 'geral', 'distincao'].includes(old.system?.tipo)
     ? chipRow('Grupo', 'group', [['', 'Todos'], ['classe', 'De classe'], ['geral', 'Gerais'], ...(getTableRules().distinctions ? [['distincao', 'Distinções']] : [])], f.group) : '';
-  const filters = `${groups}${chipRow('Categoria (poderes gerais)', 'cat', [['', 'Todas'], ...GENERAL_CATS], f.cat)}${toggleRow('Só os que cumpro (pré-requisitos)', 'eligible', f.eligible)}${toggleRow('Ocultar os que já tenho', 'hideOwned', f.hideOwned)}`;
+  const filters = `${groups}${chipRow('Categoria (poderes gerais)', 'cat', [['', 'Todas'], ...GENERAL_CATS], f.cat)}${bookField(pool, f.book)}${toggleRow('Só os que cumpro (pré-requisitos)', 'eligible', f.eligible)}${toggleRow('Ocultar os que já tenho', 'hideOwned', f.hideOwned)}`;
   const list = rows.map(p => powerCard(app, p, ctx, { action: 'rtPick', gain: old.id })).join('');
   return `<div class="t20tk-lv-browser">
     <header class="t20tk-lv-bhead"><button type="button" class="t20tk-ui-button" data-action="lvBack">← Voltar ao ${app.selected}º nível</button><h3>Retreinar ${escapeHtml(old.name)}</h3></header>
@@ -152,7 +154,7 @@ export const RETRAIN_ACTIONS = {
   rtBrowse(event, target) {
     if (!retrainState(this).allowed) return;
     this.browse = { kind: 'retrain', item: target.dataset.item, level: this.selected };
-    this.bf = { q: '', group: '', cat: '', eligible: true, hideOwned: true };
+    this.bf = { q: '', group: '', cat: '', book: '', eligible: true, hideOwned: true };
     this.render();
   },
   async rtPick(event, target) {
