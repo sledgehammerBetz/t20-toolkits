@@ -121,7 +121,7 @@ const devices = actor => [...(actor?.items ?? [])].filter(i => i.flags?.[MODULE_
 async function device(actor) {
   if (devices(actor).length >= DEVICE_MAX) { ui.notifications.warn(`Você já tem ${DEVICE_MAX} aparatos: apague um para obter outro.`); return null; }
   const seen = new Set();
-  const list = [...await getSpellIndex()].filter(s => s.circle === 1 && !seen.has(s.key) && seen.add(s.key)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const list = (await getSpellIndex()).spells.filter(s => s.circle === 1 && !seen.has(s.key) && seen.add(s.key)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   const r = await ask('Receptador das Nuvens', `<p>Um dia nos seus contatos em Vectora.</p><label class="t20tk-pl-field">Magia de 1º círculo <select name="uuid">${options(list.map(s => [s.uuid, s.name]))}</select></label>`, 'Obter');
   const spell = r ? await fromUuid(r.uuid) : null;
   if (!spell) return null;

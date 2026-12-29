@@ -498,7 +498,7 @@ export async function psicografia(actor) {
   if (!info.rights.psicografia && !game.user?.isGM) { ui.notifications.warn('Precisa de Psicografia.'); return null; }
   const known = new Set(sheetSpells(actor).map(s => fold(s.name)));
   const seen = new Set();
-  const list = [...await getSpellIndex()].filter(s => ['div', 'uni'].includes(s.type) && s.circle <= info.rights.divineCircle && !known.has(fold(s.name)) && !seen.has(fold(s.name)) && seen.add(fold(s.name)))
+  const list = (await getSpellIndex()).spells.filter(s => ['div', 'uni'].includes(s.type) && s.circle <= info.rights.divineCircle && !known.has(fold(s.name)) && !seen.has(fold(s.name)) && seen.add(fold(s.name)))
     .sort((a, b) => a.circle - b.circle || a.name.localeCompare(b.name, 'pt-BR'));
   if (!list.length) { ui.notifications.warn('Nenhuma magia divina nos seus círculos fora das que você já conhece.'); return null; }
   const uuid = await DialogV2().wait({

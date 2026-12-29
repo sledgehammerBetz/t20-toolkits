@@ -259,6 +259,13 @@ export function planejadorBatch(context) {
       assert.deepEqual(PW.newlyUnmet(before, after).map(x => x.name), ['B']);
     });
 
+    it('os nomes do índice básico são os mesmos do Planejador (sem baixar os compêndios)', async () => {
+      const S = await tk('core/spell-index.js');
+      const names = new Set(S.powerNames().map(p => p.key));
+      const missing = (await S.getPlannerIndex()).powers.filter(p => !names.has(p.key)).map(p => p.name);
+      assert.deepEqual(missing, []);
+    });
+
     it('baixar a Força abaixo do pedido posta o aviso no chat', async () => {
       actor = await makeActor('Pré-requisito perdido', { attrs: { for: 3 } });
       await actor.createEmbeddedDocuments('Item', [{ name: 'Golpe de Teste', type: 'poder', system: { tipo: 'geral', subtipo: 'combate', description: { value: '<p><b>Pré-requisito:</b> For 2.</p>' } } }]);

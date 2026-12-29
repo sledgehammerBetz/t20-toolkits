@@ -189,6 +189,18 @@ let plannerCache = null;
 /** Habilidades e armas naturais de criaturas (Dramatis Arton e o antigo Bestiário de Arton): não são opções de personagem. */
 export const isCreaturePack = pack => /\.habilidades-do-bestiario$/.test(pack?.collection ?? '');
 
+/**
+ * Nomes dos poderes dos compêndios e da aba Itens: [{ name, key }]. Usa só o índice básico, que o Foundry já carrega ao
+ * entrar no mundo: não baixa nada. Quem precisa da descrição ou do tipo usa getPlannerIndex.
+ */
+export function powerNames(gameRef = globalThis.game) {
+  const names = new Map();
+  const add = e => { if (e.type === 'poder') { const key = fold(e.name); if (!names.has(key)) names.set(key, Object.freeze({ name: e.name, key })); } };
+  for (const pack of spellPacks(gameRef)) if (!isCreaturePack(pack)) for (const e of pack.index ?? []) add(e);
+  for (const item of gameRef?.items ?? []) add(item);
+  return Object.freeze([...names.values()]);
+}
+
 /** Poderes (classe, geral, habilidade de classe), classes, raças e equipamento de todos os compêndios (equipamento do sistema primeiro). */
 export async function getPlannerIndex({ refresh = false, gameRef = globalThis.game } = {}) {
   if (plannerCache && !refresh) return plannerCache;
