@@ -123,6 +123,24 @@ export function temporariosBatch(context) {
       assert.lengthOf(fontes(actor), 0);
     });
 
+    it('token sem vínculo de uma cena que não está aberta também vence', async () => {
+      const { unlinkedActors, someEffect } = await tk('core/scene-actors.js');
+      const scene = await Scene.create({ name: '[Teste] Temporários', width: 1000, height: 1000, grid: { size: 100, distance: 1.5 } });
+      try {
+        const [com, sem] = await scene.createEmbeddedDocuments('Token', [
+          { name: 'Com temporário', actorId: actor.id, actorLink: false, x: 0, y: 0 },
+          { name: 'Sem temporário', actorId: actor.id, actorLink: false, x: 100, y: 0 }
+        ]);
+        await T.grantTemp(com.actor, { id: 'token', nome: 'Token', pv: 6, expira: 'cena' });
+        await com.actor.createEmbeddedDocuments('ActiveEffect', [{ name: 'Efeito do token', img: 'icons/svg/aura.svg' }]);
+        assert.isTrue(someEffect(com._source.delta, e => e.name === 'Efeito do token'), 'o efeito aparece nos dados gravados do token');
+        assert.isFalse(someEffect(sem._source.delta, e => e.name === 'Efeito do token'));
+        assert.isTrue(unlinkedActors(d => someEffect(d, e => e.name === 'Efeito do token')).has(com.actor));
+        await T.sweepTemp('cena');
+        assert.equal(temp(com.actor), 0, 'venceu no fim da cena');
+      } finally { await scene.delete(); }
+    });
+
     it('a ficha mostra o "+N" com as fontes e o botão de limpar', async () => {
       const V = await tk('ficha/ficha-view.js');
       const html = V.headerHTML({ actor: { name: 'X' }, system: { attributes: { pv: { value: 1, max: 2, temp: 3 }, pm: { value: 1, max: 1, temp: 0 } } } },
