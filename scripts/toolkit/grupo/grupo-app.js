@@ -187,7 +187,7 @@ export class GrupoApp extends ApplicationV2 {
       : typeof out === 'object' ? out.chips ?? ''
         : vitalsLabel ? `<span class="t20tk-gr-chip" title="O mestre muda isto em Configurar grupo">${ico('eye')}PV e PM dos colegas: ${escapeHtml(vitalsLabel.toLowerCase())}</span>` : '';
     const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label, icon]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}" aria-selected="${this.ui.view === id}">${ico(icon)}${label}${id === 'membros' ? ` <span class="t20tk-count">${members.length}</span>` : ''}</button>`).join('')}</div>
-      <span class="t20tk-gr-tabsfill"></span>${right}</div>`;
+      <span class="t20tk-gr-tabsfill"></span>${right}<button type="button" class="t20tk-ui-button t20tk-gr-open" data-action="t20nav" data-tool="viagem">${ico('map')}Viagem</button><button type="button" class="t20tk-ui-button t20tk-gr-open" data-action="t20nav" data-tool="diario">${ico('pencil')}Diário</button></div>`;
     // Abas com painel à direita (Figma: 330 de largura, do topo ao rodapé): as abas ficam na coluna do conteúdo.
     const content = typeof out === 'object'
       ? `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${tabs}${out.main}</div><aside class="t20tk-gr-side">${out.side}</aside></div>`

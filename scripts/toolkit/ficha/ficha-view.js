@@ -5,10 +5,11 @@
  */
 import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
 import { plural } from '../ui/components.js';
+import { clockRing } from '../ui/relogio.js';
 import { HEADER_CHOICES, headerBgHTML } from '../ui/cabecalho.js';
 import {
   layoutTabs, blockLabel, FICHA_BLOCKS, GROUPINGS, DENSITIES, hostChoices, groupPowers, powerAction, isActive,
-  powerCost, shortDescription, barPct, ACTION_GROUPS, NO_FOLDER, sideBlocks, spellCasting, usesBadge, usesNote
+  powerCost, shortDescription, barPct, SKILL_VIEWS, skillsByAttr, ACTION_GROUPS, NO_FOLDER, sideBlocks, spellCasting, usesBadge, usesNote
 } from './ficha-rules.js';
 
 /** HTML do texto do item (já enriquecido pelo sistema no getData) limpo pelo Foundry: tira scripts e eventos (onerror…). */
@@ -86,7 +87,7 @@ function condsHTML(conds) {
     const name = escapeHtml(c.name);
     const x = conds.canEdit
       ? `<button type="button" class="t20tk-fc-cond-x" data-fc="cond-remove" data-key="${escapeHtml(c.id)}" data-kind="${c.kind}" aria-label="Tirar ${name}" data-tooltip="Tirar">${ico('x')}</button>` : '';
-    return `<li class="t20tk-fc-cond ${c.good ? 'is-good' : 'is-bad'}">${ico('clock')}<b>${name}</b>${c.dur ? `<span class="t20tk-fc-cond-dur"> · ${escapeHtml(c.dur)}</span>` : ''}${x}</li>`;
+    return `<li class="t20tk-fc-cond ${c.good ? 'is-good' : 'is-bad'}">${c.clock ? clockRing(c.clock) : ico('clock')}<b>${name}</b>${c.dur ? `<span class="t20tk-fc-cond-dur"> · ${escapeHtml(c.dur)}</span>` : ''}${x}</li>`;
   }).join('');
   const add = conds.canEdit ? '<button type="button" class="t20tk-fc-btn is-accent t20tk-fc-cond-add" data-fc="cond-add">+ Condição</button>' : '';
   const empty = !list.length ? '<p class="t20tk-fc-empty">Nenhuma condição.</p>' : '';
@@ -300,9 +301,27 @@ function skillRows(skills, onlyTrained) {
 
 const skillsOnlyTrained = (ctx, asTab) => !asTab && !ctx.showAllSkills;
 
+const ATTR_ICO = { for: 'str', des: 'dex', con: 'heart', int: 'int', sab: 'eye', car: 'sun' };
+
+/** Perícias agrupadas pelo atributo (Figma 528:10245): a caixa do atributo rola o atributo, cada perícia rola o teste. */
+function skillGroupsHTML(data, skills) {
+  const chipOf = s => {
+    const name = escapeHtml(s.label), inner = `${s.locked ? ico('lock') : '<span class="t20tk-fc-dot" aria-hidden="true"></span>'}<span class="t20tk-fc-skill-name">${name}</span><b>${s.locked ? '—' : sign(s.value)}</b>`;
+    return s.locked
+      ? `<li class="t20tk-fc-skill is-locked" data-tooltip="Só com treino">${inner}${sr(', só com treino')}</li>`
+      : `<li class="t20tk-fc-skill${s.treinado ? ' is-trained' : ''}" data-fc="skill" data-key="${escapeHtml(s.key)}" role="button" tabindex="0" data-tooltip="Rolar ${name}">${inner}${sr(s.treinado ? ', treinada' : '')}</li>`;
+  };
+  const rows = skillsByAttr(skills).map(g => `<section class="t20tk-fc-skillgroup" aria-label="${ATTR_NAME[g.id]}">
+      <button type="button" class="t20tk-fc-attr" data-fc="attr" data-key="${g.id}" data-tooltip="Rolar ${ATTR_NAME[g.id]}">${ico(ATTR_ICO[g.id])}${sr('Rolar ')}<b>${sign(data.system?.atributos?.[g.id]?.value)}</b><span>${ATTR_ABBR[g.id]}</span></button>
+      <ul>${g.skills.map(chipOf).join('')}</ul></section>`).join('');
+  return `<p class="t20tk-fc-legend"><span><i class="t20tk-fc-dot is-on"></i>treinada</span><span><i class="t20tk-fc-dot"></i>não treinada</span><span>${ico('lock')}só com treino</span></p>
+    <div class="t20tk-fc-skillgroups">${rows}</div><p class="t20tk-fc-panel-hint">O traço marca perícia que só funciona com treino. Tocar no atributo rola o teste dele.</p>`;
+}
+
 function periciasHTML(data, ctx, asTab) {
   if (ctx.editMode) return `<div class="t20tk-fc-legacy">${ctx.partial('tormenta20.list-skills')}</div>`;
   const all = Array.isArray(data.skills) ? data.skills : [];
+  if (asTab && ctx.layout?.skills === 'atributo') return skillGroupsHTML(data, all.filter(s => s.exibir !== false));
   const only = skillsOnlyTrained(ctx, asTab);
   const rows = skillRows(all, only);
   const toggle = asTab ? '' : `<button type="button" class="t20tk-fc-link" data-fc="all-skills">${only ? 'Ver todas' : 'Só treinadas'}</button>`;
@@ -409,7 +428,7 @@ export function sideHTML(data, ctx) {
 /*  Painel Personalizar                                                   */
 /* ---------------------------------------------------------------------- */
 
-export function panelHTML(layout, { presets = [], preset = 'tormenta20', mode = 'foundry', open = false, header, drawing = null } = {}) {
+export function panelHTML(layout, { presets = [], preset = 'tormenta20', mode = 'foundry', open = false, header, drawing = null, barra = false } = {}) {
   // Meio fundo, meio destaque (Figma 373:16650); `colors` já vem com o claro e o escuro.
   const half = colors => `<span style="background:linear-gradient(90deg, ${colors[0]} 50%, ${colors[1]} 50%)"></span>`;
   const swatches = presets.map(p => `<button type="button" class="t20tk-fc-swatch" data-fc="preset" data-t20-preset="${p.id}" aria-pressed="${p.id === preset}" title="${escapeHtml(p.label)}">
@@ -446,6 +465,10 @@ export function panelHTML(layout, { presets = [], preset = 'tormenta20', mode = 
     <div class="t20tk-fc-hpick">${drawings}<button type="button" class="t20tk-fc-btn" data-fc="header-image">Usar imagem minha</button></div>
     <h4>Layout</h4><p class="t20tk-fc-panel-hint">Arraste pelo ⋮⋮ ou use as setas para reordenar. Cada bloco pode ser uma aba própria ou uma seção dentro de outra aba.</p>
     <ul class="t20tk-fc-layout">${rows}</ul>
+    <h4>Perícias</h4><p class="t20tk-fc-panel-hint">Por atributo usa uma aba só para as perícias.</p>
+    <div class="t20tk-fc-segs" role="group" aria-label="Perícias">${SKILL_VIEWS.map(v => `<button type="button" class="t20tk-fc-seg" data-fc="skill-view" data-value="${v.id}" aria-pressed="${v.id === layout.skills}">${v.label}</button>`).join('')}</div>
+    <h4>Barra do personagem na tela</h4><p class="t20tk-fc-panel-hint">PV, PM, resistências e oito ações, sempre à mão acima das macros.</p>
+    <div class="t20tk-fc-segs" role="group" aria-label="Barra do personagem na tela">${[['0', 'Desligada'], ['1', 'Ligada']].map(([v, l]) => `<button type="button" class="t20tk-fc-seg" data-fc="hud" data-value="${v}" aria-pressed="${(v === '1') === barra}">${l}</button>`).join('')}</div>
     <h4>Densidade</h4><div class="t20tk-fc-segs" role="group" aria-label="Densidade">${dens}</div>
     <div class="t20tk-fc-panel-foot">
       <button type="button" class="t20tk-fc-btn" data-fc="layout-reset">Restaurar padrão</button>

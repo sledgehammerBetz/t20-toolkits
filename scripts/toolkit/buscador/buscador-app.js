@@ -15,7 +15,7 @@ import { refreshCompendiumIndex } from '../core/spell-index.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { t20Label, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox } from '../ui/escolas.js';
 import { sideHead, primary } from '../ui/cenas.js';
@@ -502,7 +502,7 @@ export async function openBuscador({ actor = null, focus = null, focusName = '',
     if (focus) { await existing.focusSpell(focus, focusName); return existing; }
     return reopen(existing);
   }
-  const app = new BuscadorApp({ actor, closeWhenDone, ...hosted() });
+  const app = new BuscadorApp({ actor, closeWhenDone, ...hostedWide() });
   if (focus) {
     await present(app);
     await app.focusSpell(focus, focusName);

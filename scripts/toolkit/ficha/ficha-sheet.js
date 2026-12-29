@@ -12,7 +12,7 @@ import { fold, escapeHtml } from '../core/t20.js';
 import { searchWords, matchesWords } from '../core/search.js';
 import {
   normalizeLayout, DEFAULT_LAYOUT, setBlockMode, setBlockHost, moveBlock, NO_FOLDER, powerFolder, POWER_TYPES,
-  folderName, renameFolder, removeFolder, parseQuick, applyQuick, quickText, spellPlan, effectDuration
+  folderName, renameFolder, removeFolder, parseQuick, applyQuick, quickText, spellPlan
 } from './ficha-rules.js';
 import { fichaHTML } from './ficha-view.js';
 import { duplicateCount, removeDuplicates } from '../planner/duplicates.js';
@@ -28,8 +28,9 @@ import { captureState, restoreState } from '../ui/render.js';
 import { tempLines, clearTemp } from '../core/temporarios.js';
 import { offerUndo, mountUndo } from '../ui/undo-toast.js';
 import { useState, SETTING_USES } from '../poderes/registro.js';
-import { applyCondition, removeCondition, SYSTEM_CONDITIONS, DAY_FLAG, remainingOf } from '../condicoes/condicoes-actions.js';
-import { EXPIRY_FLAG } from '../core/expiry.js';
+import { applyCondition, removeCondition, SYSTEM_CONDITIONS } from '../condicoes/condicoes-actions.js';
+import { timedEffects } from './efeitos-ficha.js';
+import { barraOn, toggleBarra } from '../barra/barra.js';
 import { pmLimit, baseCastCost } from '../magias/magias-rules.js';
 import { defyLimit } from '../combate/morte-actions.js';
 
@@ -272,6 +273,7 @@ export function makeFichaSheet(Base) {
         open: this._fcOpen,
         headerActor: this.actor, header: getHeader(), drawing: presetDrawing(),
         panel: {
+          barra: barraOn(),
           presets: TOOLKIT_PRESETS.map(p => ({ ...p, colors: swatchColors(p.id, ['bg-surface', 'accent']) })), preset: getToolkitPreset(),
           mode: getToolkitThemeChoice() || 'foundry', open: this._fcPanel, header: getHeader(), drawing: presetDrawing()
         }
@@ -324,31 +326,7 @@ export function makeFichaSheet(Base) {
      * Condições e efeitos temporários (melhoria 1): condições do sistema contam como ruins; outros efeitos
      * temporários ativos (Bênção, Escudo da Fé…), como bons. Aprimoramentos de uso (onuse) ficam de fora.
      */
-    _fcConds() {
-      const statuses = new Set(SYSTEM_CONDITIONS);
-      const named = id => { const s = (CONFIG.statusEffects ?? []).find(x => x.id === id); return s?.name ? game.i18n.localize(s.name) : id; };
-      const dur = e => {
-        const left = remainingOf(e);
-        if (left) return left;
-        const d = e._source?.duration ?? e.duration ?? {};
-        return effectDuration({
-          rounds: d.rounds, turns: d.turns, seconds: d.seconds, scene: !!e.flags?.tormenta20?.durationScene,
-          untilTurn: !!e.flags?.[MODULE_ID]?.[EXPIRY_FLAG], dia: e.flags?.[MODULE_ID]?.[DAY_FLAG] ?? null
-        });
-      };
-      const out = [];
-      const seen = new Set();
-      for (const e of this.actor.effects ?? []) {
-        if (e.disabled || e.flags?.tormenta20?.onuse) continue;
-        const ids = [...(e.statuses ?? [])].filter(id => statuses.has(id));
-        if (ids.length) {
-          for (const id of ids) if (!seen.has(id)) { seen.add(id); out.push({ id, kind: 'status', name: named(id), dur: dur(e), good: false }); }
-        } else if (e.isTemporary) {
-          out.push({ id: e.id, kind: 'effect', name: e.name, dur: dur(e), good: true });
-        }
-      }
-      return out;
-    }
+    _fcConds() { return timedEffects(this.actor); }
 
     /**
      * Dano/Cura e Gastar/Recuperar (melhoria 5). `delta` < 0 tira (temporários primeiro), > 0 devolve até o
@@ -588,6 +566,11 @@ export function makeFichaSheet(Base) {
           return set(moveBlock(l, id, before));
         }
         case 'block-mode': return set(setBlockMode(this._fcLayout(), el.closest('[data-fc-lblock]').dataset.fcLblock, el.dataset.value));
+        case 'skill-view': {
+          const next = { ...this._fcLayout(), skills: el.dataset.value };
+          return set(next.skills === 'atributo' ? setBlockMode(next, 'pericias', 'aba') : next);
+        }
+        case 'hud': await toggleBarra(el.dataset.value === '1'); return this.render();
         case 'density': return set({ ...this._fcLayout(), density: el.dataset.value });
         case 'layout-reset': {
           // FM2: restaura na hora e oferece Desfazer por 8 s (Figma "Aviso com Desfazer", 274:94).

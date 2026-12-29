@@ -27,7 +27,9 @@ import {
 } from './usurpador-rules.js';
 import { today } from '../grimorio/grimorio-app.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { sceneHead } from '../ui/cenas.js';
+import { spellRow, schoolIcon, schoolLine } from '../ui/escolas.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
 import { enrichDescription } from '../ui/enrich.js';
 import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
@@ -52,6 +54,7 @@ export class UsurpadorApp extends ApplicationV2 {
     actions: {
       switchView: UsurpadorApp.#onSwitch,
       usurp: UsurpadorApp.#onUsurp,
+      castBorrowed: UsurpadorApp.#onCastBorrowed,
       capture: UsurpadorApp.#onCapture,
       learnPower: UsurpadorApp.#onLearnPower,
       forgetPower: UsurpadorApp.#onForgetPower,
@@ -240,7 +243,7 @@ export class UsurpadorApp extends ApplicationV2 {
 
   async _renderHTML() {
     const c = this.ctxData;
-    const frame = { tool: 'usurpador', extra: 't20tk-us', actor: this.actor, who: c?.profile ? `Usurpador ${c.profile.level} · até ${c.profile.maxCircle}º círculo` : (this.actor ? 'sem a classe Usurpador' : ''), eyebrow: 'Mecânicas especiais', title: 'Usurpador', subtitle: 'Lance magias divinas com Enganação e capture poderes concedidos.' };
+    const frame = { tool: 'usurpador', extra: 't20tk-us t20tk-cn', actor: this.actor, who: c?.profile ? `Usurpador ${c.profile.level} · até ${c.profile.maxCircle}º círculo` : (this.actor ? 'sem a classe Usurpador' : ''), eyebrow: 'Mecânicas especiais', title: 'Usurpador', subtitle: 'Lance magias divinas com Enganação e capture poderes concedidos.' };
     if (!this.actor) return toolFrame(frame, '<p class="t20tk-bz-empty">Abra pela ficha de um Usurpador para lançar magias e capturar poderes.</p>');
     const setup = this.#testSetup();
     const warn = c.profile ? '' : `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}A ficha não tem a classe Usurpador (Heróis de Arton). ${game.user.isGM ? 'Como mestre, você ainda pode usar esta janela.' : ''}</p>`;
@@ -253,7 +256,7 @@ export class UsurpadorApp extends ApplicationV2 {
       <ul class="t20tk-gr-kv">${kv('dice', 'Teste', `${escapeHtml(setup.skill.label)} ${sign(setup.skill.value)}`)}${kv('shield', 'Penalidade de armadura', `${c.armorPenalty} (só em Usurpar)`)}${kv('mana', 'PM', String(c.pm), 'gold')}${c.profile ? kv('star', 'Até o círculo', `${c.profile.maxCircle}º`) : ''}${c.profile && c.profile.level >= 20 ? kv('zap', 'Roubo Divino', 'ativo', 'ok') : ''}</ul>
       <label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" name="holySymbol" ${this.view.holySymbol ? 'checked' : ''}> Símbolo sagrado visível (−5 na Enganação)</label>
       ${warn}
-      ${c.borrowed.length ? `<h4 class="t20tk-gr-sidehead">${ico('book2')}Magias usurpadas</h4><ul class="t20tk-gr-kv">${c.borrowed.map(b => kv('sun', escapeHtml(b.name), 'na ficha')).join('')}</ul><button type="button" class="t20tk-ui-button" data-action="cleanup">${ico('trash')}Remover da ficha</button>` : ''}
+      ${c.borrowed.length ? `<button type="button" class="t20tk-ui-button" data-action="cleanup">${ico('trash')}Remover as usurpadas da ficha</button>` : ''}
       <p class="t20tk-gr-callout">${ico('star')}Poder Capturado: capture o poder concedido de um deus com um teste; se falhar, perde 3 PM (Heróis de Arton p. 40). Use Remover da ficha quando as usurpadas não valerem mais.</p>`;
     const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">
       <button type="button" role="tab" data-action="switchView" data-view="usurpar" aria-pressed="${this.view.tab === 'usurpar'}">${ico('sun')}Usurpar</button>
@@ -262,11 +265,22 @@ export class UsurpadorApp extends ApplicationV2 {
     let body;
     if (this.cast) body = this.#renderCast();
     else if (this.view.tab === 'usurpar') {
-      body = `<div class="t20tk-es-filters">${spellFilterPanel(this.sf, this.sfOptions, { count: this.#countText(), maxCircle: c.profile?.maxCircle ?? 0, packs: this.catalog.packs, placeholder: 'Buscar magia divina…' })}</div>
-        <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('sun')}Magias divinas</h4>
-        <ol class="t20tk-bz-list t20tk-es-list" data-region="results">${this.#renderSpells()}</ol>`;
+      body = `${this.#renderBorrowed()}<div class="t20tk-es-filters">${spellFilterPanel(this.sf, this.sfOptions, { count: this.#countText(), maxCircle: c.profile?.maxCircle ?? 0, packs: this.catalog.packs, placeholder: 'Buscar magia divina…' })}</div>
+        <div class="t20tk-cn-headwrap">${sceneHead('sun', 'Magias divinas')}</div>
+        <ol class="t20tk-cn-spells" data-region="results">${this.#renderSpells()}</ol>`;
     } else body = this.#renderCapture();
     return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-us-col">${tabs}${body}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
+  }
+
+  /** Usurpadas que estão na ficha: cartas com a cor da escola; Lançar abre a janela de conjuração do sistema. */
+  #renderBorrowed() {
+    const list = this.ctxData.borrowed;
+    if (!list.length) return '';
+    return `<div class="t20tk-cn-headwrap">${sceneHead('sun', 'Magias usurpadas', 'na ficha')}</div>
+      <ol class="t20tk-cn-loans">${list.map(s => `<li class="t20tk-cn-loan" data-school="${escapeHtml(s.school ?? '')}">
+        <span class="t20tk-cn-tile">${ico(schoolIcon(s.school))}</span>
+        <span class="t20tk-cn-spell-text"><b>${escapeHtml(s.name)}</b><small>${escapeHtml([schoolLine(s.school, s.type), s.circle ? `${s.circle}º círculo` : ''].filter(Boolean).join(' · '))}</small></span>
+        <button type="button" class="t20tk-ui-button" data-action="castBorrowed" data-id="${escapeHtml(s.id)}" ${this.actor.isOwner ? '' : 'disabled'}>${ico('wand')}Lançar</button></li>`).join('')}</ol>`;
   }
 
   /** Magias divinas até o círculo do Usurpador, com os filtros atuais. */
@@ -289,11 +303,12 @@ export class UsurpadorApp extends ApplicationV2 {
     const setup = this.#testSetup({ holySymbol: this.view.holySymbol, usurp: true });
     return rows.map(s => {
       const dc = usurpDC(s.cost);
-      return cardHTML({
-        img: s.img, name: s.name, status: 'allowed', action: 'openSpell', uuid: s.uuid,
-        metaHtml: `${escapeHtml(SPELL_SCHOOLS[s.school] ?? '')} • ${s.cost ?? '?'} PM • <b>CD ${dc}</b> sem aprimoramentos`,
-        source: s.book || s.packLabel, metaExtra: viaTags(viaOf.get(s.uuid)),
-        side: `<span class="t20tk-pill">${s.circle}º</span><span class="t20tk-bz-status" title="Chance no d20 com ${escapeHtml(setup.skill.label)} ${sign(setup.bonus)}">${chanceOf(dc, setup.bonus)}%</span>${this.actor.isOwner ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="usurp" data-uuid="${s.uuid}">Usurpar…</button>` : ''}`
+      return spellRow({
+        school: s.school, name: s.name, sub: [SPELL_SCHOOLS[s.school], s.book || s.packLabel].filter(Boolean).join(' · '),
+        data: { 'data-action': 'openSpell', 'data-uuid': s.uuid }, status: 'allowed', extraHtml: viaTags(viaOf.get(s.uuid)),
+        title: `Chance no d20 com ${setup.skill.label} ${sign(setup.bonus)}; CD sem aprimoramentos`,
+        cells: [{ text: `${s.circle}º círculo` }, { text: `${s.cost ?? '?'} PM`, tone: 'gold' }, { text: `CD ${dc}` }, { text: `${chanceOf(dc, setup.bonus)}%` }],
+        actHtml: this.actor.isOwner ? `<button type="button" class="t20tk-ui-button" data-action="usurp" data-uuid="${escapeHtml(s.uuid)}">Usurpar…</button>` : ''
       });
     }).join('');
   }
@@ -506,6 +521,8 @@ export class UsurpadorApp extends ApplicationV2 {
 
   static #onSwitch(event, target) { this.view.tab = target.dataset.view; this.cast = null; this.render(); }
   static #onCastBack() { this.cast = null; this.render(); }
+
+  static async #onCastBorrowed(event, target) { await this.actor?.items.get(target.dataset.id)?.roll?.({ configureDialog: true, event }); }
 
   static async #onUsurp(event, target) {
     const spell = this.spellByUuid.get(target.dataset.uuid);
@@ -721,7 +738,7 @@ export async function openUsurpador({ actor = null } = {}) {
   const id = `t20tk-usurpador-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new UsurpadorApp({ actor, ...hosted() });
+  const app = new UsurpadorApp({ actor, ...hostedWide() });
   await present(app);
   return app;
 }

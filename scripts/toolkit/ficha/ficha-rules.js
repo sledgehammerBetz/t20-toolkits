@@ -29,6 +29,9 @@ export const GROUPINGS = Object.freeze([
 export const DENSITIES = Object.freeze([{ id: 'confortavel', label: 'Confortável' }, { id: 'compacta', label: 'Compacta' }]);
 
 /** Layout do Figma: Atributos, Perícias e Favoritos no Resumo; Proficiências no Inventário; o resto em abas. */
+/** Aba Perícias: lista única ou agrupadas pelo atributo (Figma "Duas opções do painel Personalizar"). */
+export const SKILL_VIEWS = Object.freeze([{ id: 'lista', label: 'Lista' }, { id: 'atributo', label: 'Por atributo' }]);
+
 export const DEFAULT_LAYOUT = Object.freeze({
   blocks: Object.freeze([
     { id: 'atributos', mode: 'secao', host: 'resumo' },
@@ -43,6 +46,7 @@ export const DEFAULT_LAYOUT = Object.freeze({
   ].map(Object.freeze)),
   grouping: 'acao',
   density: 'confortavel',
+  skills: 'lista',
   folders: Object.freeze([])
 });
 
@@ -67,6 +71,7 @@ export function normalizeLayout(raw) {
     blocks,
     grouping: GROUPINGS.some(g => g.id === raw.grouping) ? raw.grouping : base.grouping,
     density: DENSITIES.some(d => d.id === raw.density) ? raw.density : base.density,
+    skills: SKILL_VIEWS.some(v => v.id === raw.skills) ? raw.skills : base.skills,
     folders: [...new Set((Array.isArray(raw.folders) ? raw.folders : []).map(f => String(f ?? '').trim()).filter(Boolean))]
   };
 }
@@ -233,7 +238,24 @@ export const SIDE_BLOCKS = Object.freeze(['atributos', 'pericias', 'favoritos'])
 export function sideBlocks(layout) {
   const resumo = layoutTabs(layout)[0].sections;
   const ids = resumo.filter(id => SIDE_BLOCKS.includes(id));
-  return { ids, only: ids.length === resumo.length };
+  const only = ids.length === resumo.length;
+  // Perícias por atributo ocupam a aba; o painel guarda a lista curta das treinadas.
+  if (layout?.skills === 'atributo' && !ids.includes('pericias')) ids.splice(ids.indexOf('atributos') + 1, 0, 'pericias');
+  return { ids, only };
+}
+
+const SKILL_ATTR = Object.freeze({ acro: 'des', ades: 'car', atle: 'for', atua: 'car', cava: 'des', conh: 'int', cura: 'sab', dipl: 'car', enga: 'car', fort: 'con', furt: 'des', guer: 'int', inic: 'des', inti: 'car', intu: 'sab', inve: 'int', joga: 'car', ladi: 'des', luta: 'for', mist: 'int', nobr: 'int', ofic: 'int', perc: 'sab', pilo: 'des', pont: 'des', refl: 'des', reli: 'sab', sobr: 'sab', vont: 'sab' });
+/** Perícias que só funcionam com treino (JdA, cap. 2). */
+const TRAINED_ONLY = new Set(['ades', 'conh', 'guer', 'joga', 'ladi', 'mist', 'nobr', 'ofic', 'pilo', 'reli']);
+
+/** Perícias agrupadas pelo atributo em uso: [{ id, skills: [{ ...s, locked }] }]. Sem atributo conhecido, entram em Inteligência (Ofícios). */
+export function skillsByAttr(skills = []) {
+  const ids = ['for', 'des', 'con', 'int', 'sab', 'car'], out = new Map(ids.map(id => [id, []]));
+  for (const s of skills) {
+    const key = String(s.key ?? ''), attr = ids.includes(s.atributo) ? s.atributo : SKILL_ATTR[key.slice(0, 4)] ?? 'int';
+    out.get(attr).push({ ...s, locked: !s.treinado && (TRAINED_ONLY.has(key.slice(0, 4)) || SKILL_ATTR[key.slice(0, 4)] === undefined) });
+  }
+  return [...out].map(([id, list]) => ({ id, skills: list })).filter(g => g.skills.length);
 }
 
 /**
@@ -320,6 +342,15 @@ export function effectDuration({ rounds = 0, turns = 0, seconds = 0, scene = fal
   if (s >= 60) return `${Math.floor(s / 60)} min`;
   if (s) return `${Math.max(1, Math.round(s / 6))} ${s > 6 ? 'rodadas' : 'rodada'}`;
   return '';
+}
+
+/** Relógio de um efeito medido em rodadas: { left, total }, ou null. `duration` como está gravada; `now.round` da luta. */
+export function effectClock(duration = {}, now = {}) {
+  const total = Math.floor(Number(duration.rounds) || 0);
+  if (total < 1 || total >= 999) return null;
+  const start = Number(duration.startRound) || 0, round = Number(now.round) || 0;
+  const gone = start && round ? Math.max(0, round - start) : 0;
+  return { left: Math.max(0, total - gone), total };
 }
 
 /**

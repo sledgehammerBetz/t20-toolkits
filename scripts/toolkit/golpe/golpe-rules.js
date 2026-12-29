@@ -201,3 +201,35 @@ export function amploHits(total, targets = []) {
 
 /** CD do Atordoante: 10 + metade do nível + Força (a CD do personagem no sistema já tem 10 + metade do nível). */
 export const atordoanteCD = ({ cd = 10, forca = 0 } = {}) => (Number(cd) || 10) + (Number(forca) || 0);
+
+/* ---------- comparação da arma com e sem o golpe ---------- */
+
+const DIE = /^(\d*)d(\d+)/i;
+
+/**
+ * Tabela do painel: a arma sozinha e com o golpe. `weapon`: { ataque, dado: '1d8', soma: 4, criticoM, criticoX }.
+ * Devolve [{ label, normal, golpe, tone }]; tone 'pos' (melhor) ou 'warn' (mais lento), '' quando não muda.
+ */
+export function compareGolpe(raw, weapon, { hits = 0 } = {}) {
+  const b = normalizeBuild(raw);
+  const p = b.picks;
+  const sign = n => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '');
+  const [, n = '1', faces = ''] = DIE.exec(weapon.dado ?? '') ?? [];
+  const dice = [];
+  if (faces) dice.push(`${(Number(n) || 1) + (p.brutal ? 1 : 0)}d${faces}`);
+  else if (weapon.dado) dice.push(weapon.dado);
+  if (b.elements.length) dice.push(`${b.elements.length * 2}d6`);
+  if (p.sequencial) dice.push(sequencialDie(hits));
+  const flat = sign(Number(weapon.soma) || 0);
+  const crit = (m, x) => `${m < 20 ? `${m}/` : ''}×${x}`;
+  const m = Number(weapon.criticoM) || 20, x = Number(weapon.criticoX) || 2;
+  const attack = `${sign(Number(weapon.ataque) || 0) || '+0'}`;
+  const row = (label, normal, golpe, tone = 'pos') => ({ label, normal, golpe, tone: normal === golpe ? '' : tone });
+  return [
+    row('Ataque', attack, p.preciso ? `${attack}, 2 dados` : attack),
+    row('Dano', `${weapon.dado || '0'}${flat}`, `${dice.join('+') || '0'}${flat}`),
+    row('Crítico', crit(m, x), crit(m - letalMargin(p.letal ?? 0), x + (p.destruidor ? 1 : 0))),
+    row('Ação', 'padrão', p.lento ? 'completa' : 'padrão', 'warn'),
+    { label: 'PM', normal: '0', golpe: String(golpeCost(b).total), tone: '' }
+  ];
+}

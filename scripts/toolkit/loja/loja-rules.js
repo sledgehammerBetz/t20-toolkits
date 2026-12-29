@@ -143,7 +143,12 @@ export function normalizeShop(raw = {}) {
     spells: s.spells !== false,
     spellCircle: clampPct(s.spellCircle, 1, 5, DEFAULT_SHOP.spellCircle),
     superior: s.superior !== false,
-    temple: String(s.temple ?? '').trim().slice(0, 60)
+    temple: String(s.temple ?? '').trim().slice(0, 60),
+    // Quem atende (o mestre escolhe): nome, ofício, imagem e fala.
+    merchantName: String(s.merchantName ?? '').trim().slice(0, 60),
+    merchantRole: String(s.merchantRole ?? '').trim().slice(0, 80),
+    merchantImg: String(s.merchantImg ?? '').trim().slice(0, 400),
+    merchantLine: String(s.merchantLine ?? '').trim().slice(0, 200)
   };
 }
 
