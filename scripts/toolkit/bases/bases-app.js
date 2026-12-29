@@ -447,7 +447,7 @@ export class BasesApp extends ApplicationV2 {
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
 }
 
-export async function openBases({ actor = null, view = null, baseId = null } = {}) {
+export async function openBases({ actor = null, view = null, baseId = null, alone = false } = {}) {
   actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
   if (actor?.type === 'bases') { baseId ??= actor.id; actor = game.user?.character ?? null; }
   const existing = foundry.applications.instances.get('t20tk-bases');
@@ -458,7 +458,7 @@ export async function openBases({ actor = null, view = null, baseId = null } = {
     if (existing.rendered) { existing.render(); return reopen(existing); }
     return reopen(existing);
   }
-  const app = new BasesApp({ actor, view, baseId, ...hosted() });
+  const app = new BasesApp({ actor, view, baseId, ...hosted({ alone }) });
   await present(app);
   return app;
 }

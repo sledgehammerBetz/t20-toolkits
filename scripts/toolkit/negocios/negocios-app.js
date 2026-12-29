@@ -288,7 +288,7 @@ export class NegociosApp extends ApplicationV2 {
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
 }
 
-export async function openNegocios({ actor = null, id = null } = {}) {
+export async function openNegocios({ actor = null, id = null, alone = false } = {}) {
   actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
   const existing = foundry.applications.instances.get('t20tk-negocios');
   if (existing) {
@@ -297,7 +297,7 @@ export async function openNegocios({ actor = null, id = null } = {}) {
     if (existing.rendered) { existing.render(); return reopen(existing); }
     return reopen(existing);
   }
-  const app = new NegociosApp({ actor, id, ...hosted() });
+  const app = new NegociosApp({ actor, id, ...hosted({ alone }) });
   await present(app);
   return app;
 }

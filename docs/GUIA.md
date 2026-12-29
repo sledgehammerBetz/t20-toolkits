@@ -18,12 +18,13 @@ Na ficha do personagem, clique em **Toolkit** (ícone de livro aberto) no topo d
 
 Nem tudo passa pela janela. Estes atalhos abrem as funções de onde elas são usadas:
 
+- **Na aba Atores:** o bloco do grupo fica no topo, com os membros, o estoque, as bases, os domínios e os negócios. Clique numa linha para abrir a ficha ou a tela dela em janela própria, ou em **+** para criar. O PV dos colegas segue o que o mestre escolheu em *Configurar grupo*.
 - **No mapa:** em *Controles de token*, botões para Grupo e Loja. O mestre vê também Painel do Mestre e Encontros.
 - **No teclado:** em *Configurar controles › T20 Toolkit*, escolha uma tecla para o Início, Grupo, Loja, Painel do Mestre e Encontros. Eles vêm sem tecla para não brigar com as suas.
 - **No token:** clique com o botão direito e abra o ícone do Toolkit. O mestre aplica dano, metade, dobro, cura e PM em todos os tokens selecionados. O dono da ficha liga a cobertura leve e abre Defesas e Durações. As condições continuam no ícone de condições do Foundry, com a duração em cima.
 - **No combate:** embaixo da ordem de iniciativa, o mestre tem o registro do combate, **Desfazer** (a última mudança de PV, PM ou efeito) e **Encerrar cena**.
 
-Os do mapa, do token e do combate têm uma chave cada um nas configurações do módulo.
+Os da aba Atores, do mapa, do token e do combate têm uma chave cada um nas configurações do módulo.
 
 Todas as ferramentas abrem na mesma janela. O **menu lateral** troca de ferramenta sem abrir outra janela e tem três grupos:
 

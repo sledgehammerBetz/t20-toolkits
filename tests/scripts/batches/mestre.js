@@ -293,6 +293,34 @@ export function mestreBatch(context) {
       } finally { await app.close(); }
     });
 
+    it('bloco do grupo na aba Atores: membros e bases, sem duplicar, em janela própria', async () => {
+      const B = await tk('atalhos/atores-bloco.js'), G = await tk('grupo/grupo-actions.js');
+      const members = G.getGroup().members, shown = game.settings.get(MODULE_ID, B.SETTING_BLOCK);
+      let base = null, app = null;
+      try {
+        await game.settings.set(MODULE_ID, B.SETTING_BLOCK, true);
+        await G.setGroup({ members: [ana.id] });
+        base = await Actor.create({ name: '[Teste] Torre do Bloco', type: 'bases', folder: ana.folder?.id });
+        const data = B.blockData();
+        assert.deepEqual(data.members.map(m => m.id), [ana.id]);
+        assert.isTrue(data.places.some(p => p.kind === 'base' && p.id === base.id));
+        const root = document.createElement('div');
+        root.innerHTML = '<ol class="directory-list"></ol>';
+        B.decorateDirectory(root);
+        B.decorateDirectory(root);
+        assert.lengthOf(root.querySelectorAll('.t20tk-dir'), 1, 'redesenhar não duplica');
+        await foundry.applications.instances.get('t20tk-bases')?.close();
+        app = await B.openRow('base', base.id);
+        await waitFor(() => app.element?.classList.contains('t20tk-alone') && app.base?.id === base.id, { what: 'a base em janela própria' });
+        assert.isTrue(app.element.classList.contains('t20tk-bases-app'), 'as classes da ferramenta continuam');
+      } finally {
+        await app?.close();
+        await base?.delete();
+        await G.setGroup({ members });
+        await game.settings.set(MODULE_ID, B.SETTING_BLOCK, shown);
+      }
+    });
+
     it('atalhos: botões no mapa, menu do token e rastreador de combate', async () => {
       const A = await tk('atalhos/atalhos-actions.js'), AR = await tk('atalhos/atalhos-rules.js');
       const one = { actor: { uuid: 'a' } };

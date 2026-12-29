@@ -29,7 +29,8 @@ export function singleWindow(gameRef = globalThis.game) {
 }
 
 /** Opções extras do construtor: sem moldura do Foundry quando a ferramenta vai morar na janela única. */
-export function hosted() {
+export function hosted({ alone = false } = {}) {
+  if (alone) return { classes: ['t20tk-alone'] }; // janela própria, sem o menu das ferramentas (aberta de fora do Toolkit)
   return singleWindow() ? { window: { frame: false, positioned: false } } : {};
 }
 
