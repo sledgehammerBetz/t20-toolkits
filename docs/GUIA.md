@@ -18,7 +18,7 @@ Na ficha do personagem, clique em **Toolkit** (ícone de livro aberto) no topo d
 
 Nem tudo passa pela janela. Estes atalhos abrem as funções de onde elas são usadas:
 
-- **Na aba Atores:** o bloco do grupo fica no topo, com os membros, o estoque, as bases, os domínios e os negócios. Clique numa linha para abrir a ficha ou a tela dela em janela própria, ou em **+** para criar. O PV dos colegas segue o que o mestre escolheu em *Configurar grupo*.
+- **Na aba Atores:** o bloco do grupo fica no topo, com os membros, o estoque, as bases, os domínios e os negócios. Clique numa linha para abrir a ficha ou a tela dela em janela própria, ou em **+** para criar. Base, domínio e negócio são atores: aparecem também na lista, onde aceitam pasta, permissão e cópia. Apagar o ator apaga o domínio ou o negócio. Os que já existiam viram atores sozinhos na primeira vez que o mestre entra com esta versão; a lista antiga fica guardada no mundo como cópia. O PV dos colegas segue o que o mestre escolheu em *Configurar grupo*.
 - **No mapa:** em *Controles de token*, botões para Grupo e Loja. O mestre vê também Painel do Mestre e Encontros.
 - **No teclado:** em *Configurar controles › T20 Toolkit*, escolha uma tecla para o Início, Grupo, Loja, Painel do Mestre e Encontros. Eles vêm sem tecla para não brigar com as suas.
 - **No token:** clique com o botão direito e abra o ícone do Toolkit. O mestre aplica dano, metade, dobro, cura e PM em todos os tokens selecionados. O dono da ficha liga a cobertura leve e abre Defesas e Durações. As condições continuam no ícone de condições do Foundry, com a duração em cima.

@@ -540,7 +540,7 @@ export class DominiosApp extends ApplicationV2 {
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
 }
 
-export async function openDominios({ actor = null, id = null, alone = false } = {}) {
+export async function openDominios({ actor = null, id = null } = {}) {
   actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
   const existing = foundry.applications.instances.get('t20tk-dominios');
   if (existing) {
@@ -549,7 +549,7 @@ export async function openDominios({ actor = null, id = null, alone = false } = 
     if (existing.rendered) existing.render();
     return reopen(existing);
   }
-  const app = new DominiosApp({ actor, id, ...hosted({ alone }) });
+  const app = new DominiosApp({ actor, id, ...hosted() });
   await present(app);
   return app;
 }

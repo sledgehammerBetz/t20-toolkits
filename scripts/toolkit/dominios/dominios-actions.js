@@ -1,6 +1,6 @@
 /**
  * Domínios — dados e ações no Foundry (Heróis de Arton, p. 314–327).
- * Os domínios ficam na configuração de mundo `dominios` ({ list: [...] }); só o mestre grava, os jogadores pedem
+ * Cada domínio é um ator, como as bases (core/actor-store.js); só o mestre grava, os jogadores pedem
  * pelo socket. Testes são rolados por quem pede (com o modificador de domínio e os conselheiros) e o resultado
  * vai junto. Rolagens de efeitos (impostos, eventos, perdas) são feitas aqui; os testes automáticos passam
  * `rolls` para fixar os valores.
@@ -12,6 +12,7 @@ import { actorLevel, hasPower } from '../core/t20.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { registerStructureProvider, syncStructures, sumChanges } from '../core/structures.js';
+import { actorStore } from '../core/actor-store.js';
 import { postCard } from '../ui/chat.js';
 import { rollAsOwner } from '../core/remote-roll.js';
 import { pay, receive, canPay, walletOf, whoOf } from '../negocios/negocios-actions.js';
@@ -27,21 +28,33 @@ export const SETTING = 'dominios';
 export function registerDominiosSetting() {
   game.settings.register(MODULE_ID, SETTING, {
     name: 'Domínios', hint: 'Domínios dos regentes (janela Domínios do Toolkit).',
-    scope: 'world', config: false, type: Object, default: {},
-    onChange: () => { for (const app of foundry.applications.instances.values()) if (app.id === 't20tk-dominios' && app.rendered) app.render(); }
+    scope: 'world', config: false, type: Object, default: {}, onChange: () => refresh()
   });
   registerGmAction('dominios.op', ({ op, payload }, user) => runOp(op, payload, user));
 }
 
 /* ---------- leitura ---------- */
 
-export const getDomains = () => {
-  let raw;
-  try { raw = game.settings.get(MODULE_ID, SETTING); } catch { raw = {}; }
-  return (Array.isArray(raw?.list) ? raw.list : []).map(normalizeDomain).filter(d => d.id);
-};
+const refresh = () => { for (const app of foundry.applications.instances.values()) if (app.id === 't20tk-dominios' && app.rendered) app.render(); };
+let syncTimer = null;
+const store = actorStore({
+  flag: 'dominio', setting: SETTING, normalize: normalizeDomain, img: 'icons/svg/castle.svg', label: 'Domínios',
+  open: id => game.t20Toolkit.dominios.open({ id, alone: true }),
+  onChange: gone => {
+    refresh();
+    if (!isActiveGM()) return;
+    if (gone) { syncDomains(domainPeople(gone)).catch(logError); return; }
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncDomains().catch(logError), 300);
+  }
+});
+const logError = e => console.error('[T20 Toolkit] Domínios:', e);
+
+export const migrateDomains = store.migrate;
+/** Os que o usuário pode ver, pela permissão do ator; para o mestre, todos. */
+export const getDomains = store.visible;
 export const getDomain = id => getDomains().find(d => d.id === id) ?? null;
-async function saveDomains(list) { return game.settings.set(MODULE_ID, SETTING, { list: list.map(normalizeDomain) }); }
+const saveDomains = store.save;
 async function patchDomain(id, fn) {
   const list = getDomains();
   const i = list.findIndex(d => d.id === id);
@@ -627,13 +640,7 @@ export { PAGE, eventDC, POPULARIDADES, CORTES, beneficiaryOf, buildDC, governCos
 /* ---------- instalação ---------- */
 
 export function installDominios() {
-  let timer = null;
-  Hooks.on('updateSetting', setting => {
-    if (setting?.key !== `${MODULE_ID}.${SETTING}`) return;
-    if (!isActiveGM()) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => syncDomains().catch(e => console.error('[T20 Toolkit] Domínios:', e)), 300);
-  });
+  store.install();
   Hooks.on('deleteActor', () => { if (isActiveGM()) syncDomains().catch(() => null); });
 }
 

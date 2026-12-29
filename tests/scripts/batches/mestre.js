@@ -321,6 +321,36 @@ export function mestreBatch(context) {
       }
     });
 
+    it('domínio e negócio são atores: a lista antiga vira ator uma vez, renomear e duplicar valem', async () => {
+      const D = await tk('dominios/dominios-actions.js'), S = await tk('core/actor-store.js');
+      const saved = game.settings.get(MODULE_ID, 'dominios');
+      const mine = () => D.getDomains().filter(d => d.regentId === ana.id);
+      const actorsOf = () => game.actors.filter(a => a.flags?.[MODULE_ID]?.dominio?.regentId === ana.id);
+      try {
+        await game.settings.set(MODULE_ID, 'dominios', { list: [{ id: 'tk-antigo', name: '[Teste] Vale', regentId: ana.id, level: 2, treasury: 7, buildings: ['nao-existe'] }] });
+        assert.lengthOf(mine(), 1, 'antes de converter, a tela já mostra');
+        assert.strictEqual(await D.migrateDomains(), 1);
+        assert.strictEqual(await D.migrateDomains(), 0, 'só uma vez');
+        const [actor] = actorsOf();
+        assert.lengthOf(mine(), 1);
+        assert.include(mine()[0], { id: 'tk-antigo', level: 2, treasury: 7 });
+        assert.deepEqual(actor.flags[MODULE_ID].dominio.buildings, ['nao-existe'], 'nada do que estava salvo se perde');
+        assert.lengthOf(game.settings.get(MODULE_ID, 'dominios').list, 1, 'a lista antiga fica de cópia');
+        assert.strictEqual(actor.getFlag('core', 'sheetClass'), S.SHEET_ID);
+        await actor.update({ name: '[Teste] Vale Novo' });
+        assert.strictEqual(mine()[0].name, '[Teste] Vale Novo');
+        await D.runOp('patch', { id: 'tk-antigo', data: { treasury: 9 } });
+        assert.strictEqual(D.getDomain('tk-antigo').treasury, 9);
+        await actor.clone({}, { save: true });
+        assert.lengthOf(new Set(mine().map(d => d.id)), 2, 'a cópia é outro domínio');
+        await D.runOp('remove', { id: 'tk-antigo' });
+        assert.isNull(D.getDomain('tk-antigo'), 'apagado não volta pela lista antiga');
+      } finally {
+        for (const a of actorsOf()) await a.delete();
+        await game.settings.set(MODULE_ID, 'dominios', saved ?? {});
+      }
+    });
+
     it('atalhos: botões no mapa, menu do token e rastreador de combate', async () => {
       const A = await tk('atalhos/atalhos-actions.js'), AR = await tk('atalhos/atalhos-rules.js');
       const one = { actor: { uuid: 'a' } };

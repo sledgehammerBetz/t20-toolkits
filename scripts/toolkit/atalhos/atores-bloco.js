@@ -1,7 +1,7 @@
 /**
  * Bloco do grupo no topo da aba Atores: membros, estoque, bases, domínios e negócios num lugar só.
- * Só lê o que cada ferramenta já guarda (o grupo, os domínios e os negócios ficam nas configurações do mundo; as bases
- * e o estoque são atores). Cada linha abre a ficha do membro ou a tela da ferramenta em janela própria.
+ * Só lê o que cada ferramenta já guarda (o grupo fica nas configurações do mundo; estoque, bases, domínios e negócios são
+ * atores). Cada linha abre a ficha do membro ou a tela da ferramenta em janela própria.
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from '../core/t20.js';
@@ -42,8 +42,8 @@ export function blockData(user = game.user) {
   const places = [
     ...(stash ? [{ kind: 'estoque', id: stash.id, name: 'Estoque do grupo', icon: 'fa-box-open', note: formatTC(totalTC(coinsOf(stash))) }] : []),
     ...visibleBases(user).map(b => ({ kind: 'base', id: b.id, name: b.name, icon: 'fa-house-chimney', note: ['Base', tipoOf(b.system?.tipo)?.label].filter(Boolean).join(' · ') })),
-    ...getDomains().map(d => ({ kind: 'dominio', id: d.id, name: d.name, icon: 'fa-chess-rook', note: `Domínio · nível ${d.level}` })),
-    ...getBusinesses().map(b => ({ kind: 'negocio', id: b.id, name: b.name, icon: 'fa-briefcase', note: `Negócio · nível ${b.level}` }))
+    ...getDomains(user).map(d => ({ kind: 'dominio', id: d.id, name: d.name, icon: 'fa-chess-rook', note: `Domínio · nível ${d.level}` })),
+    ...getBusinesses(user).map(b => ({ kind: 'negocio', id: b.id, name: b.name, icon: 'fa-briefcase', note: `Negócio · nível ${b.level}` }))
   ];
   return { name: group.name, members, places };
 }
@@ -103,7 +103,8 @@ function refreshBlock() {
 /** Atores que aparecem no bloco: os outros não precisam redesenhar. */
 function inBlock(actor) {
   const g = getGroup();
-  return actor?.type === 'bases' || g.stashId === actor?.id || g.members.includes(actor?.id);
+  const own = actor?.flags?.[MODULE_ID];
+  return actor?.type === 'bases' || !!own?.dominio || !!own?.negocio || g.stashId === actor?.id || g.members.includes(actor?.id);
 }
 
 let installed = false;

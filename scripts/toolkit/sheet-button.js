@@ -21,7 +21,8 @@ export function makeToolkitSheetButton(api,app,buttons) {
     class:BUTTON_CLASS,action:ACTION,icon:'fa-solid fa-book-open',label:'Toolkit',
     onclick: event=>{
       event?.preventDefault?.();
-      Promise.resolve(api.open({actor})).catch(error=>{
+      // Na ficha da base, o botão leva à tela dela.
+      Promise.resolve(actor.type==='bases' ? api.bases.open({actor,alone:true}) : api.open({actor})).catch(error=>{
         console.error('[T20 Toolkit] Falha ao abrir o hub:',error);
         globalThis.ui?.notifications?.error?.('T20 Toolkit: erro ao abrir o hub. Consulte o console (F12).');
       });

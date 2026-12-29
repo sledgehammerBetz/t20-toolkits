@@ -111,6 +111,11 @@ export async function cleanup() {
   const folder = game.folders.find(f => f.type === 'Actor' && f.name === FOLDER_NAME);
   const actors = game.actors.filter(a => a.folder?.id === folder?.id || a.name.startsWith('[Teste] '));
   const ids = new Set(actors.map(a => a.id));
+  // Domínios e negócios dos personagens de teste: são atores com nome livre.
+  for (const a of game.actors) {
+    const own = a.flags?.['t20-toolkit'];
+    if (ids.has(own?.dominio?.regentId) || ids.has(own?.negocio?.ownerId)) { actors.push(a); ids.add(a.id); }
+  }
   for (const app of foundry.applications.instances.values()) {
     if (app.options?.actor && ids.has(app.options.actor.id) || app.actor && ids.has(app.actor.id)) await app.close?.();
   }

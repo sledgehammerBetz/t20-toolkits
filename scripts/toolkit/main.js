@@ -1,5 +1,6 @@
 import { registerAtalhosSettings, installAtalhos } from './atalhos/atalhos-actions.js';
 import { registerAtoresSettings, installAtoresBloco } from './atalhos/atores-bloco.js';
+import { registerPlaceSheet } from './core/actor-store.js';
 import { TOOLKIT_FEATURES } from './features.js';
 import { MODULE_ID } from '../constants.js';
 import { readGrimorio } from './grimorio/grimorio-state.js';
@@ -14,8 +15,8 @@ import { registerLojaSetting } from './loja/loja-actions.js';
 import { registerGrupoSetting } from './grupo/grupo-actions.js';
 import { registerEncontrosSetting } from './encontros/encontros-actions.js';
 import { registerBasesActions } from './bases/bases-actions.js';
-import { registerNegociosSetting } from './negocios/negocios-actions.js';
-import { registerDominiosSetting } from './dominios/dominios-actions.js';
+import { registerNegociosSetting, migrateBusinesses } from './negocios/negocios-actions.js';
+import { registerDominiosSetting, migrateDomains } from './dominios/dominios-actions.js';
 import { registerHomebrewSetting, applyHomebrew } from './homebrew/homebrew-actions.js';
 import { installSocket } from './core/socket.js';
 import { registerEventsSettings, installEvents } from './core/events.js';
@@ -244,12 +245,15 @@ if (globalThis.Hooks?.once) {
     import('./encontros/encontros-actions.js').then(m=>m.installEncontros()).catch(error=>console.error('[T20 Toolkit] Encontros:',error));
     installOriginTags();
     import('./planner/prereq-watch.js').then(m=>m.installPrereqWatch()).catch(error=>console.error('[T20 Toolkit] Pré-requisitos perdidos:',error));
+    try { registerPlaceSheet(); } catch(error) { console.error('[T20 Toolkit] Ficha de domínio e negócio:',error); }
     try { registerFichaSheet(); } catch(error) { console.error('[T20 Toolkit] Ficha modular:',error); }
   });
   Hooks.once('ready',async()=>{
     installSocket();
     try { paintChatSkin(); } catch(error) { console.warn('[T20 Toolkit] Visual do chat:',error); }
     try { applyHomebrew(); } catch(error) { console.warn('[T20 Toolkit] Homebrew:',error); }
+    // Domínios e negócios antigos viram atores. Depois do homebrew, que traz construções e ativos próprios.
+    try { await migrateDomains(); await migrateBusinesses(); } catch(error) { console.error('[T20 Toolkit] Domínios e negócios em atores:',error); }
     // Materiais que o sistema não tem e melhorias e encantos da Biblioteca de Arton (Heróis, Deuses, Vectora) na aba do item e na Forja.
     import('./melhorias/compendio-actions.js').then(m=>{ m.addExtraMaterials(); return m.loadCompendiumAugments(); }).catch(error=>console.warn('[T20 Toolkit] Melhorias dos compêndios:',error));
     try {
