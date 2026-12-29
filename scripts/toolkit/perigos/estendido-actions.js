@@ -145,6 +145,8 @@ function writeTest({ messageId, uuid, key, total }, user) {
     if (!passed && t.damage) {
       const { applyBatch } = await import('../mestre/mestre-actions.js');
       const hit = await applyBatch(t.damageAll ? t.actors.map(a => a.uuid) : [uuid], { modo: 'dano', valor: t.damage, tipo: t.damageType });
+      next.log.at(-1).lost = Number(hit.total) || 0;
+      await message.update({ [PATH]: next });
       await ChatMessage.create({ speaker: { alias: 'Mestre' }, content: chatCard({ tool: 'mestre', tone: 'warning', title: `${t.title}: falha`, rows: [[t.damageAll ? 'Todos' : actor.name, `${hit.total} ${t.damageType === 'perda' ? 'de perda de vida' : 'de dano'} (${t.damage})`]] }) });
     }
     if (t.shake && next.ended === 'falha') await shakeAll(next);
@@ -168,6 +170,15 @@ export function editExtended(message, { desfazer = false, encerrar = false } = {
     const next = desfazer ? undoLast(t) : encerrar ? { ...t, ended: 'encerrado' } : t;
     await message.update({ [PATH]: next });
     return next;
+  });
+}
+
+/** Mestre: muda os dados da viagem (dia, clima). `fn` recebe e devolve `trip`. */
+export function updateTrip(message, fn) {
+  requireGM();
+  return enqueue(message.id, async () => {
+    const t = extendedOf(message);
+    if (t?.trip) await message.update({ [PATH]: { ...t, trip: fn(t.trip) } });
   });
 }
 

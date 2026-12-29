@@ -145,6 +145,7 @@ if (globalThis.Hooks?.once) {
     import('./combate/criticos-actions.js').then(m=>m.installCriticos()).catch(error=>console.error('[T20 Toolkit] Críticos:',error));
     try { installBarra(); } catch(error) { console.error('[T20 Toolkit] Barra do personagem:',error); }
     try { installFaixa(); } catch(error) { console.error('[T20 Toolkit] Faixa do combate:',error); }
+    import('./viagem/viagem-actions.js').then(m=>m.installViagem()).catch(error=>console.error('[T20 Toolkit] Viagem:',error));
     import('./combate/estudo.js').then(m=>m.installEstudo()).catch(error=>console.error('[T20 Toolkit] Ameaça estudada:',error));
     import('./momentos/momentos.js').then(m=>m.installMomentos()).catch(error=>console.error('[T20 Toolkit] Momentos:',error));
     import('./combate/morte-actions.js').then(m=>m.installMorte()).catch(error=>console.error('[T20 Toolkit] Morte:',error));
