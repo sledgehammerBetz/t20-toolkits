@@ -155,3 +155,45 @@
 .t20tk-atk .t20tk-atk-moment[data-moment="fumble"] :is(b, .t20tk-ico) { color: var(--t20-chat-error); }
 .chat-message.t20tk-has-crit { outline: 2px solid var(--t20-gold); outline-offset: -2px; }
 .chat-message.t20tk-has-fumble { outline: 2px dashed var(--t20-error); outline-offset: -2px; }
+
+/* ---------- relógio de duração (ui/relogio.js) ---------- */
+.t20tk-clock { --ring: var(--t20-accent); position: relative; display: inline-grid; place-items: center; flex: 0 0 auto; width: 14px; height: 14px; }
+.t20tk-clock.is-low { --ring: var(--t20-warning); }
+.t20tk-clock::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--ring) var(--on), color-mix(in srgb, var(--t20-text-secondary) 45%, transparent) 0); -webkit-mask: repeating-conic-gradient(#000 0 calc(var(--cut) - var(--gap)), transparent 0 var(--cut)), radial-gradient(closest-side, transparent 62%, #000 64%); -webkit-mask-composite: source-in; mask: repeating-conic-gradient(#000 0 calc(var(--cut) - var(--gap)), transparent 0 var(--cut)), radial-gradient(closest-side, transparent 62%, #000 64%); mask-composite: intersect; }
+.t20tk-clock.is-big { width: 56px; height: 56px; }
+.t20tk-clock.is-big::before { -webkit-mask: repeating-conic-gradient(#000 0 calc(var(--cut) - var(--gap) / 3), transparent 0 var(--cut)), radial-gradient(closest-side, transparent 78%, #000 80%); -webkit-mask-composite: source-in; mask: repeating-conic-gradient(#000 0 calc(var(--cut) - var(--gap) / 3), transparent 0 var(--cut)), radial-gradient(closest-side, transparent 78%, #000 80%); mask-composite: intersect; }
+.t20tk-clock.is-big .t20tk-ico { width: 20px; height: 20px; }
+
+/* ---------- barra do personagem na tela (barra/barra.js) ---------- */
+.t20tk-shell.t20tk-bar { position: fixed; left: 50%; bottom: 8px; z-index: 60; display: flex; align-items: center; gap: var(--t20-space-3); max-width: calc(100vw - 24px); padding: var(--t20-space-3); overflow-x: auto; transform: translateX(-50%); border: 1px solid var(--t20-border-strong); border-radius: var(--t20-radius-l); background: var(--t20-bg-window); color: var(--t20-text-primary); box-shadow: 0 4px 16px rgb(0 0 0 / .4); font-family: var(--t20-font-ui); font-size: var(--t20-fs-xs); line-height: 1.2; }
+.t20tk-shell.t20tk-bar button { width: auto; height: auto; min-height: 0; margin: 0; border: 1px solid transparent; background: var(--t20-bg-surface); color: var(--t20-text-primary); font: inherit; line-height: 1.2; cursor: pointer; }
+.t20tk-shell.t20tk-bar button:hover { border-color: var(--t20-accent); }
+.t20tk-shell.t20tk-bar button:focus-visible { outline: 2px solid var(--t20-accent); outline-offset: 1px; }
+.t20tk-shell.t20tk-bar .t20tk-bar-face { flex: 0 0 62px; display: grid; place-items: center; width: 62px; height: 62px; padding: 0; overflow: hidden; border-radius: var(--t20-radius); }
+.t20tk-bar .t20tk-bar-face img { width: 100%; height: 100%; border: 0; object-fit: cover; object-position: top; }
+.t20tk-bar .t20tk-bar-face .t20tk-ico { width: 28px; height: 28px; }
+.t20tk-bar .t20tk-bar-who { flex: 0 0 196px; display: grid; gap: 3px; min-width: 0; }
+.t20tk-bar .t20tk-bar-who strong { overflow: hidden; font-family: var(--t20-font-head); font-size: var(--t20-fs-md); text-overflow: ellipsis; white-space: nowrap; }
+.t20tk-bar .t20tk-bar-res { display: flex; align-items: center; gap: var(--t20-space-3); }
+.t20tk-bar .t20tk-bar-res > i { flex: 1 1 auto; height: 5px; overflow: hidden; border-radius: 3px; background: var(--t20-bg-surface-alt); }
+.t20tk-bar .t20tk-bar-res > i > i { display: block; height: 100%; background: var(--t20-success); }
+.t20tk-bar .t20tk-bar-res[data-res="pm"] > i > i { background: var(--t20-mana, var(--t20-accent)); }
+.t20tk-bar .t20tk-bar-cond { display: inline-flex; align-items: center; gap: var(--t20-space-2); justify-self: start; max-width: 100%; padding: 1px var(--t20-space-3); overflow: hidden; border: 1px solid var(--t20-warning); border-radius: var(--t20-radius-pill); background: var(--t20-bg-surface); white-space: nowrap; }
+.t20tk-bar .t20tk-bar-cond[data-tone="good"] { border-color: var(--t20-success); }
+.t20tk-bar .t20tk-ico { width: 14px; height: 14px; }
+.t20tk-bar .t20tk-bar-cond .t20tk-ico { width: 11px; height: 11px; }
+.t20tk-bar :is(.t20tk-bar-stats, .t20tk-bar-slots) { display: flex; gap: var(--t20-space-2); }
+.t20tk-shell.t20tk-bar .t20tk-bar-stat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 44px; padding: var(--t20-space-2); border-radius: var(--t20-radius-s); background: var(--t20-bg-surface); }
+.t20tk-bar .t20tk-bar-stat b { font-size: var(--t20-fs-md); }
+.t20tk-bar .t20tk-bar-stat small { color: var(--t20-text-secondary); font-size: var(--t20-fs-3xs); }
+.t20tk-shell.t20tk-bar .t20tk-bar-slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; width: 66px; height: 66px; padding: var(--t20-space-2) 3px; border-color: var(--t20-border-subtle); border-radius: var(--t20-radius-s); }
+.t20tk-bar .t20tk-bar-slot small { position: absolute; top: 2px; left: 5px; color: var(--t20-text-secondary); font-size: var(--t20-fs-3xs); }
+.t20tk-bar .t20tk-bar-slot img { width: 20px; height: 20px; border: 0; border-radius: 3px; }
+.t20tk-bar .t20tk-bar-slot > .t20tk-ico { width: 18px; height: 18px; }
+.t20tk-bar .t20tk-bar-slot b { max-width: 100%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.t20tk-bar .t20tk-bar-slot span { font-weight: 700; }
+.t20tk-shell.t20tk-bar .t20tk-bar-slot.is-empty { border-style: dashed; background: none; color: var(--t20-text-secondary); }
+.t20tk-shell.t20tk-bar .t20tk-bar-slot[data-tone="on"] { border-color: var(--t20-gold); background: var(--t20-bg-selected); }
+.t20tk-bar .t20tk-bar-slot[data-tone="warn"] span { color: var(--t20-warning); }
+@media (max-width: 1100px) { .t20tk-shell.t20tk-bar .t20tk-bar-stats { display: none; } }
+@media (max-width: 860px) { .t20tk-shell.t20tk-bar .t20tk-bar-who { flex-basis: 140px; } .t20tk-shell.t20tk-bar .t20tk-bar-slot { width: 54px; } }

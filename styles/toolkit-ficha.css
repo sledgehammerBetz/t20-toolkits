@@ -151,6 +151,24 @@
 .t20tk-fc-skill b { color: var(--t20-accent); font-size: var(--t20-fs-xs); }
 .t20tk-fc-dot { width: 8px; height: 8px; border-radius: var(--t20-radius-pill); border: 1px solid var(--t20-border-strong); flex: 0 0 8px; }
 .t20tk-fc-skill.is-trained .t20tk-fc-dot { background: var(--t20-accent); border-color: var(--t20-accent); }
+/* Perícias por atributo (Figma 528:10245). */
+.t20tk-fc-legend { display: flex; flex-wrap: wrap; gap: var(--t20-space-4); margin: 0 0 var(--t20-space-3); color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); }
+.t20tk-fc-legend span { display: inline-flex; align-items: center; gap: var(--t20-space-2); }
+.t20tk-fc-legend .t20tk-ico { width: 11px; height: 11px; }
+.t20tk-fc-legend .t20tk-fc-dot { display: inline-block; }
+.t20tk-fc-legend .t20tk-fc-dot.is-on { background: var(--t20-accent); border-color: var(--t20-accent); }
+.t20tk-fc-skillgroups { display: flex; flex-direction: column; gap: var(--t20-space-3); }
+.t20tk-fc-skillgroup { display: flex; align-items: center; gap: var(--t20-space-3); padding: var(--t20-space-3); border-radius: var(--t20-radius); background: var(--t20-bg-surface); }
+.t20tk-ficha .t20tk-fc-skillgroup > .t20tk-fc-attr { flex: 0 0 62px; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 62px; margin: 0; background: var(--t20-bg-surface-alt); }
+.t20tk-fc-skillgroup > .t20tk-fc-attr .t20tk-ico { width: 14px; height: 14px; }
+.t20tk-fc-skillgroup ul { flex: 1 1 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--t20-space-2); margin: 0; padding: 0; list-style: none; }
+.t20tk-fc-skillgroup .t20tk-fc-skill { background: var(--t20-bg-surface-alt); }
+.t20tk-fc-skillgroup .t20tk-fc-skill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t20tk-fc-skillgroup .t20tk-fc-skill.is-trained { background: var(--t20-bg-selected); box-shadow: inset 0 0 0 1px var(--t20-accent); font-weight: 700; }
+.t20tk-fc-skillgroup .t20tk-fc-skill.is-locked { cursor: default; color: var(--t20-text-secondary); }
+.t20tk-fc-skillgroup .t20tk-fc-skill.is-locked b { color: inherit; }
+.t20tk-fc-skillgroup .t20tk-fc-skill .t20tk-ico { flex: 0 0 auto; width: 10px; height: 10px; }
+.t20tk-fc-cond > .t20tk-clock { width: 12px; height: 12px; }
 .t20tk-fc-side .t20tk-fc-skills { gap: var(--t20-space-1); }
 .t20tk-fc-side .t20tk-fc-skill { padding: var(--t20-space-2); background: none; }
 .t20tk-fc-side .t20tk-fc-skill b { color: var(--t20-text-primary); }

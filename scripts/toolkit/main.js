@@ -15,6 +15,7 @@ import { installToolkitSheetButton } from './sheet-button.js';
 import { registerDirectUseSetting, installDirectUse } from './engenhocas/direct-use.js';
 import { registerPoderesSetting } from './poderes/poderes-actions.js';
 import { registerLojaSetting } from './loja/loja-actions.js';
+import { registerBarra, installBarra } from './barra/barra.js';
 import { registerGrupoSetting } from './grupo/grupo-actions.js';
 import { registerEncontrosSetting } from './encontros/encontros-actions.js';
 import { registerBasesActions } from './bases/bases-actions.js';
@@ -89,6 +90,7 @@ if (globalThis.Hooks?.once) {
     registerHomebrewSetting();
     registerOriginTagSetting();
     registerFichaSettings();
+    registerBarra();
     game.settings.registerMenu?.(MODULE_ID, 'tableRulesMenu', { name: 'Regras da mesa', label: 'Abrir Regras da mesa', hint: 'Regras opcionais dos livros e homebrews (atributos, raças e devoções abertas, complicações, idade, origens, distinções) e ferramentas de Mesa (rerolar, Desfazer dano, prévia, régua de alcance).', icon: 'fa-solid fa-scale-balanced', type: RegrasApp, restricted: true });
     game.settings.registerMenu?.(MODULE_ID, 'appearanceMenu', { name: 'Aparência do Toolkit', label: 'Abrir Aparência', hint: 'Cores, modo claro ou escuro e tamanho das janelas. Também fica na paleta do cabeçalho de cada ferramenta.', icon: 'fa-solid fa-palette', type: launcher(openAppearance), restricted: false });
     game.settings.registerMenu?.(MODULE_ID, 'reportMenu', { name: 'Relatar problema', label: 'Relatar problema', hint: 'Monta o relato com as versões, os módulos ativos e os erros recentes, pronto para copiar.', icon: 'fa-solid fa-triangle-exclamation', type: launcher(openReport), restricted: false });
@@ -139,6 +141,7 @@ if (globalThis.Hooks?.once) {
     import('./dominios/dominios-actions.js').then(m=>m.installDominios()).catch(error=>console.error('[T20 Toolkit] Domínios:',error));
     import('./bases/bases-actions.js').then(m=>m.installBases()).catch(error=>console.error('[T20 Toolkit] Bases:',error));
     import('./combate/criticos-actions.js').then(m=>m.installCriticos()).catch(error=>console.error('[T20 Toolkit] Críticos:',error));
+    try { installBarra(); } catch(error) { console.error('[T20 Toolkit] Barra do personagem:',error); }
     import('./momentos/momentos.js').then(m=>m.installMomentos()).catch(error=>console.error('[T20 Toolkit] Momentos:',error));
     import('./combate/morte-actions.js').then(m=>m.installMorte()).catch(error=>console.error('[T20 Toolkit] Morte:',error));
     import('./combate/posicao-actions.js').then(m=>m.installPosicao()).catch(error=>console.error('[T20 Toolkit] Posição em combate:',error));
