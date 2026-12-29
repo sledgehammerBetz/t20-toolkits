@@ -15,7 +15,7 @@ const sumOf = (effects, key) => effects.flatMap(e => e.changes ?? []).filter(c =
  * De armadura pesada, Encouraçado dá +2 na Defesa e mais +2 por outro poder que o tenha como pré-requisito; Encastelado dá RD 2 e mais +1 por outro. Os itens trazem só parte disso:
  * Fanático e Inexpugnável somam o +2 deles, Encastelado não, e a RD fica sempre em 2. Devolve { chave: quanto falta }.
  * @param {{ name: string, requires: boolean, off?: boolean, effects: object[] }[]} powers  poderes da ficha, com os efeitos
- *   ativos, se pedem Encouraçado e se o jogador desligou o efeito
+ *   ativos, se pedem Encouraçado e se o efeito foi desligado ou apagado
  * @param {object[]} loose  efeitos ativos sem item (o "Encouraçado +2" que a mesa somou à mão conta)
  */
 export function encouracadoMissing(powers = [], loose = []) {
@@ -44,7 +44,8 @@ export function applyEncouracado(actor) {
   const all = [...(actor.allApplicableEffects?.() ?? actor.effects ?? [])].map(e => ({ name: e.name, changes: e.changes, active: e.active, item: effectItem(actor, e) }));
   const missing = encouracadoMissing(powers.map(i => {
     const mine = all.filter(e => e.item?.id === i.id);
-    return { name: i.name, requires: requiresEncouracado(i.system?.description?.value), off: mine.length > 0 && !mine.some(e => e.active), effects: mine.filter(e => e.active) };
+    // Sem o efeito na ficha (apagado ou desligado), a mesa já faz essa conta à mão: não somar por cima.
+    return { name: i.name, requires: requiresEncouracado(i.system?.description?.value), off: !mine.some(e => e.active), effects: mine.filter(e => e.active) };
   }), all.filter(e => e.active && !e.item));
   for (const [key, value] of Object.entries(missing)) {
     const now = foundry.utils.getProperty(actor, key);
