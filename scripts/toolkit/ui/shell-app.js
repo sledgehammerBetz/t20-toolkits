@@ -28,9 +28,16 @@ export function singleWindow(gameRef = globalThis.game) {
   try { return gameRef?.settings?.get?.(MODULE_ID, SINGLE_WINDOW_SETTING) !== false; } catch { return true; }
 }
 
+/** Roda `open` com as janelas criadas nele em janela própria, sem o menu das ferramentas. `open` chama hosted() antes de qualquer await. */
+let forceAlone = false;
+export function asAlone(open) {
+  forceAlone = true;
+  try { return open(); } finally { forceAlone = false; }
+}
+
 /** Opções extras do construtor: sem moldura do Foundry quando a ferramenta vai morar na janela única. */
 export function hosted({ alone = false } = {}) {
-  if (alone) return { classes: ['t20tk-alone'] }; // janela própria, sem o menu das ferramentas (aberta de fora do Toolkit)
+  if (alone || forceAlone) return { classes: ['t20tk-alone'] }; // janela própria, sem o menu das ferramentas (aberta de fora do Toolkit)
   return singleWindow() ? { window: { frame: false, positioned: false } } : {};
 }
 

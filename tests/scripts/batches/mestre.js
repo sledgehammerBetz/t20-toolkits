@@ -293,6 +293,28 @@ export function mestreBatch(context) {
       } finally { await app.close(); }
     });
 
+    it('botões na ficha: só o que o personagem usa, sem duplicar, em janela própria', async () => {
+      const F = await tk('atalhos/ficha-botoes.js'), H = await tk('home/home-app.js');
+      const shown = game.settings.get(MODULE_ID, F.SETTING_SHEET);
+      const has = id => ana.sheet.element?.[0]?.querySelector(`[data-fb="${id}"]`);
+      try {
+        await game.settings.set(MODULE_ID, F.SETTING_SHEET, true);
+        await ana.sheet.render(true);
+        await waitFor(() => has('planner') && has('loja'), { what: 'os botões na ficha' });
+        assert.isNull(has('golpe'), 'sem Golpe Pessoal, sem botão');
+        F.decorateSheet(ana, ana.sheet.element[0], H.homeSummary(ana));
+        assert.lengthOf(ana.sheet.element[0].querySelectorAll('[data-fb="planner"]'), 1, 'redesenhar não duplica');
+        await foundry.applications.instances.get(`t20tk-loja-${ana.id}`)?.close();
+        has('loja').click();
+        const loja = () => foundry.applications.instances.get(`t20tk-loja-${ana.id}`);
+        await waitFor(() => loja()?.element?.classList.contains('t20tk-alone'), { what: 'a Loja em janela própria' });
+        await loja().close();
+      } finally {
+        await ana.sheet.close();
+        await game.settings.set(MODULE_ID, F.SETTING_SHEET, shown);
+      }
+    });
+
     it('bloco do grupo na aba Atores: membros e bases, sem duplicar, em janela própria', async () => {
       const B = await tk('atalhos/atores-bloco.js'), G = await tk('grupo/grupo-actions.js');
       const members = G.getGroup().members, shown = game.settings.get(MODULE_ID, B.SETTING_BLOCK);

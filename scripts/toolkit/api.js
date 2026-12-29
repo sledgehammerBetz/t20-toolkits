@@ -54,11 +54,12 @@ export function resolveItem(actor, ref, { type = null } = {}) {
   return item;
 }
 
-/** As janelas aceitam `{ actor }` com nome, id ou token também. */
+/** As janelas aceitam `{ actor }` com nome, id ou token também; `alone: true` abre em janela própria. */
 const opener = (path, name) => async (opts = {}) => {
   const o = { ...(opts ?? {}) };
   if (o.actor != null && !isActor(o.actor)) o.actor = resolveActor(o.actor);
-  return (await load(path))[name](o);
+  const open = (await load(path))[name];
+  return o.alone ? (await load('./ui/shell-app.js')).asAlone(() => open(o)) : open(o);
 };
 
 /* ---------- carteira ---------- */

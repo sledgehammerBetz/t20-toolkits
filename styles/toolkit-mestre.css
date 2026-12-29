@@ -148,3 +148,12 @@
 .t20tk-dir-add button { flex: 1 1 0; height: 26px; padding: 0 4px; }
 .t20tk-alone .t20tk-shell.t20tk-frame { grid-template-columns: minmax(0, 1fr); }
 .t20tk-alone .t20tk-rail { display: none; }
+
+/* ---------- Botões das ferramentas dentro da ficha (atalhos/ficha-botoes.js) ---------- */
+.t20tk-fb { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; box-sizing: border-box; width: 100%; padding: 6px 0; }
+.t20tk-fb button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; width: auto; height: 28px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid rgb(128 128 128 / .55); border-radius: 4px; background: rgb(128 128 128 / .14); box-shadow: none; color: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; }
+.t20tk-fb button:is(:hover, :focus-visible) { background: rgb(128 128 128 / .32); }
+.t20tk-fb .t20tk-ico { width: 15px; height: 15px; }
+.t20tk-fc-main > .t20tk-fb { flex: 0 0 auto; padding: 8px var(--t20-space-6); border-bottom: 1px solid var(--t20-border-subtle); }
+.t20tk-ficha .t20tk-fb button { border-color: var(--t20-border-strong); background: var(--t20-bg-surface); color: var(--t20-text-primary); }
+.t20tk-ficha .t20tk-fb button:is(:hover, :focus-visible) { border-color: var(--t20-accent); }
