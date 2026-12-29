@@ -4,6 +4,7 @@
  * `game.t20ToolkitTests.run()` (devolve o resumo; `run(['t20-toolkit.engenhocas'])` roda uma bateria).
  */
 import { buscadorBatch } from './batches/buscador.js';
+import { buscaBatch } from './batches/busca.js';
 import { magiasBatch } from './batches/magias.js';
 import { grimorioBatch } from './batches/grimorio.js';
 import { engenhocasBatch } from './batches/engenhocas.js';
@@ -46,6 +47,7 @@ import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
   ['t20-toolkit.buscador', 'T20 Toolkit: Buscador de Magias', buscadorBatch],
+  ['t20-toolkit.busca', 'T20 Toolkit: Buscas e filtros', buscaBatch],
   ['t20-toolkit.magias', 'T20 Toolkit: Classificação e filtros de magia', magiasBatch],
   ['t20-toolkit.grimorio', 'T20 Toolkit: Grimório', grimorioBatch],
   ['t20-toolkit.engenhocas', 'T20 Toolkit: Engenhocas', engenhocasBatch],

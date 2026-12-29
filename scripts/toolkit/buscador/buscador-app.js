@@ -16,7 +16,6 @@ import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-
 import { toolkitDialog } from '../ui/dialog.js';
 import { t20Label, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox } from '../ui/escolas.js';
 import { sideHead, primary } from '../ui/cenas.js';
@@ -62,6 +61,7 @@ export class BuscadorApp extends ApplicationV2 {
       select: BuscadorApp.#onSelect,
       t20nav: onNavigate,
       theme: onTheme,
+      showHidden: BuscadorApp.#onShowHidden,
       saveSchools: BuscadorApp.#onSaveSchools,
       saveDuplo: BuscadorApp.#onSaveDuplo,
       reload: BuscadorApp.#onReload,
@@ -127,13 +127,14 @@ export class BuscadorApp extends ApplicationV2 {
     if (this._filtered?.rows === rows && this._filtered.key === key) return this._filtered.list;
     const byUuid = this._rows.byUuid;
     const res = filterSpells(rows.map(r => r.spell), st);
-    this.filterError = res.error || res.warning;
-    const list = res.results.map(({ spell, via }) => ({ ...byUuid.get(spell.uuid), via })).filter(({ status, owned }) => {
+    this.filterError = res.warning;
+    const found = res.results.map(({ spell, via }) => ({ ...byUuid.get(spell.uuid), via }));
+    const list = found.filter(({ status, owned }) => {
       if (st.hideOwned && owned) return false;
       if (st.onlyAllowed && this.actor && !['allowed', 'review', 'owned'].includes(status)) return false;
       return true;
     });
-    this._filtered = { rows, key, list };
+    this._filtered = { rows, key, list, hidden: found.length - list.length };
     return list;
   }
 
@@ -290,9 +291,13 @@ export class BuscadorApp extends ApplicationV2 {
   #renderResults() {
     const rows = this.filtered();
     if (!this.index.spells.length) return `<li class="t20tk-bz-empty">Nenhuma magia encontrada nos compêndios. Confira se o sistema Tormenta20 está ativo.</li>`;
-    if (!rows.length) return `<li class="t20tk-bz-empty">Nenhuma magia com esses filtros.</li>`;
+    // Magias que a busca achou, mas as caixas "Só o que posso aprender" e "Ocultar as que já tenho" esconderam.
+    const n = this._filtered.hidden;
+    const hidden = n && (!rows.length || this.filters.query.trim())
+      ? `<li class="t20tk-bz-empty">${n === 1 ? 'Mais 1 magia foi achada, mas está oculta' : `Mais ${n} magias foram achadas, mas estão ocultas`} por ${[this.actor && this.filters.onlyAllowed ? '"Só o que posso aprender"' : '', this.filters.hideOwned ? '"Ocultar as que já tenho"' : ''].filter(Boolean).join(' e ')}. <button type="button" class="t20tk-bz-link" data-action="showHidden">Mostrar</button></li>` : '';
+    if (!rows.length) return hidden || `<li class="t20tk-bz-empty">Nenhuma magia com esses filtros.</li>`;
     const line = r => this.#renderRow(r);
-    if (!this.actor) return rows.map(line).join('');
+    if (!this.actor) return rows.map(line).join('') + hidden;
     // Com personagem, a lista vem em grupos: o que dá para aprender primeiro, com a ordem escolhida dentro de cada um.
     const cap = this.ctx.capacity;
     return GROUPS.map(g => {
@@ -300,7 +305,7 @@ export class BuscadorApp extends ApplicationV2 {
       if (!list.length) return '';
       const left = g.status === 'allowed' && cap?.allowed ? (cap.remaining > 0 ? `, ${cap.remaining} para escolher` : ', lista completa') : '';
       return spellGroup({ ...g, note: `${list.length} magia${list.length === 1 ? '' : 's'}${left}` }) + list.map(line).join('');
-    }).join('');
+    }).join('') + hidden;
   }
 
   #canAdd(row) {
@@ -385,6 +390,12 @@ export class BuscadorApp extends ApplicationV2 {
   }
 
   /* ---------- ações ---------- */
+
+  /** Desliga as duas caixas que escondem magias; a busca e os outros filtros ficam. */
+  static #onShowHidden() {
+    Object.assign(this.filters, { onlyAllowed: false, hideOwned: false });
+    this.render({ filtersOnly: true });
+  }
 
   static async #onSelect(event, target) {
     const uuid = target.dataset.uuid;

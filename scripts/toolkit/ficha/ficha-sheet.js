@@ -9,6 +9,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { originTag } from '../planner/origin-tags.js';
 import { fold, escapeHtml } from '../core/t20.js';
+import { searchWords, matchesWords } from '../core/search.js';
 import {
   normalizeLayout, DEFAULT_LAYOUT, setBlockMode, setBlockHost, moveBlock, NO_FOLDER, powerFolder, POWER_TYPES,
   folderName, renameFolder, removeFolder, parseQuick, applyQuick, quickText, spellPlan, effectDuration
@@ -463,15 +464,21 @@ export function makeFichaSheet(Base) {
     }
 
     _fcApplyFilter(root) {
-      const q = fold(this._fcFilter.trim());
+      const words = searchWords(this._fcFilter);
+      let total = 0;
       for (const g of root.querySelectorAll('[data-fc-block="poderes"] .t20tk-fc-group')) {
         let shown = 0;
         for (const row of g.querySelectorAll('.t20tk-fc-row')) {
-          const ok = !q || fold(row.dataset.fcName).includes(q);
+          const ok = matchesWords(words, fold(row.dataset.fcName));
           row.hidden = !ok; if (ok) shown++;
         }
-        g.hidden = !!q && !shown;
+        g.hidden = !!words.length && !shown;
+        total += shown;
       }
+      // Durante a busca, os grupos recolhidos abrem (só na tela: a escolha de recolher fica guardada).
+      root.querySelector('[data-fc-block="poderes"] .t20tk-fc-groups')?.classList.toggle('is-filtering', !!words.length);
+      const none = root.querySelector('[data-fc-none]');
+      if (none) none.hidden = !words.length || total > 0;
     }
 
     async _fcOnClick(ev) {

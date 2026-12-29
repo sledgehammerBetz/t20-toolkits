@@ -348,6 +348,16 @@ export function lojaBatch(context) {
       await T.setTableRules({ moneyMonitor: 'off' });
     });
 
+    it('magias: filtros de tipo, escola e círculo, com as universais em arcanas e divinas', () => {
+      const list = [['Bola de Fogo', 'arc', 'evo', 2], ['Bênção', 'div', 'enc', 1], ['Luz', 'uni', 'evo', 1]].map(([key, type, school, circle]) => ({ key: key.toLowerCase(), type, school, circle }));
+      const keys = f => R.filterShopSpells(list, f).map(s => s.key);
+      assert.deepEqual(keys({}), ['bola de fogo', 'bênção', 'luz']);
+      assert.deepEqual(keys({ type: 'arc' }), ['bola de fogo', 'luz']);
+      assert.deepEqual(keys({ type: 'div' }), ['bênção', 'luz']);
+      assert.deepEqual(keys({ school: 'evo', circle: 1 }), ['luz']);
+      assert.deepEqual(keys({ type: 'div', school: 'evo', query: 'fogo' }), []);
+    });
+
     it('magias: pergaminho e poção a T$ 30 × PM², aprimoramentos e círculo da loja', async () => {
       const fake = { uuid: 'Teste.X', name: 'Magia Teste', img: '', system: { circulo: 2, ativacao: { custo: 3 }, alvo: '1 criatura' },
         effects: [{ _id: 'a1', name: 'Aumenta', flags: { tormenta20: { onuse: true, custo: '2', aumenta: true } } }] };

@@ -344,6 +344,7 @@ function poderesHTML(data, ctx) {
       <label class="t20tk-fc-filter">${ico('search')}<input type="search" data-fc="filter" placeholder="Filtrar poderes…" aria-label="Filtrar poderes" value="${escapeHtml(ctx.filter)}"></label>
     </div>
     <div class="t20tk-fc-groups">${body}</div>
+    <p class="t20tk-fc-empty" data-fc-none hidden>Nenhum poder com esse nome.</p>
     ${g === 'pastas' ? '<p class="t20tk-fc-hint">Para trocar um poder de pasta, arraste pelo ⋮⋮ ou use a seta → na linha dele.</p>' : ''}`;
 }
 

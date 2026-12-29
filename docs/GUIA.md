@@ -61,7 +61,7 @@ Fichas que já existiam aparecem como "Na ficha, sem registro".
 
 ## Buscador de Magias
 
-Todas as magias dos compêndios ativos, com busca, filtros e círculo. **Só o que posso aprender** mostra o que cabe no personagem agora; o topo diz quantas magias ele tem e quantas ainda pode escolher. A lista vem em grupos (pode aprender agora, conferir antes, ainda não, já na ficha), e cada escola tem sua cor e seu ícone. **Aprender** põe a magia na ficha, e a carta da direita mostra custo, descrição e aprimoramentos.
+Todas as magias dos compêndios ativos, com busca, filtros e círculo. A busca aceita as palavras em qualquer ordem, e as magias com o nome parecido vêm primeiro. **Só o que posso aprender** mostra o que cabe no personagem agora; se ela esconder algo que a busca achou, a lista avisa e **Mostrar** traz tudo; o topo diz quantas magias ele tem e quantas ainda pode escolher. A lista vem em grupos (pode aprender agora, conferir antes, ainda não, já na ficha), e cada escola tem sua cor e seu ícone. **Aprender** põe a magia na ficha, e a carta da direita mostra custo, descrição e aprimoramentos.
 
 ![Buscador de Magias](img/buscador-de-magias.webp)
 
@@ -195,7 +195,7 @@ Para o Clérigo. Usar um poder de Missa na ficha (ou abrir pelo Toolkit) mostra 
 
 Compra e venda com o dinheiro da ficha, com troco. As abas são Vitrine, Magias, Aprimorar, Vender, Balcão e, para o mestre, Mestre.
 
-- **Magias** faz pergaminhos e poções de qualquer magia dos compêndios a T$ 30 × PM²; na poção você escolhe os aprimoramentos, que somam no PM. O mestre liga a aba e o círculo máximo na aba Mestre.
+- **Magias** faz pergaminhos e poções de qualquer magia dos compêndios a T$ 30 × PM²; na poção você escolhe os aprimoramentos, que somam no PM. A lista filtra por forma, círculo, escola e arcanas ou divinas (as universais entram nas duas). O mestre liga a aba e o círculo máximo na aba Mestre.
 - **Aprimorar** acrescenta melhorias e encantos a um item da ficha, e você paga a diferença entre o preço novo e o antigo.
 - **Porcentagens**, no Balcão e em Vender, mostra quanto do preço do livro você paga e recebe agora (loja, barganha e poderes), com um ajuste manual para o que o sistema não sabe.
 - **Poderes e negócios que mudam preço** entram sozinhos: Negociação, Comerciante, Contatos no Submundo, Quebra-galho, Membro do Principado, Fornecedor de Smokestone, Autoridade Eclesiástica e Negociante Nato, e o Bazar, a Forjaria e o Empório dos negócios e domínios do personagem.

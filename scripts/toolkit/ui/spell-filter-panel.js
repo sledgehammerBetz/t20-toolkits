@@ -8,6 +8,7 @@
  */
 import { escapeHtml } from '../core/t20.js';
 import { FILTER_GROUPS, FILTER_LABELS, SORTS, activeFilterTags, EMPTY_FILTERS, ENHANCEABLE } from '../core/spells/spell-filter.js';
+import { validateFilterCombination } from '../core/spells/filter-combinations.js';
 
 const CIRCLES = [1, 2, 3, 4, 5];
 const QUICK_TYPES = [['div', 'Divinas'], ['arc', 'Arcanas'], ['', 'Todas']];
@@ -25,6 +26,8 @@ export function spellFilterPanel(state, options, { count = null, maxCircle = 0, 
     return `<label class="t20tk-pl-field"><span>${escapeHtml(FILTER_LABELS[key])}</span><select data-sf="${key}"><option value="">Todos</option>${opts.map(o => `<option value="${escapeHtml(o.value)}" ${String(state[key] ?? '') === String(o.value) ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}</select></label>`;
   };
   const groups = FILTER_GROUPS.map(g => `<fieldset class="t20tk-sf-group"><legend>${escapeHtml(g.label)}</legend><div class="t20tk-sf-grid">${g.filters.filter(k => (options[k] ?? []).length).map(select).join('')}</div></fieldset>`).join('');
+  // Filtros que se contradizem: o motivo aparece em todas as telas que usam o painel.
+  const conflict = validateFilterCombination(state).conflicts.map(c => c.message).join(' ');
   const set = (key, value, label, cls) => {
     const on = String(state[key] ?? '') === value;
     return `<button type="button" class="${cls}${on ? ' is-on' : ''}" data-sf-action="set" data-key="${key}" data-value="${on && value ? '' : value}" aria-pressed="${on}">${escapeHtml(label)}</button>`;
@@ -48,7 +51,7 @@ export function spellFilterPanel(state, options, { count = null, maxCircle = 0, 
       <label class="t20tk-bz-check t20tk-sf-enh"><input type="checkbox" data-sf="useEnhancements" ${state.useEnhancements ? 'checked' : ''}> Considerar aprimoramentos nos filtros <small>(mostra a magia quando um aprimoramento atende ao filtro, com o custo)</small></label>
       ${state.useEnhancements && !ENHANCEABLE.some(k => state[k]) ? '<p class="t20tk-bz-note t20tk-sf-enh-hint">Ligado. Agora escolha um filtro acima (execução, alcance, duração, resistência, função, elemento, condição…) — as magias que só atendem com aprimoramento aparecem marcadas com <b><i class="fa-solid fa-star" inert></i> Por aprimoramento</b>.</p>' : ''}
     </div>
-  </section>`;
+  </section>${conflict ? `<p class="t20tk-bz-warn t20tk-sf-error">${escapeHtml(conflict)}</p>` : ''}`;
 }
 
 /** Liga o painel. `onChange('query')` na digitação (150 ms), `onChange('filter')` nas outras mudanças. */

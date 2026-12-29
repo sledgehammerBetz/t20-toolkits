@@ -13,6 +13,7 @@ import { intensity, maxHeroPoints, reputationTier, MOTIVATIONS } from '../dragao
 import { getTableRules } from '../core/table-rules.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { actorLevel, escapeHtml, fold } from '../core/t20.js';
+import { searchWords, matchesWords } from '../core/search.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -602,8 +603,8 @@ export class GrupoApp extends ApplicationV2 {
     // Busca de perícia: só esconde linhas, sem redesenhar (mantém o foco no campo).
     const search = el.querySelector('input[name="skillSearch"]');
     const applySearch = () => {
-      const q = fold(this.ui.skillSearch ?? '').trim();
-      el.querySelectorAll('.t20tk-gr-table tbody tr[data-label]').forEach(tr => { tr.hidden = !!q && !tr.dataset.label.includes(q); });
+      const words = searchWords(this.ui.skillSearch);
+      el.querySelectorAll('.t20tk-gr-table tbody tr[data-label]').forEach(tr => { tr.hidden = !matchesWords(words, tr.dataset.label); });
     };
     search?.addEventListener('input', ev => { this.ui.skillSearch = ev.target.value; applySearch(); });
     applySearch();

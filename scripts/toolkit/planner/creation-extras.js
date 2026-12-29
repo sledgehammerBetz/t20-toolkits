@@ -7,6 +7,7 @@
  * Funções de tela recebem os componentes do assistente (`ui`) para seguir o mesmo visual.
  */
 import { escapeHtml, fold, SPELL_SCHOOLS } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { gainsAt } from './planner-rules.js';
 import { buildCasterProfiles, evaluateForProfile } from '../core/caster-rules.js';
 import { weaponOptions, findGear } from './origin-items.js';
@@ -168,8 +169,8 @@ export function stepGear(app, cr, age, ui) {
       `<header class="t20tk-wz-listhead"><span><b>${escapeHtml(open.label)}</b> · escolha uma</span><button type="button" class="t20tk-ui-button" data-action="wzGearOpen" data-slot="">Voltar às compras</button></header><ul class="t20tk-wz-list">${opts}</ul>`);
   }
   const f = ui.fstate(app, 'gear');
-  const q = fold(ui.q('gear'));
-  const rows = buyable(idx.gear ?? []).filter(g => (!q || g.key.includes(q)) && (!f.type || g.type === f.type));
+  const words = searchWords(ui.q('gear'));
+  const rows = sortByRelevance(buyable(idx.gear ?? []).filter(g => matchesWords(words, g.key) && (!f.type || g.type === f.type)), ui.q('gear'));
   const list = rows.slice(0, 200).map(g => ui.card({
     img: g.img, name: g.name, sub: `${GEAR_TYPES[g.type] ?? ''} · T$ ${g.price}`, tags: [{ text: g.packLabel }],
     selected: buyList(cr).some(x => x.u === g.uuid), value: g.uuid, kind: 'gearBuy',
@@ -191,8 +192,8 @@ export function stepSpells(app, cr, spells, ui) {
   const schoolPick = profile.schoolsRequired ? `<div class="t20tk-wz-field"><span>Escolas (${schools.length}/${profile.schoolsRequired})</span><div class="t20tk-wz-chips">${Object.entries(SPELL_SCHOOLS).map(([k, l]) => `<button type="button" class="t20tk-chip ${schools.includes(k) ? 'is-on' : ''}" data-action="wzSpellSchool" data-value="${k}" ${!schools.includes(k) && schools.length >= profile.schoolsRequired ? 'disabled' : ''}>${escapeHtml(l)}</button>`).join('')}</div></div>` : '';
   const pool = creationSpellPool(spells, profile);
   const f = ui.fstate(app, 'spells');
-  const q = fold(ui.q('spells'));
-  const rows = pool.filter(s => (!q || s.key.includes(q)) && (!f.school || s.school === f.school) && (!f.only || picks.includes(s.uuid)));
+  const words = searchWords(ui.q('spells'));
+  const rows = sortByRelevance(pool.filter(s => matchesWords(words, s.key) && (!f.school || s.school === f.school) && (!f.only || picks.includes(s.uuid))), ui.q('spells'));
   const full = picks.length >= profile.known;
   const byUuid = new Map(pool.map(s => [s.uuid, s]));
   const chosen = picks.map(u => byUuid.get(u) ?? (spells ?? []).find(s => s.uuid === u)).filter(Boolean);

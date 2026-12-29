@@ -112,7 +112,7 @@ export class EngenhocasApp extends ApplicationV2 {
     const inv = this.inv();
     const made = new Set(this.items().map(i => fold(engenhocaState(i).spellName)));
     const res = filterSpells(this.craftable ?? [], this.sf);
-    this.filterError = res.error || res.warning;
+    this.filterError = res.warning;
     const opts = { inventorLevel: inv?.level ?? 0, goblinoide: inv?.goblinoide, owned: limitCount(this.items()), limit: inv?.limit ?? 0 };
     return res.results.filter(({ spell }) => !(this.ui.hideMade && made.has(spell.key)))
       .map(({ spell, via }) => ({ spell, via, check: craftCheck(spell, opts), made: made.has(spell.key) }));
