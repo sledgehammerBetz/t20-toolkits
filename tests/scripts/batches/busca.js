@@ -96,7 +96,7 @@ export function buscaBatch(context) {
       input.dispatchEvent(new Event('input', { bubbles: true }));
       const button = await waitFor(() => app.element.querySelector('[data-action="showHidden"]'), { what: 'o aviso das magias ocultas' });
       button.click();
-      await waitFor(() => [...app.element.querySelectorAll('.t20tk-bz-row b')].some(b => /^Bola de Fogo(?! Flamejante)/.test(b.textContent)), { what: 'a magia aparecer' });
+      await waitFor(() => [...app.element.querySelectorAll('.t20tk-cn-spell b')].some(b => /^Bola de Fogo(?! Flamejante)/.test(b.textContent)), { what: 'a magia aparecer' });
       await app.close();
     });
   });
