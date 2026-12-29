@@ -16,6 +16,7 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, actorLevel, actorClasses, actorPowers, fold } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall, QueuedRequest } from '../core/socket.js';
 import { hookName } from '../core/events-rules.js';
+import { unlinkedActors } from '../core/scene-actors.js';
 import { clock, registerUseGate, usesLeft, spendActorUse } from '../core/events.js';
 import { allowQueue } from '../mestre/mestre-rules.js';
 import { toTC, canAfford, pay, receive } from '../core/wallet.js';
@@ -302,8 +303,7 @@ export const undoMissa = messageId => gmCall('missas.desfazer', { messageId });
 async function sweepMissas() {
   if (!isActiveGM() || setting('condicoesDuracao', true) !== false) return 0;
   const dia = clock().dia;
-  const actors = new Set(game.actors ?? []);
-  for (const s of game.scenes ?? []) for (const t of s.tokens ?? []) if (!t.actorLink && t.actor) actors.add(t.actor);
+  const actors = new Set([...(game.actors ?? []), ...unlinkedActors(data => missaEffects(data).length > 0)]);
   let n = 0;
   for (const a of actors) {
     const ids = missaEffects(a).filter(m => Number(m.effect.flags[MODULE_ID][DAY_FLAG]) <= dia).map(m => m.effect.id);

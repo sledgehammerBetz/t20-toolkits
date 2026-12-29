@@ -27,6 +27,7 @@ import { getTableRules } from '../core/table-rules.js';
 import { coinsOf, totalTC, toTC, pay } from '../core/wallet.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
 import { hookName } from '../core/events-rules.js';
+import { unlinkedActors, someEffect } from '../core/scene-actors.js';
 import { registerUseGate, clock } from '../core/events.js';
 import { defyLimit } from '../combate/morte-actions.js';
 import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
@@ -525,10 +526,11 @@ async function replaceSustained(actor, castId) {
   return old.map(c => c.id);
 }
 
-function actorsInPlay() {
+/** Fichas do mundo, do combate e dos tokens sem vínculo de todas as cenas que podem passar em `test`. */
+function actorsInPlay(test) {
   const set = new Set(game.actors ?? []);
   for (const c of game.combat?.combatants ?? []) if (c.actor) set.add(c.actor);
-  for (const scene of game.scenes ?? []) for (const t of scene.tokens ?? []) if (!t.actorLink && t.actor) set.add(t.actor);
+  for (const a of unlinkedActors(test)) set.add(a);
   return [...set];
 }
 
@@ -540,8 +542,9 @@ async function endNow({ uuid, id, motivo = 'encerrada' }, user = game.user) {
   if (user && !user.isGM && !caster.testUserPermission?.(user, 'OWNER')) throw new Error(`Você não controla ${caster.name}.`);
   const rec = activeOf(caster)[id] ?? null;
   const removed = [];
-  for (const a of actorsInPlay()) {
-    const ids = [...(a.effects ?? [])].filter(e => e.flags?.[MODULE_ID]?.[CAST_FLAG] === id).map(e => e.id);
+  const fromCast = e => e.flags?.[MODULE_ID]?.[CAST_FLAG] === id;
+  for (const a of actorsInPlay(data => someEffect(data, fromCast))) {
+    const ids = [...(a.effects ?? [])].filter(fromCast).map(e => e.id);
     if (!ids.length) continue;
     try { await a.deleteEmbeddedDocuments('ActiveEffect', ids); removed.push(a.name); } catch (error) { log(error); }
   }
@@ -565,7 +568,7 @@ async function sweepCastings(reason = '') {
   if (!isActiveGM()) return 0;
   const n0 = now();
   let n = 0;
-  for (const actor of actorsInPlay()) {
+  for (const actor of actorsInPlay(data => Object.keys(activeOf(data)).length > 0)) {
     const list = activeCastings(actor);
     if (!list.length) continue;
     for (const c of list) {
