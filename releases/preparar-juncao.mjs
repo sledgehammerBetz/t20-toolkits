@@ -2,8 +2,8 @@
  * Prepara uma cópia do módulo para o esbuild juntar tudo num arquivo só (chamado por pacote.sh; não vai no pacote).
  * Uso: node releases/preparar-juncao.mjs <pasta da cópia>
  *
- * O esbuild só enxerga `import('./x.js')` com o caminho escrito. main.js e api.js guardam o caminho numa variável
- * (`import(path)`, para carregar as janelas só ao abrir); aqui essa chamada vira uma tabela com os caminhos que o
+ * O esbuild só enxerga `import('./x.js')` com o caminho escrito. api.js guarda o caminho numa variável
+ * (`import(path)`, para carregar cada módulo só quando a função é usada); aqui essa chamada vira uma tabela com os caminhos que o
  * próprio arquivo cita. O código do repositório não muda.
  *
  * Para com erro se algum caminho citado não existir ou se sobrar um import() que o esbuild não saberia juntar.
@@ -26,6 +26,6 @@ for (const file of files) {
   fs.writeFileSync(file, code);
 }
 for (const file of files) {
-  for (const m of fs.readFileSync(file, 'utf8').matchAll(/\bimport\(\s*(?!['"])[^)]*\)/g)) errors.push(`${file}: ${m[0]} tem caminho em variável; use import('./arquivo.js') ou a variável "path", como em main.js.`);
+  for (const m of fs.readFileSync(file, 'utf8').matchAll(/\bimport\(\s*(?!['"])[^)]*\)/g)) errors.push(`${file}: ${m[0]} tem caminho em variável; use import('./arquivo.js') ou a variável "path", como em api.js.`);
 }
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
