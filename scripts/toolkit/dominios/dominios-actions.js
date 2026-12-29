@@ -284,7 +284,11 @@ const OPS = {
     const lines = [];
     const tax = await roll(taxFormula(d, level), rolls.tax);
     lines.push({ name: d.mystic ? 'Domínio místico (1 LO por nível)' : `Impostos ${TAX_LABELS[level].toLowerCase()}${d.revolt ? ' (revolta: 0)' : ''}`, value: tax });
-    for (const b of buildingIncome(d)) lines.push({ name: b.name, value: await roll(b.formula, rolls.buildings?.[b.id]) });
+    for (const b of buildingIncome(d)) {
+      const value = await roll(b.formula, rolls.buildings?.[b.id]);
+      d.turn.gains[b.id] = value;
+      lines.push({ name: b.name, value });
+    }
     const toll = tollBonus(d, level);
     if (toll) lines.push({ name: 'Posto de pedágio', value: toll });
     const corruption = d.events.filter(e => e.id === 'corrupcao').length;
@@ -315,7 +319,9 @@ const OPS = {
     if (!d.mystic && level === 'baixos') applyPop(d, 1);
     if (!d.mystic && level === 'altos') applyPop(d, -1);
     d.turn.taxesDone = true;
-    note(d, `Impostos: +${income} LO; manutenção ${upkeep.reduce((s, u) => s + u.value, 0)} LO.`);
+    d.turn.income = income;
+    d.turn.upkeep = upkeep.reduce((s, u) => s + u.value, 0);
+    note(d, `Impostos: +${income} LO; manutenção ${d.turn.upkeep} LO.`);
     await saveOne(d);
     return { ok: true, lines, income, upkeep, treasury: d.treasury, popularity: d.popularity, corte: d.corte };
   },

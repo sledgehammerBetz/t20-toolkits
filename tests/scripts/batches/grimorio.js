@@ -2,7 +2,7 @@
  * Grimório do Mago (JdA p. 37): memoriza metade das magias do Mago, uma vez por dia.
  * Só entram magias aprendidas como Arcanista ou copiadas (JdA p. 171); raça, poderes e outra classe ficam fora.
  */
-import { tk, makeActor, classData, itemData, spellData, cleanup, openApp } from '../helpers.js';
+import { tk, waitFor, addItems, makeActor, classData, itemData, spellData, cleanup, openApp } from '../helpers.js';
 
 export function grimorioBatch(context) {
   const { describe, it, assert, before, after } = context;
@@ -63,6 +63,69 @@ export function grimorioBatch(context) {
       const r = rules.validateStudy({ selectedIds: known.slice(0, 4).map(s => s.id), known, lastStudyDay: null, today: '1-1' });
       assert.isFalse(r.ok);
       assert.equal(r.limit, 3);
+    });
+
+    it('PV do grimório: metade dos do Mago, RD 10, e o dano continua quando o máximo muda', () => {
+      assert.equal(rules.grimorioPvMax(21), 10);
+      assert.deepEqual(rules.damageGrimorio({ value: 10, max: 10 }, 14), { dealt: 4, value: 6 });
+      assert.deepEqual(rules.damageGrimorio({ value: 10, max: 10 }, 9), { dealt: 0, value: 10 });
+      assert.deepEqual(rules.fitPv({ value: 6, max: 10 }, 15), { value: 11, max: 15 });
+      assert.deepEqual(rules.fitPv({ value: 0, max: 10 }, 15), { value: 0, max: 15 });
+    });
+
+    it('sem o grimório não estuda (o mestre pode); ficha antiga sem item estuda', () => {
+      const base = { selectedIds: [], known: [], lastStudyDay: null, today: '1-1' };
+      assert.isFalse(rules.validateStudy({ ...base, grimorio: 'perdido' }).ok);
+      assert.isFalse(rules.validateStudy({ ...base, grimorio: 'destruido' }).ok);
+      assert.isTrue(rules.validateStudy({ ...base, grimorio: 'perdido', isGM: true }).ok);
+      for (const grimorio of ['ok', 'danificado', 'nunca']) assert.isTrue(rules.validateStudy({ ...base, grimorio }).ok, grimorio);
+    });
+
+    it('a descrição do item troca a lista e mantém o texto do jogador', () => {
+      const a = rules.describeContents('<p>Capa de couro.</p>', [{ name: 'Luz', circle: 1 }]);
+      const b = rules.describeContents(a, [{ name: 'Sono', circle: 1 }]);
+      assert.include(b, 'Capa de couro.');
+      assert.include(b, 'Sono');
+      assert.notInclude(b, 'Luz');
+    });
+
+    it('o item entra com o poder, acompanha as magias, se perde, é recuperado e serve de fonte para outro mago', async () => {
+      const state = await tk('grimorio/grimorio-state.js');
+      const book = await tk('grimorio/grimorio-item.js');
+      const own = () => state.ownGrimorio(mago);
+      const names = () => state.grimorioData(own())?.magias.map(s => s.name) ?? [];
+      await waitFor(() => own() && names().length === 6, { what: 'o grimório no inventário' });
+      assert.equal(mago.items.filter(i => state.isGrimorioItem(i)).length, 1);
+
+      const [nova] = await addItems(mago, [spellData('Névoa', 'escriba')]);
+      await waitFor(() => names().includes('Névoa'), { what: 'a magia copiada no grimório' });
+      await nova.delete();
+      await waitFor(() => !names().includes('Névoa'), { what: 'a magia sair do grimório' });
+
+      await book.applyDamage(mago, 9999);
+      assert.equal(state.grimorioState(mago), 'destruido');
+      await book.recoverGrimorio(mago);
+      assert.equal(state.grimorioState(mago), 'ok');
+
+      const outro = await makeActor('Outro Mago', { attrs: { int: 3 }, items: [classData('Arcanista', 3), itemData('Caminho do Arcanista: Mago')] });
+      await waitFor(() => state.ownGrimorio(outro), { what: 'o grimório do outro mago' });
+      const taken = own().toObject();
+      await own().delete();
+      assert.equal(state.grimorioState(mago), 'perdido');
+      await outro.createEmbeddedDocuments('Item', [taken]);
+      const source = state.otherGrimorios(outro).find(b => b.where === 'no inventário');
+      assert.equal(source?.spells.length, 6);
+      assert.equal(state.grimorioState(outro), 'ok', 'o grimório alheio não toma o lugar do próprio');
+
+      const app = await openApp(() => game.t20Toolkit.escriba.open({ actor: outro }));
+      app.view.tab = 'grimoire';
+      await app.render({ force: true });
+      assert.equal(app.element.querySelectorAll('.t20tk-cn-spells > .t20tk-cn-spell').length, 6);
+      await app.close();
+
+      await book.recoverGrimorio(mago);
+      assert.equal(state.grimorioState(mago), 'ok');
+      assert.equal(names().length, 6);
     });
 
     it('a janela abre para o Mago sem erro', async () => {

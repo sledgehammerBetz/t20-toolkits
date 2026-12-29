@@ -61,7 +61,7 @@ Fichas que já existiam aparecem como "Na ficha, sem registro".
 
 ## Buscador de Magias
 
-Todas as magias dos compêndios ativos, com busca, filtros e círculo. **Só o que posso aprender** mostra o que cabe no personagem agora; o topo diz quantas magias ele tem e quantas ainda pode escolher. **Adicionar** põe a magia na ficha, e o painel da direita mostra a descrição e os aprimoramentos.
+Todas as magias dos compêndios ativos, com busca, filtros e círculo. **Só o que posso aprender** mostra o que cabe no personagem agora; o topo diz quantas magias ele tem e quantas ainda pode escolher. A lista vem em grupos (pode aprender agora, conferir antes, ainda não, já na ficha), e cada escola tem sua cor e seu ícone. **Aprender** põe a magia na ficha, e a carta da direita mostra custo, descrição e aprimoramentos.
 
 ![Buscador de Magias](img/buscador-de-magias.webp)
 
@@ -71,17 +71,25 @@ Memorização diária do Mago (JdA p. 37): marque metade das magias que conhece 
 
 O mestre vê duas opções a mais: **Avançar o relógio do mundo em 1 hora** (marcada, o estudo passa o relógio) e **Liberar memorização**, que deixa estudar de novo no mesmo dia.
 
+O grimório é um item do inventário (JdA p. 37). Ele entra na ficha com o poder **Caminho do Arcanista: Mago**, ou no próximo estudo em fichas antigas, e a lista de magias na descrição acompanha a ficha: aprendeu, copiou ou apagou uma magia, o item muda junto.
+
+- **Perda:** apagou o item ou passou para outra ficha, o grimório está perdido. As magias memorizadas continuam valendo, mas não podem ser trocadas. **Recuperar grimório** cobra uma semana de trabalho e T$ 100, e ele volta com todas as magias. Se o item voltar ao inventário, vale na hora.
+- **Dano:** RD 10 e PV iguais à metade dos do Mago. **Sofrer dano** desconta a RD; o descanso conserta o que não foi destruído.
+- O mestre pode desligar a regra de perda em **Regras da mesa**, e sempre pode registrar um estudo.
+
 ![Grimório](img/grimorio.webp)
 
 ## Escriba Arcano
 
-Copiar magias para o grimório (JdA p. 38): 1 dia de trabalho e T$ 250 por PM. A janela confere os requisitos (Caminho do Arcanista: Mago, o poder e Ofício escriba), mostra o dinheiro e cobra ao copiar. Magia copiada não gasta escolha de nível.
+Copiar magias para o grimório (JdA p. 38): 1 dia de trabalho e T$ 250 por PM. A janela confere os requisitos (Caminho do Arcanista: Mago, o poder e Ofício escriba), mostra o dinheiro e cobra ao copiar. A fonte escolhida vai para a mesa: cada PM é uma linha da página, com um dia e T$ 250. Magia copiada não gasta escolha de nível.
 
 Aba **Pergaminhos**, com os pergaminhos do inventário:
 
 ![Escriba, pergaminhos](img/escriba-pergaminhos.webp)
 
-Aba **Grimórios**, com a lista completa de magias arcanas e os filtros, para copiar do grimório de outro mago:
+A magia copiada entra sozinha no item de grimório do Mago.
+
+Aba **Grimórios**: em **De qual grimório**, escolha o de outro mago, no inventário ou com um personagem que você pode ver, e a lista mostra só as magias escritas nele. **Outro (todas as magias)** traz a lista completa de magias arcanas. Os filtros valem para as duas. A aba **Todas** junta grimórios e pergaminhos:
 
 ![Escriba, grimórios](img/escriba-grimorios.webp)
 
@@ -101,15 +109,15 @@ No 20º nível entra o **Roubo Divino**: depois do teste, cada 10 pontos tiram 1
 
 Para o Inventor Engenhoqueiro (JdA p. 70). O topo mostra o círculo máximo, quantas engenhocas ele tem, Ofício, PM e dinheiro.
 
-**Bancada:** as engenhocas prontas, com a CD da próxima ativação, botão **Ativar**, os aparatos instalados e o efeito simulado. **Novo dia** e **Nova cena** zeram as contagens.
+**Bancada:** a engenhoca escolhida fica na mesa, com os dois encaixes de aparato, a conta da CD e a chance de funcionar neste uso e nos próximos do dia. A chance usa o bônus da ficha, sem os poderes que só se escolhem na hora. Embaixo, a **Estante** tem as outras engenhocas e as vagas livres; à direita, o efeito, acoplar, gambiarras e **Ativar**. **Novo dia** e **Nova cena** zeram as contagens.
 
 ![Engenhocas, bancada](img/engenhocas-bancada.webp)
 
-**Oficina:** escolha a magia, empunhada ou vestida, e **Fabricar engenhoca** (teste de fabricação e desconto do custo, cada um opcional).
+**Oficina:** a planta mostra a engenhoca pronta, a CD, o preço e o tempo. Escolha a magia, empunhada ou vestida, e **Fabricar engenhoca** (teste de fabricação e desconto do custo, cada um opcional).
 
 ![Engenhocas, oficina](img/engenhocas-oficina.webp)
 
-**Aparatos** (Heróis de Arton p. 235): até dois por engenhoca. Os marcados como *automático* entram sozinhos na ativação; os outros ficam anotados para a mesa.
+**Aparatos** (Heróis de Arton p. 235): até dois por engenhoca. Os marcados como *automático* entram sozinhos na ativação; os outros ficam anotados para a mesa. Antes de instalar, o painel mostra como ficam a CD e a chance.
 
 ![Engenhocas, aparatos](img/engenhocas-aparatos.webp)
 
@@ -267,7 +275,7 @@ Pelas regras de Heróis de Arton (p. 244–251).
 
 ## Negócios
 
-Pelas regras de Fim dos Tempos (p. 309–312). Dono, nível, ativos e rendimento; quem tem acesso aos benefícios (desmarque quem está longe); receber o rendimento por aventura e subir de nível escolhendo o ativo novo.
+Pelas regras de Fim dos Tempos (p. 309–312). A fachada tem uma vitrine para cada ativo e uma janela para cada nível que falta. No painel ficam o rendimento e o que o próximo nível pede; quem tem acesso aos benefícios (desmarque quem está longe); receber o rendimento por aventura e subir de nível escolhendo o ativo novo.
 
 ![Negócios](img/negocios.webp)
 
@@ -281,7 +289,13 @@ Pelas regras de Fim dos Tempos (p. 309–312). Dono, nível, ativos e rendimento
 
 ## Domínios
 
-Pelas regras de Heróis de Arton (p. 314–327). O resumo do domínio (regente, nível, terreno, corte, popularidade, tesouro em LO) e o **turno de domínio** em ordem: evento, impostos e manutenção, ações de domínio, construções e tropas.
+Pelas regras de Heróis de Arton (p. 314–327). O mapa mostra as construções nos lotes, os lotes livres, a muralha, as ameaças e a guarnição. São cinco abas:
+
+- **Turno:** evento, impostos e manutenção, ações e fim do turno, em ordem. O painel traz o próximo passo.
+- **Construções:** escolha a construção e veja preço, requisitos e onde ela entra.
+- **Tropas:** as unidades que o domínio pode recrutar e o Poder de cada uma.
+- **Batalhas:** o seu Poder contra o da ameaça e a escala de resultados.
+- **Místico:** o domínio místico, quando houver.
 
 ![Domínios, turno](img/dominios-turno.webp)
 

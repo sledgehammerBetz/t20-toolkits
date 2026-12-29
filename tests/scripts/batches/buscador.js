@@ -90,6 +90,16 @@ export function buscadorBatch(context) {
       const api = game.t20Toolkit.buscador;
       const app = await openApp(() => api.open({ actor: mago }));
       await waitFor(() => /Arcanista/.test(app.element.textContent), { what: 'o cartão da classe' });
+      app.element.querySelector('.t20tk-cn-spell').click();
+      await waitFor(() => app.element.querySelector('.t20tk-cn-spellcard'), { what: 'a carta da magia' });
+      assert.isAbove(app.element.querySelectorAll('.t20tk-cn-group').length, 0, 'a lista vem em grupos');
+      await app.close();
+    });
+
+    it('Escriba Arcano: a página tem uma linha por PM da magia na mesa', async () => {
+      const app = await openApp(() => game.t20Toolkit.escriba.open({ actor: mago }));
+      await waitFor(() => app.element.querySelector('.t20tk-ec-lines'), { what: 'a página' });
+      assert.lengthOf(app.element.querySelectorAll('.t20tk-ec-lines li'), 1, '1º círculo: 1 PM');
       await app.close();
     });
   });

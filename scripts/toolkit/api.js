@@ -515,6 +515,7 @@ export function apiEntries(base = {}) {
     ['buscador.invalidate', b.reloadCompendiums, 'Relê os compêndios de magias.'],
     ['grimorio.open', opener('./grimorio/grimorio-app.js', 'openGrimorio'), 'Grimório do Mago.'],
     ['grimorio.read', actor => b.readGrimorio(resolveActor(actor)), 'read(actor?) → estado do Grimório.'],
+    ['grimorio.situacao', async actor => (await load('./grimorio/grimorio-state.js')).grimorioState(resolveActor(actor)), 'situacao(actor?) → nunca, ok, danificado, destruido ou perdido: o item de grimório no inventário.'],
     ['escriba.open', opener('./escriba/escriba-app.js', 'openEscriba'), 'Escriba Arcano.'],
     ['usurpador.open', opener('./usurpador/usurpador-app.js', 'openUsurpador'), 'Usurpador.'],
 

@@ -1,0 +1,62 @@
+/**
+ * Magias nas telas com cena (Buscador, Engenhocas, Escriba): a cor e o ícone de cada escola, a linha da lista e a carta
+ * grande. A cor sai de data-school (styles/toolkit-cenas.css) e é a mesma em todos os temas, com texto branco por cima.
+ * Textos entram crus e saem escapados; o que termina em `Html` já vem pronto.
+ */
+import { SPELL_SCHOOLS, SPELL_TYPES, escapeHtml } from '../core/t20.js';
+import { ico } from './frame.js';
+import { attrs } from './cenas.js';
+
+const SCHOOL_ICON = Object.freeze({ abj: 'shield', adv: 'eye', con: 'refresh', enc: 'heart', evo: 'flame', ilu: 'moon', nec: 'skull', tra: 'zap' });
+
+export const schoolIcon = school => SCHOOL_ICON[school] ?? 'wand';
+
+/** Rótulo traduzido de uma lista do CONFIG.T20 (ex.: timePeriods.inst → "Instantânea"). */
+export function t20Label(map, key) {
+  if (!key) return '';
+  const raw = globalThis.CONFIG?.T20?.[map]?.[key];
+  const text = typeof raw === 'string' ? raw : raw?.label;
+  return text ? game.i18n.localize(text) : key;
+}
+
+/** "Evocação, divina" */
+export const schoolLine = (school, type) => [SPELL_SCHOOLS[school] ?? school, (SPELL_TYPES[type] ?? type ?? '').toLowerCase()].filter(Boolean).join(', ');
+
+/** Título de um grupo da lista. Tons: pos, warn, '' (neutro). */
+export const spellGroup = ({ icon, text, note = '', tone = '' }) =>
+  `<li class="t20tk-cn-group"${tone ? ` data-tone="${tone}"` : ''}>${ico(icon)}<b>${escapeHtml(text)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</li>`;
+
+/** Aviso no lugar do botão: { icon, text, tone, title }. */
+export const spellWhy = ({ icon, text, tone = '', title = '' }) =>
+  `<span class="t20tk-cn-why"${tone ? ` data-tone="${tone}"` : ''}${attrs({ title: title || null })}>${escapeHtml(text)}${ico(icon)}</span>`;
+
+/**
+ * Linha da lista: faixa e ladrilho na cor da escola, nome, uma linha de texto, células curtas e a ação.
+ * `cells`: [{ text, tone, html }]; `picked`: rótulo que entra no lugar da ação quando a linha está escolhida.
+ */
+export const spellRow = ({ school, icon = '', name, sub = '', cells = [], actHtml = '', picked = '', status = '', selected = false, data = {}, extraHtml = '', title = '' }) =>
+  `<li class="t20tk-cn-spell${selected ? ' is-selected' : ''}" role="button" tabindex="0"${attrs({ ...data, 'data-school': school, 'data-status': status, 'aria-pressed': String(!!selected) })}>
+    <span class="t20tk-cn-tile">${ico(icon || schoolIcon(school))}</span>
+    <span class="t20tk-cn-spell-text"><b>${escapeHtml(name)}</b><small${attrs({ title: title || null })}>${escapeHtml(sub)}</small>${extraHtml}</span>
+    <span class="t20tk-cn-cells">${cells.map(c => `<span${attrs({ 'data-tone': c.tone })}>${c.html ?? ''}${escapeHtml(c.text)}</span>`).join('')}</span>
+    <span class="t20tk-cn-spell-act">${actHtml}${picked ? `<span class="t20tk-cn-picked">${ico('check')}${escapeHtml(picked)}</span>` : ''}</span>
+  </li>`;
+
+/**
+ * Carta da magia no painel. `facts`: [{ ico, label, value, tone }]; `enhancements`: [{ cost, text }].
+ * Sem `circle`, o topo mostra o ícone da escola no lugar do selo do círculo.
+ */
+export const spellCard = ({ school, circle = 0, eyebrow = '', name, line = '', facts = [], descriptionHtml = '', enhancements = [] }) => `<article class="t20tk-cn-spellcard" data-school="${escapeHtml(school ?? '')}">
+    <header>${circle ? `<span class="t20tk-cn-ring"><b>${circle}º</b><small>círculo</small></span>` : `<span class="t20tk-cn-mark">${ico(schoolIcon(school))}</span>`}
+      <span class="t20tk-cn-cardname">${eyebrow ? `<small>${escapeHtml(eyebrow)}</small>` : ''}<strong>${escapeHtml(name)}</strong>${line ? `<span>${escapeHtml(line)}</span>` : ''}</span>
+      ${circle ? `<span class="t20tk-cn-water" aria-hidden="true">${ico(schoolIcon(school))}</span>` : ''}</header>
+    <div class="t20tk-cn-cardbody">
+      <dl class="t20tk-cn-facts">${facts.filter(f => f?.value).map(f => `<div>${ico(f.ico)}<dt>${escapeHtml(f.label)}</dt><dd${attrs({ 'data-tone': f.tone })}>${escapeHtml(String(f.value))}</dd></div>`).join('')}</dl>
+      ${descriptionHtml ? `<div class="t20tk-bz-description">${descriptionHtml}</div>` : ''}
+      ${enhancements.length ? `<h5>Com mais PM</h5><ul class="t20tk-cn-enh">${enhancements.map(e => `<li><b>${e.cost ? `+${escapeHtml(String(e.cost))} PM` : 'Especial'}</b><span>${escapeHtml(e.text)}</span></li>`).join('')}</ul>` : ''}
+    </div>
+  </article>`;
+
+/** Caixa de situação do painel (pode aprender, falta algo). Tons: pos, warn, neg, ''. */
+export const statusBox = ({ icon, title, lines = [], tone = '' }) =>
+  `<div class="t20tk-cn-status"${tone ? ` data-tone="${tone}"` : ''}>${ico(icon)}<div><b>${escapeHtml(title)}</b>${lines.map(l => `<p>${escapeHtml(l)}</p>`).join('')}</div></div>`;

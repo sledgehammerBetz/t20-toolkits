@@ -51,6 +51,7 @@ Voltar ao [guia](GUIA.md).
 |---|---|
 | `grimorio.open` | Grimório do Mago. |
 | `grimorio.read` | read(actor?) → estado do Grimório. |
+| `grimorio.situacao` | situacao(actor?) → nunca, ok, danificado, destruido ou perdido: o item de grimório no inventário. |
 
 ## Escriba Arcano
 

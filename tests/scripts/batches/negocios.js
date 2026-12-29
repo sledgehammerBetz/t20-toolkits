@@ -159,8 +159,13 @@ export function negociosBatch(context) {
     it('janela: lista, detalhes e novo negócio', async () => {
       const app = await openApp(() => game.t20Toolkit.negocios.open({ actor: mercadora }), { selector: '.t20tk-negocios' });
       assert.ok(app.element.querySelector('.t20tk-ng-side'));
+      const shops = app.element.querySelectorAll('.t20tk-ng-shop');
+      assert.equal(shops.length, app.business.level, 'uma vitrine por nível, com ativo ou livre');
       app.element.querySelector('[data-action="newBusiness"]').click();
       await wait(200);
+      app.element.querySelector('.t20tk-cn-card[data-asset="livraria"]').click();
+      await wait(200);
+      assert.equal(app.ui.asset, 'livraria', 'o cartão escolhe o primeiro ativo');
       assert.ok(app.element.querySelector('[data-action="create"]'));
       await app.close();
     });

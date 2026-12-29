@@ -257,6 +257,7 @@ export class RegrasApp extends ApplicationV2 {
       ${autoPolicy('powerAutomation')}
       ${autoPolicy('directUse')}
       ${autoPolicy('grimorioGuard')}
+      ${autoPolicy('grimorioPerda')}
       <p class="t20tk-bz-note">As mudanças valem na hora para todo o mundo. Personagens já criados não mudam. Passe o mouse na etiqueta de impacto para ver o porquê.</p>
     </div>`;
     // Figma "Regras da mesa": as regras à esquerda; o painel explica o impacto e abre a Configuração guiada.

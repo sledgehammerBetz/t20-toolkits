@@ -243,10 +243,14 @@ const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
 /** Turno em andamento: ações usadas, governar usado, modificador temporário e etapas feitas. */
 export function normalizeTurn(raw = {}) {
+  const gains = raw.gains && typeof raw.gains === 'object' ? raw.gains : {};
   return {
     n: Math.max(0, Math.floor(num(raw.n))), actions: Math.max(0, Math.floor(num(raw.actions))), governed: !!raw.governed,
     mod: Math.floor(num(raw.mod)), noActions: !!raw.noActions, extraActions: Math.max(0, Math.floor(num(raw.extraActions))),
-    eventDone: !!raw.eventDone, taxesDone: !!raw.taxesDone, incomeMod: Math.floor(num(raw.incomeMod)), log: Array.isArray(raw.log) ? raw.log.map(String).slice(-30) : []
+    eventDone: !!raw.eventDone, taxesDone: !!raw.taxesDone, incomeMod: Math.floor(num(raw.incomeMod)),
+    // O que os impostos deste turno trouxeram (total, manutenção paga e por construção), para mostrar no mapa.
+    income: num(raw.income), upkeep: num(raw.upkeep), gains: Object.fromEntries(Object.entries(gains).filter(([id, v]) => construcaoOf(id) && Number.isFinite(Number(v))).map(([id, v]) => [id, Number(v)])),
+    log: Array.isArray(raw.log) ? raw.log.map(String).slice(-30) : []
   };
 }
 
