@@ -3,7 +3,7 @@
  * gambiarras (Aprimorar Bugiganga) e Autômato Engenhocado.
  * Personagem: Inventor 1 com Int 4, Engenhoqueiro e Engenhosidade (Inventor), treinado em Ofício (engenhoqueiro).
  */
-import { tk, makeActor, addItems, classData, itemData, cleanup, openApp, compendiumItem } from '../helpers.js';
+import { tk, makeActor, addItems, classData, itemData, cleanup, openApp, clickAndRender, waitFor, compendiumItem } from '../helpers.js';
 
 export function engenhocasBatch(context) {
   const { describe, it, assert, before, after } = context;
@@ -157,6 +157,20 @@ export function engenhocasBatch(context) {
     it('a janela abre para o Inventor sem erro', async () => {
       const app = await openApp(() => game.t20Toolkit.engenhocas.open({ actor: inventor }));
       assert.match(app.element.textContent, /Armadura Arcana/);
+      await app.close();
+    });
+
+    it('bancada: a CD e a chance da mesa são as da regra; Oficina mostra a planta da magia escolhida', async () => {
+      const app = await openApp(() => game.t20Toolkit.engenhocas.open({ actor: inventor, view: 'bancada' }));
+      const inv = A.actorInventor(inventor), item = inventor.items.get(app.ui.item), st = R.engenhocaState(item);
+      const { dc } = R.activationDC(st, { personalizado: inv.personalizado });
+      assert.equal(app.element.querySelector('.t20tk-eg-sum .is-total b').textContent, String(dc));
+      if (!st.jammed) assert.equal(app.element.querySelector('.t20tk-eg-odds > strong').textContent, `${A.activationOdds(inventor, st, inv).chance(dc)}%`);
+      await clickAndRender(app, '[data-view="oficina"]');
+      app.element.querySelector('.t20tk-cn-spell').click();
+      await waitFor(() => app.element.querySelector('.t20tk-eg-plan'), { what: 'a planta' });
+      await clickAndRender(app, '[data-view="aparatos"]');
+      assert.lengthOf(app.element.querySelectorAll('.t20tk-cn-card[data-type]'), R.APARATOS.length);
       await app.close();
     });
   });
