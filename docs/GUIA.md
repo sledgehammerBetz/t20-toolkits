@@ -14,7 +14,7 @@ As partes sem janela própria (Mesa, Combate automático e Automações de poder
 
 O Toolkit não tem um menu central: cada função fica onde é usada e abre em janela própria.
 
-- **Na ficha do personagem:** botões só do que ele usa. No topo, Melhor Amigo (Treinador) e as ferramentas de classe (Usurpador, Golpe Pessoal, Missas, Engenhocas). Em Poderes, Planejador e Automações. Em Magias, Buscador, Grimório e Escriba. No Inventário, Loja e Fabricação. Passe o mouse para ver o que está pendente; um ponto marca o que trava algo.
+- **Na ficha do personagem:** botões só do que ele usa. No topo, Parceiros, Melhor Amigo (Treinador) e as ferramentas de classe (Usurpador, Golpe Pessoal, Missas, Engenhocas). Em Poderes, Planejador e Automações. Em Magias, Buscador, Grimório e Escriba. No Inventário, Loja e Fabricação. Passe o mouse para ver o que está pendente; um ponto marca o que trava algo.
 - **Em Criar ator:** a lista de tipos tem também **Base**, **Negócio** e **Domínio**. Cada um vira um ator com a própria ficha: clique nele para abrir ([ver](#fichas-de-base-negócio-e-domínio)).
 - **Na aba Atores, grupo:** ligue o grupo a uma pasta comum. Marque **Pasta do grupo** ao criar ou editar a pasta, ou clique nela com o botão direito e escolha *Usar como pasta do grupo*. Os personagens dentro dela são os membros: arrastar para dentro ou para fora muda o grupo. Quem já era membro e o estoque vão para a pasta sozinhos, e o botão **Grupo** na pasta abre a ficha do grupo (sem pasta ligada, ele fica no topo da aba). Base, domínio e negócio também são atores: os novos nascem na pasta do grupo, e os antigos podem ser arrastados. Apagar o ator apaga o domínio ou o negócio. Os que já existiam viram atores sozinhos na primeira vez que o mestre entra com esta versão; a lista antiga fica guardada no mundo como cópia. Se você desligar ou apagar a pasta, o grupo continua com os mesmos membros.
 - **No mapa** (mestre): em *Controles de token*, botões para Painel do Mestre e Encontros. A Loja também abre pelo Painel do Mestre.
@@ -181,6 +181,17 @@ Para o Guerreiro. Dê um nome, escolha a arma e marque os **Efeitos** (Jogo do A
 
 ![Golpe Pessoal](img/golpe-pessoal.webp)
 
+## Parceiros
+
+No topo da ficha. Mostra quem acompanha o personagem, quem ficou na base e o que cada um soma.
+
+- **Adicionar parceiro:** nome, tipo (até dois), nível e de onde veio. Os 12 tipos do livro básico (JdA p. 260 e 261) entram sozinhos na ficha enquanto o parceiro acompanha. Dano extra aparece na janela de ataque, para marcar uma vez por rodada.
+- **Montaria, Capangas e Outro** valem pelo texto que você escreve: o Toolkit não soma nada por eles.
+- **Limite:** um parceiro até o 4º nível, dois do 5º ao 16º e três do 17º em diante, mais um com o Palácio. Com a Cocheira, uma montaria não conta. Com o limite cheio, **Levar** pergunta quem fica na base. Desmarque **Conta no limite** quando uma regra disser que o parceiro não ocupa vaga.
+- **Na base** também aparecem os parceiros que suas bases, domínios, negócios e origem oferecem.
+
+O Melhor Amigo tem janela própria e não entra nesta conta.
+
 ## PV e PM temporários
 
 Os temporários não acumulam: se duas coisas dão PV temporários, fica o maior. Quando você sofre dano ou gasta PM, eles saem primeiro. Cada fonte vence sozinha: a Missa no fim do dia (ou no Desfazer), a refeição quando o efeito do dia acaba, o Drenante e o Sifão no fim da cena, a Ala dos Criados no fim da aventura (o mestre encerra com `game.t20Toolkit.temporarios.fimDaAventura()`). Quando uma fonte vence, o que você já gastou não volta, e o que veio de outra fonte fica. Na ficha, passe o mouse no "+N" ao lado dos PV ou PM para ver de onde veio e quando vence; o × limpa. A duração da cura "temporários" das rolagens do sistema fica nas configurações do módulo (padrão: até o fim da cena).
@@ -265,6 +276,26 @@ Em **Livros no tesouro** o mestre liga Heróis, Ameaças, Deuses ou Atlas de Art
 
 ![Grupo, tesouro](img/grupo-tesouro.webp)
 
+## Viagem e perigos
+
+Botão **Viagem** na janela Grupo. O mestre também abre pelo Painel do Mestre, aba **Perigos**.
+
+- **Viagem:** a jornada em poucos testes (JdA p. 320). O mestre escolhe tamanho, terreno e quem vai. Cada um escolhe a perícia e rola na própria tela; sucessos, falhas e dias ficam no caminho. A cada falha, todos perdem 2d6 PV; com três, todos ficam com −1 PM máximo por nível até *Fim da aventura*.
+- **Perigos:** o perigo complexo em andamento e a lista para usar armadilhas, ambiente, doenças e outros.
+- **Acampamento:** cada um escolhe o que faz antes de dormir, e o mestre passa a noite.
+
+A viagem fica guardada nos cartões do chat: apagar o chat apaga a viagem em andamento.
+
+## Diário da campanha
+
+Botão **Diário** na janela Grupo.
+
+- **Sessões:** o mestre começa a sessão, e qualquer um escreve o resumo. Combates, compras, tesouros, missas, dias, XP e subidas de nível entram sozinhos como contagem.
+- **Pessoas e lugares:** quem o grupo conheceu, a relação e onde está.
+- **Pendências:** o que falta fazer.
+
+O mestre pode esconder uma pessoa dos jogadores. Ela some da janela, mas os dados continuam no mundo: não guarde ali um segredo que alguém possa procurar com ferramentas do navegador.
+
 ## Fichas de base, negócio e domínio
 
 Os três funcionam igual. Cada um é um ator com ficha própria: clique nele na aba Atores (ou no token). Dá para abrir várias ao mesmo tempo.
@@ -283,7 +314,7 @@ Os três funcionam igual. Cada um é um ator com ficha própria: clique nele na 
 
 ## Bases
 
-Pelas regras de Heróis de Arton (p. 244–251).
+Pelas regras de Heróis de Arton (p. 244–251). A base aparece em corte, com os cômodos no lugar.
 
 **Visão geral:** tipo, porte, segurança, manutenção e cômodos; os residentes e os benefícios de cada um, que entram na ficha no efeito "Estruturas".
 
@@ -351,6 +382,7 @@ As mesmas opções estão no Personalizar da ficha.
 Uma ficha a mais para personagens, opcional; a do sistema continua a padrão. Para usar, abra a configuração de ficha do ator e escolha **Ficha modular (T20 Toolkit)**. Rolagens, menu dos itens, arrastar e soltar, diário e modo de edição continuam os do sistema.
 
 - Cabeçalho com retrato, PV e PM em barra (editáveis), Defesa, deslocamento e nível.
+- Perícias por atributo numa aba própria, relógio de duração dos efeitos e, se você ligar, uma barra do personagem na tela.
 - Poderes agrupados por nível, tipo, ação ou em pastas suas, com filtro, Usar, favorito e a etiqueta do nível do Planejador.
 - O botão **Personalizar** muda o layout só para você: cada bloco vira aba ou seção, a ordem muda arrastando, a densidade pode ser confortável ou compacta, e dá para salvar como modelo.
 
@@ -390,6 +422,12 @@ As duas chaves ficam em **Regras da mesa** (**Itens não somam entre si** e **Re
 
 Em **Painel do Mestre › Mais ferramentas › Defesas** (ou `game.t20Toolkit.dano.defesas()`), a janela mostra o que o Toolkit achou na ficha e deixa somar à mão. *Ignora só o dano de fogo* zera o dano, mas o resto do efeito acontece. *Ignora fogo* anula a fonte inteira, inclusive ficar em chamas. **Fortificação** é a chance de ignorar só o dano adicional de crítico e de Ataque Furtivo; o dano normal continua. Habilidades somam; de itens vale o melhor, e o aço-rubi soma entre armadura e escudo. Camuflagem e matéria vermelha rolam num dado só a chance de o ataque errar, até 75%. **Dano não letal** é contado à parte: derruba, mas não faz sangrar nem mata, e a cura o recupera primeiro. Criatura **incorpórea** só é atingida por arma mágica. (JdA p. 226, 229 e 236.) O resultado de cada rolagem aparece na linha do alvo. A chave **Cálculo de dano completo**, nas Configurações do módulo, volta à conta do sistema.
 
+## Combate na tela
+
+**Faixa do combate:** no alto da tela durante o combate, com a ordem dos turnos e **Encerrar a vez**. Os jogadores veem a vida das ameaças em palavras; o mestre vê também os números. Cada pessoa liga ou desliga nas configurações do módulo.
+
+**Ameaça estudada:** clique numa ameaça da faixa, ou use o menu do token. Quem estuda faz o teste contra CD 15 + ND: passar revela uma informação, e cada 5 pontos acima, mais uma. O mestre escolhe o que revelar, ou revela sem teste. O que já foi descoberto fica guardado para o grupo.
+
 ## Encontros
 
 Só o mestre. À esquerda, as ameaças dos compêndios (e fichas de NPC arrastadas para cá) com filtros de ND, papel, tipo e fonte. À direita, o encontro: ND, dificuldade para o nível do grupo e XP. **Montar por estrutura** sugere criaturas para um ND alvo. Cada criatura pode virar **Chefe Final** ou **Bando**. Embaixo: colocar na cena, rolar tesouro, dar XP e salvar.
@@ -424,7 +462,7 @@ Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, P
 - **Perigos:** armadilhas, perigos do ambiente (queda, fogo, lava, clima, fome e sede, sono, altitude, sufocamento, rio congelado, lodo e outros de Ameaças de Arton, Tormenta com os fenômenos rubros), doenças e maldições. Licantropia (Bestiário p. 109) tem duas entradas: a mordida e o teste da noite, com CD +5 por teste anterior. A maldição pede a CD do ritual e muda a ficha de quem falha. **Disparar nos marcados** pede o teste, aplica o dano e a condição. Nos que se repetem, a CD sobe sozinha e o andamento fica na lista até você **Encerrar**. Quem está doente recebe o teste a cada dia que passa. Atributo perdido e morte por doença ou fome ficam com você.
 - **Perseguição:** escolha quem foge e quem persegue. O cartão no chat rola a corrida de todos a cada rodada, com ou sem evento da tabela, cobra o fôlego e diz quem foi alcançado ou escapou.
 - **Teste estendido:** marque quem participa e diga a tarefa, a complexidade (3, 5 ou 7 sucessos antes de três falhas) e a CD. Escolha até três perícias, com os sucessos exigidos em cada, ou nenhuma para o teste aberto, em que cada perícia só vale uma vez. Se quiser, a CD sobe a cada teste ou a cada falha e quem falha sofre dano. O cartão no chat tem um botão por participante, um teste por rodada, e se fecha no sucesso ou na falha total.
-- **Jornada:** a viagem resolvida em poucos testes (JdA p. 320). Escolha o tamanho e o terreno. A cada falha, todos perdem 2d6 PV; com três, todos ficam com −1 PM máximo por nível até *Fim da aventura*.
+- **Viagem e perigos:** abre a janela da viagem ([ver](#viagem-e-perigos)).
 - **Lugar da cena:** marque se a cena fica em área de caos arcano, em Vectora, em Salistick ou em Galrasia (Atlas de Arton p. 114, 168, 229 e 352). Quem conjura ali recebe o cartão com o teste de Misticismo ou o custo a mais, com o efeito colateral sorteado no caos arcano, e o descanso em Galrasia rende mais. Cura em dobro e +5 contra doenças ficam como lembrete.
 - **Visita a Vectora:** com o lugar da cena em Vectora, o botão rola o encontro do dia (p. 37), as incursões de cinco testes (Milícia, Catedral Invertida e Garganta do Caos: o grupo escolhe quem faz cada teste, as perdas de PV e PM máximos vão para a ficha e o tesouro abre no Grupo), o torneio do Circo da Verdade e a audiência com o Conselho.
 - **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), e dez de Ameaças de Arton (biblioteca em ruínas, briga de taverna, ciclone arcano, construção em colapso, grama carnívora, inundação de esgoto, labirinto, naufrágio, pesquisa e tempestade de areia, alguns com escolha de tamanho), e cinco da Dragão Brasil (luta contra capangas, ponte sob flechas, despistar perseguidores, exorcismo e influência no banquete), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
