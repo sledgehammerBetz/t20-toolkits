@@ -71,7 +71,7 @@ export async function requestCondition({ actor, item, title, key, cd, status = '
 
 async function askNumber(title, label = 'PM') {
   const n = await toolkitDialog().prompt({
-    window: { title }, rejectClose: false, content: '<div class="form-group"><label>${label}</label><input type="number" name="pm" min="1" step="1" value="1" autofocus></div>',
+    window: { title }, rejectClose: false, content: `<div class="form-group"><label>${label}</label><input type="number" name="pm" min="1" step="1" value="1" autofocus></div>`,
     ok: { label: 'Gastar', callback: (_e, b) => Number(b.form.elements.pm.value) || 0 }
   });
   return Math.max(0, Number(n) || 0);
