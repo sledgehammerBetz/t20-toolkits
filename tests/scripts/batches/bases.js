@@ -32,19 +32,36 @@ export function basesBatch(context) {
       await cleanup();
     });
 
-    it('clicar na base abre a tela do Toolkit, como domínio e negócio; Ficha da base abre a do sistema', async () => {
+    it('clicar na base abre a ficha dela no Toolkit, como domínio e negócio; Ficha do sistema abre a do sistema', async () => {
       const base = await Actor.create({ name: '[Teste] Base do clique', type: 'bases' });
-      const app = () => foundry.applications.instances.get('t20tk-bases');
+      const app = () => foundry.applications.instances.get(`t20tk-bases-${base.id}`);
       try {
         await base.sheet.render(true);
         await waitFor(() => app()?.rendered && app().base?.id === base.id, { what: 'a tela da base' });
-        app().element.querySelector('[data-action="openBase"]').click();
+        app().element.querySelector('[data-action="placeSystem"]').click();
         await waitFor(() => Object.values(base.apps).some(a => a.rendered && a.constructor.name.includes('Bases')), { what: 'a ficha do sistema' });
       } finally {
         await app()?.close();
         for (const a of Object.values(base.apps)) await a.close();
         await base.delete();
       }
+    });
+
+    it('exportar e importar: a base volta com cômodos, residentes pelo nome e os nomes anotados', async () => {
+      const L = await tk('lugares/vinculos.js');
+      const r = await A.runOp('create', { name: '[Teste] Viagem', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
+      const base = game.actors.get(r.baseId);
+      await A.runOp('buildRoom', { baseId: base.id, comodo: 'suite', free: true });
+      await L.syncLinks(base);
+      assert.equal(base.getFlag('t20-toolkit', 'vinculos').pessoas[nobre.id], nobre.name);
+      // Como se viesse de outro mundo: o id do residente não existe aqui.
+      const file = JSON.parse(JSON.stringify(base.toCompendium(null)).replaceAll(nobre.id, 'idDeOutroMundo00'));
+      file.flags['t20-toolkit'].vinculos.mundo = 'outro';
+      const copy = await L.importPlace(JSON.stringify(file));
+      assert.notEqual(copy.id, base.id);
+      assert.deepEqual(A.residentIds(copy), [nobre.id], 'residente achado pelo nome');
+      assert.equal(copy.items.filter(i => i.type === 'comodo').length, 1);
+      assert.lengthOf(L.missingLinks(copy), 0);
     });
 
     /* ---------- regras ---------- */
@@ -257,21 +274,20 @@ export function basesBatch(context) {
       assert.lengthOf(RR.waitingRolls(), 0);
     });
 
-    it('janela: visão geral, cômodos, mobílias e nova base', async () => {
+    it('janela: visão geral, cômodos, mobílias e, à parte, nova base', async () => {
       const r = await A.runOp('create', { name: '[Teste] Janela', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
       const app = await openApp(() => game.t20Toolkit.bases.open({ actor: nobre, baseId: r.baseId }), { selector: '.t20tk-bases' });
       assert.ok(app.element.querySelector('.t20tk-metric'));
-      for (const view of ['comodos', 'mobilias', 'nova']) {
+      for (const view of ['mobilias', 'comodos']) {
         app.element.querySelector(`[data-action="view"][data-view="${view}"]`).click();
         await wait(200);
         assert.equal(app.ui.view, view);
       }
-      assert.ok(app.element.querySelector('[data-action="create"]'));
-      app.ui.view = 'comodos';
-      await app.render();
-      await wait(150);
       assert.isAtLeast(app.element.querySelectorAll('[data-action="build"]').length, 41);
       await app.close();
+      const nova = await openApp(() => game.t20Toolkit.bases.open({ nova: true }), { selector: '.t20tk-bases' });
+      assert.ok(nova.element.querySelector('[data-action="create"]'));
+      await nova.close();
     });
   });
 }

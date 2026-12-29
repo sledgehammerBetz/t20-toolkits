@@ -167,7 +167,7 @@ if (globalThis.Hooks?.once) {
     try { paintChatSkin(); } catch(error) { console.warn('[T20 Toolkit] Visual do chat:',error); }
     try { applyHomebrew(); } catch(error) { console.warn('[T20 Toolkit] Homebrew:',error); }
     // Domínios e negócios antigos viram atores. Depois do homebrew, que traz construções e ativos próprios.
-    try { await migrateDomains(); await migrateBusinesses(); } catch(error) { console.error('[T20 Toolkit] Domínios e negócios em atores:',error); }
+    try { await migrateDomains(); await migrateBusinesses(); (await import('./lugares/vinculos.js')).installLinks(); } catch(error) { console.error('[T20 Toolkit] Domínios e negócios em atores:',error); }
     // Materiais que o sistema não tem e melhorias e encantos da Biblioteca de Arton (Heróis, Deuses, Vectora) na aba do item e na Forja.
     import('./melhorias/compendio-actions.js').then(m=>{ m.addExtraMaterials(); return m.loadCompendiumAugments(); }).catch(error=>console.warn('[T20 Toolkit] Melhorias dos compêndios:',error));
     try {

@@ -426,21 +426,21 @@ Regras opcionais de Heróis de Arton. `critico`, `falha` e `lesoes` funcionam me
 
 | Chamada | O que faz |
 |---|---|
-| `bases.open` | Bases. |
+| `bases.open` | open({ baseId?, nova? }) → ficha da base; nova: true cria uma. |
 | `bases.list` | list() → bases que você enxerga. |
 
 ## Negócios
 
 | Chamada | O que faz |
 |---|---|
-| `negocios.open` | Negócios. |
+| `negocios.open` | open({ id?, nova? }) → ficha do negócio; nova: true abre um novo. |
 | `negocios.list` | list(actor?) → negócios (de um personagem, se passar). |
 
 ## Domínios
 
 | Chamada | O que faz |
 |---|---|
-| `dominios.open` | Domínios. |
+| `dominios.open` | open({ id?, nova? }) → ficha do domínio; nova: true funda um novo. |
 | `dominios.list` | list() → domínios do mundo. |
 
 ## Regras da mesa

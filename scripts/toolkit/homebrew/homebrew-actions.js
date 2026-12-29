@@ -48,7 +48,7 @@ export function applyHomebrew(raw = readSetting()) {
 
 let timer = null;
 function afterChange() {
-  for (const app of foundry.applications.instances.values()) if ((APPS.includes(app.id) || app.id?.startsWith?.('t20tk-fabricacao-')) && app.rendered) app.render();
+  for (const app of foundry.applications.instances.values()) if ((APPS.some(id => app.id === id || app.id?.startsWith?.(`${id}-`)) || app.id?.startsWith?.('t20tk-fabricacao-')) && app.rendered) app.render();
   if (!isActiveGM()) return;
   clearTimeout(timer);
   timer = setTimeout(async () => {

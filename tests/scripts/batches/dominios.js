@@ -200,10 +200,10 @@ export function dominiosBatch(context) {
       app.element.querySelector('.t20tk-es-tabs [data-tab="batalhas"]').click();
       await wait(200);
       assert.ok(app.element.querySelector('.t20tk-dm-scale'));
-      app.element.querySelector('[data-action="newDomain"]').click();
-      await wait(200);
-      assert.ok(app.element.querySelector('[data-action="create"]'));
       await app.close();
+      const nova = await openApp(() => game.t20Toolkit.dominios.open({ actor: regente, nova: true }), { selector: '.t20tk-dominios' });
+      assert.ok(nova.element.querySelector('[data-action="create"]'));
+      await nova.close();
       await A.runOp('remove', { id: r.id });
     });
   });

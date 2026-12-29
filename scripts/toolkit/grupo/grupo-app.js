@@ -120,7 +120,6 @@ export class GrupoApp extends ApplicationV2 {
       createStash: GrupoApp.#onCreateStash,
       openActor: GrupoApp.#onOpenActor,
       refresh: GrupoApp.#onRefresh,
-      place: (event, target) => game.t20Toolkit[target.dataset.place].open(),
       skillFilter: GrupoApp.#onSkillFilter,
       stashFilter: GrupoApp.#onStashFilter,
       pickBond: GrupoApp.#onPickBond,
@@ -241,9 +240,7 @@ export class GrupoApp extends ApplicationV2 {
       <div class="t20tk-loja-drop" data-grupo-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste personagens para cá</div>
     </section>${members.length ? this.#renderGmTools(members) : ''}</details>` : '';
     // Os lugares do grupo abrem daqui, cada um na janela dele.
-    const places = `<div class="t20tk-wz-chips t20tk-gr-places" role="group" aria-label="Lugares do grupo">${[['bases', 'bases', 'Bases'], ['negocios', 'briefcase', 'Negócios'], ['dominios', 'castle', 'Domínios']]
-      .map(([id, icon, label]) => `<button type="button" class="t20tk-ui-button" data-action="place" data-place="${id}">${ico(icon)}${label}</button>`).join('')}</div>`;
-    if (!members.length) return `${places}<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">${gm ? 'Nenhum personagem no grupo. Adicione os personagens dos jogadores ou arraste fichas.' : 'O mestre ainda não montou o grupo.'}</p></div>${gmBar}`;
+    if (!members.length) return `<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">${gm ? 'Nenhum personagem no grupo. Adicione os personagens dos jogadores ou arraste fichas.' : 'O mestre ainda não montou o grupo.'}</p></div>${gmBar}`;
     const cards = members.map(m => portraitHTML(m, memberCard(m), { self: this.actor?.id === m.id, mode: group.vitals, gm }));
     const level = groupLevel(members);
     const s = getStash(group);
@@ -256,7 +253,7 @@ export class GrupoApp extends ApplicationV2 {
       <button type="button" class="t20tk-ui-button" data-action="refresh">${ico('refresh')}Atualizar</button>
       ${gm ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="addPlayers" title="Põe no grupo o personagem de cada jogador. Para outra ficha, arraste-a para a linha de retratos.">${ico('plus')}Adicionar personagens dos jogadores</button>` : ''}
     </footer>`;
-    return `<div class="t20tk-gr-portraits" data-grupo-drop-row>${cards.join('')}</div>${foot}${places}${this.#renderRoles(members)}${this.#renderDragao(members)}${gmBar}`;
+    return `<div class="t20tk-gr-portraits" data-grupo-drop-row>${cards.join('')}</div>${foot}${this.#renderRoles(members)}${this.#renderDragao(members)}${gmBar}`;
   }
 
   /** Papéis e objetivos heroicos (regras opcionais): uma linha por membro, com os botões de quem controla a ficha. */

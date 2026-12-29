@@ -1,17 +1,16 @@
 /**
- * Bases — janela do Toolkit (Heróis de Arton, p. 244–251).
+ * Bases — ficha da base e janela Nova base (Heróis de Arton, p. 244–251).
  * Visão geral (tipo, porte, segurança, residentes, benefícios, ampliar, reformar, início da aventura, empreendimento),
  * Cômodos (construídos e catálogo), Mobílias (compradas, onde estão e catálogo) e Nova base (construir, comprar, receber).
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
+import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived } from '../lugares/ficha.js';
 import { cardHTML, metric, sectionHead } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { sheetSkills } from '../core/sheet-skills.js';
-import { openSystemSheet } from '../core/actor-store.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
 import {
   PORTES, TIPOS, COMODOS, MOBILIAS, BUILD_COST, BUILD_DC, BUY_FACTOR, PAGE, SKILL_LABELS, porteOf, tipoOf, comodoOf, mobiliaOf,
@@ -26,7 +25,7 @@ import { linkedBusiness } from '../negocios/negocios-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const VIEWS = [['geral', 'Visão geral'], ['comodos', 'Cômodos'], ['mobilias', 'Mobílias'], ['nova', 'Nova base']];
+const VIEWS = [['geral', 'Visão geral'], ['comodos', 'Cômodos'], ['mobilias', 'Mobílias']];
 const tib = v => formatTC(toTC(v));
 const opt = (value, label, selected) => `<option value="${escapeHtml(value)}" ${selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
 
@@ -35,7 +34,7 @@ export class BasesApp extends ApplicationV2 {
     id: 't20tk-bases',
     classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-bases-app'],
     tag: 'section',
-    window: { title: 'Bases', icon: 'fa-solid fa-chess-rook', resizable: true },
+    window: { title: 'Base', icon: 'fa-solid fa-chess-rook', resizable: true },
     position: { width: 980, height: 800 },
     actions: {
       view: BasesApp.#onView,
@@ -52,8 +51,8 @@ export class BasesApp extends ApplicationV2 {
       addGroup: BasesApp.#onAddGroup,
       adventure: BasesApp.#onAdventure,
       income: BasesApp.#onIncome,
-      openBase: BasesApp.#onOpenBase,
       openActor: BasesApp.#onOpenActor,
+      ...PLACE_ACTIONS,
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: BasesApp.#onOpenSheet
@@ -70,13 +69,11 @@ export class BasesApp extends ApplicationV2 {
     this._hooks = [];
   }
 
-  get title() { return `Bases${this.base ? ` — ${this.base.name}` : ''}`; }
+  get title() { return this.base ? `Base: ${this.base.name}` : 'Nova base'; }
 
-  /** Base escolhida: a pedida, senão uma onde o personagem mora, senão a primeira visível. */
-  get base() {
-    const list = visibleBases();
-    return list.find(b => b.id === this.ui.baseId) ?? list.find(b => isResident(b, this.actor)) ?? list[0] ?? null;
-  }
+  /** A base desta ficha; null na janela Nova base. */
+  get base() { return this.ui.baseId ? visibleBases().find(b => b.id === this.ui.baseId) ?? null : null; }
+  get place() { return this.base; }
 
   get payer() {
     const [kind, id] = String(this.ui.payer).split(':');
@@ -85,23 +82,23 @@ export class BasesApp extends ApplicationV2 {
 
   /* ---------- render ---------- */
 
+  /** Base apagada (ou que a pessoa não vê mais): a ficha fecha. */
+  async render(...args) { return this.ui.baseId && !this.base ? this.close() : super.render(...args); }
+
   async _renderHTML() {
     const base = this.base;
-    if (base) this.ui.baseId = base.id;
     const view = base ? this.ui.view : 'nova';
-    const list = visibleBases();
-    const picker = list.length > 1 ? `<label class="t20tk-pl-field t20tk-ba-pick">Base <select name="baseId">${list.map(b => opt(b.id, b.name, b.id === base?.id)).join('')}</select></label>` : '';
-    const ICO = { geral: 'eye', comodos: 'home', mobilias: 'package', nova: 'plus' };
-    const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.filter(([id]) => base || id === 'nova').map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${view === id}">${ico(ICO[id])}${label}${id === 'comodos' && base ? ` <span class="t20tk-count">${stateOf(base).rooms.length}/${maxRooms(stateOf(base))}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span>${picker}</div>`;
+    const ICO = { geral: 'eye', comodos: 'home', mobilias: 'package' };
+    const tabs = !base ? '' : `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${view === id}">${ico(ICO[id])}${label}${id === 'comodos' && base ? ` <span class="t20tk-count">${stateOf(base).rooms.length}/${maxRooms(stateOf(base))}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span></div>`;
     const body = view === 'nova' ? this.#renderNew()
       : view === 'comodos' ? this.#renderRooms(base)
         : view === 'mobilias' ? this.#renderFurniture(base)
           : this.#renderOverview(base);
     // Figma "Bases": porte, segurança, manutenção e cômodos no herói; quem paga e o teste no painel.
     const frame = {
-      tool: 'bases', extra: 't20tk-eng t20tk-bases t20tk-mx', actor: this.actor, who: base && this.actor ? (isResident(base, this.actor) ? 'residente' : 'não mora aqui') : '',
-      eyebrow: 'Bases', title: base?.name ?? 'Nenhuma base ainda',
-      subtitle: `Base de grupo (${PAGE}): cômodos, mobílias, segurança e manutenção. Os benefícios entram na ficha de quem mora aqui.`
+      tool: 'bases', extra: 't20tk-eng t20tk-bases t20tk-mx', actor: base ? this.actor : false, who: base && this.actor ? (isResident(base, this.actor) ? 'residente' : 'não mora aqui') : '', place: placeHead(base), buttons: importButton(),
+      eyebrow: base ? 'Base' : 'Bases', title: 'Nova base',
+      subtitle: base ? '' : `Base de grupo (${PAGE}): cômodos, mobílias, segurança e manutenção. Os benefícios entram na ficha de quem mora aqui.`
     };
     let side = '';
     if (base) {
@@ -135,7 +132,7 @@ export class BasesApp extends ApplicationV2 {
     const skillSel = test && a ? `<label class="t20tk-pl-field">Teste de <select name="skill">${skills.map(s => opt(s.key, `${s.label} ${s.value >= 0 ? '+' : ''}${s.value}`, s.key === this.ui.skill)).join('')}</select></label>
       <label class="t20tk-pl-field">Bônus (ajuda) <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label>` : '';
     const gm = game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo e sem teste (mestre)</label>` : '';
-    const note = test && !a ? '<p class="t20tk-bz-note">Selecione o token de quem faz o teste e abra de novo.</p>'
+    const note = test && !a ? `<p class="t20tk-bz-note">${this.base ? 'Selecione o token de quem faz o teste e abra de novo.' : 'Escolha o residente que faz o teste.'}</p>`
       : test && this.ui.skill !== 'nobr' ? '<p class="t20tk-bz-note">Outra perícia no lugar de Nobreza só com a aprovação do mestre.</p>' : '';
     return `<section class="t20tk-fab-section t20tk-ba-work" data-bases-work>${sectionHead('coins', test ? 'Pagamento e teste' : 'Pagamento')}
       <div class="t20tk-loja-grid">
@@ -165,7 +162,6 @@ export class BasesApp extends ApplicationV2 {
     const join = `<div class="t20tk-wz-chips">
       ${me?.isOwner && me.type === 'character' && !isResident(base, me) ? `<button type="button" class="t20tk-ui-button" data-action="moveIn"><i class="fa-solid fa-door-open" inert></i> ${escapeHtml(me.name)} mora aqui</button>` : ''}
       ${game.user?.isGM && groupMembers().some(m => !isResident(base, m)) ? '<button type="button" class="t20tk-ui-button" data-action="addGroup"><i class="fa-solid fa-people-group" inert></i> Todo o grupo mora aqui</button>' : ''}
-      <button type="button" class="t20tk-ui-button" data-action="openBase"><i class="fa-solid fa-chess-rook" inert></i> Ficha da base</button>
     </div>${game.user?.isGM ? '<div class="t20tk-loja-drop" data-bases-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste personagens para cá</div>' : ''}`;
     const who = me && isResident(base, me) ? me : residents[0];
     let benefits = '';
@@ -184,7 +180,7 @@ export class BasesApp extends ApplicationV2 {
         <div class="t20tk-ba-action"><p><b>Reformar</b> (troca o tipo, a critério do mestre): ${tib(rf.cost)}, CD ${rf.dc}.</p>
           <label class="t20tk-pl-field">Novo tipo <select name="reformTo">${TIPOS.filter(x => x.id !== t?.id).map(x => opt(x.id, `${x.label} — ${x.short}`, x.id === this.ui.reformTo)).join('')}</select></label>
           <button type="button" class="t20tk-ui-button" data-action="reform"><i class="fa-solid fa-hammer" inert></i> Reformar</button></div>
-        ${t?.id === 'empreendimento' && linkedBusiness(base.id) ? `<div class="t20tk-ba-action"><p><b>Empreendimento</b>: conta como o negócio ${escapeHtml(linkedBusiness(base.id).name)} (nível ${linkedBusiness(base.id).level}); o rendimento sai pela janela Negócios.</p></div>` : ''}
+        ${t?.id === 'empreendimento' && linkedBusiness(base.id) ? `<div class="t20tk-ba-action"><p><b>Empreendimento</b>: conta como o negócio ${escapeHtml(linkedBusiness(base.id).name)} (nível ${linkedBusiness(base.id).level}); o rendimento sai pela ficha dele.</p></div>` : ''}
         ${t?.id === 'empreendimento' && !linkedBusiness(base.id) ? `<div class="t20tk-ba-action"><p><b>Empreendimento</b>: uma vez por intervalo, um residente testa Inteligência + ${p.rooms} e a base rende o resultado em TO (o dinheiro vai para quem está em "Quem paga").</p>
           <label class="t20tk-bz-check"><input type="checkbox" name="managed" ${this.ui.managed ? 'checked' : ''}> O residente gastou a ação administrando (dobro)</label>
           <button type="button" class="t20tk-ui-button" data-action="income" ${me && isResident(base, me) ? '' : 'disabled'}><i class="fa-solid fa-coins" inert></i> Render</button></div>` : ''}
@@ -274,6 +270,7 @@ export class BasesApp extends ApplicationV2 {
     return `<section class="t20tk-fab-section" data-bases-new>${sectionHead('castle', 'Nova base')}
       <div class="t20tk-loja-grid">
         <label class="t20tk-pl-field">Nome <input type="text" name="name" value="${escapeHtml(this.ui.name)}" placeholder="Ex.: Torre do Vigia"></label>
+        ${ownerField(this, 'Residente', { none: gm ? 'ninguém por enquanto' : '' })}
         <label class="t20tk-pl-field">Tipo <select name="tipo">${TIPOS.map(t => opt(t.id, `${t.label} — ${t.short}`, t.id === this.ui.tipo)).join('')}</select></label>
         <label class="t20tk-pl-field">Como <select name="mode">${modes.map(([v, l]) => opt(v, l, v === this.ui.mode)).join('')}</select></label>
         ${this.ui.mode === 'construir' ? '' : `<label class="t20tk-pl-field">Porte <select name="porte">${PORTES.map(p => opt(p.id, p.label, p.id === this.ui.porte)).join('')}</select></label>`}
@@ -336,7 +333,8 @@ export class BasesApp extends ApplicationV2 {
       await this.#run(() => baseOp('occupants', { baseId: this.base.id, itemId: occ.dataset.occupants, occupants: ids }));
       return this.render();
     }
-    if (name === 'baseId') { this.ui.baseId = t.value; return this.render(); }
+    if (name === 'owner') { setActor(this, game.actors.get(t.value)); return this.render(); }
+    if (name === 'rename') { if (t.value.trim()) await this.#run(() => this.base.update({ name: t.value.trim() })); return this.render(); }
     if (t.type === 'checkbox') this.ui[name] = t.checked;
     else if (name === 'bonus') this.ui.bonus = Math.floor(Number(t.value) || 0);
     else this.ui[name] = t.value;
@@ -375,8 +373,10 @@ export class BasesApp extends ApplicationV2 {
     target.disabled = true;
     const residents = this.actor?.type === 'character' ? [this.actor.id] : [];
     const res = await this.#run(() => constructBase({ ...this.#work, name: this.ui.name, tipo: this.ui.tipo, mode: this.ui.mode, porte: this.ui.porte, residents }));
-    if (res?.ok) { this.ui.baseId = res.baseId; this.ui.view = 'geral'; this.ui.name = ''; }
-    this.render();
+    if (!res?.ok) return this.render();
+    await arrived(() => game.actors.get(res.baseId));
+    await openBases({ actor: this.actor, baseId: res.baseId });
+    await this.close();
   }
 
   static async #onBuild(event, target) {
@@ -440,7 +440,6 @@ export class BasesApp extends ApplicationV2 {
     this.render();
   }
 
-  static #onOpenBase() { if (this.base) openSystemSheet(this.base); }
   static #onOpenActor(event, target) {
     const a = game.actors.get(target.dataset.id);
     if (a?.testUserPermission(game.user, 'LIMITED')) a.sheet?.render(true);
@@ -448,18 +447,16 @@ export class BasesApp extends ApplicationV2 {
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
 }
 
-export async function openBases({ actor = null, view = null, baseId = null } = {}) {
-  actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
-  if (actor?.type === 'bases') { baseId ??= actor.id; actor = game.user?.character ?? null; }
-  const existing = foundry.applications.instances.get('t20tk-bases');
-  if (existing) {
-    if (actor) existing.actor = actor;
-    if (view) existing.ui.view = view;
-    if (baseId) existing.ui.baseId = baseId;
-    if (existing.rendered) { existing.render(); return reopen(existing); }
-    return reopen(existing);
-  }
-  const app = new BasesApp({ actor, view, baseId, ...hosted() });
-  await present(app);
-  return app;
+/** Ficha de uma base. Sem `baseId`: a base onde o personagem mora, senão a primeira visível, senão a janela Nova base. */
+export async function openBases({ actor = null, view = null, baseId = null, nova = false } = {}) {
+  if (actor?.type === 'bases') { baseId ??= actor.id; actor = null; }
+  nova ||= view === 'nova';
+  const me = actingFor(actor), list = visibleBases();
+  const base = nova ? null : baseId ? game.actors.get(baseId) ?? null : list.find(b => isResident(b, me)) ?? list[0] ?? null;
+  if (baseId && !base) throw new Error('Base não encontrada.');
+  const who = base ? actingFor(actor, residentIds(base)) : me;
+  return openWindow('t20tk-bases', base, options => new BasesApp({ actor: who, view, baseId: base?.id ?? null, ...options }), app => {
+    if (who && who !== app.actor) setActor(app, who);
+    if (view && base) app.ui.view = view;
+  });
 }

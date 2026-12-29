@@ -102,7 +102,7 @@ export function openSystemSheet(actor) {
 }
 
 /**
- * Clicar no ator (base, domínio ou negócio) abre a tela do Toolkit. É o padrão de todas as bases, também das que já
+ * Clicar no ator (base, domínio ou negócio) abre a ficha dele no Toolkit, uma janela por ator (lugares/ficha.js). É o padrão de todas as bases, também das que já
  * existiam. Sem o Toolkit, o Foundry volta sozinho para a ficha do sistema.
  */
 export function registerPlaceSheet() {

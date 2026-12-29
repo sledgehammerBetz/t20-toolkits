@@ -30,7 +30,7 @@ export function registerNegociosSetting() {
 
 /* ---------- leitura ---------- */
 
-const refresh = () => { for (const app of foundry.applications.instances.values()) if (app.id === 't20tk-negocios' && app.rendered) app.render(); };
+const refresh = () => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith?.('t20tk-negocios') && app.rendered) app.render(); };
 let syncTimer = null;
 const syncSoon = () => {
   if (!isActiveGM()) return;
@@ -49,6 +49,8 @@ const store = actorStore({
 const logError = e => console.error('[T20 Toolkit] Negócios:', e);
 
 export const migrateBusinesses = store.migrate;
+/** O ator do negócio (retrato, permissão, exportação). */
+export const businessActor = store.actorOf;
 /** Os que o usuário pode ver, pela permissão do ator; para o mestre, todos. */
 export const getBusinesses = store.visible;
 export const getBusiness = id => getBusinesses().find(b => b.id === id) ?? null;
@@ -229,6 +231,17 @@ const OPS = {
     mustOwn(b, user);
     await patchBusiness(id, x => ({ ...x, name }));
     await syncBusinesses();
+    return { ok: true };
+  },
+
+  /** Outro dono (herança, venda, ou o dono que ficou no mundo de onde a ficha veio). */
+  async owner({ id, ownerId }, user) {
+    if (!user.isGM) throw new Error('Só o mestre troca o dono.');
+    const b = getBusiness(id), to = game.actors.get(ownerId);
+    if (!b) throw new Error('Negócio não encontrado.');
+    if (to?.type !== 'character') throw new Error('Escolha o personagem dono do negócio.');
+    await patchBusiness(id, x => withLog({ ...x, ownerId }, `Novo dono: ${to.name}.`, { user: user?.name ?? '' }));
+    await syncBusinesses([b.ownerId, ownerId].filter(Boolean));
     return { ok: true };
   },
 

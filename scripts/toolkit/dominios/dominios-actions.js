@@ -35,7 +35,7 @@ export function registerDominiosSetting() {
 
 /* ---------- leitura ---------- */
 
-const refresh = () => { for (const app of foundry.applications.instances.values()) if (app.id === 't20tk-dominios' && app.rendered) app.render(); };
+const refresh = () => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith?.('t20tk-dominios') && app.rendered) app.render(); };
 let syncTimer = null;
 const store = actorStore({
   flag: 'dominio', setting: SETTING, normalize: normalizeDomain, img: 'icons/svg/castle.svg', label: 'Domínios',
@@ -51,6 +51,8 @@ const store = actorStore({
 const logError = e => console.error('[T20 Toolkit] Domínios:', e);
 
 export const migrateDomains = store.migrate;
+/** O ator do domínio (retrato, permissão, exportação). */
+export const domainActor = store.actorOf;
 /** Os que o usuário pode ver, pela permissão do ator; para o mestre, todos. */
 export const getDomains = store.visible;
 export const getDomain = id => getDomains().find(d => d.id === id) ?? null;
@@ -162,8 +164,9 @@ const OPS = {
   /** Mestre: muda qualquer característica (conquista, eventos jogados como aventura, correções). */
   async patch({ id, data = {} }, user) {
     gmOnly(user, 'ajustes livres');
+    const before = domainPeople(found(id));
     const d = await patchDomain(id, x => ({ ...x, ...data, turn: data.turn ? { ...x.turn, ...data.turn } : x.turn }));
-    await syncDomains();
+    await syncDomains(before);
     return { ok: true, domain: d };
   },
 

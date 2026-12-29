@@ -727,11 +727,11 @@ export function apiEntries(base = {}) {
     ['mestre.combate', call(MS, 'combatLog'), 'combate() → registro do combate atual: dano sofrido e causado, curas, PM e quedas por personagem.'],
     ['mestre.eventos', msEventos, 'eventos() → ganchos t20Toolkit.* desta fase (queueAdded, queueRun, batchApplied, combatSummary, undone).'],
 
-    ['bases.open', opener('./bases/bases-app.js', 'openBases'), 'Bases.'],
+    ['bases.open', opener('./bases/bases-app.js', 'openBases'), 'open({ baseId?, nova? }) → ficha da base; nova: true cria uma.'],
     ['bases.list', basesList, 'list() → bases que você enxerga.'],
-    ['negocios.open', opener('./negocios/negocios-app.js', 'openNegocios'), 'Negócios.'],
+    ['negocios.open', opener('./negocios/negocios-app.js', 'openNegocios'), 'open({ id?, nova? }) → ficha do negócio; nova: true abre um novo.'],
     ['negocios.list', negociosList, 'list(actor?) → negócios (de um personagem, se passar).'],
-    ['dominios.open', opener('./dominios/dominios-app.js', 'openDominios'), 'Domínios.'],
+    ['dominios.open', opener('./dominios/dominios-app.js', 'openDominios'), 'open({ id?, nova? }) → ficha do domínio; nova: true funda um novo.'],
     ['dominios.list', dominiosList, 'list() → domínios do mundo.'],
 
     ['regras.open', b.openRegras, 'Regras da mesa.', true],

@@ -304,6 +304,7 @@ export function mestreBatch(context) {
         assert.isNull(has('golpe'), 'sem Golpe Pessoal, sem botão');
         F.decorateSheet(ana, ana.sheet.element[0], H.homeSummary(ana));
         assert.lengthOf(ana.sheet.element[0].querySelectorAll('[data-fb="planner"]'), 1, 'redesenhar não duplica');
+        assert.equal(has('planner').parentElement.dataset.place, 'poderes', 'Planejador fica em Poderes');
         await foundry.applications.instances.get(`t20tk-loja-${ana.id}`)?.close();
         has('loja').click();
         const loja = () => foundry.applications.instances.get(`t20tk-loja-${ana.id}`);

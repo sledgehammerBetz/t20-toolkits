@@ -1,14 +1,14 @@
 /**
- * Domínios — janela do Toolkit (Heróis de Arton, p. 314–327).
+ * Domínios — ficha do domínio e janela Novo domínio (Heróis de Arton, p. 314–327).
  * Uma aba por assunto (Figma): Turno (mapa, passos do turno e ações), Construções (lote e o que cabe nele), Tropas,
- * Batalhas, Místico (o domínio místico da mesma terra) e Novo domínio. O painel à direita traz o passo seguinte.
+ * Batalhas e Místico (abre a ficha do domínio místico da mesma terra). O painel à direita traz o passo seguinte.
  * O mapa e o quadro da batalha estão em dominios-cena.js.
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
+import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived } from '../lugares/ficha.js';
 import { sectionHead, disclosure, plural } from '../ui/components.js';
 import { sceneHead, sideHead, kvList, stepper, chipFilter, pickCard, cardGrid, primary, button, segments, note } from '../ui/cenas.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
@@ -21,7 +21,7 @@ import {
   beneficiaryOf, eventDC, battleMods, canRecruit
 } from './dominios-rules.js';
 import {
-  getDomains, domainOp, createDomain, domainAction, rollDomainSkill, actionBonus, coexistLevel, domainCard, sculptorRegent
+  getDomains, getDomain, domainActor, domainOp, createDomain, domainAction, rollDomainSkill, actionBonus, coexistLevel, domainCard, sculptorRegent
 } from './dominios-actions.js';
 
 import { mapHTML, powerBar, battleScale, versusHTML, unitNeeds, buildingIcon, UNIT_ICON, lo, dice } from './dominios-cena.js';
@@ -37,7 +37,7 @@ export class DominiosApp extends ApplicationV2 {
     id: 't20tk-dominios',
     classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-negocios-app', 't20tk-dominios-app'],
     tag: 'section',
-    window: { title: 'Domínios', icon: 'fa-solid fa-chess-king', resizable: true },
+    window: { title: 'Domínio', icon: 'fa-solid fa-chess-king', resizable: true },
     position: { width: 1020, height: 840 },
     actions: {
       tab: DominiosApp.#onTab,
@@ -47,7 +47,6 @@ export class DominiosApp extends ApplicationV2 {
       pickUnit: DominiosApp.#onPickUnit,
       count: DominiosApp.#onCount,
       pickBattle: DominiosApp.#onPickBattle,
-      newDomain: DominiosApp.#onNew,
       create: DominiosApp.#onCreate,
       rollEvent: DominiosApp.#onEvent,
       taxes: DominiosApp.#onTaxes,
@@ -62,29 +61,30 @@ export class DominiosApp extends ApplicationV2 {
       addAdvisor: DominiosApp.#onAdvisor,
       gmSave: DominiosApp.#onGmSave,
       removeDomain: DominiosApp.#onRemove,
+      ...PLACE_ACTIONS,
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: DominiosApp.#onOpenSheet
     }
   };
 
-  constructor({ actor = null, id = null, ...options } = {}) {
+  constructor({ actor = null, placeId = null, tab = null, ...options } = {}) {
     super(options);
     this.actor = actor;
     this.ui = {
-      id, creating: false, payer: actor ? `actor:${actor.id}` : 'stash', bonus: 0, free: false,
+      id: placeId, payer: actor ? `actor:${actor.id}` : 'stash', bonus: 0, free: false,
       name: '', terrain: 'planicie', river: false, mystic: false, mysticElement: false, racial: false, coexistsWith: '',
       tax: 'medios', finance: 1, financeDir: 'toLO', levyCount: 1, unit: '', unitCount: 1, swapOut: '', swapIn: '', caravanDice: 1, helpers: 0,
       filter: 'ok', advisor: '',
-      tab: 'turno', act: '', sel: '', battle: '', lastBattle: null
+      tab: tab ?? 'turno', act: '', sel: '', battle: '', lastBattle: null
     };
     this._hooks = [];
   }
 
-  get domain() {
-    const list = getDomains();
-    return list.find(d => d.id === this.ui.id) ?? list.find(d => d.regentId === this.actor?.id) ?? list[0] ?? null;
-  }
+  /** O domínio desta ficha; null na janela Novo domínio. */
+  get domain() { return this.ui.id ? getDomain(this.ui.id) : null; }
+  get place() { return this.ui.id ? domainActor(this.ui.id) : null; }
+  get title() { return this.domain ? `Domínio: ${this.domain.name}` : 'Novo domínio'; }
 
   get wallet() {
     const [kind, id] = String(this.ui.payer).split(':');
@@ -124,22 +124,21 @@ export class DominiosApp extends ApplicationV2 {
 
   /* ---------- render ---------- */
 
+  /** Domínio apagado (ou que a pessoa não vê mais): a ficha fecha. */
+  async render(...args) { return this.ui.id && !this.domain ? this.close() : super.render(...args); }
+
   async _renderHTML() {
-    const list = getDomains();
-    const d = this.ui.creating ? null : this.domain;
-    if (d) this.ui.id = d.id;
-    const tabs = this.#tabs(d ?? this.domain);
+    const d = this.domain;
+    const tabs = this.#tabs(d);
     if (d && !tabs.some(t => t.id === this.ui.tab && t.to === d.id)) this.ui.tab = 'turno';
     const view = !d ? this.#viewNew()
       : !this.#mine(d) ? this.#viewGuest(d)
         : ({ turno: () => this.#viewTurn(d), construcoes: () => this.#viewBuild(d), mistico: () => this.#viewBuild(d), tropas: () => this.#viewTroops(d), batalhas: () => this.#viewBattles(d) })[this.ui.tab]();
     const tabButton = t => `<button type="button" role="tab" data-action="tab" data-tab="${t.id}" data-uuid="${escapeHtml(t.to)}" aria-pressed="${!!d && this.ui.tab === t.id}">${ico(t.ico)}${t.label}</button>`;
-    const who = x => game.actors.get(x.regentId)?.name;
-    const picker = list.length > 1 ? `<label class="t20tk-cn-pick"><select name="domain" aria-label="Domínio aberto">${d ? '' : opt('', '— escolha —', true)}${list.map(x => opt(x.id, `${x.name}${x.mystic ? ' (místico)' : ''}${who(x) ? `, ${who(x)}` : ''}`, x.id === d?.id)).join('')}</select></label>` : '';
     return toolFrame({
-      tool: 'dominios', extra: `t20tk-eng t20tk-negocios t20tk-dominios t20tk-mx t20tk-cn${d ? ` t20tk-dm-${this.ui.tab}` : ''}`, actor: this.actor,
-      eyebrow: 'Domínios', title: view.title, subtitle: escapeHtml(view.subtitle), chips: view.chips ?? [], stats: view.stats ?? []
-    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main" data-region="main-${d ? this.ui.tab : 'novo'}"><div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${tabs.map(tabButton).join('')}<button type="button" role="tab" data-action="newDomain" aria-pressed="${!d}">${ico('plus')}Novo domínio</button></div><span class="t20tk-gr-tabsfill"></span>${picker}</div><div class="t20tk-cn-body">${view.main}</div></div><aside class="t20tk-gr-side" data-region="side">${view.side}</aside></div>`);
+      tool: 'dominios', extra: `t20tk-eng t20tk-negocios t20tk-dominios t20tk-mx t20tk-cn${d ? ` t20tk-dm-${this.ui.tab}` : ''}`, actor: d ? this.actor : false, place: d && placeHead(this.place, { editable: this.#mine(d) }), buttons: importButton(),
+      eyebrow: !d ? 'Domínios' : d.mystic ? 'Domínio místico' : 'Domínio', title: view.title, subtitle: d ? '' : escapeHtml(view.subtitle), chips: view.chips ?? [], stats: view.stats ?? []
+    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main" data-region="main-${d ? this.ui.tab : 'novo'}">${d ? `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${tabs.map(tabButton).join('')}</div><span class="t20tk-gr-tabsfill"></span></div>` : ''}<div class="t20tk-cn-body">${view.main}</div></div><aside class="t20tk-gr-side" data-region="side">${view.side}</aside></div>`);
   }
 
   #regentName(d) { return game.actors.get(d.regentId)?.name ?? 'sem regente'; }
@@ -316,9 +315,9 @@ export class DominiosApp extends ApplicationV2 {
       ${slots > 0 && this.#mine(d) ? `<label class="t20tk-pl-field">Novo conselheiro (${plural(slots, 'vaga', 'vagas')}) <select name="advisor">${opt('', '— escolha —', !this.ui.advisor)}${CONSELHEIROS.filter(x => !d.advisors.includes(x.id)).map(x => opt(x.id, `${x.name} (${SKILL_NAMES[x.skill]})`, x.id === this.ui.advisor)).join('')}</select></label>${button({ icon: 'plus', text: 'Conselheiro', data: { 'data-action': 'addAdvisor' } })}` : ''}`;
   }
 
-  /** Nome do domínio e, para o mestre, os ajustes livres e o fim do domínio. */
+  /** Para o mestre: regente, ajustes livres e o fim do domínio. */
   #manage(d) {
-    return disclosure(game.user?.isGM ? 'Nome e ajustes do mestre' : 'Nome do domínio', `<label class="t20tk-pl-field">Nome <input type="text" name="rename" value="${escapeHtml(d.name)}"></label>${game.user?.isGM ? this.#renderGm(d) : ''}`);
+    return game.user?.isGM ? disclosure('Ajustes do mestre', this.#renderGm(d)) : '';
   }
 
   #benefits(d) {
@@ -539,6 +538,7 @@ export class DominiosApp extends ApplicationV2 {
     return `<section class="t20tk-dm-gm">
       <p class="t20tk-bz-note">Para domínios conquistados, eventos jogados como aventura ou correções.</p>
       <div class="t20tk-loja-grid">
+        <label class="t20tk-pl-field">Regente <select name="gm-regent">${game.actors.has(d.regentId) ? '' : opt('', '— escolha —', true)}${[...game.actors].filter(a => a.type === 'character').map(a => opt(a.id, a.name, a.id === d.regentId)).join('')}</select></label>
         <label class="t20tk-pl-field">Nível <input type="number" name="gm-level" min="0" max="${MAX_LEVEL}" step="1" value="${d.level}"></label>
         <label class="t20tk-pl-field">Tesouro (LO) <input type="number" name="gm-treasury" step="0.25" value="${d.treasury}"></label>
         <label class="t20tk-pl-field">Corte <select name="gm-corte">${CORTES.map(c => opt(c.id, c.name, c.id === d.corte)).join('')}</select></label>
@@ -557,14 +557,16 @@ export class DominiosApp extends ApplicationV2 {
   }
 
   #viewNew() {
+    const regent = ownerField(this, 'Regente'); // sem personagem ainda, já escolhe o primeiro
     const a = this.actor;
     const gm = !!game.user?.isGM;
     const can = !!a && (gm || a.isOwner) && a.type === 'character';
     const domains = getDomains().filter(x => !x.mystic);
     const t = terrenoOf(this.ui.terrain);
     const main = `<section class="t20tk-fab-section">${sectionHead('castle', 'Terra e regente')}
-      <p class="t20tk-bz-note">Primeiro, terras virgens (conquistadas numa aventura). Depois, uma ação de domínio, ${formatTC(toTC(CREATE_COST))} e Nobreza CD ${CREATE_DC}: domínio de nível 1, corte inexistente, popularidade tolerada, sem tesouro nem construções. O dinheiro é gasto mesmo se falhar. ${a ? `Regente: ${escapeHtml(a.name)}.` : 'Abra pela ficha do regente.'}</p>
+      <p class="t20tk-bz-note">Primeiro, terras virgens (conquistadas numa aventura). Depois, uma ação de domínio, ${formatTC(toTC(CREATE_COST))} e Nobreza CD ${CREATE_DC}: domínio de nível 1, corte inexistente, popularidade tolerada, sem tesouro nem construções. O dinheiro é gasto mesmo se falhar.</p>
       <div class="t20tk-loja-grid">
+        ${regent}
         <label class="t20tk-pl-field">Nome <input type="text" name="name" value="${escapeHtml(this.ui.name)}" placeholder="Ex.: Baronato de Pedravale"></label>
         <label class="t20tk-pl-field">Terreno <select name="terrain">${TERRENOS.map(x => opt(x.id, `${x.name} (nível até ${x.max}, potencial ${x.potential})`, x.id === this.ui.terrain)).join('')}</select></label>
         ${this.#walletField('Quem paga')}
@@ -584,7 +586,7 @@ export class DominiosApp extends ApplicationV2 {
     return {
       title: 'Novo domínio', subtitle: `Terras, corte, construções e tropas de um regente, turno a turno (${PAGE}).`, main,
       side: `${sideHead('castle', 'Para fundar')}
-        ${kvList([{ ico: 'crown', label: 'Regente', value: a?.name ?? 'abra pela ficha' }, { ico: 'coins', label: 'Custo', value: this.#free ? 'sem custo' : formatTC(toTC(CREATE_COST)), tone: 'gold' }, { ico: 'dice', label: 'Teste', value: this.#free ? 'sem teste' : `Nobreza CD ${CREATE_DC}` }, { ico: 'up', label: 'Nível máximo', value: this.ui.mystic ? `potencial ${t.potential + (this.ui.mysticElement ? 1 : 0)}` : `${Math.min(MAX_LEVEL, (this.ui.racial && t.racial ? t.racial : t.max) + (this.ui.river ? 1 : 0))}` }])}
+        ${kvList([{ ico: 'crown', label: 'Regente', value: a?.name ?? 'escolha' }, { ico: 'coins', label: 'Custo', value: this.#free ? 'sem custo' : formatTC(toTC(CREATE_COST)), tone: 'gold' }, { ico: 'dice', label: 'Teste', value: this.#free ? 'sem teste' : `Nobreza CD ${CREATE_DC}` }, { ico: 'up', label: 'Nível máximo', value: this.ui.mystic ? `potencial ${t.potential + (this.ui.mysticElement ? 1 : 0)}` : `${Math.min(MAX_LEVEL, (this.ui.racial && t.racial ? t.racial : t.max) + (this.ui.river ? 1 : 0))}` }])}
         ${this.#free ? '' : note('O dinheiro é gasto mesmo se o teste falhar.', 'warn')}
         <div class="t20tk-cn-foot">${primary({ icon: 'castle', text: 'Criar o domínio', disabled: !can, data: { 'data-action': 'create' } })}</div>`
     };
@@ -595,8 +597,8 @@ export class DominiosApp extends ApplicationV2 {
   async #onChange(ev) {
     const t = ev.target;
     const d = this.domain;
-    if (t.name === 'rename' && d) { await this.#run(() => domainOp('rename', { id: d.id, name: t.value })); return; }
-    if (t.name === 'domain') { if (t.value) this.#open(t.value); return; }
+    if (t.name === 'rename' && d) { if (t.value.trim()) await this.#run(() => domainOp('rename', { id: d.id, name: t.value.trim() })); return this.render(); }
+    if (t.name === 'owner') { setActor(this, game.actors.get(t.value)); return this.render(); }
     if (t.name === 'choice' && d) { await this.#run(() => domainOp('choice', { id: d.id, building: t.dataset.building, value: t.value })); return; }
     if (t.name === 'assign' && d) { await this.#run(() => domainOp('assign', { id: d.id, building: t.dataset.building, actorId: t.value })); return; }
     if (!t.name || t.name.startsWith('gm-')) return;
@@ -637,16 +639,13 @@ export class DominiosApp extends ApplicationV2 {
     return r;
   }
 
-  /** Abre um domínio (e a aba pedida, se ele a tiver). */
-  #open(id, tab = this.ui.tab) {
-    if (this.ui.id !== id) Object.assign(this.ui, { sel: '', act: '', battle: '' });
-    Object.assign(this.ui, { id, creating: false, tab });
-    this.render();
-  }
-
   static #onTab(event, target) {
     const tab = target.dataset.tab;
-    this.#open(target.dataset.uuid || this.#tabs(this.domain).find(t => t.id === tab)?.to || this.domain?.id, tab);
+    const to = target.dataset.uuid || this.#tabs(this.domain).find(t => t.id === tab)?.to || this.domain?.id;
+    // Aba do outro domínio da mesma terra: abre a ficha dele.
+    if (to !== this.domain?.id) return openDominios({ actor: this.actor, id: to, tab });
+    this.ui.tab = tab;
+    this.render();
   }
 
   /** Lote do mapa ou cartão de construção; nas outras abas, leva para o mapa das construções. */
@@ -664,14 +663,15 @@ export class DominiosApp extends ApplicationV2 {
   static #onPickUnit(event, target) { this.ui.unit = target.dataset.value; this.ui.tab = 'tropas'; this.render(); }
   static #onCount(event, target) { this.ui.unitCount = Number(target.dataset.value) || 1; this.render(); }
   static #onPickBattle(event, target) { this.ui.battle = target.dataset.value; this.render(); }
-  static #onNew() { this.ui.creating = true; this.render(); }
 
   static async #onCreate(event, target) {
     target.disabled = true;
     const u = this.ui;
     const res = await this.#run(() => createDomain({ actor: this.actor, name: u.name, terrain: u.terrain, river: u.river, mystic: u.mystic, mysticElement: u.mysticElement, racial: u.racial, coexistsWith: u.coexistsWith || null, payer: this.wallet, bonus: u.bonus, free: this.#free }));
-    if (res?.ok) { this.ui.id = res.id; this.ui.creating = false; this.ui.name = ''; }
-    this.render();
+    if (!res?.ok) return this.render();
+    await arrived(() => getDomain(res.id));
+    await openDominios({ actor: this.actor, id: res.id });
+    await this.close();
   }
 
   static async #onEvent(event, target) {
@@ -795,6 +795,7 @@ export class DominiosApp extends ApplicationV2 {
       level: Number(v('level')?.value), treasury: Number(v('treasury')?.value), corte: v('corte')?.value, terrain: v('terrain')?.value,
       river: !!v('river')?.checked, racial: !!v('racial')?.checked, mysticElement: !!v('element')?.checked
     };
+    if (v('regent')?.value) data.regentId = v('regent').value;
     if (v('popularity')) data.popularity = Number(v('popularity').value);
     if (v('revolt')) data.revolt = !!v('revolt').checked;
     if (v('coexists')) data.coexistsWith = v('coexists').value || null;
@@ -807,23 +808,21 @@ export class DominiosApp extends ApplicationV2 {
     const d = this.domain;
     if (!d) return;
     const ok = await toolkitDialog().confirm({ window: { title: 'Domínios' }, content: `<p>Apagar ${escapeHtml(d.name)}? Os benefícios saem das fichas.</p>`, rejectClose: false });
-    if (ok) { await this.#run(() => domainOp('remove', { id: d.id })); this.ui.id = null; }
+    if (ok) await this.#run(() => domainOp('remove', { id: d.id }));
     this.render();
   }
 
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
 }
 
-export async function openDominios({ actor = null, id = null } = {}) {
-  actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
-  const existing = foundry.applications.instances.get('t20tk-dominios');
-  if (existing) {
-    if (actor) existing.actor = actor;
-    if (id) Object.assign(existing.ui, { id, creating: false, tab: 'turno', sel: '' });
-    if (existing.rendered) existing.render();
-    return reopen(existing);
-  }
-  const app = new DominiosApp({ actor, id, ...hosted() });
-  await present(app);
-  return app;
+/** Ficha de um domínio. Sem `id`: o do personagem, senão o primeiro visível, senão a janela Novo domínio. */
+export async function openDominios({ actor = null, id = null, nova = false, tab = null } = {}) {
+  const me = actingFor(actor), list = getDomains();
+  const d = nova ? null : id ? getDomain(id) : list.find(x => x.regentId === me?.id) ?? list[0] ?? null;
+  if (id && !d) throw new Error('Domínio não encontrado.');
+  const who = d ? actingFor(actor, [d.regentId]) : me;
+  return openWindow('t20tk-dominios', d && (domainActor(d.id) ?? d), options => new DominiosApp({ actor: who, placeId: d?.id ?? null, tab, ...options }), app => {
+    if (who && who !== app.actor) setActor(app, who);
+    if (tab) app.ui.tab = tab;
+  });
 }

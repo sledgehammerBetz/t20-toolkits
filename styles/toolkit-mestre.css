@@ -129,6 +129,23 @@
 /* ---------- Botão da pasta do grupo na aba Atores (atalhos/grupo-pasta.js) ---------- */
 .t20tk-gp { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; width: auto; height: 22px; min-height: 0; margin: 0 4px; padding: 0 8px; border: 1px solid currentColor; border-radius: 4px; background: rgb(0 0 0 / .25); box-shadow: none; color: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
 .t20tk-gp:is(:hover, :focus-visible) { background: rgb(0 0 0 / .5); }
+.t20tk-gp-new { flex: 0 0 auto; display: flex; gap: 4px; width: 100%; }
+.t20tk-gp-new button { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 26px; margin: 0; padding: 2px 6px; font-size: 12px; line-height: 1.2; white-space: nowrap; }
+
+/* ---------- Cabeçalho das fichas de base, negócio e domínio (lugares/ficha.js) ---------- */
+.t20tk-shell .t20tk-titlebar button.t20tk-place-img { display: block; min-height: 0; margin: 0; overflow: visible; box-shadow: none; cursor: pointer; }
+.t20tk-shell .t20tk-titlebar button.t20tk-place-img:disabled { opacity: 1; cursor: default; }
+.t20tk-shell .t20tk-titlebar h2 input.t20tk-place-name { width: 100%; height: auto; margin: 0; padding: 0 var(--t20-space-2); border: 1px solid transparent; border-bottom-color: var(--t20-border-strong); border-radius: var(--t20-radius-s); background: none; color: inherit; font: inherit; }
+.t20tk-shell .t20tk-titlebar h2 input.t20tk-place-name:is(:hover, :focus) { border-color: var(--t20-accent); background: var(--t20-bg-window); }
+.t20tk-shell .t20tk-titlebar.has-bar { flex-wrap: wrap; }
+.t20tk-shell .t20tk-titlebar.has-bar .t20tk-titlebar-text { flex: 1 1 260px; }
+.t20tk-place-tools { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: var(--t20-space-2); }
+.t20tk-shell .t20tk-place-tools .t20tk-head-actor { display: flex; flex-direction: row; align-items: baseline; gap: var(--t20-space-3); margin-left: auto; }
+.t20tk-shell:is(.t20tk-bases, .t20tk-negocios) .t20tk-gr-col > :first-child:not(.t20tk-gr-tabsrow) { margin-top: var(--t20-space-5); }
+.t20tk-shell button.t20tk-place-btn { display: inline-flex; align-items: center; gap: var(--t20-space-2); width: auto; min-height: 26px; margin: 0; padding: var(--t20-space-1) var(--t20-space-3); border: 1px solid var(--t20-border-strong); border-radius: var(--t20-radius-s); background: var(--t20-bg-interactive); color: var(--t20-text-primary); font-size: var(--t20-fs-sm); line-height: 1.2; }
+.t20tk-shell button.t20tk-place-btn:is(:hover, :focus-visible) { border-color: var(--t20-accent); }
+.t20tk-place-btn .t20tk-ico { width: 13px; height: 13px; color: var(--t20-accent); }
+.t20tk-place-note { display: flex; align-items: center; gap: var(--t20-space-2); margin: 0; color: var(--t20-warning); font-size: var(--t20-fs-sm); }
 
 /* ---------- Botões das ferramentas dentro da ficha (atalhos/ficha-botoes.js) ---------- */
 .t20tk-fb { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; box-sizing: border-box; width: 100%; padding: 6px 0; }

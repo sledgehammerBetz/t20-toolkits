@@ -14,8 +14,9 @@ As partes sem janela própria (Mesa, Combate automático e Automações de poder
 
 O Toolkit não tem um menu central: cada função fica onde é usada e abre em janela própria.
 
-- **Na ficha do personagem:** botões só do que ele usa. No topo, Planejador, Melhor Amigo (Treinador), as ferramentas de classe (Usurpador, Golpe Pessoal, Missas, Engenhocas) e Automações. Em Magias, Buscador, Grimório e Escriba. No Inventário, Loja e Fabricação. Passe o mouse para ver o que está pendente; um ponto marca o que trava algo.
-- **Na aba Atores:** ligue o grupo a uma pasta comum. Marque **Pasta do grupo** ao criar ou editar a pasta, ou clique nela com o botão direito e escolha *Usar como pasta do grupo*. Os personagens dentro dela são os membros: arrastar para dentro ou para fora muda o grupo. Quem já era membro e o estoque vão para a pasta sozinhos, e o botão **Grupo** na pasta abre a ficha do grupo. Base, domínio e negócio também são atores: os novos nascem na pasta do grupo, e os antigos podem ser arrastados. Apagar o ator apaga o domínio ou o negócio. Os que já existiam viram atores sozinhos na primeira vez que o mestre entra com esta versão; a lista antiga fica guardada no mundo como cópia. Se você desligar ou apagar a pasta, o grupo continua com os mesmos membros.
+- **Na ficha do personagem:** botões só do que ele usa. No topo, Melhor Amigo (Treinador) e as ferramentas de classe (Usurpador, Golpe Pessoal, Missas, Engenhocas). Em Poderes, Planejador e Automações. Em Magias, Buscador, Grimório e Escriba. No Inventário, Loja e Fabricação. Passe o mouse para ver o que está pendente; um ponto marca o que trava algo.
+- **Na aba Atores, no topo:** os botões **Base**, **Negócio** e **Domínio** criam um novo. Cada um é um ator com a própria ficha: clique nele para abrir ([ver](#fichas-de-base-negócio-e-domínio)).
+- **Na aba Atores, grupo:** ligue o grupo a uma pasta comum. Marque **Pasta do grupo** ao criar ou editar a pasta, ou clique nela com o botão direito e escolha *Usar como pasta do grupo*. Os personagens dentro dela são os membros: arrastar para dentro ou para fora muda o grupo. Quem já era membro e o estoque vão para a pasta sozinhos, e o botão **Grupo** na pasta abre a ficha do grupo. Base, domínio e negócio também são atores: os novos nascem na pasta do grupo, e os antigos podem ser arrastados. Apagar o ator apaga o domínio ou o negócio. Os que já existiam viram atores sozinhos na primeira vez que o mestre entra com esta versão; a lista antiga fica guardada no mundo como cópia. Se você desligar ou apagar a pasta, o grupo continua com os mesmos membros.
 - **No mapa:** em *Controles de token*, botões para Grupo e Loja. O mestre vê também Painel do Mestre e Encontros.
 - **No teclado:** em *Configurar controles › T20 Toolkit*, escolha uma tecla para Grupo, Loja, Painel do Mestre e Encontros. Eles vêm sem tecla para não brigar com as suas.
 - **No token:** clique com o botão direito e abra o ícone do Toolkit. O mestre aplica dano, metade, dobro, cura e PM em todos os tokens selecionados. O dono da ficha liga a cobertura leve e abre Defesas, Durações e Automações (é por aqui que se chega às Automações de um NPC). As condições continuam no ícone de condições do Foundry, com a duração em cima.
@@ -25,7 +26,6 @@ Os da ficha, do mapa, do token e do combate têm uma chave cada um nas configura
 
 Mais lugares:
 
-- **Bases, Negócios e Domínios:** botões dentro da janela do Grupo. Os três também abrem clicando no ator. Na tela da base, **Ficha da base** abre a ficha do sistema (descrição e efeitos).
 - **Estoque:** a ficha do ator tem no topo o botão **Abrir estoque**.
 - **Homebrew e Regras da mesa** (mestre): botões do Painel do Mestre. As Regras também estão nas Configurações do módulo.
 - **Aparência** ([ver](#aparência)): a paleta no cabeçalho de cada ferramenta, ou as Configurações do módulo.
@@ -265,6 +265,22 @@ Em **Livros no tesouro** o mestre liga Heróis, Ameaças, Deuses ou Atlas de Art
 
 ![Grupo, tesouro](img/grupo-tesouro.webp)
 
+## Fichas de base, negócio e domínio
+
+Os três funcionam igual. Cada um é um ator com ficha própria: clique nele na aba Atores (ou no token). Dá para abrir várias ao mesmo tempo.
+
+- **Retrato e nome** no cabeçalho: clique para trocar.
+- **Exportar** baixa a ficha num arquivo. É o mesmo que *Exportar dados* do Foundry.
+- **Permissões** (mestre): quem vê e quem edita.
+- **Ficha do sistema:** a ficha do Tormenta20, com descrição e efeitos.
+- **Criar:** botões **Base**, **Negócio** e **Domínio** no topo da aba Atores.
+
+**Levar para outro mundo:** no mundo novo, clique em **Base**, **Negócio** ou **Domínio** no topo da aba Atores e depois em **Importar de um arquivo** (mestre).
+
+- **Vai junto:** nome, nível ou porte, ativos, construções, tropas, tesouro, cômodos, mobílias e diário, e também o homebrew que a ficha usa. Se o mundo novo já tiver um homebrew com o mesmo id, fica o dele.
+- **Religa pelo nome:** dono, regente, residentes e a base ligada ao negócio. Se a ficha com aquele nome ainda não existe no mundo novo, o cabeçalho avisa, e a ligação volta quando ela chegar. Com duas fichas de mesmo nome, o mestre escolhe (Ajustes do mestre no negócio e no domínio; residentes na base).
+- **Não vai:** as fichas dos personagens (exporte cada uma), o estoque do grupo, os arquivos de imagem e o homebrew que a ficha não usa.
+
 ## Bases
 
 Pelas regras de Heróis de Arton (p. 244–251).
@@ -301,7 +317,7 @@ Pelas regras de Fim dos Tempos (p. 309–312). A fachada tem uma vitrine para ca
 
 ## Domínios
 
-Pelas regras de Heróis de Arton (p. 314–327). O mapa mostra as construções nos lotes, os lotes livres, a muralha, as ameaças e a guarnição. São cinco abas:
+Pelas regras de Heróis de Arton (p. 314–327). O mapa mostra as construções nos lotes, os lotes livres, a muralha, as ameaças e a guarnição. São cinco abas (a do domínio místico abre a ficha dele):
 
 - **Turno:** evento, impostos e manutenção, ações e fim do turno, em ordem. O painel traz o próximo passo.
 - **Construções:** escolha a construção e veja preço, requisitos e onde ela entra.
