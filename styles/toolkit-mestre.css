@@ -104,3 +104,24 @@
 .t20tk-hud-dur select { flex: 1; min-width: 0; height: 24px; }
 /* Inovações na aba de melhorias */
 .t20tk-mel-ino label { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- Abas da coluna do Painel do Mestre ---------- */
+.t20tk-mestre .t20tk-ms-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--t20-space-2); }
+.t20tk-mestre .t20tk-ms-tabs .t20tk-ms-chip { width: 100%; margin: 0; padding: 0 var(--t20-space-2); }
+
+/* ---------- Atalhos fora da janela (atalhos/atalhos-actions.js): menu do token e rastreador de combate ---------- */
+.t20tk-hud { position: relative; pointer-events: all; }
+.t20tk-hud-panel { position: absolute; top: 0; right: calc(100% + 8px); display: grid; gap: 6px; width: 270px; padding: 8px; border: 1px solid #6b5a3a; border-radius: 6px; background: rgb(20 18 16 / .94); color: #f0e8d8; font-size: 13px; }
+.t20tk-hud-panel[hidden] { display: none; }
+.t20tk-hud-row { display: flex; gap: 4px; }
+.t20tk-hud-row > * { flex: 1 1 0; min-width: 0; width: auto; height: 28px; min-height: 0; margin: 0; padding: 0 4px; border: 1px solid #6b5a3a; border-radius: 4px; background: rgb(255 255 255 / .08); color: inherit; font-size: 12px; line-height: 1; text-align: center; }
+.t20tk-hud-row > select option { background: #1b1917; color: #f0e8d8; }
+.t20tk-hud-row > button { cursor: pointer; }
+.t20tk-hud-row > button:is(:hover, :focus-visible):not(:disabled) { border-color: #d9b56a; background: rgb(217 181 106 / .25); }
+.t20tk-hud-row > button:disabled { opacity: .5; }
+.t20tk-trk { flex: 0 0 auto; display: grid; gap: 6px; padding: 6px 8px; border-top: 1px solid rgb(128 128 128 / .4); font-size: 12px; }
+.t20tk-trk summary { cursor: pointer; font-weight: 600; }
+.t20tk-trk ul { max-height: 140px; margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.t20tk-trk li, .t20tk-trk p { margin: 0; padding: 2px 0; }
+.t20tk-trk-btns { display: flex; gap: 6px; }
+.t20tk-trk-btns button { flex: 1 1 0; min-width: 0; height: 28px; min-height: 0; margin: 0; font-size: 12px; }

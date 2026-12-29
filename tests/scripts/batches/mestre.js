@@ -283,7 +283,50 @@ export function mestreBatch(context) {
         app.element.querySelector('[data-action="selectAll"]').click();
         await waitFor(() => app.selected.size === rows.length && app.element.querySelectorAll('[data-pick]:checked').length === rows.length, { what: 'todos marcados' });
         assert.isFalse(app.element.querySelector('[data-action="batch"][data-mode="dano"]').disabled);
+        const parts = () => [...app.element.querySelectorAll('[data-ms]')].map(s => s.dataset.ms);
+        assert.include(parts(), 'lote');
+        app.element.querySelector('[data-action="tab"][data-tab="perigos"]').click();
+        await waitFor(() => parts().includes('perigos') && !parts().includes('lote'), { what: 'a aba Perigos' });
+        app.element.querySelector('[data-action="tab"][data-tab="preparacao"]').click();
+        await waitFor(() => parts().includes('nomes') && parts().includes('tabelas'), { what: 'a aba Preparação' });
+        assert.strictEqual(app.selected.size, rows.length, 'trocar de aba não desmarca ninguém');
       } finally { await app.close(); }
+    });
+
+    it('atalhos: botões no mapa, menu do token e rastreador de combate', async () => {
+      const A = await tk('atalhos/atalhos-actions.js'), AR = await tk('atalhos/atalhos-rules.js');
+      const one = { actor: { uuid: 'a' } };
+      assert.lengthOf(AR.batchTargets([one, { actor: { uuid: 'a' } }, { actor: null }, { actor: { uuid: 'b' } }]), 2, 'uma vez por ficha');
+      const keys = [A.SETTING_MAP, A.SETTING_TOKEN, A.SETTING_TRACKER], old = keys.map(k => game.settings.get(MODULE_ID, k));
+      try {
+        for (const k of keys) await game.settings.set(MODULE_ID, k, true);
+        const controls = { tokens: { tools: { select: { order: 1 } } } };
+        assert.strictEqual(A.addMapButtons(controls), 4);
+        assert.isAbove(controls.tokens.tools['t20tk-mestre'].order, 1);
+        for (const d of AR.DESTINOS) assert.isTrue(game.keybindings.actions.has(`${MODULE_ID}.abrir-${d.id}`), d.id);
+        M.clearHistory();
+        await npc.update({ 'system.attributes.pv.value': 40 });
+        const root = document.createElement('div');
+        root.innerHTML = '<ol class="combat-tracker"></ol>';
+        await waitFor(() => M.historyList().length, { what: 'a mudança no histórico' });
+        A.decorateCombat(root, null);
+        A.decorateCombat(root, null);
+        assert.lengthOf(root.querySelectorAll('.t20tk-trk'), 1, 'redesenhar não duplica');
+        root.querySelector('[data-t20tk-trk="undo"]').click();
+        await waitFor(() => pv(npc) !== 40, { what: 'o Desfazer do rastreador' });
+        const token = tokenOf(npc)?.object;
+        if (token) {
+          const hud = document.createElement('div');
+          hud.innerHTML = '<div class="col left"></div>';
+          A.decorateTokenHud({ object: token }, hud);
+          hud.querySelector('.t20tk-hud-toggle').click();
+          const before = pv(npc), input = hud.querySelector('[data-t20tk-valor]');
+          input.value = '5';
+          input.dispatchEvent(new Event('input'));
+          hud.querySelector('[data-t20tk-hud="dano"]').click();
+          await waitFor(() => pv(npc) === before - 5, { what: 'o dano pelo menu do token' });
+        }
+      } finally { for (const [i, k] of keys.entries()) await game.settings.set(MODULE_ID, k, old[i]); }
     });
   });
 }

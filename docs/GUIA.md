@@ -16,6 +16,15 @@ Na ficha do personagem, clique em **Toolkit** (ícone de livro aberto) no topo d
 
 ![Ficha do personagem com o botão Toolkit no topo](img/botao-toolkit-na-ficha.webp)
 
+Nem tudo passa pela janela. Estes atalhos abrem as funções de onde elas são usadas:
+
+- **No mapa:** em *Controles de token*, botões para Grupo e Loja. O mestre vê também Painel do Mestre e Encontros.
+- **No teclado:** em *Configurar controles › T20 Toolkit*, escolha uma tecla para o Início, Grupo, Loja, Painel do Mestre e Encontros. Eles vêm sem tecla para não brigar com as suas.
+- **No token:** clique com o botão direito e abra o ícone do Toolkit. O mestre aplica dano, metade, dobro, cura e PM em todos os tokens selecionados. O dono da ficha liga a cobertura leve e abre Defesas e Durações. As condições continuam no ícone de condições do Foundry, com a duração em cima.
+- **No combate:** embaixo da ordem de iniciativa, o mestre tem o registro do combate, **Desfazer** (a última mudança de PV, PM ou efeito) e **Encerrar cena**.
+
+Os do mapa, do token e do combate têm uma chave cada um nas configurações do módulo.
+
 Todas as ferramentas abrem na mesma janela. O **menu lateral** troca de ferramenta sem abrir outra janela e tem três grupos:
 
 - **Personagem:** Planejador, Buscador, Grimório, Escriba, Usurpador, Golpe Pessoal, Missas, Engenhocas, Fabricação e Automações.
@@ -380,7 +389,7 @@ No tesouro, a opção **pelo ND do encontro** faz uma conta só para XP e tesour
 
 ## Painel do Mestre
 
-Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, PM, Defesa e condições. Marque quem vai receber (**Do mapa**, **Todos** ou **Nenhum**) e use:
+Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, PM, Defesa e condições. Marque quem vai receber (**Do mapa**, **Todos** ou **Nenhum**) e use as três abas da coluna lateral: **Cena** (ritmo, lote, condição, teste, registro do combate e Desfazer), **Perigos** (perigos, jornadas, masmorras e lugar da cena) e **Preparação** (nomes, contadores, aventura e improviso). Os pedidos sem mestre e **Mais ferramentas** ficam sempre em cima.
 
 - **Em lote:** dano, metade, dobro, cura (com a RD do tipo), gastar ou recuperar PM.
 - **Condição:** aplicar ou tirar.

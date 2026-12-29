@@ -36,6 +36,8 @@ import { PANEL_FILTERS, BATCH_MODES, filterRows, hpTone, clockText, combatLine }
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 export const APP_ID = 't20tk-mestre';
 
+/** Abas da coluna da direita. */
+const TABS = [['cena', 'Cena'], ['perigos', 'Perigos'], ['preparacao', 'Preparação']];
 const SAVES = [['fort', 'Fortitude'], ['refl', 'Reflexos'], ['vont', 'Vontade']];
 const sel = (value, current) => (String(value) === String(current) ? 'selected' : '');
 const time = at => { try { return new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
@@ -72,7 +74,7 @@ export class MestreApp extends ApplicationV2 {
     position: { width: 1180, height: 820 },
     actions: {
       t20nav: onNavigate, theme: onTheme,
-      filter: MestreApp.#onFilter, selectAll: MestreApp.#onSelectAll, selectNone: MestreApp.#onSelectNone, selectCanvas: MestreApp.#onSelectCanvas,
+      filter: MestreApp.#onFilter, tab: MestreApp.#onTab, selectAll: MestreApp.#onSelectAll, selectNone: MestreApp.#onSelectNone, selectCanvas: MestreApp.#onSelectCanvas,
       openRow: MestreApp.#onOpenRow, batch: MestreApp.#onBatch, condition: MestreApp.#onCondition, test: MestreApp.#onTest,
       endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
       runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
@@ -87,7 +89,7 @@ export class MestreApp extends ApplicationV2 {
     this.actor = actor;
     this._hooks = [];
     this.selected = new Set();
-    this.ui = { filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3, perigoCd: '', nomeRaca: 'humano', nomeGenero: '', enredo: '', tabela: 'nome' };
+    this.ui = { aba: 'cena', filter: 'todos', valor: '', tipo: '', cond: 'abalado', duracao: '', skill: 'fort', cd: '', secret: false, rollMode: 'publicroll', dias: 1, perigo: 'agulha', metros: 3, perigoCd: '', nomeRaca: 'humano', nomeGenero: '', enredo: '', tabela: 'nome' };
     this.names = [];
     this.adventure = null;
     this.tables = [];
@@ -144,8 +146,10 @@ export class MestreApp extends ApplicationV2 {
         ${hist.length ? `<ol class="t20tk-ms-mini">${hist.slice(0, 6).map(h => `<li class="${h.done ? 'is-done' : ''}"><span><b>${escapeHtml(h.text || 'mudança')}</b><small>${escapeHtml(h.userName)} · ${time(h.at)}${h.done ? ` · desfeito por ${escapeHtml(h.done)}` : ''}</small></span>
           ${h.done ? '' : `<button type="button" class="t20tk-ui-button" data-action="undo" data-id="${escapeHtml(h.id)}">${ico('undo')}Desfazer</button>`}</li>`).join('')}</ol>` : '<p class="t20tk-bz-note">As mudanças de PV, PM e efeitos desta sessão aparecem aqui.</p>'}</section>`;
 
-    const side = `
-      <section class="t20tk-ms-sect" data-ms="ferramentas"><button type="button" class="t20tk-ui-button t20tk-ms-tools" data-action="tools" data-tooltip="Clima, viagem, arena, navios, reações, perigos próprios, organizações e outras regras de uso raro">${ico('gear')}Mais ferramentas</button></section>
+    // Pedidos dos jogadores e "Mais ferramentas" ficam em cima das abas; o resto só aparece na aba dele.
+    const tools = `<section class="t20tk-ms-sect" data-ms="ferramentas"><button type="button" class="t20tk-ui-button t20tk-ms-tools" data-action="tools" data-tooltip="Clima, viagem, arena, navios, reações, perigos próprios, organizações e outras regras de uso raro">${ico('gear')}Mais ferramentas</button></section>`;
+    const tabs = `<div class="t20tk-ms-tabs" role="group" aria-label="Ferramentas do painel">${TABS.map(([k, label]) => `<button type="button" class="t20tk-ms-chip" data-action="tab" data-tab="${k}" aria-pressed="${this.ui.aba === k}">${label}</button>`).join('')}</div>`;
+    const sceneHTML = () => `
       <section class="t20tk-ms-sect" data-ms="ritmo"><h4 class="t20tk-gr-sidehead">${ico('clock')}Ritmo · ${escapeHtml(clockText(c))}</h4>
         <div class="t20tk-ms-btns">
           <button type="button" class="t20tk-ui-button" data-action="endScene" data-tooltip="Tira os efeitos de cena de todos e zera os usos por cena">${ico('star')}Encerrar cena</button>
@@ -176,10 +180,11 @@ export class MestreApp extends ApplicationV2 {
         <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="test" ${chosen ? '' : 'disabled'}>${ico('dice')}Pedir aos marcados</button>
           <button type="button" class="t20tk-ui-button" data-action="extended" ${chosen ? '' : 'disabled'} data-tooltip="Vários sucessos antes de três falhas (JdA p. 222)">${ico('target')}Teste estendido</button></div>
       </section>
-      ${this.#hazardHTML(all, chosen)}
-      ${this.#namesHTML(chosen)}
-      ${this.#countersHTML()}${this.#adventureHTML()}${this.#tablesHTML()}
-      ${queueHTML}${fightHTML}${histHTML}`;
+      ${fightHTML}${histHTML}`;
+    const body = this.ui.aba === 'perigos' ? this.#hazardHTML(all, chosen)
+      : this.ui.aba === 'preparacao' ? `${this.#namesHTML(chosen)}${this.#countersHTML()}${this.#adventureHTML()}${this.#tablesHTML()}`
+        : sceneHTML();
+    const side = `${queueHTML}${tools}${tabs}${body}`;
 
     const inScene = all.filter(r => !r.offScene).length;
     return toolFrame({
@@ -313,6 +318,7 @@ export class MestreApp extends ApplicationV2 {
   }
 
   static #onFilter(_e, target) { this.ui.filter = target.dataset.filter; this.render(); }
+  static #onTab(_e, target) { this.ui.aba = target.dataset.tab; this.render(); }
   static #onSelectAll() { for (const r of this._rows ?? []) this.selected.add(r.uuid); this.render(); }
   static #onSelectNone() { this.selected.clear(); this.render(); }
   static #onSelectCanvas() {

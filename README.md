@@ -91,7 +91,8 @@ Outros módulos podem esperar o gancho `t20ToolkitReady`, que recebe a API, e ou
 ## Para o mestre
 
 - **Configurações do módulo → Regras da mesa:** liga as regras opcionais da campanha.
-- **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestre.open()`): todos da cena, ações em lote, fila de pedidos, registro do combate e Desfazer geral.
+- **Atalhos fora da janela:** botões em Controles de token, teclas em Configurar controles, menu do token (dano, cura, PM, cobertura, defesas e durações) e rastreador de combate (registro, Desfazer e Encerrar cena).
+- **Painel do Mestre** (Controles de token, menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestre.open()`): todos da cena, ações em lote, fila de pedidos, registro do combate e Desfazer geral.
 - **Configurações do módulo:** cada automação de combate tem a sua chave (Ataque e dano por alvo, Testes de resistência pedidos aos alvos, Condições no início do turno, Magias: PM e limite por magia, Poderes: usos por rodada, cena ou dia, Poderes: perguntar pelas reações, Fila de pedidos sem mestre, Resumo do combate e outras). Várias têm o modo "por botão" (o mestre confirma no cartão) ou "automático".
 - **Configurações do módulo → Beta: link para relatar problemas:** link do canal da beta (aparece para os jogadores).
 

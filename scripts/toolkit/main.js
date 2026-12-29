@@ -1,3 +1,4 @@
+import { registerAtalhosSettings, installAtalhos } from './atalhos/atalhos-actions.js';
 import { TOOLKIT_FEATURES } from './features.js';
 import { MODULE_ID } from '../constants.js';
 import { readGrimorio } from './grimorio/grimorio-state.js';
@@ -152,6 +153,7 @@ if (globalThis.Hooks?.once) {
     registerMagiasSettings();
     registerRegistroSettings();
     registerMestreSettings();
+    registerAtalhosSettings();
     registerMissasSettings();
     registerTemporariosSettings();
     registerCastingGuardSetting();
@@ -193,6 +195,7 @@ if (globalThis.Hooks?.once) {
     try { installAtaques(); } catch(error) { console.error('[T20 Toolkit] Ataques:',error); }
     try { installMagias(); } catch(error) { console.error('[T20 Toolkit] Magias:',error); }
     try { installMestre(); } catch(error) { console.error('[T20 Toolkit] Painel do Mestre:',error); }
+    try { installAtalhos(); } catch(error) { console.error('[T20 Toolkit] Atalhos:',error); }
     try { installMissas(); } catch(error) { console.error('[T20 Toolkit] Missas:',error); }
     try { installTemporarios(); } catch(error) { console.error('[T20 Toolkit] Temporários:',error); }
     import('./fabricacao/fabricacao-actions.js').then(m=>m.installFabricacao()).catch(error=>console.error('[T20 Toolkit] Fabricação:',error));
