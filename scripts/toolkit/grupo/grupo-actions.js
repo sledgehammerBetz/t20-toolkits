@@ -11,6 +11,7 @@
  * mexe na ficha de outro jogador (dividir o dinheiro), o pedido vai para o mestre pelo socket (core/socket.js).
  */
 import { MODULE_ID } from '../../constants.js';
+import { num } from '../core/util.js';
 import { fold, actorClasses, actorLevel, escapeHtml, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.js';
@@ -115,8 +116,6 @@ export async function createStash({ name = null } = {}) {
 }
 
 /* ---------- resumo dos membros ---------- */
-
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** Cartão de um membro: { id, name, img, level, classes, pv, pm, defesa, coins, money, top }. */
 export function memberCard(actor) {

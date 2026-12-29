@@ -1,5 +1,6 @@
 /** Clima, viagem, objetos, velhice e barril na mesa (regras em cenario-rules.js). Tudo pelo "Mais ferramentas" do painel. */
 import { MODULE_ID } from '../../constants.js';
+import { formulaBonus as signed, rollTotal as die } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { passDays, usesLeft, spendActorUse } from '../core/events.js';
@@ -16,8 +17,6 @@ import { WEATHER, OBJECTS, BARREL, weatherChanges, travel, noticeLostDC, objectS
 const WEATHER_FLAG = 'clima';
 const log = error => console.error('[T20 Toolkit] Cenário:', error);
 const sceneNow = () => game.scenes?.active ?? game.scenes?.viewed;
-const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
-const die = async formula => (await new Roll(formula).evaluate()).total;
 const fort = (actor, cd, title) => rollAsOwner(actor, { formula: `1d20 ${signed(Number(actor.system?.pericias?.fort?.value) || 0)}`, tool: 'mestre', title, label: 'Fortitude', dc: cd });
 
 /* ---------- clima ---------- */

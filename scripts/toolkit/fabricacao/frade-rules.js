@@ -9,10 +9,9 @@
  *   especial: CD +5, soma o custo dela e dá os dois efeitos.
  * - Pratos divinos: só devotos do deus preparam (quem come não precisa ser devoto).
  */
+import { fold } from '../core/t20.js';
 export const PSICO_DC = 5;
 export const DRINK_DC = 5;
-
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** Prato divino → deus (Deuses de Arton p. 52 a 54). */
 export const DIVINE_DISHES = Object.freeze({

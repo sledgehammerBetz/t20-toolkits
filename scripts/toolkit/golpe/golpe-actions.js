@@ -10,6 +10,7 @@
  * por cena), Distante (o alcance novo) e Conjurador (botão que lança a magia sem gastar os PM de novo).
  */
 import { MODULE_ID } from '../../constants.js';
+import { attackRoll } from '../core/util.js';
 import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import {
@@ -185,7 +186,6 @@ export function usedGolpes(actor, message) {
 }
 
 const STUN_FLAG = 'atordoadoCena';
-const attackRoll = message => (message?.rolls ?? []).find(r => r?.options?.type === 'attack' || r?.dice?.[0]?.faces === 20) ?? null;
 const targetTokens = () => [...(game.user?.targets ?? [])].map(t => t.document ?? t);
 
 function speakerToken(actor, message) {

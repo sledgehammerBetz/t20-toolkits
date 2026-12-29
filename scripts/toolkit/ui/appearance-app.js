@@ -4,6 +4,7 @@
  * (paintTheme), sem redesenhar nenhuma.
  */
 import { escapeHtml } from '../core/t20.js';
+import { icon as icoHTML } from '../core/util.js';
 import {
   TOOLKIT_PRESETS, PRESET_GROUPS, MY_PRESET, getToolkitPreset, setToolkitPreset, getMyPalette, presetDrawing, getToolkitTheme,
   getToolkitThemeChoice, setToolkitTheme, themeClasses, themeAttrs, paintTheme, TOOLKIT_SCALES, getToolkitScale, setToolkitScale, paintScale
@@ -18,7 +19,6 @@ const MODES = [
   { id: 'dark', label: 'Escuro', ico: 'moon' },
   { id: 'foundry', label: 'Seguir o Foundry', ico: 'dice' }
 ];
-const icoHTML = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
 
 /** Amostra de uma cor (fundo, destaque e dourado); light-dark() acompanha o modo da janela. */
 export function swatchColors(id, keys = ['bg-window', 'accent', 'gold']) {

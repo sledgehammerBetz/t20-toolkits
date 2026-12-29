@@ -5,6 +5,7 @@
  * maior. Dentro de um item, material, melhorias e encantos somam como já vêm calculados. Exceção do livro: o bônus na
  * Defesa de armadura e escudo soma com o de um outro item.
  */
+import { num as n } from '../core/util.js';
 const ARMOR = ['leve', 'pesada', 'escudo'];
 export const STACK_TYPES = Object.freeze(['arma', 'equipamento']);
 const RD_KEY = /^system\.tracos\.resistencias\.(\w+)\.(?:bonus|value)$/;
@@ -61,8 +62,6 @@ export function gearRD(rows = [], { magico = false, prata = false } = {}) {
 }
 
 /* ---------- reduções de PM ---------- */
-
-const n = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /**
  * "Reduções no custo de PM não são cumulativas. Uma habilidade nunca pode ter seu custo reduzido para menos de 1 PM."

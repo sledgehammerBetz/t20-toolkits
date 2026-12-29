@@ -8,6 +8,7 @@
  * - Perseguição: um cartão no chat com a distância de cada um e o botão da próxima rodada.
  */
 import { MODULE_ID } from '../../constants.js';
+import { actorFromUuid as actorOf, formulaBonus as bonusText } from '../core/util.js';
 import { escapeHtml, fold, actorLevel } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { isActiveGM } from '../core/socket.js';
@@ -32,7 +33,6 @@ const SIZES = ['min', 'peq', 'med', 'gra', 'eno', 'col'];
 const log = error => console.error('[T20 Toolkit] Perigos:', error);
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre usa os perigos.'); };
 const hazard = id => findHazard(id, { oldHunger: getTableRules().hungerWeak });
-const actorOf = async uuid => { const doc = await fromUuid(uuid); return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
 const stateOf = (actor, id) => actor?.flags?.[MODULE_ID]?.[FLAG]?.[id] ?? null;
 const condList = text => String(text ?? '').split(' ').filter(Boolean);
 const conditionName = ids => condList(ids).map(id => { const s = CONFIG.statusEffects?.find?.(e => e.id === id); return s ? game.i18n.localize(s.name ?? id) : id; }).join(' e ');
@@ -324,7 +324,6 @@ export async function startChase(parts, { inicio = 9, refugio = 0, vantagem = 0 
   return ChatMessage.create({ speaker: { alias: 'Mestre' }, content: chatCard({ tool: 'mestre', title: 'Perseguição', html: '<div data-t20tk-perseguicao></div>' }), flags: { [MODULE_ID]: { [CHASE_FLAG]: chase } } });
 }
 
-const bonusText = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
 const skillBonus = (actor, key) => Number(actor.system?.pericias?.[key]?.value) || 0;
 
 async function runParticipant(p, round, event, tries) {

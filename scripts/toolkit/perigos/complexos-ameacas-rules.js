@@ -10,8 +10,8 @@
  * - efeitos { uuid, conds, duracao }, { uuid, uncond }, { uuid, money }, { uuid, pm, drained } (quem chega a 0 PM fica
  *   frustrado), { uuid, damage, standing } (só em quem está de pé) e { uuid, damage, part: 0.5 } (metade).
  */
+import { deepFreeze as deep } from '../core/util.js';
 const act = (id, label, tests, cd, extra = {}) => Object.freeze({ id, label, tests: Object.freeze(tests), cd, ...extra });
-const deep = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v); return Object.freeze(o); };
 const RUN = ['atle', 'cava', 'pilo'];
 const BOOK = page => `Ameaças de Arton p. ${page}`;
 

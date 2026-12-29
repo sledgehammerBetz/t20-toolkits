@@ -3,6 +3,7 @@
  * Treinamento e castigos viram efeitos na ficha: o treino sai ao subir de nível; Abalo e Ferimento, no fim da aventura.
  */
 import { MODULE_ID } from '../../constants.js';
+import { formulaBonus as signed } from '../core/util.js';
 import { overcomeProblem } from '../dragao/indole-rules.js';
 import { actorClasses, actorLevel, escapeHtml, hasPower } from '../core/t20.js';
 import { clock } from '../core/events.js';
@@ -20,7 +21,6 @@ const MONTH = 30;
 const tag = (e, key) => e.flags?.[MODULE_ID]?.[key];
 const effectsWith = (actor, key) => [...(actor?.effects ?? [])].filter(e => tag(e, key));
 const change = (key, value) => ({ key, mode: 2, value: String(value) });
-const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
 
 const canAct = actor => {
   if (actor?.isOwner) return true;

@@ -9,6 +9,7 @@
  * aqui ficam as funções que essas decisões usam (windowShared, windowDecision, applyDecision, wireAbate).
  */
 import { MODULE_ID } from '../../constants.js';
+import { attackRoll } from '../core/util.js';
 import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
@@ -241,7 +242,6 @@ export async function windowDecision(kind, { actor, item, effect, targets, state
 const usedNames = message => (message?.flags?.tormenta20?.onUseEffects ?? []).map(u => fold(u?.description));
 /** Quantas vezes um aprimoramento foi usado (os que aumentam somam a quantidade). */
 const usedQty = (message, name) => (message?.flags?.tormenta20?.onUseEffects ?? []).filter(u => fold(u?.description).endsWith(fold(name))).reduce((n, u) => n + (Number(u.qty) || 1), 0);
-const attackRoll = message => (message?.rolls ?? []).find(r => r?.options?.type === 'attack' || r?.dice?.[0]?.faces === 20) ?? null;
 
 /**
  * Lê uma mensagem do sistema e atualiza o estado. Devolve as linhas para o cartão do Toolkit.

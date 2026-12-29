@@ -4,6 +4,7 @@
  * para o mestre, a configuração da loja (preços, venda, barganha, vitrine escolhida a dedo).
  */
 import { watchActor } from '../ui/live-refresh.js';
+import { signed as sign } from '../core/util.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
 import { bookList, bookOptions } from '../core/books.js';
@@ -29,7 +30,7 @@ const MAX_ROWS = 300;
 /* Os ícones (ico) são máscaras SVG: as regras .t20tk-ico[data-ico=…] de todos os nomes abaixo estão em styles/toolkit-buscador.css. */
 const VIEW_ICO = { vitrine: 'store', magias: 'wand', aprimorar: 'star', vender: 'coins', balcao: 'users', mestre: 'crown' };
 const CAT_ICO = { '': 'checkc', armas: 'swords', protecao: 'shield', aventura: 'backpack', vestuario: 'user', esoterico: 'wand', alimentacao: 'flame', alquimia: 'flask', municao: 'target', pocoes: 'flask', magicos: 'star', diversos: 'package' };
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
 
 export class LojaApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {

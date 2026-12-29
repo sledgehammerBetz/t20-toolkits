@@ -8,6 +8,7 @@
  * morre também ficam aqui.
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting } from '../core/util.js';
 import { actorClasses, actorLevel, actorPowers, escapeHtml, fold, hasPower } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { spendActorUse, usesLeft } from '../core/events.js';
@@ -33,7 +34,6 @@ const DEFENSE = 'amigoDefesa', PARTNER = 'amigoParceiro', TRICK_ITEM = 'amigoTru
 const SHORT_RANGE = 9;
 const num = v => Number(v) || 0;
 const flag = (doc, key) => doc?.flags?.[MODULE_ID]?.[key];
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
 const change = (key, value, mode = 2) => ({ key, mode, value: String(value), priority: null });
 const attr = (actor, key) => num(actor?.system?.atributos?.[key]?.value);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

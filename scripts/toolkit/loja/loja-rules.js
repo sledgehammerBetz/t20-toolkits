@@ -33,7 +33,8 @@
  * Quando dois ajustes não se acumulam, vale o melhor para o personagem.
  */
 import { toTC } from '../core/wallet.js';
-import { fold } from '../core/t20.js';
+import { num as n } from '../core/util.js';
+import { fold, fold as foldName } from '../core/t20.js';
 import { bookOf } from '../core/books.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { typeMatches } from '../core/spells/spell-filter.js';
@@ -79,7 +80,6 @@ export const DEFAULT_SHOP = Object.freeze({
   temple: ''               // deus do templo (Autoridade Eclesiástica); vazio = não é templo
 });
 
-const n = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const clampPct = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Math.round(Number(v)))) : d);
 
 /**
@@ -205,9 +205,6 @@ export function barganhaResult({ total, bonus = 0, willTotal, willBonus = 0, int
   const lost = margin <= -5;
   return { pct, offended: lost && !intense, cheated: lost && intense, margin, won };
 }
-
-/** Nome sem acento, minúsculo. */
-const foldName = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** Negociante Nato (burguês): passou na Diplomacia CD 20 → vende por 60%, +10% a cada 10 pontos acima, até 100%. 0 = falhou. */
 export const natoPct = total => (n(total) >= 20 ? Math.min(100, 60 + 10 * Math.floor((n(total) - 20) / 10)) : 0);

@@ -4,6 +4,7 @@
  * entram como as partes do próprio sistema, por `partial(nome)`.
  */
 import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
+import { icon as ico } from '../core/util.js';
 import { plural } from '../ui/components.js';
 import { clockRing } from '../ui/relogio.js';
 import { HEADER_CHOICES, headerBgHTML } from '../ui/cabecalho.js';
@@ -18,7 +19,6 @@ export const safeHtml = html => {
   return typeof clean === "function" ? clean(String(html ?? "")) : escapeHtml(html);
 };
 
-const ico = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
 const sign = n => { const v = Number(n) || 0; return v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : '0'; };
 const ATTR_ABBR = { for: 'FOR', des: 'DES', con: 'CON', int: 'INT', sab: 'SAB', car: 'CAR' };
 const ATTR_NAME = { for: 'Força', des: 'Destreza', con: 'Constituição', int: 'Inteligência', sab: 'Sabedoria', car: 'Carisma' };

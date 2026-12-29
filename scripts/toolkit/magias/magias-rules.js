@@ -14,6 +14,7 @@
  *   cada turno). Várias habilidades sustentadas ao mesmo tempo, mas só uma magia sustentada: lançar outra encerra a
  *   anterior.
  */
+import { num } from '../core/util.js';
 
 export const BOOK = Object.freeze({
   limite: 'Limite de PM por magia: o nível do personagem; nas ameaças, o limite escrito na habilidade Magias (sem ele, o ND)',
@@ -26,8 +27,6 @@ export const MAGIAS_EVENTS = Object.freeze({
   sustainPaid: 'Alguém pagou 1 PM para sustentar uma magia (mestre ativo). Dados: actor, casting, message.',
   areaTargets: 'Os alvos dentro de um molde de área foram marcados e gravados no cartão (cliente de quem pôs o molde). Dados: template, message, tokens.'
 });
-
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /* ---------- custo e limite ---------- */
 

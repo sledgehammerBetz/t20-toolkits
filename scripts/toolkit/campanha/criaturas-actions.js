@@ -1,5 +1,6 @@
 /** Licantropos, vampiros, Masaru, aço sillariano, kum'shrak e a Maldição do Menestrel na mesa (regras em criaturas-rules.js). */
 import { MODULE_ID } from '../../constants.js';
+import { rollTotal as die, formulaBonus as signed } from '../core/util.js';
 import { actorLevel, actorPowers, fold, hasPower, messageItem } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { clock, spendActorUse, usesLeft } from '../core/events.js';
@@ -19,9 +20,7 @@ const log = error => console.error('[T20 Toolkit] Criaturas:', error);
 const flag = (doc, k) => doc?.flags?.[MODULE_ID]?.[k];
 const path = (k, op = '==') => `flags.${MODULE_ID}.${op}${k}`;
 const change = ({ key, value, mode = 2 }) => ({ key, mode, value: String(value), priority: null });
-const die = async formula => (await new Roll(formula).evaluate()).total;
 const owned = actor => { if (!actor?.isOwner) throw new Error('T20 Toolkit: você não controla essa ficha.'); return actor; };
-const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
 const passive = (name, changes, text, flags, img = 'icons/svg/upgrade.svg') => ({ name, img, description: `<p>${text}</p>`, changes: changes.map(change), flags: { tormenta20: { onuse: false, durationScene: false }, [MODULE_ID]: flags } });
 const weaponItem = ({ name, dice, type, crit = 2, img = 'icons/svg/pawprint.svg', extra = {} }) => ({
   name, type: 'arma', img,

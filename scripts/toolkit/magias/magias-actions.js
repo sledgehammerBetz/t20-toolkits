@@ -22,6 +22,7 @@
  * PM do cartão de sustentar e varre as conjurações vencidas. Regras em magias-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting } from '../core/util.js';
 import { escapeHtml, messageItem, actorLevel, hasPower } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { coinsOf, totalTC, toTC, pay } from '../core/wallet.js';
@@ -55,7 +56,6 @@ export const APPLIED_FLAG = 'efeitosAplicados';
 export const RITUAL_FLAG = 'ritual';
 
 const log = error => console.error('[T20 Toolkit] Magias:', error);
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
 const pmMode = () => setting(SETTING_PM, 'avisar');
 const areaMode = () => setting(SETTING_AREA, 'todos');
 const sustainMode = () => setting(SETTING_SUSTAIN, 'cartao');

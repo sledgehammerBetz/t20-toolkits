@@ -16,6 +16,7 @@
  * Não mexe em core/events.js, core/expiry.js nem na fase de testes. Regras em condicoes-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
 import { hookName, d20Info } from '../core/events-rules.js';
@@ -43,7 +44,6 @@ export const ROUNDS_FLAG = 'emRodadas';
 export const IMMUNITY_FLAG = 'imunidades';
 
 const log = error => console.error('[T20 Toolkit] Condições:', error);
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
 const turnOn = () => setting(SETTING_TURN, 'auto') !== 'off';
 const autoDamage = () => setting(SETTING_DAMAGE, 'botao') === 'auto';
 const durationOn = () => setting(SETTING_DURATION, true) !== false;

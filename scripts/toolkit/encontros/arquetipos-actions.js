@@ -7,6 +7,7 @@
  *   (−5, −10...), e o mestre é avisado quando uma parte cai e quando o chefe pode ser afetado.
  */
 import { MODULE_ID } from '../../constants.js';
+import { num } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { isActiveGM } from '../core/socket.js';
@@ -15,7 +16,6 @@ import { toolkitDialog } from '../ui/dialog.js';
 import { EMANACOES, FONTES, PARTES, RESISTS, archetypeDC, fill, partInitiatives, partsPlan, stagePlan } from './arquetipos-rules.js';
 
 const log = error => console.error('[T20 Toolkit] Chefe Final:', error);
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const requireGM = () => { if (!game.user?.isGM) throw new Error('Só o mestre conduz o Chefe Final.'); };
 const chefeOf = actor => actor?.flags?.[MODULE_ID]?.chefe ?? null;
 const partOf = actor => actor?.flags?.[MODULE_ID]?.parte ?? null;

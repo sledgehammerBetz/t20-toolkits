@@ -3,6 +3,7 @@
  * Alimenta os botões da ficha (atalhos/ficha-botoes.js). Só lê a ficha; nada aqui altera dados.
  */
 import { MODULE_ID } from '../../constants.js';
+import { num } from '../core/util.js';
 import { fold, actorClasses, actorSpells, arcanistPaths } from '../core/t20.js';
 import { plural } from '../ui/components.js';
 import { buildCasterProfiles, learningCapacity, applySpellPowers } from '../core/caster-rules.js';
@@ -14,7 +15,6 @@ import { dayKey, canStudyWith, GRIMORIO_LOSS_TEXT } from '../grimorio/grimorio-r
 import { studyState } from '../grimorio/grimorio-item.js';
 
 
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const today = () => dayKey(globalThis.game?.time?.components, globalThis.game?.time?.worldTime);
 
 /** Pendências e resumo do personagem (função pura sobre o ator). */

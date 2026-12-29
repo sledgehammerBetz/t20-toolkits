@@ -3,6 +3,7 @@
  * Bestiário de Arton p. 109–111 e 162–163; Dragão Brasil #197 p. 27; Coração de Rubi p. 67; Revista T20 #26 p. 17–18;
  * Guia de NPCs p. 34; Maldição do Menestrel, Dragão Brasil #206 p. 47.
  */
+import { fold } from '../core/t20.js';
 const o = Object.freeze;
 const int = v => Math.floor(Number(v)) || 0;
 const A = (key, value, mode = 2) => o({ key, value: String(value), mode });
@@ -29,7 +30,6 @@ export const mitralExtra = dice => Math.max(0, int(dice));
 /* ---------- vampiros ---------- */
 
 export const BLESSINGS = o(['Cura Acelerada', 'Dominação Vampírica', 'Drenar Sangue', 'Forma de Lobo', 'Forma de Morcego', 'Garras', 'Manto das Sombras', 'Passo Vampírico', 'Predador Sorrateiro', 'Presença Majestosa', 'Resiliência Sombria']);
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const KEYS = BLESSINGS.map(fold);
 /** Quantas bênçãos vampíricas a ficha tem (pelo nome dos poderes). Mínimo 1. */
 export const blessingCount = names => Math.max(1, new Set(names.map(fold).map(n => n.replace(/^bencao vampirica:?\s*/, '')).filter(n => KEYS.includes(n))).size);

@@ -15,6 +15,7 @@
  * devolve os PV. Poder com usos esgotados não pergunta.
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting } from '../core/util.js';
 import { escapeHtml, messageItem } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { spendActorUse, usesUsed } from '../core/events.js';
@@ -35,7 +36,7 @@ export const REACTION_FLAG = 'reacao';
 const CLIENT_ACTION = 'poderes.reacao';
 
 const log = error => console.error('[T20 Toolkit] Reações:', error);
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
+
 const mode = () => setting(SETTING_REACTIONS, 'dono');
 const automationOn = () => setting('powerAutomation', true) !== false;
 const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };

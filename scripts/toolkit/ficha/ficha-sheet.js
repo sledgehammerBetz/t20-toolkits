@@ -7,6 +7,7 @@
  * Preferências por usuário (configuração `fichaPrefs`): { modelo, atores: { [actorId]: layout } }.
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting } from '../core/util.js';
 import { originTag } from '../planner/origin-tags.js';
 import { fold, escapeHtml } from '../core/t20.js';
 import { searchWords, matchesWords } from '../core/search.js';
@@ -42,7 +43,6 @@ const BASE_SHEET = 'tormenta20.ActorSheetT20CharacterTabbed';
 const STYLE_HREF = `modules/${MODULE_ID}/styles/toolkit-ficha.css`;
 /** Custo por círculo, só para magias sem custo gravado no item. */
 const SPELL_COST = { 1: 1, 2: 3, 3: 6, 4: 10, 5: 15 };
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
 
 /**
  * Lançar com aprimoramentos escolhidos na ficha (melhoria 3): a janela de uso do sistema abre já com eles marcados.

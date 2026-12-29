@@ -1,5 +1,6 @@
 /** Janela do Diário da campanha: sessões por capítulo, pessoas e lugares, e o que falta fazer. */
 import { escapeHtml } from '../core/t20.js';
+import { plural } from '../core/util.js';
 import { formatTC } from '../core/wallet.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
@@ -18,7 +19,6 @@ const TABS = [['sessoes', 'Sessões', 'book2'], ['pessoas', 'Pessoas e lugares',
 const day = at => (at ? new Date(at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) : '');
 const isToday = at => !!at && new Date(at).toDateString() === new Date().toDateString();
 const area = (name, label, value) => `<div class="form-group stacked"><label>${label}</label><textarea class="t20tk-di-area" name="${name}">${escapeHtml(value)}</textarea></div>`;
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export class DiarioApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {

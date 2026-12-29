@@ -1,7 +1,7 @@
 /** Diário da campanha (Figma): sessões, pessoas, lugares e pendências. Funções puras. */
+import { count, plural } from '../core/util.js';
 const str = (v, max = 200) => String(v ?? '').trim().slice(0, max);
 const list = v => (Array.isArray(v) ? v : []);
-const count = v => Math.max(0, Math.floor(Number(v) || 0));
 
 export const RELATIONS = Object.freeze({ aliado: 'Aliança', neutro: 'Neutra', inimigo: 'Inimizade', misterio: 'Mistério' });
 export const RELATION_ICON = Object.freeze({ aliado: 'user', neutro: 'user', inimigo: 'skull', misterio: 'eye' });
@@ -36,7 +36,6 @@ export function chapters(d) {
   return out;
 }
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /** Etiquetas da sessão: [{ icon, text }]. `money(tc)` escreve o tesouro. */
 export function sessionTags(d, s, { gm = false, money = tc => `${tc} TC` } = {}) {
   const a = s.auto, met = visiblePeople(d, gm).filter(p => p.session === s.id), open = visibleTodo(d, gm).some(t => !t.done && t.session === s.id);

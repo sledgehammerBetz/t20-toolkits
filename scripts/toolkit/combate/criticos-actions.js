@@ -4,6 +4,7 @@
  * As três regras são opcionais e vêm desligadas (Regras da mesa).
  */
 import { MODULE_ID } from '../../constants.js';
+import { rollTotal as die } from '../core/util.js';
 import { escapeHtml, actorLevel } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { hookName } from '../core/events-rules.js';
@@ -20,7 +21,6 @@ const log = error => console.error('[T20 Toolkit] Combate avançado:', error);
 const actorOf = async uuid => { const doc = uuid ? await fromUuid(uuid) : null; return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
 const actorNow = uuid => { const doc = uuid ? globalThis.fromUuidSync?.(uuid) : null; return doc?.documentName === 'Actor' ? doc : doc?.actor ?? null; };
 const conditionName = id => { const s = CONFIG.statusEffects?.find?.(e => e.id === id); return s ? game.i18n.localize(s.name ?? id) : id; };
-const die = async f => (await new Roll(f).evaluate()).total;
 export const hitCardOf = message => message?.flags?.[MODULE_ID]?.[HIT_FLAG] ?? null;
 
 /* ---------- Ataques Mirados: linha na janela de uso ---------- */

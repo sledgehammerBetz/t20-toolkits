@@ -3,6 +3,7 @@
  * nome, líder e base. Os contadores são do mundo e só o mestre muda; as outras duas ligam nas Regras da mesa.
  */
 import { MODULE_ID } from '../../constants.js';
+import { formData } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { clock } from '../core/events.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
@@ -23,7 +24,6 @@ const ACTIVITY_DAY = 'atividadeDia', LEADER_EFFECT = 'lider';
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre faz isso.'); };
 const need = (on, name) => { if (!on) throw new Error(`T20 Toolkit: a regra ${name} está desligada nas Regras da mesa.`); };
 const get = key => game.settings.get(MODULE_ID, key);
-const formData = button => Object.fromEntries(new FormData(button.form));
 
 /* ---------- contadores ---------- */
 

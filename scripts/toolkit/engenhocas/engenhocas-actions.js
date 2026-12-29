@@ -8,6 +8,7 @@
  * Preferências do teste em flags['t20-toolkit'].engenhocasTeste = { skill, fx, text }.
  */
 import { MODULE_ID } from '../../constants.js';
+import { signed as sign } from '../core/util.js';
 import { escapeHtml, actorClasses, fold } from '../core/t20.js';
 import { powerClassLevel } from '../core/class-levels.js';
 import { chatCard, chatFlavor, postCard } from '../ui/chat.js';
@@ -141,7 +142,7 @@ async function snapshotFromSource(item, st) {
 
 /* ---------- teste de ativação (perícia, poderes, escolher 10 / 0) ---------- */
 
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
 const showValue = v => (typeof v === 'number' ? sign(v) : String(v));
 /** Efeito "no uso" vale para este item? (flag `items` do sistema: lista de nomes separada por ;) */
 const forItem = (ef, name) => {

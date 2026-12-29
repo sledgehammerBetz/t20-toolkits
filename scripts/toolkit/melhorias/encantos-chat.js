@@ -9,6 +9,7 @@
  * Só com a automação de melhorias do item ligada. Regras em melhorias-rules.js (CHAT_ENCHANTS).
  */
 import { MODULE_ID } from '../../constants.js';
+import { attackRoll } from '../core/util.js';
 import { escapeHtml, messageItem, isToolkitMessage, fold } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { forgeCategory, currentUpgrades, MATERIALS } from '../fabricacao/forja-rules.js';
@@ -33,7 +34,6 @@ export const DANCE = 'danca';
 const DANCE_CARD = 'dancaManter';
 /** Magia guardada na arma Conjuradora: { uuid, name, img, pm } ou null. */
 export const storedSpell = item => item?.flags?.[MODULE_ID]?.[STORED] ?? null;
-const attackRoll = message => (message?.rolls ?? []).find(r => r?.options?.type === 'attack' || r?.dice?.[0]?.faces === 20) ?? null;
 const actorOf = uuid => { const d = uuid ? fromUuidSync(uuid) : null; return d?.actor ?? d ?? null; };
 const targetsNow = () => [...(game.user?.targets ?? [])].map(t => ({ uuid: t.document?.uuid ?? t.actor?.uuid ?? '', name: t.name }));
 

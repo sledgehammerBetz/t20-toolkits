@@ -7,6 +7,7 @@
  * Regras da mesa: `testPopup` liga a janela na tela do jogador (sem ela, fica só o cartão no chat).
  */
 import { MODULE_ID } from '../../constants.js';
+import { signed as sign } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
@@ -23,7 +24,6 @@ const skillLabel = (actors, skill) => {
   for (const a of actors) { const sk = sheetSkills(a).find(s => s.key === skill); if (sk) return sk.label; }
   return skill;
 };
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 /** Pedido guardado na mensagem (ou null se a mensagem não é um pedido de teste). */
 export function requestOf(message) {

@@ -4,6 +4,7 @@
  * e os ganchos de descanso e de virada do dia.
  */
 import { MODULE_ID } from '../../constants.js';
+import { signed as sign } from '../core/util.js';
 import { escapeHtml, fold, hasPower, actorPowers, actorLevel, actorClasses } from '../core/t20.js';
 import { getCompendiumIndex, getSpellIndex } from '../core/spell-index.js';
 import { sheetSkills, sheetPowers } from '../core/sheet-skills.js';
@@ -33,7 +34,7 @@ import { canSystemRoll, systemSkillRoll } from '../core/system-roll.js';
 
 const DialogV2 = toolkitDialog;
 const pmNow = actor => (Number(actor?.system?.attributes?.pm?.value) || 0) + (Number(actor?.system?.attributes?.pm?.temp) || 0);
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+
 
 /* ---------- catálogo ---------- */
 

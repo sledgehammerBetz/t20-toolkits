@@ -9,8 +9,8 @@
  * - { uuid, test, cd, tire }: teste de perícia; quem falha se cansa;
  * - { uuid, tire }: fatigado (ou exausto, se já estava); { uuid, half }: metade dos PV e PM; { uuid, pm }: perde PM.
  */
+import { deepFreeze as deep } from '../core/util.js';
 const act = (id, label, tests, cd, extra = {}) => Object.freeze({ id, label, tests: Object.freeze(tests), cd, ...extra });
-const deep = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v); return Object.freeze(o); };
 const save = (key, cd, effect = 'metade') => ({ key, cd, effect });
 
 /** Eventos como perigos simples (o cartão de resistência é o mesmo). `stack`: cansaço e medo pioram se já estava. */

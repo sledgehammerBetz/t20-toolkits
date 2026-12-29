@@ -16,6 +16,7 @@
  * tem cartão próprio e fica de fora. Não mexe em core/events.js. Regras em ataques-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting, icon as mark } from '../core/util.js';
 import { escapeHtml, messageItem } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
 import { hookName, classifyMessage } from '../core/events-rules.js';
@@ -38,7 +39,6 @@ export const SETTING_NPC = 'ataquesQuedaNpc';
 const SAVES_SETTING = 'testesResistencia';
 
 const log = error => console.error('[T20 Toolkit] Ataques:', error);
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
 const enabled = () => setting(SETTING_ON, 'auto') !== 'off';
 const hideDefense = () => setting(SETTING_DEFENSE, 'mostrar') === 'ocultar';
 const autoApply = () => setting(SETTING_APPLY, 'botao') === 'auto';
@@ -294,8 +294,6 @@ function rowHtml(message, card, row, { hasDamage, heal, attack }) {
   const chance = row.chance ? `<small class="t20tk-atk-chance">${escapeHtml(showDef ? chanceText(row.chance) : row.chance.falhou ? 'errou por chance de falha' : row.chance.fort?.ok ? 'ignorou o dano adicional' : '')}</small>` : '';
   return `<div class="t20tk-atk-row" data-state="${row.verdict ? verdictState(row.verdict) : 'done'}"><span class="t20tk-atk-name">${escapeHtml(row.name)}</span>${def}${verdict}${tail}${chance}</div>`;
 }
-
-const mark = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
 
 /** Moldura do acerto crítico e do 1 natural (Figma, Chat): só com ameaça que acertou (ou sem alvo para conferir) e com o 1. */
 function momentHtml(message, attack, rows) {

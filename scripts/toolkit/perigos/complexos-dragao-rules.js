@@ -3,8 +3,8 @@
  * complexos-ameacas-rules.js, pelo mesmo cartão. Por personagem: `esc` (bônus guardado para o próximo teste de escapar)
  * e `aid` (motivação acumulada para quem exorciza).
  */
+import { deepFreeze as deep } from '../core/util.js';
 const act = (id, label, tests, cd, extra = {}) => Object.freeze({ id, label, tests: Object.freeze(tests), cd, ...extra });
-const deep = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v); return Object.freeze(o); };
 const on = state => state.parts.filter(p => !p.out);
 const end = (state, how, text) => { state.ended = how; state.text = text; };
 const hurt = (p, damage, type) => ({ uuid: p.uuid, damage, type });

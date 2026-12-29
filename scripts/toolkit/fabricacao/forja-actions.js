@@ -6,6 +6,7 @@
  */
 import { isCraftable } from './fabricacao-rules.js';
 import { MODULE_ID } from '../../constants.js';
+import { signed as sign } from '../core/util.js';
 import { escapeHtml, fold, actorPowers, actorClasses } from '../core/t20.js';
 import { getCompendiumIndex } from '../core/spell-index.js';
 import { sheetSkills, sheetPowers } from '../core/sheet-skills.js';
@@ -26,7 +27,6 @@ import { restoreItem } from './avaria-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 const DialogV2 = toolkitDialog;
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const NO_TOOLS = -5;
 const PM_FLAG = 'forgePM';
 

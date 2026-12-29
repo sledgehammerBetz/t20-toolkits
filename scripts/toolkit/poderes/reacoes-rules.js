@@ -10,8 +10,7 @@
  * "reduzir" devolve parte do dano que acabou de entrar.
  */
 import { fold, plain, normalizeEntry, REACTION_TRIGGERS, WEAPON_FILTERS, slugOf } from './registro-rules.js';
-
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
+import { num } from '../core/util.js';
 
 /**
  * Gatilho escrito no texto de um poder de reação: { gatilho, corpo, distancia, reduzir, alcance } ou null (não reconhecido

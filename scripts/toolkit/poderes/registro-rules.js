@@ -21,9 +21,9 @@
  */
 
 import { REACTION_CATALOG } from './reacoes-catalogo.js';
+import { num } from '../core/util.js';
 
 export const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 /** Id a partir do nome ("Força dos Penhascos" → "forca-dos-penhascos"). */
 export const slugOf = s => fold(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'poder';
 

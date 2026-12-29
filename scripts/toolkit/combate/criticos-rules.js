@@ -7,12 +7,12 @@
  * Ataques Mirados: −5 em pernas, braços e tronco, −10 na cabeça. Acertou e causou dano: efeito da menor severidade; num
  * crítico, a seguinte (ou o efeito crítico normal naquele local, com as duas regras ligadas).
  */
+import { fold } from '../core/t20.js';
 export const BOOK = Object.freeze({ criticos: 'Heróis de Arton p. 298', mirados: 'Heróis de Arton p. 297', falhas: 'Heróis de Arton p. 300' });
 
 export const PARTS = Object.freeze({ perna: 'Perna', tronco: 'Tronco', braco: 'Braço', cabeca: 'Cabeça' });
 export const DAMAGE_COLUMNS = Object.freeze({ corte: 'corte', impacto: 'impacto', perfuracao: 'perfuração', energia: 'energia' });
 const ENERGY = ['acido', 'eletricidade', 'essencia', 'fogo', 'frio', 'psiquico', 'trevas', 'luz'];
-const fold = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 /** Coluna da tabela para os tipos de dano do ataque: o primeiro que a tabela conhece (sem tipo: impacto). */
 export function damageColumn(types = []) {

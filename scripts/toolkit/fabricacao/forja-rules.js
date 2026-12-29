@@ -22,6 +22,7 @@
  * melhorias do sistema só não os mostra nesses tipos).
  */
 import { toTC } from '../core/wallet.js';
+import { fold as foldName } from '../core/t20.js';
 import { missingRequirement } from '../melhorias/compendio-rules.js';
 import { fasterTime } from './tempo-rules.js';
 
@@ -234,7 +235,6 @@ export const ENCHANT_REQUIRES = Object.freeze({
 
 /* ---------- quem fabrica ---------- */
 
-const foldName = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const WEAPONS = ['arma', 'municao'];
 const ARMORS = ['arma', 'municao', 'leve', 'pesada', 'escudo'];
 

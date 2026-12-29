@@ -12,6 +12,7 @@
  * Opções: temporariosAuto (liga tudo isso), temporariosPadrao (duração de quem não diz: cena, dia ou à mão).
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting, count as int } from './util.js';
 import { hookName } from './events-rules.js';
 import { unlinkedActors } from './scene-actors.js';
 import { clock } from './events.js';
@@ -28,10 +29,8 @@ const PATH = `flags.${MODULE_ID}.${TEMP_FLAG}.fontes`;
 const OPT = 't20tkTemp';
 
 const log = error => console.error('[T20 Toolkit] Temporários:', error);
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
 const enabled = () => setting(SETTING_AUTO, true) !== false;
 const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
-const int = v => Math.max(0, Math.floor(Number(v) || 0));
 
 /* ---------- configurações ---------- */
 

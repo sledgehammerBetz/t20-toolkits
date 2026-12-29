@@ -18,6 +18,7 @@
  * O mestre grava entradas novas para a mesa toda com `game.t20Toolkit.poderes.registrar(def, { salvar: true })`.
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting } from '../core/util.js';
 import { escapeHtml, messageItem } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { hookName, periodKey } from '../core/events-rules.js';
@@ -38,7 +39,7 @@ const USES_FLAG = 'usos';
 const MESSAGE_FLAG = 'usoPoder';
 
 const log = error => console.error('[T20 Toolkit] Registro de poderes:', error);
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
+
 const usesMode = () => setting(SETTING_USES, 'avisar');
 const automationOn = () => setting('powerAutomation', true) !== false;
 const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };

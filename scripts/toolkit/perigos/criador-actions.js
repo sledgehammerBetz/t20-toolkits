@@ -1,5 +1,6 @@
 /** Criador de perigos complexos na mesa (regras em criador-rules.js): janela, lista guardada no mundo e cartão. */
 import { MODULE_ID } from '../../constants.js';
+import { formulaBonus as signed } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { rollAsOwner } from '../core/remote-roll.js';
 import { SYSTEM_CONDITIONS, applyCondition } from '../condicoes/condicoes-actions.js';
@@ -10,7 +11,6 @@ import { CUSTOM_HAZARDS } from '../campanha/campanha-settings.js';
 import { BOOK, COMPLEXITY, EFFECTS, MODES, baseDC, hazardAct, hazardProblem, hazardRound, manaLoss, normalizeHazard, startHazard } from './criador-rules.js';
 
 export const customHazards = () => { try { return (game.settings.get(MODULE_ID, CUSTOM_HAZARDS) ?? []).map(normalizeHazard); } catch { return []; } };
-const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
 const SAVES = Object.freeze({ '': 'Sem teste', fort: 'Fortitude', refl: 'Reflexos', vont: 'Vontade' });
 const TYPES = ['', 'acido', 'corte', 'eletricidade', 'essencia', 'fogo', 'frio', 'impacto', 'luz', 'perfuracao', 'psiquico', 'trevas', 'perda'];
 

@@ -14,6 +14,7 @@
  * (poderes/veneno.js), para não pedir o teste duas vezes.
  */
 import { MODULE_ID } from '../../constants.js';
+import { setting, signed as sign } from '../core/util.js';
 import { escapeHtml, actorPowers, fold } from '../core/t20.js';
 import { applyRolls, chanceForMessage, chanceText, ignoresMessage, ignoresStatus, saveBonusAgainst } from '../combate/dano-actions.js';
 import { isActiveGM, registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
@@ -39,11 +40,9 @@ export const SETTING_APPLY = 'testesAplicar';
 export const SETTING_NPC = 'testesNpcAuto';
 
 const log = error => console.error('[T20 Toolkit] Testes:', error);
-const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key); } catch { return fallback; } };
 const savesOn = () => setting(SETTING_SAVES, 'auto') !== 'off';
 const autoApply = () => setting(SETTING_APPLY, 'botao') === 'auto';
 const npcAuto = () => !!setting(SETTING_NPC, false);
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
 
 /** Pula a janela de aprimoramentos do sistema (UsageConfig "default": Shift pula; nos outros modos, sem Shift). */

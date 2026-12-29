@@ -1,5 +1,6 @@
 /** Organizações na mesa (regras em organizacoes-rules.js): lista no mundo, janela no Painel do Mestre, efeitos nas fichas e agentes. */
 import { MODULE_ID } from '../../constants.js';
+import { formulaBonus as signed } from '../core/util.js';
 import { actorLevel } from '../core/t20.js';
 import { rollAsOwner } from '../core/remote-roll.js';
 import { spendActorUse } from '../core/events.js';
@@ -17,7 +18,6 @@ import { ORGS_SETTING } from './campanha-settings.js';
 import { AGENTS, BOOK, EXAMPLES, FOUND, INFLUENCE, SCOPES, agentCount, agentOf, agentProblem, applyOrg, dueNow, hasAgent, maxAgents, newAdventure, newSession, normalizeOrg, orgAction, orgBonus, upkeep, useKey, usedAgent } from './organizacoes-rules.js';
 
 const FLAG = 'organizacao';
-const signed = n => (n < 0 ? `- ${-n}` : `+ ${n}`);
 const change = (key, value) => ({ key, mode: 2, value: String(value), priority: null });
 const tibares = n => `T$ ${Number(n).toLocaleString('pt-BR')}`;
 const skillName = (k, actor = null) => SKILLS[k] ?? sheetSkills(actor).find(s => s.key === k)?.label ?? k;

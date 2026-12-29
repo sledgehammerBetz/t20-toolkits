@@ -21,6 +21,7 @@ import { getTableRules } from '../core/table-rules.js';
 import { KINDS, CRAFT_SKILLS, canFast, craftTime, recipeCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
 import { getRecipeCatalog, crafterInfo, tableRecipe, craftRecipe, spellRecipes, sheetFoods, eatFood, psicografia, activeFood, clearFood, planLine, planSummary, craftPlan } from './fabricacao-actions.js';
 import { MODULE_ID } from '../../constants.js';
+import { signed as sign } from '../core/util.js';
 import { CATEGORIES, FORGE_SKILLS, ENCHANT_TIER, forgeCategory, currentUpgrades, upgradeLimit, enchantLimit, canForgeCommon } from './forja-rules.js';
 import { forgeInfo, sheetForgeables, getForgeCatalog, forgeItem, artistOfArms, repairItem, upgradeLabel, enchantLabel, isSpecificMagic } from './forja-actions.js';
 import { damageOf, damageItem, DAMAGE_LABELS } from './avaria-actions.js';
@@ -39,7 +40,6 @@ import { livingSkills, hasSkillTools, showSkill, betSkill, workLiving, workShow,
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const VIEWS = [['receitas', 'Receitas'], ['magicos', 'Poções e pergaminhos'], ['forja', 'Forja'], ['lista', 'Lista'], ['refeicoes', 'Refeições'], ['trabalho', 'Trabalho']];
 const RECIPE_KINDS = Object.values(KINDS).filter(k => !k.magic);
-const sign = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 export class FabricacaoApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
