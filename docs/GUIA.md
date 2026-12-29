@@ -2,7 +2,7 @@
 
 Um passeio por cada ferramenta, com capturas de tela. As capturas são da 0.16.0-beta.3 com o tema escuro e o preset Rubro; com outro tema ou preset, as janelas mudam só de cor. Para as macros, veja [Macros e API](MACROS.md).
 
-**Para o jogador:** [Abrir o Toolkit](#abrir-o-toolkit) · [Início](#início) · [Planejador](#planejador) · [Buscador de Magias](#buscador-de-magias) · [Grimório](#grimório) · [Escriba Arcano](#escriba-arcano) · [Usurpador](#usurpador) · [Golpe Pessoal](#golpe-pessoal) · [Missas](#missas) · [Engenhocas](#engenhocas) · [Fabricação](#fabricação) · [Automações](#automações) · [Loja](#loja) · [Grupo](#grupo) · [Bases](#bases) · [Negócios](#negócios) · [Domínios](#domínios) · [Aparência](#aparência) · [Ficha modular](#ficha-modular) · [Melhorias e encantos](#melhorias-e-encantos)
+**Para o jogador:** [Abrir o Toolkit](#abrir-o-toolkit) · [Início](#início) · [Planejador](#planejador) · [Buscador de Magias](#buscador-de-magias) · [Grimório](#grimório) · [Escriba Arcano](#escriba-arcano) · [Usurpador](#usurpador) · [Golpe Pessoal](#golpe-pessoal) · [Missas](#missas) · [Melhor Amigo](#melhor-amigo) · [Engenhocas](#engenhocas) · [Fabricação](#fabricação) · [Automações](#automações) · [Loja](#loja) · [Grupo](#grupo) · [Bases](#bases) · [Negócios](#negócios) · [Domínios](#domínios) · [Aparência](#aparência) · [Ficha modular](#ficha-modular) · [Melhorias e encantos](#melhorias-e-encantos)
 
 **Para o mestre:** [Encontros](#encontros) · [Painel do Mestre](#painel-do-mestre) · [Homebrew do mestre](#homebrew-do-mestre) · [Regras da mesa](#regras-da-mesa) · [Relatar problema](#relatar-problema)
 
@@ -18,7 +18,7 @@ Na ficha do personagem, clique em **Toolkit** (ícone de livro aberto) no topo d
 
 Todas as ferramentas abrem na mesma janela. O **menu lateral** troca de ferramenta sem abrir outra janela e tem três grupos:
 
-- **Personagem:** Planejador, Buscador, Grimório, Escriba, Usurpador, Golpe Pessoal, Missas, Engenhocas, Fabricação e Automações.
+- **Personagem:** Planejador, Buscador, Grimório, Escriba, Usurpador, Golpe Pessoal, Missas, Melhor Amigo, Engenhocas, Fabricação e Automações.
 - **Grupo e mundo:** Loja, Grupo, Bases, Negócios e Domínios. O mestre vê também Encontros.
 - **Mestre** (só o mestre vê): Painel do Mestre, Homebrew e Regras da mesa.
 
@@ -193,6 +193,18 @@ Os temporários não acumulam: se duas coisas dão PV temporários, fica o maior
 Para o Clérigo. Usar um poder de Missa na ficha (ou abrir pelo Toolkit) mostra as Missas que você conhece, as que faltam e por quê, e quem pode participar: você, o grupo e os tokens da cena. O lado mostra o custo (T$ 25 por Missa), o limite de pessoas, o dobro do Mestre Celebrante e da Catedral (uma vez por dia) e o Cajado de Pastor e o Incenso. **Celebrar** cobra, aplica os efeitos por um dia e posta o cartão no chat. Quem já recebeu a mesma Missa hoje fica de fora. Superar as Limitações vira um botão +1d6 nos testes de d20 do participante; Compartilhar Milagre e Desfazer ficam no cartão. Os efeitos e os PV/PM temporários dados saem quando o dia passa. O Usurpador celebra com Carisma no lugar de Sabedoria (limite de pessoas, Bênção da Vida e Elevação do Espírito; Heróis de Arton p. 41); com Clérigo e Usurpador na mesma ficha, a janela deixa escolher o atributo.
 
 ![Missas](img/missas.webp)
+
+## Melhor Amigo
+
+Para o Treinador (Heróis de Arton), com a Biblioteca de Arton ativa. Sem amigo ainda, a janela monta a ficha: nome, tipo, tamanho, três perícias, arma natural, tipo de parceiro e truques. Os truques que faltam pré-requisito aparecem fechados, com o motivo. **Criar ficha** faz um personagem na pasta do treinador, com os mesmos donos; precisa de um mestre conectado.
+
+Depois disso, a ficha do amigo acompanha a do treinador: nível, Carisma na Defesa, CD do Sopro e da Magia Inata e Treino Intensivo. Ele não tem PM: a ficha mostra os do treinador, e gastar tira do treinador. O bônus de parceiro fica na ficha do treinador enquanto **Em alcance curto** estiver marcado.
+
+Na lateral ficam os ataques, **Direcionar** (2 PM, soma o Carisma do treinador no próximo teste) e Petisco Merecido. Quando o treinador sofre dano, Amigo Protetor pergunta se o amigo entra na frente; quando o amigo sofre dano, Comando Defensivo pergunta ao treinador. Se o amigo morre, o treinador fica atordoado por 1d4 rodadas.
+
+Não são automáticos: a forma incorpórea do espírito, Reanimação Sombria, o flanco das Táticas de Matilha e usar o amigo como montaria. Direcione pela janela, não pela ficha.
+
+![Melhor Amigo](img/melhor-amigo.webp)
 
 ## Loja
 

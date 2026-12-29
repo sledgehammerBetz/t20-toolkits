@@ -7,7 +7,7 @@ import { menuItems, TOOLS, ico } from './frame.js';
 const statusLabel = Object.freeze({available:'Disponível',preview:'Prévia funcional',planned:'Em desenvolvimento'});
 /** Ordem, grupos e ícones vêm de TOOLS (frame.js), a mesma lista do menu lateral. */
 const featureOf = t => t.feature ?? t.id;
-const supportedActions = Object.freeze({leveler:'Abrir Planejador',engenhocas:'Abrir Engenhocas',grimorio:'Abrir Grimório',buscador:'Abrir Buscador',escriba:'Abrir Escriba',usurpador:'Abrir Usurpador',fabricacao:'Abrir Fabricação',golpe:'Abrir Golpe Pessoal',missas:'Abrir Missas',automacoes:'Abrir Automações',mestre:'Abrir Painel do Mestre',loja:'Abrir Loja',grupo:'Abrir Grupo',bases:'Abrir Bases',negocios:'Abrir Negócios',dominios:'Abrir Domínios',encontros:'Abrir Encontros',homebrew:'Abrir Homebrew',regras:'Abrir Regras da mesa'});
+const supportedActions = Object.freeze({leveler:'Abrir Planejador',engenhocas:'Abrir Engenhocas',grimorio:'Abrir Grimório',buscador:'Abrir Buscador',escriba:'Abrir Escriba',usurpador:'Abrir Usurpador',fabricacao:'Abrir Fabricação',golpe:'Abrir Golpe Pessoal',missas:'Abrir Missas',amigo:'Abrir Melhor Amigo',automacoes:'Abrir Automações',mestre:'Abrir Painel do Mestre',loja:'Abrir Loja',grupo:'Abrir Grupo',bases:'Abrir Bases',negocios:'Abrir Negócios',dominios:'Abrir Domínios',encontros:'Abrir Encontros',homebrew:'Abrir Homebrew',regras:'Abrir Regras da mesa'});
 const featureById=(features,id)=>features.find(f=>f?.id===id);
 
 export function orderedToolkitFeatures(features=TOOLKIT_FEATURES) {

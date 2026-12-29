@@ -21,7 +21,9 @@ export const REACTION_CATALOG = Object.freeze([
   r('Instante Estoico', { gatilho: 'danoSofrido', reduzir: 10, pergunta: 'Dano não mágico? Usar Instante Estoico (RD 10 contra esse dano)?' },
     'Sofrer dano não mágico: RD 10 contra esse dano.'),
   r('Amigo Protetor', { gatilho: 'danoSofrido', reduzir: 'metade', pergunta: 'Melhor amigo em alcance curto: usar Amigo Protetor? Você sofre só metade; o resto vai para ele.' },
-    'Sofrer dano com o melhor amigo em alcance curto: metade do dano vai para ele (o mestre aplica no amigo).'),
+    'Sofrer dano com o melhor amigo em alcance curto: metade do dano vai para ele (com a ficha ligada na ferramenta Melhor Amigo, o Toolkit tira os PV dele).'),
+  // Quem sofre é o amigo, não quem tem o poder: a pergunta sai de amigo/amigo-actions.js, com a ficha dele ligada.
+  r('Comando Defensivo', { gatilho: 'manual' }, 'O melhor amigo sofre dano, uma vez por rodada por amigo: 2 PM, teste de Adestramento; o dano dele cai no resultado.', { livro: 'Heróis de Arton p. 18' }),
   r('Sacrificar Servo', { gatilho: 'danoSofrido', reduzir: 'tudo', pergunta: 'Sacrificar um esqueleto conjurado para reduzir esse dano a 0?' },
     'Uma vez por rodada, ao sofrer dano: sacrifica um esqueleto e o dano vira 0.'),
   r('Herói da Realidade', { gatilho: 'danoSofrido', reduzir: 'metade', pergunta: 'Usar Herói da Realidade (5 PM, menos 1 a cada dois poderes de guardião) e reduzir esse dano à metade? Fonte extraplanar: ignora o dano todo (o mestre ajusta).' },
