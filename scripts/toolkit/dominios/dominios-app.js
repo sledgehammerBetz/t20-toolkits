@@ -9,6 +9,7 @@ import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
+import { hostedWide } from '../ui/shell-app.js';
 import { sectionHead, disclosure, plural } from '../ui/components.js';
 import { sceneHead, sideHead, kvList, stepper, chipFilter, pickCard, cardGrid, primary, button, segments, note } from '../ui/cenas.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
@@ -823,12 +824,12 @@ export class DominiosApp extends ApplicationV2 {
 
 /** Ficha de um domínio. Sem `id`: o do personagem, senão o primeiro visível, senão a janela Novo domínio. */
 export async function openDominios({ actor = null, id = null, nova = false, tab = null, draftId = null } = {}) {
-  if (draftId) return openWindow('t20tk-dominios', game.actors.get(draftId), options => new DominiosApp({ actor: actingFor(actor), draftId, ...options }), () => {});
+  if (draftId) return openWindow('t20tk-dominios', game.actors.get(draftId), options => new DominiosApp({ actor: actingFor(actor), draftId, ...hostedWide(), ...options }), () => {});
   const me = actingFor(actor), list = getDomains();
   const d = nova ? null : id ? getDomain(id) : list.find(x => x.regentId === me?.id) ?? list[0] ?? null;
   if (id && !d) throw new Error('Domínio não encontrado.');
   const who = d ? actingFor(actor, [d.regentId]) : me;
-  return openWindow('t20tk-dominios', d && (domainActor(d.id) ?? d), options => new DominiosApp({ actor: who, placeId: d?.id ?? null, tab, ...options }), app => {
+  return openWindow('t20tk-dominios', d && (domainActor(d.id) ?? d), options => new DominiosApp({ actor: who, placeId: d?.id ?? null, tab, ...hostedWide(), ...options }), app => {
     if (who && who !== app.actor) setActor(app, who);
     if (tab) app.ui.tab = tab;
   });

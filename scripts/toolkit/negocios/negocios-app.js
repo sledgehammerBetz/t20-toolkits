@@ -9,6 +9,7 @@ import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
+import { hostedWide } from '../ui/shell-app.js';
 import { cardHTML, sectionHead, disclosure, plural } from '../ui/components.js';
 import { sceneHead, sideHead, kvList, chipFilter, pickCard, cardGrid, primary, button, note, attrs } from '../ui/cenas.js';
 import { formatTC, toTC, coinsOf, formatCoins, totalTC } from '../core/wallet.js';
@@ -394,12 +395,12 @@ export class NegociosApp extends ApplicationV2 {
 
 /** Ficha de um negócio. Sem `id`: o do personagem, senão o primeiro visível, senão a janela Novo negócio. */
 export async function openNegocios({ actor = null, id = null, nova = false, draftId = null } = {}) {
-  if (draftId) return openWindow('t20tk-negocios', game.actors.get(draftId), options => new NegociosApp({ actor: actingFor(actor), draftId, ...options }), () => {});
+  if (draftId) return openWindow('t20tk-negocios', game.actors.get(draftId), options => new NegociosApp({ actor: actingFor(actor), draftId, ...hostedWide(), ...options }), () => {});
   const me = actingFor(actor), list = getBusinesses();
   const b = nova ? null : id ? getBusiness(id) : list.find(x => x.ownerId === me?.id) ?? list[0] ?? null;
   if (id && !b) throw new Error('Negócio não encontrado.');
   const who = b ? actingFor(actor, [b.ownerId]) : me;
-  return openWindow('t20tk-negocios', b && (businessActor(b.id) ?? b), options => new NegociosApp({ actor: who, placeId: b?.id ?? null, ...options }), app => {
+  return openWindow('t20tk-negocios', b && (businessActor(b.id) ?? b), options => new NegociosApp({ actor: who, placeId: b?.id ?? null, ...hostedWide(), ...options }), app => {
     if (who && who !== app.actor) setActor(app, who);
   });
 }

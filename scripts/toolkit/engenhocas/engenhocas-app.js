@@ -13,7 +13,7 @@ import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { toolFrame, onNavigate, onTheme, ico, bindRoleButtons } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { sceneHead, sideHead, kvList, pickCard, cardGrid, primary, button, note } from '../ui/cenas.js';
 import { t20Label, schoolIcon, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox } from '../ui/escolas.js';
 import { coinsOf, totalTC, toTC, formatTC } from '../core/wallet.js';
@@ -612,5 +612,5 @@ export async function openEngenhocas({ actor = null, view = null } = {}) {
     existing.bringToFront?.();
     return existing;
   }
-  return present(new EngenhocasApp({ actor, view, ...hosted() }));
+  return present(new EngenhocasApp({ actor, view, ...hostedWide() }));
 }
