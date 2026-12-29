@@ -12,6 +12,7 @@
  * e pede a ação pelo socket (core/socket.js). Quem paga é a ficha escolhida ou o estoque do grupo.
  */
 import { MODULE_ID } from '../../constants.js';
+import { draftKind } from '../lugares/criar.js';
 import { actorLevel, hasPower } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
@@ -40,7 +41,7 @@ export const worldBases = () => [...(game.actors ?? [])].filter(a => a.type === 
 export const residentIds = base => [...(base?.system?.residentes ?? [])];
 export const isResident = (base, actor) => !!actor && residentIds(base).includes(actor.id);
 /** Bases que a pessoa vê na janela: o mestre vê todas; os jogadores, as que podem observar. */
-export const visibleBases = (user = game.user) => worldBases().filter(b => user.isGM || b.testUserPermission(user, 'OBSERVER'));
+export const visibleBases = (user = game.user) => worldBases().filter(b => !draftKind(b) && (user.isGM || b.testUserPermission(user, 'OBSERVER')));
 
 /** Âmago de Escultor (Guia de Deuses Menores p. 22). */
 const isSculptor = actor => !!actor && hasPower(actor, 'Âmago de Escultor');
@@ -162,7 +163,9 @@ const sinceFree = (free, user) => { if (free) gmOnly(user, 'faz sem custo'); };
 
 const OPS = {
   /** Nova base: construir (CD 20, T$ 1.000, mínima), comprar (3 × custo, qualquer porte) ou receber (mestre, de graça). */
-  async create({ name, tipo, porte = 'min', mode = 'construir', success = true, payer = null, residents = [] }, user) {
+  async create({ name, tipo, porte = 'min', mode = 'construir', success = true, payer = null, residents = [], draftId = null }, user) {
+    const draft = draftId ? game.actors.get(draftId) : null;
+    if (draftId && draftKind(draft) !== 'bases') throw new Error('Essa ficha já foi concluída ou apagada.');
     const t = tipoOf(tipo);
     if (!t) throw new Error('Escolha o tipo da base.');
     const p = porteOf(mode === 'construir' ? 'min' : porte);
@@ -171,11 +174,12 @@ const OPS = {
     if (!user.isGM && !residents.some(id => game.actors.get(id)?.testUserPermission(user, 'OWNER'))) throw new Error('Inclua o seu personagem como residente.');
     const paidBy = cost ? await payFrom(payer, cost, user) : null;
     if (!success) return { ok: false, cost, paidBy };
-    const base = await Actor.create({
+    const system = { tipo: t.label, porte: p.id, rooms: p.rooms, seguranca: { base: 0, bonus: 0 }, residentes: residents.filter(id => game.actors.get(id)?.type === 'character') };
+    if (draft) await draft.update({ system, [`flags.${F}.base`]: true, [`flags.${F}.-=novo`]: null });
+    const base = draft ?? await Actor.create({
       name: String(name ?? '').trim() || `Base ${t.label}`, type: 'bases', img: BASE_IMG,
       ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
-      system: { tipo: t.label, porte: p.id, rooms: p.rooms, seguranca: { base: 0, bonus: 0 }, residentes: residents.filter(id => game.actors.get(id)?.type === 'character') },
-      flags: { [F]: { base: true } }, ...inGroupFolder()
+      system, flags: { [F]: { base: true } }, ...inGroupFolder()
     });
     await syncBase(base);
     return { ok: true, cost, paidBy, baseId: base.id };
@@ -433,17 +437,17 @@ async function attempt({ actor, payer, cost, dc, skill, bonus, title, free, op, 
 
 const paidNote = r => (r.cost ? `${formatTC(toTC(r.cost))}${r.paidBy ? ` pagos por ${r.paidBy}` : ''}` : 'sem custo');
 
-export async function constructBase({ actor, name, tipo, mode = 'construir', porte = 'min', payer, skill = 'nobr', bonus = 0, residents = [] }) {
+export async function constructBase({ actor, name, tipo, mode = 'construir', porte = 'min', payer, skill = 'nobr', bonus = 0, residents = [], draftId = null }) {
   const t = tipoOf(tipo);
   const p = porteOf(mode === 'construir' ? 'min' : porte);
   const cost = mode === 'construir' ? BUILD_COST : mode === 'comprar' ? p.cost * BUY_FACTOR : 0;
   if (mode !== 'construir') {
     if (cost && !canPay(payer, cost)) throw new Error(`${payerActor(payer)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(cost))}.`);
-    const res = await baseOp('create', { name, tipo, porte, mode, payer, residents });
+    const res = await baseOp('create', { name, tipo, porte, mode, payer, residents, draftId });
     await postCard(actor, { tool: 'bases', tone: 'success', title: mode === 'comprar' ? 'Base comprada' : 'Base recebida', subtitle: name, rows: [['Tipo', t?.label], ['Porte', p.label], ['Custo', paidNote(res)]] });
     return res;
   }
-  const res = await attempt({ actor, payer, cost, dc: BUILD_DC, skill, bonus, title: `Construir ${name || 'base'}`, free: false, op: 'create', payload: { name, tipo, porte: 'min', mode, residents } });
+  const res = await attempt({ actor, payer, cost, dc: BUILD_DC, skill, bonus, title: `Construir ${name || 'base'}`, free: false, op: 'create', payload: { name, tipo, porte: 'min', mode, residents, draftId } });
   await postCard(actor, { tool: 'bases', tone: res.ok ? 'success' : 'warning', title: res.ok ? 'Base construída' : 'A construção não deu certo', subtitle: name, rows: [['Tipo', t?.label], ['Porte', 'Mínima'], ['Custo', paidNote(res)]], note: res.ok ? '' : 'Dá para tentar de novo com outra ação entre aventuras e outros T$ 1.000.' });
   return res;
 }

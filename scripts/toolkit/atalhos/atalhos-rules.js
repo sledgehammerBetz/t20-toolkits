@@ -1,9 +1,9 @@
 /** Atalhos: o que cada um abre e em quem age (sem Foundry). */
 
-/** `gm`: só o mestre. Todos têm botão no mapa e atalho de teclado. */
+/** `gm`: só o mestre. `mapa`: tem botão em Controles de token. Todos têm atalho de teclado. */
 export const DESTINOS = Object.freeze([
-  { id: 'mestre', label: 'Painel do Mestre', icon: 'fa-solid fa-crown', gm: true },
-  { id: 'encontros', label: 'Encontros', icon: 'fa-solid fa-skull', gm: true },
+  { id: 'mestre', label: 'Painel do Mestre', icon: 'fa-solid fa-crown', gm: true, mapa: true },
+  { id: 'encontros', label: 'Encontros', icon: 'fa-solid fa-skull', gm: true, mapa: true },
   { id: 'grupo', label: 'Grupo', icon: 'fa-solid fa-users', gm: false },
   { id: 'loja', label: 'Loja', icon: 'fa-solid fa-store', gm: false }
 ].map(Object.freeze));

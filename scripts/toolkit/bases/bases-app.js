@@ -7,7 +7,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
-import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived } from '../lugares/ficha.js';
+import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
 import { cardHTML, metric, sectionHead } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { sheetSkills } from '../core/sheet-skills.js';
@@ -21,6 +21,7 @@ import {
   visibleBases, stateOf, residentIds, isResident, canManage, baseOp, constructBase, buildRoom, upgradeBase, reformBase,
   buyFurniture, repairRoom, startAdventure, collectIncome
 } from './bases-actions.js';
+import { draftKind } from '../lugares/criar.js';
 import { linkedBusiness } from '../negocios/negocios-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
@@ -59,11 +60,11 @@ export class BasesApp extends ApplicationV2 {
     }
   };
 
-  constructor({ actor = null, view = null, baseId = null, ...options } = {}) {
+  constructor({ actor = null, view = null, baseId = null, draftId = null, ...options } = {}) {
     super(options);
     this.actor = actor;
     this.ui = {
-      view: view ?? 'geral', baseId, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false,
+      view: view ?? 'geral', baseId, draftId, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false,
       name: '', tipo: 'residencia', mode: 'construir', porte: 'min', reformTo: '', nd: '', managed: false, pay: true
     };
     this._hooks = [];
@@ -73,7 +74,8 @@ export class BasesApp extends ApplicationV2 {
 
   /** A base desta ficha; null na janela Nova base. */
   get base() { return this.ui.baseId ? visibleBases().find(b => b.id === this.ui.baseId) ?? null : null; }
-  get place() { return this.base; }
+  get place() { return this.base ?? this.draft; }
+  get draft() { return draftOf(this); }
 
   get payer() {
     const [kind, id] = String(this.ui.payer).split(':');
@@ -83,7 +85,10 @@ export class BasesApp extends ApplicationV2 {
   /* ---------- render ---------- */
 
   /** Base apagada (ou que a pessoa não vê mais): a ficha fecha. */
-  async render(...args) { return this.ui.baseId && !this.base ? this.close() : super.render(...args); }
+  async render(...args) {
+    const here = settleDraft(this, a => Object.assign(this.ui, { baseId: a.id, view: 'geral', bonus: 0 }));
+    return !here || (this.ui.baseId && !this.base) ? this.close() : super.render(...args);
+  }
 
   async _renderHTML() {
     const base = this.base;
@@ -96,8 +101,8 @@ export class BasesApp extends ApplicationV2 {
           : this.#renderOverview(base);
     // Figma "Bases": porte, segurança, manutenção e cômodos no herói; quem paga e o teste no painel.
     const frame = {
-      tool: 'bases', extra: 't20tk-eng t20tk-bases t20tk-mx', actor: base ? this.actor : false, who: base && this.actor ? (isResident(base, this.actor) ? 'residente' : 'não mora aqui') : '', place: placeHead(base), buttons: importButton(),
-      eyebrow: base ? 'Base' : 'Bases', title: 'Nova base',
+      tool: 'bases', extra: 't20tk-eng t20tk-bases t20tk-mx', actor: base ? this.actor : false, who: base && this.actor ? (isResident(base, this.actor) ? 'residente' : 'não mora aqui') : '', place: placeHead(this.place), buttons: importButton(),
+      eyebrow: base ? 'Base' : this.draft ? 'Nova base' : 'Bases', title: 'Nova base',
       subtitle: base ? '' : `Base de grupo (${PAGE}): cômodos, mobílias, segurança e manutenção. Os benefícios entram na ficha de quem mora aqui.`
     };
     let side = '';
@@ -269,7 +274,7 @@ export class BasesApp extends ApplicationV2 {
     const canAct = gm || (a?.isOwner && a.type === 'character');
     return `<section class="t20tk-fab-section" data-bases-new>${sectionHead('castle', 'Nova base')}
       <div class="t20tk-loja-grid">
-        <label class="t20tk-pl-field">Nome <input type="text" name="name" value="${escapeHtml(this.ui.name)}" placeholder="Ex.: Torre do Vigia"></label>
+        ${nameField(this, 'Nome', 'Ex.: Torre do Vigia')}
         ${ownerField(this, 'Residente', { none: gm ? 'ninguém por enquanto' : '' })}
         <label class="t20tk-pl-field">Tipo <select name="tipo">${TIPOS.map(t => opt(t.id, `${t.label} — ${t.short}`, t.id === this.ui.tipo)).join('')}</select></label>
         <label class="t20tk-pl-field">Como <select name="mode">${modes.map(([v, l]) => opt(v, l, v === this.ui.mode)).join('')}</select></label>
@@ -334,7 +339,7 @@ export class BasesApp extends ApplicationV2 {
       return this.render();
     }
     if (name === 'owner') { setActor(this, game.actors.get(t.value)); return this.render(); }
-    if (name === 'rename') { if (t.value.trim()) await this.#run(() => this.base.update({ name: t.value.trim() })); return this.render(); }
+    if (name === 'rename') { if (t.value.trim()) await this.#run(() => this.place.update({ name: t.value.trim() })); return this.render(); }
     if (t.type === 'checkbox') this.ui[name] = t.checked;
     else if (name === 'bonus') this.ui.bonus = Math.floor(Number(t.value) || 0);
     else this.ui[name] = t.value;
@@ -372,9 +377,10 @@ export class BasesApp extends ApplicationV2 {
   static async #onCreate(event, target) {
     target.disabled = true;
     const residents = this.actor?.type === 'character' ? [this.actor.id] : [];
-    const res = await this.#run(() => constructBase({ ...this.#work, name: this.ui.name, tipo: this.ui.tipo, mode: this.ui.mode, porte: this.ui.porte, residents }));
+    const res = await this.#run(() => constructBase({ ...this.#work, draftId: this.draft?.id ?? null, name: this.draft?.name ?? this.ui.name, tipo: this.ui.tipo, mode: this.ui.mode, porte: this.ui.porte, residents }));
     if (!res?.ok) return this.render();
-    await arrived(() => game.actors.get(res.baseId));
+    await arrived(() => { const a = game.actors.get(res.baseId); return a && !draftKind(a); });
+    if (this.id !== 't20tk-bases-nova') return this.render(); // o ator novo virou o lugar: a janela é a mesma
     await openBases({ actor: this.actor, baseId: res.baseId });
     await this.close();
   }
@@ -453,6 +459,7 @@ export async function openBases({ actor = null, view = null, baseId = null, nova
   nova ||= view === 'nova';
   const me = actingFor(actor), list = visibleBases();
   const base = nova ? null : baseId ? game.actors.get(baseId) ?? null : list.find(b => isResident(b, me)) ?? list[0] ?? null;
+  if (draftKind(base)) return openWindow('t20tk-bases', base, options => new BasesApp({ actor: me, draftId: base.id, ...options }), () => {});
   if (baseId && !base) throw new Error('Base não encontrada.');
   const who = base ? actingFor(actor, residentIds(base)) : me;
   return openWindow('t20tk-bases', base, options => new BasesApp({ actor: who, view, baseId: base?.id ?? null, ...options }), app => {

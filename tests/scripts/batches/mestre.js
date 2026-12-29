@@ -402,7 +402,8 @@ export function mestreBatch(context) {
       try {
         for (const k of keys) await game.settings.set(MODULE_ID, k, true);
         const controls = { tokens: { tools: { select: { order: 1 } } } };
-        assert.strictEqual(A.addMapButtons(controls), 4);
+        assert.strictEqual(A.addMapButtons(controls), 2, 'Painel do Mestre e Encontros');
+        assert.notProperty(controls.tokens.tools, 't20tk-loja');
         assert.isAbove(controls.tokens.tools['t20tk-mestre'].order, 1);
         for (const d of AR.DESTINOS) assert.isTrue(game.keybindings.actions.has(`${MODULE_ID}.abrir-${d.id}`), d.id);
         M.clearHistory();

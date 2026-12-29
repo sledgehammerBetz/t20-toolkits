@@ -2,7 +2,6 @@
  * Pasta do grupo na aba Atores. O mestre liga o grupo a uma pasta comum do Foundry de três jeitos: marcando "Pasta do
  * grupo" na janela de Criar pasta ou Editar pasta, no menu de contexto da pasta, ou em Configurar grupo.
  * Quem está na pasta é membro: arrastar um personagem para dentro ou para fora muda o grupo (grupo/pasta.js).
- * No topo da aba ficam os botões de criar base, negócio e domínio.
  * Ao ligar, quem já era membro e o estoque vão para a pasta. Ao desligar ou apagar a pasta, os membros ficam salvos.
  */
 import { MODULE_ID } from '../../constants.js';
@@ -30,47 +29,38 @@ async function gather(folder, ids) {
   if (move.length) await Actor.implementation.updateDocuments(move.map(a => ({ _id: a.id, folder: folder.id })));
 }
 
-/** Botões "Base", "Negócio" e "Domínio" no topo da aba Atores: abrem a janela de criar um novo. */
-function decorateHeader(root) {
-  root.querySelector('.t20tk-gp-new')?.remove();
-  const header = root.querySelector('.directory-header');
-  if (!header) return;
-  const row = document.createElement('div');
-  row.className = 't20tk-gp-new';
-  row.setAttribute('role', 'group');
-  row.setAttribute('aria-label', 'Criar pelo Toolkit');
-  for (const [tool, icon, label, tip] of [['bases', 'chess-rook', 'Base', 'Nova base'], ['negocios', 'shop', 'Negócio', 'Novo negócio'], ['dominios', 'chess-king', 'Domínio', 'Novo domínio']]) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.nova = tool;
-    b.dataset.tooltip = tip;
-    b.innerHTML = `<i class="fa-solid fa-${icon}" inert></i> ${label}`;
-    b.addEventListener('click', () => { Promise.resolve(game.t20Toolkit[tool].open({ nova: true })).catch(error => { log(error); ui.notifications?.error?.(error.message); }); });
-    row.append(b);
-  }
-  const actions = header.querySelector('.header-actions, .action-buttons');
-  if (actions) actions.after(row); else header.prepend(row);
-}
-
-/** Botões da aba Atores: criar um lugar, no topo, e "Grupo" no cabeçalho da pasta ligada. */
-export function decorateDirectory(root) {
-  if (!root?.querySelectorAll) return;
-  decorateHeader(root);
-  for (const old of root.querySelectorAll('.t20tk-gp')) old.remove();
-  const folder = groupFolder();
-  const header = folder && root.querySelector(`[data-folder-id="${folder.id}"] > .folder-header`);
-  if (!header) return;
+const openGroup = ev => {
+  // O cabeçalho da pasta abre e fecha com o clique: ele não pode chegar lá.
+  ev.preventDefault();
+  ev.stopPropagation();
+  game.t20Toolkit.grupo.open({ view: 'membros' }).catch(error => { log(error); ui.notifications?.error?.(error.message); });
+};
+function groupButton() {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 't20tk-gp';
   b.dataset.tooltip = 'Abrir a ficha do grupo';
   b.innerHTML = '<i class="fa-solid fa-users" inert></i> Grupo';
-  b.addEventListener('click', ev => {
-    // O cabeçalho abre e fecha a pasta: o clique não pode chegar nele.
-    ev.preventDefault();
-    ev.stopPropagation();
-    game.t20Toolkit.grupo.open({ view: 'membros' }).catch(error => { log(error); ui.notifications?.error?.(error.message); });
-  });
+  b.addEventListener('click', openGroup);
+  return b;
+}
+
+/** Botão "Grupo" da aba Atores: no cabeçalho da pasta ligada ou, sem pasta, no topo da aba. */
+export function decorateDirectory(root) {
+  if (!root?.querySelectorAll) return;
+  for (const old of root.querySelectorAll('.t20tk-gp')) old.remove();
+  const folder = groupFolder();
+  const header = folder && root.querySelector(`[data-folder-id="${folder.id}"] > .folder-header`);
+  if (!header) {
+    // Pasta ligada que não aparece na lista (busca, pasta fechada dentro de outra) também cai aqui: o botão não some.
+    const top = root.querySelector('.directory-header'), actions = top?.querySelector('.header-actions, .action-buttons');
+    if (!top) return;
+    const b = groupButton();
+    b.classList.add('is-top');
+    if (actions) actions.after(b); else top.prepend(b);
+    return;
+  }
+  const b = groupButton();
   const add = header.querySelector(':scope > button, :scope > [data-action="createFolder"], :scope > [data-action="createEntry"]');
   if (add) add.before(b); else header.append(b);
 }

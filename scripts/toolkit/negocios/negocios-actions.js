@@ -140,7 +140,8 @@ const sinceFree = (free, user) => { if (free && !user.isGM) throw new Error('Só
 
 const OPS = {
   /** Novo negócio de nível 1 com um ativo. `free` (mestre) e `baseId` (base Empreendimento) não pagam nem testam. */
-  async create({ name, ownerId, asset, success = true, payer = null, free = false, baseId = null }, user) {
+  async create({ name, ownerId, asset, success = true, payer = null, free = false, baseId = null, draftId = null }, user) {
+    if (draftId) store.draft(draftId);
     const owner = game.actors.get(ownerId);
     if (owner?.type !== 'character') throw new Error('Escolha o personagem dono do negócio.');
     if (!user.isGM && !owner.testUserPermission(user, 'OWNER')) throw new Error('Você só cria negócios para os seus personagens.');
@@ -160,7 +161,8 @@ const OPS = {
     const opened = viaBase ? 'Aberto a partir da base Empreendimento' : cost ? `Aberto por ${tibText(cost)}${paidBy ? ` (${paidBy})` : ''}` : 'Aberto pelo mestre';
     const b = normalizeBusiness(withLog({ id: foundry.utils.randomID(), name: name || (viaBase ? game.actors.get(baseId).name : ''), ownerId, level: 1, assets: asset ? [asset] : [], baseId },
       `${opened}${asset ? `, com ${ativoName(asset)}` : ''}.`, { user: user?.name ?? '' }));
-    await saveBusinesses([...getBusinesses(), b]);
+    if (draftId) await store.found(draftId, b);
+    else await saveBusinesses([...getBusinesses(), b]);
     await syncBusinesses([ownerId]);
     return { ok: true, cost, paidBy, id: b.id };
   },
@@ -319,12 +321,12 @@ export const businessOp = (op, payload = {}) => (game.user?.isGM ? runOp(op, pay
 
 const paidNote = r => (r.cost ? `${formatTC(toTC(r.cost))}${r.paidBy ? ` pagos por ${r.paidBy}` : ''}` : 'sem custo');
 
-export async function createBusiness({ actor, name, asset, payer, skill = 'nobr', bonus = 0, free = false, baseId = null }) {
+export async function createBusiness({ actor, name, asset, payer, skill = 'nobr', bonus = 0, free = false, baseId = null, draftId = null }) {
   if (!actor) throw new Error('Abra pela ficha do dono do negócio.');
   const skip = free || !!baseId;
   if (!skip && !canPay(payer, CREATE_COST)) throw new Error(`${walletOf(payer)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(CREATE_COST))}.`);
   const test = skip ? { success: true } : await rollSkill(actor, { tool: 'negocios', skill, dc: CREATE_DC, bonus, title: `Abrir ${name || 'negócio'}` });
-  const res = await businessOp('create', { name, ownerId: actor.id, asset, success: test.success, payer, free, baseId });
+  const res = await businessOp('create', { name, ownerId: actor.id, asset, success: test.success, payer, free, baseId, draftId });
   await postCard(actor, { tool: 'negocios', tone: res.ok ? 'success' : 'warning', title: res.ok ? `Negócio aberto: ${name || 'negócio'}` : 'O negócio não saiu do papel', subtitle: actor.name, rows: [['Nível', '1'], ['Ativo', ativoOf(asset)?.name ?? ''], ['Custo', paidNote(res)]], note: res.ok ? '' : 'Dá para tentar de novo com outro mês de trabalho e outros T$ 1.000.' });
   return res;
 }

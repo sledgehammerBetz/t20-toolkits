@@ -64,6 +64,10 @@ export function actorStore({ flag, setting, normalize, img, label, open, onChang
     return enqueue(() => write(changed, removed));
   };
 
+  /** O ator criado pela janela do Foundry (lugares/criar.js) vira o domínio ou negócio. */
+  const draft = id => { const a = game.actors.get(id); if (a?.flags?.[MODULE_ID]?.novo !== flag) throw new Error('Essa ficha já foi concluída ou apagada.'); return a; };
+  const found = (id, data) => enqueue(() => draft(id).update({ name: data.name, [`flags.${MODULE_ID}.==${flag}`]: data, [`flags.${MODULE_ID}.-=novo`]: null }));
+
   /**
    * Mestre ativo: passa a lista antiga para atores, uma vez. Devolve quantos criou. Roda no `ready`, depois do
    * homebrew. Vai a entrada como foi salva, e não a normalizada: `normalize` tira construções e ativos desconhecidos.
@@ -90,7 +94,7 @@ export function actorStore({ flag, setting, normalize, img, label, open, onChang
     Hooks.on('deleteActor', actor => { if (dataOf(actor)) onChange(read(actor)); });
   }
 
-  return { visible, save, actorOf, migrate, install };
+  return { visible, save, actorOf, migrate, install, draft, found };
 }
 
 /** Abre a ficha do sistema de uma base (descrição, efeitos), no lugar da tela do Toolkit. */
@@ -112,8 +116,9 @@ export function registerPlaceSheet() {
       const actor = this.document, flags = actor.flags?.[MODULE_ID] ?? {};
       // Base de compêndio não está no mundo: a tela não a encontraria.
       if (actor.type === 'bases' && !game.actors.has(actor.id)) { openSystemSheet(actor); return this; }
-      const flag = [...SCREENS.keys()].find(k => flags[k]?.id);
-      if (actor.type !== 'bases' && !flag) ui.notifications.warn(`${actor.name} não é um domínio nem um negócio do Toolkit.`);
+      const flag = [...SCREENS.keys()].find(k => flags[k]?.id), novo = { negocio: 'negocios', dominio: 'dominios' }[flags.novo];
+      if (novo && !flag && actor.testUserPermission(game.user, 'OBSERVER')) await game.t20Toolkit[novo].open({ draftId: actor.id });
+      else if (actor.type !== 'bases' && !flag) ui.notifications.warn(`${actor.name} não é um domínio nem um negócio do Toolkit.`);
       else if (!actor.testUserPermission(game.user, 'OBSERVER')) ui.notifications.warn(`Você não tem permissão para ver ${actor.name}.`);
       else if (actor.type === 'bases') await game.t20Toolkit.bases.open({ baseId: actor.id });
       else await SCREENS.get(flag)(flags[flag].id);

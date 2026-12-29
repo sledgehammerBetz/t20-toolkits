@@ -114,7 +114,7 @@ export async function betaWelcome(gameRef = globalThis.game) {
   const url = safeUrl(feedbackUrl());
   const content = `<div class="t20tk-chat-card" data-tool="hub">
     <p class="t20tk-chat-title"><b>T20 Toolkit ${escapeHtml(MODULE_VERSION)}</b> — beta fechada</p>
-    <p>Obrigado por testar! As ferramentas ficam em botões na ficha do personagem, na pasta do grupo e nos Controles de token. Achou algo estranho? Nas <b>Configurações do módulo</b>, use <b>Relatar problema</b> (ou a macro <code>game.t20Toolkit.report()</code>) e cole o relato no canal da beta${url ? `: <a href="${escapeHtml(url)}" target="_blank" rel="noopener">abrir canal</a>` : ''}.</p>
+    <p>Obrigado por testar! As ferramentas ficam em botões na ficha do personagem e na aba Atores; as do mestre, nos Controles de token. Achou algo estranho? Nas <b>Configurações do módulo</b>, use <b>Relatar problema</b> (ou a macro <code>game.t20Toolkit.report()</code>) e cole o relato no canal da beta${url ? `: <a href="${escapeHtml(url)}" target="_blank" rel="noopener">abrir canal</a>` : ''}.</p>
     <p><small>Faça backup do mundo antes de testar.</small></p>
   </div>`;
   try { await ChatMessage.create({ content, whisper: [gameRef.user.id], speaker: { alias: 'T20 Toolkit' } }); } catch { /* chat indisponível */ }

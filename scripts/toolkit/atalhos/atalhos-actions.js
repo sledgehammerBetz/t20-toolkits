@@ -1,7 +1,7 @@
 /**
  * Atalhos: abre as funções do Toolkit de onde elas são usadas, sem passar por um menu.
  *
- * 1. Mapa: botões em Controles de token (Painel do Mestre, Encontros, Grupo e Loja).
+ * 1. Mapa: botões em Controles de token (Painel do Mestre e Encontros, só o mestre).
  * 2. Teclado: um atalho para cada uma em Configurar controles, sem tecla padrão.
  * 3. Token (botão direito): dano, cura e PM (mestre), cobertura leve, defesas, duração dos efeitos e Automações.
  * 4. Rastreador de combate (mestre): registro do combate, Desfazer e Encerrar cena.
@@ -41,7 +41,7 @@ export async function openShortcut(id) {
 
 export function registerAtalhosSettings() {
   const option = (key, name, hint, onChange) => game.settings.register(MODULE_ID, key, { name, hint, scope: 'client', config: true, type: Boolean, default: true, onChange });
-  option(SETTING_MAP, 'Atalhos no mapa', 'Botões em Controles de token para abrir Painel do Mestre, Encontros, Grupo e Loja.', () => ui.controls?.render?.({ reset: true }));
+  option(SETTING_MAP, 'Atalhos no mapa', 'Botões em Controles de token para abrir Painel do Mestre e Encontros (só o mestre vê).', () => ui.controls?.render?.({ reset: true }));
   option(SETTING_TOKEN, 'Atalhos no token', 'Botão do Toolkit no menu do token (botão direito) com dano, cura, PM, cobertura, defesas, durações e Automações.', () => canvas?.hud?.token?.rendered && canvas.hud.token.render());
   option(SETTING_TRACKER, 'Atalhos no rastreador de combate', 'Registro do combate, Desfazer e Encerrar cena embaixo da ordem de iniciativa (só o mestre vê).', () => refreshTrackers());
   for (const d of DESTINOS) {
@@ -59,7 +59,7 @@ export function addMapButtons(controls) {
   const tools = controls?.tokens?.tools;
   if (!tools || !on(SETTING_MAP)) return 0;
   let order = Math.max(0, ...Object.values(tools).map(t => Number(t.order) || 0));
-  const list = DESTINOS.filter(d => !d.gm || game.user?.isGM);
+  const list = DESTINOS.filter(d => d.mapa && (!d.gm || game.user?.isGM));
   for (const d of list) {
     const name = `t20tk-${d.id}`;
     tools[name] = { name, title: d.label, icon: d.icon, order: ++order, button: true, visible: true, onChange: () => { openShortcut(d.id); } };

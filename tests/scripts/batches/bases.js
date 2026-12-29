@@ -47,6 +47,30 @@ export function basesBatch(context) {
       }
     });
 
+    it('Criar ator: a janela oferece Base, Negócio e Domínio, e o ator novo vira a base', async () => {
+      Actor.implementation.createDialog({ name: '[Teste] Pela janela' }).catch(() => null);
+      const select = await waitFor(() => document.querySelector('dialog option[data-lugar="negocio"], .application option[data-lugar="negocio"]')?.closest('select'), { what: 'as opções na janela' });
+      assert.deepEqual([...select.options].filter(o => o.dataset.lugar).map(o => o.dataset.lugar), ['bases', 'negocio', 'dominio']);
+      select.selectedIndex = [...select.options].findIndex(o => o.dataset.lugar === 'negocio');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      const form = select.closest('form');
+      form.querySelector('[name="name"]').value = '[Teste] Pela janela';
+      form.querySelector('button[data-action="ok"], button[type="submit"]').click();
+      const made = await waitFor(() => game.actors.getName('[Teste] Pela janela'), { what: 'o ator' });
+      try {
+        assert.equal(made.type, 'simple');
+        assert.equal(made.getFlag('t20-toolkit', 'novo'), 'negocio');
+        const app = await waitFor(() => { const a = foundry.applications.instances.get(`t20tk-negocios-${made.id}`); return a?.rendered && a; }, { what: 'a ficha abrir' });
+        assert.ok(app.element.querySelector('[data-action="create"]'));
+        await app.close();
+      } finally { await made.delete(); }
+      const base = await Actor.create({ name: '[Teste] Rascunho', type: 'bases', flags: { 't20-toolkit': { novo: 'bases' } } });
+      assert.notInclude(A.visibleBases().map(b => b.id), base.id, 'incompleta não conta como base');
+      await A.runOp('create', { draftId: base.id, name: base.name, tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
+      assert.isUndefined(base.getFlag('t20-toolkit', 'novo'));
+      assert.equal(base.system.porte, 'bas');
+    });
+
     it('exportar e importar: a base volta com cômodos, residentes pelo nome e os nomes anotados', async () => {
       const L = await tk('lugares/vinculos.js');
       const r = await A.runOp('create', { name: '[Teste] Viagem', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });

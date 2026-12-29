@@ -144,7 +144,8 @@ const OPS = {
    * Novo domínio: T$ 5.000 + Nobreza CD 20 (paga na falha). O mestre pode criar sem custo um domínio conquistado
    * com as estatísticas que quiser (`free` com `level`, `corte`, `popularity`, `treasury`).
    */
-  async create({ name, regentId, terrain = 'planicie', river = false, mystic = false, mysticElement = false, racial = false, coexistsWith = null, success = true, payer = null, free = false, level = 1, corte = 'inexistente', popularity = 2, treasury = 0 }, user) {
+  async create({ name, regentId, terrain = 'planicie', river = false, mystic = false, mysticElement = false, racial = false, coexistsWith = null, success = true, payer = null, free = false, level = 1, corte = 'inexistente', popularity = 2, treasury = 0, draftId = null }, user) {
+    if (draftId) store.draft(draftId);
     const regent = game.actors.get(regentId);
     if (regent?.type !== 'character') throw new Error('Escolha o personagem regente.');
     if (!user.isGM && !regent.testUserPermission(user, 'OWNER')) throw new Error('Você só cria domínios para os seus personagens.');
@@ -156,7 +157,8 @@ const OPS = {
       id: foundry.utils.randomID(), name, regentId, terrain, river, mystic, mysticElement, racial, coexistsWith,
       level: free ? level : 1, corte: free ? corte : 'inexistente', popularity: free ? popularity : 2, treasury: free ? treasury : 0, turn: { n: 1 }
     });
-    await saveDomains([...getDomains(), d]);
+    if (draftId) await store.found(draftId, d);
+    else await saveDomains([...getDomains(), d]);
     await syncDomains([regentId]);
     return { ok: true, cost, paidBy, id: d.id };
   },
@@ -619,11 +621,11 @@ export async function rollDomainSkill(actor, { skill = 'nobr', dc = 20, bonus = 
 
 const tib = v => formatTC(toTC(v));
 
-export async function createDomain({ actor, name, terrain, river, mystic, mysticElement, racial, coexistsWith, payer, bonus = 0, free = false }) {
+export async function createDomain({ actor, name, terrain, river, mystic, mysticElement, racial, coexistsWith, payer, bonus = 0, free = false, draftId = null }) {
   if (!actor) throw new Error('Abra pela ficha do futuro regente.');
   if (!free && !canPay(payer, CREATE_COST)) throw new Error(`${walletOf(payer)?.name ?? 'Quem paga'} não tem ${tib(CREATE_COST)}.`);
   const test = free ? { success: true } : await rollDomainSkill(actor, { skill: 'nobr', dc: CREATE_DC, bonus, title: `Criar ${name || 'domínio'}` });
-  const res = await domainOp('create', { name, regentId: actor.id, terrain, river, mystic, mysticElement, racial, coexistsWith, success: test.success, payer, free });
+  const res = await domainOp('create', { name, regentId: actor.id, terrain, river, mystic, mysticElement, racial, coexistsWith, success: test.success, payer, free, draftId });
   await postCard(actor, { tool: 'dominios', tone: res.ok ? 'success' : 'warning', title: res.ok ? `Domínio criado: ${name || 'domínio'}` : 'O domínio não saiu do papel', subtitle: actor.name, rows: [['Custo', res.cost ? `${tib(res.cost)}${res.paidBy ? ` pagos por ${res.paidBy}` : ''}` : 'sem custo']], note: res.ok ? 'Nível 1, corte inexistente, popularidade tolerada.' : 'Dá para tentar de novo com outra ação de domínio e outros T$ 5.000.' });
   return res;
 }

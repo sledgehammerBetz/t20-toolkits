@@ -65,7 +65,7 @@ const opener = (path, name) => async (opts = {}) => {
 async function openSheet({ actor = null } = {}) {
   const a = actor != null ? resolveActor(actor) : globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
   if (!a) {
-    ui.notifications.info('T20 Toolkit: as ferramentas ficam nos botões da ficha do personagem, na pasta do grupo e nos Controles de token.');
+    ui.notifications.info('T20 Toolkit: as ferramentas ficam nos botões da ficha do personagem e na aba Atores; as do mestre, nos Controles de token.');
     return null;
   }
   a.sheet.render(true);

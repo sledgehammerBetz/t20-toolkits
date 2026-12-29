@@ -1,12 +1,14 @@
 /**
  * O que as fichas de base, negócio e domínio têm em comum: uma janela por lugar, com o retrato e o nome dele no
- * cabeçalho e os botões Exportar, Permissões e Ficha do sistema; e a janela de criar um novo, aberta pela aba Atores.
+ * cabeçalho e os botões Exportar, Permissões e Ficha do sistema. O ator novo (lugares/criar.js) abre a mesma janela com o
+ * que falta escolher, até virar a base, o negócio ou o domínio.
  */
 import { escapeHtml } from '../core/t20.js';
 import { ico, reopen } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { openSystemSheet } from '../core/actor-store.js';
 import { groupMembers } from '../grupo/grupo-actions.js';
+import { draftKind } from './criar.js';
 import { missingLinks, exportPlace, importPlace, placeKind, syncLinks } from './vinculos.js';
 
 const fail = error => { console.error('[T20 Toolkit] Ficha:', error); ui.notifications.error(`T20 Toolkit: ${error.message}`); };
@@ -15,13 +17,13 @@ const button = (action, icon, text, tip) => `<button type="button" class="t20tk-
 /** Cabeçalho da ficha, para `toolFrame({ place })`. `place` = ator; `editable` = pode trocar o nome. */
 export function placeHead(place, { editable = false } = {}) {
   if (!place) return null;
-  const gm = !!game.user?.isGM, missing = missingLinks(place);
+  const gm = !!game.user?.isGM, draft = !!draftKind(place), missing = missingLinks(place);
   return {
     img: place.img, name: place.name, editable: editable || place.isOwner, canImg: place.isOwner,
     buttons: [
-      button('placeExport', 'package', 'Exportar', 'Baixa esta ficha num arquivo, para importar em outro mundo'),
+      draft ? '' : button('placeExport', 'package', 'Exportar', 'Baixa esta ficha num arquivo, para importar em outro mundo'),
       gm ? button('placePerms', 'users', 'Permissões', 'Quem pode ver e editar') : '',
-      place.isOwner ? button('placeSystem', 'scroll', 'Ficha do sistema', 'Descrição, efeitos e itens na ficha do Tormenta20') : ''
+      place.isOwner && !draft ? button('placeSystem', 'scroll', 'Ficha do sistema', 'Descrição, efeitos e itens na ficha do Tormenta20') : ''
     ].join(''),
     note: missing.length ? `Não ${missing.length === 1 ? 'está' : 'estão'} neste mundo: ${missing.join(', ')}. A ligação volta quando houver uma ficha com o mesmo nome.` : ''
   };
@@ -41,22 +43,38 @@ export const PLACE_ACTIONS = {
   placeExport() { return exportPlace(this.place).catch(fail); },
   placePerms() { return new foundry.applications.apps.DocumentOwnershipConfig({ document: this.place }).render({ force: true }); },
   placeSystem() { try { openSystemSheet(this.place); } catch (error) { fail(error); } },
-  placeImport() {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = '.json,application/json';
-    input.addEventListener('change', async () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      try {
-        const actor = await importPlace(await file.text());
-        await this.close();
-        await openPlace(actor);
-      } catch (error) { fail(error); }
-    });
-    input.click();
-  }
+  placeImport() { pickFile(() => this.close()); }
 };
+
+/** Pede o arquivo, cria o lugar e abre a ficha dele. `done`: fecha a janela de onde veio o pedido. */
+export function pickFile(done = () => {}) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const actor = await importPlace(await file.text());
+      await done();
+      await openPlace(actor);
+    } catch (error) { fail(error); }
+  });
+  input.click();
+}
+
+/** O ator novo desta janela, enquanto não virou o lugar. */
+export const draftOf = app => { const a = game.actors.get(app.ui.draftId); return draftKind(a) ? a : null; };
+/** Antes de desenhar: se o ator novo já virou o lugar, a janela passa a ser a ficha dele. False se ele foi apagado. */
+export function settleDraft(app, found) {
+  if (!app.ui.draftId) return true;
+  const a = game.actors.get(app.ui.draftId);
+  if (!a) return false;
+  if (!draftKind(a)) { app.ui.draftId = null; found(a); }
+  return true;
+}
+/** Nome do lugar na janela de criação: o do ator novo, no cabeçalho, ou um campo. */
+export const nameField = (app, label, placeholder) => (app.draft ? '' : `<label class="t20tk-pl-field">${label} <input type="text" name="name" value="${escapeHtml(app.ui.name)}" placeholder="${placeholder}"></label>`);
 
 /** Abre a ficha do Toolkit de um ator de base, negócio ou domínio. */
 export function openPlace(actor) {

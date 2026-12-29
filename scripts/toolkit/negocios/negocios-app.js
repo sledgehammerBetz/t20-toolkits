@@ -8,7 +8,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
-import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived } from '../lugares/ficha.js';
+import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
 import { cardHTML, sectionHead, disclosure, plural } from '../ui/components.js';
 import { sceneHead, sideHead, kvList, chipFilter, pickCard, cardGrid, primary, button, note, attrs } from '../ui/cenas.js';
 import { formatTC, toTC, coinsOf, formatCoins, totalTC } from '../core/wallet.js';
@@ -69,16 +69,17 @@ export class NegociosApp extends ApplicationV2 {
     }
   };
 
-  constructor({ actor = null, placeId = null, ...options } = {}) {
+  constructor({ actor = null, placeId = null, draftId = null, ...options } = {}) {
     super(options);
     this.actor = actor;
-    this.ui = { id: placeId, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false, name: '', asset: '', dedicate: false, npcs: 1, sel: '', filter: 'ok' };
+    this.ui = { id: placeId, draftId, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false, name: '', asset: '', dedicate: false, npcs: 1, sel: '', filter: 'ok' };
     this._hooks = [];
   }
 
   /** O negócio desta ficha; null na janela Novo negócio. */
   get business() { return this.ui.id ? getBusiness(this.ui.id) : null; }
-  get place() { return this.ui.id ? businessActor(this.ui.id) : null; }
+  get place() { return this.ui.id ? businessActor(this.ui.id) : this.draft; }
+  get draft() { return draftOf(this); }
   get title() { return this.business ? `Negócio: ${this.business.name}` : 'Novo negócio'; }
 
   get wallet() {
@@ -89,14 +90,17 @@ export class NegociosApp extends ApplicationV2 {
   /* ---------- render ---------- */
 
   /** Negócio fechado (ou que a pessoa não vê mais): a ficha fecha. */
-  async render(...args) { return this.ui.id && !this.business ? this.close() : super.render(...args); }
+  async render(...args) {
+    const here = settleDraft(this, a => Object.assign(this.ui, { id: a.flags['t20-toolkit'].negocio?.id, sel: '', free: false }));
+    return !here || (this.ui.id && !this.business) ? this.close() : super.render(...args);
+  }
 
   async _renderHTML() {
     const b = this.business;
     const view = b ? this.#viewBusiness(b) : this.#viewNew();
     return toolFrame({
-      tool: 'negocios', extra: 't20tk-eng t20tk-negocios t20tk-mx t20tk-cn', actor: b ? this.actor : false, place: b && placeHead(this.place, { editable: !!game.user?.isGM || !!game.actors.get(b.ownerId)?.isOwner }), buttons: importButton(),
-      eyebrow: b ? 'Negócio' : 'Negócios', title: view.title, subtitle: b ? '' : escapeHtml(view.subtitle), chips: view.chips ?? [], stats: view.stats ?? []
+      tool: 'negocios', extra: 't20tk-eng t20tk-negocios t20tk-mx t20tk-cn', actor: b ? this.actor : false, place: placeHead(this.place, { editable: !!game.user?.isGM || !!game.actors.get(b?.ownerId)?.isOwner }), buttons: importButton(),
+      eyebrow: b ? 'Negócio' : this.draft ? 'Novo negócio' : 'Negócios', title: view.title, subtitle: b ? '' : escapeHtml(view.subtitle), chips: view.chips ?? [], stats: view.stats ?? []
     }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main" data-region="main"><div class="t20tk-cn-body">${view.main}</div></div><aside class="t20tk-gr-side t20tk-ng-side" data-region="side">${view.side}</aside></div>`);
   }
 
@@ -265,7 +269,7 @@ export class NegociosApp extends ApplicationV2 {
     const cards = first.map(x => pickCard({ icon: assetIcon(x), name: x.name, text: x.short, warn: x.homebrew ? 'Homebrew do mestre' : '', selected: x.id === this.ui.asset, data: { 'data-action': 'asset', 'data-asset': x.id } }));
     return {
       title: 'Novo negócio', subtitle: `Tavernas, oficinas, lojas: ativos que ajudam o dono e o grupo, e um rendimento por aventura (${PAGE}).`,
-      main: `<section class="t20tk-fab-section">${sectionHead('store', 'Nome e dono')}<div class="t20tk-loja-grid">${owner}<label class="t20tk-pl-field">Nome do negócio <input type="text" name="name" value="${escapeHtml(this.ui.name)}" placeholder="Ex.: Empório de Armamentos"></label></div></section>
+      main: `<section class="t20tk-fab-section">${sectionHead('store', this.draft ? 'Dono' : 'Nome e dono')}<div class="t20tk-loja-grid">${owner}${nameField(this, 'Nome do negócio', 'Ex.: Empório de Armamentos')}</div></section>
         ${bases.length && can ? `<section class="t20tk-fab-section">${sectionHead('castle', 'Base do tipo Empreendimento')}<p class="t20tk-bz-note">Pela regra de Heróis de Arton (p. 245), a base pode contar como um negócio de nível 1 (sem custo nem teste); o rendimento passa a ser o do negócio.</p>
           <ol class="t20tk-bz-list">${bases.map(x => cardHTML({ img: x.img, name: x.name, side: `<button type="button" class="t20tk-ui-button" data-action="fromBase" data-base="${x.id}">Virar negócio</button>` })).join('')}</ol></section>` : ''}
         ${sceneHead('star', 'Primeiro ativo', `escolha 1 entre ${first.length}`)}${cardGrid(cards)}`,
@@ -282,6 +286,7 @@ export class NegociosApp extends ApplicationV2 {
   async #onChange(ev) {
     const t = ev.target;
     const b = this.business;
+    if (t.name === 'rename' && this.draft) { if (t.value.trim()) await this.#run(() => this.draft.update({ name: t.value.trim() })); return; }
     if (t.name === 'owner') { setActor(this, game.actors.get(t.value)); return this.render(); }
     if (t.name === 'newOwner' && b) { if (t.value) await this.#run(() => businessOp('owner', { id: b.id, ownerId: t.value })); return this.render(); }
     if (t.dataset.away && b) {
@@ -334,7 +339,7 @@ export class NegociosApp extends ApplicationV2 {
   static async #onCreate(event, target) {
     if (!this.ui.asset) return ui.notifications.info('Escolha o primeiro ativo.');
     target.disabled = true;
-    const res = await this.#run(() => createBusiness({ actor: this.actor, name: this.ui.name, asset: this.ui.asset, payer: this.wallet, skill: this.ui.skill, bonus: this.ui.bonus, free: this.#free }));
+    const res = await this.#run(() => createBusiness({ actor: this.actor, draftId: this.draft?.id ?? null, name: this.draft?.name ?? this.ui.name, asset: this.ui.asset, payer: this.wallet, skill: this.ui.skill, bonus: this.ui.bonus, free: this.#free }));
     return this.#opened(res);
   }
 
@@ -342,13 +347,14 @@ export class NegociosApp extends ApplicationV2 {
   async #opened(res) {
     if (!res?.ok) return this.render();
     await arrived(() => getBusiness(res.id));
+    if (this.id !== 't20tk-negocios-nova') return this.render(); // o ator novo virou o lugar: a janela é a mesma
     await openNegocios({ actor: this.actor, id: res.id });
     return this.close();
   }
 
   static async #onFromBase(event, target) {
     target.disabled = true;
-    const res = await this.#run(() => createBusiness({ actor: this.actor, name: '', asset: null, baseId: target.dataset.base }));
+    const res = await this.#run(() => createBusiness({ actor: this.actor, draftId: this.draft?.id ?? null, name: this.draft?.name ?? '', asset: null, baseId: target.dataset.base }));
     return this.#opened(res);
   }
 
@@ -387,7 +393,8 @@ export class NegociosApp extends ApplicationV2 {
 }
 
 /** Ficha de um negócio. Sem `id`: o do personagem, senão o primeiro visível, senão a janela Novo negócio. */
-export async function openNegocios({ actor = null, id = null, nova = false } = {}) {
+export async function openNegocios({ actor = null, id = null, nova = false, draftId = null } = {}) {
+  if (draftId) return openWindow('t20tk-negocios', game.actors.get(draftId), options => new NegociosApp({ actor: actingFor(actor), draftId, ...options }), () => {});
   const me = actingFor(actor), list = getBusinesses();
   const b = nova ? null : id ? getBusiness(id) : list.find(x => x.ownerId === me?.id) ?? list[0] ?? null;
   if (id && !b) throw new Error('Negócio não encontrado.');

@@ -31,8 +31,8 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 Cada função fica onde é usada e abre em janela própria:
 
 - **Ficha do personagem:** botões das ferramentas que ele usa (no topo, em Poderes, em Magias e no Inventário).
-- **Aba Atores:** botões para criar base, negócio e domínio, cada um com ficha própria (exporta e importa entre mundos); a pasta do grupo tem o botão Grupo.
-- **Mapa:** em Controles de token, Grupo e Loja; para o mestre, também Painel do Mestre e Encontros.
+- **Aba Atores:** em Criar ator, os tipos Base, Negócio e Domínio, cada um com ficha própria (exporta e importa entre mundos); botão Grupo na pasta do grupo ou no topo da aba.
+- **Mapa (mestre):** em Controles de token, Painel do Mestre e Encontros.
 - **Configurações do módulo:** Aparência, Regras da mesa e Relatar problema.
 
 ## Macros
