@@ -75,6 +75,8 @@ export function actorReactions(actor) {
     if (item.type !== 'poder') continue;
     const flag = item.flags?.[MODULE_ID]?.[REACTION_FLAG];
     if (flag === false) continue;
+    // Amigo Protetor fica na ficha do melhor amigo, mas reage ao dano do treinador: quem pergunta é amigo/amigo-actions.js.
+    if (actor.flags?.[MODULE_ID]?.amigo?.treinador && fold(item.name) === 'amigo protetor') continue;
     // Entrada do mestre > flag do item > entrada do Toolkit (reacoes-catalogo.js) > texto do poder.
     let entry = named(mine, item);
     if (!entry && flag && typeof flag === 'object') entry = reactionOf({ name: item.name, flag });

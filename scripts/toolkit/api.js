@@ -329,6 +329,15 @@ const missasAtivas = async ref => (await load(MIS)).missaEffects(resolveActor(re
 const missasCompartilhar = async ref => (await load(MIS)).compartilhar(resolveActor(ref));
 const missasEventos = async () => Object.entries((await load(MIR)).MISSA_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
 
+const PAL = './amigo/amigo-actions.js';
+const amigoLista = async ref => {
+  const m = await load(PAL), trainer = resolveActor(ref);
+  return m.friendsOf(trainer).map(f => { const s = m.friendState(f, trainer); return { id: f.id, nome: f.name, tipo: s.data.tipo, parceiro: s.data.parceiro, nivelParceiro: s.partner, truques: s.known.map(k => k.item.name), vagas: s.slots.left }; });
+};
+const amigoAprender = async (ref, truque) => (await load(PAL)).learnTrick(resolveActor(ref), truque);
+const amigoDirecionar = async (ref, { ataque = false } = {}) => (await load(PAL)).direct(resolveActor(ref), { attack: ataque });
+const amigoAtualizar = async ref => (await load(PAL)).syncFriend(resolveActor(ref));
+
 const TMP = './core/temporarios.js';
 const tmpConceder = async (ref, fonte = {}) => (await load(TMP)).grantTemp(owned(resolveActor(ref)), fonte);
 const tmpFontes = async ref => (await load(TMP)).tempSources(resolveActor(ref));
@@ -549,6 +558,11 @@ export function apiEntries(base = {}) {
     ['missas.compartilhar', missasCompartilhar, 'compartilhar(actor?) usa o poder de Compartilhar Milagre por 1 rodada.'],
     ['missas.desfazer', call(MIS, 'undoMissa'), 'desfazer(messageId) desfaz a Missa do cartão (efeitos, PV/PM temporários e T$).'],
     ['missas.eventos', missasEventos, 'eventos() → ganchos t20Toolkit.* das Missas.'],
+    ['amigo.open', opener('./amigo/amigo-app.js', 'openAmigo'), 'Melhor Amigo do Treinador.'],
+    ['amigo.lista', amigoLista, 'lista(treinador?) → melhores amigos ligados: [{ id, nome, tipo, parceiro, nivelParceiro, truques, vagas }].'],
+    ['amigo.aprender', amigoAprender, "aprender(amigo, 'sopro') ensina um truque (pergunta a escolha, se houver)."],
+    ['amigo.direcionar', amigoDirecionar, 'direcionar(amigo, { ataque? }) gasta 2 PM do treinador e soma o Carisma dele no próximo teste do amigo.'],
+    ['amigo.atualizar', amigoAtualizar, 'atualizar(amigo) refaz nível, Defesa, CDs e o bônus de parceiro pelo treinador.'],
     ['golpe.list', golpeList, 'list(actor?) → golpes pessoais da ficha com a construção.'],
     ['engenhocas.open', opener('./engenhocas/engenhocas-app.js', 'openEngenhocas'), 'Engenhocas ({ actor, view: oficina|bancada|aparatos }).'],
     ['engenhocas.list', engenhocaList, 'list(actor?) → engenhocas da ficha.'],

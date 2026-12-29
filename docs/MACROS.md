@@ -98,6 +98,11 @@ Voltar ao [guia](GUIA.md).
 | Chamada | O que faz |
 |---|---|
 | `golpe.open` | Golpe Pessoal. |
+| `amigo.open` | Melhor Amigo do Treinador. |
+| `amigo.lista` | lista(treinador?) → melhores amigos ligados: [{ id, nome, tipo, parceiro, nivelParceiro, truques, vagas }]. |
+| `amigo.aprender` | aprender(amigo, 'sopro') ensina um truque (pergunta a escolha, se houver). |
+| `amigo.direcionar` | direcionar(amigo, { ataque? }) gasta 2 PM do treinador e soma o Carisma dele no próximo teste do amigo. |
+| `amigo.atualizar` | atualizar(amigo) refaz nível, Defesa, CDs e o bônus de parceiro pelo treinador. |
 | `golpe.list` | list(actor?) → golpes pessoais da ficha com a construção. |
 
 ## Missas

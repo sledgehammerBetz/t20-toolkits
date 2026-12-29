@@ -13,6 +13,7 @@ import { engenhocaState, isEngenhoca, isInventorClass } from '../engenhocas/enge
 import { dayKey, canStudyWith, GRIMORIO_LOSS_TEXT } from '../grimorio/grimorio-rules.js';
 import { studyState } from '../grimorio/grimorio-item.js';
 
+
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const today = () => dayKey(globalThis.game?.time?.components, globalThis.game?.time?.worldTime);
 
@@ -114,6 +115,14 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
   if (missaPowers.length) relevant.add('missas');
   if (missasHoje.length) info.push({ tool: 'missas', text: `Missas de hoje: ${[...new Set(missasHoje)].join(', ')}.` });
   else if (missaPowers.length) todo.push({ tone: 'info', tool: 'missas', text: `${missaPowers.length} poder${missaPowers.length > 1 ? 'es' : ''} de Missa. Celebre antes da aventura.`, action: 'Celebrar' });
+
+  // Melhor amigo (Treinador): a ficha dele, ligada por flag.
+  if (classes.some(c => c.key === 'treinador')) {
+    relevant.add('amigo');
+    const pals = [...(globalThis.game?.actors ?? [])].filter(a => a.flags?.[MODULE_ID]?.amigo?.treinador === actor.uuid);
+    if (pals.length) info.push({ tool: 'amigo', text: `Melhor amigo: ${pals.map(a => a.name).join(', ')}.` });
+    else todo.push({ tone: 'info', tool: 'amigo', text: 'O melhor amigo ainda não tem ficha.', action: 'Criar' });
+  }
 
   const sys = actor?.system ?? {};
   return {
