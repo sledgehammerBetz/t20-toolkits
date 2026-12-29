@@ -15,12 +15,12 @@ import { postCard } from '../ui/chat.js';
 import { SPELL_SCHOOLS, escapeHtml, actorSpells, actorClasses } from '../core/t20.js';
 import { magoSpells, memorizationLimit, dayKey, validateStudy, canStudyWith, GRIMORIO_LOSS_TEXT } from './grimorio-rules.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { primary } from '../ui/cenas.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { readGrimorio, isMago, ownGrimorio, grimorioState } from './grimorio-state.js';
 import { ensureGrimorio, syncGrimorio, promptDamage, promptRecover, lossRuleOn, studyState } from './grimorio-item.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { plural } from '../ui/components.js';
-import { primary } from '../ui/cenas.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
