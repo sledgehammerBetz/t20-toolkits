@@ -55,7 +55,7 @@ Fichas que já existiam aparecem como "Na ficha, sem registro".
 
 ![Planejador, próximos níveis](img/planejador-niveis.webp)
 
-**De onde veio:** para fichas antigas, o link **De onde veio** na Jornada abre uma página para dizer se cada poder veio da raça, da origem, da devoção ou de um ganho extra. Nada é criado nem apagado; só registra, para o Planejador contar as vagas certo. Com os ganhos fora da progressão ligados em Regras da mesa, aparece também o link **Ganhos extras**.
+**De onde veio:** para fichas antigas, o link **De onde veio** na Jornada abre uma página para dizer de onde veio cada poder: raça, origem, classe, devoção, distinção, complicação, idade, outro poder, item, treino, ganho extra ou outro. Em outro poder, item, treino e outro dá para escrever qual foi. Nada é criado nem apagado; só registra, para o Planejador contar as vagas certo. Com os ganhos fora da progressão ligados em Regras da mesa, aparece também o link **Ganhos extras**.
 
 ![Planejador, origem dos poderes](img/planejador-de-onde-veio.webp)
 
@@ -418,7 +418,7 @@ Só o mestre. Crie cômodos e mobílias de base, construções de domínio, ativ
 
 Só o mestre. Na seção Mesa: o cartão de dano tem **Desfazer** e, depois de desfeito, **Refazer**; a rolagem trocada pelo chat ganha o resultado original riscado; e, ao posicionar a área de uma magia, **Alt + roda do mouse** aumenta ou diminui o molde.
 
-As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
+As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Os pontos da compra e as origens por personagem aceitam qualquer número digitado em **Outro valor**, e a campanha pode começar em qualquer nível, do 1º ao 20º. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
 
 **Estilos de jogo** (Heróis de Arton p. 328): **Tática**, **Épica** e **Velha Guarda** ligam de uma vez as regras que o livro sugere para cada um. Nada do que já estava ligado é desligado, fora os métodos de atributos, que Épica e Velha Guarda trocam.
 

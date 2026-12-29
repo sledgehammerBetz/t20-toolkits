@@ -16,13 +16,25 @@ export function pointsSpent(base) {
   return ATTRS.reduce((s, a) => s + (POINT_COST[base?.[a] ?? 0] ?? Infinity), 0);
 }
 
+/** Somas que a compra consegue gastar (seis atributos de −1 a +4). */
+const SPENDABLE = [...ATTRS.reduce(sums => new Set([...sums].flatMap(s => Object.values(POINT_COST).map(c => s + c))), new Set([0]))];
+
+/**
+ * Pontos que precisam ser gastos: o orçamento da mesa ou, se nenhuma compra fecha nele (acima de 37), a maior soma
+ * possível até ali. Tudo em +4 custa 42: passar disso não trava a criação.
+ */
+export function spendTarget(budget = POINT_BUDGET) {
+  return Math.max(...SPENDABLE.filter(s => s <= budget));
+}
+
 export function validatePoints(base, budget = POINT_BUDGET) {
   const errors = [];
   for (const a of ATTRS) if (!(String(base?.[a] ?? 0) in POINT_COST)) errors.push(`${ATTR_LABELS[a]}: use valores de −1 a 4.`);
   const spent = pointsSpent(base);
-  const left = budget - spent;
-  if (left < 0) errors.push(`Gastou ${spent} de ${budget} pontos.`);
-  else if (left > 0) errors.push(`Faltam ${left} ponto${left > 1 ? 's' : ''} para gastar (é preciso gastar exatamente ${budget}).`);
+  const target = spendTarget(budget);
+  const left = target - spent;
+  if (left < 0) errors.push(`Gastou ${spent} de ${target} pontos.`);
+  else if (left > 0) errors.push(`Faltam ${left} ponto${left > 1 ? 's' : ''} para gastar (é preciso gastar exatamente ${target}).`);
   return { ok: errors.length === 0, errors, spent, left };
 }
 
