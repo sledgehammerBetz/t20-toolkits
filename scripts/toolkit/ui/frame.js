@@ -28,6 +28,7 @@ export const TOOLS = Object.freeze([
   { id: 'loja', ico: 'store', label: 'Loja', group: 'GRUPO E MUNDO' },
   { id: 'grupo', ico: 'users', label: 'Grupo', group: 'GRUPO E MUNDO' },
   { id: 'viagem', ico: 'map', label: 'Viagem e perigos', group: 'GRUPO E MUNDO' },
+  { id: 'diario', ico: 'pencil', label: 'Diário', title: 'Diário da campanha', group: 'GRUPO E MUNDO' },
   { id: 'encontros', ico: 'skull', label: 'Encontros', group: 'GRUPO E MUNDO', gm: true },
   { id: 'bases', ico: 'bases', label: 'Bases', group: 'GRUPO E MUNDO' },
   { id: 'negocios', ico: 'briefcase', label: 'Negócios', group: 'GRUPO E MUNDO' },

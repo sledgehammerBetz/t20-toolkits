@@ -523,6 +523,7 @@ export async function checkout(actor, cart, { barganha = 0, shop = getShop(), go
     ],
     items: result.lines.map(l => ({ name: `${l.side === 'sell' ? 'Vendeu' : 'Comprou'} ${fmt(l)}`, img: l.img, note: note(l) }))
   });
+  if (result.buy) Hooks.callAll('t20Toolkit.purchase', { actor, tc: result.buy });
   return { result, before, after, paid, change };
 }
 

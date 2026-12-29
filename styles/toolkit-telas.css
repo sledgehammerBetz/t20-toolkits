@@ -200,7 +200,7 @@
 
 /* ---------- Folha do plano (planner/plan-sheet-view.js) ---------- */
 /* Fita de capítulo: o nome do patamar em pé, entre dois fios. */
-.t20tk-ribbon { display: grid; place-items: center; flex: 0 0 38px; border-inline: 1px solid var(--t20-accent); font-family: var(--t20-font-head); font-size: var(--t20-fs-md); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; writing-mode: vertical-rl; transform: rotate(180deg); }
+.t20tk-ribbon { display: grid; place-items: center; flex: 0 0 38px; border-block: 1px solid var(--t20-accent); font-family: var(--t20-font-head); font-size: var(--t20-fs-md); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; writing-mode: vertical-rl; transform: rotate(180deg); }
 .t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3.is-sheet > .t20tk-wz-nav { display: none; }
 .t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3.is-sheet { grid-template-columns: minmax(0, 1fr) 300px; }
 .t20tk-ps { display: flex; flex-direction: column; gap: var(--t20-space-5); min-width: 0; }
@@ -517,3 +517,50 @@
 .t20tk-vg-who label { display: inline-flex; align-items: center; gap: var(--t20-space-2); }
 @container (max-width: 760px) { .t20tk-vg-skills, .t20tk-vg-acts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .t20tk-vg-pool li { flex-wrap: wrap; } }
 @container (max-width: 560px) { .t20tk-vg-skills, .t20tk-vg-acts { grid-template-columns: minmax(0, 1fr); } }
+
+/* O botão principal do painel continua legível com o mouse em cima. */
+.t20tk-shell.t20tk-bz .t20tk-gr-split-all:hover:not(:disabled), .t20tk-shell.t20tk-cn .t20tk-cn-body .t20tk-vg-empty .t20tk-ui-button:hover:not(:disabled) { border-color: var(--t20-accent-hover); background: var(--t20-accent-hover); color: var(--t20-text-on-accent); }
+
+/* ---------- Diário da campanha (diario/diario-app.js) ---------- */
+.t20tk-shell.t20tk-diario :where(ul, ol, p) { margin: 0; padding: 0; list-style: none; }
+.t20tk-shell.t20tk-diario li { margin: 0; }
+.t20tk-shell.t20tk-diario .t20tk-vg-tabs { align-self: flex-start; margin: 0; }
+.t20tk-diario .t20tk-gr-col > .t20tk-cn-body { padding-block: var(--t20-space-6); }
+.t20tk-di-chapter { display: flex; gap: var(--t20-space-4); }
+.t20tk-di-chapter > ol { display: grid; flex: 1; gap: var(--t20-space-3); min-width: 0; }
+.t20tk-shell.t20tk-diario .t20tk-di-session { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: var(--t20-space-4); width: 100%; height: auto; min-height: 0; margin: 0; padding: var(--t20-space-4); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface); color: var(--t20-text-primary); font: inherit; line-height: 1.4; text-align: left; white-space: normal; }
+.t20tk-shell.t20tk-diario :is(.t20tk-di-session, .t20tk-di-card):hover { border-color: var(--t20-accent); }
+.t20tk-shell.t20tk-diario :is(.t20tk-di-session, .t20tk-di-card):focus-visible { outline: 2px solid var(--t20-accent); outline-offset: 1px; }
+.t20tk-shell.t20tk-diario :is(.t20tk-di-session, .t20tk-di-card)[aria-pressed="true"] { border-color: var(--t20-gold); background: var(--t20-bg-selected); }
+.t20tk-di-n { display: grid; justify-items: center; align-content: start; font-size: var(--t20-fs-xs); }
+.t20tk-di-n b { color: var(--t20-gold); font-size: var(--t20-fs-xl); }
+.t20tk-di-body { display: grid; gap: 3px; min-width: 0; }
+.t20tk-di-body > span:first-child { display: flex; justify-content: space-between; gap: var(--t20-space-3); font-size: var(--t20-fs-md); }
+.t20tk-di-body small { color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); }
+.t20tk-di-text { display: -webkit-box; overflow: hidden; color: var(--t20-text-secondary); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.t20tk-di-tags { display: flex; flex-wrap: wrap; gap: var(--t20-space-2) var(--t20-space-4); }
+.t20tk-di-tags > span { display: inline-flex; align-items: center; gap: var(--t20-space-2); }
+.t20tk-di-tags .t20tk-ico { width: 13px; height: 13px; color: var(--t20-gold); }
+.t20tk-di-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--t20-space-4); }
+.t20tk-shell.t20tk-diario .t20tk-di-card { display: grid; align-content: start; justify-content: stretch; justify-items: stretch; gap: var(--t20-space-3); width: 100%; height: auto; min-height: 96px; margin: 0; padding: var(--t20-space-4); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface); color: var(--t20-text-primary); font: inherit; line-height: 1.4; text-align: left; white-space: normal; }
+.t20tk-shell.t20tk-diario .t20tk-di-card.is-hidden { border-style: dashed; }
+.t20tk-di-card > span:first-child { display: flex; align-items: center; gap: var(--t20-space-3); }
+.t20tk-di-card > span:first-child > i { flex: 0 0 34px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--t20-radius-s); background: var(--t20-bg-surface-alt); }
+.t20tk-shell.t20tk-diario .t20tk-di-card > span:first-child .t20tk-ico { width: 16px; height: 16px; color: var(--t20-gold); }
+.t20tk-di-card > span:first-child > span { display: grid; min-width: 0; }
+.t20tk-di-card b { font-size: var(--t20-fs-md); }
+.t20tk-shell .t20tk-di-side { display: flex; flex-direction: column; gap: var(--t20-space-4); }
+.t20tk-di-side .t20tk-gr-side-fill { flex: 1; }
+.t20tk-shell.t20tk-diario .t20tk-di-side > .t20tk-di-long { max-height: 220px; overflow-y: auto; line-height: 1.45; white-space: pre-line; }
+.t20tk-di-todo { display: grid; gap: var(--t20-space-3); }
+.t20tk-di-todo li { display: flex; align-items: flex-start; gap: var(--t20-space-3); }
+.t20tk-di-todo label { display: flex; flex: 1; align-items: flex-start; gap: var(--t20-space-3); }
+.t20tk-di-todo li.is-done span { color: var(--t20-text-secondary); text-decoration: line-through; }
+.t20tk-shell .t20tk-di-todo button { flex: 0 0 22px; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: var(--t20-text-secondary); }
+.t20tk-shell .t20tk-di-todo button:is(:hover, :focus-visible) { color: var(--t20-error); }
+.t20tk-di-todo button .t20tk-ico { width: 12px; height: 12px; }
+.t20tk-shell.t20tk-diario .t20tk-di-hint { display: flex; gap: var(--t20-space-3); padding: var(--t20-space-4); border-radius: var(--t20-radius); background: var(--t20-bg-surface-alt); line-height: 1.4; }
+.t20tk-di-hint .t20tk-ico { flex: 0 0 14px; width: 14px; height: 14px; margin-top: 2px; color: var(--t20-gold); }
+.t20tk-shell .t20tk-di-area { width: 100%; min-height: 180px; }
+@container (max-width: 760px) { .t20tk-di-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 560px) { .t20tk-di-cards { grid-template-columns: minmax(0, 1fr); } .t20tk-di-chapter > .t20tk-ribbon { flex-basis: 26px; } }
