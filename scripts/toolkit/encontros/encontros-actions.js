@@ -131,7 +131,7 @@ function subtypeLabels(raca) {
   });
 }
 
-/** Filtro da lista: { text, ndMin, ndMax, role, tipo, source, env, subtipo }. */
+/** Filtro da lista (a busca lê nome, subtipo e livro): { text, ndMin, ndMax, role, tipo, source, env, subtipo }. */
 export function filterThreats(list, f = {}) {
   const words = searchWords(f.text);
   const lo = ndValue(f.ndMin) ?? 0, hi = ndValue(f.ndMax) ?? 99;
@@ -143,7 +143,7 @@ export function filterThreats(list, f = {}) {
     if (f.source && t.source !== f.source) return false;
     if (f.env && !fitsEnvironment(t, f.env)) return false;
     if (f.subtipo && !(t.subtypes ?? []).includes(f.subtipo)) return false;
-    return matchesWords(words, t.key);
+    return !words.length || matchesWords(words, t.key, fold([...(t.subtypeLabels ?? []), t.source, t.fonte].filter(Boolean).join(' ')));
   });
   return sortByRelevance(hits, f.text);
 }

@@ -8,6 +8,7 @@ import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance, recordText } from '../core/search.js';
+import { bookOf, bookList, bookOptions } from '../core/books.js';
 import { BASE_CLASSES, classInfo, gainsAt, evaluatePower, isRepeatable, missingParts } from './planner-rules.js';
 import { CASTER_CLASSES } from '../core/caster-rules.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -175,7 +176,10 @@ function renderChoice(app, chosen, gainId, entry, { cur = entry?.sub?.[gainId] ?
   }).join('')}</div></div>`;
 }
 
-export const bf = app => (app.bf ??= { q: '', group: '', cat: '', eligible: false, hideOwned: true });
+export const bf = app => (app.bf ??= { q: '', group: '', cat: '', book: '', eligible: false, hideOwned: true });
+
+/** Menu "Livro" da escolha de poder (nível, ganho extra e retreino). Com um livro só, não aparece. */
+export const bookField = (pool, current) => (current || bookList(pool).length > 1 ? `<label class="t20tk-wz-field"><span>Livro</span><select name="lvbook" data-lvbook>${bookOptions(pool, current)}</select></label>` : '');
 
 /* ---------- pré-requisitos cumpridos em níveis anteriores ----------
  * Um poder que ainda não cumpre pode ser escolhido se o que falta for poder, perícia ou atributo
@@ -376,6 +380,7 @@ function renderBrowser(app, row) {
     const cat = hasGeneral ? f.cat : '';
     const found = sortByRelevance(pool.filter(p => (!words.length || matchesWords(words, recordText(p)))
       && (!cat || (p.tipo === 'geral' && catOf(p) === cat))
+      && (!f.book || bookOf(p) === f.book)
       && (!f.hideOwned || aumentoAttr(p.name) || isRepeatable(p.description) || !app.ownsPower(p.name))
       && !(fold(p.name) === 'aumento de atributo' && pool.some(x => aumentoAttr(x.name)))
       && !isChoiceVariant(p, pool)), f.q);
@@ -387,7 +392,7 @@ function renderBrowser(app, row) {
     const talentNote = talents.options.length && !via ? `<p class="t20tk-bz-note">${escapeHtml(talents.label)}: uma vez por patamar, um deles pode entrar no lugar de um poder de classe.</p>` : '';
     const almaNote = alma.used ? `<p class="t20tk-bz-note">Alma Livre: o único poder de ${escapeHtml(alma.cls)} já foi escolhido (${escapeHtml(alma.used)}).</p>` : '';
     const viaNote = viaDef ? `<p class="t20tk-bz-note">${escapeHtml(viaDef.name)} (${escapeHtml(viaDef.book)}): os pré-requisitos de nível usam o nível efetivo que o poder dá, só para este poder.</p>` : '';
-    filters = `${groups}${almaLivreField(app, ctx, b, via)}${hasGeneral ? chipRow('Categoria (poderes gerais)', 'cat', [['', 'Todas'], ...GENERAL_CATS], f.cat) : ''}${toggleRow('Só os que cumpro (pré-requisitos)', 'eligible', f.eligible)}${toggleRow('Ocultar os que já tenho', 'hideOwned', f.hideOwned)}${talentNote}${almaNote}${viaNote}`;
+    filters = `${groups}${almaLivreField(app, ctx, b, via)}${hasGeneral ? chipRow('Categoria (poderes gerais)', 'cat', [['', 'Todas'], ...GENERAL_CATS], f.cat) : ''}${bookField(pool, f.book)}${toggleRow('Só os que cumpro (pré-requisitos)', 'eligible', f.eligible)}${toggleRow('Ocultar os que já tenho', 'hideOwned', f.hideOwned)}${talentNote}${almaNote}${viaNote}`;
     count = rows.length;
     const action = b.kind === 'extra' ? 'lvExtraValue' : 'lvPick';
     const cur = b.kind === 'extra' ? app.extra?.value : picks[b.gain];
@@ -501,7 +506,7 @@ export const LEVEL_ACTIONS = {
   lvBrowse(event, target) {
     const { kind, gain } = target.dataset;
     this.browse = { kind, gain, level: kind === 'extra' ? 'extra' : this.selected, type: this.extra?.type };
-    this.bf = { q: '', group: '', cat: '', eligible: false, hideOwned: true };
+    this.bf = { q: '', group: '', cat: '', book: '', eligible: false, hideOwned: true };
     this.render();
   },
   lvBack() { this.browse = null; this.render(); },
@@ -538,7 +543,7 @@ export const LEVEL_ACTIONS = {
     if (key === 'group' && value && value !== 'geral') f.cat = '';
     this.render();
   },
-  lvFilterClear() { this.bf = { q: '', group: '', cat: '', eligible: false, hideOwned: false }; this.render(); },
+  lvFilterClear() { this.bf = { q: '', group: '', cat: '', book: '', eligible: false, hideOwned: false }; this.render(); },
   lvExtraPage() { this.page = 'extra'; this.browse = null; this.render(); },
   lvExtraType(event, target) { this.extra = { ...(this.extra ?? {}), type: target.dataset.value, value: '', via: '', touched: true }; this.render(); },
   lvExtraVia(event, target) { this.extra = { ...(this.extra ?? {}), via: target.dataset.value, value: '', touched: true }; this.render(); },
@@ -553,6 +558,7 @@ export function bindLevelEditor(app, root) {
     clearTimeout(timer);
     timer = setTimeout(() => { bf(app).q = ev.target.value; app.render(); }, 150);
   });
+  root.querySelector('[data-lvbook]')?.addEventListener('change', ev => { bf(app).book = ev.target.value; app.render(); });
   root.querySelectorAll('[data-lvtoggle]').forEach(cb => cb.addEventListener('change', () => { bf(app)[cb.dataset.lvtoggle] = cb.checked; app.render(); }));
   root.querySelector('input[name="extraReason"]')?.addEventListener('change', ev => { (app.extra ??= {}).reason = ev.target.value; });
   root.querySelector('[data-almalivre]')?.addEventListener('change', ev => app.actor?.setFlag?.(MODULE_ID, 'almaLivreClass', ev.target.value));

@@ -171,7 +171,7 @@ export function worldPowers(tipo, gameRef = globalThis.game, skipKeys = new Set(
     const key = fold(item.name);
     if (skipKeys.has(key)) continue;
     skipKeys.add(key);
-    out.push(Object.freeze({ uuid: item.uuid, name: item.name, key, img: item.img, packLabel: 'Itens do mundo', world: true, tipo, subtipo: fold(item.system?.subtipo ?? ''), description: item.system?.description?.value ?? '' }));
+    out.push(Object.freeze({ uuid: item.uuid, name: item.name, key, img: item.img, packLabel: 'Itens do mundo', book: '', world: true, tipo, subtipo: fold(item.system?.subtipo ?? ''), description: item.system?.description?.value ?? '' }));
   }
   return out;
 }
@@ -217,7 +217,7 @@ export async function getPlannerIndex({ refresh = false, gameRef = globalThis.ga
       const uuid = e.uuid ?? `Compendium.${pack.collection}.Item.${e._id}`;
       if (e.type === 'classe') classes.push(Object.freeze({ uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, pv: e.system?.pvPorNivel, pm: e.system?.pmPorNivel, skills: e.system?.pericias ?? null }));
       else if (e.type === 'race') races.push(Object.freeze({ uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, atributos: e.system?.atributos ?? {}, dynamic: [...(e.system?.atributosDinamicos?.value ?? [])], dynamicText: e.system?.atributosDinamicos?.description ?? '', core: pack.collection.startsWith('tormenta20.'), grants: (e.system?.grants ?? []).flatMap(g => (g.choices ?? []).map(c => c.uuid)) }));
-      else if (['arma', 'equipamento', 'tesouro', 'consumivel'].includes(e.type)) gear.push(Object.freeze({ uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, pack: pack.collection, core: pack.collection.startsWith('tormenta20.'), type: e.type, prof: e.system?.proficiencia ?? null, proposito: e.system?.proposito ?? null, price: Number(e.system?.preco) || 0, qty: Number(e.system?.qtd) || 1, magic: magicFolders.has(e.folder) || looksMagic(e) }));
+      else if (['arma', 'equipamento', 'tesouro', 'consumivel'].includes(e.type)) gear.push(Object.freeze({ uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, book: e.system?.source ?? '', pack: pack.collection, core: pack.collection.startsWith('tormenta20.'), type: e.type, prof: e.system?.proficiencia ?? null, proposito: e.system?.proposito ?? null, price: Number(e.system?.preco) || 0, qty: Number(e.system?.qtd) || 1, magic: magicFolders.has(e.folder) || looksMagic(e) }));
       else if (e.type === 'poder' && ['classe', 'geral', 'ability', 'origem', 'concedido', 'complicacao', 'distincao', 'racial'].includes(e.system?.tipo)) {
         let tipo = e.system.tipo;
         let subtipo = fold(e.system?.subtipo ?? '');
@@ -225,7 +225,7 @@ export async function getPlannerIndex({ refresh = false, gameRef = globalThis.ga
         const comp = tipo === 'geral' && subtipo.match(/^complicacao(?: d[aeo] (.+))?$/);
         if (comp) { tipo = 'complicacao'; subtipo = comp[1] ?? ''; }
         else if (tipo === 'geral' && LOOSE_SUBTYPES.includes(subtipo)) tipo = 'opcao';
-        const rec = { uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, tipo, subtipo, description: e.system?.description?.value ?? '' };
+        const rec = { uuid, name: e.name, key: fold(e.name), img: e.img, packLabel: label, book: e.system?.source ?? '', tipo, subtipo, description: e.system?.description?.value ?? '' };
         if (tipo === 'geral' && isDistinctionPack(pack)) loose.push({ rec, official: isOfficialPack(pack) });
         else powers.push(Object.freeze(rec));
       }

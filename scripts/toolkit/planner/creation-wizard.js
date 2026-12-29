@@ -8,6 +8,7 @@ import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, SPELL_SCHOOLS, plainText } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance, recordText } from '../core/search.js';
+import { bookOf, bookList, bookOptions } from '../core/books.js';
 import { typeMatches } from '../core/spells/spell-filter.js';
 import { ATTRS, attributeRequirements, placeRollsForFloors } from './creation-rules.js';
 import { ORIGINS, originAvailable, findOriginPower, regionsWithPowers, regionalPowersFor, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName, customBenefitDone } from './origins.js';
@@ -82,9 +83,9 @@ const selectedBar = (kind, item, extra = '', label = 'Selecionado') => item
   ? `<div class="t20tk-wz-selected">${item.img ? `<img src="${escapeHtml(item.img)}" alt="">` : '<span class="t20tk-wz-noimg"><i class="fa-solid fa-star" inert></i></span>'}<span><small>${escapeHtml(label)}</small><b>${escapeHtml(item.name)}</b>${extra}</span><button type="button" class="t20tk-wz-x" data-action="wzClear" data-kind="${kind}" aria-label="Limpar">✕</button></div>`
   : `<div class="t20tk-wz-selected is-empty"><span><small>${escapeHtml(label)}</small><b>Nada ainda</b></span></div>`;
 
-function filterBox(app, kind, sources) {
+function filterBox(app, kind, sources, placeholder = 'Nome…') {
   const w = wizardState(app);
-  return `<label class="t20tk-wz-field"><span>Buscar</span><input type="search" name="wzq-${kind}" data-wzq="${kind}" value="${escapeHtml(w.q[kind] ?? '')}" placeholder="Nome…"></label>
+  return `<label class="t20tk-wz-field"><span>Buscar</span><input type="search" name="wzq-${kind}" data-wzq="${kind}" value="${escapeHtml(w.q[kind] ?? '')}" placeholder="${placeholder}"></label>
     ${sources.length > 1 ? `<div class="t20tk-wz-field"><span>Fonte</span><div class="t20tk-wz-chips">${['', ...sources].map(s => `<button type="button" class="t20tk-chip ${(w.src[kind] ?? '') === s ? 'is-on' : ''}" data-action="wzSource" data-kind="${kind}" data-value="${escapeHtml(s)}">${escapeHtml(s || 'Todas')}</button>`).join('')}</div></div>` : ''}`;
 }
 
@@ -101,6 +102,12 @@ function oneFilter(app, kind, key, label, options) {
   const cur = fstate(app, kind)[key] ?? '';
   return `<div class="t20tk-wz-field"><span>${escapeHtml(label)}</span><div class="t20tk-wz-chips">${[{ value: '', label: 'Todos' }, ...options].map(o => `<button type="button" class="t20tk-chip ${cur === o.value ? 'is-on' : ''}" data-action="wzFilterOne" data-kind="${kind}" data-key="${key}" data-value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</button>`).join('')}</div></div>`;
 }
+/** Menu "Livro": só aparece quando a lista tem mais de um. */
+function bookFilter(app, kind, list) {
+  const cur = fstate(app, kind).book ?? '';
+  return cur || bookList(list).length > 1 ? `<label class="t20tk-wz-field"><span>Livro</span><select name="wzbook-${kind}" data-wzbook="${kind}">${bookOptions(list, cur)}</select></label>` : '';
+}
+const inBook = (app, kind, record) => !fstate(app, kind).book || bookOf(record) === fstate(app, kind).book;
 /** Passa no filtro de chips? `has(v)` diz se o item tem o valor v. */
 function multiOk(app, kind, key, has) {
   const st = fstate(app, kind);
@@ -324,13 +331,14 @@ function stepOrigin(app, cr, rules, info) {
   const allSkills = [...new Set(offered.flatMap(originSkills))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const atlasOnly = offered.some(o => o.region && o.source === w.src.origin);
   const regions = [...new Set(offered.filter(o => !w.src.origin || o.source === w.src.origin).flatMap(o => (o.region ?? '').split(/,\s*/)).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const rows = ranked(app, 'origin', offered.filter(o => matches(app, 'origin', `${o.name} ${o.region ?? ''}`, o.source)
+  const benefits = o => o.fixed ? `${o.fixed.power}${o.fixed.skills.length ? ` · ${o.fixed.skills.join(', ')}` : ''}` : [...o.skills, ...o.powers].join(', ');
+  // A busca lê também a região e o que a origem dá (perícias e poderes).
+  const rows = ranked(app, 'origin', offered.filter(o => matches(app, 'origin', `${o.name} ${o.region ?? ''} ${benefits(o)}`, o.source)
     && multiOk(app, 'origin', 'region', v => (o.region ?? '').split(/,\s*/).includes(v))
     && multiOk(app, 'origin', 'skills', v => originSkills(o).includes(v))
     && (!fstate(app, 'origin').kind || (fstate(app, 'origin').kind === 'fixed' ? !!o.fixed : fstate(app, 'origin').kind === 'items' ? (ORIGIN_ITEMS[o.name] ?? []).length > 0 : !o.fixed))), o => fold(o.name));
   const origin = originOf(S);
   const slotTabs = slots.length > 1 ? `<div class="t20tk-wz-field"><span>Origem</span>${chips('wzSlot', slots.map(j => ({ value: j, label: `${j + 1}ª${originSlot(cr, j).origin ? ` · ${originName(originSlot(cr, j))}` : ''}` })), k)}</div>` : '';
-  const benefits = o => o.fixed ? `${o.fixed.power}${o.fixed.skills.length ? ` · ${o.fixed.skills.join(', ')}` : ''}` : [...o.skills, ...o.powers].join(', ');
   // Sua Própria Origem (JdA p. 95): primeiro cartão da lista, se a mesa permite.
   const own = rules.customOrigins && !w.src.origin ? card({ name: 'Criar origem', sub: 'Monte a sua: nome, dois benefícios (perícias, poderes ou um poder único) e itens, combinando com o mestre.', tags: [{ text: CUSTOM_ORIGIN_SOURCE, tone: 'accent' }], selected: S.origin === CUSTOM_ORIGIN, value: CUSTOM_ORIGIN, kind: `origin:${k}` }) : '';
   const list = `<ul class="t20tk-wz-list">${own}${rows.map(o => card({ name: o.name, sub: benefits(o), tags: [{ text: o.edition ?? o.source }, ...(o.region ? [{ text: o.region, tone: 'info' }] : [])], selected: o.name === S.origin, value: o.name, kind: `origin:${k}`, disabled: taken.has(o.name), reason: 'Já escolhida em outra vaga' })).join('') || '<li class="t20tk-bz-empty">Nenhuma origem com esse filtro.</li>'}</ul>`;
@@ -386,7 +394,7 @@ function stepOrigin(app, cr, rules, info) {
     detail = `<div class="t20tk-wz-detail"><h4>${escapeHtml(origin.name)}</h4>${detail}${attrRow}${!origin.custom && (ORIGIN_ITEMS[origin.name] ?? []).length ? renderOriginItems(idx, origin.name, S, P) : ''}</div>`;
   }
   const hasDetail = !!origin;
-  return split(`${slotTabs}${selectedBar(`origin:${k}`, origin ? { name: origin.name } : null, origin ? `<small>${escapeHtml(origin.source)}</small>` : '')}${filterBox(app, 'origin', sources)}
+  return split(`${slotTabs}${selectedBar(`origin:${k}`, origin ? { name: origin.name } : null, origin ? `<small>${escapeHtml(origin.source)}</small>` : '')}${filterBox(app, 'origin', sources, 'Nome, perícia ou poder…')}
       ${oneFilter(app, 'origin', 'kind', 'Benefícios', [{ value: 'choose', label: 'Escolher 2' }, { value: 'fixed', label: 'Fixos' }, { value: 'items', label: 'Com itens' }])}
       ${multiFilter(app, 'origin', 'skills', 'Perícias', allSkills.map(v => ({ value: v, label: v })))}
       ${atlasOnly || (fstate(app, 'origin').region ?? []).length ? multiFilter(app, 'origin', 'region', 'Região', regions.map(v => ({ value: v, label: v })), { modes: false }) : '<p class="t20tk-bz-meta">Escolha a fonte "Atlas de Arton" ou "Dragão Brasil" para filtrar por região.</p>'}${clearBtn(app, 'origin')}`,
@@ -565,7 +573,7 @@ function stepComplication(app, cr) {
       `${viewToggle(app, 'comp', !!comp, `${rows.length} complicações`)}${showDetail(app, 'comp', !!comp) ? detail : list}`);
   }
   const fp = fstate(app, 'compPower');
-  const rows = ranked(app, 'compPower', idx.powers.filter(p => p.tipo === 'geral' && found('compPower', p) && (!fp.cat || catOf(p) === fp.cat)));
+  const rows = ranked(app, 'compPower', idx.powers.filter(p => p.tipo === 'geral' && found('compPower', p) && (!fp.cat || catOf(p) === fp.cat) && inBook(app, 'compPower', p)));
   const pctx = creationPrereqContext(idx, cr);
   const list = `<ul class="t20tk-wz-list">${rows.map(p => {
     const pre = prerequisiteText(p.description);
@@ -575,7 +583,7 @@ function stepComplication(app, cr) {
   }).join('') || '<li class="t20tk-bz-empty">Nenhum poder com esse filtro.</li>'}</ul>`;
   const detail = power?.custom ? `<div class="t20tk-wz-detail">${customPowerEditor(cr, power.uuid)}</div>` : power ? detailOf(power) : '';
   const ownPowerBtn = getTableRules().customCreations ? '<button type="button" class="t20tk-ui-button" data-action="wzCustomPower" data-path="complicationPower" data-pool="geral">Criar poder próprio</button>' : '';
-  return split(`${note}${tabs}${bars}${ownPowerBtn}${searchBox('compPower')}${oneFilter(app, 'compPower', 'cat', 'Categoria', GENERAL_CATS.map(([value, label]) => ({ value, label })))}${clearBtn(app, 'compPower')}`,
+  return split(`${note}${tabs}${bars}${ownPowerBtn}${searchBox('compPower')}${oneFilter(app, 'compPower', 'cat', 'Categoria', GENERAL_CATS.map(([value, label]) => ({ value, label })))}${bookFilter(app, 'compPower', idx.powers.filter(p => p.tipo === 'geral'))}${clearBtn(app, 'compPower')}`,
     `${viewToggle(app, 'compPower', !!power, `${rows.length} poderes gerais`)}${showDetail(app, 'compPower', !!power) ? detail : list}`);
 }
 
@@ -669,17 +677,17 @@ function renderPicker(app, cr) {
   const words = searchWords(w.q.pick);
   const current = valueAt(cr, pk.path);
   const text = p => strip(p.description).replace(/@UUID\[[^\]]*\]\{([^}]*)\}/g, '$1');
-  let filters = '', list, count;
+  let filters = '', list, count, all;
   if (pk.pool === 'gear') {
     const GEAR_TYPES = { arma: 'Arma', equipamento: 'Equipamento', consumivel: 'Consumível', tesouro: 'Tesouro' };
-    const all = idx.gear ?? [];
-    const rows = ranked(app, 'pick', all.filter(g => matchesWords(words, g.key) && (!f.type || g.type === f.type)));
+    all = idx.gear ?? [];
+    const rows = ranked(app, 'pick', all.filter(g => matchesWords(words, g.key) && (!f.type || g.type === f.type) && inBook(app, 'pick', g)));
     filters = oneFilter(app, 'pick', 'type', 'Tipo', Object.entries(GEAR_TYPES).map(([value, label]) => ({ value, label })));
     count = `${rows.length} itens${rows.length > 300 ? ' (mostrando 300: use a busca)' : ''}`;
     list = rows.slice(0, 300).map(g => card({ img: g.img, name: g.name, sub: GEAR_TYPES[g.type] ?? '', tags: [{ text: g.packLabel }], selected: current === g.uuid, value: g.uuid, kind: 'pick' })).join('');
   } else if (pk.pool === 'spell') {
-    const all = (w.spells ?? []).filter(spellSlotFilter({ type: pk.type || undefined, school: pk.school || undefined, names: pk.names ? pk.names.split('|') : null }));
-    const rows = ranked(app, 'pick', all.filter(s => matchesWords(words, s.key) && (!f.type || typeMatches(s.type, f.type)) && (!f.school || s.school === f.school)));
+    all = (w.spells ?? []).filter(spellSlotFilter({ type: pk.type || undefined, school: pk.school || undefined, names: pk.names ? pk.names.split('|') : null }));
+    const rows = ranked(app, 'pick', all.filter(s => matchesWords(words, s.key) && (!f.type || typeMatches(s.type, f.type)) && (!f.school || s.school === f.school) && inBook(app, 'pick', s)));
     const types = [...new Set(all.map(s => s.type))].filter(t => SPELL_TYPES[t]);
     const schools = [...new Set(all.map(s => s.school))].filter(Boolean).sort();
     filters = `${types.length > 1 ? oneFilter(app, 'pick', 'type', 'Tipo', types.map(t => ({ value: t, label: SPELL_TYPES[t] }))) : ''}${schools.length > 1 ? oneFilter(app, 'pick', 'school', 'Escola', schools.map(v => ({ value: v, label: SPELL_SCHOOLS[v] ?? v }))) : ''}`;
@@ -689,9 +697,9 @@ function renderPicker(app, cr) {
     const pctx = creationPrereqContext(idx, cr);
     // Vaga de outra classe (Diferentão): só classes que o personagem não tem, nível efetivo da fonte nos pré-requisitos.
     const viaDef = String(pk.pool).startsWith('via:') ? CROSS_CLASS_SOURCES[pk.pool.slice(4)] : null;
-    const all = viaDef ? idx.powers.filter(p => p.tipo === 'classe' && sourceAccepts(viaDef, p.subtipo, { own: pctx.ownClasses })) : idx.powers.filter(powerGroupFilter(pk.pool));
+    all = viaDef ? idx.powers.filter(p => p.tipo === 'classe' && sourceAccepts(viaDef, p.subtipo, { own: pctx.ownClasses })) : idx.powers.filter(powerGroupFilter(pk.pool));
     const rows = ranked(app, 'pick', all.filter(p => (!words.length || matchesWords(words, recordText(p)))
-      && (!f.kind || p.tipo === f.kind) && (!f.cat || (p.tipo === 'geral' && catOf(p) === f.cat)) && (!f.cls || isPowerOfClass(p.subtipo, f.cls))));
+      && (!f.kind || p.tipo === f.kind) && (!f.cat || (p.tipo === 'geral' && catOf(p) === f.cat)) && (!f.cls || isPowerOfClass(p.subtipo, f.cls)) && inBook(app, 'pick', p)));
     const kinds = [...new Set(all.map(p => p.tipo))];
     const hasGeneral = all.some(p => p.tipo === 'geral') && !['combate', 'tormenta'].includes(pk.pool);
     const classes = pk.pool === 'classe' || viaDef ? [...new Set(all.flatMap(p => powerClassKeys(p.subtipo)))].sort() : [];
@@ -712,13 +720,13 @@ function renderPicker(app, cr) {
   // Poder próprio (Regras da mesa): só nas listas de poderes, não de itens ou magias.
   const ownPower = getTableRules().customCreations && !['gear', 'spell'].includes(pk.pool);
   return `<div class="t20tk-wz-picker"><header class="t20tk-lv-bhead"><button type="button" class="t20tk-ui-button" data-action="wzPickBack">← Voltar</button><h3>${escapeHtml(pk.title)}</h3>${current ? '<button type="button" class="t20tk-bz-link" data-action="wzPickClear">Tirar a escolha</button>' : ''}${ownPower ? '<button type="button" class="t20tk-ui-button" data-action="wzCustomPower">Criar poder próprio</button>' : ''}</header>${isCustom(current) ? customPowerEditor(cr, current) : ''}
-    ${split(`${search}${filters}${clearBtn(app, 'pick')}`, `<header class="t20tk-wz-listhead"><span>${count}</span></header><ul class="t20tk-wz-list">${list || '<li class="t20tk-bz-empty">Nada com esse filtro.</li>'}</ul>`)}</div>`;
+    ${split(`${search}${filters}${bookFilter(app, 'pick', all)}${clearBtn(app, 'pick')}`, `<header class="t20tk-wz-listhead"><span>${count}</span></header><ul class="t20tk-wz-list">${list || '<li class="t20tk-bz-empty">Nada com esse filtro.</li>'}</ul>`)}</div>`;
 }
 
 /* ---------- moldura do assistente ---------- */
 
 /** Componentes do assistente para as etapas de creation-extras.js. */
-const extrasUi = Object.freeze({ card: o => card(o), split: (a, b) => split(a, b), oneFilter: (...a) => oneFilter(...a), fstate: (...a) => fstate(...a), q: k => wizardStateQ(k) });
+const extrasUi = Object.freeze({ card: o => card(o), split: (a, b) => split(a, b), oneFilter: (...a) => oneFilter(...a), fstate: (...a) => fstate(...a), bookFilter: (...a) => bookFilter(...a), inBook: (...a) => inBook(...a), clearBtn: (...a) => clearBtn(...a), q: k => wizardStateQ(k) });
 let currentWizardApp = null;
 const wizardStateQ = k => (currentWizardApp ? wizardState(currentWizardApp).q[k] ?? '' : '');
 
@@ -1082,6 +1090,7 @@ export function bindWizard(app, root) {
     clearTimeout(timer);
     timer = setTimeout(() => { wizardState(app).q[input.dataset.wzq] = input.value; wizardState(app).view[input.dataset.wzq] = 'list'; app.render(); }, 150);
   }));
+  root.querySelectorAll('[data-wzbook]').forEach(el => el.addEventListener('change', () => { fstate(app, el.dataset.wzbook).book = el.value; wizardState(app).view[el.dataset.wzbook] = 'list'; app.render(); }));
   root.querySelectorAll('input[data-wzmethod], select[data-wzmethod]').forEach(r => r.addEventListener('change', () => patch(app, { method: r.value, '-=assign': null })));
   // Textos da origem própria: grava ao sair do campo (change), não a cada tecla.
   root.querySelectorAll('[data-wzinput]').forEach(el => el.addEventListener('change', () => patch(app, { [el.dataset.wzinput]: el.value })));

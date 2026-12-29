@@ -10,6 +10,8 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance, searchableText } from '../core/search.js';
+import { bf } from './level-view.js';
 import { draftUpdate, flushDraft } from './plan-draft.js';
 import { gainsAt } from './planner-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts, baseClassKey, isPowerOfClass } from '../core/class-levels.js';
@@ -73,6 +75,13 @@ export function retroRow(app, level) {
   const missingBefore = [];
   for (let lv = 1; lv < level; lv++) if (!c.history[lv]) missingBefore.push(lv);
   return { level, cls, classLevel, picks: draft.picks ?? {}, options, missingBefore, draft };
+}
+
+/** Poderes da ficha pela busca, no nome e no texto, com o nome mais parecido primeiro. */
+function searchItems(items, query) {
+  const words = searchWords(query);
+  if (!words.length) return items;
+  return sortByRelevance(items.filter(i => matchesWords(words, fold(i.name), searchableText(i.system?.description?.value))), query, i => fold(i.name));
 }
 
 const itemKey = app => id => fold(app.actor?.items?.get(id)?.name ?? '');
@@ -185,8 +194,9 @@ function renderRetroBrowser(app, r) {
   const taken = new Set(Object.entries(r.picks).filter(([k]) => k !== gain.id).map(([, v]) => v));
   const onlyFit = app.rtrFit ?? true;
   const abilityNames = new Set(gains.filter(x => x.kind === 'ability').map(x => fold(x.item)));
-  const rows = [...app.actor.items].filter(i => i.type === 'poder' && !claimed.has(i.id) && !abilityNames.has(fold(i.name)) && (!onlyFit || fits(app, i, gain, r)))
+  const free = [...app.actor.items].filter(i => i.type === 'poder' && !claimed.has(i.id) && !abilityNames.has(fold(i.name)) && (!onlyFit || fits(app, i, gain, r)))
     .sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+  const rows = searchItems(free, bf(app).q);
   const cur = r.picks[gain.id];
   const list = rows.map(i => {
     const sel = cur === i.id;
@@ -201,10 +211,11 @@ function renderRetroBrowser(app, r) {
     <header class="t20tk-lv-bhead"><button type="button" class="t20tk-ui-button" data-action="lvBack">← Voltar ao ${r.level}º nível</button><h3>${escapeHtml(gain.label)} — ${escapeHtml(r.cls)} ${r.classLevel}º</h3></header>
     <div class="t20tk-wz-split">
       <aside class="t20tk-wz-filters">
+        <label class="t20tk-wz-field"><span>Buscar</span><input type="search" name="lvq" data-lvq value="${escapeHtml(bf(app).q)}" placeholder="Nome ou texto…"></label>
         <p class="t20tk-bz-note">Poderes da ficha ainda sem nível registrado.${gain.def ? ` ${escapeHtml(gain.def.name)} (${escapeHtml(gain.def.book)}): o poder fica marcado com a fonte.` : ''}</p>
         <label class="t20tk-bz-check t20tk-lv-toggle"><input type="checkbox" data-rtrfit ${onlyFit ? 'checked' : ''}> Só os que cabem nesta vaga</label>
       </aside>
-      <div class="t20tk-wz-results"><header class="t20tk-wz-listhead"><span>${rows.length} poder(es)</span></header><ul class="t20tk-wz-list">${list || '<li class="t20tk-bz-empty">Nenhum poder livre na ficha cabe aqui. Desligue o filtro para ver todos.</li>'}</ul></div>
+      <div class="t20tk-wz-results"><header class="t20tk-wz-listhead"><span>${rows.length} poder(es)</span></header><ul class="t20tk-wz-list">${list || `<li class="t20tk-bz-empty">${free.length ? 'Nenhum poder com essa busca.' : 'Nenhum poder livre na ficha cabe aqui. Desligue o filtro para ver todos.'}</li>`}</ul></div>
     </div></div>`;
 }
 
@@ -228,6 +239,7 @@ export function renderRetroPage(app) {
   const can = !!app.actor?.isOwner;
   const missing = unrecordedLevels(c);
   const loose = looseItems(app);
+  const found = searchItems(loose, app.rtrQ);
   const pick = app.rtrSrc ??= {};
   const opts = sourceOptions(app);
   const levels = missing.length
@@ -243,7 +255,7 @@ export function renderRetroPage(app) {
   };
   const chosen = loose.filter(i => pick[i.id] ?? suggestedSource(i)).length;
   const todo = loose.length
-    ? `<ul class="t20tk-xg-list">${loose.map(row).join('')}</ul>
+    ? `${loose.length > 1 ? `<label class="t20tk-wz-field"><span>Buscar</span><input type="search" name="rtrq" data-rtrq value="${escapeHtml(app.rtrQ ?? '')}" placeholder="Nome ou texto…"></label>` : ''}<ul class="t20tk-xg-list">${found.map(row).join('') || '<li class="t20tk-bz-empty">Nenhum poder com essa busca.</li>'}</ul>
       ${loose.some(i => (pick[i.id] ?? suggestedSource(i)) === 'extra') ? `<input type="text" class="t20tk-xg-reason" name="retroReason" value="${escapeHtml(app.rtrReason ?? '')}" placeholder="Motivo dos ganhos extras (opcional), ex.: recompensa da campanha">` : ''}
       <footer class="t20tk-xg-foot"><span>${chosen} de ${loose.length} com origem escolhida.</span>
         <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="rtrSources" ${chosen && can ? '' : 'disabled'}>Registrar origens</button></footer>`
@@ -273,7 +285,7 @@ export const RETRO_ACTIONS = {
     await draftUpdate(this, { [`${RETRO}.-=${level}`]: null });
     await draftUpdate(this, { [`${RETRO}.${level}`]: { cls: value, picks: {} } });
   },
-  rtrBrowse(event, target) { this.browse = { kind: 'retro', gain: target.dataset.gain, level: this.selected }; this.render(); },
+  rtrBrowse(event, target) { bf(this).q = ''; this.browse = { kind: 'retro', gain: target.dataset.gain, level: this.selected }; this.render(); },
   async rtrPick(event, target) {
     const level = this.selected;
     const r = retroRow(this, level);
@@ -356,7 +368,7 @@ export const RETRO_ACTIONS = {
     this.selected = level;
     this.render();
   },
-  rtrPage() { this.page = 'retro'; this.browse = null; this.render(); },
+  rtrPage() { this.page = 'retro'; this.rtrQ = ''; this.browse = null; this.render(); },
   rtrSource(event, target) {
     const { item, value } = target.dataset;
     const pick = this.rtrSrc ??= {};
@@ -416,6 +428,11 @@ export const RETRO_ACTIONS = {
 
 /** Caixas e campos das páginas do registro. */
 export function bindRetro(app, root) {
+  let timer = null;
+  root.querySelector('[data-rtrq]')?.addEventListener('input', ev => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { app.rtrQ = ev.target.value; app.render(); }, 150);
+  });
   root.querySelector('[data-rtrfit]')?.addEventListener('change', ev => { app.rtrFit = ev.target.checked; app.render(); });
   root.querySelector('input[name="retroReason"]')?.addEventListener('change', ev => { app.rtrReason = ev.target.value; });
   root.querySelectorAll('[data-rtrtext]').forEach(el => el.addEventListener('change', () => { (app.rtrText ??= {})[el.dataset.rtrtext] = el.value; }));

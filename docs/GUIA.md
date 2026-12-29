@@ -35,7 +35,7 @@ A macro `game.t20Toolkit.open()` abre a ficha do token selecionado ou do seu per
 
 ## Planejador
 
-**Criação** em etapas, nesta ordem: classe, raça (e as escolhas da raça), idade, origem, complicação, divindade, atributos, perícias, magias, equipamento e resumo. Cada etapa diz o que falta (em amarelo, ao lado do título) e as listas têm busca e filtros por livro e atributo.
+**Criação** em etapas, nesta ordem: classe, raça (e as escolhas da raça), idade, origem, complicação, divindade, atributos, perícias, magias, equipamento e resumo. Cada etapa diz o que falta (em amarelo, ao lado do título) e as listas têm busca e filtros por livro e atributo. Na origem, a busca acha também a perícia ou o poder que ela dá.
 
 ![Planejador, escolha da raça](img/planejador-criacao-raca.webp)
 
@@ -226,7 +226,7 @@ Compra e venda com o dinheiro da ficha, com troco. As abas são Vitrine, Magias,
 
 Com o **troco realista** (Regras da mesa, ligado por padrão) o dia a dia é em prata: abaixo do limiar de ouro (padrão T$ 1.000) paga-se com prata e cobre, e acima dele com ouro primeiro; o cartão mostra as moedas entregues e o troco. O **monitor de dinheiro** (Regras da mesa, desligado por padrão) sussurra ao mestre um cartão quando as moedas de uma ficha mudam fora da Loja, da Fabricação e da Forja.
 
-**Vitrine:** o catálogo, com busca e categorias. Hospedagem, transporte e atividades de aventura ficam em **Serviços e atividades**, fora do equipamento. **Adicionar** põe o item no balcão. A estrela no cartão do item abre a versão **superior** (melhorias, material especial e, se a loja vende itens mágicos, encantos), pelo preço do livro.
+**Vitrine:** o catálogo, com busca, categorias, **Livro** e **Ordenar** (nome, mais barato ou mais caro). Hospedagem, transporte e atividades de aventura ficam em **Serviços e atividades**, fora do equipamento. **Adicionar** põe o item no balcão. A estrela no cartão do item abre a versão **superior** (melhorias, material especial e, se a loja vende itens mágicos, encantos), pelo preço do livro.
 
 ![Loja, vitrine](img/loja-vitrine.webp)
 
@@ -383,7 +383,7 @@ Uma ficha a mais para personagens, opcional; a do sistema continua a padrão. Pa
 
 - Cabeçalho com retrato, PV e PM em barra (editáveis), Defesa, deslocamento e nível.
 - Perícias por atributo numa aba própria, relógio de duração dos efeitos e, se você ligar, uma barra do personagem na tela.
-- Poderes agrupados por nível, tipo, ação ou em pastas suas, com filtro, Usar, favorito e a etiqueta do nível do Planejador.
+- Poderes agrupados por nível, tipo, ação ou em pastas suas, com filtro (Magias e Inventário também têm o seu), Usar, favorito e a etiqueta do nível do Planejador.
 - O botão **Personalizar** muda o layout só para você: cada bloco vira aba ou seção, a ordem muda arrastando, a densidade pode ser confortável ou compacta, e dá para salvar como modelo.
 
 ![Ficha modular](img/ficha-modular.webp)
@@ -430,7 +430,7 @@ Em **Painel do Mestre › Mais ferramentas › Defesas** (ou `game.t20Toolkit.da
 
 ## Encontros
 
-Só o mestre. À esquerda, as ameaças dos compêndios (e fichas de NPC arrastadas para cá) com filtros de ND, papel, tipo e fonte. À direita, o encontro: ND, dificuldade para o nível do grupo e XP. **Montar por estrutura** sugere criaturas para um ND alvo. Cada criatura pode virar **Chefe Final** ou **Bando**. Embaixo: colocar na cena, rolar tesouro, dar XP e salvar.
+Só o mestre. À esquerda, as ameaças dos compêndios (e fichas de NPC arrastadas para cá) com filtros de ND, papel, tipo e fonte; a busca acha pelo nome, subtipo ou livro. À direita, o encontro: ND, dificuldade para o nível do grupo e XP. **Montar por estrutura** sugere criaturas para um ND alvo. Cada criatura pode virar **Chefe Final** ou **Bando**. Embaixo: colocar na cena, rolar tesouro, dar XP e salvar.
 
 O montador tem 40 estruturas em seis grupos (básicas, solo, especial, lacaios, misto, bando e chefe final): cada uma acha o ND de cada parte que fecha o ND alvo (AdA p. 9). Os filtros **Subtipo** (o texto da ficha, como "dragão" ou "morto-vivo") e **Ambiente** (aquático: só quem nada; aéreo: só quem voa) valem para a lista e para as sugestões.
 

@@ -153,7 +153,8 @@ export function makeFichaSheet(Base) {
     }
 
     _fcCollapsed = new Set();
-    _fcFilter = '';
+    /** Busca de cada bloco com lista: { poderes, magias, inventario }. */
+    _fcFilter = {};
     _fcPanel = false;
     _fcAllSkills = false;
     /** Linhas abertas (nome clicado): continuam abertas depois do redesenho. */
@@ -429,9 +430,11 @@ export function makeFichaSheet(Base) {
         }
       });
       if (this._fcUndo) mountUndo(this._fcUndo);
-      const filter = root.querySelector('[data-fc="filter"]');
-      filter?.addEventListener('input', () => { this._fcFilter = filter.value; this._fcApplyFilter(root); });
-      if (this._fcFilter) this._fcApplyFilter(root);
+      for (const input of root.querySelectorAll('[data-fc="filter"]')) {
+        const id = input.dataset.key;
+        input.addEventListener('input', () => { this._fcFilter[id] = input.value; this._fcApplyFilter(root, id); });
+        if (this._fcFilter[id]) this._fcApplyFilter(root, id);
+      }
       this._fcBindLayoutDrag(root);
       // Realce da pasta sob o poder arrastado.
       for (const g of root.querySelectorAll('[data-fc-folder]')) {
@@ -441,21 +444,25 @@ export function makeFichaSheet(Base) {
       }
     }
 
-    _fcApplyFilter(root) {
-      const words = searchWords(this._fcFilter);
+    /** Mostra só as linhas do bloco que batem com a busca. O inventário é o do sistema: cada tipo de item é uma lista. */
+    _fcApplyFilter(root, id) {
+      const block = root.querySelector(`[data-fc-block="${id}"]`);
+      if (!block) return;
+      const words = searchWords(this._fcFilter[id]);
+      const own = id !== 'inventario';
       let total = 0;
-      for (const g of root.querySelectorAll('[data-fc-block="poderes"] .t20tk-fc-group')) {
+      for (const g of block.querySelectorAll(own ? '.t20tk-fc-group' : '.inventory-list > .item-list')) {
         let shown = 0;
-        for (const row of g.querySelectorAll('.t20tk-fc-row')) {
-          const ok = matchesWords(words, fold(row.dataset.fcName));
+        for (const row of g.querySelectorAll(own ? '.t20tk-fc-row' : '.item[data-item-id]')) {
+          const ok = matchesWords(words, fold(own ? row.dataset.fcName : this.actor.items.get(row.dataset.itemId)?.name));
           row.hidden = !ok; if (ok) shown++;
         }
         g.hidden = !!words.length && !shown;
         total += shown;
       }
       // Durante a busca, os grupos recolhidos abrem (só na tela: a escolha de recolher fica guardada).
-      root.querySelector('[data-fc-block="poderes"] .t20tk-fc-groups')?.classList.toggle('is-filtering', !!words.length);
-      const none = root.querySelector('[data-fc-none]');
+      block.querySelector('.t20tk-fc-groups')?.classList.toggle('is-filtering', !!words.length);
+      const none = block.querySelector('[data-fc-none]');
       if (none) none.hidden = !words.length || total > 0;
     }
 
