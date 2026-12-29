@@ -70,7 +70,7 @@ export function addMapButtons(controls) {
 /* ---------- menu do token ---------- */
 
 // O menu é redesenhado a cada mudança do token: o painel continua aberto e com os valores neste mesmo token.
-const hud = { token: null, open: false, valor: '', tipo: '' };
+const hud = { token: null, open: false, valor: '', tipo: '', npc: false };
 
 function hudHTML(isGM) {
   const button = (op, label, extra = '') => `<button type="button" data-t20tk-hud="${op}"${extra}>${label}</button>`;
@@ -82,7 +82,7 @@ function hudHTML(isGM) {
       <div class="t20tk-hud-row">${button('dano', 'Dano')}${button('metade', 'Metade')}${button('dobro', 'Dobro')}${button('cura', 'Cura')}</div>
       <div class="t20tk-hud-row">${button('pmMenos', 'Gastar PM')}${button('pmMais', 'Recuperar PM')}</div>` : ''}
       <div class="t20tk-hud-row">${button('cobertura', 'Cobertura', ' data-tooltip="Cobertura leve: liga ou desliga +5 na Defesa (JdA p. 239)"')}${button('defesas', 'Defesas')}${button('duracoes', 'Durações')}</div>
-      <div class="t20tk-hud-row">${button('automacoes', 'Automações', ' data-tooltip="Contadores das automações: conferir e corrigir"')}</div>
+      <div class="t20tk-hud-row">${button('estudar', 'Ameaça estudada', ` data-tooltip="${isGM && hud.npc ? 'O que o grupo sabe desta criatura' : 'O que o grupo sabe da criatura marcada como alvo'}"`)}${button('automacoes', 'Automações', ' data-tooltip="Contadores das automações: conferir e corrigir"')}</div>
     </div>`;
 }
 
@@ -94,6 +94,7 @@ async function hudAction(op, token) {
     for (const t of targets) if (t.actor.isOwner) await toggleCover(t.actor);
   } else if (op === 'defesas') await (await import('../combate/dano-actions.js')).openDefenses(token.actor);
   else if (op === 'duracoes') await (await import('../combate/dano-ferramentas.js')).openDurations(token.actor);
+  else if (op === 'estudar') { const m = await import('../combate/estudo.js'); await (token.actor.type === 'npc' && game.user?.isGM ? m.openStudy(token.actor) : m.studyTarget()); }
   else if (op === 'automacoes') await game.t20Toolkit.automacoes.open({ actor: token.actor });
   else await applyBatch(targets.map(t => t.document.uuid), { modo: op, valor: hud.valor, tipo: hud.tipo });
 }
@@ -104,6 +105,7 @@ export function decorateTokenHud(app, html) {
   const column = root?.querySelector?.('.col.left');
   if (!column || !token?.actor?.isOwner || !on(SETTING_TOKEN)) return;
   if (hud.token !== token.id) Object.assign(hud, { token: token.id, open: false, valor: '' });
+  hud.npc = token.actor.type === 'npc';
   const box = document.createElement('div');
   box.className = 't20tk-hud';
   box.innerHTML = hudHTML(!!game.user?.isGM);
