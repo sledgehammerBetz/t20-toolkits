@@ -3,6 +3,7 @@
  * etapas à esquerda com ✔, filtros e "selecionado" no meio, lista com Selecionar à direita, Voltar/Próximo embaixo.
  * Os dados ficam em flags['t20-toolkit'].plan.creation (veja creation-view.js); o estado da tela fica em app.wizard.
  */
+import { ico } from '../ui/frame.js';
 import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, SPELL_SCHOOLS, plainText } from '../core/t20.js';
@@ -643,7 +644,7 @@ function stepSummary(app, cr, rules, info, issues) {
   const fromChoices = info.choices.flatMap(c => c.slots.map((slot, i) => { const v = cr.raceChoices?.[c.key]?.[i] ?? {}; const isP = slot.kind === 'power' || (['skillOrPower', 'bonusOrPower'].includes(slot.kind) && v.mode === 'power'); return isP ? pw(v.value) : slot.kind === 'spell' ? (w.spells ?? []).find(x => x.uuid === v.value)?.name : null; })).filter(Boolean);
   const powers = [pw(cr.path), ...info.poolChosen.map(p => p.name), ...fromChoices, cr.godPower && pw(cr.godPower), cr.godPower2 && pw(cr.godPower2), cr.complication && pw(cr.complication), cr.complicationPower && pw(cr.complicationPower)].filter(Boolean);
   const row = (k, v) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v || '—')}</dd></div>`;
-  return `<div class="t20tk-wz-page"><dl class="t20tk-wz-summary">
+  return `<div class="t20tk-wz-page"><button type="button" class="t20tk-ui-button t20tk-ps-srcbtn" data-action="psSources">${ico('sliders')}Atributos por fonte</button><dl class="t20tk-wz-summary">
     ${row('Raça', info.race?.name)}${row('Atributos', ATTRS.map(a => `${a.toUpperCase()} ${sign(finals[a]) || '0'}`).join(' · '))}
     ${age.label ? row('Idade', age.label) : ''}
     ${row(slots.length > 1 ? 'Origens' : 'Origem', slots.map(k => originName(originSlot(cr, k))).filter(Boolean).join(' / ') || (slots.length ? '' : 'sem origem'))}
