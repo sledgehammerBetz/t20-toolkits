@@ -34,26 +34,25 @@ export function apiBatch(context) {
     });
 
     it('Aparência: preset e modo por usuário, aplicados na hora nas janelas abertas', async () => {
-      const oldPreset = api.theme.preset();
+      const oldPreset = game.settings.get('t20-toolkit', 'preset');
       const oldMode = game.settings.get('t20-toolkit', 'theme');
       const accent = el => getComputedStyle(el.querySelector('[data-t20-preset][aria-pressed="true"]')).borderTopColor; // o preset escolhido tem borda --t20-accent
       let panel;
       try {
         assert.strictEqual(game.settings.settings.get('t20-toolkit.preset').scope, 'user');
-        assert.lengthOf(Object.keys(game.settings.settings.get('t20-toolkit.preset').choices), 10);
+        assert.lengthOf(Object.keys(game.settings.settings.get('t20-toolkit.preset').choices), 20, '19 cores e a Minha paleta');
         await rejects(api.theme.setPreset('neon'), /Preset desconhecido/);
-        await api.theme.setPreset('arcano');
+        await api.theme.setPreset('joia');
         await api.theme.set('light');
         panel = await api.theme.panel();
         await waitFor(() => panel.element?.querySelector('.t20tk-appearance'), { what: 'o painel Aparência' });
         let shell = panel.element.querySelector('.t20tk-appearance');
-        assert.strictEqual(shell.dataset.preset, 'arcano');
-        assert.strictEqual(accent(shell), 'rgb(47, 79, 168)');
-        assert.lengthOf(shell.querySelectorAll('[data-t20-preset]'), 10);
+        assert.strictEqual(shell.dataset.preset, 'joia');
+        assert.strictEqual(accent(shell), 'rgb(31, 61, 132)');
+        assert.lengthOf(shell.querySelectorAll('[data-t20-preset]'), 20);
         shell.querySelector('[data-t20-preset="fim"]').click();
         await waitFor(() => api.theme.preset() === 'fim' && shell.dataset.preset === 'fim', { what: 'o preset Fim dos Tempos' });
         shell.querySelector('[data-t20-mode="dark"]').click();
-        // Trocar o modo redesenha o painel (as amostras mudam de cor): pega o elemento novo.
         const cur = () => panel.element.querySelector(".t20tk-appearance");
         await waitFor(() => cur()?.classList.contains("theme-dark") && cur().querySelector("[data-t20-mode=\"dark\"]")?.getAttribute("aria-pressed") === "true", { what: "o modo escuro" });
         shell = cur();

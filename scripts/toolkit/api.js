@@ -727,8 +727,8 @@ export function apiEntries(base = {}) {
     ['theme.get', b.getToolkitTheme, 'Tema atual.'],
     ['theme.set', b.setToolkitTheme, "set('light'|'dark'|'foundry')."],
     ['theme.preset', b.getToolkitPreset, 'preset() → preset de cores atual.'],
-    ['theme.setPreset', b.setToolkitPreset, "setPreset('rubro'|'arcano'|…) → troca o preset de cores (só seu)."],
-    ['theme.panel', b.openAppearance, 'Painel Aparência (cores e modo).'],
+    ['theme.setPreset', b.setToolkitPreset, "setPreset('tormenta20'|'foundry'|'fim'|…|'minha') → troca a cor (só sua); 'minha' é a Minha paleta."],
+    ['theme.panel', b.openAppearance, 'Painel Aparência (cores, cabeçalho e modo).'],
     ['report', b.openReport, 'Relatar problema da beta.'],
     ['diagnostics', b.diagnostics, 'diagnostics() → versões, módulos e erros recentes.'],
     ['errors', b.errorLog, 'errors() → erros recentes do Toolkit.']

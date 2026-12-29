@@ -39,7 +39,7 @@ import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-mi
 
 import { createApi } from './api.js';
 import { registerChatSkinSetting, paintChatSkin } from './ui/chat-skin.js';
-import { registerToolkitThemeSetting, getToolkitTheme, setToolkitTheme, getToolkitPreset, setToolkitPreset, openAppearance } from './ui/theme-controller.js';
+import { registerToolkitThemeSetting, getToolkitTheme, setToolkitTheme, getToolkitPreset, setToolkitPreset, openAppearance, migrateOldPreset, paintTheme } from './ui/theme-controller.js';
 import { installErrorLog, registerBetaSettings, openReport, diagnostics, errorLog, betaWelcome } from './beta.js';
 
 // As janelas só são carregadas quando alguém abre a ferramenta (api.js): quem entra no mundo baixa só o necessário.
@@ -159,6 +159,7 @@ if (globalThis.Hooks?.once) {
   });
   Hooks.once('ready',async()=>{
     installSocket();
+    try { await migrateOldPreset(); paintTheme(getToolkitTheme()); } catch(error) { console.warn('[T20 Toolkit] Cores:',error); }
     try { paintChatSkin(); } catch(error) { console.warn('[T20 Toolkit] Visual do chat:',error); }
     try { applyHomebrew(); } catch(error) { console.warn('[T20 Toolkit] Homebrew:',error); }
     // Domínios e negócios antigos viram atores. Depois do homebrew, que traz construções e ativos próprios.
