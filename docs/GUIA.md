@@ -27,7 +27,7 @@ Nem tudo passa pela janela. Estes atalhos abrem as funções de onde elas são u
 
 Os da ficha, do mapa, do token e do combate têm uma chave cada um nas configurações do módulo.
 
-Todas as ferramentas abrem na mesma janela. O **menu lateral** troca de ferramenta sem abrir outra janela e tem três grupos:
+O que você abre pela ficha, pelo mapa, pelo token, pela pasta do grupo ou pelo chat ganha **janela própria**, sem menu. O botão **Toolkit** abre o painel, que reúne tudo numa janela só: ali dentro, o **menu lateral** troca de ferramenta sem abrir outra janela e tem três grupos:
 
 - **Personagem:** Planejador, Buscador, Grimório, Escriba, Usurpador, Golpe Pessoal, Missas, Engenhocas, Fabricação e Automações.
 - **Grupo e mundo:** Loja, Grupo, Bases, Negócios e Domínios. O mestre vê também Encontros.
@@ -39,7 +39,7 @@ Na barra de título da janela ficam três botões: o **sino** leva ao Início (a
 
 ![Menu lateral do Toolkit](img/menu-lateral.webp)
 
-Quem preferir uma janela por ferramenta desliga **Janela única do T20 Toolkit** nas Configurações do módulo. Aí cada ferramenta abre na sua janela, com um trilho de ícones à esquerda no lugar do menu.
+Quem preferir uma janela por ferramenta também dentro do painel desliga **Janela única do T20 Toolkit** nas Configurações do módulo. Aí cada ferramenta abre na sua janela, com um trilho de ícones à esquerda no lugar do menu.
 
 ## Início
 

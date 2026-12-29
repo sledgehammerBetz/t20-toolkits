@@ -292,7 +292,7 @@ export async function openHome({ actor = null } = {}) {
   const id = `t20tk-home-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) return reopen(existing);
-  const app = new HomeApp({ actor, ...hosted() });
+  const app = new HomeApp({ actor, ...hosted({ panel: true }) });
   await present(app);
   return app;
 }

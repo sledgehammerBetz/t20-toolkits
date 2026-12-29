@@ -59,7 +59,9 @@ const opener = (path, name) => async (opts = {}) => {
   const o = { ...(opts ?? {}) };
   if (o.actor != null && !isActor(o.actor)) o.actor = resolveActor(o.actor);
   const open = (await load(path))[name];
-  return o.alone ? (await load('./ui/shell-app.js')).asAlone(() => open(o)) : open(o);
+  const S = await load('./ui/shell-app.js'), dir = path.split('/')[1], tool = dir === 'poderes' ? 'automacoes' : dir;
+  if (tool !== 'home') await S.leavePanel(tool, o.actor ?? null);
+  return o.alone ? S.asAlone(() => open(o)) : open(o);
 };
 
 /* ---------- carteira ---------- */

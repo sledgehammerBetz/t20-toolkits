@@ -1,5 +1,6 @@
 /**
- * Janela única do Toolkit: uma janela do Foundry com o menu lateral fixo; cada ferramenta desenha só o miolo
+ * Painel do Toolkit: uma janela do Foundry com o menu lateral fixo, aberta pelo Início. O que é aberto de dentro dela
+ * fica nela; o que é aberto de fora (ficha, mapa, token, chat, macro) ganha janela própria, sem o menu. Dentro do painel cada ferramenta desenha só o miolo
  * (barra de título + conteúdo) dentro dela. Trocar de ferramenta fecha a anterior e mostra a nova com uma
  * transição curta (View Transitions API, ~0,25 s). Cada ferramenta continua carregando só quando é aberta.
  *
@@ -18,7 +19,7 @@ export function registerSingleWindowSetting({ gameRef = globalThis.game } = {}) 
   if (!gameRef?.settings?.register) return false;
   gameRef.settings.register(MODULE_ID, SINGLE_WINDOW_SETTING, {
     name: 'Janela única do T20 Toolkit',
-    hint: 'As ferramentas abrem todas na mesma janela, trocando pelo menu lateral. Desligado: cada ferramenta na sua janela.',
+    hint: 'Vale para o que você abre de dentro do painel do Toolkit: as ferramentas trocam na mesma janela, pelo menu lateral. Desligado: cada uma na sua janela. O que é aberto pela ficha, pelo mapa ou pelo chat sempre ganha janela própria.',
     scope: 'client', config: true, type: Boolean, default: true, requiresReload: false
   });
   return true;
@@ -35,9 +36,24 @@ export function asAlone(open) {
   try { return open(); } finally { forceAlone = false; }
 }
 
-/** Opções extras do construtor: sem moldura do Foundry quando a ferramenta vai morar na janela única. */
-export function hosted({ alone = false } = {}) {
-  if (alone || forceAlone) return { classes: ['t20tk-alone'] }; // janela própria, sem o menu das ferramentas (aberta de fora do Toolkit)
+/** O último clique ou tecla foi dentro do painel? Decide onde a próxima ferramenta abre. */
+let usedPanel = false;
+for (const type of ['pointerdown', 'keydown']) globalThis.document?.addEventListener?.(type, ev => { usedPanel = !!shell?.element?.contains?.(ev.target); }, true);
+const fromPanel = () => usedPanel && !!shell?.rendered;
+
+/** Vai abrir `tool` fora do painel: se ela está no painel com o mesmo personagem, sai de lá (é uma janela por ferramenta). */
+export async function leavePanel(tool, actor = null) {
+  const app = shell?.current;
+  if (!app || fromPanel() || toolOf(app) !== tool) return;
+  // Ferramenta por personagem (o id traz o dele): a de outro personagem fica onde está. Grupo, Bases e afins são uma só.
+  if (actor && app.actor && app.actor !== actor && app.id.endsWith(app.actor.id)) return;
+  await app.close();
+  if (shell?.closing) await shell.closing;
+}
+
+/** Opções extras do construtor: sem moldura do Foundry quando a ferramenta vai morar no painel. `panel`: sempre nele (Início). */
+export function hosted({ alone = false, panel = false } = {}) {
+  if (alone || forceAlone || (singleWindow() && !panel && !fromPanel())) return { classes: ['t20tk-alone'] }; // janela própria, sem o menu das ferramentas (aberta de fora do Toolkit)
   return singleWindow() ? { window: { frame: false, positioned: false } } : {};
 }
 

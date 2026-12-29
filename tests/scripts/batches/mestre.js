@@ -315,6 +315,33 @@ export function mestreBatch(context) {
       }
     });
 
+    it('fora do painel cada ferramenta ganha janela própria; clicando dentro do painel, fica nele', async () => {
+      const api = game.t20Toolkit, id = `t20tk-loja-${ana.id}`;
+      const loja = () => foundry.applications.instances.get(id);
+      const panel = () => foundry.applications.instances.get('t20tk-janela');
+      const press = el => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      try {
+        press(document.body);
+        await loja()?.close();
+        await api.loja.open({ actor: ana });
+        assert.isTrue(loja().element.classList.contains('t20tk-alone'), 'de fora: janela própria');
+        await loja().close();
+        await api.open({ actor: ana });
+        await waitFor(() => panel()?.rendered, { what: 'o painel' });
+        const item = panel().element.querySelector('[data-tool="loja"]');
+        press(item);
+        item.click();
+        await waitFor(() => loja()?.element && panel().element.contains(loja().element), { what: 'a Loja dentro do painel' });
+        press(document.body);
+        await api.loja.open({ actor: ana });
+        assert.isTrue(loja().element.classList.contains('t20tk-alone'), 'pedida de fora, sai do painel');
+      } finally {
+        press(document.body);
+        await loja()?.close();
+        await panel()?.close();
+      }
+    });
+
     it('pasta do grupo: quem está na pasta é membro; ligar traz os de antes e desligar não perde ninguém', async () => {
       const P = await tk('atalhos/grupo-pasta.js'), F = await tk('grupo/pasta.js'), G = await tk('grupo/grupo-actions.js');
       const old = F.groupFolder(), home = ana.folder?.id ?? null, raw = game.settings.get(MODULE_ID, 'grupo');
