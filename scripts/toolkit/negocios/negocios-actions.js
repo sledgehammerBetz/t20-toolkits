@@ -1,6 +1,6 @@
 /**
  * Negócios — dados e ações no Foundry (Fim dos Tempos, p. 309–312).
- * Os negócios ficam na configuração de mundo `negocios` ({ list: [...] }); só o mestre grava, os jogadores pedem
+ * Cada negócio é um ator, como as bases (core/actor-store.js); só o mestre grava, os jogadores pedem
  * pelo socket. Os benefícios dos ativos vão para o dono e o grupo pelo efeito "Estruturas" (core/structures.js),
  * que não soma com bases e domínios (vale o maior).
  */
@@ -9,6 +9,7 @@ import { actorLevel, fold } from '../core/t20.js';
 import { coinsOf, payCoins, addCoins, formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { registerStructureProvider, syncStructures, sumChanges } from '../core/structures.js';
+import { actorStore } from '../core/actor-store.js';
 import { postCard } from '../ui/chat.js';
 import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
 import { rollSkill } from '../bases/bases-actions.js';
@@ -22,21 +23,38 @@ export const SETTING = 'negocios';
 export function registerNegociosSetting() {
   game.settings.register(MODULE_ID, SETTING, {
     name: 'Negócios', hint: 'Negócios dos personagens (janela Negócios do Toolkit).',
-    scope: 'world', config: false, type: Object, default: {},
-    onChange: () => { for (const app of foundry.applications.instances.values()) if (app.id === 't20tk-negocios' && app.rendered) app.render(); }
+    scope: 'world', config: false, type: Object, default: {}, onChange: () => refresh()
   });
   registerGmAction('negocios.op', ({ op, payload }, user) => runOp(op, payload, user));
 }
 
 /* ---------- leitura ---------- */
 
-export const getBusinesses = () => {
-  let raw;
-  try { raw = game.settings.get(MODULE_ID, SETTING); } catch { raw = {}; }
-  return (Array.isArray(raw?.list) ? raw.list : []).map(normalizeBusiness).filter(b => b.id);
+const refresh = () => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith?.('t20tk-negocios') && app.rendered) app.render(); };
+let syncTimer = null;
+const syncSoon = () => {
+  if (!isActiveGM()) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncBusinesses().catch(logError), 300);
 };
+const store = actorStore({
+  flag: 'negocio', setting: SETTING, normalize: normalizeBusiness, img: 'icons/svg/item-bag.svg', label: 'Negócios',
+  open: id => game.t20Toolkit.negocios.open({ id }),
+  onChange: gone => {
+    refresh();
+    if (gone && isActiveGM()) syncBusinesses([gone.ownerId].filter(Boolean)).catch(logError);
+    else syncSoon();
+  }
+});
+const logError = e => console.error('[T20 Toolkit] Negócios:', e);
+
+export const migrateBusinesses = store.migrate;
+/** O ator do negócio (retrato, permissão, exportação). */
+export const businessActor = store.actorOf;
+/** Os que o usuário pode ver, pela permissão do ator; para o mestre, todos. */
+export const getBusinesses = store.visible;
 export const getBusiness = id => getBusinesses().find(b => b.id === id) ?? null;
-async function saveBusinesses(list) { return game.settings.set(MODULE_ID, SETTING, { list: list.map(normalizeBusiness) }); }
+const saveBusinesses = store.save;
 async function patchBusiness(id, fn) {
   const list = getBusinesses();
   const i = list.findIndex(b => b.id === id);
@@ -122,7 +140,8 @@ const sinceFree = (free, user) => { if (free && !user.isGM) throw new Error('Só
 
 const OPS = {
   /** Novo negócio de nível 1 com um ativo. `free` (mestre) e `baseId` (base Empreendimento) não pagam nem testam. */
-  async create({ name, ownerId, asset, success = true, payer = null, free = false, baseId = null }, user) {
+  async create({ name, ownerId, asset, success = true, payer = null, free = false, baseId = null, draftId = null }, user) {
+    if (draftId) store.draft(draftId);
     const owner = game.actors.get(ownerId);
     if (owner?.type !== 'character') throw new Error('Escolha o personagem dono do negócio.');
     if (!user.isGM && !owner.testUserPermission(user, 'OWNER')) throw new Error('Você só cria negócios para os seus personagens.');
@@ -142,7 +161,8 @@ const OPS = {
     const opened = viaBase ? 'Aberto a partir da base Empreendimento' : cost ? `Aberto por ${tibText(cost)}${paidBy ? ` (${paidBy})` : ''}` : 'Aberto pelo mestre';
     const b = normalizeBusiness(withLog({ id: foundry.utils.randomID(), name: name || (viaBase ? game.actors.get(baseId).name : ''), ownerId, level: 1, assets: asset ? [asset] : [], baseId },
       `${opened}${asset ? `, com ${ativoName(asset)}` : ''}.`, { user: user?.name ?? '' }));
-    await saveBusinesses([...getBusinesses(), b]);
+    if (draftId) await store.found(draftId, b);
+    else await saveBusinesses([...getBusinesses(), b]);
     await syncBusinesses([ownerId]);
     return { ok: true, cost, paidBy, id: b.id };
   },
@@ -213,6 +233,17 @@ const OPS = {
     mustOwn(b, user);
     await patchBusiness(id, x => ({ ...x, name }));
     await syncBusinesses();
+    return { ok: true };
+  },
+
+  /** Outro dono (herança, venda, ou o dono que ficou no mundo de onde a ficha veio). */
+  async owner({ id, ownerId }, user) {
+    if (!user.isGM) throw new Error('Só o mestre troca o dono.');
+    const b = getBusiness(id), to = game.actors.get(ownerId);
+    if (!b) throw new Error('Negócio não encontrado.');
+    if (to?.type !== 'character') throw new Error('Escolha o personagem dono do negócio.');
+    await patchBusiness(id, x => withLog({ ...x, ownerId }, `Novo dono: ${to.name}.`, { user: user?.name ?? '' }));
+    await syncBusinesses([b.ownerId, ownerId].filter(Boolean));
     return { ok: true };
   },
 
@@ -290,12 +321,12 @@ export const businessOp = (op, payload = {}) => (game.user?.isGM ? runOp(op, pay
 
 const paidNote = r => (r.cost ? `${formatTC(toTC(r.cost))}${r.paidBy ? ` pagos por ${r.paidBy}` : ''}` : 'sem custo');
 
-export async function createBusiness({ actor, name, asset, payer, skill = 'nobr', bonus = 0, free = false, baseId = null }) {
+export async function createBusiness({ actor, name, asset, payer, skill = 'nobr', bonus = 0, free = false, baseId = null, draftId = null }) {
   if (!actor) throw new Error('Abra pela ficha do dono do negócio.');
   const skip = free || !!baseId;
   if (!skip && !canPay(payer, CREATE_COST)) throw new Error(`${walletOf(payer)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(CREATE_COST))}.`);
   const test = skip ? { success: true } : await rollSkill(actor, { tool: 'negocios', skill, dc: CREATE_DC, bonus, title: `Abrir ${name || 'negócio'}` });
-  const res = await businessOp('create', { name, ownerId: actor.id, asset, success: test.success, payer, free, baseId });
+  const res = await businessOp('create', { name, ownerId: actor.id, asset, success: test.success, payer, free, baseId, draftId });
   await postCard(actor, { tool: 'negocios', tone: res.ok ? 'success' : 'warning', title: res.ok ? `Negócio aberto: ${name || 'negócio'}` : 'O negócio não saiu do papel', subtitle: actor.name, rows: [['Nível', '1'], ['Ativo', ativoOf(asset)?.name ?? ''], ['Custo', paidNote(res)]], note: res.ok ? '' : 'Dá para tentar de novo com outro mês de trabalho e outros T$ 1.000.' });
   return res;
 }
@@ -334,13 +365,9 @@ export async function gamble({ actor, id, wallet = null }) {
 
 /* ---------- instalação ---------- */
 
-/** Mestre ativo refaz os efeitos quando o grupo ou os negócios mudam por outra via. */
+/** Mestre ativo refaz os efeitos quando o grupo muda; os negócios avisam pelo próprio ator. */
 export function installNegocios() {
-  let timer = null;
-  Hooks.on('updateSetting', setting => {
-    if (![`${MODULE_ID}.grupo`, `${MODULE_ID}.${SETTING}`].includes(setting?.key)) return;
-    if (!isActiveGM()) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => syncBusinesses().catch(e => console.error('[T20 Toolkit] Negócios:', e)), 300);
-  });
+  store.install();
+  Hooks.on('updateSetting', setting => { if (setting?.key === `${MODULE_ID}.grupo`) syncSoon(); });
+  Hooks.on('t20Toolkit.groupChanged', syncSoon);
 }

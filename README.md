@@ -6,7 +6,7 @@ Módulo para **Foundry VTT V13** com o sistema **Tormenta20 1.5.015**. Automatiz
 
 **[Guia com capturas de tela](docs/GUIA.md)** · **[Macros e API](docs/MACROS.md)**
 
-![Início do T20 Toolkit](docs/img/inicio-t20-toolkit.webp)
+![Planejador do T20 Toolkit](docs/img/planejador-criacao-raca.webp)
 
 ## Requisitos
 
@@ -28,10 +28,12 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 
 ## Como abrir
 
-- Botão **Toolkit** no topo da ficha do personagem, ou
-- Macro: `game.t20Toolkit.open()`
+Cada função fica onde é usada e abre em janela própria:
 
-Todas as ferramentas abrem na mesma janela: o menu lateral troca de ferramenta sem abrir outra janela. Quem preferir uma janela por ferramenta desliga **Janela única do T20 Toolkit** nas Configurações do módulo.
+- **Ficha do personagem:** botões das ferramentas que ele usa (no topo, em Poderes, em Magias e no Inventário).
+- **Aba Atores:** em Criar ator, os tipos Base, Negócio e Domínio, cada um com ficha própria (exporta e importa entre mundos); botão Grupo na pasta do grupo ou no topo da aba.
+- **Mapa (mestre):** em Controles de token, Painel do Mestre e Encontros.
+- **Configurações do módulo:** Aparência, Regras da mesa e Relatar problema.
 
 ## Macros
 
@@ -62,7 +64,6 @@ Outros módulos podem esperar o gancho `t20ToolkitReady`, que recebe a API, e ou
 
 | Ferramenta | O que faz |
 |---|---|
-| **Início** | Painel do personagem: PV, PM, atributos e o que falta fazer, com um botão para cada pendência |
 | **Planejador** | Criação em etapas (classe, raça, escolhas da raça, idade, origem, complicação com o poder geral extra, divindade com os deuses menores, atributos, perícias, magias, equipamento) e os níveis 2–20 com pré-requisitos, retreino e ganhos fora da progressão. Na compra por pontos, o atributo que um poder escolhido exige já sobe até o mínimo (e volta se o poder sair). A escolha do Aspirante a herói fica na própria origem. O equipamento inicial vem em cartões, com as opções da classe no painel da direita, e o dinheiro inicial segue a Tabela 3-1 conforme o **Nível inicial da campanha**. Com **Criações próprias** ligado, o jogador cria, combinando com o mestre, a própria raça, origem, divindade, complicação, poderes e itens. Na ficha, um poder que deixa de cumprir o pré-requisito gera um aviso no chat |
 | **Buscador de Magias** | Todas as magias dos compêndios, com 18 filtros (inclusive "considerar aprimoramentos"), e o que o personagem pode aprender |
 | **Grimório** | Memorização diária do Mago |
@@ -74,6 +75,7 @@ Outros módulos podem esperar o gancho `t20ToolkitReady`, que recebe a API, e ou
 | **Golpe Pessoal** | Monta o golpe do Guerreiro (efeitos do Jogo do Ano e de Heróis de Arton, arma, custo em PM); ele aparece na janela de ataque da arma, com bloqueios e lembretes no chat. Amplo mostra quem o ataque atinge a até 9 m (com botão para marcar os alvos), Atordoante traz o teste de Fortitude de cada alvo (falhou fica atordoado até o início do seu próximo turno, uma vez por cena), Distante mostra o alcance novo e Conjurador tem o botão que lança a magia sem cobrar os PM de novo |
 | **PV e PM temporários** | De duas fontes fica o maior (também na cura "temporários" do sistema), os temporários saem primeiro no dano e no gasto de PM, e cada fonte vence sozinha: fim da cena, fim do dia, quando o efeito de origem acaba ou no fim da aventura. Missas, refeições, Ala dos Criados, Drenante e Sifão usam isso. Na ficha, passar o mouse no "+N" mostra de onde veio e quando vence; o × limpa |
 | **Missas** | Celebrar Missas do Clérigo e do Usurpador (Jogo do Ano, Heróis de Arton e Deuses de Arton): escolher as Missas que a ficha conhece e quem participa (até 1 + Sab pessoas, ou Car no Usurpador, ×10 com Mestre Celebrante), cobrar T$ 25 por Missa, aplicar os efeitos por um dia (PV e PM temporários, bônus na ficha) com uma Missa igual por pessoa por dia; Mestre Celebrante e Catedral dobram os benefícios, Cajado de Pastor e Incenso somam PV e PM temporários. Superar as Limitações põe um botão +1d6 nos testes de d20 do participante, mesmo depois de rolar; Compartilhar Milagre usa o poder concedido por 1 rodada. Os efeitos saem no dia seguinte e o cartão tem **Desfazer** (devolve os T$) |
+| **Melhor Amigo** | Ficha própria para o melhor amigo do Treinador (Heróis de Arton): tipo, tamanho, perícias, arma natural e truques com pré-requisitos. Nível, Defesa, CDs e PM acompanham o treinador; o bônus de parceiro entra na ficha dele. Direcionar, Petisco Merecido, Amigo Protetor e Comando Defensivo gastam os PM do treinador, e ele fica atordoado se o amigo morrer. Precisa da Biblioteca de Arton |
 | **Automações** | Painel com os contadores das automações (Marca da Presa e PM a mais, Sangue dos Inimigos, Sanguinário, Sequência de Golpes, Estudar o Adversário, Ataque Furtivo e Tiro de Abate da rodada, Combinações por oponente, PM do Golpe Pessoal na rodada, Sifão e Sequencial, venenos, usos por rodada, cena ou dia dos poderes) e os efeitos temporários que o Toolkit pôs, inclusive as magias com duração e as sustentadas. Filtros (Meus, Do grupo, Nos inimigos, Expiram) e grupos por ficha da cena e do combate; uma linha de ajuda por automação, **Corrigir** um número, esquecer um contador, **Encerrar** um efeito ou uma magia em todos os alvos e **Encerrar todos os efeitos** |
 | **Loja** | Vitrine com os itens dos compêndios (ou só os que o mestre escolher, inclusive itens do mundo), balcão com compra e venda juntas, barganha com Diplomacia contra a Vontade do negociante, Negociação, Comerciante e Contatos no Submundo, e troco automático na bolsa. O mestre ajusta preços, quanto a loja paga por usados e se vende poções ou itens mágicos |
 | **Automações de poderes** | Sem janela: a janela de ataque do sistema já vem marcada conforme o alvo e a rodada (Marca da Presa e Inimigo de, Espreitar nos testes de perícia contra a presa, Tiro de Abate, Ataque Furtivo, Sangue dos Inimigos, Sede Sanguinária, Sanguinário, Sequência de Golpes, Estudar o Adversário, Primeiro Sangue), com acúmulos da cena e avisos no chat. Sanguinário e Sede Sanguinária contam o dano e as quedas no turno de quem ataca. Seta Infalível de Talude abre um cartão para distribuir as setas entre os alvos e aplicar o dano. Venenos com perda de PV por rodada (Cicuta, Névoa Tóxica, Peçonhas Concentrada, Potente e Anciã, que ignora imunidade, Pó de Lich, Seiva Necrótica) pedem Falhou/Passou no chat e seguem no início de cada turno até curar a condição. Modelo de Aura: qualquer efeito ligado com raio (seção Aura na janela do efeito) vai para os aliados, inimigos ou todos dentro dele. Aura Sagrada do Paladino segue os aliados dentro do raio (Aura Poderosa, de Cura, Ardente, de Invencibilidade e Antimagia). Aura de Medo e Aura de Paz dos devotos pedem o teste de Vontade no chat (abalado ou perde a ação; imune por um dia), e a Aura Restauradora lembra o +1 PV por dado nas curas. Combinações do Lutador (Heróis de Arton): só no ataque desarmado, uma por ataque e cada uma uma vez por rodada; o acerto soma a contagem contra aquele oponente (Mestre das Combinações incluído), o Chute Circular já vem com os dados da contagem, e Um-Dois, Boca do Estômago, Quebra-guarda e Chute no Joelho aplicam a Defesa ou a condição até o fim do seu próximo turno. Baluarte do Cavaleiro: o aumento fica limitado pelo nível, as opções de aliados abrem no 7º e no 15º nível, e o bônus vai sozinho para o cavaleiro e para os aliados adjacentes ou a até 9 m até o início do próximo turno dele. Desliga em Configurações do módulo **Distinções:** os poderes de distinção do compêndio do sistema cujo efeito não bate com o texto são corrigidos ao entrar na ficha (32 poderes). O mesmo vale para poderes, magias, equipamentos, itens mágicos, poções, parceiros e a raça minotauro do Livro Básico (80 itens). |
@@ -91,7 +93,10 @@ Outros módulos podem esperar o gancho `t20ToolkitReady`, que recebe a API, e ou
 ## Para o mestre
 
 - **Configurações do módulo → Regras da mesa:** liga as regras opcionais da campanha.
-- **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestre.open()`): todos da cena, ações em lote, fila de pedidos, registro do combate e Desfazer geral.
+- **Botões na ficha do personagem:** Planejador e ferramentas de classe no topo, Buscador, Grimório e Escriba em Magias, Loja e Fabricação no Inventário; só o que o personagem usa.
+- **Pasta do grupo na aba Atores:** ligue o grupo a uma pasta comum (ao criar a pasta, pelo botão direito ou em Configurar grupo). Quem está na pasta é membro, e o botão Grupo na pasta abre a ficha do grupo.
+- **Atalhos fora da janela:** botões em Controles de token, teclas em Configurar controles, menu do token (dano, cura, PM, cobertura, defesas, durações e Automações) e rastreador de combate (registro, Desfazer e Encerrar cena).
+- **Painel do Mestre** (Controles de token ou `game.t20Toolkit.mestre.open()`): todos da cena, ações em lote, fila de pedidos, registro do combate e Desfazer geral.
 - **Configurações do módulo:** cada automação de combate tem a sua chave (Ataque e dano por alvo, Testes de resistência pedidos aos alvos, Condições no início do turno, Magias: PM e limite por magia, Poderes: usos por rodada, cena ou dia, Poderes: perguntar pelas reações, Fila de pedidos sem mestre, Resumo do combate e outras). Várias têm o modo "por botão" (o mestre confirma no cartão) ou "automático".
 - **Configurações do módulo → Beta: link para relatar problemas:** link do canal da beta (aparece para os jogadores).
 
@@ -101,7 +106,7 @@ O Toolkit tem uma bateria de testes que roda dentro do Foundry com o Quench, num
 
 ## Relatar problemas
 
-No **Início** do Toolkit, clique em **Relatar problema** (ou rode `game.t20Toolkit.report()`). A janela já traz as versões, os módulos ativos e os erros recentes do Toolkit; descreva o que aconteceu, copie e cole no canal da beta.
+Nas **Configurações do módulo**, clique em **Relatar problema** (ou rode `game.t20Toolkit.report()`). A janela já traz as versões, os módulos ativos e os erros recentes do Toolkit; descreva o que aconteceu, copie e cole no canal da beta.
 
 ## Créditos
 

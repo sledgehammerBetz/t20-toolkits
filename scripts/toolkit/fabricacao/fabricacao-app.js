@@ -10,11 +10,13 @@
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
-import { formatTC } from '../core/wallet.js';
+import { formatTC, toTC } from '../core/wallet.js';
+import { getTableRules } from '../core/table-rules.js';
 import { KINDS, CRAFT_SKILLS, canFast, craftTime, recipeCost, magicMaterialCost, foodBenefit, benefitLines } from './fabricacao-rules.js';
 import { getRecipeCatalog, crafterInfo, tableRecipe, craftRecipe, spellRecipes, sheetFoods, eatFood, psicografia, activeFood, clearFood, planLine, planSummary, craftPlan } from './fabricacao-actions.js';
 import { MODULE_ID } from '../../constants.js';
@@ -94,8 +96,8 @@ export class FabricacaoApp extends ApplicationV2 {
   /* ---------- dados ---------- */
 
   rows() {
-    const q = fold(this.ui.query);
-    return (this.recipes ?? []).filter(r => (!this.ui.kind || r.kind === this.ui.kind) && (!q || r.key.includes(q) || fold(r.packLabel).includes(q)));
+    const words = searchWords(this.ui.query);
+    return sortByRelevance((this.recipes ?? []).filter(r => (!this.ui.kind || r.kind === this.ui.kind) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.query);
   }
 
   /* ---------- render ---------- */
@@ -124,7 +126,7 @@ export class FabricacaoApp extends ApplicationV2 {
 
   /** Painel Ofício (Figma): perícias de Ofício, instrumentos, dinheiro, PM e os poderes que mudam a fabricação. */
   #renderStatus(info) {
-    if (!info) return `<h4 class="t20tk-gr-sidehead">${ico('flask')}Ofício</h4><p class="t20tk-bz-note">Abra pela ficha (botão Toolkit) para fabricar e comer.</p>`;
+    if (!info) return `<h4 class="t20tk-gr-sidehead">${ico('flask')}Ofício</h4><p class="t20tk-bz-note">Abra pela ficha para fabricar e comer.</p>`;
     const skill = k => {
       const s = info.skills[k];
       return s ? `${sign(s.value)}${s.trained ? '' : ' (não treinado)'}` : '—';
@@ -172,7 +174,7 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   #renderMagic(info) {
-    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para fabricar poções e pergaminhos.</p>';
+    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha para fabricar poções e pergaminhos.</p>';
     const { rights } = info;
     const gm = !!game.user?.isGM;
     const who = [
@@ -199,8 +201,8 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   forgeRows() {
-    const q = fold(this.ui.forgeQuery);
-    return (this.forgeCatalog ?? []).filter(r => (!this.ui.forgeCat || r.cat === this.ui.forgeCat) && (!q || r.key.includes(q) || fold(r.packLabel).includes(q)));
+    const words = searchWords(this.ui.forgeQuery);
+    return sortByRelevance((this.forgeCatalog ?? []).filter(r => (!this.ui.forgeCat || r.cat === this.ui.forgeCat) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.forgeQuery);
   }
 
   #renderForgeRows(f = this.actor ? forgeInfo(this.actor) : null) {
@@ -222,7 +224,7 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   #renderForge() {
-    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para forjar.</p>';
+    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha para forjar.</p>';
     const f = forgeInfo(this.actor);
     const { rights } = f;
     const sources = [
@@ -248,6 +250,7 @@ export class FabricacaoApp extends ApplicationV2 {
     const filters = `<section class="t20tk-bz-filters">
       <label class="t20tk-search"><span aria-hidden="true"><i class="fa-solid fa-magnifying-glass" inert></i></span><input type="search" data-forge-query value="${escapeHtml(this.ui.forgeQuery)}" placeholder="Buscar pelo nome ou livro…" aria-label="Buscar item"></label>
       <div class="t20tk-chips" role="group" aria-label="Tipo">${chip('', 'Todos')}${Object.values(CATEGORIES).map(c => chip(c.id, c.label, counts[c.id])).join('')}</div>
+      <span class="t20tk-bz-count" data-forge-count>${this.forgeRows().length} itens</span>
     </section>`;
     return `${head}<section class="t20tk-fab-section"><h3>Itens da ficha</h3>${ownList}</section>
       <section class="t20tk-fab-section"><h3>Forjar item novo</h3>${filters}<ol class="t20tk-bz-list" data-region="forge-results">${this.#renderForgeRows(f)}</ol></section>`;
@@ -260,7 +263,7 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   #renderPlan(info) {
-    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para planejar.</p>';
+    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha para planejar.</p>';
     const head = '<p class="t20tk-bz-note">Monte a lista com o botão <b>Lista</b> em Receitas e em Poções e pergaminhos. Cada item tem o próprio teste: Escolher 10 quando já basta, senão rola. A matéria-prima é paga antes e se perde na falha. Poções entram sem aprimoramentos (para escolher, use Poção…).</p>';
     const rows = this.planLines(info);
     if (!rows.length) return `${head}<p class="t20tk-bz-empty">A lista está vazia.</p>`;
@@ -294,7 +297,7 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   #renderMeals() {
-    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p>';
+    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha.</p>';
     const now = game.time?.worldTime ?? 0;
     const fx = activeFood(this.actor).filter(e => e.flags?.[MODULE_ID]?.food?.day);
     const left = until => {
@@ -321,7 +324,7 @@ export class FabricacaoApp extends ApplicationV2 {
   /* ---------- trabalho ---------- */
 
   #renderWork() {
-    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para trabalhar.</p>';
+    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha para trabalhar.</p>';
     const o = this.workOpts;
     const gm = !!game.user?.isGM;
     const own = !!this.actor.isOwner;
@@ -445,6 +448,8 @@ export class FabricacaoApp extends ApplicationV2 {
         this.ui.forgeQuery = ev.target.value;
         const list = this.element.querySelector('[data-region="forge-results"]');
         if (list) list.innerHTML = this.#renderForgeRows();
+        const count = this.element.querySelector('[data-forge-count]');
+        if (count) count.textContent = `${this.forgeRows().length} itens`;
       }, 150);
     });
     const input = this.element.querySelector('[data-fab-query]');

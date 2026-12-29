@@ -127,6 +127,7 @@ export function dominiosBatch(context) {
       await A.runOp('patch', { id, data: { level: 3, corte: 'comum', treasury: 0, units: { milicia: 2 }, buildings: ['torre-de-vigia', 'campo-de-treinamento'], events: [{ id: 'monstro', key: 'm1' }] } });
       const t = await A.runOp('taxes', { id, level: 'altos', rolls: { tax: 2 } });
       assert.equal(t.income, 2);
+      assert.include(dom().turn, { income: 2 }, 'o turno guarda o que entrou, para o painel');
       assert.equal(dom().corte, 'pobre', 'sem os 3 LO a corte cai');
       assert.equal(dom().turn.mod, -5);
       assert.equal(dom().units.milicia, 2, 'sobrou para as milícias (0,25 cada)');
@@ -186,12 +187,23 @@ export function dominiosBatch(context) {
     it('janela: lista, turno e novo domínio', async () => {
       const r = await A.runOp('create', { name: '[Teste] Vale', regentId: regente.id, free: true, level: 3, corte: 'rica', treasury: 20 });
       const app = await openApp(() => game.t20Toolkit.dominios.open({ actor: regente, id: r.id }), { selector: '.t20tk-dominios' });
-      assert.ok(app.element.querySelector('.t20tk-dm-turn'));
-      assert.ok(app.element.querySelector('[data-action="build"]'));
-      app.element.querySelector('[data-action="newDomain"]').click();
+      assert.ok(app.element.querySelector('.t20tk-dm-map'), 'mapa na aba Turno');
+      assert.ok(app.element.querySelector('[data-action="rollEvent"]'), 'o passo seguinte é o evento');
+      app.element.querySelector('.t20tk-es-tabs [data-tab="construcoes"]').click();
       await wait(200);
-      assert.ok(app.element.querySelector('[data-action="create"]'));
+      app.element.querySelector('.t20tk-cn-card[data-building="fazenda"]').click();
+      await wait(200);
+      assert.ok(app.element.querySelector('[data-action="build"][data-building="fazenda"]:not([disabled])'), 'construir fica no painel');
+      app.element.querySelector('.t20tk-es-tabs [data-tab="tropas"]').click();
+      await wait(200);
+      assert.equal(app.element.querySelectorAll('.t20tk-dm-unit').length, 6);
+      app.element.querySelector('.t20tk-es-tabs [data-tab="batalhas"]').click();
+      await wait(200);
+      assert.ok(app.element.querySelector('.t20tk-dm-scale'));
       await app.close();
+      const nova = await openApp(() => game.t20Toolkit.dominios.open({ actor: regente, nova: true }), { selector: '.t20tk-dominios' });
+      assert.ok(nova.element.querySelector('[data-action="create"]'));
+      await nova.close();
       await A.runOp('remove', { id: r.id });
     });
   });

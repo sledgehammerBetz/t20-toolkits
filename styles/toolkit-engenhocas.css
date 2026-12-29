@@ -541,6 +541,8 @@
 .t20tk-frame .t20tk-grim-bar .t20tk-ico { width: calc(14px * var(--t20tk-ui-scale, 1)); height: calc(14px * var(--t20tk-ui-scale, 1)); color: var(--t20-accent); }
 .t20tk-frame .t20tk-grim-bar i { display: block; height: 6px; overflow: hidden; border-radius: var(--t20-radius-2xs); background: var(--t20-bg-surface-alt); }
 .t20tk-frame .t20tk-grim-bar em { display: block; height: 100%; border-radius: var(--t20-radius-2xs); background: var(--t20-accent); }
+/* O painel do Grimório pode passar da altura da janela: rola em vez de espremer os botões. */
+.t20tk-grimorio-app .t20tk-gr-side > :not(.t20tk-gr-tabsfill) { flex-shrink: 0; }
 .t20tk-frame .t20tk-grim-check { font-size: var(--t20-fs-md); }
 .t20tk-frame .t20tk-grim-filters { margin: 0 var(--t20-space-6) var(--t20-space-4); }
 /* Escriba Arcano (Figma): requisitos em etiquetas, fontes em linhas e avisos. */
@@ -591,7 +593,6 @@
 .t20tk-frame :is(.t20tk-eng-toolrow, .t20tk-eng-new) .t20tk-ico { width: calc(14px * var(--t20tk-ui-scale, 1)); height: calc(14px * var(--t20tk-ui-scale, 1)); }
 .t20tk-frame .t20tk-eng-powers { margin-top: 0; }
 .t20tk-shell.t20tk-frame .t20tk-eng-pick { width: 100%; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; box-shadow: none; cursor: pointer; }
-.t20tk-frame .t20tk-eng-cards .t20tk-loja-card { min-height: 112px; }
 .t20tk-frame .t20tk-eng-side .t20tk-detail-head h3 { margin: 0; font-family: var(--t20-font-head); font-size: var(--t20-fs-md); text-transform: uppercase; color: var(--t20-accent); }
 .t20tk-frame .t20tk-eng-side .t20tk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t20tk-frame .t20tk-gr-col > .t20tk-loja-label { margin-top: 0; }
@@ -845,3 +846,16 @@
 .t20tk-frame .t20tk-undo-close .t20tk-ico { width: calc(14px * var(--t20tk-ui-scale, 1)); height: calc(14px * var(--t20tk-ui-scale, 1)); }
 @keyframes t20tk-undo-entra { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .t20tk-shell.t20tk-frame > .t20tk-undo { animation: none; } }
+
+/* Melhor Amigo do Treinador: perícias em etiquetas e o cabeçalho do amigo na lateral. */
+.t20tk-frame .t20tk-amigo-chips { display: flex; flex-wrap: wrap; gap: var(--t20-space-3); margin: 0 var(--t20-space-6) var(--t20-space-5); }
+.t20tk-shell.t20tk-frame .t20tk-amigo-chip { all: unset; box-sizing: border-box; padding: var(--t20-space-2) var(--t20-space-4); border: 1px solid var(--t20-border-subtle); border-radius: 999px; background: var(--t20-bg-surface); color: var(--t20-text-primary); font-size: var(--t20-fs-md); cursor: pointer; }
+.t20tk-shell.t20tk-frame .t20tk-amigo-chip.is-on { border-color: var(--t20-accent); color: var(--t20-accent); font-weight: 700; }
+.t20tk-shell.t20tk-frame .t20tk-amigo-chip:focus-visible { outline: 2px solid var(--t20-accent); outline-offset: 2px; }
+.t20tk-frame .t20tk-amigo-who { display: flex; align-items: center; gap: var(--t20-space-4); }
+.t20tk-frame .t20tk-amigo-who img { width: calc(56px * var(--t20tk-ui-scale, 1)); height: calc(56px * var(--t20tk-ui-scale, 1)); border: 0; border-radius: var(--t20-radius); object-fit: cover; }
+.t20tk-frame .t20tk-amigo-who b { font-size: var(--t20-fs-md); }
+.t20tk-frame .t20tk-amigo-who small { display: block; color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); }
+.t20tk-shell.t20tk-frame.t20tk-amigo .t20tk-missa-field input[type=text] { box-sizing: border-box; width: 100%; }
+.t20tk-frame.t20tk-amigo .t20tk-golpe-card .t20tk-gr-item-text b { white-space: normal; }
+.t20tk-frame.t20tk-amigo .t20tk-gr-col > .t20tk-loja-sect:first-child { margin-top: var(--t20-space-6); }

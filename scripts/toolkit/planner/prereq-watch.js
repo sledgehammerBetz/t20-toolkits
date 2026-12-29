@@ -7,7 +7,7 @@ import { fold, actorClasses, arcanistPaths } from '../core/t20.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
 import { classLevelMap, grantedAbilityKeys } from '../core/class-levels.js';
 import { crossClassExtra } from '../core/caster-context.js';
-import { getPlannerIndex } from '../core/spell-index.js';
+import { powerNames } from '../core/spell-index.js';
 import { evaluatePower } from './planner-rules.js';
 import { postCard } from '../ui/chat.js';
 
@@ -57,13 +57,18 @@ export function newlyUnmet(before, after) {
 }
 
 let INDEX = null;
+/** Nomes dos poderes, lidos na primeira mudança que interessa (entrar no mundo não carrega nada por causa deste aviso). */
+function powerIndex() {
+  if (!INDEX) { const powers = powerNames(); if (!powers.length) return null; INDEX = { powers }; }
+  return INDEX;
+}
 const pending = new Map(); // actor.id → poderes sem pré-requisito antes da mudança
 
 /** Retrato antes da mudança (os pre* do Foundry são síncronos e só rodam no cliente que mudou). */
 function snapshot(doc) {
   const actor = actorOf(doc);
-  if (!INDEX || actor?.type !== 'character' || !actor.isOwner) return;
-  try { pending.set(actor.id, unmetPowers(actor, INDEX)); } catch (error) { console.warn('[T20 Toolkit] Pré-requisitos:', error); }
+  if (actor?.type !== 'character' || !actor.isOwner) return;
+  try { const index = powerIndex(); if (index) pending.set(actor.id, unmetPowers(actor, index)); } catch (error) { console.warn('[T20 Toolkit] Pré-requisitos:', error); }
 }
 
 async function compare(doc, userId) {
@@ -86,7 +91,6 @@ const actorOf = doc => (doc?.documentName === 'Actor' ? doc : doc?.parent?.docum
 const relevantItem = item => ['poder', 'classe', 'race'].includes(item?.type);
 
 export function installPrereqWatch() {
-  getPlannerIndex().then(i => { INDEX = i; }).catch(() => {});
   Hooks.on('preUpdateActor', (actor, change) => { if (foundry.utils.hasProperty(change, 'system.atributos') || foundry.utils.hasProperty(change, 'system.pericias')) snapshot(actor); });
   Hooks.on('updateActor', (actor, change, opts, userId) => compare(actor, userId));
   Hooks.on('preDeleteItem', item => { if (relevantItem(item)) snapshot(item); });

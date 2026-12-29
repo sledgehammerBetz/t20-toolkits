@@ -7,6 +7,7 @@
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
+import { searchWords, matchesWords } from '../core/search.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { formatTC, toTC } from '../core/wallet.js';
@@ -59,7 +60,7 @@ function entryCard(kind, e, selected, q = '') {
   const targets = ITEM_KINDS.includes(kind) ? ITEM_TARGETS : BONUS_TARGETS;
   const bonus = kind === 'tesouros' ? 'Sai numa linha à parte do tesouro' : (bonusText(e.bonuses, targets) || 'Só o lembrete');
   const name = fold(e.name);
-  return `<button type="button" class="t20tk-hb-card${selected ? ' is-selected' : ''}" data-action="edit" data-uuid="${escapeHtml(e.id)}" data-hb-name="${escapeHtml(name)}" aria-pressed="${selected}"${q && !name.includes(fold(q)) ? ' hidden' : ''}>
+  return `<button type="button" class="t20tk-hb-card${selected ? ' is-selected' : ''}" data-action="edit" data-uuid="${escapeHtml(e.id)}" data-hb-name="${escapeHtml(name)}" aria-pressed="${selected}"${!matchesWords(searchWords(q), name) ? ' hidden' : ''}>
     <span class="t20tk-hb-card-top"><span class="t20tk-hb-tile">${ico(HB_ICO[kind] ?? 'hammer')}</span><span class="t20tk-hb-card-name"><b>${escapeHtml(e.name)}</b>${e.short || e.reminder ? `<small>${escapeHtml(e.short || e.reminder)}</small>` : ''}</span></span>
     <span class="t20tk-hb-tags">${tags.filter(Boolean).map(([t, i, c]) => tagH(t, i, c)).join('')}</span>
     <span class="t20tk-hb-card-foot">${ico('star')}<span>${escapeHtml(bonus)}</span>${req ? `<small>${escapeHtml(req)}</small>` : ''}</span>
@@ -205,8 +206,8 @@ export class HomebrewApp extends ApplicationV2 {
     this.element.addEventListener('input', ev => {
       if (ev.target.dataset?.hb !== 'filter') return;
       this.ui.q = ev.target.value;
-      const q = fold(this.ui.q);
-      for (const c of this.element.querySelectorAll('.t20tk-hb-card[data-hb-name]')) c.hidden = !!q && !c.dataset.hbName.includes(q);
+      const words = searchWords(this.ui.q);
+      for (const c of this.element.querySelectorAll('.t20tk-hb-card[data-hb-name]')) c.hidden = !matchesWords(words, c.dataset.hbName);
     });
     this.element.addEventListener('change', ev => {
       if (ev.target.name === 'b-target') { this.#readForm(); this.render(); }

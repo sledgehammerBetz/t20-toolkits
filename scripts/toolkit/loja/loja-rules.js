@@ -33,6 +33,8 @@
  * Quando dois ajustes não se acumulam, vale o melhor para o personagem.
  */
 import { toTC } from '../core/wallet.js';
+import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
+import { typeMatches } from '../core/spells/spell-filter.js';
 import { magicRecipe, augmentTag } from '../fabricacao/fabricacao-rules.js';
 import { CATEGORIES as FORGE_CATS, forgeCategory, forgeQuote, forgeProblems, upgradesFor, MATERIALS } from '../fabricacao/forja-rules.js';
 
@@ -335,6 +337,16 @@ export const sellsSpells = shop => !!shop?.spells && shop?.potions !== false;
 
 /** Chave do balcão de uma magia: tipo, aprimoramentos e UUID. */
 export const spellKey = (uuid, kind, tag = '') => `magia|${kind}|${tag}|${uuid}`;
+
+/**
+ * Magias da aba com a busca, o círculo, o tipo ('arc' | 'div') e a escola escolhidos; vazio não filtra.
+ * As universais entram em Arcanas e em Divinas, como no Buscador.
+ */
+export function filterShopSpells(spells, { query = '', circle = 0, type = '', school = '' } = {}) {
+  const words = searchWords(query);
+  return sortByRelevance((spells ?? []).filter(s => (!circle || (s.circle ?? 1) === circle)
+    && (!type || typeMatches(s.type, type)) && (!school || s.school === school) && matchesWords(words, s.key)), query);
+}
 
 /** Registro do catálogo de magias → o formato que a Fabricação lê ({ id, uuid, name, img, system, effects }). */
 export function catalogSpell(s) {

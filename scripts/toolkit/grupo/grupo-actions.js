@@ -1,5 +1,5 @@
 /**
- * Grupo — dados e ações: membros (setting de mundo `grupo`), estoque comum (um ator "simple" do sistema que todos
+ * Grupo — dados e ações: membros (os personagens da pasta do grupo, pasta.js; sem pasta, a setting de mundo `grupo`), estoque comum (um ator "simple" do sistema que todos
  * os jogadores controlam), moedas e itens entre ficha e estoque, divisão do dinheiro e o tesouro por ND.
  *
  * Mestre: descanso do grupo inteiro (a janela de descanso do sistema, com os membros) e pedido de teste de perícia
@@ -22,6 +22,7 @@ import { PHYSICAL_TYPES } from '../loja/loja-rules.js';
 import { normalizeBonds, setBond } from './lacos-rules.js';
 import { normalizeVitals, needsAcceptance, normalizeOffer, offerRights } from './entrega-rules.js';
 import { registerTreasureBooksSetting } from './tesouro-livros.js';
+import { groupFolder, folderMemberIds, inGroupFolder } from './pasta.js';
 import { grantTemp } from '../core/temporarios.js';
 import { installTreasureSteps } from './tesouro-passo.js';
 import { rollTreasure as rollTreasureRules, finalEntries, treasureTotals, KINDS } from './tesouro-rules.js';
@@ -30,12 +31,15 @@ export const SETTING = 'grupo';
 export const TABLES_PACK = 'tormenta20.tabelas-de-tesouro';
 const DEFAULT = Object.freeze({ name: 'Grupo', members: [], stashId: null, vitals: 'all', confirmGive: false });
 
+const refresh = () => { for (const app of foundry.applications.instances.values()) if (app.id === 't20tk-grupo' && app.rendered) app.render(); };
+
 export function registerGrupoSetting() {
   game.settings.register(MODULE_ID, SETTING, {
     name: 'Grupo', hint: 'Membros e estoque do grupo (janela Grupo do Toolkit).',
     scope: 'world', config: false, type: Object, default: {},
-    onChange: () => { for (const app of foundry.applications.instances.values()) if (app.id === 't20tk-grupo' && app.rendered) app.render(); }
+    onChange: () => refresh()
   });
+  Hooks.on('t20Toolkit.groupChanged', () => refresh());
   registerGmAction('grupo.split', (payload, user) => splitCoins({ user }));
   registerGmAction('grupo.stash', (payload, user) => stashOp(payload, user));
   registerGmAction('grupo.transfer', (payload, user) => transferOp(payload, user));
@@ -58,10 +62,27 @@ export function normalizeGroup(raw = {}) {
   };
 }
 
-export const getGroup = () => { try { return normalizeGroup(game.settings.get(MODULE_ID, SETTING)); } catch { return normalizeGroup(); } };
+const savedGroup = () => { try { return normalizeGroup(game.settings.get(MODULE_ID, SETTING)); } catch { return normalizeGroup(); } };
+/** O grupo. Com uma pasta ligada, os membros são os personagens dela. */
+export const getGroup = () => {
+  const group = savedGroup(), folder = groupFolder();
+  return folder ? { ...group, members: folderMemberIds(folder) } : group;
+};
+/** Guarda os membros na configuração, sem mexer na pasta (ao desligar a pasta). */
+export const saveMembers = members => game.settings.set(MODULE_ID, SETTING, normalizeGroup({ ...savedGroup(), members }));
 export async function setGroup(patch) {
   if (!game.user?.isGM) throw new Error('Só o mestre muda o grupo.');
-  return game.settings.set(MODULE_ID, SETTING, normalizeGroup({ ...getGroup(), ...patch }));
+  const folder = groupFolder();
+  if (folder && patch.members) {
+    // Membro é quem está na pasta: entrar e sair do grupo move a ficha. Quem sai vai para onde a pasta está.
+    const now = folderMemberIds(folder), next = normalizeGroup(patch).members;
+    const moves = [
+      ...next.filter(id => !now.includes(id) && game.actors.get(id)).map(id => ({ _id: id, folder: folder.id })),
+      ...now.filter(id => !next.includes(id)).map(id => ({ _id: id, folder: folder.folder?.id ?? null }))
+    ];
+    if (moves.length) await Actor.implementation.updateDocuments(moves);
+  }
+  return game.settings.set(MODULE_ID, SETTING, normalizeGroup({ ...savedGroup(), ...patch }));
 }
 
 export const groupMembers = (group = getGroup()) => group.members.map(id => game.actors.get(id)).filter(Boolean);
@@ -87,7 +108,7 @@ export async function createStash({ name = null } = {}) {
   const stash = await Actor.create({
     name: name ?? `Estoque — ${g.name}`, type: 'simple', img: 'icons/svg/chest.svg',
     ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER },
-    flags: { [MODULE_ID]: { stash: true } }
+    flags: { [MODULE_ID]: { stash: true } }, ...inGroupFolder()
   });
   await setGroup({ stashId: stash.id });
   return stash;

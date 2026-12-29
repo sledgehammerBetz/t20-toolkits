@@ -13,6 +13,7 @@ import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
+import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { SPELL_SCHOOLS, escapeHtml, fold, actorClasses, actorSpells, plainText } from '../core/t20.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
@@ -240,7 +241,7 @@ export class UsurpadorApp extends ApplicationV2 {
   async _renderHTML() {
     const c = this.ctxData;
     const frame = { tool: 'usurpador', extra: 't20tk-us', actor: this.actor, who: c?.profile ? `Usurpador ${c.profile.level} · até ${c.profile.maxCircle}º círculo` : (this.actor ? 'sem a classe Usurpador' : ''), eyebrow: 'Mecânicas especiais', title: 'Usurpador', subtitle: 'Lance magias divinas com Enganação e capture poderes concedidos.' };
-    if (!this.actor) return toolFrame(frame, '<p class="t20tk-bz-empty">Abra pela ficha de um Usurpador (botão Toolkit na ficha) para lançar magias e capturar poderes.</p>');
+    if (!this.actor) return toolFrame(frame, '<p class="t20tk-bz-empty">Abra pela ficha de um Usurpador para lançar magias e capturar poderes.</p>');
     const setup = this.#testSetup();
     const warn = c.profile ? '' : `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}A ficha não tem a classe Usurpador (Heróis de Arton). ${game.user.isGM ? 'Como mestre, você ainda pode usar esta janela.' : ''}</p>`;
     // Figma: herói com usurpadas e PM; painel Usurpar com o teste, a penalidade, o símbolo sagrado e as usurpadas.
@@ -261,20 +262,30 @@ export class UsurpadorApp extends ApplicationV2 {
     let body;
     if (this.cast) body = this.#renderCast();
     else if (this.view.tab === 'usurpar') {
-      body = `<div class="t20tk-es-filters">${spellFilterPanel(this.sf, this.sfOptions, { maxCircle: c.profile?.maxCircle ?? 0, packs: this.catalog.packs, placeholder: 'Buscar magia divina…' })}</div>
+      body = `<div class="t20tk-es-filters">${spellFilterPanel(this.sf, this.sfOptions, { count: this.#countText(), maxCircle: c.profile?.maxCircle ?? 0, packs: this.catalog.packs, placeholder: 'Buscar magia divina…' })}</div>
         <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('sun')}Magias divinas</h4>
         <ol class="t20tk-bz-list t20tk-es-list" data-region="results">${this.#renderSpells()}</ol>`;
     } else body = this.#renderCapture();
     return toolFrame(frame, `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-us-col">${tabs}${body}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
   }
 
+  /** Magias divinas até o círculo do Usurpador, com os filtros atuais. */
+  #found() {
+    const max = this.ctxData.profile?.maxCircle ?? (game.user.isGM ? 5 : 0);
+    const within = this.divine.filter(s => s.circle && s.circle <= max);
+    return { within, results: filterSpells(within, this.sf).results };
+  }
+
+  #countText() {
+    const n = this.#found().results.length;
+    return `${n} magia${n === 1 ? '' : 's'}`;
+  }
+
   #renderSpells() {
-    const c = this.ctxData;
-    const max = c.profile?.maxCircle ?? (game.user.isGM ? 5 : 0);
-    const res = filterSpells(this.divine.filter(s => s.circle && s.circle <= max), this.sf);
+    const res = this.#found();
     const viaOf = new Map(res.results.map(r => [r.spell.uuid, r.via]));
     const rows = res.results.map(r => r.spell);
-    if (!rows.length) return `<li class="t20tk-bz-empty">Nenhuma magia divina disponível.</li>`;
+    if (!rows.length) return `<li class="t20tk-bz-empty">${res.within.length ? 'Nenhuma magia divina com esses filtros.' : 'Nenhuma magia divina disponível.'}</li>`;
     const setup = this.#testSetup({ holySymbol: this.view.holySymbol, usurp: true });
     return rows.map(s => {
       const dc = usurpDC(s.cost);
@@ -375,12 +386,15 @@ export class UsurpadorApp extends ApplicationV2 {
       ? `<p class="t20tk-bz-note">Hoje: devoto de <b>${escapeHtml(c.capture.god)}</b>, com <b>${escapeHtml(c.capture.power)}</b>. Usos hoje: ${c.usesToday}. <button type="button" class="t20tk-bz-link" data-action="endCapture">encerrar</button></p>`
       : c.capture?.power ? `<p class="t20tk-bz-warn">O poder capturado de ontem (${escapeHtml(c.capture.power)}) expirou. <button type="button" class="t20tk-bz-link" data-action="endCapture">remover da ficha</button></p>` : '';
     const q = fold(this.view.godQuery);
-    const godMatch = g => !q || fold(g).includes(q) || this.powersOf(g).some(p => fold(p.found?.name ?? p.name).includes(q));
+    const words = searchWords(q);
+    const powerMatch = p => matchesWords(words, fold(p.found?.name ?? p.name), fold(p.god));
+    const godMatch = g => matchesWords(words, fold(g)) || this.powersOf(g).some(powerMatch);
     const gods = MAJOR_GODS.filter(godMatch);
     const chips = `<div class="t20tk-wz-chips">${gods.map(g => `<button type="button" class="t20tk-chip ${this.view.god === g ? 'is-on' : ''}" data-action="pickGod" data-value="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join('') || '<span class="t20tk-bz-note">Nenhum deus ou poder com esse nome.</span>'}</div>`;
     let list = [];
     if (this.view.god) list = this.powersOf(this.view.god);
-    else if (q) list = MAJOR_GODS.flatMap(g => this.powersOf(g)).filter(p => fold(p.found?.name ?? p.name).includes(q) || fold(p.god).includes(q));
+    else if (q) list = MAJOR_GODS.flatMap(g => this.powersOf(g)).filter(powerMatch);
+    if (q && !this.view.god) list = sortByRelevance(list, q, p => fold(p.found?.name ?? p.name));
     const setup = this.#testSetup();
     const dc = captureDC(c.usesToday);
     const slots = repertoireSlots(lvl);
@@ -419,7 +433,13 @@ export class UsurpadorApp extends ApplicationV2 {
 
   _onRender() {
     const root = this.element;
-    bindSpellFilterPanel(root, this.sf, kind => (kind === 'query' ? (root.querySelector('[data-region="results"]').innerHTML = this.#renderSpells()) : this.render()));
+    bindSpellFilterPanel(root, this.sf, kind => {
+      if (kind !== 'query') return this.render();
+      const list = root.querySelector('[data-region="results"]');
+      if (list) list.innerHTML = this.#renderSpells();
+      const count = root.querySelector('[data-sf-count]');
+      if (count) count.textContent = this.#countText();
+    });
     root.querySelector('[name="holySymbol"]')?.addEventListener('change', ev => {
       this.view.holySymbol = ev.target.checked;
       // A caixa fica no painel em todas as abas: atualiza a lista se ela está na tela; senão redesenha (CD e chance da conjuração).

@@ -21,7 +21,8 @@ let template = null;
 export function htmlToPlainText(value) {
   // Objetos (ex.: uma descrição no formato { value }) não são texto: sem isso viravam "[object Object]".
   if (value !== null && typeof value === "object") return "";
-  const html = clean(value);
+  // O fim de um parágrafo ou item separa palavras: sem o espaço, "fim.</p><p>Início" virava "fim.Início".
+  const html = clean(value).replace(/<\/(?:p|li|div|h\d|t[dhr])>|<br\s*\/?>/gi, "$& ");
   if (!html) return "";
 
   let text;
@@ -43,6 +44,8 @@ export function htmlToPlainText(value) {
   // example in a plain-text enhancement/search path), keep the human label
   // instead of leaking the raw UUID token to the player.
   text = text
+    // Alguns textos têm o link colado na palavra seguinte ("{Abalado}por"): separa, menos no plural ("{Goblin}s").
+    .replace(/@UUID\[[^\]]+\]\{([^}]+)\}(?=\p{L})(?!s\b)/gu, "$1 ")
     .replace(/@UUID\[[^\]]+\](?:\{([^}]+)\})?/g, (match, label) => label || match)
     .replace(/@(Actor|Item|JournalEntry|Scene|RollTable|Macro|Playlist|Cards|Compendium)\[[^\]]+\](?:\{([^}]+)\})?/g, (match, _type, label) => label || match);
 

@@ -6,6 +6,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance, recordText } from '../core/search.js';
 import { prerequisiteText, evaluatePower, isRepeatable } from './planner-rules.js';
 import { getTableRules, retrainStatus } from '../core/table-rules.js';
 import { distinctionChoices } from '../distincoes/distincoes-rules.js';
@@ -111,15 +112,15 @@ function renderRetrainBrowser(app) {
   const old = app.actor.items.get(b.item);
   if (!old) { app.browse = null; return renderDoneLevel(app); }
   const f = bf(app);
-  const q = fold(f.q);
+  const words = searchWords(f.q);
   const ctx = retrainContext(app, old);
   const groupOf = p => (p.tipo === 'classe' ? 'classe' : p.tipo);
   const pool = poolFor(app, old);
-  const found = pool.filter(p => fold(p.name) !== fold(old.name)
+  const found = sortByRelevance(pool.filter(p => fold(p.name) !== fold(old.name)
     && (!f.group || groupOf(p) === f.group)
-    && (!q || p.key.includes(q) || fold(p.description).includes(q))
-    && (!f.cat || p.tipo !== 'geral' || catOf(p) === f.cat)
-    && (!f.hideOwned || isRepeatable(p.description) || !app.ownsPower(p.name)));
+    && (!words.length || matchesWords(words, recordText(p)))
+    && (!f.cat || (p.tipo === 'geral' && catOf(p) === f.cat))
+    && (!f.hideOwned || isRepeatable(p.description) || !app.ownsPower(p.name))), f.q);
   const rows = f.eligible ? found.filter(p => evaluatePower(p, ctx).status !== 'missing') : found;
   const hidden = found.length - rows.length;
   const groups = ['classe', 'geral', 'distincao'].includes(old.system?.tipo)

@@ -283,7 +283,152 @@ export function mestreBatch(context) {
         app.element.querySelector('[data-action="selectAll"]').click();
         await waitFor(() => app.selected.size === rows.length && app.element.querySelectorAll('[data-pick]:checked').length === rows.length, { what: 'todos marcados' });
         assert.isFalse(app.element.querySelector('[data-action="batch"][data-mode="dano"]').disabled);
+        const parts = () => [...app.element.querySelectorAll('[data-ms]')].map(s => s.dataset.ms);
+        assert.include(parts(), 'lote');
+        app.element.querySelector('[data-action="tab"][data-tab="perigos"]').click();
+        await waitFor(() => parts().includes('perigos') && !parts().includes('lote'), { what: 'a aba Perigos' });
+        app.element.querySelector('[data-action="tab"][data-tab="preparacao"]').click();
+        await waitFor(() => parts().includes('nomes') && parts().includes('tabelas'), { what: 'a aba Preparação' });
+        assert.strictEqual(app.selected.size, rows.length, 'trocar de aba não desmarca ninguém');
       } finally { await app.close(); }
+    });
+
+    it('botões na ficha: só o que o personagem usa, sem duplicar, em janela própria', async () => {
+      const F = await tk('atalhos/ficha-botoes.js'), H = await tk('home/home-app.js');
+      const shown = game.settings.get(MODULE_ID, F.SETTING_SHEET);
+      const has = id => ana.sheet.element?.[0]?.querySelector(`[data-fb="${id}"]`);
+      try {
+        await game.settings.set(MODULE_ID, F.SETTING_SHEET, true);
+        await ana.sheet.render(true);
+        await waitFor(() => has('planner') && has('loja') && has('automacoes'), { what: 'os botões na ficha' });
+        assert.isNull(has('golpe'), 'sem Golpe Pessoal, sem botão');
+        F.decorateSheet(ana, ana.sheet.element[0], H.homeSummary(ana));
+        assert.lengthOf(ana.sheet.element[0].querySelectorAll('[data-fb="planner"]'), 1, 'redesenhar não duplica');
+        assert.equal(has('planner').parentElement.dataset.place, 'poderes', 'Planejador fica em Poderes');
+        await foundry.applications.instances.get(`t20tk-loja-${ana.id}`)?.close();
+        has('loja').click();
+        const loja = () => foundry.applications.instances.get(`t20tk-loja-${ana.id}`);
+        await waitFor(() => loja()?.element?.querySelector('.t20tk-frame'), { what: 'a Loja em janela própria' });
+        await loja().close();
+      } finally {
+        await ana.sheet.close();
+        await game.settings.set(MODULE_ID, F.SETTING_SHEET, shown);
+      }
+    });
+
+    it('sem painel central: a ficha não tem o botão Toolkit, a base e o estoque têm o deles, e open() abre a ficha', async () => {
+      const { makeToolkitSheetButton } = await tk('sheet-button.js');
+      const labels = actor => { const list = []; makeToolkitSheetButton(game.t20Toolkit, { actor }, list); return list.map(b => b.label); };
+      const as = data => ({ documentName: 'Actor', flags: {}, ...data });
+      assert.deepEqual(labels(ana), []);
+      assert.deepEqual(labels(as({ type: 'bases' })), ['Abrir base']);
+      assert.deepEqual(labels(as({ type: 'simple', flags: { [MODULE_ID]: { stash: true } } })), ['Abrir estoque']);
+      for (const open of [game.t20Toolkit.open, game.t20Toolkit.home.open, game.t20Toolkit.hub.open]) {
+        await open({ actor: ana });
+        await waitFor(() => ana.sheet.rendered, { what: 'a ficha' });
+        await ana.sheet.close();
+      }
+    });
+
+    it('pasta do grupo: quem está na pasta é membro; ligar traz os de antes e desligar não perde ninguém', async () => {
+      const P = await tk('atalhos/grupo-pasta.js'), F = await tk('grupo/pasta.js'), G = await tk('grupo/grupo-actions.js');
+      const old = F.groupFolder(), home = ana.folder?.id ?? null, raw = game.settings.get(MODULE_ID, 'grupo');
+      let folder = null, bia = null;
+      try {
+        if (old) await old.update({ [`flags.${MODULE_ID}.grupo`]: false });
+        // Direto na configuração e sem estoque: nada do grupo de verdade do mundo muda de pasta.
+        await game.settings.set(MODULE_ID, 'grupo', { members: [ana.id] });
+        bia = await makeActor('Novata da Pasta');
+        folder = await Folder.create({ name: '[Teste] Pasta do grupo', type: 'Actor' });
+        await P.linkFolder(folder.id);
+        await waitFor(() => ana.folder?.id === folder.id, { what: 'quem já era membro na pasta' });
+        await bia.update({ folder: folder.id });
+        assert.sameMembers(G.getGroup().members, [ana.id, bia.id], 'arrastar para a pasta põe no grupo');
+        await G.removeMember(bia.id);
+        assert.isNull(bia.folder, 'tirar do grupo tira da pasta');
+        const root = document.createElement('div');
+        root.innerHTML = `<li data-folder-id="${folder.id}"><header class="folder-header"></header></li>`;
+        P.decorateDirectory(root);
+        P.decorateDirectory(root);
+        assert.lengthOf(root.querySelectorAll('.t20tk-gp'), 1, 'redesenhar não duplica');
+        await P.linkFolder('');
+        await waitFor(() => !F.groupFolder() && G.getGroup().members.join() === ana.id, { what: 'os membros salvos sem a pasta' });
+      } finally {
+        await ana.update({ folder: home });
+        await folder?.delete();
+        await bia?.delete();
+        await game.settings.set(MODULE_ID, 'grupo', raw ?? {});
+        if (old) await old.update({ [`flags.${MODULE_ID}.grupo`]: true });
+        await wait(300);
+        await game.settings.set(MODULE_ID, 'grupo', raw ?? {});
+      }
+    });
+
+    it('domínio e negócio são atores: a lista antiga vira ator uma vez, renomear e duplicar valem', async () => {
+      const D = await tk('dominios/dominios-actions.js'), S = await tk('core/actor-store.js');
+      const saved = game.settings.get(MODULE_ID, 'dominios');
+      const mine = () => D.getDomains().filter(d => d.regentId === ana.id);
+      const actorsOf = () => game.actors.filter(a => a.flags?.[MODULE_ID]?.dominio?.regentId === ana.id);
+      try {
+        await game.settings.set(MODULE_ID, 'dominios', { list: [{ id: 'tk-antigo', name: '[Teste] Vale', regentId: ana.id, level: 2, treasury: 7, buildings: ['nao-existe'] }] });
+        assert.lengthOf(mine(), 1, 'antes de converter, a tela já mostra');
+        assert.strictEqual(await D.migrateDomains(), 1);
+        assert.strictEqual(await D.migrateDomains(), 0, 'só uma vez');
+        const [actor] = actorsOf();
+        assert.lengthOf(mine(), 1);
+        assert.include(mine()[0], { id: 'tk-antigo', level: 2, treasury: 7 });
+        assert.deepEqual(actor.flags[MODULE_ID].dominio.buildings, ['nao-existe'], 'nada do que estava salvo se perde');
+        assert.lengthOf(game.settings.get(MODULE_ID, 'dominios').list, 1, 'a lista antiga fica de cópia');
+        assert.strictEqual(actor.getFlag('core', 'sheetClass'), S.SHEET_ID);
+        await actor.update({ name: '[Teste] Vale Novo' });
+        assert.strictEqual(mine()[0].name, '[Teste] Vale Novo');
+        await D.runOp('patch', { id: 'tk-antigo', data: { treasury: 9 } });
+        assert.strictEqual(D.getDomain('tk-antigo').treasury, 9);
+        await actor.clone({}, { save: true });
+        assert.lengthOf(new Set(mine().map(d => d.id)), 2, 'a cópia é outro domínio');
+        await D.runOp('remove', { id: 'tk-antigo' });
+        assert.isNull(D.getDomain('tk-antigo'), 'apagado não volta pela lista antiga');
+      } finally {
+        for (const a of actorsOf()) await a.delete();
+        await game.settings.set(MODULE_ID, 'dominios', saved ?? {});
+      }
+    });
+
+    it('atalhos: botões no mapa, menu do token e rastreador de combate', async () => {
+      const A = await tk('atalhos/atalhos-actions.js'), AR = await tk('atalhos/atalhos-rules.js');
+      const one = { actor: { uuid: 'a' } };
+      assert.lengthOf(AR.batchTargets([one, { actor: { uuid: 'a' } }, { actor: null }, { actor: { uuid: 'b' } }]), 2, 'uma vez por ficha');
+      const keys = [A.SETTING_MAP, A.SETTING_TOKEN, A.SETTING_TRACKER], old = keys.map(k => game.settings.get(MODULE_ID, k));
+      try {
+        for (const k of keys) await game.settings.set(MODULE_ID, k, true);
+        const controls = { tokens: { tools: { select: { order: 1 } } } };
+        assert.strictEqual(A.addMapButtons(controls), 2, 'Painel do Mestre e Encontros');
+        assert.notProperty(controls.tokens.tools, 't20tk-loja');
+        assert.isAbove(controls.tokens.tools['t20tk-mestre'].order, 1);
+        for (const d of AR.DESTINOS) assert.isTrue(game.keybindings.actions.has(`${MODULE_ID}.abrir-${d.id}`), d.id);
+        M.clearHistory();
+        await npc.update({ 'system.attributes.pv.value': 40 });
+        const root = document.createElement('div');
+        root.innerHTML = '<ol class="combat-tracker"></ol>';
+        await waitFor(() => M.historyList().length, { what: 'a mudança no histórico' });
+        A.decorateCombat(root, null);
+        A.decorateCombat(root, null);
+        assert.lengthOf(root.querySelectorAll('.t20tk-trk'), 1, 'redesenhar não duplica');
+        root.querySelector('[data-t20tk-trk="undo"]').click();
+        await waitFor(() => pv(npc) !== 40, { what: 'o Desfazer do rastreador' });
+        const token = tokenOf(npc)?.object;
+        if (token) {
+          const hud = document.createElement('div');
+          hud.innerHTML = '<div class="col left"></div>';
+          A.decorateTokenHud({ object: token }, hud);
+          hud.querySelector('.t20tk-hud-toggle').click();
+          const before = pv(npc), input = hud.querySelector('[data-t20tk-valor]');
+          input.value = '5';
+          input.dispatchEvent(new Event('input'));
+          hud.querySelector('[data-t20tk-hud="dano"]').click();
+          await waitFor(() => pv(npc) === before - 5, { what: 'o dano pelo menu do token' });
+        }
+      } finally { for (const [i, k] of keys.entries()) await game.settings.set(MODULE_ID, k, old[i]); }
     });
   });
 }

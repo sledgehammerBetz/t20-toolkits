@@ -17,7 +17,7 @@ import { MODULE_ID } from '../../constants.js';
 import { planFlag, draftUpdate } from './plan-draft.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { escapeHtml, fold } from '../core/t20.js';
-import { ATTRS, ATTR_LABELS, POINT_COST, stepPoint, validatePoints, parseClassSkills, skillKeyFor, intBonusSkills, attributeRequirements, attributeChoices, attributeFloors, applyFloors } from './creation-rules.js';
+import { ATTRS, ATTR_LABELS, POINT_COST, stepPoint, validatePoints, spendTarget, parseClassSkills, skillKeyFor, intBonusSkills, attributeRequirements, attributeChoices, attributeFloors, applyFloors } from './creation-rules.js';
 import { originPowerData, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
 import { ORIGIN_ITEMS, originItemChoices, weaponOptions, findGear } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, evaluatePower, prerequisiteText } from './planner-rules.js';
@@ -407,7 +407,7 @@ export function renderAttributes(cr, rules, race, age, bonus = {}, ex = {}) {
     : m.fixed ? '' : `<div class="t20tk-ac-points"><button type="button" class="t20tk-ui-button" data-action="rollAttributes">${(vk ? (cr.vDice ?? []).length : rolls.length) ? 'Rolar de novo' : vk ? 'Rolar 7d6' : 'Rolar atributos'}</button></div>`;
   const seg = methodPicker(methods, method, cr);
   const help = {
-    points: `Custo: 1 → 1 ponto, 2 → 2, 3 → 4, 4 → 7. Cada atributo em −1 devolve 1 ponto. Gaste exatamente ${rules.pointBudget}.`,
+    points: `Custo: 1 → 1 ponto, 2 → 2, 3 → 4, 4 → 7. Cada atributo em −1 devolve 1 ponto. Gaste exatamente ${spendTarget(rules.pointBudget)}${spendTarget(rules.pointBudget) < rules.pointBudget ? ` (a mesa dá ${rules.pointBudget}, mas é o máximo que a compra consegue gastar)` : ''}.`,
     roll: 'Role 6 vezes 4d6 (descarta o menor); se a soma dos atributos for menor que 6, o menor é rolado de novo.',
     classic: 'Clássica: 6 vezes 3d6. Personagens mais fracos e desequilibrados.',
     epic: 'Épica: 6 vezes 3d6 (descarta o menor) +6. Personagens mais fortes.',

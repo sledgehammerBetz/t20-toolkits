@@ -7,20 +7,21 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { getTableRules, setTableRules, ATTRIBUTE_METHODS, PLAY_STYLES, stylePatch } from '../core/table-rules.js';
+import { getTableRules, setTableRules, MAX_ORIGINS, ATTRIBUTE_METHODS, PLAY_STYLES, stylePatch } from '../core/table-rules.js';
 import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
 import { SETUP_SETTING, SETUP_OPTIONS, SETUP_STEPS, IMPACT, CREATION_PRESETS, PERFORMANCE_PROFILES, initialDraft, parseOptionValue,
   buildSetupPatch, overallImpact, profileValues, shouldAutoOpen } from '../core/setup-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
-/** Cartão de política: título, texto e opções segmentadas. */
-function policy({ key, title, text, source = '', options, value, gm, impact = null, action = 'setRule' }) {
+/** Cartão de política: título, texto e opções segmentadas. `number` ({ min, max }) aceita também um valor digitado. */
+function policy({ key, title, text, source = '', options, value, gm, impact = null, action = 'setRule', number = null }) {
   return `<section class="t20tk-policy">
     <header><h4>${escapeHtml(title)}</h4>${impactTag(impact)}${source ? `<span class="t20tk-policy-src">${escapeHtml(source)}</span>` : ''}</header>
     ${text ? `<p class="t20tk-bz-note">${text}</p>` : ''}
     <div class="t20tk-policy-opts" role="radiogroup" aria-label="${escapeHtml(title)}">
       ${options.map(o => `<button type="button" data-action="${action}" data-key="${key}" data-value="${escapeHtml(String(o.value))}" data-tone="${o.tone ?? 'neutral'}" aria-pressed="${String(value) === String(o.value)}" ${gm ? '' : 'disabled'}>${escapeHtml(o.label)}</button>`).join('')}
+      ${number ? `<label class="t20tk-policy-num"><span>Outro valor</span><input type="number" data-rulenum="${key}" min="${number.min}" ${number.max ? `max="${number.max}"` : ''} step="1" value="${escapeHtml(String(value))}" aria-label="${escapeHtml(title)}" ${gm ? '' : 'disabled'}></label>` : ''}
     </div>
   </section>`;
 }
@@ -139,7 +140,7 @@ export class RegrasApp extends ApplicationV2 {
       <section class="t20tk-policy"><header><h4>Métodos permitidos</h4><span class="t20tk-policy-src">JdA · Heróis de Arton p. 280</span></header>
         <p class="t20tk-bz-note">Os jogadores escolhem entre os métodos marcados. Valkaria (7d6 distribuídos) ainda não está no Planejador.</p>
         <div class="t20tk-chips">${methods}</div></section>
-      ${policy({ key: 'pointBudget', title: 'Pontos da compra', source: 'Pontos Variados, Heróis p. 281', text: '"Pé no chão": 5 · padrão: 10 · épica: 15.', value: rules.pointBudget, gm,
+      ${policy({ key: 'pointBudget', title: 'Pontos da compra', source: 'Pontos Variados, Heróis p. 281', text: '"Pé no chão": 5 · padrão: 10 · épica: 15. Ou digite quantos pontos a mesa quiser. Cada atributo vai até +4 na compra; tudo em +4 custa 42.', value: rules.pointBudget, gm, number: { min: 0 },
         options: [{ value: 5, label: '5 pontos' }, { value: 10, label: '10 pontos', tone: 'on' }, { value: 15, label: '15 pontos' }] })}
       <p class="t20tk-eyebrow">Raças e devoções</p>
       ${policy({ key: 'openRaces', title: 'Raças Abertas', source: 'Heróis p. 281', text: 'Cada modificador de atributo da raça pode ir para qualquer atributo (sem repetir).', value: rules.openRaces, gm, options: ONOFF })}
@@ -151,12 +152,12 @@ export class RegrasApp extends ApplicationV2 {
       <section class="t20tk-policy"><header><h4>Idade</h4><span class="t20tk-policy-src">JdA p. 108 · Heróis p. 288</span></header>
         <p class="t20tk-bz-note">A idade do Livro Básico vale sempre; marque também a de Heróis de Arton se quiser liberá-la. Cada personagem escolhe a sua na criação, antes dos atributos (ou nenhuma).</p>
         <div class="t20tk-chips">${ages}</div></section>
-      ${policy({ key: 'originsCount', title: 'Origens por personagem', source: 'homebrew', text: 'Quantas origens o personagem escolhe na criação. Cada uma dá seus benefícios e itens.', value: rules.originsCount, gm,
+      ${policy({ key: 'originsCount', title: 'Origens por personagem', source: 'homebrew', text: 'Quantas origens o personagem escolhe na criação. Cada uma dá seus benefícios e itens. Para mais de três, digite o número.', value: rules.originsCount, gm, number: { min: 1, max: MAX_ORIGINS },
         options: [{ value: 1, label: '1 (livro)', tone: 'on' }, { value: 2, label: '2 origens' }, { value: 3, label: '3 origens' }] })}
       ${policy({ key: 'customOrigins', title: 'Origem própria', source: 'JdA p. 95', text: 'O jogador pode criar a própria origem no Planejador: nome, dois benefícios (perícias, poderes ou um poder único inventado) e itens. Tudo combinado com o mestre.', value: rules.customOrigins, gm, options: ONOFF })}
       ${policy({ key: 'customCreations', title: 'Criações próprias', source: 'homebrew', text: 'Como a origem própria, para o resto: o jogador pode criar a própria raça (nome, modificadores e habilidades), divindade, poderes e itens no Planejador. Tudo combinado com o mestre.', value: rules.customCreations, gm, options: ONOFF })}
       ${policy({ key: 'startLevel', title: 'Nível inicial da campanha', source: 'JdA p. 140, Tabela 3-1', text: 'Em que nível os personagens começam. O dinheiro inicial segue a Tabela 3-1 (1º nível: 4d6; 2º: T$ 300; 5º: T$ 2.000...). A idade pode somar níveis a isso. A criação monta o 1º nível; os outros, o Planejador aplica nível a nível.', value: rules.startLevel, gm,
-        options: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20].map(n => ({ value: n, label: n === 1 ? '1º (livro)' : `${n}º`, tone: n === 1 ? 'on' : undefined })) })}
+        options: Array.from({ length: 20 }, (_, i) => i + 1).map(n => ({ value: n, label: n === 1 ? '1º (livro)' : `${n}º`, tone: n === 1 ? 'on' : undefined })) })}
       <p class="t20tk-eyebrow">Progressão</p>
       ${policy({ key: 'distinctions', title: 'Distinções', source: 'Heróis cap. 2', text: 'Os poderes de distinção aparecem como opção ao escolher poderes no Planejador. A admissão é combinada com o mestre.', value: rules.distinctions, gm, options: ONOFF })}
       ${policy({ key: 'oldDistinctions', title: 'Distinções da edição original', source: 'Tormenta20: Distinções', text: 'O compêndio do sistema traz os poderes de distinção da edição anterior ao Jogo do Ano. Quando a versão atual da mesma distinção está nos compêndios do mundo (Heróis, Deuses e outros), o Planejador mostra só ela. Ligado, mostra as <b>duas</b>, para a mesa que prefere as regras antigas. Distinções sem versão atual aparecem sempre.', value: rules.oldDistinctions, gm, options: ONOFF })}
@@ -256,6 +257,7 @@ export class RegrasApp extends ApplicationV2 {
       ${autoPolicy('powerAutomation')}
       ${autoPolicy('directUse')}
       ${autoPolicy('grimorioGuard')}
+      ${autoPolicy('grimorioPerda')}
       <p class="t20tk-bz-note">As mudanças valem na hora para todo o mundo. Personagens já criados não mudam. Passe o mouse na etiqueta de impacto para ver o porquê.</p>
     </div>`;
     // Figma "Regras da mesa": as regras à esquerda; o painel explica o impacto e abre a Configuração guiada.
@@ -269,6 +271,16 @@ export class RegrasApp extends ApplicationV2 {
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
+
+  _onRender() {
+    for (const input of this.element.querySelectorAll('[data-rulenum]')) {
+      input.addEventListener('change', () => {
+        // Campo vazio não muda a regra: volta o valor atual.
+        if (input.value.trim() === '' || !Number.isFinite(input.valueAsNumber)) { this.render(); return; }
+        this.#save({ [input.dataset.rulenum]: input.valueAsNumber });
+      });
+    }
+  }
 
   async #save(patch) {
     if (!game.user?.isGM) return;

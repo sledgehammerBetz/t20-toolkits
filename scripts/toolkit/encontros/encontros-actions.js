@@ -5,6 +5,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { fold, escapeHtml } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { readPack, writePack } from '../core/pack-cache.js';
 import { postCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
@@ -132,9 +133,9 @@ function subtypeLabels(raca) {
 
 /** Filtro da lista: { text, ndMin, ndMax, role, tipo, source, env, subtipo }. */
 export function filterThreats(list, f = {}) {
-  const text = fold(f.text);
+  const words = searchWords(f.text);
   const lo = ndValue(f.ndMin) ?? 0, hi = ndValue(f.ndMax) ?? 99;
-  return list.filter(t => {
+  const hits = list.filter(t => {
     const v = ndValue(t.nd);
     if (v === null ? f.ndMin || f.ndMax : v < lo || v > hi) return false;
     if (f.role && (t.role || 'sem') !== f.role) return false;
@@ -142,8 +143,9 @@ export function filterThreats(list, f = {}) {
     if (f.source && t.source !== f.source) return false;
     if (f.env && !fitsEnvironment(t, f.env)) return false;
     if (f.subtipo && !(t.subtypes ?? []).includes(f.subtipo)) return false;
-    return !text || t.key.includes(text);
+    return matchesWords(words, t.key);
   });
+  return sortByRelevance(hits, f.text);
 }
 
 /* ---------- resumo do encontro ---------- */

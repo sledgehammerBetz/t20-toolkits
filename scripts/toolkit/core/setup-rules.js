@@ -64,7 +64,10 @@ export const SETUP_OPTIONS = Object.freeze([
   { key: 'grimorioGuard', store: 'setting', setting: 'grimorioGuard', group: 'auto', default: 'warn', light: 'warn', impact: 'baixo',
     title: 'Grimório: magia não memorizada', why: 'Só confere quando um Mago lança uma magia.',
     text: 'O que acontece quando um Mago tenta lançar uma magia arcana que não memorizou hoje.',
-    options: [{ value: 'off', label: 'Nada', tone: 'off' }, { value: 'warn', label: 'Perguntar', tone: 'on' }, { value: 'block', label: 'Impedir' }] }
+    options: [{ value: 'off', label: 'Nada', tone: 'off' }, { value: 'warn', label: 'Perguntar', tone: 'on' }, { value: 'block', label: 'Impedir' }] },
+  { key: 'grimorioPerda', store: 'setting', setting: 'grimorioPerda', group: 'auto', default: true, light: true, impact: 'baixo',
+    title: 'Grimório: perda do item', why: 'Só confere quando um Mago estuda.',
+    text: 'O Mago que perdeu o grimório, ou teve o grimório destruído, não troca as magias memorizadas até recuperá-lo (uma semana e T$ 100, JdA p. 37).', options: ONOFF }
 ].map(o => Object.freeze(o)));
 
 /** Perfis de desempenho: preenchem as opções de jogo de uma vez. */

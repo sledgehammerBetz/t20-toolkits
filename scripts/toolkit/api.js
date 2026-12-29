@@ -61,6 +61,17 @@ const opener = (path, name) => async (opts = {}) => {
   return (await load(path))[name](o);
 };
 
+/** Abre a ficha, onde ficam os botões das ferramentas: a do ator dado, a do token selecionado ou a do personagem do usuário. */
+async function openSheet({ actor = null } = {}) {
+  const a = actor != null ? resolveActor(actor) : globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
+  if (!a) {
+    ui.notifications.info('T20 Toolkit: as ferramentas ficam nos botões da ficha do personagem e na aba Atores; as do mestre, nos Controles de token.');
+    return null;
+  }
+  a.sheet.render(true);
+  return a.sheet;
+}
+
 /* ---------- carteira ---------- */
 
 const W = './core/wallet.js';
@@ -318,6 +329,15 @@ const missasAtivas = async ref => (await load(MIS)).missaEffects(resolveActor(re
 const missasCompartilhar = async ref => (await load(MIS)).compartilhar(resolveActor(ref));
 const missasEventos = async () => Object.entries((await load(MIR)).MISSA_EVENTS).map(([nome, quando]) => ({ gancho: `t20Toolkit.${nome}`, quando }));
 
+const PAL = './amigo/amigo-actions.js';
+const amigoLista = async ref => {
+  const m = await load(PAL), trainer = resolveActor(ref);
+  return m.friendsOf(trainer).map(f => { const s = m.friendState(f, trainer); return { id: f.id, nome: f.name, tipo: s.data.tipo, parceiro: s.data.parceiro, nivelParceiro: s.partner, truques: s.known.map(k => k.item.name), vagas: s.slots.left }; });
+};
+const amigoAprender = async (ref, truque) => (await load(PAL)).learnTrick(resolveActor(ref), truque);
+const amigoDirecionar = async (ref, { ataque = false } = {}) => (await load(PAL)).direct(resolveActor(ref), { attack: ataque });
+const amigoAtualizar = async ref => (await load(PAL)).syncFriend(resolveActor(ref));
+
 const TMP = './core/temporarios.js';
 const tmpConceder = async (ref, fonte = {}) => (await load(TMP)).grantTemp(owned(resolveActor(ref)), fonte);
 const tmpFontes = async ref => (await load(TMP)).tempSources(resolveActor(ref));
@@ -488,13 +508,13 @@ export function apiEntries(base = {}) {
   const b = base;
   return [
     ['version', MODULE_VERSION, 'Versão do módulo.'],
-    ['features', b.features, 'Ferramentas do painel (somente leitura).'],
+    ['features', b.features, 'Catálogo das ferramentas (somente leitura).'],
     ['help', null, 'Lista no console tudo o que a API faz; devolve a lista.'],
     ['actor', resolveActor, 'actor(ref?) → ficha por nome, id, UUID ou token; sem nada, o token selecionado.'],
 
-    ['open', opener('./home/home-app.js', 'openHome'), 'open({ actor? }) abre o Início do Toolkit.'],
-    ['home.open', opener('./home/home-app.js', 'openHome'), 'Abre o Início.'],
-    ['hub.open', b.openToolkitHub, 'Abre o painel antigo de ferramentas.'],
+    ['open', openSheet, 'open({ actor? }) abre a ficha, onde ficam os botões das ferramentas.'],
+    ['home.open', openSheet, 'O mesmo que open (nome antigo).'],
+    ['hub.open', openSheet, 'O mesmo que open (nome antigo).'],
     ['planner.open', opener('./planner/planner-app.js', 'openPlanner'), 'Planejador de criação e níveis.'],
     ['leveler.open', opener('./planner/planner-app.js', 'openPlanner'), 'O mesmo que planner.open.'],
     ['planner.duplicados', async actor => (await load('./planner/duplicates.js')).removeDuplicates(resolveActor(actor)), 'duplicados(actor?) acha poderes e magias repetidos na ficha, mostra a lista e remove as cópias se você confirmar.'],
@@ -504,6 +524,7 @@ export function apiEntries(base = {}) {
     ['buscador.invalidate', b.reloadCompendiums, 'Relê os compêndios de magias.'],
     ['grimorio.open', opener('./grimorio/grimorio-app.js', 'openGrimorio'), 'Grimório do Mago.'],
     ['grimorio.read', actor => b.readGrimorio(resolveActor(actor)), 'read(actor?) → estado do Grimório.'],
+    ['grimorio.situacao', async actor => (await load('./grimorio/grimorio-state.js')).grimorioState(resolveActor(actor)), 'situacao(actor?) → nunca, ok, danificado, destruido ou perdido: o item de grimório no inventário.'],
     ['escriba.open', opener('./escriba/escriba-app.js', 'openEscriba'), 'Escriba Arcano.'],
     ['usurpador.open', opener('./usurpador/usurpador-app.js', 'openUsurpador'), 'Usurpador.'],
 
@@ -537,6 +558,11 @@ export function apiEntries(base = {}) {
     ['missas.compartilhar', missasCompartilhar, 'compartilhar(actor?) usa o poder de Compartilhar Milagre por 1 rodada.'],
     ['missas.desfazer', call(MIS, 'undoMissa'), 'desfazer(messageId) desfaz a Missa do cartão (efeitos, PV/PM temporários e T$).'],
     ['missas.eventos', missasEventos, 'eventos() → ganchos t20Toolkit.* das Missas.'],
+    ['amigo.open', opener('./amigo/amigo-app.js', 'openAmigo'), 'Melhor Amigo do Treinador.'],
+    ['amigo.lista', amigoLista, 'lista(treinador?) → melhores amigos ligados: [{ id, nome, tipo, parceiro, nivelParceiro, truques, vagas }].'],
+    ['amigo.aprender', amigoAprender, "aprender(amigo, 'sopro') ensina um truque (pergunta a escolha, se houver)."],
+    ['amigo.direcionar', amigoDirecionar, 'direcionar(amigo, { ataque? }) gasta 2 PM do treinador e soma o Carisma dele no próximo teste do amigo.'],
+    ['amigo.atualizar', amigoAtualizar, 'atualizar(amigo) refaz nível, Defesa, CDs e o bônus de parceiro pelo treinador.'],
     ['golpe.list', golpeList, 'list(actor?) → golpes pessoais da ficha com a construção.'],
     ['engenhocas.open', opener('./engenhocas/engenhocas-app.js', 'openEngenhocas'), 'Engenhocas ({ actor, view: oficina|bancada|aparatos }).'],
     ['engenhocas.list', engenhocaList, 'list(actor?) → engenhocas da ficha.'],
@@ -701,11 +727,11 @@ export function apiEntries(base = {}) {
     ['mestre.combate', call(MS, 'combatLog'), 'combate() → registro do combate atual: dano sofrido e causado, curas, PM e quedas por personagem.'],
     ['mestre.eventos', msEventos, 'eventos() → ganchos t20Toolkit.* desta fase (queueAdded, queueRun, batchApplied, combatSummary, undone).'],
 
-    ['bases.open', opener('./bases/bases-app.js', 'openBases'), 'Bases.'],
+    ['bases.open', opener('./bases/bases-app.js', 'openBases'), 'open({ baseId?, nova? }) → ficha da base; nova: true cria uma.'],
     ['bases.list', basesList, 'list() → bases que você enxerga.'],
-    ['negocios.open', opener('./negocios/negocios-app.js', 'openNegocios'), 'Negócios.'],
+    ['negocios.open', opener('./negocios/negocios-app.js', 'openNegocios'), 'open({ id?, nova? }) → ficha do negócio; nova: true abre um novo.'],
     ['negocios.list', negociosList, 'list(actor?) → negócios (de um personagem, se passar).'],
-    ['dominios.open', opener('./dominios/dominios-app.js', 'openDominios'), 'Domínios.'],
+    ['dominios.open', opener('./dominios/dominios-app.js', 'openDominios'), 'open({ id?, nova? }) → ficha do domínio; nova: true funda um novo.'],
     ['dominios.list', dominiosList, 'list() → domínios do mundo.'],
 
     ['regras.open', b.openRegras, 'Regras da mesa.', true],
@@ -716,8 +742,8 @@ export function apiEntries(base = {}) {
     ['theme.get', b.getToolkitTheme, 'Tema atual.'],
     ['theme.set', b.setToolkitTheme, "set('light'|'dark'|'foundry')."],
     ['theme.preset', b.getToolkitPreset, 'preset() → preset de cores atual.'],
-    ['theme.setPreset', b.setToolkitPreset, "setPreset('rubro'|'arcano'|…) → troca o preset de cores (só seu)."],
-    ['theme.panel', b.openAppearance, 'Painel Aparência (cores e modo).'],
+    ['theme.setPreset', b.setToolkitPreset, "setPreset('tormenta20'|'foundry'|'fim'|…|'minha') → troca a cor (só sua); 'minha' é a Minha paleta."],
+    ['theme.panel', b.openAppearance, 'Painel Aparência (cores, cabeçalho e modo).'],
     ['report', b.openReport, 'Relatar problema da beta.'],
     ['diagnostics', b.diagnostics, 'diagnostics() → versões, módulos e erros recentes.'],
     ['errors', b.errorLog, 'errors() → erros recentes do Toolkit.']

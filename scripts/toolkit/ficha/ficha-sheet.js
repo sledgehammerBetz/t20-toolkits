@@ -9,6 +9,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { originTag } from '../planner/origin-tags.js';
 import { fold, escapeHtml } from '../core/t20.js';
+import { searchWords, matchesWords } from '../core/search.js';
 import {
   normalizeLayout, DEFAULT_LAYOUT, setBlockMode, setBlockHost, moveBlock, NO_FOLDER, powerFolder, POWER_TYPES,
   folderName, renameFolder, removeFolder, parseQuick, applyQuick, quickText, spellPlan, effectDuration
@@ -17,8 +18,10 @@ import { fichaHTML } from './ficha-view.js';
 import { duplicateCount, removeDuplicates } from '../planner/duplicates.js';
 import {
   TOOLKIT_PRESETS, getToolkitTheme, getToolkitPreset, getToolkitThemeChoice, setToolkitPreset, setToolkitTheme,
-  paintTheme, openAppearance
+  MY_PRESET, getMyPalette, presetDrawing, paintTheme
 } from '../ui/theme-controller.js';
+import { getHeader, setHeaderDrawing } from '../ui/cabecalho.js';
+import { swatchColors } from '../ui/appearance-app.js';
 
 import { toolkitDialog } from '../ui/dialog.js';
 import { captureState, restoreState } from '../ui/render.js';
@@ -266,7 +269,11 @@ export function makeFichaSheet(Base) {
         usesBlock: setting(SETTING_USES, 'avisar') === 'bloquear' && !game.user.isGM,
         spell: item => this._fcSpell(item, spells),
         open: this._fcOpen,
-        panel: { presets: TOOLKIT_PRESETS.filter(p => p.group === 'base'), preset: getToolkitPreset(), mode: getToolkitThemeChoice() || 'foundry', open: this._fcPanel }
+        headerActor: this.actor, header: getHeader(), drawing: presetDrawing(),
+        panel: {
+          presets: TOOLKIT_PRESETS.map(p => ({ ...p, colors: swatchColors(p.id, ['bg-surface', 'accent']) })), preset: getToolkitPreset(),
+          mode: getToolkitThemeChoice() || 'foundry', open: this._fcPanel, header: getHeader(), drawing: presetDrawing()
+        }
       };
       const html = $(fichaHTML(data, ctx));
       this.form = html.filter((_i, el) => el instanceof HTMLFormElement)[0] ?? html.find('form')[0];
@@ -457,15 +464,21 @@ export function makeFichaSheet(Base) {
     }
 
     _fcApplyFilter(root) {
-      const q = fold(this._fcFilter.trim());
+      const words = searchWords(this._fcFilter);
+      let total = 0;
       for (const g of root.querySelectorAll('[data-fc-block="poderes"] .t20tk-fc-group')) {
         let shown = 0;
         for (const row of g.querySelectorAll('.t20tk-fc-row')) {
-          const ok = !q || fold(row.dataset.fcName).includes(q);
+          const ok = matchesWords(words, fold(row.dataset.fcName));
           row.hidden = !ok; if (ok) shown++;
         }
-        g.hidden = !!q && !shown;
+        g.hidden = !!words.length && !shown;
+        total += shown;
       }
+      // Durante a busca, os grupos recolhidos abrem (só na tela: a escolha de recolher fica guardada).
+      root.querySelector('[data-fc-block="poderes"] .t20tk-fc-groups')?.classList.toggle('is-filtering', !!words.length);
+      const none = root.querySelector('[data-fc-none]');
+      if (none) none.hidden = !words.length || total > 0;
     }
 
     async _fcOnClick(ev) {
@@ -550,8 +563,11 @@ export function makeFichaSheet(Base) {
           return this.render();
         }
         case 'panel-close': return this._fcTogglePanel(false);
-        case 'preset': await setToolkitPreset(el.dataset.t20Preset); paintTheme(getToolkitTheme()); return;
-        case 'appearance': return openAppearance();
+        case 'preset':
+          if (el.dataset.t20Preset === MY_PRESET && !getMyPalette()) return this._fcPalette();
+          await setToolkitPreset(el.dataset.t20Preset); paintTheme(getToolkitTheme()); return;
+        case 'palette': return this._fcPalette();
+        case 'header-image': return (await import('../ui/cabecalho-app.js')).openHeaderImage({ actor: this.actor });
         case 'mode': await setToolkitTheme(el.dataset.t20Mode); paintTheme(getToolkitTheme()); return;
         case 'block-up':
         case 'block-down': {
@@ -584,8 +600,15 @@ export function makeFichaSheet(Base) {
       }
     }
 
+    async _fcPalette() { return (await import('../ui/paleta-app.js')).openPalette({ actor: this.actor }); }
+
     async _fcOnChange(ev) {
       const el = ev.target;
+      if (el.dataset?.fc === 'header-drawing') {
+        ev.stopPropagation();
+        if (el.value) { await setHeaderDrawing(el.value); paintTheme(getToolkitTheme()); }
+        return;
+      }
       if (el.dataset?.fc !== 'block-host') return;
       ev.stopPropagation();
       await saveFichaLayout(this.actor.id, setBlockHost(this._fcLayout(), el.closest('[data-fc-lblock]').dataset.fcLblock, el.value));

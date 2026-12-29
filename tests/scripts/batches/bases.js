@@ -32,6 +32,63 @@ export function basesBatch(context) {
       await cleanup();
     });
 
+    it('clicar na base abre a ficha dela no Toolkit, como domínio e negócio; Ficha do sistema abre a do sistema', async () => {
+      const base = await Actor.create({ name: '[Teste] Base do clique', type: 'bases' });
+      const app = () => foundry.applications.instances.get(`t20tk-bases-${base.id}`);
+      try {
+        await base.sheet.render(true);
+        await waitFor(() => app()?.rendered && app().base?.id === base.id, { what: 'a tela da base' });
+        app().element.querySelector('[data-action="placeSystem"]').click();
+        await waitFor(() => Object.values(base.apps).some(a => a.rendered && a.constructor.name.includes('Bases')), { what: 'a ficha do sistema' });
+      } finally {
+        await app()?.close();
+        for (const a of Object.values(base.apps)) await a.close();
+        await base.delete();
+      }
+    });
+
+    it('Criar ator: a janela oferece Base, Negócio e Domínio, e o ator novo vira a base', async () => {
+      Actor.implementation.createDialog({ name: '[Teste] Pela janela' }).catch(() => null);
+      const select = await waitFor(() => document.querySelector('dialog option[data-lugar="negocio"], .application option[data-lugar="negocio"]')?.closest('select'), { what: 'as opções na janela' });
+      assert.deepEqual([...select.options].filter(o => o.dataset.lugar).map(o => o.dataset.lugar), ['bases', 'negocio', 'dominio']);
+      select.selectedIndex = [...select.options].findIndex(o => o.dataset.lugar === 'negocio');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      const form = select.closest('form');
+      assert.match(form.querySelector('[name="name"]').placeholder, /^Negócio( \(\d+\))?$/, 'nome padrão');
+      form.querySelector('[name="name"]').value = '[Teste] Pela janela';
+      form.querySelector('button[data-action="ok"], button[type="submit"]').click();
+      const made = await waitFor(() => game.actors.getName('[Teste] Pela janela'), { what: 'o ator' });
+      try {
+        assert.equal(made.type, 'simple');
+        assert.equal(made.getFlag('t20-toolkit', 'novo'), 'negocio');
+        const app = await waitFor(() => { const a = foundry.applications.instances.get(`t20tk-negocios-${made.id}`); return a?.rendered && a; }, { what: 'a ficha abrir' });
+        assert.ok(app.element.querySelector('[data-action="create"]'));
+        await app.close();
+      } finally { await made.delete(); }
+      const base = await Actor.create({ name: '[Teste] Rascunho', type: 'bases', flags: { 't20-toolkit': { novo: 'bases' } } });
+      assert.notInclude(A.visibleBases().map(b => b.id), base.id, 'incompleta não conta como base');
+      await A.runOp('create', { draftId: base.id, name: base.name, tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
+      assert.isUndefined(base.getFlag('t20-toolkit', 'novo'));
+      assert.equal(base.system.porte, 'bas');
+    });
+
+    it('exportar e importar: a base volta com cômodos, residentes pelo nome e os nomes anotados', async () => {
+      const L = await tk('lugares/vinculos.js');
+      const r = await A.runOp('create', { name: '[Teste] Viagem', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
+      const base = game.actors.get(r.baseId);
+      await A.runOp('buildRoom', { baseId: base.id, comodo: 'suite', free: true });
+      await L.syncLinks(base);
+      assert.equal(base.getFlag('t20-toolkit', 'vinculos').pessoas[nobre.id], nobre.name);
+      // Como se viesse de outro mundo: o id do residente não existe aqui.
+      const file = JSON.parse(JSON.stringify(base.toCompendium(null)).replaceAll(nobre.id, 'idDeOutroMundo00'));
+      file.flags['t20-toolkit'].vinculos.mundo = 'outro';
+      const copy = await L.importPlace(JSON.stringify(file));
+      assert.notEqual(copy.id, base.id);
+      assert.deepEqual(A.residentIds(copy), [nobre.id], 'residente achado pelo nome');
+      assert.equal(copy.items.filter(i => i.type === 'comodo').length, 1);
+      assert.lengthOf(L.missingLinks(copy), 0);
+    });
+
     /* ---------- regras ---------- */
 
     it('Tabela 3-6 bate com o sistema (manutenção e cômodos por porte)', () => {
@@ -242,21 +299,20 @@ export function basesBatch(context) {
       assert.lengthOf(RR.waitingRolls(), 0);
     });
 
-    it('janela: visão geral, cômodos, mobílias e nova base', async () => {
+    it('janela: visão geral, cômodos, mobílias e, à parte, nova base', async () => {
       const r = await A.runOp('create', { name: '[Teste] Janela', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
       const app = await openApp(() => game.t20Toolkit.bases.open({ actor: nobre, baseId: r.baseId }), { selector: '.t20tk-bases' });
       assert.ok(app.element.querySelector('.t20tk-metric'));
-      for (const view of ['comodos', 'mobilias', 'nova']) {
+      for (const view of ['mobilias', 'comodos']) {
         app.element.querySelector(`[data-action="view"][data-view="${view}"]`).click();
         await wait(200);
         assert.equal(app.ui.view, view);
       }
-      assert.ok(app.element.querySelector('[data-action="create"]'));
-      app.ui.view = 'comodos';
-      await app.render();
-      await wait(150);
       assert.isAtLeast(app.element.querySelectorAll('[data-action="build"]').length, 41);
       await app.close();
+      const nova = await openApp(() => game.t20Toolkit.bases.open({ nova: true }), { selector: '.t20tk-bases' });
+      assert.ok(nova.element.querySelector('[data-action="create"]'));
+      await nova.close();
     });
   });
 }

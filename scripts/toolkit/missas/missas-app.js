@@ -69,7 +69,7 @@ export class MissasApp extends ApplicationV2 {
 
   async _renderHTML() {
     const frame = { tool: 'missas', extra: 't20tk-eng t20tk-golpe t20tk-missas', actor: this.actor, who: '', eyebrow: 'Clérigo', title: 'Celebrar Missa', subtitle: 'Uma hora de cerimônia. Os efeitos valem até o fim do dia para quem esteve presente.' };
-    if (!this.actor) return toolFrame(frame, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha do celebrante (botão Toolkit).</p></div>');
+    if (!this.actor) return toolFrame(frame, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha do celebrante.</p></div>');
     const info = this.info;
     const known = info.known.filter(k => k.known);
     if (!known.length && !game.user.isGM) return toolFrame(frame, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">A ficha não tem nenhum poder de Missa (Clérigo: Missa: Bênção da Vida, Chamado às Armas…). Adicione o poder e volte aqui.</p></div>');

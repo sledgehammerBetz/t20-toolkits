@@ -13,6 +13,7 @@ import { intensity, maxHeroPoints, reputationTier, MOTIVATIONS } from '../dragao
 import { getTableRules } from '../core/table-rules.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { actorLevel, escapeHtml, fold } from '../core/t20.js';
+import { searchWords, matchesWords } from '../core/search.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -25,6 +26,7 @@ import { ROLL_MODES } from './teste-rules.js';
 import { VITALS_MODES, vitalsView, normalizeVitals } from './entrega-rules.js';
 import { getBooks, setBooks, availableBooks } from './tesouro-livros.js';
 import { TreasureSteps } from './tesouro-passo.js';
+import { groupFolder } from './pasta.js';
 import {
   getGroup, setGroup, groupMembers, getStash, createStash, addMember, removeMember, playerCharacters, isMember,
   memberCard, skillTable, actorBonds, saveBond, groupLevel, stash, splitCoins, requestSplit, rollTreasure, postTreasure, deliverTreasure, entryLabel,
@@ -213,6 +215,13 @@ export class GrupoApp extends ApplicationV2 {
     }, content);
   }
 
+  #folderOptions() {
+    const now = groupFolder()?.id ?? '';
+    const list = game.folders.filter(f => f.type === 'Actor').sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    return [['', 'Nenhuma'], ...list.map(f => [f.id, f.name]), ...(now ? [] : [['nova', 'Criar uma pasta nova']])]
+      .map(([id, name]) => `<option value="${id}" ${id === now ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
+  }
+
   #renderMembers(group, members) {
     const gm = !!game.user?.isGM;
     const gmBar = gm ? `<details class="t20tk-gr-config"${members.length ? '' : ' open'}><summary>${ico('gear')}Configurar grupo e ações do mestre</summary><section class="t20tk-fab-section t20tk-gr-gm" data-grupo-settings>
@@ -220,7 +229,9 @@ export class GrupoApp extends ApplicationV2 {
         <label class="t20tk-pl-field">Nome do grupo <input type="text" name="name" value="${escapeHtml(group.name)}"></label>
         <label class="t20tk-pl-field">PV e PM dos colegas <select name="vitals">${VITALS_MODES.map(m => `<option value="${m.value}" ${m.value === group.vitals ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
         <label class="t20tk-pl-field">Entrega entre jogadores <select name="confirmGive"><option value="false" ${group.confirmGive ? '' : 'selected'}>Direta</option><option value="true" ${group.confirmGive ? 'selected' : ''}>Quem recebe aceita</option></select></label>
+        <label class="t20tk-pl-field">Pasta do grupo na aba Atores <select name="folder">${this.#folderOptions()}</select></label>
       </div>
+      <p class="t20tk-bz-note">Com uma pasta, os personagens dentro dela são os membros: arraste para dentro ou para fora. Ao escolher, quem já está no grupo e o estoque vão para ela.</p>
       <p class="t20tk-bz-note">O jogador vê tudo da própria ficha; a escolha vale para as fichas dos colegas. Com aceite, nada sai da ficha até quem recebe clicar em Aceitar no chat.</p>
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="addPlayers"><i class="fa-solid fa-user-plus" inert></i> Adicionar os personagens dos jogadores</button>
@@ -228,6 +239,7 @@ export class GrupoApp extends ApplicationV2 {
       </div>
       <div class="t20tk-loja-drop" data-grupo-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste personagens para cá</div>
     </section>${members.length ? this.#renderGmTools(members) : ''}</details>` : '';
+    // Os lugares do grupo abrem daqui, cada um na janela dele.
     if (!members.length) return `<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">${gm ? 'Nenhum personagem no grupo. Adicione os personagens dos jogadores ou arraste fichas.' : 'O mestre ainda não montou o grupo.'}</p></div>${gmBar}`;
     const cards = members.map(m => portraitHTML(m, memberCard(m), { self: this.actor?.id === m.id, mode: group.vitals, gm }));
     const level = groupLevel(members);
@@ -588,8 +600,8 @@ export class GrupoApp extends ApplicationV2 {
     // Busca de perícia: só esconde linhas, sem redesenhar (mantém o foco no campo).
     const search = el.querySelector('input[name="skillSearch"]');
     const applySearch = () => {
-      const q = fold(this.ui.skillSearch ?? '').trim();
-      el.querySelectorAll('.t20tk-gr-table tbody tr[data-label]').forEach(tr => { tr.hidden = !!q && !tr.dataset.label.includes(q); });
+      const words = searchWords(this.ui.skillSearch);
+      el.querySelectorAll('.t20tk-gr-table tbody tr[data-label]').forEach(tr => { tr.hidden = !matchesWords(words, tr.dataset.label); });
     };
     search?.addEventListener('input', ev => { this.ui.skillSearch = ev.target.value; applySearch(); });
     applySearch();
@@ -621,6 +633,7 @@ export class GrupoApp extends ApplicationV2 {
     el.querySelector('[data-grupo-settings]')?.addEventListener('change', async ev => {
       if (ev.target.name === 'name') await setGroup({ name: ev.target.value });
       else if (ev.target.name === 'vitals') await setGroup({ vitals: ev.target.value });
+      else if (ev.target.name === 'folder') await this.#run(async () => (await import('../atalhos/grupo-pasta.js')).linkFolder(ev.target.value));
       else if (ev.target.name === 'confirmGive') await setGroup({ confirmGive: ev.target.value === 'true' });
     });
     el.querySelectorAll('[data-grupo-treasure]').forEach(box => box.addEventListener('change', ev => {

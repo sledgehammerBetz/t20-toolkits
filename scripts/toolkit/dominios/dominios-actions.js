@@ -1,6 +1,6 @@
 /**
  * Domínios — dados e ações no Foundry (Heróis de Arton, p. 314–327).
- * Os domínios ficam na configuração de mundo `dominios` ({ list: [...] }); só o mestre grava, os jogadores pedem
+ * Cada domínio é um ator, como as bases (core/actor-store.js); só o mestre grava, os jogadores pedem
  * pelo socket. Testes são rolados por quem pede (com o modificador de domínio e os conselheiros) e o resultado
  * vai junto. Rolagens de efeitos (impostos, eventos, perdas) são feitas aqui; os testes automáticos passam
  * `rolls` para fixar os valores.
@@ -12,6 +12,7 @@ import { actorLevel, hasPower } from '../core/t20.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { registerStructureProvider, syncStructures, sumChanges } from '../core/structures.js';
+import { actorStore } from '../core/actor-store.js';
 import { postCard } from '../ui/chat.js';
 import { rollAsOwner } from '../core/remote-roll.js';
 import { pay, receive, canPay, walletOf, whoOf } from '../negocios/negocios-actions.js';
@@ -27,21 +28,35 @@ export const SETTING = 'dominios';
 export function registerDominiosSetting() {
   game.settings.register(MODULE_ID, SETTING, {
     name: 'Domínios', hint: 'Domínios dos regentes (janela Domínios do Toolkit).',
-    scope: 'world', config: false, type: Object, default: {},
-    onChange: () => { for (const app of foundry.applications.instances.values()) if (app.id === 't20tk-dominios' && app.rendered) app.render(); }
+    scope: 'world', config: false, type: Object, default: {}, onChange: () => refresh()
   });
   registerGmAction('dominios.op', ({ op, payload }, user) => runOp(op, payload, user));
 }
 
 /* ---------- leitura ---------- */
 
-export const getDomains = () => {
-  let raw;
-  try { raw = game.settings.get(MODULE_ID, SETTING); } catch { raw = {}; }
-  return (Array.isArray(raw?.list) ? raw.list : []).map(normalizeDomain).filter(d => d.id);
-};
+const refresh = () => { for (const app of foundry.applications.instances.values()) if (app.id?.startsWith?.('t20tk-dominios') && app.rendered) app.render(); };
+let syncTimer = null;
+const store = actorStore({
+  flag: 'dominio', setting: SETTING, normalize: normalizeDomain, img: 'icons/svg/castle.svg', label: 'Domínios',
+  open: id => game.t20Toolkit.dominios.open({ id }),
+  onChange: gone => {
+    refresh();
+    if (!isActiveGM()) return;
+    if (gone) { syncDomains(domainPeople(gone)).catch(logError); return; }
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncDomains().catch(logError), 300);
+  }
+});
+const logError = e => console.error('[T20 Toolkit] Domínios:', e);
+
+export const migrateDomains = store.migrate;
+/** O ator do domínio (retrato, permissão, exportação). */
+export const domainActor = store.actorOf;
+/** Os que o usuário pode ver, pela permissão do ator; para o mestre, todos. */
+export const getDomains = store.visible;
 export const getDomain = id => getDomains().find(d => d.id === id) ?? null;
-async function saveDomains(list) { return game.settings.set(MODULE_ID, SETTING, { list: list.map(normalizeDomain) }); }
+const saveDomains = store.save;
 async function patchDomain(id, fn) {
   const list = getDomains();
   const i = list.findIndex(d => d.id === id);
@@ -129,7 +144,8 @@ const OPS = {
    * Novo domínio: T$ 5.000 + Nobreza CD 20 (paga na falha). O mestre pode criar sem custo um domínio conquistado
    * com as estatísticas que quiser (`free` com `level`, `corte`, `popularity`, `treasury`).
    */
-  async create({ name, regentId, terrain = 'planicie', river = false, mystic = false, mysticElement = false, racial = false, coexistsWith = null, success = true, payer = null, free = false, level = 1, corte = 'inexistente', popularity = 2, treasury = 0 }, user) {
+  async create({ name, regentId, terrain = 'planicie', river = false, mystic = false, mysticElement = false, racial = false, coexistsWith = null, success = true, payer = null, free = false, level = 1, corte = 'inexistente', popularity = 2, treasury = 0, draftId = null }, user) {
+    if (draftId) store.draft(draftId);
     const regent = game.actors.get(regentId);
     if (regent?.type !== 'character') throw new Error('Escolha o personagem regente.');
     if (!user.isGM && !regent.testUserPermission(user, 'OWNER')) throw new Error('Você só cria domínios para os seus personagens.');
@@ -141,7 +157,8 @@ const OPS = {
       id: foundry.utils.randomID(), name, regentId, terrain, river, mystic, mysticElement, racial, coexistsWith,
       level: free ? level : 1, corte: free ? corte : 'inexistente', popularity: free ? popularity : 2, treasury: free ? treasury : 0, turn: { n: 1 }
     });
-    await saveDomains([...getDomains(), d]);
+    if (draftId) await store.found(draftId, d);
+    else await saveDomains([...getDomains(), d]);
     await syncDomains([regentId]);
     return { ok: true, cost, paidBy, id: d.id };
   },
@@ -149,8 +166,9 @@ const OPS = {
   /** Mestre: muda qualquer característica (conquista, eventos jogados como aventura, correções). */
   async patch({ id, data = {} }, user) {
     gmOnly(user, 'ajustes livres');
+    const before = domainPeople(found(id));
     const d = await patchDomain(id, x => ({ ...x, ...data, turn: data.turn ? { ...x.turn, ...data.turn } : x.turn }));
-    await syncDomains();
+    await syncDomains(before);
     return { ok: true, domain: d };
   },
 
@@ -271,7 +289,11 @@ const OPS = {
     const lines = [];
     const tax = await roll(taxFormula(d, level), rolls.tax);
     lines.push({ name: d.mystic ? 'Domínio místico (1 LO por nível)' : `Impostos ${TAX_LABELS[level].toLowerCase()}${d.revolt ? ' (revolta: 0)' : ''}`, value: tax });
-    for (const b of buildingIncome(d)) lines.push({ name: b.name, value: await roll(b.formula, rolls.buildings?.[b.id]) });
+    for (const b of buildingIncome(d)) {
+      const value = await roll(b.formula, rolls.buildings?.[b.id]);
+      d.turn.gains[b.id] = value;
+      lines.push({ name: b.name, value });
+    }
     const toll = tollBonus(d, level);
     if (toll) lines.push({ name: 'Posto de pedágio', value: toll });
     const corruption = d.events.filter(e => e.id === 'corrupcao').length;
@@ -302,7 +324,9 @@ const OPS = {
     if (!d.mystic && level === 'baixos') applyPop(d, 1);
     if (!d.mystic && level === 'altos') applyPop(d, -1);
     d.turn.taxesDone = true;
-    note(d, `Impostos: +${income} LO; manutenção ${upkeep.reduce((s, u) => s + u.value, 0)} LO.`);
+    d.turn.income = income;
+    d.turn.upkeep = upkeep.reduce((s, u) => s + u.value, 0);
+    note(d, `Impostos: +${income} LO; manutenção ${d.turn.upkeep} LO.`);
     await saveOne(d);
     return { ok: true, lines, income, upkeep, treasury: d.treasury, popularity: d.popularity, corte: d.corte };
   },
@@ -597,11 +621,11 @@ export async function rollDomainSkill(actor, { skill = 'nobr', dc = 20, bonus = 
 
 const tib = v => formatTC(toTC(v));
 
-export async function createDomain({ actor, name, terrain, river, mystic, mysticElement, racial, coexistsWith, payer, bonus = 0, free = false }) {
+export async function createDomain({ actor, name, terrain, river, mystic, mysticElement, racial, coexistsWith, payer, bonus = 0, free = false, draftId = null }) {
   if (!actor) throw new Error('Abra pela ficha do futuro regente.');
   if (!free && !canPay(payer, CREATE_COST)) throw new Error(`${walletOf(payer)?.name ?? 'Quem paga'} não tem ${tib(CREATE_COST)}.`);
   const test = free ? { success: true } : await rollDomainSkill(actor, { skill: 'nobr', dc: CREATE_DC, bonus, title: `Criar ${name || 'domínio'}` });
-  const res = await domainOp('create', { name, regentId: actor.id, terrain, river, mystic, mysticElement, racial, coexistsWith, success: test.success, payer, free });
+  const res = await domainOp('create', { name, regentId: actor.id, terrain, river, mystic, mysticElement, racial, coexistsWith, success: test.success, payer, free, draftId });
   await postCard(actor, { tool: 'dominios', tone: res.ok ? 'success' : 'warning', title: res.ok ? `Domínio criado: ${name || 'domínio'}` : 'O domínio não saiu do papel', subtitle: actor.name, rows: [['Custo', res.cost ? `${tib(res.cost)}${res.paidBy ? ` pagos por ${res.paidBy}` : ''}` : 'sem custo']], note: res.ok ? 'Nível 1, corte inexistente, popularidade tolerada.' : 'Dá para tentar de novo com outra ação de domínio e outros T$ 5.000.' });
   return res;
 }
@@ -627,13 +651,7 @@ export { PAGE, eventDC, POPULARIDADES, CORTES, beneficiaryOf, buildDC, governCos
 /* ---------- instalação ---------- */
 
 export function installDominios() {
-  let timer = null;
-  Hooks.on('updateSetting', setting => {
-    if (setting?.key !== `${MODULE_ID}.${SETTING}`) return;
-    if (!isActiveGM()) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => syncDomains().catch(e => console.error('[T20 Toolkit] Domínios:', e)), 300);
-  });
+  store.install();
   Hooks.on('deleteActor', () => { if (isActiveGM()) syncDomains().catch(() => null); });
 }
 

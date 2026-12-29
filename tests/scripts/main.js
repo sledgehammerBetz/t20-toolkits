@@ -4,6 +4,7 @@
  * `game.t20ToolkitTests.run()` (devolve o resumo; `run(['t20-toolkit.engenhocas'])` roda uma bateria).
  */
 import { buscadorBatch } from './batches/buscador.js';
+import { buscaBatch } from './batches/busca.js';
 import { magiasBatch } from './batches/magias.js';
 import { grimorioBatch } from './batches/grimorio.js';
 import { engenhocasBatch } from './batches/engenhocas.js';
@@ -26,6 +27,7 @@ import { setupBatch } from './batches/setup.js';
 import { apiBatch } from './batches/api.js';
 import { fichaBatch } from './batches/ficha.js';
 import { chatBatch } from './batches/chat.js';
+import { aparenciaBatch } from './batches/aparencia.js';
 import { eventosBatch } from './batches/eventos.js';
 import { testesBatch } from './batches/testes.js';
 import { condicoesBatch } from './batches/condicoes.js';
@@ -35,6 +37,7 @@ import { registroBatch } from './batches/registro.js';
 import { mestreBatch } from './batches/mestre.js';
 import { reacoesBatch } from './batches/reacoes.js';
 import { missasBatch } from './batches/missas.js';
+import { amigoBatch } from './batches/amigo.js';
 import { temporariosBatch } from './batches/temporarios.js';
 import { distincoesBatch } from './batches/distincoes.js';
 import { dragaoBatch } from './batches/dragao.js';
@@ -45,6 +48,7 @@ import { cleanup, sameUserClients } from './helpers.js';
 
 const BATCHES = [
   ['t20-toolkit.buscador', 'T20 Toolkit: Buscador de Magias', buscadorBatch],
+  ['t20-toolkit.busca', 'T20 Toolkit: Buscas e filtros', buscaBatch],
   ['t20-toolkit.magias', 'T20 Toolkit: Classificação e filtros de magia', magiasBatch],
   ['t20-toolkit.grimorio', 'T20 Toolkit: Grimório', grimorioBatch],
   ['t20-toolkit.engenhocas', 'T20 Toolkit: Engenhocas', engenhocasBatch],
@@ -68,6 +72,7 @@ const BATCHES = [
   ['t20-toolkit.api', 'T20 Toolkit: API para macros', apiBatch],
   ['t20-toolkit.ficha', 'T20 Toolkit: Ficha modular', fichaBatch],
   ['t20-toolkit.chat', 'T20 Toolkit: Visual do chat', chatBatch],
+  ['t20-toolkit.aparencia', 'T20 Toolkit: Cores e cabeçalhos', aparenciaBatch],
   ['t20-toolkit.eventos', 'T20 Toolkit: Camada de eventos', eventosBatch],
   ['t20-toolkit.testes', 'T20 Toolkit: Testes de perícia e atributo', testesBatch],
   ['t20-toolkit.condicoes', 'T20 Toolkit: Condições', condicoesBatch],
@@ -77,6 +82,7 @@ const BATCHES = [
   ['t20-toolkit.mestre', 'T20 Toolkit: Ferramentas do Mestre', mestreBatch],
   ['t20-toolkit.reacoes', 'T20 Toolkit: Poderes: reações e janela de uso', reacoesBatch],
   ['t20-toolkit.missas', 'T20 Toolkit: Missas', missasBatch],
+  ['t20-toolkit.amigo', 'T20 Toolkit: Melhor Amigo', amigoBatch],
   ['t20-toolkit.temporarios', 'T20 Toolkit: PV e PM temporários', temporariosBatch],
   ['t20-toolkit.distincoes', 'T20 Toolkit: Distinções', distincoesBatch],
   ['t20-toolkit.dragao', 'T20 Toolkit: Dragão Brasil', dragaoBatch],

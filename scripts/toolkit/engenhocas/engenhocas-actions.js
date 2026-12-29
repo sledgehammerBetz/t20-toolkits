@@ -21,7 +21,8 @@ import {
   splitApplied, powerEffectKey, armorUpgradeCount, armorCapacity, coupleBlocker, actorEngenhocas,
   engenhocaExecution, effectReminders, makerBlocker, limitCount,
   GAMBIARRA_BY_ID, GAMBIARRA_PRICE, gambiarraBlocker, gambiarraEffect, autoFailMax, stepRange, stepFormulaDice, automatoBlocker
-} from './engenhocas-rules.js';
+} from './engenhocas-rules.js';
+
 import { toolkitDialog } from '../ui/dialog.js';
 import { canSystemRoll, systemSkillRoll, naturalOf } from '../core/system-roll.js';
 
@@ -215,6 +216,18 @@ export function activationTest(actor, st, inv, c, { craft = false, systemRoll = 
   if (c.extra) extras.push({ label: 'Outros', value: Number(c.extra) || 0 });
   const parts = testParts({ skillLabel: skill.key === SKILL_KEY ? 'Ofício (engenhoqueiro)' : skill.label, skillValue: skill.value, extras });
   return { skill, skills, substitutes, effects, texts, parts, bonus: fixedBonus(parts), fixed: allFixed(parts), formula: testFormula(parts), pmCost: Math.max(0, pmCost), viaSystem };
+}
+
+/**
+ * Chance do teste como a janela mostra antes de ativar ou fabricar: a perícia guardada na ficha, sem os poderes e
+ * opções que só se escolhem na hora. Devolve { label, bonus, need(dc), chance(dc) }; `need` é o menor d20 que passa.
+ */
+export function activationOdds(actor, st, inv, { craft = false } = {}) {
+  const saved = actor.getFlag?.(MODULE_ID, TEST_FLAG) ?? {};
+  const { skill, bonus } = activationTest(actor, st, inv, { skill: saved.skill || SKILL_KEY, fx: {}, text: {} }, { craft });
+  const fail = craft ? 0 : autoFailMax(st);
+  const chance = dc => Math.min(chanceOf(dc, bonus), (20 - fail) * 5);
+  return { label: skill.key === SKILL_KEY ? 'Ofício' : skill.label, bonus, chance, need: dc => 21 - chance(dc) / 5 };
 }
 
 /** Resultado garantido ou chance pelo modo: 'roll' (d20), 'ten' (escolher 10) ou 'zero'. */

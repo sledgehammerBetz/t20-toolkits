@@ -7,6 +7,7 @@
 import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance, recordText } from '../core/search.js';
 import { BASE_CLASSES, classInfo, gainsAt, evaluatePower, isRepeatable, missingParts } from './planner-rules.js';
 import { CASTER_CLASSES } from '../core/caster-rules.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -334,12 +335,12 @@ function renderBrowser(app, row) {
   const f = bf(app);
   const c = app.ctxData;
   const entry = c.plan[app.selected] ?? {};
-  const q = fold(f.q);
+  const words = searchWords(f.q);
   let title, filters, list, count, hidden = 0;
   if (b.kind === 'class') {
     const known = new Set(BASE_CLASSES.map(fold));
     const caster = x => CASTER_CLASSES[x.key]?.tradition ?? CASTER_CLASSES[fold(classInfo(x.name)?.variantOf ?? '')]?.tradition ?? '';
-    const rows = app.index.classes.filter(x => (!q || x.key.includes(q)) && (!f.caster || (f.caster === 'none' ? !caster(x) : caster(x) === f.caster)) && (!f.variant || (f.variant === 'variant') === !!classInfo(x.name)?.variantOf));
+    const rows = app.index.classes.filter(x => matchesWords(words, x.key) && (!f.caster || (f.caster === 'none' ? !caster(x) : caster(x) === f.caster)) && (!f.variant || (f.variant === 'variant') === !!classInfo(x.name)?.variantOf));
     title = 'Escolher classe';
     filters = `${chipRow('Magias', 'caster', [['', 'Todas'], ['arc', 'Arcanas'], ['div', 'Divinas'], ['none', 'Sem magias']], f.caster)}${chipRow('Tipo', 'variant', [['', 'Todas'], ['base', 'Base'], ['variant', 'Variantes']], f.variant)}`;
     count = rows.length;
@@ -370,11 +371,14 @@ function renderBrowser(app, row) {
       const o = app.powerOptions(row.cls, gain.powerClass);
       pool = [...o.cls.map(p => ({ p, g: 'classe' })), ...o.general.map(p => ({ p, g: 'geral' })), ...o.distinction.map(p => ({ p, g: 'distincao' })), ...talents.options.map(p => ({ p, g: 'raca' })), ...alma.options.map(p => ({ p, g: 'alma' }))].filter(x => !f.group || x.g === f.group).map(x => x.p);
     }
-    const found = pool.filter(p => (!q || p.key.includes(q) || fold(p.description).includes(q))
-      && (!f.cat || p.tipo !== 'geral' || catOf(p) === f.cat)
+    // A categoria é dos poderes gerais: sem nenhum na lista (vaga de outra classe), o filtro nem aparece.
+    const hasGeneral = !viaDef && (b.kind !== 'extra' || b.type === 'geral');
+    const cat = hasGeneral ? f.cat : '';
+    const found = sortByRelevance(pool.filter(p => (!words.length || matchesWords(words, recordText(p)))
+      && (!cat || (p.tipo === 'geral' && catOf(p) === cat))
       && (!f.hideOwned || aumentoAttr(p.name) || isRepeatable(p.description) || !app.ownsPower(p.name))
       && !(fold(p.name) === 'aumento de atributo' && pool.some(x => aumentoAttr(x.name)))
-      && !isChoiceVariant(p, pool));
+      && !isChoiceVariant(p, pool)), f.q);
     // "Só os que cumpro": quantos ficaram de fora, para quem procura um poder pelo nome saber que ele existe.
     const rows = f.eligible ? found.filter(p => evaluatePower(p, ctxOf(p)).status !== 'missing') : found;
     hidden = found.length - rows.length;
@@ -383,7 +387,7 @@ function renderBrowser(app, row) {
     const talentNote = talents.options.length && !via ? `<p class="t20tk-bz-note">${escapeHtml(talents.label)}: uma vez por patamar, um deles pode entrar no lugar de um poder de classe.</p>` : '';
     const almaNote = alma.used ? `<p class="t20tk-bz-note">Alma Livre: o único poder de ${escapeHtml(alma.cls)} já foi escolhido (${escapeHtml(alma.used)}).</p>` : '';
     const viaNote = viaDef ? `<p class="t20tk-bz-note">${escapeHtml(viaDef.name)} (${escapeHtml(viaDef.book)}): os pré-requisitos de nível usam o nível efetivo que o poder dá, só para este poder.</p>` : '';
-    filters = `${groups}${almaLivreField(app, ctx, b, via)}${chipRow('Categoria (poderes gerais)', 'cat', [['', 'Todas'], ...GENERAL_CATS], f.cat)}${toggleRow('Só os que cumpro (pré-requisitos)', 'eligible', f.eligible)}${toggleRow('Ocultar os que já tenho', 'hideOwned', f.hideOwned)}${talentNote}${almaNote}${viaNote}`;
+    filters = `${groups}${almaLivreField(app, ctx, b, via)}${hasGeneral ? chipRow('Categoria (poderes gerais)', 'cat', [['', 'Todas'], ...GENERAL_CATS], f.cat) : ''}${toggleRow('Só os que cumpro (pré-requisitos)', 'eligible', f.eligible)}${toggleRow('Ocultar os que já tenho', 'hideOwned', f.hideOwned)}${talentNote}${almaNote}${viaNote}`;
     count = rows.length;
     const action = b.kind === 'extra' ? 'lvExtraValue' : 'lvPick';
     const cur = b.kind === 'extra' ? app.extra?.value : picks[b.gain];
@@ -525,7 +529,15 @@ export const LEVEL_ACTIONS = {
     if (cur.has(v)) cur.delete(v); else if (cur.size < g.want) cur.add(v);
     await flag(this, 'intSkills', [...cur]);
   },
-  lvFilter(event, target) { bf(this)[target.dataset.key] = target.dataset.value; this.render(); },
+  lvFilter(event, target) {
+    const f = bf(this);
+    const { key, value } = target.dataset;
+    f[key] = value;
+    // Categoria e grupo de outro tipo não têm nada em comum: vale o último escolhido.
+    if (key === 'cat' && value && f.group !== 'geral') f.group = '';
+    if (key === 'group' && value && value !== 'geral') f.cat = '';
+    this.render();
+  },
   lvFilterClear() { this.bf = { q: '', group: '', cat: '', eligible: false, hideOwned: false }; this.render(); },
   lvExtraPage() { this.page = 'extra'; this.browse = null; this.render(); },
   lvExtraType(event, target) { this.extra = { ...(this.extra ?? {}), type: target.dataset.value, value: '', via: '', touched: true }; this.render(); },

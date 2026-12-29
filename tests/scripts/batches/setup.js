@@ -4,7 +4,7 @@
  */
 import { tk } from '../helpers.js';
 
-const KEYS = ['tableRules', 'powerAutomation', 'directUse', 'grimorioGuard', 'setupDone'];
+const KEYS = ['tableRules', 'powerAutomation', 'directUse', 'grimorioGuard', 'grimorioPerda', 'setupDone'];
 
 export function setupBatch(context) {
   const { describe, it, assert, before, after } = context;

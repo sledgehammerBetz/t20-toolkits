@@ -104,3 +104,60 @@
 .t20tk-hud-dur select { flex: 1; min-width: 0; height: 24px; }
 /* Inovações na aba de melhorias */
 .t20tk-mel-ino label { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- Abas da coluna do Painel do Mestre ---------- */
+.t20tk-mestre .t20tk-ms-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--t20-space-2); }
+.t20tk-mestre .t20tk-ms-tabs .t20tk-ms-chip { width: 100%; margin: 0; padding: 0 var(--t20-space-2); }
+
+/* ---------- Atalhos fora da janela (atalhos/atalhos-actions.js): menu do token e rastreador de combate ---------- */
+.t20tk-hud { position: relative; pointer-events: all; }
+.t20tk-hud-panel { position: absolute; top: 0; right: calc(100% + 8px); display: grid; gap: 6px; width: 270px; padding: 8px; border: 1px solid #6b5a3a; border-radius: 6px; background: rgb(20 18 16 / .94); color: #f0e8d8; font-size: 13px; }
+.t20tk-hud-panel[hidden] { display: none; }
+.t20tk-hud-row { display: flex; gap: 4px; }
+.t20tk-hud-row > * { flex: 1 1 0; min-width: 0; width: auto; height: 28px; min-height: 0; margin: 0; padding: 0 4px; border: 1px solid #6b5a3a; border-radius: 4px; background: rgb(255 255 255 / .08); color: inherit; font-size: 12px; line-height: 1; text-align: center; }
+.t20tk-hud-row > select option { background: #1b1917; color: #f0e8d8; }
+.t20tk-hud-row > button { cursor: pointer; }
+.t20tk-hud-row > button:is(:hover, :focus-visible):not(:disabled) { border-color: #d9b56a; background: rgb(217 181 106 / .25); }
+.t20tk-hud-row > button:disabled { opacity: .5; }
+.t20tk-trk { flex: 0 0 auto; display: grid; gap: 6px; padding: 6px 8px; border-top: 1px solid rgb(128 128 128 / .4); font-size: 12px; }
+.t20tk-trk summary { cursor: pointer; font-weight: 600; }
+.t20tk-trk ul { max-height: 140px; margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.t20tk-trk li, .t20tk-trk p { margin: 0; padding: 2px 0; }
+.t20tk-trk-btns { display: flex; gap: 6px; }
+.t20tk-trk-btns button { flex: 1 1 0; min-width: 0; height: 28px; min-height: 0; margin: 0; font-size: 12px; }
+
+/* ---------- Botão da pasta do grupo na aba Atores (atalhos/grupo-pasta.js) ---------- */
+.t20tk-gp { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; width: auto; height: 22px; min-height: 0; margin: 0 4px; padding: 0 8px; border: 1px solid currentColor; border-radius: 4px; background: rgb(0 0 0 / .25); box-shadow: none; color: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
+.t20tk-gp:is(:hover, :focus-visible) { background: rgb(0 0 0 / .5); }
+.t20tk-gp.is-top { justify-content: center; width: 100%; height: 26px; margin: 0; }
+.t20tk-criar-import { display: flex; justify-content: flex-end; margin: 4px 0 8px; }
+.t20tk-criar-import button { width: auto; min-height: 26px; margin: 0; padding: 2px 10px; font-size: 12px; }
+
+/* ---------- Cabeçalho das fichas de base, negócio e domínio (lugares/ficha.js) ---------- */
+.t20tk-shell .t20tk-titlebar button.t20tk-place-img { display: block; min-height: 0; margin: 0; overflow: visible; box-shadow: none; cursor: pointer; }
+.t20tk-shell .t20tk-titlebar button.t20tk-place-img:disabled { opacity: 1; cursor: default; }
+.t20tk-shell .t20tk-titlebar h2 input.t20tk-place-name { width: 100%; height: auto; margin: 0; padding: 0 var(--t20-space-2); border: 1px solid transparent; border-bottom-color: var(--t20-border-strong); border-radius: var(--t20-radius-s); background: none; color: inherit; font: inherit; }
+.t20tk-shell .t20tk-titlebar h2 input.t20tk-place-name:is(:hover, :focus) { border-color: var(--t20-accent); background: var(--t20-bg-window); }
+.t20tk-shell .t20tk-titlebar.has-bar { flex-wrap: wrap; }
+.t20tk-shell .t20tk-titlebar.has-bar .t20tk-titlebar-text { flex: 1 1 260px; }
+.t20tk-place-tools { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: var(--t20-space-2); }
+.t20tk-shell .t20tk-place-tools .t20tk-head-actor { display: flex; flex-direction: row; align-items: baseline; gap: var(--t20-space-3); margin-left: auto; }
+.t20tk-shell:is(.t20tk-bases, .t20tk-negocios) .t20tk-gr-col > :first-child:not(.t20tk-gr-tabsrow) { margin-top: var(--t20-space-5); }
+.t20tk-shell button.t20tk-place-btn { display: inline-flex; align-items: center; gap: var(--t20-space-2); width: auto; min-height: 26px; margin: 0; padding: var(--t20-space-1) var(--t20-space-3); border: 1px solid var(--t20-border-strong); border-radius: var(--t20-radius-s); background: var(--t20-bg-interactive); color: var(--t20-text-primary); font-size: var(--t20-fs-sm); line-height: 1.2; }
+.t20tk-shell button.t20tk-place-btn:is(:hover, :focus-visible) { border-color: var(--t20-accent); }
+.t20tk-place-btn .t20tk-ico { width: 13px; height: 13px; color: var(--t20-accent); }
+.t20tk-place-note { display: flex; align-items: center; gap: var(--t20-space-2); margin: 0; color: var(--t20-warning); font-size: var(--t20-fs-sm); }
+
+/* ---------- Botões das ferramentas dentro da ficha (atalhos/ficha-botoes.js) ---------- */
+.t20tk-fb { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; box-sizing: border-box; width: 100%; padding: 6px 0; }
+.t20tk-fb button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; width: auto; height: 28px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid rgb(128 128 128 / .55); border-radius: 4px; background: rgb(128 128 128 / .14); box-shadow: none; color: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; }
+.t20tk-fb button:is(:hover, :focus-visible) { background: rgb(128 128 128 / .32); }
+/* Ferramenta com pendência que trava algo: um ponto depois do nome (o texto está na dica). */
+.t20tk-fb button[data-warn]::after { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #d08a1c; }
+.t20tk-fb .t20tk-ico { width: 15px; height: 15px; }
+.t20tk-fc-main > .t20tk-fb { flex: 0 0 auto; padding: 8px var(--t20-space-6); border-bottom: 1px solid var(--t20-border-subtle); }
+.t20tk-ficha .t20tk-fb button { border-color: var(--t20-border-strong); background: var(--t20-bg-surface); color: var(--t20-text-primary); }
+.t20tk-ficha .t20tk-fb button:is(:hover, :focus-visible) { border-color: var(--t20-accent); }
+
+.t20tk-ms-more { display: flex; gap: 6px; margin-top: 6px; }
+.t20tk-ms-more button { flex: 1 1 0; min-width: 0; }

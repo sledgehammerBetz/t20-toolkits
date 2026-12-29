@@ -1,15 +1,16 @@
 /**
- * Domínios — janela do Toolkit (Heróis de Arton, p. 314–327).
- * Lista dos domínios; detalhes (nível, terreno, corte, popularidade, fortificação, tesouro em LO); turno de
- * domínio em três etapas (evento, impostos e manutenção, ações); construções, unidades, conselheiros, eventos em
- * aberto com batalhas simplificadas; e criar um domínio novo.
+ * Domínios — ficha do domínio e janela Novo domínio (Heróis de Arton, p. 314–327).
+ * Uma aba por assunto (Figma): Turno (mapa, passos do turno e ações), Construções (lote e o que cabe nele), Tropas,
+ * Batalhas e Místico (abre a ficha do domínio místico da mesma terra). O painel à direita traz o passo seguinte.
+ * O mapa e o quadro da batalha estão em dominios-cena.js.
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
-import { cardHTML, metric, sectionHead } from '../ui/components.js';
+import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
+import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
+import { sectionHead, disclosure, plural } from '../ui/components.js';
+import { sceneHead, sideHead, kvList, stepper, chipFilter, pickCard, cardGrid, primary, button, segments, note } from '../ui/cenas.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { getGroup, getStash, groupMembers } from '../grupo/grupo-actions.js';
 import { whoOf } from '../negocios/negocios-actions.js';
@@ -20,13 +21,15 @@ import {
   beneficiaryOf, eventDC, battleMods, canRecruit
 } from './dominios-rules.js';
 import {
-  getDomains, domainOp, createDomain, domainAction, rollDomainSkill, actionBonus, coexistLevel, domainCard, sculptorRegent
-} from './dominios-actions.js';
+  getDomains, getDomain, domainActor, domainOp, createDomain, domainAction, rollDomainSkill, actionBonus, coexistLevel, domainCard, sculptorRegent
+} from './dominios-actions.js';
+
+import { mapHTML, powerBar, battleScale, versusHTML, unitNeeds, buildingIcon, UNIT_ICON, lo, dice } from './dominios-cena.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const opt = (value, label, selected) => `<option value="${escapeHtml(value)}" ${selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
-const signed = v => `${v >= 0 ? '+' : ''}${v}`;
+const signed = v => `${v >= 0 ? '+' : '−'}${lo(Math.abs(v))}`;
 const SKILL_NAMES = { nobr: 'Nobreza', guer: 'Guerra', enga: 'Enganação', reli: 'Religião', mist: 'Misticismo', inti: 'Intimidação', atua: 'Atuação', dipl: 'Diplomacia', sobr: 'Sobrevivência', intu: 'Intuição', inve: 'Investigação' };
 
 export class DominiosApp extends ApplicationV2 {
@@ -34,11 +37,16 @@ export class DominiosApp extends ApplicationV2 {
     id: 't20tk-dominios',
     classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-negocios-app', 't20tk-dominios-app'],
     tag: 'section',
-    window: { title: 'Domínios', icon: 'fa-solid fa-chess-king', resizable: true },
+    window: { title: 'Domínio', icon: 'fa-solid fa-chess-king', resizable: true },
     position: { width: 1020, height: 840 },
     actions: {
-      pick: DominiosApp.#onPick,
-      newDomain: DominiosApp.#onNew,
+      tab: DominiosApp.#onTab,
+      lot: DominiosApp.#onLot,
+      filter: DominiosApp.#onFilter,
+      pickAct: DominiosApp.#onPickAct,
+      pickUnit: DominiosApp.#onPickUnit,
+      count: DominiosApp.#onCount,
+      pickBattle: DominiosApp.#onPickBattle,
       create: DominiosApp.#onCreate,
       rollEvent: DominiosApp.#onEvent,
       taxes: DominiosApp.#onTaxes,
@@ -53,28 +61,31 @@ export class DominiosApp extends ApplicationV2 {
       addAdvisor: DominiosApp.#onAdvisor,
       gmSave: DominiosApp.#onGmSave,
       removeDomain: DominiosApp.#onRemove,
+      ...PLACE_ACTIONS,
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: DominiosApp.#onOpenSheet
     }
   };
 
-  constructor({ actor = null, id = null, ...options } = {}) {
+  constructor({ actor = null, placeId = null, draftId = null, tab = null, ...options } = {}) {
     super(options);
     this.actor = actor;
     this.ui = {
-      id, creating: false, payer: actor ? `actor:${actor.id}` : 'stash', bonus: 0, free: false,
+      id: placeId, draftId, payer: actor ? `actor:${actor.id}` : 'stash', bonus: 0, free: false,
       name: '', terrain: 'planicie', river: false, mystic: false, mysticElement: false, racial: false, coexistsWith: '',
       tax: 'medios', finance: 1, financeDir: 'toLO', levyCount: 1, unit: '', unitCount: 1, swapOut: '', swapIn: '', caravanDice: 1, helpers: 0,
-      filter: 'all', advisor: ''
+      filter: 'ok', advisor: '',
+      tab: tab ?? 'turno', act: '', sel: '', battle: '', lastBattle: null
     };
     this._hooks = [];
   }
 
-  get domain() {
-    const list = getDomains();
-    return list.find(d => d.id === this.ui.id) ?? list.find(d => d.regentId === this.actor?.id) ?? list[0] ?? null;
-  }
+  /** O domínio desta ficha; null na janela Novo domínio. */
+  get domain() { return this.ui.id ? getDomain(this.ui.id) : null; }
+  get place() { return this.ui.id ? domainActor(this.ui.id) : this.draft; }
+  get draft() { return draftOf(this); }
+  get title() { return this.domain ? `Domínio: ${this.domain.name}` : 'Novo domínio'; }
 
   get wallet() {
     const [kind, id] = String(this.ui.payer).split(':');
@@ -89,23 +100,57 @@ export class DominiosApp extends ApplicationV2 {
     return game.user?.isGM ? game.actors.get(d.regentId) ?? this.actor : this.actor;
   }
 
+  /** Os dois domínios da mesma terra: o comum e o místico (um deles pode faltar). */
+  #lands(d) {
+    const list = getDomains();
+    return d.mystic
+      ? { mystic: d, normal: list.find(x => x.id === d.coexistsWith) ?? null }
+      : { normal: d, mystic: list.find(x => x.mystic && x.coexistsWith === d.id) ?? null };
+  }
+
+  #mine(d) { return !!game.user?.isGM || !!game.actors.get(d.regentId)?.isOwner; }
+
+  /** Abas do domínio aberto: [{ id, ico, label, to }] (`to`: domínio em que a aba abre). */
+  #tabs(d) {
+    if (!d) return [];
+    if (!this.#mine(d)) return [{ id: 'turno', ico: 'castle', label: 'Domínio', to: d.id }];
+    const { normal, mystic } = this.#lands(d);
+    return [
+      { id: 'turno', ico: 'clock', label: 'Turno', to: d.id },
+      ...(normal ? [{ id: 'construcoes', ico: 'home', label: 'Construções', to: normal.id }, { id: 'tropas', ico: 'shield', label: 'Tropas', to: normal.id }] : []),
+      { id: 'batalhas', ico: 'swords', label: 'Batalhas', to: d.id },
+      ...(mystic ? [{ id: 'mistico', ico: 'wand', label: 'Místico', to: mystic.id }] : [])
+    ];
+  }
+
   /* ---------- render ---------- */
 
+  /** Domínio apagado (ou que a pessoa não vê mais): a ficha fecha. */
+  async render(...args) {
+    const here = settleDraft(this, a => Object.assign(this.ui, { id: a.flags['t20-toolkit'].dominio?.id, sel: '', bonus: 0, free: false }));
+    return !here || (this.ui.id && !this.domain) ? this.close() : super.render(...args);
+  }
+
   async _renderHTML() {
-    const list = getDomains();
-    const d = this.ui.creating ? null : this.domain;
-    if (d) this.ui.id = d.id;
-    const name = id => game.actors.get(id)?.name ?? '—';
-    const side = `<section class="t20tk-ng-side"><h4 class="t20tk-gr-sidehead">${ico('castle')}Domínios<span class="t20tk-grim-n">${list.length}</span></h4>
-      ${list.length ? `<ol class="t20tk-bz-list">${list.map(x => cardHTML({ name: x.name, meta: `${x.mystic ? 'místico, ' : ''}nível ${x.level} • ${name(x.regentId)}`, sub: `${terrenoOf(x.terrain).name} • ${x.treasury} LO`, action: 'pick', uuid: x.id, selected: d?.id === x.id })).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhum domínio ainda.</p>'}
-      <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="newDomain"><i class="fa-solid fa-plus" inert></i> Novo domínio</button></div></section>`;
-    const main = d ? this.#renderDomain(d) : this.#renderNew();
+    const d = this.domain;
+    const tabs = this.#tabs(d);
+    if (d && !tabs.some(t => t.id === this.ui.tab && t.to === d.id)) this.ui.tab = 'turno';
+    const view = !d ? this.#viewNew()
+      : !this.#mine(d) ? this.#viewGuest(d)
+        : ({ turno: () => this.#viewTurn(d), construcoes: () => this.#viewBuild(d), mistico: () => this.#viewBuild(d), tropas: () => this.#viewTroops(d), batalhas: () => this.#viewBattles(d) })[this.ui.tab]();
+    const tabButton = t => `<button type="button" role="tab" data-action="tab" data-tab="${t.id}" data-uuid="${escapeHtml(t.to)}" aria-pressed="${!!d && this.ui.tab === t.id}">${ico(t.ico)}${t.label}</button>`;
     return toolFrame({
-      tool: 'dominios', extra: 't20tk-eng t20tk-negocios t20tk-dominios t20tk-mx', actor: this.actor,
-      eyebrow: 'Domínios', title: d?.name ?? 'Novo domínio',
-      stats: d ? [{ ico: 'up', label: 'Nível', value: String(d.level) }, { ico: 'coins', label: 'Tesouro', value: `${d.treasury} LO`, tone: 'gold' }, { ico: 'swords', label: 'Poder', value: String(armyPower(d)) }, { ico: 'home', label: 'Construções', value: `${d.buildings.length}/${maxBuildings(d)}` }] : [],
-      subtitle: `Terras, corte, construções e tropas de um regente, turno a turno (${PAGE}).`
-    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main"><div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist"><button type="button" role="tab" data-action="pick" data-uuid="${escapeHtml(this.ui.id ?? '')}" aria-pressed="${!this.ui.creating && !!list.length}" ${list.length ? '' : 'disabled'}>${ico('castle')}Domínio</button><button type="button" role="tab" data-action="newDomain" aria-pressed="${!!this.ui.creating || !list.length}">${ico('plus')}Novo ${'Domínio'.toLowerCase()}</button></div><span class="t20tk-gr-tabsfill"></span></div>${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
+      tool: 'dominios', extra: `t20tk-eng t20tk-negocios t20tk-dominios t20tk-mx t20tk-cn${d ? ` t20tk-dm-${this.ui.tab}` : ''}`, actor: d ? this.actor : false, place: placeHead(this.place, { editable: !!d && this.#mine(d) }), buttons: importButton(),
+      eyebrow: !d ? (this.draft ? 'Novo domínio' : 'Domínios') : d.mystic ? 'Domínio místico' : 'Domínio', title: view.title, subtitle: d ? '' : escapeHtml(view.subtitle), chips: view.chips ?? [], stats: view.stats ?? []
+    }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main" data-region="main-${d ? this.ui.tab : 'novo'}">${d ? `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${tabs.map(tabButton).join('')}</div><span class="t20tk-gr-tabsfill"></span></div>` : ''}<div class="t20tk-cn-body">${view.main}</div></div><aside class="t20tk-gr-side" data-region="side">${view.side}</aside></div>`);
+  }
+
+  #regentName(d) { return game.actors.get(d.regentId)?.name ?? 'sem regente'; }
+  #person(d) { return id => game.actors.get(beneficiaryOf(d, id))?.name ?? ''; }
+
+  #map(d, options = {}) {
+    const sculptor = sculptorRegent(d);
+    return mapHTML(d, { person: this.#person(d), next: governCost(d, coexistLevel(d))?.level ?? null, extraLots: sculptor ? 1 : 0, upkeep: upkeepOf(d).total, ...options });
   }
 
   #wallets() {
@@ -125,182 +170,379 @@ export class DominiosApp extends ApplicationV2 {
     return `<label class="t20tk-pl-field">${label} <select name="payer">${wallets.length ? wallets.map(([v, l]) => opt(v, l, v === this.ui.payer)).join('') : '<option value="">ninguém disponível</option>'}</select></label>`;
   }
 
-  #actionButton(d, { act, label, skill, dc, cost = '', extra = 0, note = '', disabled = false, fields = '' }) {
+  /** Bônus extra e "sem custo" (mestre): valem para todos os testes da janela. */
+  #adjust({ bonus = true } = {}) {
+    return `<div class="t20tk-cn-adjust">${bonus ? `<label class="t20tk-pl-field">Bônus extra nos testes <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label>` : ''}
+      ${game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo, sem teste e sem gastar ação (mestre)</label>` : ''}</div>`;
+  }
+
+  /** "Nobreza +9 contra CD 23", com o que entra na conta. */
+  #testText(d, skill, dc, extra = 0) {
     const r = this.roller;
-    const b = r ? actionBonus(d, r, skill, extra) : null;
-    const value = Number(r?.system?.pericias?.[skill]?.value) || 0;
-    const test = skill ? `${SKILL_NAMES[skill] ?? skill} ${signed(value + (b?.total ?? 0) + Number(this.ui.bonus || 0))} contra CD ${dc}` : 'sem teste';
-    return `<div class="t20tk-ba-action t20tk-dm-act"><p><b>${escapeHtml(label)}</b> — ${escapeHtml(test)}${cost ? ` • ${escapeHtml(cost)}` : ''}${b?.advisor ? ` • conselheiro +${b.advisor}` : ''}${note ? `<br><small>${escapeHtml(note)}</small>` : ''}</p>
-      ${fields}<button type="button" class="t20tk-ui-button" data-action="act" data-act="${act}" ${disabled ? 'disabled' : ''}>Fazer</button></div>`;
+    if (!r) return `${SKILL_NAMES[skill] ?? skill} CD ${dc}`;
+    const b = actionBonus(d, r, skill, extra);
+    const value = Number(r.system?.pericias?.[skill]?.value) || 0;
+    return `${SKILL_NAMES[skill] ?? skill} ${signed(value + b.total + Number(this.ui.bonus || 0))} contra CD ${dc}`;
   }
 
-  #renderDomain(d) {
-    const gm = !!game.user?.isGM;
-    const regent = game.actors.get(d.regentId);
-    const mine = gm || !!regent?.isOwner;
-    const t = terrenoOf(d.terrain);
-    const mod = actionMod(d);
-    const max = maxLevel(d, coexistLevel(d));
-    const metrics = `<div class="t20tk-metrics">
-      ${metric('Regente', regent?.name ?? '—')}${metric('Nível', `${d.level} / ${max}`)}${metric('Terreno', `${t.name}${d.river ? ' com rio ou mar' : ''}`)}
-      ${metric('Corte', corteOf(d.corte).name)}${d.mystic ? metric('Tipo', 'Místico') : metric('Popularidade', `${POPULARIDADES[d.popularity].name}${d.revolt ? ' (revolta!)' : ''}`)}
-      ${metric('Fortificação', signed(fortification(d)))}${metric('Tesouro', `${d.treasury} LO`)}${metric('Poder', armyPower(d))}
-      ${metric('Construções', `${d.buildings.length} / ${maxBuildings(d)}`)}${metric('Ações de domínio', `${signed(mod.total)} nos testes`)}
-    </div>
-    ${mod.parts.length ? `<p class="t20tk-bz-note">Modificador das ações: ${mod.parts.map(p => `${escapeHtml(p.name)} ${signed(p.value)}`).join(', ')}.</p>` : ''}`;
-    const header = `<section class="t20tk-fab-section">${sectionHead('castle', 'Resumo')}${metrics}
-      ${mine ? `<label class="t20tk-pl-field">Nome <input type="text" name="rename" value="${escapeHtml(d.name)}"></label>` : ''}</section>`;
-    if (!mine) return `${header}${this.#renderBuildings(d, false)}`;
-    return `${header}${this.#renderTurn(d)}${this.#renderEvents(d)}${this.#renderBuildings(d, true)}${this.#renderCourt(d)}${this.#renderUnits(d)}${this.#renderBenefits(d)}${gm ? this.#renderGm(d) : ''}`;
+  /** Bônus que já entram no teste: corte, povo, turno e conselheiro. */
+  #testRows(d, skill) {
+    const adv = this.roller ? actionBonus(d, this.roller, skill).advisor : 0;
+    return [...actionMod(d).parts.map(p => ({ ico: 'heart', label: p.name, value: signed(p.value), tone: p.value > 0 ? 'pos' : 'warn' })), adv ? { ico: 'crown', label: 'Conselheiro', value: signed(adv), tone: 'pos' } : null];
   }
 
-  #renderTurn(d) {
+  /* ---------- aba Turno ---------- */
+
+  #viewTurn(d) {
     const tn = d.turn;
-    const left = actionsLeft(d);
+    const left = actionsLeft(d), total = actionsPerTurn(d);
+    const eventDone = d.level < 3 || tn.eventDone;
+    const steps = [
+      { label: 'Evento', ico: 'dice', done: eventDone },
+      { label: 'Impostos', ico: 'coins', done: tn.taxesDone },
+      { label: `Ações ${total - left}/${total}`, ico: 'zap', done: !left },
+      { label: 'Fim do turno', ico: 'check', done: false }
+    ];
+    const now = steps.findIndex(x => !x.done);
+    const pop = POPULARIDADES[d.popularity];
+    const main = `${stepper(steps.map((x, i) => ({ ...x, state: x.done ? 'done' : i === now ? 'now' : '' })), 'Passos do turno')}
+      ${this.#map(d, { compact: true })}
+      ${this.#actions(d, left, total)}
+      ${tn.log.length ? disclosure('Registro do turno', `<ul class="t20tk-ba-list">${tn.log.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`) : ''}
+      ${this.#benefits(d)}`;
+    return {
+      title: d.name, subtitle: 'O que o domínio tem, o que o ameaça e o que você pode fazer neste turno.',
+      chips: [{ ico: 'crown', text: `Regente: ${this.#regentName(d)}` }, { ico: d.mystic ? 'wand' : 'map', text: d.mystic ? 'Domínio místico' : terrenoOf(d.terrain).name }, { ico: 'clock', text: `Turno ${tn.n}` }],
+      stats: [{ ico: 'up', label: 'Nível', value: String(d.level) },
+        ...(d.mystic ? [] : [{ ico: 'heart', label: 'Povo', value: d.revolt ? 'Revolta' : pop.name, tone: d.revolt || pop.mod < 0 ? 'neg' : pop.mod > 0 ? 'pos' : undefined }]),
+        { ico: 'coins', label: 'Tesouro', value: `${lo(d.treasury)} LO`, tone: 'gold' }, { ico: 'shield', label: 'Poder', value: lo(armyPower(d)) }],
+      main, side: this.#turnSide(d)
+    };
+  }
+
+  #actions(d, left, total) {
+    const free = this.#free;
     const g = governCost(d, coexistLevel(d));
-    const up = upkeepOf(d);
-    const incomes = buildingIncome(d).map(b => `${b.name} ${b.formula}`).join(', ');
-    const r = this.roller;
-    // Etapa 6 (M5): os três <h4> numerados viraram a barra de passos do Figma (Linha · Evento) e cada passo, uma linha de ação.
-    const eventDone = d.level < 3 || !!tn.eventDone;
-    const step1 = `<div class="t20tk-ba-action t20tk-dm-act"><p><b>Evento</b>${d.level < 3 ? '<br><small>Domínios de nível 1 ou 2 não têm eventos.</small>' : ''}</p>
-      ${d.level < 3 ? '' : `<button type="button" class="t20tk-ui-button" data-action="rollEvent" ${tn.eventDone ? 'disabled' : ''}><i class="fa-solid fa-dice-d20" inert></i> Rolar evento (d%)</button>`}</div>`;
-    const step2 = `<div class="t20tk-ba-action t20tk-dm-act"><p><b>Impostos e manutenção</b></p><div class="t20tk-loja-grid">
-        ${d.mystic ? `<p class="t20tk-bz-note">Místico: rende ${d.level} LO (1 por nível).</p>` : `<label class="t20tk-pl-field">Impostos <select name="tax">${Object.entries(TAX_LABELS).map(([k, l]) => opt(k, `${l} (${taxFormula(d, k)} LO${k === 'baixos' ? ', popularidade +1' : k === 'altos' ? ', popularidade −1' : ''})`, k === this.ui.tax)).join('')}</select></label>`}
-      </div>
-      <p class="t20tk-bz-note">${incomes ? `Rendimentos: ${escapeHtml(incomes)}. ` : ''}Manutenção: corte ${up.court} LO${up.units.length ? `, unidades ${up.units.reduce((s, u) => s + u.count * u.each, 0)} LO` : ''}. Corte sem manutenção cai uma categoria (−5 nas ações neste turno); unidade sem manutenção é perdida.${d.caravan ? ` Caravana na estrada (${d.caravan.dice}d4): o regente testa Nobreza contra CD ${20 + d.caravan.dice}.` : ''}</p>
-      <button type="button" class="t20tk-ui-button" data-action="taxes" ${tn.taxesDone ? 'disabled' : ''}><i class="fa-solid fa-coins" inert></i> Cobrar e pagar manutenção</button></div>`;
-    const done = [eventDone, !!tn.taxesDone, !left];
-    const now = done.indexOf(false);
-    const stage = (i, label, icon) => `<span class="t20tk-gr-stage${done[i] ? ' is-done' : now === i ? ' is-now' : ''}" role="listitem"${now === i ? ' aria-current="step"' : ''}><i>${done[i] ? ico('check') : ico(icon)}</i>${label}</span>`;
-    const line = '<span class="t20tk-gr-stage-line" aria-hidden="true"></span>';
-    const stepper = `<div class="t20tk-gr-stages t20tk-dm-stages" role="list" aria-label="Passos do turno">${stage(0, 'Evento', 'dice')}${line}${stage(1, 'Impostos e manutenção', 'coins')}${line}${stage(2, 'Ações de domínio', 'zap')}</div>`;
+    const t = terrenoOf(d.terrain);
+    const short = cost => Math.max(0, cost - d.treasury);
+    const lots = Math.max(0, maxBuildings(d) - d.buildings.length);
+    const next = CORTES[CORTES.findIndex(c => c.id === d.corte) + 1];
+    const canPay = cost => free || !short(cost);
+    const lack = cost => (short(cost) ? `Faltam ${lo(short(cost))} LO no tesouro.` : '');
     const acts = [
-      this.#actionButton(d, { act: 'govern', label: g ? `Governar (nível ${g.level})` : 'Governar', skill: 'nobr', dc: g?.dc ?? 0, cost: g ? `${g.cost} LO` : '', extra: g?.bathBonus ?? 0, note: g ? `Uma vez por turno; o LO é gasto mesmo se falhar.${g.bathBonus ? ' Banhos públicos: +5.' : ''}` : `Nível máximo para ${terrenoOf(d.terrain).name.toLowerCase()}.`, disabled: !g || tn.governed || !left }),
-      this.#actionButton(d, { act: 'courtUp', label: 'Aumentar corte', skill: 'nobr', dc: 20, cost: '1 LO', disabled: d.corte === 'rica' || !left }),
-      d.mystic ? '' : this.#actionButton(d, { act: 'festival', label: 'Festival', skill: 'atua', dc: 20 + d.level, cost: '1 LO', note: 'Popularidade +1.', disabled: !left }),
-      d.mystic ? '' : this.#actionButton(d, { act: 'extort', label: 'Extorquir', skill: 'inti', dc: 20 + d.level, note: `1d6 + ${d.level} LO; popularidade −1.`, disabled: !left }),
-      d.mystic ? '' : this.#actionButton(d, { act: 'levy', label: 'Convocar camponeses', skill: null, dc: 0, cost: '1 LO', note: '1d6 unidades até o fim do turno; popularidade −1.', disabled: !left }),
-      this.#actionButton(d, { act: 'finance', label: 'Finanças', skill: 'nobr', dc: 20, note: `T$ ${LO.toLocaleString('pt-BR')} = 1 LO.`, disabled: !left, fields: `<div class="t20tk-loja-grid">${this.#walletField('Carteira')}<label class="t20tk-pl-field">Sentido <select name="financeDir">${opt('toLO', 'Tibares → LO', this.ui.financeDir === 'toLO')}${opt('toTibares', 'LO → tibares', this.ui.financeDir === 'toTibares')}</select></label><label class="t20tk-pl-field">LO <input type="number" name="finance" min="1" step="1" value="${this.ui.finance}"></label></div>` }),
-      corteOf(d.corte).advisors && d.advisors.length ? this.#actionButton(d, { act: 'courtSwap', label: 'Trocar conselheiro', skill: 'nobr', dc: 20, disabled: !left, fields: `<div class="t20tk-loja-grid"><label class="t20tk-pl-field">Sai <select name="swapOut">${d.advisors.map(a => opt(a, conselheiroOf(a).name, a === this.ui.swapOut)).join('')}</select></label><label class="t20tk-pl-field">Entra <select name="swapIn">${CONSELHEIROS.filter(c => !d.advisors.includes(c.id)).map(c => opt(c.id, `${c.name} (${SKILL_NAMES[c.skill]})`, c.id === this.ui.swapIn)).join('')}</select></label></div>` }) : '',
-      d.corte !== 'inexistente' ? this.#actionButton(d, { act: 'courtDown', label: 'Diminuir corte', skill: 'nobr', dc: 20, disabled: !left }) : '',
-      has(d, 'caravancara') ? this.#actionButton(d, { act: 'caravan', label: 'Caravana', skill: null, dc: 0, cost: 'até 1d4 LO por nível', note: 'O retorno vem na próxima etapa de impostos.', disabled: !left || !!d.caravan, fields: `<label class="t20tk-pl-field">Dados (até ${d.level}) <input type="number" name="caravanDice" min="1" max="${d.level}" step="1" value="${this.ui.caravanDice}"></label>` }) : ''
-    ].join('');
-    return `<section class="t20tk-fab-section t20tk-dm-turn">${sectionHead('clock', `Turno de domínio ${tn.n}`)}
-      ${r ? '' : '<p class="t20tk-bz-note">Abra pela ficha do regente para rolar os testes.</p>'}
-      <div class="t20tk-loja-grid"><label class="t20tk-pl-field">Bônus extra nos testes <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label>
-      ${game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo, sem teste e sem gastar ação (mestre)</label>` : ''}</div>
-      ${stepper}${step1}${step2}
-    </section>
-    <section class="t20tk-fab-section t20tk-dm-turn t20tk-dm-acts">${sectionHead('zap', 'Ações do turno', `${left} / ${actionsPerTurn(d)}`)}
-      <p class="t20tk-bz-note">Construir e recrutar ficam nas seções abaixo. Ações com teste e gasto pagam mesmo se falharem.</p>${acts}
-      ${tn.log.length ? `<details class="t20tk-dm-log"><summary>Registro do turno</summary><ul class="t20tk-ba-list">${tn.log.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul></details>` : ''}
-      <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="endTurn"><i class="fa-solid fa-hourglass-end" inert></i> Encerrar o turno</button></div>
-      <p class="t20tk-bz-note">Encerrar aplica o que ficou sem resolver (monstro, intriga, justiça, questão comercial), os bandidos, a revolta, e manda os camponeses para casa. Um turno acontece no fim de cada aventura (ou a cada estação).</p>
-    </section>`;
+      { go: d.mystic ? 'mistico' : 'construcoes', icon: 'hammer', label: 'Construir', value: 'em LO', text: plural(lots, 'lote livre', 'lotes livres', 'Sem lote livre'), side: `CD ${buildDC(d)}` },
+      d.mystic ? null : { go: 'tropas', icon: 'swords', label: 'Recrutar', value: '1 a 6 LO', text: `Até ${plural(d.level, 'unidade', 'unidades')}` },
+      d.mystic ? null : { id: 'festival', icon: 'star', label: 'Festival', value: '1 LO', text: 'Popularidade +1', skill: 'atua', dc: 20 + d.level, cost: 1, note: 'O LO é gasto mesmo se o teste falhar.' },
+      { id: 'courtUp', icon: 'crown', label: 'Aumentar corte', value: '1 LO', text: next ? `De ${corteOf(d.corte).name.toLowerCase()} para ${next.name.toLowerCase()}` : 'A corte já é rica', skill: 'nobr', dc: 20, cost: 1, off: !next, note: next ? `Corte ${next.name.toLowerCase()}: manutenção de ${lo(next.upkeep)} LO por turno${next.advisors ? `, ${plural(next.advisors, 'conselheiro', 'conselheiros')}` : ''}${next.actions ? ' e mais uma ação' : ''}.` : '' },
+      d.mystic ? null : { id: 'extort', icon: 'coins', label: 'Extorquir', value: 'grátis', text: `1d6+${d.level} LO, popularidade −1`, skill: 'inti', dc: 20 + d.level },
+      d.mystic ? null : { id: 'levy', icon: 'users', label: 'Convocar', value: '1 LO', text: '1d6 camponeses, popularidade −1', cost: 1, note: 'Sem teste. Os camponeses ficam até o fim do turno.' },
+      { id: 'finance', icon: 'refresh', label: 'Finanças', value: `T$ ${LO.toLocaleString('pt-BR')}`, text: 'Vira 1 LO, ou o inverso', skill: 'nobr', dc: 20,
+        fields: `<div class="t20tk-loja-grid">${this.#walletField('Carteira')}<label class="t20tk-pl-field">Sentido <select name="financeDir">${opt('toLO', 'Tibares para LO', this.ui.financeDir === 'toLO')}${opt('toTibares', 'LO para tibares', this.ui.financeDir === 'toTibares')}</select></label><label class="t20tk-pl-field">Quantos LO <input type="number" name="finance" min="1" step="1" value="${this.ui.finance}"></label></div>` },
+      { id: 'govern', icon: 'up', label: 'Governar', value: g ? `${g.cost} LO` : '', tone: g && short(g.cost) ? 'warn' : 'gold', skill: 'nobr', dc: g?.dc ?? 0, cost: g?.cost ?? 0, extra: g?.bathBonus ?? 0, off: !g || (d.turn.governed && !free),
+        text: !g ? `Nível máximo para ${t.name.toLowerCase()}` : d.turn.governed ? 'Já tentou neste turno' : short(g.cost) ? `Nível ${g.level}: faltam ${lo(short(g.cost))} LO` : `Sobe para o nível ${g.level}`,
+        note: `Uma vez por turno; o LO é gasto mesmo se falhar.${g?.bathBonus ? ' Banhos públicos: +5, já na conta.' : ''}` },
+      corteOf(d.corte).advisors && d.advisors.length ? { id: 'courtSwap', icon: 'user', label: 'Trocar conselheiro', value: 'grátis', text: 'Sai um, entra outro', skill: 'nobr', dc: 20,
+        fields: `<div class="t20tk-loja-grid"><label class="t20tk-pl-field">Sai <select name="swapOut">${d.advisors.map(a => opt(a, conselheiroOf(a).name, a === this.ui.swapOut)).join('')}</select></label><label class="t20tk-pl-field">Entra <select name="swapIn">${CONSELHEIROS.filter(c => !d.advisors.includes(c.id)).map(c => opt(c.id, `${c.name} (${SKILL_NAMES[c.skill]})`, c.id === this.ui.swapIn)).join('')}</select></label></div>` } : null,
+      d.corte !== 'inexistente' ? { id: 'courtDown', icon: 'minus', label: 'Diminuir corte', value: 'grátis', text: `De ${corteOf(d.corte).name.toLowerCase()} para ${CORTES[CORTES.findIndex(c => c.id === d.corte) - 1].name.toLowerCase()}`, skill: 'nobr', dc: 20 } : null,
+      has(d, 'caravancara') ? { id: 'caravan', icon: 'backpack', label: 'Caravana', value: 'até 1d4 LO por nível', text: d.caravan ? 'Já há uma na estrada' : 'Volta nos próximos impostos', off: !!d.caravan, note: 'Sem teste agora. O regente testa Nobreza quando ela volta.',
+        fields: `<label class="t20tk-pl-field">Dados (até ${d.level}) <input type="number" name="caravanDice" min="1" max="${d.level}" step="1" value="${this.ui.caravanDice}"></label>` } : null
+    ].filter(Boolean);
+    const chosen = acts.find(x => x.id && x.id === this.ui.act) ?? null;
+    const cards = acts.map(x => pickCard({
+      icon: x.icon, name: x.label, value: x.value, valueTone: x.tone ?? 'gold', text: x.text, side: x.side ?? (x.skill && x.dc ? `CD ${x.dc}` : ''),
+      selected: !!x.id && x.id === chosen?.id, data: x.go ? { 'data-action': 'tab', 'data-tab': x.go } : { 'data-action': 'pickAct', 'data-value': x.id }
+    }));
+    const blocked = chosen && (chosen.off || (!left && !free) || !canPay(chosen.cost ?? 0));
+    const why = chosen && !chosen.off ? (!left && !free ? 'Sem ações neste turno.' : !canPay(chosen.cost ?? 0) ? lack(chosen.cost) : '') : '';
+    const detail = chosen ? `<div class="t20tk-dm-act"><p><b>${escapeHtml(chosen.label)}</b><span>${escapeHtml([chosen.skill ? (chosen.dc ? this.#testText(d, chosen.skill, chosen.dc, chosen.extra ?? 0) : '') : 'Sem teste', chosen.cost ? `${lo(chosen.cost)} LO` : ''].filter(Boolean).join(' · '))}</span></p>
+      ${chosen.note ? note(chosen.note) : ''}${chosen.fields ?? ''}${why ? note(why, 'warn') : ''}
+      ${button({ icon: chosen.icon, text: 'Fazer', disabled: blocked, data: { 'data-action': 'act', 'data-act': chosen.id } })}</div>` : '';
+    return `${sceneHead('zap', 'Ações do turno', left ? `${left === 1 ? 'resta' : 'restam'} ${left} de ${total}` : 'nenhuma ação sobrando')}
+      ${this.roller ? '' : note('Abra pela ficha do regente para rolar os testes.', 'warn')}
+      ${cardGrid(cards, 4)}${detail}${this.#adjust()}`;
   }
 
-  #renderEvents(d) {
-    if (!d.events.length) return '';
+  #turnSide(d) {
+    const tn = d.turn;
     const gm = !!game.user?.isGM;
+    const fort = fortification(d);
     const power = armyPower(d) + Number(this.ui.helpers || 0);
-    const items = d.events.map(e => {
+    const eventDone = d.level < 3 || tn.eventDone;
+    const events = d.events.map(e => {
       const ev = eventoOf(e.id);
-      let side = '';
+      const dismiss = gm ? button({ icon: 'x', text: 'Tirar', data: { 'data-action': 'dismiss', 'data-key': e.key } }) : '';
+      const text = `<p class="t20tk-cn-callout" data-tone="warn">${ico(ev.battle ? 'skull' : 'alert')}<span><b>${escapeHtml(ev.name)}.</b> ${escapeHtml(ev.text)}</span></p>`;
       if (ev.battle) {
-        const m = battleMods({ power, enemyPower: e.power, fort: fortification(d) });
-        side = `<button type="button" class="t20tk-ui-button" data-action="battle" data-key="${e.key}">Batalhar</button>`;
-        return cardHTML({ name: ev.name, meta: `Poder ${e.power} • líder Guerra +${e.leader}`, sub: `Seu Poder ${power}, Fortificação +${fortification(d)}: você ${signed(m.regentBonus)}, eles ${signed(m.enemyBonus)}.${e.id === 'bandidos' ? ' Gasta uma ação.' : ''}`, side: `${side}${gm ? `<button type="button" class="t20tk-bz-link" data-action="dismiss" data-key="${e.key}">Tirar</button>` : ''}` });
+        const m = battleMods({ power, enemyPower: e.power, fort });
+        const extra = Math.max(0, power - e.power);
+        const sum = m.enemyBonus ? `${signed(m.enemyBonus)} em Guerra para eles; você tem ${signed(m.regentBonus)}` : `${signed(m.regentBonus)} em Guerra: ${lo(extra)} de Poder e ${fort} de Fortificação`;
+        return `${text}<div class="t20tk-dm-duel"><span data-tone="pos"><small>Você</small><b>Poder ${lo(power)}</b></span><span data-tone="neg"><small>${escapeHtml(ev.name)}</small><b>Poder ${lo(e.power)}</b></span></div>
+          <p class="t20tk-cn-sum" data-tone="${m.enemyBonus > m.regentBonus ? 'warn' : 'pos'}">${escapeHtml(sum)}</p>
+          ${button({ icon: 'swords', text: `Enfrentar${e.id === 'bandidos' ? ' (gasta 1 ação)' : ''}`, data: { 'data-action': 'tab', 'data-tab': 'batalhas' } })}${dismiss}`;
       }
-      const skills = ev.skills ?? [];
-      side = skills.map(s => `<button type="button" class="t20tk-ui-button" data-action="resolve" data-key="${e.key}" data-skill="${s}">${SKILL_NAMES[s]} CD ${eventDC(d.level)}</button>`).join('');
-      return cardHTML({ name: ev.name, meta: ev.ongoing ? 'Até ser resolvido' : 'Neste turno', sub: ev.text, side: `${side}${gm ? `<button type="button" class="t20tk-bz-link" data-action="dismiss" data-key="${e.key}">Tirar</button>` : ''}` });
+      return `${text}<div class="t20tk-gr-pair">${(ev.skills ?? []).map(k => button({ icon: 'dice', text: `${SKILL_NAMES[k]} CD ${eventDC(d.level)}`, disabled: !actionsLeft(d) && !this.#free, data: { 'data-action': 'resolve', 'data-key': e.key, 'data-skill': k } })).join('')}${dismiss}</div>`;
     }).join('');
-    return `<section class="t20tk-fab-section">${sectionHead('alert', 'Eventos em aberto', d.events.length)}
-      <label class="t20tk-pl-field">Poder de quem ajuda (iniciante 1, veterano 2, campeão 5, lenda 10) <input type="number" name="helpers" min="0" step="1" value="${this.ui.helpers}"></label>
-      <ol class="t20tk-bz-list">${items}</ol>
-      <p class="t20tk-bz-note">Batalha simplificada: teste oposto de Guerra; quem tem mais Poder soma a diferença e o regente soma a Fortificação.</p></section>`;
+    const quiet = d.level < 3 ? 'Domínios de nível 1 ou 2 não têm eventos.' : tn.eventDone ? 'Nada em aberto neste turno.' : 'Role o d% para saber o que acontece neste turno.';
+    const up = upkeepOf(d);
+    const incomes = buildingIncome(d);
+    const taxes = tn.taxesDone
+      ? kvList([{ label: 'Em caixa', value: `${lo(d.treasury)} LO`, tone: 'gold' }, { label: 'Entrou neste turno', value: `${signed(tn.income)} LO`, tone: tn.income >= 0 ? 'pos' : 'neg' }, { label: 'Manutenção paga', value: `−${lo(tn.upkeep)} LO` }])
+      : `${kvList([{ label: 'Em caixa', value: `${lo(d.treasury)} LO`, tone: 'gold' }, d.mystic ? { label: 'Rende', value: `${taxFormula(d)} LO` } : null, ...incomes.map(b => ({ label: b.name, value: `${dice(b.formula)} LO` })), { label: 'Manutenção', value: `−${lo(up.total)} LO`, tone: up.total > d.treasury ? 'warn' : '' }])}
+        ${d.mystic ? '' : `<label class="t20tk-pl-field">Impostos <select name="tax">${Object.entries(TAX_LABELS).map(([k, l]) => opt(k, `${l}: ${dice(taxFormula(d, k))} LO${k === 'baixos' ? ', popularidade +1' : k === 'altos' ? ', popularidade −1' : ''}`, k === this.ui.tax)).join('')}</select></label>`}
+        ${note(`Corte sem manutenção cai uma categoria (−5 nas ações neste turno); tropa sem manutenção é perdida.${d.caravan ? ` Caravana na estrada (${d.caravan.dice}d4): o regente testa Nobreza CD ${20 + d.caravan.dice}.` : ''}`)}`;
+    const end = { icon: 'check', text: 'Encerrar turno', data: { 'data-action': 'endTurn' } };
+    const step = !eventDone ? { icon: 'dice', text: 'Rolar evento (d%)', data: { 'data-action': 'rollEvent' } }
+      : !tn.taxesDone ? { icon: 'coins', text: 'Cobrar impostos e pagar manutenção', data: { 'data-action': 'taxes' } } : null;
+    return `${sideHead('bell', 'Evento do turno')}${events || note(quiet)}
+      ${sideHead('coins', 'Tesouro')}${taxes}
+      ${d.mystic ? '' : this.#people(d)}
+      ${this.#court(d)}
+      ${this.#manage(d)}
+      <div class="t20tk-cn-foot">${step ? `${button({ ...end, text: 'Encerrar turno agora' })}${primary(step)}` : primary(end)}</div>`;
   }
 
-  #renderBuildings(d, mine) {
-    const gm = !!game.user?.isGM;
-    const people = [...new Set([d.regentId, ...getGroup().members])].map(id => game.actors.get(id)).filter(Boolean);
-    const owned = d.buildings.length ? `<ol class="t20tk-bz-list">${d.buildings.map(id => {
-      const c = construcaoOf(id);
-      let side = '';
-      if (c.choice) side += `<select name="choice" data-building="${c.id}" ${mine ? '' : 'disabled'}>${Object.entries(c.choice).map(([k, l]) => opt(k, l, (d.choices[c.id] ?? Object.keys(c.choice)[0]) === k)).join('')}</select>`;
-      if (gm) side += `<select name="assign" data-building="${c.id}" title="Quem recebe (Domínios e o Grupo)">${people.map(p => opt(p.id, p.id === d.regentId ? `${p.name} (regente)` : p.name, beneficiaryOf(d, c.id) === p.id)).join('')}</select><button type="button" class="t20tk-bz-link" data-action="demolish" data-building="${c.id}">Tirar</button>`;
-      else if (beneficiaryOf(d, c.id) !== d.regentId) side += `<small>para ${escapeHtml(game.actors.get(beneficiaryOf(d, c.id))?.name ?? '—')}</small>`;
-      return cardHTML({ name: c.name, meta: c.short, sub: c.reminder ?? '', side });
-    }).join('')}</ol>` : '<p class="t20tk-bz-empty">Nenhuma construção ainda.</p>';
-    if (!mine) return `<section class="t20tk-fab-section">${sectionHead('home', 'Construções', d.buildings.length)}${owned}</section>`;
-    const left = actionsLeft(d);
-    const groups = Object.entries(GRUPOS).filter(([k]) => !d.mystic || ['mist', 'reli'].includes(k));
-    const filter = this.ui.filter;
-    const sculptor = sculptorRegent(d);
-    const catalog = groups.filter(([k]) => filter === 'all' || filter === k || filter === 'ok').map(([k, label]) => {
-      const rows = CONSTRUCOES.filter(c => c.skill === k && !has(d, c.id)).map(c => ({ c, check: canBuild(d, c.id, sculptor) })).filter(x => filter !== 'ok' || x.check.ok);
-      if (!rows.length) return '';
-      return `<h4>${label} <small>(teste de ${label}, CD ${buildDC(d)})</small></h4><ol class="t20tk-bz-list">${rows.map(({ c, check }) => {
-        const pre = [...c.needs.map(n => construcaoOf(n)?.name), ...(c.terrain ? [c.terrain.map(x => terrenoOf(x).name).join(' ou ')] : [])].filter(Boolean).join(', ');
-        const cost = buildCost(c, sculptor), afford = d.treasury >= cost;
-        return cardHTML({ name: `${c.name} — ${cost} LO`, source: c.homebrew ? 'Homebrew do mestre' : '', meta: c.short, status: check.ok ? 'allowed' : 'blocked', sub: [pre ? `Pré-requisito: ${pre}` : '', check.ok ? (afford ? '' : 'Falta LO no tesouro.') : check.reason].filter(Boolean).join(' • '),
-          side: `<button type="button" class="t20tk-ui-button" data-action="build" data-building="${c.id}" ${check.ok && (afford || this.ui.free) && (left || this.ui.free) ? '' : 'disabled'}>Construir</button>` });
-      }).join('')}</ol>`;
-    }).join('');
-    return `<section class="t20tk-fab-section">${sectionHead('home', 'Construções', `${d.buildings.length} / ${maxBuildings(d) + (sculptor ? 1 : 0)}`)}${owned}
-      ${gm ? '<p class="t20tk-bz-note">Regra opcional "Domínios e o Grupo": escolha quem recebe cada construção (cada uma vale para um personagem só).</p>' : ''}</section>
-      <section class="t20tk-fab-section">${sectionHead('hammer', 'Construir')}
-      <label class="t20tk-pl-field">Mostrar <select name="filter">${opt('all', 'Todas', filter === 'all')}${opt('ok', 'Só as disponíveis', filter === 'ok')}${groups.map(([k, l]) => opt(k, l, filter === k)).join('')}</select></label>
-      ${catalog || '<p class="t20tk-bz-empty">Nada a mostrar.</p>'}</section>`;
+  #people(d) {
+    const pop = POPULARIDADES[d.popularity];
+    return `${sideHead('heart', 'Popularidade')}
+      <div class="t20tk-dm-pop">${segments(POPULARIDADES.length, d.popularity + 1, { tone: d.revolt || pop.mod < 0 ? 'neg' : pop.mod > 0 ? 'pos' : 'accent', label: `${pop.name}, ${d.popularity + 1} de ${POPULARIDADES.length}` })}<p><span>Odiado</span><span>Adorado</span></p>
+      <b>${d.revolt ? 'Revolta! Sem impostos até acalmar o povo' : `${pop.name}: ${pop.mod ? `${signed(pop.mod)} nos testes` : 'sem bônus nem penalidade'}`}</b></div>`;
   }
 
-  #renderCourt(d) {
+  #court(d) {
     const c = corteOf(d.corte);
     const slots = c.advisors - d.advisors.length;
-    const list = d.advisors.length ? `<ul class="t20tk-ba-list">${d.advisors.map(a => `<li><b>${escapeHtml(conselheiroOf(a).name)}</b>: treinado em ${SKILL_NAMES[conselheiroOf(a).skill]} nas ações de domínio</li>`).join('')}</ul>` : '';
-    return `<section class="t20tk-fab-section">${sectionHead('crown', `Corte ${c.name.toLowerCase()}`)}
-      <p class="t20tk-bz-note">${CORTES.map(x => `${x.name}: ${x.upkeep} LO${x.mod ? `, ${x.mod} nas ações` : ''}${x.advisors ? `, ${x.advisors} conselheiro${x.advisors > 1 ? 's' : ''}` : ''}${x.actions ? ', +1 ação' : ''}`).join(' • ')}.</p>
-      ${list}
-      ${slots > 0 ? `<div class="t20tk-loja-grid"><label class="t20tk-pl-field">Novo conselheiro <select name="advisor">${opt('', '— escolha —', !this.ui.advisor)}${CONSELHEIROS.filter(x => !d.advisors.includes(x.id)).map(x => opt(x.id, `${x.name} (${SKILL_NAMES[x.skill]})`, x.id === this.ui.advisor)).join('')}</select></label><button type="button" class="t20tk-ui-button" data-action="addAdvisor">Chamar (${slots} vaga${slots > 1 ? 's' : ''})</button></div>` : ''}
-    </section>`;
+    const mod = actionMod(d);
+    return `${sideHead('crown', 'Corte')}
+      ${kvList([{ label: 'Categoria', value: c.name }, { label: 'Manutenção', value: `${lo(c.upkeep)} LO por turno` }, ...d.advisors.map(a => ({ label: conselheiroOf(a).name, value: SKILL_NAMES[conselheiroOf(a).skill] })),
+        { label: 'Nos testes de domínio', value: signed(mod.total), tone: mod.total > 0 ? 'pos' : mod.total < 0 ? 'warn' : '' }])}
+      ${mod.parts.length > 1 ? note(mod.parts.map(p => `${p.name} ${signed(p.value)}`).join(', ')) : ''}
+      ${slots > 0 && this.#mine(d) ? `<label class="t20tk-pl-field">Novo conselheiro (${plural(slots, 'vaga', 'vagas')}) <select name="advisor">${opt('', '— escolha —', !this.ui.advisor)}${CONSELHEIROS.filter(x => !d.advisors.includes(x.id)).map(x => opt(x.id, `${x.name} (${SKILL_NAMES[x.skill]})`, x.id === this.ui.advisor)).join('')}</select></label>${button({ icon: 'plus', text: 'Conselheiro', data: { 'data-action': 'addAdvisor' } })}` : ''}`;
   }
 
-  #renderUnits(d) {
-    const left = actionsLeft(d);
-    const rows = UNIDADES.map(u => `<tr><td>${escapeHtml(u.name)}</td><td>${d.units[u.id] ?? 0}</td><td>${u.building ? escapeHtml(construcaoOf(u.building).name) : 'convocar'}</td><td>${u.cost || '—'}</td><td>${u.upkeep || '—'}</td><td>${u.power}</td><td>${u.move}</td><td>${u.defense}</td><td>${u.damage}</td></tr>`).join('');
-    const can = UNIDADES.filter(u => u.building && has(d, u.building));
-    if (!can.some(u => u.id === this.ui.unit)) this.ui.unit = can[0]?.id ?? '';
-    const check = this.ui.unit ? canRecruit(d, this.ui.unit, this.ui.unitCount) : null;
-    return `<section class="t20tk-fab-section">${sectionHead('swords', 'Unidades militares', `Poder ${armyPower(d)}`)}
-      <div class="t20tk-mx-table"><table class="t20tk-dm-units"><thead><tr><th>Tropa</th><th>Tem</th><th>Construção</th><th>Custo</th><th>Manut.</th><th>Poder</th><th>Desl.</th><th>Def.</th><th>Dano</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="t20tk-bz-note">Em aventuras, cada unidade é um capanga de 10 membros, usada numa cena; leve até ${d.level} (nível do domínio). Não contam no limite de parceiros.</p>
-      ${can.length ? `<div class="t20tk-loja-grid"><label class="t20tk-pl-field">Recrutar <select name="unit">${can.map(u => opt(u.id, `${u.name} (${u.cost} LO)`, u.id === this.ui.unit)).join('')}</select></label>
-        <label class="t20tk-pl-field">Quantas (até ${d.level}) <input type="number" name="unitCount" min="1" max="${d.level}" step="1" value="${this.ui.unitCount}"></label>
-        <button type="button" class="t20tk-ui-button" data-action="recruit" ${check?.ok && (left || this.ui.free) ? '' : 'disabled'}>Recrutar${check?.ok ? ` (${check.cost} LO)` : ''}</button></div>
-        ${check && !check.ok ? `<p class="t20tk-bz-note">${escapeHtml(check.reason)}</p>` : ''}` : '<p class="t20tk-bz-note">Construa campo de treinamento, canil, esconderijo, pista de arquearia, pista de justa ou torre de guarnição para recrutar.</p>'}
-    </section>`;
+  /** Para o mestre: regente, ajustes livres e o fim do domínio. */
+  #manage(d) {
+    return game.user?.isGM ? disclosure('Ajustes do mestre', this.#renderGm(d)) : '';
   }
 
-  #renderBenefits(d) {
+  #benefits(d) {
     const ids = [...new Set([d.regentId, ...Object.values(d.assign)])];
+    const list = (items, cls = '') => (items.length ? `<ul class="t20tk-ba-list${cls}">${items.map(x => `<li><b>${escapeHtml(x.name)}</b>: ${escapeHtml(x.text)}</li>`).join('')}</ul>` : '');
     const blocks = ids.map(id => game.actors.get(id)).filter(Boolean).map(a => {
       const ben = domainBenefits(d, { id: a.id, ...whoOf(a) });
-      if (!ben.sources.length && !ben.reminders.length) return '';
-      return `<h4>${escapeHtml(a.name)}</h4>
-        ${ben.sources.length ? `<ul class="t20tk-ba-list">${ben.sources.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul>` : ''}
-        ${ben.reminders.length ? `<ul class="t20tk-ba-list is-reminders">${ben.reminders.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul>` : ''}`;
+      return ben.sources.length || ben.reminders.length ? `<h4>${escapeHtml(a.name)}</h4>${list(ben.sources)}${list(ben.reminders, ' is-reminders')}` : '';
     }).join('');
-    if (!blocks) return '';
-    return `<section class="t20tk-fab-section">${sectionHead('star', 'Benefícios')}${blocks}
-      <p class="t20tk-bz-note">Os números já estão na ficha, no efeito "Estruturas" (com bases e negócios, cada bônus vale o maior, sem somar). Os lembretes são à mão.</p></section>`;
+    return blocks ? disclosure('Benefícios na ficha', `${blocks}${note('Os números já estão na ficha, no efeito "Estruturas" (com bases e negócios, cada bônus vale o maior, sem somar). Os lembretes são à mão.')}`) : '';
+  }
+
+  /** Quem não é o regente vê o mapa, o povo e a corte, sem botões. */
+  #viewGuest(d) {
+    return {
+      title: d.name, subtitle: `Regente: ${this.#regentName(d)}.`,
+      stats: [{ ico: 'up', label: 'Nível', value: String(d.level) }, { ico: 'coins', label: 'Tesouro', value: `${lo(d.treasury)} LO`, tone: 'gold' }, { ico: 'shield', label: 'Poder', value: lo(armyPower(d)) }],
+      main: `${this.#map(d, { mine: false })}${this.#benefits(d)}`, side: `${d.mystic ? '' : this.#people(d)}${this.#court(d)}`
+    };
+  }
+
+  /* ---------- abas Construções e Místico ---------- */
+
+  #viewBuild(d) {
+    const sculptor = sculptorRegent(d);
+    const max = maxBuildings(d) + (sculptor ? 1 : 0);
+    const groups = Object.entries(GRUPOS).filter(([k]) => !d.mystic || ['mist', 'reli'].includes(k));
+    let filter = this.ui.filter;
+    if (!['ok', 'all'].includes(filter) && !groups.some(([k]) => k === filter)) filter = this.ui.filter = 'ok';
+    const rows = CONSTRUCOES.filter(c => groups.some(([k]) => k === c.skill) && !has(d, c.id)).map(c => {
+      const check = canBuild(d, c.id, sculptor);
+      const cost = buildCost(c, sculptor);
+      return { c, check, cost, short: Math.max(0, cost - d.treasury) };
+    });
+    const shown = rows.filter(x => (filter === 'ok' ? x.check.ok && (!x.short || this.#free) : filter === 'all' || x.c.skill === filter));
+    const cards = shown.map(({ c, check, cost, short }) => pickCard({
+      icon: buildingIcon(c), name: c.name, value: `${cost} LO`, valueTone: short ? 'warn' : 'gold', text: c.short, locked: !check.ok, selected: this.ui.sel === c.id,
+      warn: !check.ok ? check.reason : short ? `Faltam ${lo(short)} LO no tesouro` : c.homebrew ? 'Homebrew do mestre' : '', data: { 'data-action': 'lot', 'data-building': c.id }
+    }));
+    const { normal } = this.#lands(d);
+    const potential = d.mystic ? this.#potential(d, normal) : '';
+    const main = `${potential}${this.#map(d, { select: true, sel: this.ui.sel, garrison: false })}
+      ${sceneHead('hammer', 'O que cabe neste lote', d.mystic ? 'só Misticismo e Religião' : 'pelo tesouro e pelos requisitos')}
+      ${chipFilter('filter', [['ok', 'Posso construir'], ['all', 'Todas'], ...groups], filter, 'Mostrar')}
+      ${cards.length ? cardGrid(cards) : `<p class="t20tk-bz-empty">${filter === 'ok' ? (d.buildings.length >= max ? 'Todos os lotes estão ocupados. Governar abre mais três.' : 'Nada cabe no tesouro agora. Veja em Todas o que falta.') : 'Nada a mostrar.'}</p>`}`;
+    const level = maxLevel(d, coexistLevel(d));
+    return d.mystic ? {
+      title: 'Domínio místico', subtitle: `${d.name}. ${normal ? `Divide a terra com ${normal.name}. ` : ''}Regente: ${this.#regentName(d)}.`,
+      stats: [{ ico: 'up', label: 'Nível', value: `${d.level}/${level}` }, { ico: 'mana', label: 'PM do regente', value: `+${d.level ** 2}` }], main,
+      side: `${this.#mysticSide(d, normal, level)}${this.#buildSide(d, sculptor)}`
+    } : {
+      title: 'Construções', subtitle: `${d.name}. Escolha um lote no mapa e veja o que dá para erguer com o tesouro que você tem.`,
+      stats: [{ ico: 'home', label: 'Erguidas', value: `${d.buildings.length}/${max}` }, { ico: 'coins', label: 'Tesouro', value: `${lo(d.treasury)} LO`, tone: 'gold' }], main, side: this.#buildSide(d, sculptor)
+    };
+  }
+
+  #potential(d, normal) {
+    const t = terrenoOf(d.terrain);
+    const total = t.potential + (d.mysticElement ? 1 : 0);
+    const used = normal?.level ?? 0;
+    return `<section class="t20tk-dm-potential"><header><b>Potencial mágico da terra</b><span>${total}</span></header>
+      <span class="t20tk-cn-segs" role="img" aria-label="Potencial ${total}: ${used} do domínio comum e ${d.level} do místico">${Array.from({ length: total }, (_, i) => `<i${i < used ? ' class="is-other"' : i < used + d.level ? ' class="is-on"' : ''}></i>`).join('')}</span>
+      <p>${normal ? `<span>${escapeHtml(normal.name)} usa ${used}</span>` : ''}<span>${escapeHtml(d.name)} usa ${d.level}</span></p></section>`;
+  }
+
+  #mysticSide(d, normal, level) {
+    const t = terrenoOf(d.terrain);
+    return `${sideHead('sun', 'Neste domínio')}
+      ${kvList([{ label: 'PM extra do regente', value: `+${d.level ** 2} (nível²)`, tone: 'pos' }, { label: 'Rende por turno', value: `${d.level} LO`, tone: 'gold' }, { label: 'Tesouro', value: `${lo(d.treasury)} LO`, tone: 'gold' }, { label: `Corte ${corteOf(d.corte).name.toLowerCase()}`, value: `−${lo(corteOf(d.corte).upkeep)} LO por turno` }])}
+      ${note('Sem impostos e sem popularidade.')}
+      ${sideHead('up', 'Nível máximo')}
+      ${kvList([{ label: t.name, value: t.potential }, d.mysticElement ? { label: 'Elemento místico', value: '+1' } : null, normal ? { label: `${normal.name} na mesma terra`, value: `−${normal.level}` } : null, { label: 'Máximo', value: `nível ${level}` }])}`;
+  }
+
+  /** Painel da construção escolhida: a que já existe (escolhas, quem recebe) ou a que se quer erguer (custo, teste, o que muda). */
+  #buildSide(d, sculptor) {
+    const c = construcaoOf(this.ui.sel);
+    if (!c) return `${sideHead('hammer', 'Escolha uma construção')}${note('Clique num cartão para ver custo, teste e o que muda, ou num lote do mapa para ver o que já existe.')}${this.#adjust()}`;
+    if (has(d, c.id)) return this.#ownedSide(d, c);
+    const check = canBuild(d, c.id, sculptor);
+    const cost = buildCost(c, sculptor);
+    const free = this.#free, left = actionsLeft(d);
+    const after = { ...d, buildings: [...d.buildings, c.id] };
+    const incomeOf = (x, id) => buildingIncome(x).find(b => b.id === id)?.formula ?? null;
+    const changes = [
+      ...['fazenda', 'feira', 'madeireira', 'mina', 'porto', c.id].filter((id, i, l) => l.indexOf(id) === i && incomeOf(d, id) !== incomeOf(after, id))
+        .map(id => ({ label: construcaoOf(id).name, value: incomeOf(d, id) ? `${dice(incomeOf(d, id))} → ${dice(incomeOf(after, id))} LO` : `${dice(incomeOf(after, id))} LO por turno` })),
+      fortification(after) !== fortification(d) ? { label: 'Fortificação', value: `+${fortification(d)} → +${fortification(after)}`, tone: 'pos' } : null,
+      c.recruit ? { label: 'Passa a recrutar', value: unidadeOf(c.recruit).name } : null,
+      { label: 'Tesouro', value: free ? 'sem custo' : `${lo(d.treasury)} → ${lo(d.treasury - cost)} LO`, tone: !free && cost > d.treasury ? 'warn' : '' }
+    ];
+    const pre = [...c.needs.map(n => construcaoOf(n)?.name), ...(c.terrain ? [c.terrain.map(x => terrenoOf(x).name).join(' ou ')] : [])].filter(Boolean).join(', ');
+    const short = Math.max(0, cost - d.treasury);
+    const why = !check.ok ? check.reason : short && !free ? `Faltam ${lo(short)} LO no tesouro.` : !left && !free ? 'Sem ações neste turno.' : '';
+    return `${sideHead(buildingIcon(c), c.name)}
+      ${kvList([{ ico: 'coins', label: 'Custo', value: `${cost} LO`, tone: 'gold' }, { ico: 'dice', label: 'Teste', value: `${SKILL_NAMES[c.skill]} CD ${buildDC(d)}` }, ...this.#testRows(d, c.skill), pre ? { ico: 'link', label: 'Precisa de', value: pre } : null])}
+      <div class="t20tk-cn-box"><b>O que muda</b><p>${escapeHtml(c.reminder ?? `${c.short}.`)}</p>${kvList(changes)}</div>
+      ${why ? note(why, 'warn') : free ? '' : note(`Gasta 1 ação. Se o teste falhar, os ${cost} LO são gastos mesmo assim.`, 'warn')}
+      ${this.#adjust()}
+      <div class="t20tk-cn-foot">${primary({ icon: 'hammer', text: `Construir ${c.name.toLowerCase()} (${cost} LO)`, disabled: !!why, data: { 'data-action': 'build', 'data-building': c.id } })}</div>`;
+  }
+
+  #ownedSide(d, c) {
+    const gm = !!game.user?.isGM;
+    const people = [...new Set([d.regentId, ...getGroup().members])].map(id => game.actors.get(id)).filter(Boolean);
+    const who = game.actors.get(beneficiaryOf(d, c.id));
+    const formula = buildingIncome(d).find(b => b.id === c.id)?.formula;
+    const u = c.recruit ? unidadeOf(c.recruit) : null;
+    return `${sideHead(buildingIcon(c), c.name)}<p class="t20tk-cn-lead">${escapeHtml(c.short)}</p>
+      ${kvList([{ label: 'Grupo', value: SKILL_NAMES[c.skill] }, formula ? { label: 'Rende por turno', value: `${dice(formula)} LO`, tone: 'gold' } : null, u ? { label: u.name, value: `${d.units[u.id] ?? 0} em serviço` } : null, gm ? null : { label: 'Vale para', value: who?.name ?? '—' }])}
+      ${c.reminder ? note(c.reminder) : ''}
+      ${c.choice ? `<label class="t20tk-pl-field">Benefício <select name="choice" data-building="${c.id}">${Object.entries(c.choice).map(([k, l]) => opt(k, l, (d.choices[c.id] ?? Object.keys(c.choice)[0]) === k)).join('')}</select></label>` : ''}
+      ${gm ? `<label class="t20tk-pl-field">Vale para <select name="assign" data-building="${c.id}">${people.map(p => opt(p.id, p.id === d.regentId ? `${p.name} (regente)` : p.name, who?.id === p.id)).join('')}</select></label>${note('Regra opcional "Domínios e o Grupo": cada construção vale para um personagem só.')}` : ''}
+      ${u ? button({ icon: 'plus', text: `Recrutar ${u.name.toLowerCase()}`, data: { 'data-action': 'pickUnit', 'data-value': u.id } }) : ''}
+      ${gm ? button({ icon: 'trash', text: 'Tirar do domínio', tone: 'danger', data: { 'data-action': 'demolish', 'data-building': c.id } }) : ''}`;
+  }
+
+  /* ---------- aba Tropas ---------- */
+
+  /** O inimigo mais forte à espera de batalha: { key, name, power, leader, id } ou null. */
+  #foes(d) { return d.events.filter(e => eventoOf(e.id).battle).map(e => ({ ...e, name: eventoOf(e.id).name })).sort((a, b) => b.power - a.power); }
+
+  #viewTroops(d) {
+    const left = actionsLeft(d), free = this.#free;
+    const can = UNIDADES.filter(u => u.building && has(d, u.building));
+    if (!can.some(u => u.id === this.ui.unit)) this.ui.unit = can[0]?.id ?? '';
+    this.ui.unitCount = Math.max(1, Math.min(d.level, this.ui.unitCount));
+    const count = Object.values(d.units).reduce((a, n) => a + n, 0);
+    const upkeep = upkeepOf(d).units.reduce((a, u) => a + u.count * u.each, 0);
+    const line = u => `Poder ${lo(u.power)} · Defesa ${u.defense} · dano ${u.damage} · ${u.move}`;
+    const cards = UNIDADES.filter(u => u.building).map(u => {
+      const open = has(d, u.building);
+      const n = d.units[u.id] ?? 0;
+      const missing = open ? [] : unitNeeds(d, u.id);
+      const chosen = this.ui.unit === u.id;
+      const heads = Array.from({ length: Math.min(n, 8) }, () => ico('user')).join('');
+      return `<article class="t20tk-dm-unit${open ? '' : ' is-locked'}${chosen ? ' is-selected' : ''}"><span class="t20tk-dm-banner" aria-hidden="true">${ico(UNIT_ICON[u.id])}</span>
+        <div><header><b>${escapeHtml(u.name)}</b><em>${u.cost} LO</em></header><p>${escapeHtml(line(u))}</p>
+        ${open ? `<p class="t20tk-dm-heads"><span aria-hidden="true">${heads}</span><b>${n} em serviço</b></p><footer><span>Manutenção ${lo(u.upkeep)} LO</span>${chosen ? '' : button({ icon: 'plus', text: 'Recrutar', data: { 'data-action': 'pickUnit', 'data-value': u.id } })}</footer>`
+    : `<p class="t20tk-dm-needs">${ico('lock')}Precisa de ${escapeHtml(missing.map(c => c.name).join(' e '))} (${missing.reduce((a, c) => a + c.cost, 0)} LO)</p><footer>${button({ icon: 'hammer', text: 'Ver em Construções', data: { 'data-action': 'lot', 'data-building': missing[0]?.id ?? u.building } })}</footer>`}</div></article>`;
+    }).join('');
+    const peasants = d.units.camponeses ?? 0;
+    const levyOff = (!left || d.treasury < 1) && !free;
+    const main = `${powerBar(d, this.#foes(d)[0] ?? null)}
+      ${sceneHead('swords', 'Tropas', `até ${d.level} por ação`)}
+      <div class="t20tk-dm-units">${cards}</div>
+      <div class="t20tk-dm-act t20tk-dm-peasants">${ico('users')}<p><b>Camponeses</b><span>1 LO por 1d6 unidades de Poder 0,5, até o fim do turno. Popularidade −1.${peasants ? ` ${plural(peasants, 'convocada', 'convocadas')} agora.` : ''}</span></p>${button({ icon: 'users', text: 'Convocar', disabled: levyOff, data: { 'data-action': 'act', 'data-act': 'levy' } })}</div>`;
+    return {
+      title: 'Tropas', subtitle: `${d.name}. Quem defende o domínio, quanto poder soma e o que falta para recrutar mais.`,
+      stats: [{ ico: 'users', label: 'Tropas', value: String(count) }, { ico: 'coins', label: 'Manutenção', value: `${lo(upkeep)} LO`, tone: 'gold' }], main, side: this.#recruitSide(d, left, free, upkeep)
+    };
+  }
+
+  #recruitSide(d, left, free, upkeep) {
+    const about = `${sideHead('map', 'Em aventuras')}${note(`Cada unidade é um capanga de 10 membros, usada numa cena. Leve até ${d.level}. Não contam no limite de parceiros.`)}`;
+    const u = unidadeOf(this.ui.unit);
+    if (!u) return `${sideHead('swords', 'Recrutar')}${note('Construa campo de treinamento, canil, esconderijo, pista de arquearia, pista de justa ou torre de guarnição para recrutar.')}${about}`;
+    const n = this.ui.unitCount;
+    const check = canRecruit(d, u.id, n);
+    const cost = check.cost ?? u.cost * n;
+    const power = armyPower(d);
+    const why = !check.ok ? check.reason : free ? '' : cost > d.treasury ? `Faltam ${lo(cost - d.treasury)} LO no tesouro.` : !left ? 'Sem ações neste turno.' : '';
+    return `${sideHead('swords', `Recrutar ${u.name.toLowerCase()}`)}
+      <div class="t20tk-dm-count" role="group" aria-label="Quantas"><span>Quantas</span>${Array.from({ length: Math.max(1, d.level) }, (_, i) => `<button type="button" data-action="count" data-value="${i + 1}" aria-pressed="${n === i + 1}">${i + 1}</button>`).join('')}</div>
+      ${kvList([{ label: 'Poder', value: `${lo(power)} → ${lo(power + u.power * n)}`, tone: 'pos' }, { label: 'Tesouro', value: free ? 'sem custo' : `${lo(d.treasury)} → ${lo(d.treasury - cost)} LO`, tone: 'gold' }, { label: 'Manutenção das tropas', value: `${lo(upkeep)} → ${lo(upkeep + u.upkeep * n)} LO` }])}
+      ${u.note ? note(u.note) : ''}
+      ${why ? note(why, 'warn') : free ? '' : note(left === 1 ? 'Gasta a sua última ação deste turno.' : 'Gasta 1 ação. Sem teste.', left === 1 ? 'warn' : '')}
+      ${about}
+      ${game.user?.isGM ? this.#adjust({ bonus: false }) : ''}
+      <div class="t20tk-cn-foot">${primary({ icon: 'plus', text: `Recrutar ${n} ${u.name.toLowerCase()} (${cost} LO)`, disabled: !!why, data: { 'data-action': 'recruit' } })}</div>`;
+  }
+
+  /* ---------- aba Batalhas ---------- */
+
+  #viewBattles(d) {
+    const foes = this.#foes(d);
+    const foe = foes.find(e => e.key === this.ui.battle) ?? foes[0] ?? null;
+    const fort = fortification(d);
+    const helpers = Number(this.ui.helpers || 0);
+    const power = armyPower(d) + helpers;
+    const stats = [{ ico: 'swords', label: 'Seu poder', value: lo(power) }, { ico: 'shield', label: 'Fortificação', value: `+${fort}` }];
+    const last = this.ui.lastBattle?.id === d.id ? this.ui.lastBattle : null;
+    if (!foe) return {
+      title: 'Batalhas', subtitle: `${d.name}. Batalha simplificada: teste oposto de Guerra contra o líder inimigo.`, stats,
+      main: `${last ? battleScale(last) : `<p class="t20tk-bz-empty">Nenhum inimigo à vista. Invasores, saqueadores e bandidos vêm dos eventos do turno, a partir do nível 3.</p>${battleScale()}`}`,
+      side: `${sideHead('swords', 'Como funciona')}${note('Quem tem mais Poder soma a diferença ao teste de Guerra. O regente soma também a Fortificação.')}`
+    };
+    const m = battleMods({ power, enemyPower: foe.power, fort });
+    const r = this.roller;
+    const war = (Number(r?.system?.pericias?.guer?.value) || 0);
+    const bonus = Number(this.ui.bonus || 0);
+    const regent = game.actors.get(d.regentId);
+    const extra = Math.max(0, power - foe.power);
+    const d20 = v => `1d20 ${v < 0 ? '−' : '+'} ${lo(Math.abs(v))}`;
+    const mine = d20(war + bonus + m.regentBonus), theirs = d20(Number(foe.leader || 0) + m.enemyBonus);
+    const spends = foe.id === 'bandidos';
+    const off = spends && !actionsLeft(d) && !this.#free;
+    const main = `${foes.length > 1 ? chipFilter('pickBattle', foes.map(e => [e.key, `${e.name}, Poder ${lo(e.power)}`]), foe.key, 'Inimigo') : ''}
+      ${versusHTML(
+    { name: d.name, sub: `Regente: ${regent?.name ?? '—'}`, power: lo(power), img: regent?.img ?? '', units: UNIDADES.filter(u => d.units[u.id]).map(u => `${u.name} × ${d.units[u.id]}`), roll: mine, parts: [`Guerra ${signed(war)}`, `Poder a mais ${signed(extra)}`, `Fortificação +${fort}`, bonus ? `Extra ${signed(bonus)}` : ''].filter(Boolean).join(' · ') },
+    { name: foe.name, sub: 'O líder deles testa Guerra', power: lo(foe.power), units: [], roll: theirs, parts: `Líder ${signed(Number(foe.leader || 0))} · Poder a mais ${signed(m.enemyBonus)}` })}
+      ${battleScale(last)}`;
+    return {
+      title: 'Batalhas', subtitle: `${d.name} contra ${foe.name.toLowerCase()}. Teste oposto de Guerra contra o líder deles${spends ? '; gasta 1 ação' : ''}.`, stats, main,
+      side: `${sideHead('swords', 'Rolagem')}
+        ${kvList([{ ico: 'dice', label: 'Seu teste', value: mine }, { ico: 'skull', label: 'Teste do inimigo', value: theirs }])}
+        <label class="t20tk-pl-field">Poder de quem ajuda <input type="number" name="helpers" min="0" step="1" value="${this.ui.helpers}"></label>
+        ${note('Cada aliado soma Poder: iniciante 1, veterano 2, campeão 5, lenda 10.')}
+        ${this.#adjust()}
+        ${r ? '' : note('Abra pela ficha do regente para rolar o teste.', 'warn')}${off ? note('Sem ações neste turno.', 'warn') : ''}
+        ${game.user?.isGM ? button({ icon: 'x', text: 'Tirar este evento', data: { 'data-action': 'dismiss', 'data-key': foe.key } }) : ''}
+        <div class="t20tk-cn-foot">${primary({ icon: 'dice', text: 'Rolar Guerra', disabled: off || !r, data: { 'data-action': 'battle', 'data-key': foe.key } })}</div>`
+    };
   }
 
   #renderGm(d) {
     const domains = getDomains().filter(x => !x.mystic && x.id !== d.id);
-    return `<section class="t20tk-fab-section t20tk-dm-gm">${sectionHead('gear', 'Mestre')}
+    return `<section class="t20tk-dm-gm">
       <p class="t20tk-bz-note">Para domínios conquistados, eventos jogados como aventura ou correções.</p>
       <div class="t20tk-loja-grid">
+        <label class="t20tk-pl-field">Regente <select name="gm-regent">${game.actors.has(d.regentId) ? '' : opt('', '— escolha —', true)}${[...game.actors].filter(a => a.type === 'character').map(a => opt(a.id, a.name, a.id === d.regentId)).join('')}</select></label>
         <label class="t20tk-pl-field">Nível <input type="number" name="gm-level" min="0" max="${MAX_LEVEL}" step="1" value="${d.level}"></label>
         <label class="t20tk-pl-field">Tesouro (LO) <input type="number" name="gm-treasury" step="0.25" value="${d.treasury}"></label>
         <label class="t20tk-pl-field">Corte <select name="gm-corte">${CORTES.map(c => opt(c.id, c.name, c.id === d.corte)).join('')}</select></label>
@@ -314,20 +556,22 @@ export class DominiosApp extends ApplicationV2 {
         <label class="t20tk-bz-check"><input type="checkbox" name="gm-element" ${d.mysticElement ? 'checked' : ''}> Elemento místico (+1 potencial)</label>
         ${d.mystic ? '' : `<label class="t20tk-bz-check"><input type="checkbox" name="gm-revolt" ${d.revolt ? 'checked' : ''}> Revolta</label>`}
       </div>
-      <div class="t20tk-wz-chips"><button type="button" class="t20tk-ui-button" data-action="gmSave">Salvar</button><button type="button" class="t20tk-bz-link" data-action="removeDomain">Apagar o domínio</button></div>
+      <div class="t20tk-gr-pair">${button({ icon: 'save', text: 'Salvar', data: { 'data-action': 'gmSave' } })}${button({ icon: 'trash', text: 'Remover', tone: 'danger', data: { 'data-action': 'removeDomain' } })}</div>
     </section>`;
   }
 
-  #renderNew() {
+  #viewNew() {
+    const regent = ownerField(this, 'Regente'); // sem personagem ainda, já escolhe o primeiro
     const a = this.actor;
     const gm = !!game.user?.isGM;
     const can = !!a && (gm || a.isOwner) && a.type === 'character';
     const domains = getDomains().filter(x => !x.mystic);
     const t = terrenoOf(this.ui.terrain);
-    return `<section class="t20tk-fab-section">${sectionHead('castle', 'Novo domínio')}
-      <p class="t20tk-bz-note">Primeiro, terras virgens (conquistadas numa aventura). Depois, uma ação de domínio, ${formatTC(toTC(CREATE_COST))} e Nobreza CD ${CREATE_DC}: domínio de nível 1, corte inexistente, popularidade tolerada, sem tesouro nem construções. O dinheiro é gasto mesmo se falhar. ${a ? `Regente: ${escapeHtml(a.name)}.` : 'Abra pela ficha do regente.'}</p>
+    const main = `<section class="t20tk-fab-section">${sectionHead('castle', 'Terra e regente')}
+      <p class="t20tk-bz-note">Primeiro, terras virgens (conquistadas numa aventura). Depois, uma ação de domínio, ${formatTC(toTC(CREATE_COST))} e Nobreza CD ${CREATE_DC}: domínio de nível 1, corte inexistente, popularidade tolerada, sem tesouro nem construções. O dinheiro é gasto mesmo se falhar.</p>
       <div class="t20tk-loja-grid">
-        <label class="t20tk-pl-field">Nome <input type="text" name="name" value="${escapeHtml(this.ui.name)}" placeholder="Ex.: Baronato de Pedravale"></label>
+        ${regent}
+        ${nameField(this, 'Nome', 'Ex.: Baronato de Pedravale')}
         <label class="t20tk-pl-field">Terreno <select name="terrain">${TERRENOS.map(x => opt(x.id, `${x.name} (nível até ${x.max}, potencial ${x.potential})`, x.id === this.ui.terrain)).join('')}</select></label>
         ${this.#walletField('Quem paga')}
         <label class="t20tk-pl-field">Bônus no teste <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label>
@@ -342,7 +586,14 @@ export class DominiosApp extends ApplicationV2 {
       </div>
       ${this.ui.mystic ? `<p class="t20tk-bz-note">Místico: sem impostos (rende 1 LO por nível), sem popularidade, só construções de Misticismo e Religião; o regente ganha PM igual ao nível² do domínio. Nível máximo = potencial mágico${this.ui.coexistsWith ? ' menos o nível do domínio normal da mesma terra' : ''}.</p>` : ''}
     </section>
-    <div class="t20tk-wz-chips t20tk-loja-actions"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="create" ${can ? '' : 'disabled'}><i class="fa-solid fa-chess-king" inert></i> Criar o domínio</button></div>`;
+`;
+    return {
+      title: 'Novo domínio', subtitle: `Terras, corte, construções e tropas de um regente, turno a turno (${PAGE}).`, main,
+      side: `${sideHead('castle', 'Para fundar')}
+        ${kvList([{ ico: 'crown', label: 'Regente', value: a?.name ?? 'escolha' }, { ico: 'coins', label: 'Custo', value: this.#free ? 'sem custo' : formatTC(toTC(CREATE_COST)), tone: 'gold' }, { ico: 'dice', label: 'Teste', value: this.#free ? 'sem teste' : `Nobreza CD ${CREATE_DC}` }, { ico: 'up', label: 'Nível máximo', value: this.ui.mystic ? `potencial ${t.potential + (this.ui.mysticElement ? 1 : 0)}` : `${Math.min(MAX_LEVEL, (this.ui.racial && t.racial ? t.racial : t.max) + (this.ui.river ? 1 : 0))}` }])}
+        ${this.#free ? '' : note('O dinheiro é gasto mesmo se o teste falhar.', 'warn')}
+        <div class="t20tk-cn-foot">${primary({ icon: 'castle', text: 'Criar o domínio', disabled: !can, data: { 'data-action': 'create' } })}</div>`
+    };
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
@@ -350,14 +601,16 @@ export class DominiosApp extends ApplicationV2 {
   async #onChange(ev) {
     const t = ev.target;
     const d = this.domain;
-    if (t.name === 'rename' && d) { await this.#run(() => domainOp('rename', { id: d.id, name: t.value })); return; }
+    if (t.name === 'rename' && d) { if (t.value.trim()) await this.#run(() => domainOp('rename', { id: d.id, name: t.value.trim() })); return this.render(); }
+    if (t.name === 'rename' && this.draft) { if (t.value.trim()) await this.#run(() => this.draft.update({ name: t.value.trim() })); return; }
+    if (t.name === 'owner') { setActor(this, game.actors.get(t.value)); return this.render(); }
     if (t.name === 'choice' && d) { await this.#run(() => domainOp('choice', { id: d.id, building: t.dataset.building, value: t.value })); return; }
     if (t.name === 'assign' && d) { await this.#run(() => domainOp('assign', { id: d.id, building: t.dataset.building, actorId: t.value })); return; }
     if (!t.name || t.name.startsWith('gm-')) return;
     if (t.type === 'checkbox') this.ui[t.name] = t.checked;
     else if (['bonus', 'finance', 'unitCount', 'caravanDice', 'helpers'].includes(t.name)) this.ui[t.name] = Math.floor(Number(t.value) || 0);
     else this.ui[t.name] = t.value;
-    if (['free', 'payer', 'filter', 'mystic', 'terrain', 'unit', 'unitCount', 'helpers', 'bonus'].includes(t.name)) this.render();
+    if (['free', 'payer', 'mystic', 'mysticElement', 'racial', 'river', 'terrain', 'helpers', 'bonus'].includes(t.name)) this.render();
   }
 
   _onFirstRender() {
@@ -391,15 +644,40 @@ export class DominiosApp extends ApplicationV2 {
     return r;
   }
 
-  static #onPick(event, target) { this.ui.id = target.dataset.uuid; this.ui.creating = false; this.render(); }
-  static #onNew() { this.ui.creating = true; this.render(); }
+  static #onTab(event, target) {
+    const tab = target.dataset.tab;
+    const to = target.dataset.uuid || this.#tabs(this.domain).find(t => t.id === tab)?.to || this.domain?.id;
+    // Aba do outro domínio da mesma terra: abre a ficha dele.
+    if (to !== this.domain?.id) return openDominios({ actor: this.actor, id: to, tab });
+    this.ui.tab = tab;
+    this.render();
+  }
+
+  /** Lote do mapa ou cartão de construção; nas outras abas, leva para o mapa das construções. */
+  static #onLot(event, target) {
+    const d = this.domain;
+    this.ui.sel = target.dataset.building ?? '';
+    const c = construcaoOf(this.ui.sel);
+    if (c && this.ui.tab !== 'construcoes' && this.ui.tab !== 'mistico') this.ui.filter = canBuild(d, c.id).ok ? 'ok' : c.skill;
+    this.ui.tab = d.mystic ? 'mistico' : 'construcoes';
+    this.render();
+  }
+
+  static #onFilter(event, target) { this.ui.filter = target.dataset.value; this.render(); }
+  static #onPickAct(event, target) { this.ui.act = this.ui.act === target.dataset.value ? '' : target.dataset.value; this.render(); }
+  static #onPickUnit(event, target) { this.ui.unit = target.dataset.value; this.ui.tab = 'tropas'; this.render(); }
+  static #onCount(event, target) { this.ui.unitCount = Number(target.dataset.value) || 1; this.render(); }
+  static #onPickBattle(event, target) { this.ui.battle = target.dataset.value; this.render(); }
 
   static async #onCreate(event, target) {
     target.disabled = true;
     const u = this.ui;
-    const res = await this.#run(() => createDomain({ actor: this.actor, name: u.name, terrain: u.terrain, river: u.river, mystic: u.mystic, mysticElement: u.mysticElement, racial: u.racial, coexistsWith: u.coexistsWith || null, payer: this.wallet, bonus: u.bonus, free: this.#free }));
-    if (res?.ok) { this.ui.id = res.id; this.ui.creating = false; this.ui.name = ''; }
-    this.render();
+    const res = await this.#run(() => createDomain({ actor: this.actor, draftId: this.draft?.id ?? null, name: this.draft?.name ?? u.name, terrain: u.terrain, river: u.river, mystic: u.mystic, mysticElement: u.mysticElement, racial: u.racial, coexistsWith: u.coexistsWith || null, payer: this.wallet, bonus: u.bonus, free: this.#free }));
+    if (!res?.ok) return this.render();
+    await arrived(() => getDomain(res.id));
+    if (this.id !== 't20tk-dominios-nova') return this.render(); // o ator novo virou o lugar: a janela é a mesma
+    await openDominios({ actor: this.actor, id: res.id });
+    await this.close();
   }
 
   static async #onEvent(event, target) {
@@ -471,6 +749,7 @@ export class DominiosApp extends ApplicationV2 {
     target.disabled = true;
     const res = await this.#run(() => domainAction({ actor: this.#need(), id: d.id, op: 'build', payload: { building: c.id }, skill: c.skill, dc: buildDC(d), bonus: this.ui.bonus, title: `construir ${c.name.toLowerCase()}`, free: this.#free }));
     if (res) await domainCard(this.roller, { tone: res.ok ? 'success' : 'warning', title: res.ok ? `${d.name}: ${c.name}` : `${d.name}: a obra não saiu`, rows: [['Custo', `${res.cost} LO`], ['Benefício', c.short]] });
+    if (res?.ok) this.ui.sel = c.id;
     this.render();
   }
 
@@ -499,6 +778,7 @@ export class DominiosApp extends ApplicationV2 {
       const r = await rollDomainSkill(this.#need(), { skill: 'guer', dc: 0, bonus: this.ui.bonus, title: `${d.name}: batalha (${eventoOf(e.id).name})` });
       return domainOp('battle', { id: d.id, key: e.key, regentTest: r.total, helpers: this.ui.helpers, free: this.#free });
     });
+    if (res) this.ui.lastBattle = { id: d.id, name: res.name, regent: res.regent, enemy: res.enemy, text: [res.text, res.effects.length ? `${res.effects.join(', ')}.` : ''].join(' ') };
     if (res) await domainCard(this.roller, { tone: res.win ? 'success' : 'error', title: `${d.name}: ${res.name}`, rows: [['Regente', String(res.regent)], ['Inimigo', String(res.enemy)], ['Poder', `${res.power} × ${res.enemyPower}`]], note: [res.text, ...res.effects].join(' ') });
     this.render();
   }
@@ -521,6 +801,7 @@ export class DominiosApp extends ApplicationV2 {
       level: Number(v('level')?.value), treasury: Number(v('treasury')?.value), corte: v('corte')?.value, terrain: v('terrain')?.value,
       river: !!v('river')?.checked, racial: !!v('racial')?.checked, mysticElement: !!v('element')?.checked
     };
+    if (v('regent')?.value) data.regentId = v('regent').value;
     if (v('popularity')) data.popularity = Number(v('popularity').value);
     if (v('revolt')) data.revolt = !!v('revolt').checked;
     if (v('coexists')) data.coexistsWith = v('coexists').value || null;
@@ -533,23 +814,22 @@ export class DominiosApp extends ApplicationV2 {
     const d = this.domain;
     if (!d) return;
     const ok = await toolkitDialog().confirm({ window: { title: 'Domínios' }, content: `<p>Apagar ${escapeHtml(d.name)}? Os benefícios saem das fichas.</p>`, rejectClose: false });
-    if (ok) { await this.#run(() => domainOp('remove', { id: d.id })); this.ui.id = null; }
+    if (ok) await this.#run(() => domainOp('remove', { id: d.id }));
     this.render();
   }
 
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
 }
 
-export async function openDominios({ actor = null, id = null } = {}) {
-  actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
-  const existing = foundry.applications.instances.get('t20tk-dominios');
-  if (existing) {
-    if (actor) existing.actor = actor;
-    if (id) { existing.ui.id = id; existing.ui.creating = false; }
-    if (existing.rendered) existing.render();
-    return reopen(existing);
-  }
-  const app = new DominiosApp({ actor, id, ...hosted() });
-  await present(app);
-  return app;
+/** Ficha de um domínio. Sem `id`: o do personagem, senão o primeiro visível, senão a janela Novo domínio. */
+export async function openDominios({ actor = null, id = null, nova = false, tab = null, draftId = null } = {}) {
+  if (draftId) return openWindow('t20tk-dominios', game.actors.get(draftId), options => new DominiosApp({ actor: actingFor(actor), draftId, ...options }), () => {});
+  const me = actingFor(actor), list = getDomains();
+  const d = nova ? null : id ? getDomain(id) : list.find(x => x.regentId === me?.id) ?? list[0] ?? null;
+  if (id && !d) throw new Error('Domínio não encontrado.');
+  const who = d ? actingFor(actor, [d.regentId]) : me;
+  return openWindow('t20tk-dominios', d && (domainActor(d.id) ?? d), options => new DominiosApp({ actor: who, placeId: d?.id ?? null, tab, ...options }), app => {
+    if (who && who !== app.actor) setActor(app, who);
+    if (tab) app.ui.tab = tab;
+  });
 }

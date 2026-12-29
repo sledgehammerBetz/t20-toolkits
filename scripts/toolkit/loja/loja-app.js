@@ -5,15 +5,17 @@
  */
 import { watchActor } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { escapeHtml, fold } from '../core/t20.js';
+import { escapeHtml, fold, SPELL_SCHOOLS } from '../core/t20.js';
+import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
-import { CATEGORIES, CATEGORY, SECTORS, buyUnitTC, settle, shopRates, lineAdjText, sellsSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
+import { CATEGORIES, CATEGORY, SECTORS, buyUnitTC, settle, shopRates, lineAdjText, sellsSpells, filterShopSpells, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
 import { upgradesFor, MATERIALS, materialPrice, CATEGORIES as FORGE_CATS, forgeQuote } from '../fabricacao/forja-rules.js';
 import { enchantsFor, enchantLabel } from '../fabricacao/forja-actions.js';
 import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, rollPerkTest, checkout, forgive, toStock,
   shopSpells, addSpellToCart, extraGoods, addForgeToCart, searchItem, upgradeable, addUpgradeToCart } from './loja-actions.js';
+import { schoolIcon, schoolLine } from '../ui/escolas.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { offerUndo, mountUndo } from '../ui/undo-toast.js';
 
@@ -49,6 +51,8 @@ export class LojaApp extends ApplicationV2 {
       addSpellPicked: LojaApp.#onAddSpellPicked,
       addForge: LojaApp.#onAddForge,
       circle: LojaApp.#onCircle,
+      spellType: LojaApp.#onSpellType,
+      spellSchool: LojaApp.#onSpellSchool,
       removeLine: LojaApp.#onRemoveLine,
       clearCart: LojaApp.#onClearCart,
       barganha: LojaApp.#onBarganha,
@@ -66,7 +70,7 @@ export class LojaApp extends ApplicationV2 {
   constructor({ actor = null, view = null, ...options } = {}) {
     super({ id: `t20tk-loja-${actor?.id ?? 'livre'}`, ...options });
     this.actor = actor;
-    this.ui = { view: view ?? 'vitrine', category: '', query: '', circle: 0 };
+    this.ui = { view: view ?? 'vitrine', category: '', query: '', circle: 0, spellType: '', spellSchool: '' };
     this.cart = emptyCart();
     this.deal = { barganha: null, contacts: false, smokestone: false, principado: false, quebraGalho: false, nato: 0, natoTotal: null, emporio: false, extra: 0, buyAdj: 0, sellAdj: 0 };
     this.goods = null;
@@ -91,8 +95,8 @@ export class LojaApp extends ApplicationV2 {
   rows(list = this.goods) {
     const key = `${this.ui.category}|${this.ui.query}`;
     if (this._rows?.list === list && this._rows.key === key) return this._rows.out;
-    const q = fold(this.ui.query);
-    const out = (list ?? []).filter(r => (!this.ui.category || r.category === this.ui.category) && (!q || r.key.includes(q) || fold(r.packLabel).includes(q)));
+    const words = searchWords(this.ui.query);
+    const out = sortByRelevance((list ?? []).filter(r => (!this.ui.category || r.category === this.ui.category) && (!words.length || matchesWords(words, r.key, fold(r.book), fold(r.packLabel)))), this.ui.query);
     this._rows = { list, key, out };
     return out;
   }
@@ -166,7 +170,7 @@ export class LojaApp extends ApplicationV2 {
   /** Painel Balcão (Figma): o que está no balcão, barganha, total, carteira depois e Fechar compra. */
   #renderSideCounter(info, lines, sum) {
     const head = `<h4 class="t20tk-gr-sidehead">${ico('store')}Balcão</h4>`;
-    if (!info) return `${head}<p class="t20tk-bz-note">Abra pela ficha (botão Toolkit) para comprar e vender.</p>`;
+    if (!info) return `${head}<p class="t20tk-bz-note">Abra pela ficha para comprar e vender.</p>`;
     if (!lines.length) return `${head}<p class="t20tk-bz-note">O balcão está vazio. Adicione itens da vitrine ou da aba Vender.</p>`;
     const row = l => `<li class="t20tk-loja-sline${l.side === 'sell' ? ' is-sell' : ''}">
       <span class="t20tk-gr-item-ico">${l.img ? `<img src="${escapeHtml(l.img)}" alt="">` : ico(l.side === 'sell' ? 'refresh' : 'package')}</span>
@@ -231,7 +235,7 @@ export class LojaApp extends ApplicationV2 {
   #renderStatus(info) {
     const s = this.shop;
     const shopLine = `${s.mode === 'vitrine' ? `Vitrine com ${s.stock.length} item(ns)` : 'Catálogo completo'} · preços ${s.price}% · compra usados por ${s.sell}%${s.barganha ? '' : ' · não barganha'}`;
-    if (!info) return `<p class="t20tk-loja-line-note">${ico('store')}${escapeHtml(shopLine)}. Abra pela ficha (botão Toolkit) para comprar e vender.</p>`;
+    if (!info) return `<p class="t20tk-loja-line-note">${ico('store')}${escapeHtml(shopLine)}. Abra pela ficha para comprar e vender.</p>`;
     const perks = [info.perks.sellBonus ? `${info.perks.sellSource}: vende 10% mais caro (não soma com barganha).` : '', info.perks.hasContacts ? 'Contatos no Submundo: 20% de desconto em itens mundanos, poções e pergaminhos quando ativo na comunidade.' : '', info.perks.hasSmokestone ? 'Fornecedor de Smokestone: 20% em armas de fogo e munição quando ativo.' : '', info.perks.hasPrincipado ? 'Membro do Principado: 10% em tudo, soma com barganha.' : '', info.perks.hasQuebraGalho ? 'Quebra-galho: usados pela metade do preço.' : '', info.perks.hasNato ? 'Negociante Nato: vende por 60% ou mais.' : '', info.perks.hasAutoridade ? 'Autoridade Eclesiástica: metade do preço no templo da sua divindade.' : ''].filter(Boolean).join(' ');
     const offended = info.offended ? `<p class="t20tk-bz-warn t20tk-loja-warn">${escapeHtml(s.name)} está ofendido com ${escapeHtml(this.actor.name)} e não negocia até ${escapeHtml(this.#date(info.offended))}.</p>` : '';
     // Linha curta do Figma: bolsa, Diplomacia e o jeito da loja; o resto no título.
@@ -281,20 +285,22 @@ export class LojaApp extends ApplicationV2 {
   /* ---------- magias ---------- */
 
   spellRows() {
-    const q = fold(this.ui.query);
-    return (this.spells ?? []).filter(s => (!this.ui.circle || (s.circle ?? 1) === this.ui.circle) && (!q || s.key.includes(q)));
+    return filterShopSpells(this.spells, { query: this.ui.query, circle: this.ui.circle, type: this.ui.spellType, school: this.ui.spellSchool });
   }
 
-  /** Magias (Figma): filtros de forma e círculo, linhas com o preço e um painel com a magia escolhida e os aprimoramentos. */
+  /** Magias (Figma): filtros de forma, círculo, tipo e escola, linhas com o preço e um painel com a magia escolhida e os aprimoramentos. */
   #renderSpells(info) {
     const list = this.spells ?? [];
     const hero = { title: 'Pergaminhos e poções de magia', subtitle: 'Magias à venda como pergaminho ou poção, com o preço pelo círculo e pelos aprimoramentos.', stats: [{ ico: 'book2', label: 'À venda', value: list.length }, ...(info ? [{ ico: 'coins', label: 'Bolsa', value: formatTC(info.money), tone: 'gold' }] : [])] };
     if (!list.length) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Nenhuma magia nos compêndios até o círculo desta loja.</p></div>', side: '' };
     const circles = [...new Set(list.map(s => s.circle ?? 1))].sort();
+    const schools = Object.keys(SPELL_SCHOOLS).filter(k => list.some(s => s.school === k));
     const kind = this.ui.spellKind ?? '';
     const chip = (action, key, v, label, icon, on) => `<button type="button" class="t20tk-gr-filter" data-action="${action}" data-${key}="${v}" aria-pressed="${on}">${icon ? ico(icon) : ''}${escapeHtml(label)}</button>`;
     const filters = `<div class="t20tk-loja-filters">${chip('spellKind', 'kind', '', 'Todas', 'checkc', !kind)}${chip('spellKind', 'kind', 'pergaminho', 'Pergaminho', 'scroll', kind === 'pergaminho')}${chip('spellKind', 'kind', 'pocao', 'Poção', 'flask', kind === 'pocao')}
-      ${circles.map(c => chip('circle', 'value', c, `${c}º círculo`, 'star', this.ui.circle === c)).join('')}<span class="t20tk-gr-tabsfill"></span><span class="t20tk-loja-count" data-loja-count>${this.#spellCount()} magias</span></div>`;
+      ${circles.map(c => chip('circle', 'value', c, `${c}º círculo`, 'star', this.ui.circle === c)).join('')}<span class="t20tk-gr-tabsfill"></span><span class="t20tk-loja-count" data-loja-count>${this.#spellCount()} magias</span></div>
+      <div class="t20tk-loja-filters" role="group" aria-label="Tipo e escola">${chip('spellType', 'value', 'arc', 'Arcanas', 'wand', this.ui.spellType === 'arc')}${chip('spellType', 'value', 'div', 'Divinas', 'sun', this.ui.spellType === 'div')}
+      ${schools.map(k => chip('spellSchool', 'value', k, SPELL_SCHOOLS[k], schoolIcon(k), this.ui.spellSchool === k)).join('')}</div>`;
     const main = `${filters}<ol class="t20tk-gr-items" data-region="results">${this.#renderSpellRows(info)}</ol>
       <p class="t20tk-loja-line-note">${ico('alert')}Preço do livro: T$ 30 × PM². Na poção os aprimoramentos somam no PM; poção só de magia com alvo ou área.</p>`;
     return { hero, main, side: this.#renderSpellSide(info), right: this.#purseChip(info) };
@@ -313,7 +319,7 @@ export class LojaApp extends ApplicationV2 {
 
   #renderSpellRows(info = this.info()) {
     const rows = this.spellRows().filter(s => this.#spellOffers(s).length);
-    if (!rows.length) return '<li class="t20tk-bz-empty">Nenhuma magia encontrada.</li>';
+    if (!rows.length) return '<li class="t20tk-bz-empty">Nenhuma magia com essa busca e esses filtros.</li>';
     const canBuy = !!this.actor?.isOwner && !(info?.offended && !game.user.isGM);
     const html = rows.slice(0, MAX_ROWS).map(s => {
       const o = this.#spellOffers(s)[0];
@@ -324,7 +330,7 @@ export class LojaApp extends ApplicationV2 {
       const btn = canBuy ? `<button type="button" class="t20tk-ui-button" data-action="addSpell" data-uuid="${escapeHtml(s.uuid)}" data-kind="${o.spell.kind}" ${afford ? '' : 'disabled'} title="${o.spell.kind === 'pocao' && o.augments.length ? 'Escolha os aprimoramentos ao pôr no balcão' : ''}">${ico('plus')}Pôr no balcão</button>` : '';
       return `<li class="t20tk-gr-item t20tk-loja-spell${picked ? ' is-lead' : ''}" tabindex="0" role="button" aria-pressed="${picked}" data-action="pickSpell" data-uuid="${escapeHtml(s.uuid)}" data-kind="${o.spell.kind}">
         <span class="t20tk-gr-item-ico">${s.img && !/mystery/.test(s.img) ? `<img src="${escapeHtml(s.img)}" alt="">` : ico('wand')}</span>
-        <span class="t20tk-gr-item-text"><b>${escapeHtml(s.name)} <span class="t20tk-gr-qty t20tk-loja-circle">${ico('star')}${s.circle ?? 1}º</span></b><small>${ico(o.spell.kind === 'pocao' ? 'flask' : 'scroll')}${escapeHtml(label)}${s.type ? ` · ${escapeHtml(s.type)}` : ''}${s.book || s.packLabel ? ` · ${escapeHtml(s.book || s.packLabel)}` : ''}</small></span>
+        <span class="t20tk-gr-item-text"><b>${escapeHtml(s.name)} <span class="t20tk-gr-qty t20tk-loja-circle">${ico('star')}${s.circle ?? 1}º</span></b><small>${ico(o.spell.kind === 'pocao' ? 'flask' : 'scroll')}${escapeHtml(label)}${s.school || s.type ? ` · ${escapeHtml(schoolLine(s.school, s.type))}` : ''}${s.book || s.packLabel ? ` · ${escapeHtml(s.book || s.packLabel)}` : ''}</small></span>
         <span class="t20tk-gr-price">${ico('coins')}${escapeHtml(formatTC(unit))}${o.spell.kind === 'pocao' && o.augments.length ? '+' : ''}</span><span class="t20tk-gr-item-act">${btn}</span></li>`;
     }).join('');
     return rows.length > MAX_ROWS ? `${html}<li class="t20tk-bz-empty">Mostrando ${MAX_ROWS} de ${rows.length}: refine a busca.</li>` : html;
@@ -361,7 +367,7 @@ export class LojaApp extends ApplicationV2 {
   /** Aprimorar (Figma): itens da bolsa em cartas, melhorias e encantos do item escolhido em linhas e o painel com o preço. */
   #renderUpgrade(info) {
     const hero = { title: 'Melhorias e encantos', subtitle: 'Leve um item da bolsa e pague para receber melhorias ou encantos.' };
-    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para aprimorar seus itens.</p></div>', side: '' };
+    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha para aprimorar seus itens.</p></div>', side: '' };
     const list = this.forgeables ?? [];
     if (!list.length) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Nenhuma arma, munição, armadura, escudo, esotérico, ferramenta ou vestuário na ficha.</p></div>', side: '', right: this.#purseChip(info) };
     const canBuy = this.actor.isOwner && !(info.offended && !game.user.isGM);
@@ -490,7 +496,7 @@ export class LojaApp extends ApplicationV2 {
   /** Vender (Figma): itens da bolsa em linhas com o valor e Vender; painel com a taxa da loja e Ir ao balcão. */
   #renderSell(info) {
     const hero = { title: 'Vender itens', subtitle: `Venda da bolsa por ${this.shop.sell}% do preço${this.shop.sell === 50 ? ' (metade)' : ''}, como o mestre definiu para esta loja.` };
-    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para vender.</p></div>', side: '' };
+    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha para vender.</p></div>', side: '' };
     const mine = sellable(this.actor, this.shop);
     const sellLines = cartLines(this.actor, this.cart, this.allGoods, this.shop).filter(l => l.side === 'sell');
     const toGet = sellLines.length ? settle(sellLines, { barganha: this.deal.barganha?.pct ?? 0, perks: info.perks, ...this.adj() }).sell : 0;
@@ -519,7 +525,7 @@ export class LojaApp extends ApplicationV2 {
   /** Balcão (Figma): etapas Escolher → Barganhar → Pagar, Comprando e Vendendo em linhas; painel com barganha, troco e Fechar compra. */
   #renderCounter(info) {
     const hero = { title: 'Balcão', subtitle: 'Compra e venda juntas, com barganha por Diplomacia e troco automático.' };
-    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para usar o balcão.</p></div>', side: '' };
+    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha para usar o balcão.</p></div>', side: '' };
     const lines = cartLines(this.actor, this.cart, this.allGoods, this.shop);
     if (!lines.length) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">O balcão está vazio. Escolha itens na Vitrine, em Magias ou em Vender.</p></div>', side: '', right: this.#purseChip(info) };
     const deal = this.deal;
@@ -679,9 +685,11 @@ export class LojaApp extends ApplicationV2 {
     super._onClose?.(options);
   }
 
-  static #onView(event, target) { this.ui.view = target.dataset.view; this.ui.category = ''; this.ui.query = ''; this.ui.circle = 0; this.render(); }
+  static #onView(event, target) { this.ui.view = target.dataset.view; this.ui.category = ''; this.ui.query = ''; this.ui.circle = 0; this.ui.spellType = ''; this.ui.spellSchool = ''; this.render(); }
   // Clicar de novo no círculo escolhido volta para todos.
   static #onCircle(event, target) { const v = Number(target.dataset.value) || 0; this.ui.circle = this.ui.circle === v ? 0 : v; this.render(); }
+  static #onSpellType(event, target) { const v = target.dataset.value; this.ui.spellType = this.ui.spellType === v ? '' : v; this.render(); }
+  static #onSpellSchool(event, target) { const v = target.dataset.value; this.ui.spellSchool = this.ui.spellSchool === v ? '' : v; this.render(); }
 
   static async #onAddForge(event, target) {
     const entry = this.goods.find(g => g.uuid === target.dataset.uuid);

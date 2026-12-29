@@ -5,7 +5,7 @@
  * Rascunho:  flags['t20-toolkit'].plan.retro[N] = { cls, picks: { [gainId]: itemId } } (via plan-draft.js).
  * Registro:  history[N] = { cls, classLevel, classId, created: [itemIds], slots, viaSet: [itemIds], retro: true };
  *            os itens ganham plannerLevel (e via, na vaga de uma fonte). "Refazer registro" só apaga o registro.
- * Sobras:    flags['t20-toolkit'].source = { kind, via? } no item; "Ganho extra" entra também em extraGains (retro: true).
+ * Sobras:    flags['t20-toolkit'].source = { kind, via?, text? } no item; "Ganho extra" entra também em extraGains (retro: true).
  * Assim retreino, pré-requisitos e nível efetivo leem tudo pelos mesmos campos dos níveis aplicados pelo Planejador.
  */
 import { MODULE_ID } from '../../constants.js';
@@ -13,13 +13,16 @@ import { escapeHtml, fold, plainText } from '../core/t20.js';
 import { draftUpdate, flushDraft } from './plan-draft.js';
 import { gainsAt } from './planner-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts, baseClassKey, isPowerOfClass } from '../core/class-levels.js';
-import { viaSlots, viaFlag, almaLivreClass, sheetGrantSources } from './cross-class.js';
+import { ALMA_LIVRE, almaLivre, viaSlots, viaFlag, almaLivreClass, sheetGrantSources } from './cross-class.js';
 import { postCard } from '../ui/chat.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 const RETRO = `flags.${MODULE_ID}.plan.retro`;
 const flagsOf = item => item?.flags?.[MODULE_ID] ?? {};
-const SOURCE_LABEL = { raca: 'Raça', origem: 'Origem', devocao: 'Devoção', extra: 'Ganho extra', outro: 'Outro' };
+const SOURCE_LABEL = { raca: 'Raça', origem: 'Origem', classe: 'Classe', devocao: 'Devoção', distincao: 'Distinção', complicacao: 'Complicação', idade: 'Idade',
+  poder: 'Outro poder', item: 'Item', treino: 'Treino', extra: 'Ganho extra', outro: 'Outro' };
+/** Fontes que aceitam um texto livre (opcional) dizendo qual foi. */
+const SOURCE_TEXT = { poder: 'Qual poder?', item: 'Qual item?', treino: 'Com quem ou onde?', outro: 'De onde veio?' };
 const TIPO_LABEL = { classe: 'Poder de classe', geral: 'Poder geral', distincao: 'Distinção', concedido: 'Poder concedido', origem: 'Poder de origem', ability: 'Habilidade de classe', racial: 'Habilidade racial', complicacao: 'Complicação' };
 const EXTRA_TYPE = { classe: 'classe', geral: 'geral', concedido: 'concedido', distincao: 'distincao' };
 
@@ -208,13 +211,17 @@ function renderRetroBrowser(app, r) {
 /* ---------- página "De onde veio": o que sobrou na ficha ---------- */
 
 /** Origem sugerida pelo tipo do poder. */
-export const suggestedSource = item => ({ racial: 'raca', origem: 'origem', concedido: 'devocao' }[item.system?.tipo] ?? '');
+export const suggestedSource = item => ({ racial: 'raca', origem: 'origem', concedido: 'devocao', complicacao: 'complicacao' }[item.system?.tipo] ?? '');
 
 function sourceOptions(app) {
-  return [...['raca', 'origem', 'devocao'].map(k => [k, SOURCE_LABEL[k]]), ...sheetGrantSources(app.actor).map(s => [`via:${s.key}`, `Pelo poder: ${s.def.name}`]), ['extra', SOURCE_LABEL.extra], ['outro', SOURCE_LABEL.outro]];
+  // Alma Livre não abre vaga própria (grant: false), mas o poder que ela deu também tem nível efetivo próprio.
+  const alma = [...(app.actor?.items ?? [])].some(i => i.type === 'poder' && fold(i.name) === ALMA_LIVRE) ? [{ key: ALMA_LIVRE, def: almaLivre }] : [];
+  const vias = [...alma, ...sheetGrantSources(app.actor)].map(s => [`via:${s.key}`, `Pelo poder: ${s.def.name}`]);
+  const { extra, outro, ...kinds } = SOURCE_LABEL;
+  return [...Object.entries(kinds), ...vias, ['extra', extra], ['outro', outro]];
 }
 
-const sourceText = s => (s?.via ? `Pelo poder: ${CROSS_CLASS_SOURCES[s.via]?.name ?? s.via}` : SOURCE_LABEL[s?.kind] ?? '');
+const sourceText = s => (s?.via ? `Pelo poder: ${CROSS_CLASS_SOURCES[s.via]?.name ?? s.via}` : [SOURCE_LABEL[s?.kind], s?.text].filter(Boolean).join(': '));
 
 export function renderRetroPage(app) {
   const c = app.ctxData;
@@ -231,7 +238,8 @@ export function renderRetroPage(app) {
     const chips = opts.map(([v, l]) => `<button type="button" class="t20tk-chip ${cur === v ? 'is-on' : ''}" data-action="rtrSource" data-item="${i.id}" data-value="${escapeHtml(v)}" ${can ? '' : 'disabled'}>${escapeHtml(l)}</button>`).join('');
     return `<li class="t20tk-xg-item">${i.img ? `<img src="${escapeHtml(i.img)}" alt="">` : '<span class="t20tk-wz-noimg"><i class="fa-solid fa-star" inert></i></span>'}
       <span class="t20tk-xg-copy"><small>${escapeHtml(TIPO_LABEL[i.system?.tipo] ?? 'Poder')}${i.system?.subtipo ? ` · ${escapeHtml(i.system.subtipo)}` : ''}</small><b>${escapeHtml(i.name)}</b>
-        <div class="t20tk-wz-chips">${chips}</div></span></li>`;
+        <div class="t20tk-wz-chips">${chips}</div>
+        ${SOURCE_TEXT[cur] ? `<input type="text" class="t20tk-xg-reason" data-rtrtext="${i.id}" value="${escapeHtml(app.rtrText?.[i.id] ?? '')}" placeholder="${SOURCE_TEXT[cur]} (opcional)" aria-label="${SOURCE_TEXT[cur]}" ${can ? '' : 'disabled'}>` : ''}</span></li>`;
   };
   const chosen = loose.filter(i => pick[i.id] ?? suggestedSource(i)).length;
   const todo = loose.length
@@ -361,6 +369,7 @@ export const RETRO_ACTIONS = {
     if (!actor?.isOwner) return;
     const pick = this.rtrSrc ?? {};
     const reason = this.element?.querySelector?.('input[name="retroReason"]')?.value ?? this.rtrReason ?? '';
+    for (const el of this.element?.querySelectorAll?.('[data-rtrtext]') ?? []) (this.rtrText ??= {})[el.dataset.rtrtext] = el.value;
     const level = this.ctxData.current;
     const updates = [];
     const extras = [];
@@ -369,7 +378,8 @@ export const RETRO_ACTIONS = {
       if (!v) continue;
       const via = v.startsWith('via:') ? v.slice(4) : null;
       const def = via ? CROSS_CLASS_SOURCES[via] : null;
-      const u = { _id: item.id, [`flags.${MODULE_ID}.source`]: via ? { kind: 'via', via } : { kind: v } };
+      const text = SOURCE_TEXT[v] ? String(this.rtrText?.[item.id] ?? '').trim() : '';
+      const u = { _id: item.id, [`flags.${MODULE_ID}.source`]: via ? { kind: 'via', via } : { kind: v, ...(text ? { text } : {}) } };
       if (def) u[`flags.${MODULE_ID}.via`] = viaFlag(def, item.system ?? {});
       if (v === 'extra') {
         u[`flags.${MODULE_ID}.extraGain`] = true;
@@ -383,6 +393,7 @@ export const RETRO_ACTIONS = {
       await actor.updateEmbeddedDocuments('Item', updates);
       if (extras.length) await actor.update({ [`flags.${MODULE_ID}.extraGains`]: [...(actor.getFlag(MODULE_ID, 'extraGains') ?? []), ...extras] });
       this.rtrSrc = {};
+      this.rtrText = {};
       this.render();
     } catch (error) {
       console.error('[T20 Toolkit] Registro retroativo:', error);
@@ -407,4 +418,5 @@ export const RETRO_ACTIONS = {
 export function bindRetro(app, root) {
   root.querySelector('[data-rtrfit]')?.addEventListener('change', ev => { app.rtrFit = ev.target.checked; app.render(); });
   root.querySelector('input[name="retroReason"]')?.addEventListener('change', ev => { app.rtrReason = ev.target.value; });
+  root.querySelectorAll('[data-rtrtext]').forEach(el => el.addEventListener('change', () => { (app.rtrText ??= {})[el.dataset.rtrtext] = el.value; }));
 }
