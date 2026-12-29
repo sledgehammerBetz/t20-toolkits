@@ -278,6 +278,40 @@ export function enchantChanges(cat, enchants = [], { crit = 20 } = {}) {
   return { use, actor };
 }
 
+/* ---------- itens mágicos prontos, que já trazem o bônus ---------- */
+
+const flat = v => (/^\s*[+-]?\d+\s*$/.test(String(v ?? '')) ? Number(v) : 0);
+/** Bônus fixo já escrito na rolagem de ataque ou de dano: partes ("2", "+2") ou a sobra da fórmula ("3d8+2"). */
+function rollBonus(rolls, type) {
+  const roll = (rolls ?? []).find(r => r?.type === type);
+  return (roll?.parts ?? []).reduce((sum, p) => sum + (flat(p?.[0]) || Number(/d\d+\s*\+\s*(\d+)\s*$/i.exec(p?.[0] ?? '')?.[1] ?? 0)), 0);
+}
+const sameKey = k => String(k ?? '').replace(/(resistencias\.\w+)\.(?:value|bonus)$/, '$1');
+
+/**
+ * Tira das mudanças dos encantos o que o item mágico pronto já traz. O compêndio do sistema (1.5.015) marca o encanto
+ * em `upgrades` e também escreve o bônus na rolagem (Machado Silvestre: Formidável e "+2") ou num efeito (Escudo do Leão:
+ * Defensor e um efeito de +2 na Defesa). Sem isto, o bônus entraria duas vezes.
+ * - Rolagem: desconta o que está escrito (Cajado do Poder: Magnífica +4 com "+2" na rolagem dá mais +2).
+ * - Efeito ligado do próprio item: a mudança sai quando ele já dá pelo menos o mesmo. Um bônus menor é de outra coisa
+ *   (o +1 da Reforçada não é o +2 do Defensor).
+ * @param {object[]} changes  mudanças que o Toolkit criaria
+ * @param {{ rolls?: object[], effects?: object[] }} item  `effects`: só os do item, sem os do Toolkit e os das melhorias
+ */
+export function withoutBuiltIn(changes = [], { rolls = [], effects = [] } = {}) {
+  const own = effects.filter(e => !e.disabled).flatMap(e => e.changes ?? []).filter(c => Number(c.mode ?? 2) === 2);
+  const typed = new Set(own.map(c => /^dano:(\w+)$/.exec(c.key ?? '')?.[1]).filter(Boolean));
+  return changes.flatMap(c => {
+    const kind = /\[(\w+)\]\s*$/.exec(String(c.value))?.[1];
+    if (c.key === 'dano' && kind && typed.has(kind)) return [];   // Avalanche: "dano:frio" 1d6+2 num efeito só
+    const value = flat(c.value);
+    if (Number(c.mode) !== 2 || value <= 0) return [c];
+    if (own.some(o => sameKey(o.key) === sameKey(c.key) && flat(o.value) >= value)) return [];
+    const left = ['ataque', 'dano'].includes(c.key) ? value - Math.max(0, rollBonus(rolls, c.key)) : value;
+    return left > 0 ? [left === value ? c : { ...c, value: String(left) }] : [];
+  });
+}
+
 /** Assinatura das mudanças (para não recriar o efeito à toa). */
 export const changesKey = list => JSON.stringify((list ?? []).map(c => [c.key, String(c.value)]));
 

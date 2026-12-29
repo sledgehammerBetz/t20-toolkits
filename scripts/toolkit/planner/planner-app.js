@@ -388,7 +388,7 @@ export class PlannerApp extends ApplicationV2 {
     const actor = this.actor;
     const x = this.extra ?? {};
     const reason = this.element.querySelector('input[name="extraReason"]')?.value ?? x.reason ?? '';
-    const KIND = { geral: 'Poder geral', classe: 'Poder de classe', concedido: 'Poder concedido', distincao: 'Poder de distinção', pericia: 'Perícia treinada', atributo: '+1 em atributo' };
+    const KIND = { geral: 'Poder geral', classe: 'Poder de classe', concedido: 'Poder concedido', distincao: 'Poder de distinção', origem: 'Poder de origem', complicacao: 'Complicação', pericia: 'Perícia treinada', atributo: '+1 em atributo' };
     const level = actorClasses(actor).reduce((s, c) => s + c.level, 0);
     let entry = null;
     const update = {};

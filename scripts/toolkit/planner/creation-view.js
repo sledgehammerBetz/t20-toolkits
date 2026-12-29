@@ -18,7 +18,7 @@ import { planFlag, draftUpdate } from './plan-draft.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { ATTRS, ATTR_LABELS, POINT_COST, stepPoint, validatePoints, spendTarget, parseClassSkills, skillKeyFor, intBonusSkills, attributeRequirements, attributeChoices, attributeFloors, applyFloors } from './creation-rules.js';
-import { originPowerData, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
+import { originPowerData, originSpells, ORIGIN_POWER_CHOICE, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
 import { ORIGIN_ITEMS, originItemChoices, weaponOptions, findGear } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, evaluatePower, prerequisiteText } from './planner-rules.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
@@ -696,6 +696,7 @@ export function creationIssues(app, cr) {
       continue;
     }
     if (!o?.special && !o?.fixed && S.picks.length !== need) push('origin', `${need} benefício(s) de ${label}`);
+    if (ORIGIN_POWER_CHOICE[S.origin] && !S.choice) push('origin', `poder de ${label}`);
     if (originItemChoices(S.origin).some(e => !S.items?.[e.id])) push('origin', `itens de ${label}`);
     if (S.picks.some(x => x.startsWith('generic:')) && !S.choice) push('origin', `poder de ${label}`);
   }
@@ -941,6 +942,9 @@ async function applyCreationOnce(app) {
         const power = idx.powers.find(x => x.tipo === 'origem' && x.key === fold(origin.fixed.power));
         if (power) queueFrom(power.uuid);
         else if (origin.text) queueData(originPowerData(origin));
+        if (ORIGIN_POWER_CHOICE[origin.name] && S.choice) queueFrom(S.choice);
+        // Magias que o poder ensina: não são de classe, então não contam no limite do Buscador.
+        for (const u of originSpells(power?.description)) queueFrom(u, { flags: { [MODULE_ID]: { learnedBy: 'poder' } } });
         continue;
       }
       for (const pick of S.picks) {

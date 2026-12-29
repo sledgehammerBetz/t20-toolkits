@@ -108,6 +108,14 @@ export function melhoriasBatch(context) {
       await sword.update({ 'system.upgrades.melhoria1': '', 'system.enableAutoUpgrades': true });
     });
 
+    it('item mágico pronto: o encanto que já vem no item não soma de novo', () => {
+      const D = 'system.attributes.defesa.bonus';
+      const def = [{ key: D, mode: 2, value: '2' }];
+      assert.isEmpty(M.withoutBuiltIn(def, { effects: [{ changes: [{ key: D, mode: 2, value: '2' }] }] }), 'Defensor já no efeito do escudo');
+      assert.lengthOf(M.withoutBuiltIn(def, { effects: [{ disabled: true, changes: [{ key: D, mode: 2, value: '2' }] }] }), 1, 'efeito desligado não conta');
+      assert.lengthOf(M.withoutBuiltIn(def, {}), 1, 'sem bônus próprio, o encanto entra');
+    });
+
     it('encantos de bônus fixo: regras (o maior bônus do item vale; Ameaçadora duplica a margem)', () => {
       const w = M.enchantChanges('arma', ['formidable', 'magnificent', 'flaming', 'keen', 'bane'], { crit: 19 });
       assert.deepEqual(w.use.map(c => [c.key, c.value]), [['ataque', '4'], ['dano', '4'], ['dano', '1d6[fogo]'], ['criticoM', '-2']]);

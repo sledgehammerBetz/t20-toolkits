@@ -13,7 +13,7 @@ import { getTableRules } from '../core/table-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { forgeCategory } from '../fabricacao/forja-rules.js';
 import { isEquipped } from '../melhorias/acessorios.js';
-import { STACK_TYPES, itemTotals, stackFix, bestDiscount, discountDebt } from './acumulo-rules.js';
+import { STACK_TYPES, alwaysStacks, itemTotals, stackFix, bestDiscount, discountDebt } from './acumulo-rules.js';
 
 const log = error => console.error('[T20 Toolkit] Acúmulo:', error);
 const RD_GENERAL = 'system.tracos.resistencias.dano.bonus';
@@ -32,7 +32,7 @@ export function gearTotals(actor) {
   for (const e of actor?.allApplicableEffects?.() ?? actor?.effects ?? []) {
     if (!e.active) continue;
     const item = effectItem(actor, e);
-    if (item && STACK_TYPES.includes(item.type)) rows.push({ item: { id: item.id, name: item.name, cat: forgeCategory(item) ?? '' }, changes: e.changes });
+    if (item && STACK_TYPES.includes(item.type) && !alwaysStacks(item, e)) rows.push({ item: { id: item.id, name: item.name, cat: forgeCategory(item) ?? '' }, changes: e.changes });
   }
   // O sistema soma a Defesa escrita em cada acessório.
   for (const i of actor?.items ?? []) {

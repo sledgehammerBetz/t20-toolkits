@@ -129,6 +129,18 @@ export function danoBatch(context) {
       } finally { await game.settings.set(MODULE_ID, 'tableRules', saved); }
     });
 
+    it('Rubis da Virtude acumulam; Encouraçado e Encastelado crescem com os outros poderes', async () => {
+      const A = await tk('combate/acumulo-rules.js'), E = await tk('distincoes/encouracado.js');
+      assert.isTrue(A.alwaysStacks({ name: 'Rubi da virtude (Lin-Wu)' }));
+      assert.isFalse(A.alwaysStacks({ name: 'Anel da Proteção' }));
+      const D = 'system.attributes.defesa.bonus', R = 'system.tracos.resistencias.dano.bonus';
+      const p = (name, key, value, requires = true) => ({ name, requires, effects: [{ changes: [{ key, value }] }] });
+      const all = [p('Encouraçado', D, '2', false), p('Fanático', D, '2'), p('Inexpugnável', D, '2'), p('Encastelado', R, '2')];
+      assert.deepEqual(E.encouracadoMissing(all), { [D]: 2, [R]: 2 }, 'Defesa +8 e RD 4');
+      assert.deepEqual(E.encouracadoMissing(all.slice(0, 3)), {}, 'os itens já trazem tudo');
+      assert.deepEqual(E.encouracadoMissing(all, [{ name: 'Encouraçado +2', changes: [{ key: D, value: '2' }] }]), { [R]: 2 }, 'o ajuste feito à mão conta');
+    });
+
     it('reduções de PM: só a maior, com mínimo de 1 PM', async () => {
       const A = await tk('combate/acumulo-rules.js');
       assert.equal(A.bestDiscount({ costs: [3, -1, -1], single: false }), -1);

@@ -8,6 +8,25 @@ import { tk, makeActor, cleanup, openApp, clickAndRender, waitFor, compendiumIte
 export function criacaoBatch(context) {
   const { describe, it, assert, before, after } = context;
 
+  describe('Criação: origens de benefício fixo', function () {
+    it('Sábio Matemático ensina as duas magias; com "ou" nada entra sozinho', async () => {
+      const O = await tk('planner/origins.js');
+      const [a, b] = ['lAsj1NrA2J6GbvDi', 'dvq8aLolbWGm7E2Z'].map(id => `Compendium.tormenta20.magias.Item.${id}`);
+      const text = j => `<p>Além disso, aprende e pode lançar @UUID[${a}]{Concentração de Combate} ${j} @UUID[${b}]{Orientação}.</p>`;
+      assert.deepEqual(O.originSpells(text('e')), [a, b]);
+      assert.isEmpty(O.originSpells(text('ou')));
+    });
+
+    it('Cosmopolita e Estandarte Vivo escolhem o poder na criação; Samurai recebe o Código', async () => {
+      const O = await tk('planner/origins.js'), R = await tk('planner/race-choices.js'), P = await tk('planner/planner-rules.js');
+      const pool = name => R.powerGroupFilter(O.ORIGIN_POWER_CHOICE[name]);
+      assert.isTrue(pool('Cosmopolita')({ tipo: 'classe', subtipo: 'Guerreiro' }));
+      assert.isTrue(pool('Estandarte Vivo')({ tipo: 'geral', subtipo: 'tormenta' }));
+      assert.isFalse(pool('Estandarte Vivo')({ tipo: 'geral', subtipo: 'magia' }));
+      assert.include(P.gainsAt('Samurai', 1).gains.map(g => g.item), 'Código do Samurai');
+    });
+  });
+
   describe('Criação: regras do equipamento inicial', function () {
     let G;
     before(async () => { G = await tk('planner/starting-gear.js'); });
