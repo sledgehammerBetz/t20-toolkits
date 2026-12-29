@@ -37,6 +37,15 @@ export function fabricacaoBatch(context) {
     });
     after(cleanup);
 
+    it('Psicografia monta a lista de magias divinas', async () => {
+      const cleric = await makeActor('Clérigo escriba', { items: [classData('Clérigo', 5), itemData('Psicografia')] });
+      const app = A.psicografia(cleric);
+      const dialog = await waitFor(() => [...foundry.applications.instances.values()].find(a => a.title === 'Psicografia'), { what: 'a janela Psicografia' });
+      assert.isAbove(dialog.element.querySelectorAll('select[name="magia"] option').length, 0);
+      await dialog.close();
+      assert.isNull(await app);
+    });
+
     it('tempo entre aventuras: CD, benefícios e resultado da busca', async () => {
       const E = await tk('fabricacao/entreaventuras-rules.js');
       assert.strictEqual(E.trainingDC(5), 12);
