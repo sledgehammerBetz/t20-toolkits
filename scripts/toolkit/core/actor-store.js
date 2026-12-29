@@ -93,19 +93,35 @@ export function actorStore({ flag, setting, normalize, img, label, open, onChang
   return { visible, save, actorOf, migrate, install };
 }
 
-/** Clicar no ator abre a tela do Toolkit. Sem o Toolkit, o Foundry volta sozinho para a ficha simples do sistema. */
+/** Abre a ficha do sistema de uma base (descrição, efeitos), no lugar da tela do Toolkit. */
+export function openSystemSheet(actor) {
+  const Sheet = Object.values(CONFIG.Actor.sheetClasses[actor.type] ?? {}).find(s => s.id.startsWith('tormenta20.'))?.cls;
+  if (!Sheet) throw new Error(`Ficha do sistema não encontrada para ${actor.name}.`);
+  const sheet = Object.values(actor.apps ?? {}).find(app => app instanceof Sheet) ?? new Sheet(actor, { editable: actor.isOwner });
+  return sheet.render(true);
+}
+
+/**
+ * Clicar no ator (base, domínio ou negócio) abre a tela do Toolkit. É o padrão de todas as bases, também das que já
+ * existiam. Sem o Toolkit, o Foundry volta sozinho para a ficha do sistema.
+ */
 export function registerPlaceSheet() {
   const Base = foundry.applications.api.DocumentSheetV2;
   class LugarSheet extends Base {
     async render() {
       const actor = this.document, flags = actor.flags?.[MODULE_ID] ?? {};
+      // Base de compêndio não está no mundo: a tela não a encontraria.
+      if (actor.type === 'bases' && !game.actors.has(actor.id)) { openSystemSheet(actor); return this; }
       const flag = [...SCREENS.keys()].find(k => flags[k]?.id);
-      if (!flag) ui.notifications.warn(`${actor.name} não é um domínio nem um negócio do Toolkit.`);
+      if (actor.type !== 'bases' && !flag) ui.notifications.warn(`${actor.name} não é um domínio nem um negócio do Toolkit.`);
       else if (!actor.testUserPermission(game.user, 'OBSERVER')) ui.notifications.warn(`Você não tem permissão para ver ${actor.name}.`);
+      else if (actor.type === 'bases') await game.t20Toolkit.bases.open({ baseId: actor.id });
       else await SCREENS.get(flag)(flags[flag].id);
       return this;
     }
   }
-  foundry.documents.collections.Actors.registerSheet(MODULE_ID, LugarSheet, { types: ['simple'], makeDefault: false, label: 'Domínio ou negócio (T20 Toolkit)' });
+  const Actors = foundry.documents.collections.Actors;
+  Actors.registerSheet(MODULE_ID, LugarSheet, { types: ['simple'], makeDefault: false, label: 'Domínio ou negócio (T20 Toolkit)' });
+  Actors.registerSheet(MODULE_ID, LugarSheet, { types: ['bases'], makeDefault: true, label: 'Base (T20 Toolkit)' });
   return LugarSheet;
 }

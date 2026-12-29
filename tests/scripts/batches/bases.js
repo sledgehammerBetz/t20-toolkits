@@ -32,6 +32,21 @@ export function basesBatch(context) {
       await cleanup();
     });
 
+    it('clicar na base abre a tela do Toolkit, como domínio e negócio; Ficha da base abre a do sistema', async () => {
+      const base = await Actor.create({ name: '[Teste] Base do clique', type: 'bases' });
+      const app = () => foundry.applications.instances.get('t20tk-bases');
+      try {
+        await base.sheet.render(true);
+        await waitFor(() => app()?.rendered && app().base?.id === base.id, { what: 'a tela da base' });
+        app().element.querySelector('[data-action="openBase"]').click();
+        await waitFor(() => Object.values(base.apps).some(a => a.rendered && a.constructor.name.includes('Bases')), { what: 'a ficha do sistema' });
+      } finally {
+        await app()?.close();
+        for (const a of Object.values(base.apps)) await a.close();
+        await base.delete();
+      }
+    });
+
     /* ---------- regras ---------- */
 
     it('Tabela 3-6 bate com o sistema (manutenção e cômodos por porte)', () => {

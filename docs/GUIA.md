@@ -25,8 +25,8 @@ Os da ficha, do mapa, do token e do combate têm uma chave cada um nas configura
 
 Mais lugares:
 
-- **Bases, Negócios e Domínios:** botões dentro da janela do Grupo. Domínio e negócio também abrem clicando no ator.
-- **Base e estoque:** a ficha do ator tem no topo o botão **Abrir base** ou **Abrir estoque**.
+- **Bases, Negócios e Domínios:** botões dentro da janela do Grupo. Os três também abrem clicando no ator. Na tela da base, **Ficha da base** abre a ficha do sistema (descrição e efeitos).
+- **Estoque:** a ficha do ator tem no topo o botão **Abrir estoque**.
 - **Homebrew e Regras da mesa** (mestre): botões do Painel do Mestre. As Regras também estão nas Configurações do módulo.
 - **Aparência** ([ver](#aparência)): a paleta no cabeçalho de cada ferramenta, ou as Configurações do módulo.
 - **Relatar problema:** nas Configurações do módulo.

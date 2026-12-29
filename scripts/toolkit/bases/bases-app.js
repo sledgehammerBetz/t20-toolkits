@@ -11,6 +11,7 @@ import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric, sectionHead } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { sheetSkills } from '../core/sheet-skills.js';
+import { openSystemSheet } from '../core/actor-store.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
 import {
   PORTES, TIPOS, COMODOS, MOBILIAS, BUILD_COST, BUILD_DC, BUY_FACTOR, PAGE, SKILL_LABELS, porteOf, tipoOf, comodoOf, mobiliaOf,
@@ -439,7 +440,7 @@ export class BasesApp extends ApplicationV2 {
     this.render();
   }
 
-  static #onOpenBase() { this.base?.sheet?.render(true); }
+  static #onOpenBase() { if (this.base) openSystemSheet(this.base); }
   static #onOpenActor(event, target) {
     const a = game.actors.get(target.dataset.id);
     if (a?.testUserPermission(game.user, 'LIMITED')) a.sheet?.render(true);
