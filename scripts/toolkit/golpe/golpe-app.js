@@ -78,7 +78,7 @@ export class GolpeApp extends ApplicationV2 {
       eyebrow: 'Guerreiro', title: 'Golpe Pessoal',
       subtitle: 'Monte seu golpe. Ele aparece na janela de ataque com o custo já somado.'
     };
-    if (!this.actor) return toolFrame(frame, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p></div>');
+    if (!this.actor) return toolFrame(frame, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha.</p></div>');
     if (!powers.length) return toolFrame(frame, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">A ficha não tem o poder Golpe Pessoal (Guerreiro, 5º nível). Adicione o poder e volte aqui para montar o golpe.</p></div>');
     const ed = this.#renderEditor();
     if (ed) {

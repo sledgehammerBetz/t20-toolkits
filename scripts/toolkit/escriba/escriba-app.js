@@ -111,7 +111,7 @@ export class EscribaApp extends ApplicationV2 {
   async _renderHTML() {
     const c = this.ctxData;
     const frame = { tool: 'escriba', extra: 't20tk-es', actor: this.actor, who: c?.arc ? `${escapeHtml(c.arc.label)} ${c.arc.level} · até ${c.maxCircle}º círculo` : 'sem Arcanista', eyebrow: 'Magias e estudo', title: 'Escriba Arcano', subtitle: 'Copie magias de pergaminhos e grimórios: 1 dia e T$ 250 por PM. Não gasta escolhas de nível.' };
-    if (!this.actor) return toolFrame({ ...frame, who: '' }, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p></div>');
+    if (!this.actor) return toolFrame({ ...frame, who: '' }, '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha.</p></div>');
     const rows = this.#rows();
     frame.stats = [{ ico: 'scroll', label: 'Pergaminhos', value: c.scrolls.length }, { ico: 'book2', label: 'Copiadas', value: c.copied.length }, { ico: 'coins', label: 'Tibares', value: formatTC(c.wallet), tone: 'gold' }];
     frame.chips = [c.arc ? { ico: 'wand', text: `${this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0]} · ${c.arc.label} ${c.arc.level}` } : null, { ico: 'coins', text: formatTC(c.wallet) }].filter(Boolean);

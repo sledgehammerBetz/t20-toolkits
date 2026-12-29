@@ -166,7 +166,7 @@ export class LojaApp extends ApplicationV2 {
   /** Painel Balcão (Figma): o que está no balcão, barganha, total, carteira depois e Fechar compra. */
   #renderSideCounter(info, lines, sum) {
     const head = `<h4 class="t20tk-gr-sidehead">${ico('store')}Balcão</h4>`;
-    if (!info) return `${head}<p class="t20tk-bz-note">Abra pela ficha (botão Toolkit) para comprar e vender.</p>`;
+    if (!info) return `${head}<p class="t20tk-bz-note">Abra pela ficha para comprar e vender.</p>`;
     if (!lines.length) return `${head}<p class="t20tk-bz-note">O balcão está vazio. Adicione itens da vitrine ou da aba Vender.</p>`;
     const row = l => `<li class="t20tk-loja-sline${l.side === 'sell' ? ' is-sell' : ''}">
       <span class="t20tk-gr-item-ico">${l.img ? `<img src="${escapeHtml(l.img)}" alt="">` : ico(l.side === 'sell' ? 'refresh' : 'package')}</span>
@@ -231,7 +231,7 @@ export class LojaApp extends ApplicationV2 {
   #renderStatus(info) {
     const s = this.shop;
     const shopLine = `${s.mode === 'vitrine' ? `Vitrine com ${s.stock.length} item(ns)` : 'Catálogo completo'} · preços ${s.price}% · compra usados por ${s.sell}%${s.barganha ? '' : ' · não barganha'}`;
-    if (!info) return `<p class="t20tk-loja-line-note">${ico('store')}${escapeHtml(shopLine)}. Abra pela ficha (botão Toolkit) para comprar e vender.</p>`;
+    if (!info) return `<p class="t20tk-loja-line-note">${ico('store')}${escapeHtml(shopLine)}. Abra pela ficha para comprar e vender.</p>`;
     const perks = [info.perks.sellBonus ? `${info.perks.sellSource}: vende 10% mais caro (não soma com barganha).` : '', info.perks.hasContacts ? 'Contatos no Submundo: 20% de desconto em itens mundanos, poções e pergaminhos quando ativo na comunidade.' : '', info.perks.hasSmokestone ? 'Fornecedor de Smokestone: 20% em armas de fogo e munição quando ativo.' : '', info.perks.hasPrincipado ? 'Membro do Principado: 10% em tudo, soma com barganha.' : '', info.perks.hasQuebraGalho ? 'Quebra-galho: usados pela metade do preço.' : '', info.perks.hasNato ? 'Negociante Nato: vende por 60% ou mais.' : '', info.perks.hasAutoridade ? 'Autoridade Eclesiástica: metade do preço no templo da sua divindade.' : ''].filter(Boolean).join(' ');
     const offended = info.offended ? `<p class="t20tk-bz-warn t20tk-loja-warn">${escapeHtml(s.name)} está ofendido com ${escapeHtml(this.actor.name)} e não negocia até ${escapeHtml(this.#date(info.offended))}.</p>` : '';
     // Linha curta do Figma: bolsa, Diplomacia e o jeito da loja; o resto no título.
@@ -361,7 +361,7 @@ export class LojaApp extends ApplicationV2 {
   /** Aprimorar (Figma): itens da bolsa em cartas, melhorias e encantos do item escolhido em linhas e o painel com o preço. */
   #renderUpgrade(info) {
     const hero = { title: 'Melhorias e encantos', subtitle: 'Leve um item da bolsa e pague para receber melhorias ou encantos.' };
-    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para aprimorar seus itens.</p></div>', side: '' };
+    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha para aprimorar seus itens.</p></div>', side: '' };
     const list = this.forgeables ?? [];
     if (!list.length) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Nenhuma arma, munição, armadura, escudo, esotérico, ferramenta ou vestuário na ficha.</p></div>', side: '', right: this.#purseChip(info) };
     const canBuy = this.actor.isOwner && !(info.offended && !game.user.isGM);
@@ -490,7 +490,7 @@ export class LojaApp extends ApplicationV2 {
   /** Vender (Figma): itens da bolsa em linhas com o valor e Vender; painel com a taxa da loja e Ir ao balcão. */
   #renderSell(info) {
     const hero = { title: 'Vender itens', subtitle: `Venda da bolsa por ${this.shop.sell}% do preço${this.shop.sell === 50 ? ' (metade)' : ''}, como o mestre definiu para esta loja.` };
-    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para vender.</p></div>', side: '' };
+    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha para vender.</p></div>', side: '' };
     const mine = sellable(this.actor, this.shop);
     const sellLines = cartLines(this.actor, this.cart, this.allGoods, this.shop).filter(l => l.side === 'sell');
     const toGet = sellLines.length ? settle(sellLines, { barganha: this.deal.barganha?.pct ?? 0, perks: info.perks, ...this.adj() }).sell : 0;
@@ -519,7 +519,7 @@ export class LojaApp extends ApplicationV2 {
   /** Balcão (Figma): etapas Escolher → Barganhar → Pagar, Comprando e Vendendo em linhas; painel com barganha, troco e Fechar compra. */
   #renderCounter(info) {
     const hero = { title: 'Balcão', subtitle: 'Compra e venda juntas, com barganha por Diplomacia e troco automático.' };
-    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para usar o balcão.</p></div>', side: '' };
+    if (!this.actor || !info) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha para usar o balcão.</p></div>', side: '' };
     const lines = cartLines(this.actor, this.cart, this.allGoods, this.shop);
     if (!lines.length) return { hero, main: '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">O balcão está vazio. Escolha itens na Vitrine, em Magias ou em Vender.</p></div>', side: '', right: this.#purseChip(info) };
     const deal = this.deal;

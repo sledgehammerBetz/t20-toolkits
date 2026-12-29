@@ -6,7 +6,7 @@ Módulo para **Foundry VTT V13** com o sistema **Tormenta20 1.5.015**. Automatiz
 
 **[Guia com capturas de tela](docs/GUIA.md)** · **[Macros e API](docs/MACROS.md)**
 
-![Início do T20 Toolkit](docs/img/inicio-t20-toolkit.webp)
+![Planejador do T20 Toolkit](docs/img/planejador-criacao-raca.webp)
 
 ## Requisitos
 
@@ -28,10 +28,12 @@ Depois ative **T20 Toolkit** no mundo (*Manage Modules*). Atualizações chegam 
 
 ## Como abrir
 
-- Botão **Toolkit** no topo da ficha do personagem, ou
-- Macro: `game.t20Toolkit.open()`
+Cada função fica onde é usada e abre em janela própria:
 
-O botão Toolkit abre um menu pequeno, só com o que o personagem usa, e cada ferramenta tem a janela dela. O que é do grupo fica na pasta e na janela do Grupo; o que é do mestre, no mapa e no Painel do Mestre. Quem preferir a janela grande com todas as ferramentas liga **Painel completo do T20 Toolkit** nas Configurações do módulo.
+- **Ficha do personagem:** botões das ferramentas que ele usa (no topo, em Magias e no Inventário).
+- **Aba Atores:** a pasta do grupo tem o botão Grupo, com Bases, Negócios e Domínios dentro.
+- **Mapa:** em Controles de token, Grupo e Loja; para o mestre, também Painel do Mestre e Encontros.
+- **Configurações do módulo:** Aparência, Regras da mesa e Relatar problema.
 
 ## Macros
 
@@ -62,7 +64,6 @@ Outros módulos podem esperar o gancho `t20ToolkitReady`, que recebe a API, e ou
 
 | Ferramenta | O que faz |
 |---|---|
-| **Início** | Painel do personagem: PV, PM, atributos e o que falta fazer, com um botão para cada pendência |
 | **Planejador** | Criação em etapas (classe, raça, escolhas da raça, idade, origem, complicação com o poder geral extra, divindade com os deuses menores, atributos, perícias, magias, equipamento) e os níveis 2–20 com pré-requisitos, retreino e ganhos fora da progressão. Na compra por pontos, o atributo que um poder escolhido exige já sobe até o mínimo (e volta se o poder sair). A escolha do Aspirante a herói fica na própria origem. O equipamento inicial vem em cartões, com as opções da classe no painel da direita, e o dinheiro inicial segue a Tabela 3-1 conforme o **Nível inicial da campanha**. Com **Criações próprias** ligado, o jogador cria, combinando com o mestre, a própria raça, origem, divindade, complicação, poderes e itens. Na ficha, um poder que deixa de cumprir o pré-requisito gera um aviso no chat |
 | **Buscador de Magias** | Todas as magias dos compêndios, com 18 filtros (inclusive "considerar aprimoramentos"), e o que o personagem pode aprender |
 | **Grimório** | Memorização diária do Mago |
@@ -93,8 +94,8 @@ Outros módulos podem esperar o gancho `t20ToolkitReady`, que recebe a API, e ou
 - **Configurações do módulo → Regras da mesa:** liga as regras opcionais da campanha.
 - **Botões na ficha do personagem:** Planejador e ferramentas de classe no topo, Buscador, Grimório e Escriba em Magias, Loja e Fabricação no Inventário; só o que o personagem usa.
 - **Pasta do grupo na aba Atores:** ligue o grupo a uma pasta comum (ao criar a pasta, pelo botão direito ou em Configurar grupo). Quem está na pasta é membro, e o botão Grupo na pasta abre a ficha do grupo.
-- **Atalhos fora da janela:** botões em Controles de token, teclas em Configurar controles, menu do token (dano, cura, PM, cobertura, defesas e durações) e rastreador de combate (registro, Desfazer e Encerrar cena).
-- **Painel do Mestre** (Controles de token, menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestre.open()`): todos da cena, ações em lote, fila de pedidos, registro do combate e Desfazer geral.
+- **Atalhos fora da janela:** botões em Controles de token, teclas em Configurar controles, menu do token (dano, cura, PM, cobertura, defesas, durações e Automações) e rastreador de combate (registro, Desfazer e Encerrar cena).
+- **Painel do Mestre** (Controles de token ou `game.t20Toolkit.mestre.open()`): todos da cena, ações em lote, fila de pedidos, registro do combate e Desfazer geral.
 - **Configurações do módulo:** cada automação de combate tem a sua chave (Ataque e dano por alvo, Testes de resistência pedidos aos alvos, Condições no início do turno, Magias: PM e limite por magia, Poderes: usos por rodada, cena ou dia, Poderes: perguntar pelas reações, Fila de pedidos sem mestre, Resumo do combate e outras). Várias têm o modo "por botão" (o mestre confirma no cartão) ou "automático".
 - **Configurações do módulo → Beta: link para relatar problemas:** link do canal da beta (aparece para os jogadores).
 
@@ -104,7 +105,7 @@ O Toolkit tem uma bateria de testes que roda dentro do Foundry com o Quench, num
 
 ## Relatar problemas
 
-No **Início** do Toolkit, clique em **Relatar problema** (ou rode `game.t20Toolkit.report()`). A janela já traz as versões, os módulos ativos e os erros recentes do Toolkit; descreva o que aconteceu, copie e cole no canal da beta.
+Nas **Configurações do módulo**, clique em **Relatar problema** (ou rode `game.t20Toolkit.report()`). A janela já traz as versões, os módulos ativos e os erros recentes do Toolkit; descreva o que aconteceu, copie e cole no canal da beta.
 
 ## Créditos
 

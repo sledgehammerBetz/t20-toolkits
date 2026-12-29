@@ -134,7 +134,7 @@ export class BasesApp extends ApplicationV2 {
     const skillSel = test && a ? `<label class="t20tk-pl-field">Teste de <select name="skill">${skills.map(s => opt(s.key, `${s.label} ${s.value >= 0 ? '+' : ''}${s.value}`, s.key === this.ui.skill)).join('')}</select></label>
       <label class="t20tk-pl-field">Bônus (ajuda) <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label>` : '';
     const gm = game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo e sem teste (mestre)</label>` : '';
-    const note = test && !a ? '<p class="t20tk-bz-note">Abra pela ficha de quem faz o teste (botão Toolkit na ficha).</p>'
+    const note = test && !a ? '<p class="t20tk-bz-note">Selecione o token de quem faz o teste e abra de novo.</p>'
       : test && this.ui.skill !== 'nobr' ? '<p class="t20tk-bz-note">Outra perícia no lugar de Nobreza só com a aprovação do mestre.</p>' : '';
     return `<section class="t20tk-fab-section t20tk-ba-work" data-bases-work>${sectionHead('coins', test ? 'Pagamento e teste' : 'Pagamento')}
       <div class="t20tk-loja-grid">
@@ -447,7 +447,7 @@ export class BasesApp extends ApplicationV2 {
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
 }
 
-export async function openBases({ actor = null, view = null, baseId = null, alone = false } = {}) {
+export async function openBases({ actor = null, view = null, baseId = null } = {}) {
   actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
   if (actor?.type === 'bases') { baseId ??= actor.id; actor = game.user?.character ?? null; }
   const existing = foundry.applications.instances.get('t20tk-bases');
@@ -458,7 +458,7 @@ export async function openBases({ actor = null, view = null, baseId = null, alon
     if (existing.rendered) { existing.render(); return reopen(existing); }
     return reopen(existing);
   }
-  const app = new BasesApp({ actor, view, baseId, ...hosted({ alone }) });
+  const app = new BasesApp({ actor, view, baseId, ...hosted() });
   await present(app);
   return app;
 }

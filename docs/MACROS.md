@@ -14,20 +14,20 @@ Voltar ao [guia](GUIA.md).
 | Chamada | O que faz |
 |---|---|
 | `version` | Versão do módulo. |
-| `features` | Ferramentas do painel (somente leitura). |
+| `features` | Catálogo das ferramentas (somente leitura). |
 | `help` | Lista no console tudo o que a API faz; devolve a lista. |
 | `actor` | actor(ref?) → ficha por nome, id, UUID ou token; sem nada, o token selecionado. |
-| `open` | open({ actor? }) abre o Início do Toolkit. |
+| `open` | open({ actor? }) abre a ficha, onde ficam os botões das ferramentas. |
 | `report` | Relatar problema da beta. |
 | `diagnostics` | diagnostics() → versões, módulos e erros recentes. |
 | `errors` | errors() → erros recentes do Toolkit. |
 
-## Início
+## Nomes antigos
 
 | Chamada | O que faz |
 |---|---|
-| `home.open` | Abre o Início. |
-| `hub.open` | Abre o painel antigo de ferramentas. |
+| `home.open` | O mesmo que open (nome antigo). |
+| `hub.open` | O mesmo que open (nome antigo). |
 
 ## Planejador
 
@@ -331,7 +331,7 @@ await game.t20Toolkit.poderes.registrar({ id: 'aparar', poder: 'Aparar', reacao:
 
 ## Ferramentas do Mestre
 
-O **Painel do Mestre** (menu do Toolkit, grupo Mestre, ou `game.t20Toolkit.mestre.open()`) mostra todos os tokens da cena vista e os membros do grupo fora dela, com PV, PM, Defesa e condições. Marque as criaturas (ou use **Do mapa** para os tokens selecionados e os alvos) e aplique em lote:
+O **Painel do Mestre** (Controles de token ou `game.t20Toolkit.mestre.open()`) mostra todos os tokens da cena vista e os membros do grupo fora dela, com PV, PM, Defesa e condições. Marque as criaturas (ou use **Do mapa** para os tokens selecionados e os alvos) e aplique em lote:
 
 - **Dano, Metade, Dobro, Cura**: uma rolagem só para todos, pelo `applyDamageV2` do sistema. O tipo escolhido desconta RD, imunidade e vulnerabilidade daquele tipo.
 - **Gastar PM, Recuperar PM**: pelo `spendMana` do sistema.

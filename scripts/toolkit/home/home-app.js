@@ -1,18 +1,9 @@
 /**
- * Início = painel do personagem.
- * Mostra o personagem (PV, PM, classes, devoção), o que está pendente em cada ferramenta com um botão
- * que leva direto à solução, e as ferramentas que fazem sentido para ele. Sem personagem: escolha um dos seus.
- * Só lê a ficha; nada aqui altera dados.
+ * Resumo do personagem: quais ferramentas fazem sentido para ele e o que está pendente em cada uma.
+ * Alimenta os botões da ficha (atalhos/ficha-botoes.js). Só lê a ficha; nada aqui altera dados.
  */
-import { watchActor } from '../ui/live-refresh.js';
-import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
-import { openReport } from '../beta.js';
-import { escapeHtml, fold, actorClasses, actorSpells, arcanistPaths } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico, toolInfo } from '../ui/frame.js';
-import { coinsOf, totalTC, formatTC } from '../core/wallet.js';
-import { hosted, present, isHosted } from '../ui/shell-app.js';
-import { replaceKeepingPlace } from '../ui/render.js';
-import { TOOLKIT_FEATURES } from '../features.js';
+import { MODULE_ID } from '../../constants.js';
+import { fold, actorClasses, actorSpells, arcanistPaths } from '../core/t20.js';
 import { plural } from '../ui/components.js';
 import { buildCasterProfiles, learningCapacity, applySpellPowers } from '../core/caster-rules.js';
 import { crossClassExtra, spellPowers } from '../core/caster-context.js';
@@ -20,9 +11,6 @@ import { buildTimeline, gainsAt } from '../planner/planner-rules.js';
 import { getTableRules, retrainStatus } from '../core/table-rules.js';
 import { engenhocaState, isEngenhoca, isInventorClass } from '../engenhocas/engenhocas-rules.js';
 import { dayKey } from '../grimorio/grimorio-rules.js';
-
-const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const TOOL_OF = { leveler: 'planner' };
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const today = () => dayKey(globalThis.game?.time?.components, globalThis.game?.time?.worldTime);
@@ -134,167 +122,4 @@ export function homeSummary(actor, { rules = getTableRules(), isGM = false, day 
     pm: { value: num(sys.attributes?.pm?.value), max: num(sys.attributes?.pm?.max) },
     attrs: Object.fromEntries(['for', 'des', 'con', 'int', 'sab', 'car'].map(k => [k, num(sys.atributos?.[k]?.value)]))
   };
-}
-
-export class HomeApp extends ApplicationV2 {
-  static DEFAULT_OPTIONS = {
-    classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-home-app'],
-    tag: 'section',
-    window: { title: 'T20 Toolkit', icon: 'fa-solid fa-dungeon', resizable: true },
-    position: { width: 940, height: 700 },
-    actions: {
-      t20nav: onNavigate,
-      theme: onTheme,
-      openSheet: HomeApp.#onOpenSheet,
-      openTool: HomeApp.#onOpenTool,
-      pickActor: HomeApp.#onPickActor,
-      report: HomeApp.#onReport
-    }
-  };
-
-  constructor({ actor = null, ...options } = {}) {
-    super({ id: `t20tk-home-${actor?.id ?? 'livre'}`, ...options });
-    this.actor = actor;
-    this._hooks = [];
-  }
-
-  get title() { return this.actor ? `T20 Toolkit — ${this.actor.name}` : 'T20 Toolkit'; }
-
-  async _prepareContext() {
-    this.summary = this.actor ? homeSummary(this.actor, { isGM: !!game.user?.isGM }) : null;
-    return {};
-  }
-
-  async _renderHTML() {
-    const s = this.summary;
-    const coins = this.actor ? totalTC(coinsOf(this.actor)) : 0;
-    const frame = {
-      tool: 'hub', extra: 't20tk-home', actor: this.actor, who: s ? `Nível ${s.level}` : '', eyebrow: 'Início',
-      title: this.actor ? this.actor.name : 'Ferramentas de Arton',
-      subtitle: this.actor ? escapeHtml([s.classes.map(c => `${c.name} ${c.level}`).join(' / ') || 'Sem classe', s.race, s.origin].filter(Boolean).join(' · ')) : 'Escolha um personagem para ver o painel dele.',
-      chips: s ? [
-        s.god ? { ico: 'sun', text: `Devoto de ${s.god}` } : null,
-        s.todo.length ? { ico: 'bell', text: `${s.todo.length} pendência${s.todo.length > 1 ? 's' : ''}` } : { ico: 'check', text: 'Nada pendente' }
-      ].filter(Boolean) : [],
-      stats: s ? [
-        { ico: 'heart', label: 'PV', value: `${s.pv.value}/${s.pv.max}` },
-        { ico: 'mana', label: 'PM', value: `${s.pm.value}/${s.pm.max}` },
-        { ico: 'coins', label: 'Tibares', value: formatTC(coins).replace(/^T\$\s*/, ''), tone: 'gold' },
-        { ico: 'up', label: 'Nível', value: s.level }
-      ] : []
-    };
-    const main = this.actor ? this.#renderActor(s) : this.#renderPicker();
-    return toolFrame(frame, `<div class="t20tk-home-body">
-      <div class="t20tk-home-main">${main}</div>
-      <aside class="t20tk-home-side">${this.#renderSide(s)}</aside>
-    </div>`);
-  }
-
-  /** Título de seção do Figma: ícone dourado, Cinzel e um filete até a borda. */
-  #section(icon, title, count = '') {
-    return `<header class="t20tk-home-sec">${ico(icon)}<h3>${escapeHtml(title)}</h3><span class="t20tk-home-rule"></span>${count !== '' ? `<small>${count}</small>` : ''}</header>`;
-  }
-
-  #toolIco(id) { return toolInfo(TOOL_OF[id] ?? id)?.ico ?? 'home'; }
-
-  #renderPicker() {
-    const mine = [...(game.actors ?? [])].filter(a => a.type === 'character' && a.isOwner).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-    const cards = mine.map(a => {
-      const cls = actorClasses(a).map(c => `${c.name} ${c.level}`).join(' / ') || 'sem classe';
-      return `<li><button type="button" class="t20tk-home-pick" data-action="pickActor" data-id="${a.id}"><img src="${escapeHtml(a.img)}" alt=""><span><b>${escapeHtml(a.name)}</b><small>${escapeHtml(cls)}</small></span></button></li>`;
-    }).join('');
-    return `${this.#section('users', 'Seus personagens', mine.length || '')}
-      ${mine.length ? `<ul class="t20tk-home-picks">${cards}</ul>` : '<p class="t20tk-bz-note">Você não tem personagens. Crie um na aba Atores e abra o Toolkit pela ficha.</p>'}
-      ${this.#renderTools(new Set())}`;
-  }
-
-  #renderActor(s) {
-    const toolName = id => toolInfo(TOOL_OF[id] ?? id)?.label ?? TOOLKIT_FEATURES.find(f => f.id === id)?.title ?? id;
-    const card = t => `<article class="t20tk-home-cont" data-tone="${t.tone ?? 'info'}">
-        <header><span class="t20tk-home-tile">${ico(this.#toolIco(t.tool))}</span><span class="t20tk-home-cont-name"><b>${escapeHtml(toolName(t.tool))}</b></span>${t.tone === 'warn' ? `<span class="t20tk-home-tag">${ico('alert')}Pendente</span>` : ''}</header>
-        <p>${escapeHtml(t.text)}</p>
-        ${t.action ? `<button type="button" class="t20tk-home-go" data-action="openTool" data-tool="${t.tool}">→ ${escapeHtml(t.action)}</button>` : ''}
-      </article>`;
-    const items = [...s.todo, ...s.info];
-    const cont = items.length
-      ? `<div class="t20tk-home-conts">${items.map(card).join('')}</div>`
-      : '<p class="t20tk-home-clear">✔ Nada pendente. Bom jogo!</p>';
-    return `${this.#section('clock', 'Continuar', s.todo.length ? `${s.todo.length} pendente${s.todo.length > 1 ? 's' : ''}` : '')}${cont}
-      ${this.#renderTools(s.relevant)}`;
-  }
-
-  #renderTools(relevant) {
-    const tool = f => `<button type="button" class="t20tk-home-tool" data-action="openTool" data-tool="${f.id}" title="${escapeHtml(f.description)}"><span class="t20tk-home-tile">${ico(this.#toolIco(f.id))}</span><span><b>${escapeHtml(toolInfo(TOOL_OF[f.id] ?? f.id)?.label ?? f.title)}</b><small>${escapeHtml(f.short ?? '')}</small></span></button>`;
-    const avail = TOOLKIT_FEATURES.filter(f => ['available', 'preview'].includes(f.status) && (!['regras', 'homebrew', 'encontros'].includes(f.id) || game.user?.isGM));
-    const ordered = [...avail.filter(f => relevant.has(f.id)), ...avail.filter(f => !relevant.has(f.id))];
-    return `${this.#section('star', 'Todas as ferramentas', ordered.length)}
-      <div class="t20tk-home-tools">${ordered.map(tool).join('')}</div>`;
-  }
-
-  /** Painel à direita: o personagem e a beta (Figma "Início" > painel). */
-  #renderSide(s) {
-    const row = (icon, k, v) => `<li>${ico(icon)}<span>${escapeHtml(k)}</span><b>${escapeHtml(String(v))}</b></li>`;
-    const who = s ? `${this.#section('user', 'Personagem')}
-      <ul class="t20tk-home-rows">
-        ${row('swords', 'Classe', s.classes.map(c => `${c.name} ${c.level}`).join(' / ') || '—')}
-        ${row('users', 'Raça', s.race || '—')}
-        ${row('book2', 'Origem', s.origin || '—')}
-        ${row('sun', 'Divindade', s.god || '—')}
-      </ul>
-      <div class="t20tk-home-attrs">${Object.entries(s.attrs).map(([k, v]) => `<span><small>${k.toUpperCase()}</small><b>${v >= 0 ? '+' : ''}${v}</b></span>`).join('')}</div>
-      <button type="button" class="t20tk-home-go" data-action="openSheet">→ Abrir ficha</button>` : '';
-    const url = (() => { try { return String(game.settings.get(MODULE_ID, 'feedbackUrl') || ''); } catch { return ''; } })();
-    const link = /^https?:\/\//i.test(url) ? `<a class="t20tk-home-go" href="${escapeHtml(url)}" target="_blank" rel="noopener">→ Abrir canal da beta</a>` : '';
-    return `${who}<span class="t20tk-nav-fill"></span>
-      <div class="t20tk-home-beta">
-        <button type="button" class="t20tk-home-report" data-action="report">${ico('alert')}Relatar problema da beta</button>${link}
-        <ul class="t20tk-home-rows">${row('gear', 'Versão', MODULE_VERSION)}${row('book2', 'Tormenta20', game.system?.version ?? '?')}</ul>
-      </div>`;
-  }
-
-  _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
-
-  _onFirstRender() {
-    watchActor(this);
-  }
-
-  _onClose(options) {
-    for (const [hook, id] of this._hooks) Hooks.off(hook, id);
-    this._hooks = [];
-    super._onClose?.(options);
-  }
-
-  static async #onOpenTool(event, target) {
-    const id = target.dataset.tool;
-    const api = game.t20Toolkit;
-    const key = TOOL_OF[id] ?? id;
-    try { await api?.[key]?.open?.({ actor: this.actor }); } catch (error) {
-      console.error(`[T20 Toolkit] Falha ao abrir ${id}:`, error);
-      ui.notifications?.error?.(`T20 Toolkit: não foi possível abrir ${id}.`);
-    }
-  }
-
-  static async #onPickActor(event, target) {
-    const actor = game.actors?.get(target.dataset.id);
-    if (!actor) return;
-    // Na janela única, a troca já fecha esta; em janelas separadas, fecha antes de abrir a outra.
-    if (!isHosted(this)) await this.close();
-    await openHome({ actor });
-  }
-
-  static async #onReport() { await openReport({ actor: this.actor }); }
-
-  static #onOpenSheet() { this.actor?.sheet?.render(true); }
-}
-
-export async function openHome({ actor = null } = {}) {
-  actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
-  // Sem o painel completo, o Início é o menu pequeno do personagem.
-  if (!(await import('../ui/shell-app.js')).singleWindow()) return (await import('../atalhos/menu-personagem.js')).openMenu({ actor });
-  const id = `t20tk-home-${actor?.id ?? 'livre'}`;
-  const existing = foundry.applications.instances.get(id);
-  if (existing) return reopen(existing);
-  const app = new HomeApp({ actor, ...hosted({ panel: true }) });
-  await present(app);
-  return app;
 }

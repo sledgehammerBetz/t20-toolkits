@@ -104,7 +104,7 @@ export class NegociosApp extends ApplicationV2 {
         <label class="t20tk-pl-field">Bônus <input type="number" name="bonus" step="1" value="${this.ui.bonus || 0}"></label>` : ''}
       </div>
       ${game.user?.isGM ? `<label class="t20tk-bz-check"><input type="checkbox" name="free" ${this.ui.free ? 'checked' : ''}> Sem custo e sem teste (mestre)</label>` : ''}
-      ${test && !a ? '<p class="t20tk-bz-note">Abra pela ficha do dono (botão Toolkit na ficha) para rolar o teste.</p>' : ''}
+      ${test && !a ? '<p class="t20tk-bz-note">Selecione o token do dono e abra de novo para rolar o teste.</p>' : ''}
     </section>`;
   }
 

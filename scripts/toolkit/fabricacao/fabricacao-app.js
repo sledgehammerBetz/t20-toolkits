@@ -124,7 +124,7 @@ export class FabricacaoApp extends ApplicationV2 {
 
   /** Painel Ofício (Figma): perícias de Ofício, instrumentos, dinheiro, PM e os poderes que mudam a fabricação. */
   #renderStatus(info) {
-    if (!info) return `<h4 class="t20tk-gr-sidehead">${ico('flask')}Ofício</h4><p class="t20tk-bz-note">Abra pela ficha (botão Toolkit) para fabricar e comer.</p>`;
+    if (!info) return `<h4 class="t20tk-gr-sidehead">${ico('flask')}Ofício</h4><p class="t20tk-bz-note">Abra pela ficha para fabricar e comer.</p>`;
     const skill = k => {
       const s = info.skills[k];
       return s ? `${sign(s.value)}${s.trained ? '' : ' (não treinado)'}` : '—';
@@ -172,7 +172,7 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   #renderMagic(info) {
-    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para fabricar poções e pergaminhos.</p>';
+    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha para fabricar poções e pergaminhos.</p>';
     const { rights } = info;
     const gm = !!game.user?.isGM;
     const who = [
@@ -222,7 +222,7 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   #renderForge() {
-    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para forjar.</p>';
+    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha para forjar.</p>';
     const f = forgeInfo(this.actor);
     const { rights } = f;
     const sources = [
@@ -260,7 +260,7 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   #renderPlan(info) {
-    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para planejar.</p>';
+    if (!this.actor || !info) return '<p class="t20tk-bz-empty">Abra pela ficha para planejar.</p>';
     const head = '<p class="t20tk-bz-note">Monte a lista com o botão <b>Lista</b> em Receitas e em Poções e pergaminhos. Cada item tem o próprio teste: Escolher 10 quando já basta, senão rola. A matéria-prima é paga antes e se perde na falha. Poções entram sem aprimoramentos (para escolher, use Poção…).</p>';
     const rows = this.planLines(info);
     if (!rows.length) return `${head}<p class="t20tk-bz-empty">A lista está vazia.</p>`;
@@ -294,7 +294,7 @@ export class FabricacaoApp extends ApplicationV2 {
   }
 
   #renderMeals() {
-    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit).</p>';
+    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha.</p>';
     const now = game.time?.worldTime ?? 0;
     const fx = activeFood(this.actor).filter(e => e.flags?.[MODULE_ID]?.food?.day);
     const left = until => {
@@ -321,7 +321,7 @@ export class FabricacaoApp extends ApplicationV2 {
   /* ---------- trabalho ---------- */
 
   #renderWork() {
-    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) para trabalhar.</p>';
+    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha para trabalhar.</p>';
     const o = this.workOpts;
     const gm = !!game.user?.isGM;
     const own = !!this.actor.isOwner;

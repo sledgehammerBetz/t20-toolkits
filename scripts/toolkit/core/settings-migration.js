@@ -1,7 +1,7 @@
 /** Migração não destrutiva das preferências da versão antiga do módulo. */
 import { MODULE_ID } from '../../constants.js';
 export const LEGACY_MODULE_ID = 't20-engenhocas';
-export const MIGRATABLE_KEYS = Object.freeze(['directUse', 'actorSheetButton', 'toolkitSheetButton']);
+export const MIGRATABLE_KEYS = Object.freeze(['directUse', 'actorSheetButton']);
 
 function worldStore(gameRef) {
   return gameRef?.settings?.storage?.get?.('world') ?? null;

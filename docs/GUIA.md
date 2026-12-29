@@ -2,7 +2,7 @@
 
 Um passeio por cada ferramenta, com capturas de tela. As capturas são da 0.16.0-beta.3 com o tema escuro e o preset Rubro; com outro tema ou preset, as janelas mudam só de cor. Para as macros, veja [Macros e API](MACROS.md).
 
-**Para o jogador:** [Abrir o Toolkit](#abrir-o-toolkit) · [Início](#início) · [Planejador](#planejador) · [Buscador de Magias](#buscador-de-magias) · [Grimório](#grimório) · [Escriba Arcano](#escriba-arcano) · [Usurpador](#usurpador) · [Golpe Pessoal](#golpe-pessoal) · [Missas](#missas) · [Engenhocas](#engenhocas) · [Fabricação](#fabricação) · [Automações](#automações) · [Loja](#loja) · [Grupo](#grupo) · [Bases](#bases) · [Negócios](#negócios) · [Domínios](#domínios) · [Aparência](#aparência) · [Ficha modular](#ficha-modular) · [Melhorias e encantos](#melhorias-e-encantos)
+**Para o jogador:** [Abrir o Toolkit](#abrir-o-toolkit) · [Planejador](#planejador) · [Buscador de Magias](#buscador-de-magias) · [Grimório](#grimório) · [Escriba Arcano](#escriba-arcano) · [Usurpador](#usurpador) · [Golpe Pessoal](#golpe-pessoal) · [Missas](#missas) · [Engenhocas](#engenhocas) · [Fabricação](#fabricação) · [Automações](#automações) · [Loja](#loja) · [Grupo](#grupo) · [Bases](#bases) · [Negócios](#negócios) · [Domínios](#domínios) · [Aparência](#aparência) · [Ficha modular](#ficha-modular) · [Melhorias e encantos](#melhorias-e-encantos)
 
 **Para o mestre:** [Encontros](#encontros) · [Painel do Mestre](#painel-do-mestre) · [Homebrew do mestre](#homebrew-do-mestre) · [Regras da mesa](#regras-da-mesa) · [Relatar problema](#relatar-problema)
 
@@ -12,54 +12,26 @@ As partes sem janela própria (Mesa, Combate automático e Automações de poder
 
 ## Abrir o Toolkit
 
-Na ficha do personagem, clique em **Toolkit** (ícone de livro aberto) no topo da janela. Também dá para abrir por macro com `game.t20Toolkit.open()`.
+O Toolkit não tem um menu central: cada função fica onde é usada e abre em janela própria.
 
-![Ficha do personagem com o botão Toolkit no topo](img/botao-toolkit-na-ficha.webp)
-
-Nem tudo passa pela janela. Estes atalhos abrem as funções de onde elas são usadas:
-
-- **Na ficha do personagem:** botões só do que ele usa. No topo, Planejador, Melhor Amigo (Treinador) e as ferramentas de classe (Usurpador, Golpe Pessoal, Missas, Engenhocas). Em Magias, Buscador, Grimório e Escriba. No Inventário, Loja e Fabricação. Cada um abre em janela própria.
+- **Na ficha do personagem:** botões só do que ele usa. No topo, Planejador, Melhor Amigo (Treinador), as ferramentas de classe (Usurpador, Golpe Pessoal, Missas, Engenhocas) e Automações. Em Magias, Buscador, Grimório e Escriba. No Inventário, Loja e Fabricação. Passe o mouse para ver o que está pendente; um ponto marca o que trava algo.
 - **Na aba Atores:** ligue o grupo a uma pasta comum. Marque **Pasta do grupo** ao criar ou editar a pasta, ou clique nela com o botão direito e escolha *Usar como pasta do grupo*. Os personagens dentro dela são os membros: arrastar para dentro ou para fora muda o grupo. Quem já era membro e o estoque vão para a pasta sozinhos, e o botão **Grupo** na pasta abre a ficha do grupo. Base, domínio e negócio também são atores: os novos nascem na pasta do grupo, e os antigos podem ser arrastados. Apagar o ator apaga o domínio ou o negócio. Os que já existiam viram atores sozinhos na primeira vez que o mestre entra com esta versão; a lista antiga fica guardada no mundo como cópia. Se você desligar ou apagar a pasta, o grupo continua com os mesmos membros.
 - **No mapa:** em *Controles de token*, botões para Grupo e Loja. O mestre vê também Painel do Mestre e Encontros.
-- **No teclado:** em *Configurar controles › T20 Toolkit*, escolha uma tecla para o Início, Grupo, Loja, Painel do Mestre e Encontros. Eles vêm sem tecla para não brigar com as suas.
-- **No token:** clique com o botão direito e abra o ícone do Toolkit. O mestre aplica dano, metade, dobro, cura e PM em todos os tokens selecionados. O dono da ficha liga a cobertura leve e abre Defesas e Durações. As condições continuam no ícone de condições do Foundry, com a duração em cima.
+- **No teclado:** em *Configurar controles › T20 Toolkit*, escolha uma tecla para Grupo, Loja, Painel do Mestre e Encontros. Eles vêm sem tecla para não brigar com as suas.
+- **No token:** clique com o botão direito e abra o ícone do Toolkit. O mestre aplica dano, metade, dobro, cura e PM em todos os tokens selecionados. O dono da ficha liga a cobertura leve e abre Defesas, Durações e Automações (é por aqui que se chega às Automações de um NPC). As condições continuam no ícone de condições do Foundry, com a duração em cima.
 - **No combate:** embaixo da ordem de iniciativa, o mestre tem o registro do combate, **Desfazer** (a última mudança de PV, PM ou efeito) e **Encerrar cena**.
 
 Os da ficha, do mapa, do token e do combate têm uma chave cada um nas configurações do módulo.
 
-O botão **Toolkit** da ficha abre um **menu pequeno**, só com o que aquele personagem usa, e mostra o que está pendente em cada ferramenta. Clicar numa linha abre a ferramenta em janela própria. No pé ficam **Aparência** ([ver](#aparência)) e **Relatar problema**. Aberto sem personagem, o menu lista os seus para escolher.
+Mais lugares:
 
-O resto fica no lugar dele:
+- **Bases, Negócios e Domínios:** botões dentro da janela do Grupo. Domínio e negócio também abrem clicando no ator.
+- **Base e estoque:** a ficha do ator tem no topo o botão **Abrir base** ou **Abrir estoque**.
+- **Homebrew e Regras da mesa** (mestre): botões do Painel do Mestre. As Regras também estão nas Configurações do módulo.
+- **Aparência** ([ver](#aparência)): a paleta no cabeçalho de cada ferramenta, ou as Configurações do módulo.
+- **Relatar problema:** nas Configurações do módulo.
 
-- **Grupo:** pelo botão da pasta do grupo ou do mapa. Dentro dele há botões para Bases, Negócios e Domínios.
-- **Mestre:** Painel do Mestre e Encontros no mapa. Homebrew e Regras da mesa são botões do Painel do Mestre.
-- **Estoque, domínio e negócio:** também abrem clicando no ator (o estoque, pelo botão Toolkit da ficha dele).
-
-Quem preferir a janela grande liga **Painel completo do T20 Toolkit** nas Configurações do módulo. O botão **Toolkit** passa a abrir o [Início](#início), e um **menu lateral** troca de ferramenta na mesma janela. Ele tem três grupos:
-
-- **Personagem:** Planejador, Buscador, Grimório, Escriba, Usurpador, Golpe Pessoal, Missas, Engenhocas, Fabricação e Automações.
-- **Grupo e mundo:** Loja, Grupo, Bases, Negócios e Domínios. O mestre vê também Encontros.
-- **Mestre** (só o mestre vê): Painel do Mestre, Homebrew e Regras da mesa.
-
-No pé do menu fica o cartão do personagem: clique no retrato para abrir a ficha, e na paleta para abrir a [Aparência](#aparência).
-
-Na barra de título da janela ficam três botões: o **sino** leva ao Início (avisos e pendências), a **paleta** abre a Aparência e o **traço** minimiza a janela.
-
-![Menu lateral do Toolkit](img/menu-lateral.webp)
-
-## Início
-
-Aparece com o **Painel completo** ligado. É o painel do personagem. No topo: nome, classes, raça e origem, a devoção, quantas pendências há, e os quadros de PV, PM, Tibares e Nível.
-
-- **Continuar:** um cartão para cada ferramenta que precisa de você, com um botão que leva direto à solução (Planejar, Escolher magias, Estudar, Celebrar e outros). Os marcados como **Pendente** são os que travam algo.
-- **Todas as ferramentas:** as que fazem sentido para a ficha vêm primeiro.
-- **Painel da direita:** classe, raça, origem, divindade e atributos, o botão **Abrir ficha** e a caixa da beta (Relatar problema da beta, o link do canal, a versão do Toolkit e do sistema).
-
-Aberto sem personagem, o Início lista os seus personagens para escolher.
-
-![Início do Toolkit](img/inicio-t20-toolkit.webp)
-
-O painel antigo, com todas as ferramentas em cartões, ainda abre por `game.t20Toolkit.hub.open()`.
+A macro `game.t20Toolkit.open()` abre a ficha do token selecionado ou do seu personagem.
 
 ## Planejador
 
@@ -503,6 +475,6 @@ A configuração guiada tem uma tela de boas-vindas e três passos: estilo de cr
 
 ## Relatar problema
 
-No painel da direita do Início, **Relatar problema da beta** (ou `game.t20Toolkit.report()`). O relato já vem com as versões, os módulos ativos e os erros recentes; descreva o que fez, o que esperava e o que aconteceu, clique em **Copiar relato** e cole no canal da beta. Se o mestre configurou o link da beta, o botão **Abrir canal da beta** fica logo abaixo.
+Nas Configurações do módulo, **Relatar problema** (ou `game.t20Toolkit.report()`). O relato já vem com as versões, os módulos ativos e os erros recentes; descreva o que fez, o que esperava e o que aconteceu, clique em **Copiar relato** e cole no canal da beta. Se o mestre configurou o link da beta, o botão **Abrir canal da beta** fica logo abaixo.
 
 ![Relatar problema](img/relatorio-de-problema-beta.webp)

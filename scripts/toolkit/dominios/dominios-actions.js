@@ -39,7 +39,7 @@ const refresh = () => { for (const app of foundry.applications.instances.values(
 let syncTimer = null;
 const store = actorStore({
   flag: 'dominio', setting: SETTING, normalize: normalizeDomain, img: 'icons/svg/castle.svg', label: 'Domínios',
-  open: id => game.t20Toolkit.dominios.open({ id, alone: true }),
+  open: id => game.t20Toolkit.dominios.open({ id }),
   onChange: gone => {
     refresh();
     if (!isActiveGM()) return;

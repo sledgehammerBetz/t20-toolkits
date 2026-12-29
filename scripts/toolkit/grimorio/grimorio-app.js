@@ -93,7 +93,7 @@ export class GrimorioApp extends ApplicationV2 {
       tool: 'grimorio', extra: 't20tk-gr', actor: this.actor, who, eyebrow: 'Magias e estudo',
       title: this.actor ? `Grimório de ${name}` : 'Grimório', // toolFrame escapa o título
       subtitle: 'Memorização do Mago: estude 1 hora e prepare metade das magias que conhece.', stats, chips
-    }, this.actor ? this.#renderBody() : '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) de um Arcanista Mago.</p></div>');
+    }, this.actor ? this.#renderBody() : '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha de um Arcanista Mago.</p></div>');
   }
 
   /**

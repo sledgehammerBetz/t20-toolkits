@@ -37,116 +37,26 @@ import { registerOriginTagSetting, installOriginTags } from './planner/origin-ta
 import { registerFichaSettings, registerFichaSheet } from './ficha/ficha-sheet.js';
 import { migrateLegacyWorldSettings, LEGACY_MODULE_ID } from './core/settings-migration.js';
 
-import { renderToolkitHub } from './ui/hub-view.js';
 import { createApi } from './api.js';
-import { registerSingleWindowSetting } from './ui/shell-app.js';
 import { registerChatSkinSetting, paintChatSkin } from './ui/chat-skin.js';
 import { registerToolkitThemeSetting, getToolkitTheme, setToolkitTheme, getToolkitPreset, setToolkitPreset, openAppearance } from './ui/theme-controller.js';
 import { installErrorLog, registerBetaSettings, openReport, diagnostics, errorLog, betaWelcome } from './beta.js';
 
-/**
- * As janelas só são carregadas quando alguém abre a ferramenta: quem entra no mundo baixa só o necessário
- * para os botões, as configurações e os ganchos da ficha.
- */
-const lazy = (path, name) => (...args) => import(path).then(m => m[name](...args));
-const openGrimorio = lazy('./grimorio/grimorio-app.js', 'openGrimorio');
-const openEscriba = lazy('./escriba/escriba-app.js', 'openEscriba');
-const openUsurpador = lazy('./usurpador/usurpador-app.js', 'openUsurpador');
-const openPlanner = lazy('./planner/planner-app.js', 'openPlanner');
-const openBuscador = lazy('./buscador/buscador-app.js', 'openBuscador');
-const openEngenhocas = lazy('./engenhocas/engenhocas-app.js', 'openEngenhocas');
-const openFabricacao = lazy('./fabricacao/fabricacao-app.js', 'openFabricacao');
-const openGolpe = lazy('./golpe/golpe-app.js', 'openGolpe');
-const openLoja = lazy('./loja/loja-app.js', 'openLoja');
-const openGrupo = lazy('./grupo/grupo-app.js', 'openGrupo');
-const openNegocios = lazy('./negocios/negocios-app.js', 'openNegocios');
-const openDominios = lazy('./dominios/dominios-app.js', 'openDominios');
-const openBases = lazy('./bases/bases-app.js', 'openBases');
-const openEncontros = lazy('./encontros/encontros-app.js', 'openEncontros');
-const openHomebrew = lazy('./homebrew/homebrew-app.js', 'openHomebrew');
-const openPainel = lazy('./poderes/painel-app.js', 'openPainel');
-const openMestre = lazy('./mestre/mestre-app.js', 'openMestre');
-const openMissas = lazy('./missas/missas-app.js', 'openMissas');
+// As janelas só são carregadas quando alguém abre a ferramenta (api.js): quem entra no mundo baixa só o necessário.
 const reloadCompendiums = () => Promise.all([
   import('./core/spells/spell-catalog.js').then(m => m.getSpellCatalog({ refresh: true })),
   import('./core/spell-index.js').then(m => m.refreshCompendiumIndex())
 ]);
-export { renderToolkitHub };
-
-function asRoot(element) {
-  if (element?.querySelector) return element;
-  if (element?.[0]?.querySelector) return element[0];
-  return null;
-}
-
-/** Uma única navegação, com comandos para as funcionalidades internas já implementadas. */
-export function bindToolkitHub(root,{ actor=null, services={} }={}) {
-  const element=asRoot(root);
-  const shell=element?.matches?.('.t20tk-shell')?element:element?.querySelector?.('.t20tk-shell');
-  if (!shell) return false;
-  const actions={
-    engenhocas:()=>openEngenhocas({actor}),
-    creator:()=>openEngenhocas({actor,view:'oficina'}),
-    activator:()=>openEngenhocas({actor,view:'bancada'}),
-    apparatus:()=>openEngenhocas({actor,view:'aparatos'}),
-    buscador:()=> (services.openBrowser??openBuscador)({actor}),
-    grimorio:()=> (services.openGrimorio??openGrimorio)({actor}),
-    escriba:()=> openEscriba({actor}),
-    usurpador:()=> openUsurpador({actor}),
-    leveler:()=> (services.openLeveler??openPlanner)({actor}),
-    fabricacao:()=> openFabricacao({actor}),
-    golpe:()=> openGolpe({actor}),
-    missas:()=> openMissas({actor}),
-    loja:()=> openLoja({actor}),
-    grupo:()=> openGrupo({actor}),
-    bases:()=> openBases({actor}),
-    negocios:()=> openNegocios({actor}),
-    dominios:()=> openDominios({actor}),
-    encontros:()=> openEncontros({actor}),
-    regras:()=> openRegras({actor}),
-    homebrew:()=> openHomebrew({actor}),
-    automacoes:()=> openPainel({actor}),
-    mestre:()=> openMestre({actor})
-  };
-  const onError=(action,error)=>{
-    console.error(`[T20 Toolkit] Falha ao abrir ${action}:`,error);
-    globalThis.ui?.notifications?.error?.(`T20 Toolkit: não foi possível abrir ${action}. Veja F12.`);
-  };
-  for(const button of shell.querySelectorAll('[data-toolkit-action],[data-toolkit-nav]')) {
-    const action=button.dataset.toolkitAction??button.dataset.toolkitNav;
-    if(action==='hub'||button.disabled) continue;
-    if(typeof actions[action]!=='function') continue;
-    button.addEventListener('click',()=>{
-      try {Promise.resolve(actions[action]()).catch(error=>onError(action,error));}
-      catch(error){onError(action,error);}
-    });
-  }
-  return true;
-}
-
-export async function openToolkitHub({
-  actor=null,
-  DialogClass=globalThis.foundry?.applications?.api?.DialogV2
-}={}) {
-  if (!DialogClass?.wait) throw new Error('DialogV2 indisponível: necessário Foundry V13.');
-  return DialogClass.wait({
-    window:{title:'T20 Toolkit — Ferramentas de Arton',resizable:true},
-    position:{width:1050,height:'auto'},
-    content:renderToolkitHub(TOOLKIT_FEATURES),
-    buttons:[{action:'close',label:'Fechar',default:true,callback:()=>null}],
-    render:(_event,app)=>{
-      const root=asRoot(app?.element)??asRoot(_event?.target)??asRoot(_event?.currentTarget);
-      bindToolkitHub(root,{actor});
-    }
-  });
-}
+/** Botão nas Configurações do módulo que só chama uma função. O Foundry pede uma classe de janela. */
+const launcher = open => class extends foundry.applications.api.ApplicationV2 {
+  async render() { await open(); return this; }
+};
 
 if (globalThis.Hooks?.once) {
   installErrorLog();
   Hooks.once('init',()=>{
     registerBetaSettings();
     registerToolkitThemeSetting();
-    registerSingleWindowSetting();
     registerChatSkinSetting();
     registerEventsSettings();
     registerTestesSettings();
@@ -177,15 +87,12 @@ if (globalThis.Hooks?.once) {
     registerOriginTagSetting();
     registerFichaSettings();
     game.settings.registerMenu?.(MODULE_ID, 'tableRulesMenu', { name: 'Regras da mesa', label: 'Abrir Regras da mesa', hint: 'Regras opcionais dos livros e homebrews (atributos, raças e devoções abertas, complicações, idade, origens, distinções) e ferramentas de Mesa (rerolar, Desfazer dano, prévia, régua de alcance).', icon: 'fa-solid fa-scale-balanced', type: RegrasApp, restricted: true });
+    game.settings.registerMenu?.(MODULE_ID, 'appearanceMenu', { name: 'Aparência do Toolkit', label: 'Abrir Aparência', hint: 'Cores, modo claro ou escuro e tamanho das janelas. Também fica na paleta do cabeçalho de cada ferramenta.', icon: 'fa-solid fa-palette', type: launcher(openAppearance), restricted: false });
+    game.settings.registerMenu?.(MODULE_ID, 'reportMenu', { name: 'Relatar problema', label: 'Relatar problema', hint: 'Monta o relato com as versões, os módulos ativos e os erros recentes, pronto para copiar.', icon: 'fa-solid fa-triangle-exclamation', type: launcher(openReport), restricted: false });
     globalThis.game.t20Toolkit=createApi({
-      features:TOOLKIT_FEATURES, openToolkitHub, casterContext, reloadCompendiums, readGrimorio,
+      features:TOOLKIT_FEATURES, casterContext, reloadCompendiums, readGrimorio,
       openRegras, setupRegras:()=>openRegras({setup:true}), getTableRules:()=>getTableRules(),
       getToolkitTheme, setToolkitTheme, getToolkitPreset, setToolkitPreset, openAppearance, openReport, diagnostics:(o={})=>diagnostics(o), errorLog
-    });
-    game.settings.register(MODULE_ID,'toolkitSheetButton',{
-      name:'Exibir atalho Toolkit na ficha',
-      hint:'Exibe o botão único do Toolkit na ficha, incluindo a ferramenta Engenhocas.',
-      scope:'world',config:true,type:Boolean,default:true,requiresReload:true
     });
     installToolkitSheetButton(game.t20Toolkit);
   });

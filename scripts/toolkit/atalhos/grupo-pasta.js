@@ -45,7 +45,7 @@ export function decorateDirectory(root) {
     // O cabeçalho abre e fecha a pasta: o clique não pode chegar nele.
     ev.preventDefault();
     ev.stopPropagation();
-    game.t20Toolkit.grupo.open({ view: 'membros', alone: true }).catch(error => { log(error); ui.notifications?.error?.(error.message); });
+    game.t20Toolkit.grupo.open({ view: 'membros' }).catch(error => { log(error); ui.notifications?.error?.(error.message); });
   });
   const add = header.querySelector(':scope > button, :scope > [data-action="createFolder"], :scope > [data-action="createEntry"]');
   if (add) add.before(b); else header.append(b);

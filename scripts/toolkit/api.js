@@ -54,15 +54,23 @@ export function resolveItem(actor, ref, { type = null } = {}) {
   return item;
 }
 
-/** As janelas aceitam `{ actor }` com nome, id ou token também; `alone: true` abre em janela própria. */
+/** As janelas aceitam `{ actor }` com nome, id ou token também. */
 const opener = (path, name) => async (opts = {}) => {
   const o = { ...(opts ?? {}) };
   if (o.actor != null && !isActor(o.actor)) o.actor = resolveActor(o.actor);
-  const open = (await load(path))[name];
-  const S = await load('./ui/shell-app.js'), dir = path.split('/')[1], tool = dir === 'poderes' ? 'automacoes' : dir;
-  if (tool !== 'home') await S.leavePanel(tool, o.actor ?? null);
-  return o.alone ? S.asAlone(() => open(o)) : open(o);
+  return (await load(path))[name](o);
 };
+
+/** Abre a ficha, onde ficam os botões das ferramentas: a do ator dado, a do token selecionado ou a do personagem do usuário. */
+async function openSheet({ actor = null } = {}) {
+  const a = actor != null ? resolveActor(actor) : globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
+  if (!a) {
+    ui.notifications.info('T20 Toolkit: as ferramentas ficam nos botões da ficha do personagem, na pasta do grupo e nos Controles de token.');
+    return null;
+  }
+  a.sheet.render(true);
+  return a.sheet;
+}
 
 /* ---------- carteira ---------- */
 
@@ -491,13 +499,13 @@ export function apiEntries(base = {}) {
   const b = base;
   return [
     ['version', MODULE_VERSION, 'Versão do módulo.'],
-    ['features', b.features, 'Ferramentas do painel (somente leitura).'],
+    ['features', b.features, 'Catálogo das ferramentas (somente leitura).'],
     ['help', null, 'Lista no console tudo o que a API faz; devolve a lista.'],
     ['actor', resolveActor, 'actor(ref?) → ficha por nome, id, UUID ou token; sem nada, o token selecionado.'],
 
-    ['open', opener('./home/home-app.js', 'openHome'), 'open({ actor? }) abre o Início do Toolkit.'],
-    ['home.open', opener('./home/home-app.js', 'openHome'), 'Abre o Início.'],
-    ['hub.open', b.openToolkitHub, 'Abre o painel antigo de ferramentas.'],
+    ['open', openSheet, 'open({ actor? }) abre a ficha, onde ficam os botões das ferramentas.'],
+    ['home.open', openSheet, 'O mesmo que open (nome antigo).'],
+    ['hub.open', openSheet, 'O mesmo que open (nome antigo).'],
     ['planner.open', opener('./planner/planner-app.js', 'openPlanner'), 'Planejador de criação e níveis.'],
     ['leveler.open', opener('./planner/planner-app.js', 'openPlanner'), 'O mesmo que planner.open.'],
     ['planner.duplicados', async actor => (await load('./planner/duplicates.js')).removeDuplicates(resolveActor(actor)), 'duplicados(actor?) acha poderes e magias repetidos na ficha, mostra a lista e remove as cópias se você confirmar.'],

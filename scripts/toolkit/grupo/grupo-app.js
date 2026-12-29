@@ -916,7 +916,7 @@ export class GrupoApp extends ApplicationV2 {
   static #onOpenSheet() { this.actor?.sheet?.render(true); }
 }
 
-export async function openGrupo({ actor = null, view = null, alone = false } = {}) {
+export async function openGrupo({ actor = null, view = null } = {}) {
   actor ??= globalThis.canvas?.tokens?.controlled?.[0]?.actor ?? game.user?.character ?? null;
   const existing = foundry.applications.instances.get('t20tk-grupo');
   if (existing) {
@@ -925,7 +925,7 @@ export async function openGrupo({ actor = null, view = null, alone = false } = {
     if (existing.rendered) { existing.render(); return reopen(existing); }
     return reopen(existing);
   }
-  const app = new GrupoApp({ actor, view, ...hosted({ alone }) });
+  const app = new GrupoApp({ actor, view, ...hosted() });
   await present(app);
   return app;
 }

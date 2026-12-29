@@ -176,7 +176,7 @@ export class EngenhocasApp extends ApplicationV2 {
   }
 
   #renderStatus(inv) {
-    if (!this.actor) return '<p class="t20tk-bz-warn t20tk-eng-status">Abra pela ficha de um inventor (botão Toolkit) para fabricar e ativar. Sem personagem, a Oficina mostra só o catálogo.</p>';
+    if (!this.actor) return '<p class="t20tk-bz-warn t20tk-eng-status">Abra pela ficha de um inventor para fabricar e ativar. Sem personagem, a Oficina mostra só o catálogo.</p>';
     const warns = [];
     if (!inv.level) warns.push('A ficha não tem nível de inventor.');
     if (!inv.engenhoqueiro) warns.push('Falta o poder Engenhoqueiro.');

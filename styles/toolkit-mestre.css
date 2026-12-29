@@ -130,34 +130,16 @@
 .t20tk-gp { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; width: auto; height: 22px; min-height: 0; margin: 0 4px; padding: 0 8px; border: 1px solid currentColor; border-radius: 4px; background: rgb(0 0 0 / .25); box-shadow: none; color: inherit; font-size: 12px; line-height: 1; cursor: pointer; }
 .t20tk-gp:is(:hover, :focus-visible) { background: rgb(0 0 0 / .5); }
 
-/* ---------- Ferramenta aberta em janela própria, sem o menu lateral ---------- */
-.t20tk-alone .t20tk-shell.t20tk-frame { grid-template-columns: minmax(0, 1fr); }
-.t20tk-alone .t20tk-rail { display: none; }
-
 /* ---------- Botões das ferramentas dentro da ficha (atalhos/ficha-botoes.js) ---------- */
 .t20tk-fb { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; box-sizing: border-box; width: 100%; padding: 6px 0; }
 .t20tk-fb button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; width: auto; height: 28px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid rgb(128 128 128 / .55); border-radius: 4px; background: rgb(128 128 128 / .14); box-shadow: none; color: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; }
 .t20tk-fb button:is(:hover, :focus-visible) { background: rgb(128 128 128 / .32); }
+/* Ferramenta com pendência que trava algo: um ponto depois do nome (o texto está na dica). */
+.t20tk-fb button[data-warn]::after { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #d08a1c; }
 .t20tk-fb .t20tk-ico { width: 15px; height: 15px; }
 .t20tk-fc-main > .t20tk-fb { flex: 0 0 auto; padding: 8px var(--t20-space-6); border-bottom: 1px solid var(--t20-border-subtle); }
 .t20tk-ficha .t20tk-fb button { border-color: var(--t20-border-strong); background: var(--t20-bg-surface); color: var(--t20-text-primary); }
 .t20tk-ficha .t20tk-fb button:is(:hover, :focus-visible) { border-color: var(--t20-accent); }
 
-/* ---------- Menu do personagem (atalhos/menu-personagem.js) ---------- */
-.t20tk-menu-app .window-content { padding: 0; }
-.t20tk-menu.t20tk-shell { display: block; height: auto; min-height: 0; padding: 8px; background: var(--t20-bg-window); color: var(--t20-text-primary); }
-.t20tk-menu ul { display: grid; gap: 4px; max-height: 60vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.t20tk-menu li { margin: 0; }
-.t20tk-menu li button { display: flex; align-items: center; gap: 10px; width: 100%; height: auto; min-height: 44px; margin: 0; padding: 6px 10px; border: 1px solid var(--t20-border-subtle); border-radius: 6px; background: var(--t20-bg-surface); box-shadow: none; color: inherit; text-align: left; cursor: pointer; }
-.t20tk-menu li button:is(:hover, :focus-visible) { border-color: var(--t20-accent); }
-.t20tk-menu li button > span { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-.t20tk-menu li b { font-size: 14px; line-height: 1.2; }
-.t20tk-menu li small { font-size: 12px; line-height: 1.3; color: var(--t20-text-secondary); white-space: normal; }
-.t20tk-menu li button[data-warn] { border-left: 3px solid var(--t20-accent); }
-.t20tk-menu footer { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-.t20tk-menu footer button { display: inline-flex; align-items: center; gap: 5px; width: auto; height: 26px; min-height: 0; margin: 0; padding: 0 8px; border: 0; background: none; box-shadow: none; color: var(--t20-text-secondary); font-size: 12px; cursor: pointer; }
-.t20tk-menu footer button:is(:hover, :focus-visible) { color: var(--t20-text-primary); }
-.t20tk-menu footer small { margin-left: auto; font-size: 11px; color: var(--t20-text-secondary); }
-.t20tk-menu-none { padding: 8px; }
 .t20tk-ms-more { display: flex; gap: 6px; margin-top: 6px; }
 .t20tk-ms-more button { flex: 1 1 0; min-width: 0; }

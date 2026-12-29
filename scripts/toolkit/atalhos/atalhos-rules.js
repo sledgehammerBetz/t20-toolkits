@@ -1,12 +1,11 @@
 /** Atalhos: o que cada um abre e em quem age (sem Foundry). */
 
-/** `gm`: só o mestre; `map`: também tem botão no mapa. Todos têm atalho de teclado. */
+/** `gm`: só o mestre. Todos têm botão no mapa e atalho de teclado. */
 export const DESTINOS = Object.freeze([
-  { id: 'hub', label: 'T20 Toolkit (Início)', icon: 'fa-solid fa-dungeon', gm: false, map: false },
-  { id: 'mestre', label: 'Painel do Mestre', icon: 'fa-solid fa-crown', gm: true, map: true },
-  { id: 'encontros', label: 'Encontros', icon: 'fa-solid fa-skull', gm: true, map: true },
-  { id: 'grupo', label: 'Grupo', icon: 'fa-solid fa-users', gm: false, map: true },
-  { id: 'loja', label: 'Loja', icon: 'fa-solid fa-store', gm: false, map: true }
+  { id: 'mestre', label: 'Painel do Mestre', icon: 'fa-solid fa-crown', gm: true },
+  { id: 'encontros', label: 'Encontros', icon: 'fa-solid fa-skull', gm: true },
+  { id: 'grupo', label: 'Grupo', icon: 'fa-solid fa-users', gm: false },
+  { id: 'loja', label: 'Loja', icon: 'fa-solid fa-store', gm: false }
 ].map(Object.freeze));
 
 /** Tokens com ficha, um por ficha: dois tokens ligados à mesma ficha não levam o dano duas vezes. */

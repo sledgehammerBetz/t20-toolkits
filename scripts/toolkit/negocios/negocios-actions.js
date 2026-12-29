@@ -39,7 +39,7 @@ const syncSoon = () => {
 };
 const store = actorStore({
   flag: 'negocio', setting: SETTING, normalize: normalizeBusiness, img: 'icons/svg/item-bag.svg', label: 'Negócios',
-  open: id => game.t20Toolkit.negocios.open({ id, alone: true }),
+  open: id => game.t20Toolkit.negocios.open({ id }),
   onChange: gone => {
     refresh();
     if (gone && isActiveGM()) syncBusinesses([gone.ownerId].filter(Boolean)).catch(logError);

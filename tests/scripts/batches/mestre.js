@@ -300,14 +300,14 @@ export function mestreBatch(context) {
       try {
         await game.settings.set(MODULE_ID, F.SETTING_SHEET, true);
         await ana.sheet.render(true);
-        await waitFor(() => has('planner') && has('loja'), { what: 'os botões na ficha' });
+        await waitFor(() => has('planner') && has('loja') && has('automacoes'), { what: 'os botões na ficha' });
         assert.isNull(has('golpe'), 'sem Golpe Pessoal, sem botão');
         F.decorateSheet(ana, ana.sheet.element[0], H.homeSummary(ana));
         assert.lengthOf(ana.sheet.element[0].querySelectorAll('[data-fb="planner"]'), 1, 'redesenhar não duplica');
         await foundry.applications.instances.get(`t20tk-loja-${ana.id}`)?.close();
         has('loja').click();
         const loja = () => foundry.applications.instances.get(`t20tk-loja-${ana.id}`);
-        await waitFor(() => loja()?.element?.classList.contains('t20tk-alone'), { what: 'a Loja em janela própria' });
+        await waitFor(() => loja()?.element?.querySelector('.t20tk-frame'), { what: 'a Loja em janela própria' });
         await loja().close();
       } finally {
         await ana.sheet.close();
@@ -315,52 +315,17 @@ export function mestreBatch(context) {
       }
     });
 
-    it('o botão Toolkit abre o menu pequeno, só com o que o personagem usa', async () => {
-      const full = game.settings.get(MODULE_ID, 'painelCompleto');
-      const menu = () => foundry.applications.instances.get(`t20tk-menu-${ana.id}`), loja = () => foundry.applications.instances.get(`t20tk-loja-${ana.id}`);
-      try {
-        await game.settings.set(MODULE_ID, 'painelCompleto', false);
-        await loja()?.close();
-        await game.t20Toolkit.open({ actor: ana });
-        const keys = [...menu().element.querySelectorAll('[data-tool]')].map(b => b.dataset.tool);
-        assert.includeMembers(keys, ['planner', 'loja', 'automacoes']);
-        for (const id of ['mestre', 'homebrew', 'grupo', 'golpe']) assert.notInclude(keys, id);
-        menu().element.querySelector('[data-tool="loja"]').click();
-        await waitFor(() => loja()?.element?.classList.contains('t20tk-alone') && !menu(), { what: 'a Loja em janela própria e o menu fechado' });
-      } finally {
-        await loja()?.close();
-        await menu()?.close();
-        await game.settings.set(MODULE_ID, 'painelCompleto', full);
-      }
-    });
-
-    it('com o painel completo: de fora, janela própria; clicando dentro do painel, fica nele', async () => {
-      const full = game.settings.get(MODULE_ID, 'painelCompleto');
-      await game.settings.set(MODULE_ID, 'painelCompleto', true);
-      const api = game.t20Toolkit, id = `t20tk-loja-${ana.id}`;
-      const loja = () => foundry.applications.instances.get(id);
-      const panel = () => foundry.applications.instances.get('t20tk-janela');
-      const press = el => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-      try {
-        press(document.body);
-        await loja()?.close();
-        await api.loja.open({ actor: ana });
-        assert.isTrue(loja().element.classList.contains('t20tk-alone'), 'de fora: janela própria');
-        await loja().close();
-        await api.open({ actor: ana });
-        await waitFor(() => panel()?.rendered, { what: 'o painel' });
-        const item = panel().element.querySelector('[data-tool="loja"]');
-        press(item);
-        item.click();
-        await waitFor(() => loja()?.element && panel().element.contains(loja().element), { what: 'a Loja dentro do painel' });
-        press(document.body);
-        await api.loja.open({ actor: ana });
-        assert.isTrue(loja().element.classList.contains('t20tk-alone'), 'pedida de fora, sai do painel');
-      } finally {
-        press(document.body);
-        await loja()?.close();
-        await panel()?.close();
-        await game.settings.set(MODULE_ID, 'painelCompleto', full);
+    it('sem painel central: a ficha não tem o botão Toolkit, a base e o estoque têm o deles, e open() abre a ficha', async () => {
+      const { makeToolkitSheetButton } = await tk('sheet-button.js');
+      const labels = actor => { const list = []; makeToolkitSheetButton(game.t20Toolkit, { actor }, list); return list.map(b => b.label); };
+      const as = data => ({ documentName: 'Actor', flags: {}, ...data });
+      assert.deepEqual(labels(ana), []);
+      assert.deepEqual(labels(as({ type: 'bases' })), ['Abrir base']);
+      assert.deepEqual(labels(as({ type: 'simple', flags: { [MODULE_ID]: { stash: true } } })), ['Abrir estoque']);
+      for (const open of [game.t20Toolkit.open, game.t20Toolkit.home.open, game.t20Toolkit.hub.open]) {
+        await open({ actor: ana });
+        await waitFor(() => ana.sheet.rendered, { what: 'a ficha' });
+        await ana.sheet.close();
       }
     });
 
