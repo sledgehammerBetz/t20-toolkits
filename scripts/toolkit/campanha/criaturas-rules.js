@@ -24,8 +24,6 @@ export function lycanNight({ rolls = [10], bonus = 0, joined = false, tests = 0 
   const total = Math.max(...rolls) + int(bonus) - (joined ? 5 : 0), dc = lycanDC(tests), ok = total >= dc;
   return { total, dc, ok, tests: ok ? int(tests) + 1 : 0 };
 }
-/** Aversão a mitral: +1 de dano por dado. */
-export const mitralExtra = dice => Math.max(0, int(dice));
 
 /* ---------- vampiros ---------- */
 

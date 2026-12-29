@@ -292,12 +292,6 @@ export function windowEntryFor(entries = [], { kind = '', effectName = '', itemT
   return entries.find(e => effectMatches(e, effectName)) ?? null;
 }
 
-/** Tira as entradas desligadas (`ativo: false`) e as que elas desligam. */
-export function activeEntries(entries = []) {
-  const off = new Set(entries.filter(e => e.ativo === false).map(e => e.id));
-  return entries.filter(e => e.ativo !== false && !off.has(e.id));
-}
-
 /** PV e PM depois de recuperar, sem passar do máximo (nem tirar quem já está acima). */
 export function recovery({ pv = 0, pvMax = 0, pm = 0, pmMax = 0 } = {}, { pv: addPv = 0, pm: addPm = 0 } = {}) {
   const up = (v, max, n) => Math.max(num(v), Math.min(num(v) + num(n), num(max)));

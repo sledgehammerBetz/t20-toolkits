@@ -13,7 +13,7 @@ import { coinsOf, totalTC, formatTC, pay } from '../core/wallet.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import {
   CRAFT_SKILLS, craftTime, craftSeconds, canFast, UNSTABLE, classifyRecipe, materialCost, recipeCost, craftCheck, canUnstable, craftedName,
-  foodBenefit, isSpecialFood, benefitLines, foodEffects, foodFlag, expiredFood, restBonus, tempAfter,
+  foodBenefit, isSpecialFood, benefitLines, foodEffects, foodFlag, expiredFood, restBonus,
   canQuickSynthesis, craftUnits, magicRights, magicRecipe, magicAllowed, magicMaterialCost, augmentTag, bakeDamage,
   planHours, planTotals, planTimeText, planSeconds, planTake
 } from './fabricacao-rules.js';

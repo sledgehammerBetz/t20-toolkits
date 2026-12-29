@@ -303,8 +303,6 @@
 /* Equipamento inicial (assistente de criação) */
 .t20tk-gear-slots { list-style: none; margin: 0 0 var(--t20-space-3); padding: 0; display: flex; flex-direction: column; gap: var(--t20-space-2); }
 .t20tk-gear-slots > li { display: flex; flex-direction: column; gap: var(--t20-space-1); }
-.t20tk-gear-fixed { flex-direction: row !important; align-items: baseline; gap: var(--t20-space-2) !important; }
-.t20tk-gear-fixed::before { content: '✔'; color: var(--t20-success); font-size: var(--t20-fs-md); }
 .t20tk-gear-money, .t20tk-gear-total { display: flex; justify-content: space-between; align-items: center; gap: var(--t20-space-3); padding: var(--t20-space-2) var(--t20-space-3); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface-alt); margin: var(--t20-space-2) 0; }
 .t20tk-gear-total.is-over { border-color: var(--t20-danger, var(--t20-warning)); color: var(--t20-danger, var(--t20-warning)); }
 .t20tk-gear-cart { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--t20-space-1); }

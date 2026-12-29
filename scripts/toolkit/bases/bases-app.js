@@ -205,7 +205,6 @@ export class BasesApp extends ApplicationV2 {
   #renderRooms(base) {
     const state = stateOf(base);
     const manage = canManage(base);
-    const gm = !!game.user?.isGM;
     const residents = residentIds(base).map(id => game.actors.get(id)).filter(Boolean);
     const built = cutawayHTML({
       state, slots: roomLimit(state), residents, picked: this.#room(state)?.uid ?? '',

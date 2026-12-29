@@ -23,7 +23,7 @@ import { installSeta } from './seta.js';
 import { installVeneno } from './veneno.js';
 import { installRegistro, fireTrigger } from './registro.js';
 import {
-  effectKind, kindOf, freshState, decide, sangueBonus, isCriticalRoll, missed, POWER_EFFECTS, POWER_EFFECT_KINDS, powerEffectData, powerEffectTargets, powerEffectTargetsMatch,
+  effectKind, freshState, decide, sangueBonus, isCriticalRoll, missed, POWER_EFFECTS, POWER_EFFECT_KINDS, powerEffectData, powerEffectTargets, powerEffectTargetsMatch,
   cappedStacks, sanguinarioTriggers, nextSequencia, sedeRecovery
 } from './poderes-rules.js';
 

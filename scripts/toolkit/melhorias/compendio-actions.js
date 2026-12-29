@@ -10,9 +10,6 @@ import { setCompendiumUpgrades, setCompendiumEnchants, setCompendiumEnchantRequi
 
 const loc = v => (typeof v === 'string' && globalThis.game?.i18n ? game.i18n.localize(v) : String(v ?? ''));
 
-/** Entradas lidas na última carga (para a API e os testes). */
-let loaded = [];
-export const compendiumAugments = () => loaded;
 /** Efeitos que cada melhoria, encanto ou inovação dos compêndios traz: chave → [efeito] (efeitos-rules.js, plainFx). */
 let effects = new Map();
 export const augmentEffects = () => effects;
@@ -49,7 +46,6 @@ export async function loadCompendiumAugments(gameRef = globalThis.game) {
   setCompendiumEnchantRequires(out.enchantRequires);
   effects = fx;
   innovationList = Object.freeze(news.sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')));
-  loaded = Object.freeze(entries);
   return entries.length;
 }
 

@@ -9,7 +9,7 @@
  * depois de alguns segundos e não segura o turno de ninguém. Usar rola o poder pelo sistema (PM e cartão);
  * "reduzir" devolve parte do dano que acabou de entrar.
  */
-import { fold, plain, normalizeEntry, REACTION_TRIGGERS, WEAPON_FILTERS, slugOf } from './registro-rules.js';
+import { fold, plain, normalizeEntry, REACTION_TRIGGERS, slugOf } from './registro-rules.js';
 import { num } from '../core/util.js';
 
 /**

@@ -2,7 +2,7 @@
  * Correções dos compêndios `poderes`, `equipamentos` e `racas` do sistema (1.5.015) — dados puros.
  * Conferidas contra o Livro Básico Jogo do Ano. Cada uma só age onde acha a marca do erro (ver distincoes-rules.js).
  */
-import { FLAGS_ONUSE, bonus, change, changes, add, set, create, fix } from './fix-ops.js';
+import { FLAGS_ONUSE, bonus, change, add, set, create, fix } from './fix-ops.js';
 
 const POWERS = 'tormenta20.poderes', GEAR = 'tormenta20.equipamentos';
 const power = (name, text, ...ops) => fix({ name, type: 'poder', pack: POWERS, text }, ...ops);

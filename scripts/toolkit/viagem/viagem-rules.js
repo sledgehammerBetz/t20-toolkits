@@ -1,7 +1,7 @@
 /** Viagem e perigos (Figma): o que a janela mostra de uma jornada, dos perigos em andamento e do acampamento. Funções puras. */
 import { chanceOf } from '../core/skill-test.js';
 import { plural } from '../core/util.js';
-import { failures, skillBlock, successes } from '../perigos/estendido-rules.js';
+import { skillBlock, successes } from '../perigos/estendido-rules.js';
 
 export const DISTANCES = Object.freeze({ 3: 'Curta', 5: 'Média', 7: 'Longa' });
 export const TERRAIN_NAMES = Object.freeze({ 15: 'Planícies e colinas', 20: 'Florestas e pântanos', 25: 'Desertos ou montanhas', 30: 'Plano perigoso ou Tormenta' });
@@ -39,4 +39,3 @@ export function skillCards(t, skills, dc, { all = false, shown = 6 } = {}) {
 }
 /** "3 de 4 já escolheram", para o acampamento. */
 export const campCount = (done, total) => `${done} de ${total} já ${done === 1 ? 'escolheu' : 'escolheram'}`;
-export const failuresLeft = t => Math.max(0, t.maxFails - failures(t));
