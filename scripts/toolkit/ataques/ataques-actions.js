@@ -295,6 +295,19 @@ function rowHtml(message, card, row, { hasDamage, heal, attack }) {
   return `<div class="t20tk-atk-row" data-state="${row.verdict ? verdictState(row.verdict) : 'done'}"><span class="t20tk-atk-name">${escapeHtml(row.name)}</span>${def}${verdict}${tail}${chance}</div>`;
 }
 
+const mark = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
+
+/** Moldura do acerto crítico e do 1 natural (Figma, Chat): só com ameaça que acertou (ou sem alvo para conferir) e com o 1. */
+function momentHtml(message, attack, rows) {
+  if (!attack) return '';
+  if (attack.fumble) return `<p class="t20tk-atk-moment" data-moment="fumble">${mark('x')}<b>Erro automático</b><small>1 natural</small><span>Com 1 natural o ataque erra, mesmo que o total passe da Defesa.</span></p>`;
+  if (!attack.critical) return '';
+  const known = rows.filter(r => r.verdict && r.verdict.hit !== null), hit = known.some(r => r.verdict.critical && !r.verdict.anulado);
+  if (known.length && !hit) return '';
+  const mult = Math.max(2, Number(message.flags?.tormenta20?.itemData?.criticoX) || 2);
+  return `<p class="t20tk-atk-moment" data-moment="crit">${mark('star')}<b>${hit ? 'Acerto crítico' : 'Ameaça de crítico'}</b><small>dano ×${mult}</small><span>${escapeHtml(`${attack.natural ?? '?'} no dado. ${hit ? 'Os' : 'Se o ataque acertar, os'} dados de dano da arma são multiplicados por ${mult}.`)}</span></p>`;
+}
+
 export function stripHtml(message, card = attackCardOf(message)) {
   if (!card) return '';
   const attack = attackOf(message);
@@ -306,7 +319,7 @@ export function stripHtml(message, card = attackCardOf(message)) {
     : heal ? 'Cura por alvo' : 'Dano por alvo';
   if (!rows.length) {
     const btn = canApply(message) ? `<button type="button" class="t20tk-atk-wide" data-t20tk-atk="targets"><i class="fa-solid fa-crosshairs" inert></i> Usar os alvos marcados</button>` : '';
-    return `<div class="t20tk-atk"><p class="t20tk-atk-head">${escapeHtml(head)} · nenhum alvo marcado</p>${btn}</div>`;
+    return `<div class="t20tk-atk"><p class="t20tk-atk-head">${escapeHtml(head)} · nenhum alvo marcado</p>${momentHtml(message, attack, rows)}${btn}</div>`;
   }
   const body = rows.map(r => rowHtml(message, card, r, { hasDamage, heal, attack })).join('');
   const sum = summarizeAttack(card, attack);
@@ -316,7 +329,7 @@ export function stripHtml(message, card = attackCardOf(message)) {
     ? `<button type="button" class="t20tk-atk-wide" data-t20tk-atk="all"><i class="fa-solid fa-check-double" inert></i> ${escapeHtml(attack ? `Aplicar nos que acertaram (${pending.length})` : `${heal ? 'Curar' : 'Aplicar em'} todos (${pending.length})`)}</button>`
     : '';
   const saveNote = card.save && hasDamage ? '<p class="t20tk-atk-note">O dano vai pelo cartão de resistência.</p>' : '';
-  return `<div class="t20tk-atk"><p class="t20tk-atk-head">${escapeHtml(head)}${tally ? ` · ${escapeHtml(tally)}` : ''}</p>${body}${all}${saveNote}</div>`;
+  return `<div class="t20tk-atk"><p class="t20tk-atk-head">${escapeHtml(head)}${tally ? ` · ${escapeHtml(tally)}` : ''}</p>${momentHtml(message, attack, rows)}${body}${all}${saveNote}</div>`;
 }
 
 function bindButtons(root, message) {
@@ -345,6 +358,8 @@ function decorate(message, html) {
   if (!content || content.querySelector('.t20tk-atk')) return;
   content.insertAdjacentHTML('beforeend', stripHtml(message, card));
   bindButtons(content.querySelector('.t20tk-atk'), message);
+  const moment = content.querySelector('.t20tk-atk-moment')?.dataset.moment;
+  if (moment) html.classList?.add(`t20tk-has-${moment}`);
 }
 
 /** Cartão novo: o autor avisa os ouvintes; o mestre ativo aplica sozinho quando a mesa quer. */

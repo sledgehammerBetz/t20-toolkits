@@ -90,6 +90,7 @@ export const TABLE_RULES_DEFAULTS = Object.freeze({
   epitaph: false,               // Epitáfio: um último turno (DB #174)
   roleplayPM: false,            // 1 PM temporário por interpretação (DB #164)
   milestones: false,            // avanço por marcos (JdA p. 326)
+  moments: true,                // avisos grandes (nível, patamar, queda, vitória) e cartões de subida de nível
   // Jornadas Heroicas
   epoch: 'atual',               // 'atual' | 'guerra' | 'libertacao': deuses maiores que existem na campanha
   groupUnity: false,            // Grupo com nome, líder e base (Fim dos Tempos, Arco 1 p. 60)
@@ -225,6 +226,7 @@ export function normalizeRules(raw = {}) {
     epitaph: !!(raw.epitaph ?? d.epitaph),
     roleplayPM: !!(raw.roleplayPM ?? d.roleplayPM),
     milestones: !!(raw.milestones ?? d.milestones),
+    moments: !!(raw.moments ?? d.moments),
     epoch: ['atual', 'guerra', 'libertacao'].includes(raw.epoch) ? raw.epoch : d.epoch,
     groupUnity: !!(raw.groupUnity ?? d.groupUnity),
     cityActivities: !!(raw.cityActivities ?? d.cityActivities),

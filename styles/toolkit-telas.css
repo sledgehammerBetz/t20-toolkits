@@ -30,6 +30,8 @@
 
 .t20tk-shell.t20tk-cn.t20tk-us .t20tk-es-filters > .t20tk-sf { margin: 0; padding: 0; }
 
+.t20tk-shell.t20tk-cn.t20tk-gr .t20tk-grim-col > .t20tk-cn-stages { margin: 0 var(--t20-space-6) var(--t20-space-5); }
+
 /* ---------- Golpe Pessoal ---------- */
 .t20tk-frame.t20tk-cn .t20tk-golpe-mine { flex: 0 0 auto; }
 .t20tk-shell.t20tk-cn .t20tk-golpe-weapons { flex-wrap: wrap; }
@@ -93,3 +95,63 @@
   .t20tk-cn .t20tk-golpe-bench { grid-template-columns: minmax(0, 1fr); }
   .t20tk-cn .t20tk-golpe-tiles, .t20tk-cn .t20tk-golpe-tiles[data-cols="5"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ---------- momentos grandes (momentos/momentos.js) ---------- */
+.t20tk-shell.t20tk-mo { position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center; padding: var(--t20-space-5); background: rgb(0 0 0 / .55); color: var(--t20-text-primary); font-family: var(--t20-font-ui); animation: t20tk-mo-in .25s ease-out; --t20-mo: var(--t20-accent); }
+.t20tk-mo[data-tipo="caiu"] { --t20-mo: var(--t20-error); }
+.t20tk-mo[data-tipo="vitoria"] { --t20-mo: var(--t20-success); }
+@keyframes t20tk-mo-in { from { opacity: 0; } }
+.t20tk-shell.t20tk-mo .t20tk-mo-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--t20-space-2); width: min(420px, 100%); height: auto; margin: 0; padding: 34px var(--t20-space-5) var(--t20-space-5); overflow: hidden; border: 2px solid var(--t20-mo); border-radius: var(--t20-radius-l); background: var(--t20-bg-window); color: var(--t20-text-primary); box-shadow: 0 12px 40px rgb(0 0 0 / .5); font-size: var(--t20-fs-md); line-height: 1.4; white-space: normal; }
+.t20tk-mo .t20tk-mo-card::before { content: ""; position: absolute; inset: 0 0 90px; background: repeating-conic-gradient(from 0deg at 50% 62%, color-mix(in srgb, var(--t20-mo) 30%, transparent) 0 6deg, transparent 6deg 15deg); -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.t20tk-mo .t20tk-mo-card > * { position: relative; }
+.t20tk-mo .t20tk-mo-face { display: grid; place-items: center; width: 96px; height: 96px; margin: 14px 0 26px; border: 2px solid var(--t20-mo); background: var(--t20-bg-surface); transform: rotate(45deg); }
+.t20tk-mo .t20tk-mo-face > span { display: grid; place-items: center; width: 92px; height: 92px; overflow: hidden; border: 2px solid var(--t20-mo); border-radius: 50%; background: var(--t20-bg-surface-alt); transform: rotate(-45deg); }
+.t20tk-mo .t20tk-mo-face img { width: 100%; height: 100%; border: 0; object-fit: cover; object-position: top; }
+.t20tk-mo .t20tk-mo-face .t20tk-ico { width: 44px; height: 44px; }
+.t20tk-mo .t20tk-mo-card strong { font-family: var(--t20-font-head); font-size: var(--t20-fs-3xl, 28px); line-height: 1.1; }
+.t20tk-mo .t20tk-mo-card small { color: var(--t20-text-secondary); font-size: var(--t20-fs-md); }
+.t20tk-mo .t20tk-mo-tier { display: flex; width: min(560px, 100%); min-height: 330px; overflow: hidden; border: 1px solid var(--t20-border-strong); border-radius: var(--t20-radius-l); background: linear-gradient(color-mix(in srgb, var(--t20-accent) 26%, var(--t20-bg-window)), var(--t20-bg-surface) 48%); box-shadow: 0 12px 40px rgb(0 0 0 / .5); }
+.t20tk-mo .t20tk-mo-spine { flex: 0 0 44px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: var(--t20-space-4) 0; border-right: 2px solid var(--t20-accent); background: var(--t20-bg-window); }
+.t20tk-mo .t20tk-mo-stars { display: flex; flex-direction: column; gap: 7px; }
+.t20tk-mo .t20tk-mo-stars i { width: 7px; height: 7px; background: var(--t20-accent); transform: rotate(45deg); }
+.t20tk-mo .t20tk-mo-spine em { font-family: var(--t20-font-head); font-size: var(--t20-fs-xs); font-style: normal; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; writing-mode: vertical-rl; transform: rotate(180deg); }
+.t20tk-mo .t20tk-mo-spine b { display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--t20-accent); border-radius: 50%; }
+.t20tk-mo .t20tk-mo-tiertext { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--t20-space-4); min-width: 0; padding: var(--t20-space-6) var(--t20-space-5); font-size: var(--t20-fs-md); line-height: 1.45; }
+.t20tk-shell.t20tk-mo .t20tk-mo-tiertext :is(h2, p) { margin: 0; border: 0; color: inherit; }
+.t20tk-shell.t20tk-mo .t20tk-mo-tiertext h2 { font-family: var(--t20-font-head); font-size: 34px; line-height: 1.1; }
+.t20tk-mo .t20tk-mo-tags { display: flex; flex-wrap: wrap; gap: var(--t20-space-3); }
+.t20tk-mo .t20tk-mo-tags span { padding: var(--t20-space-2) var(--t20-space-4); border: 1px solid var(--t20-border-strong); border-radius: var(--t20-radius); background: var(--t20-bg-window); }
+.t20tk-mo .t20tk-mo-btns { display: flex; flex-wrap: wrap; gap: var(--t20-space-3); }
+.t20tk-shell.t20tk-mo .t20tk-mo-btns button { width: auto; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .t20tk-shell.t20tk-mo { animation: none; } }
+
+/* Cartões de subida de nível no chat. */
+.t20tk-chat .t20tk-mo-chat { display: grid; gap: var(--t20-space-3); padding: var(--t20-space-3); }
+.t20tk-chat .t20tk-mo-chat :is(p, ul, li) { margin: 0; padding: 0; list-style: none; }
+.t20tk-chat .t20tk-mo-chat ul { display: grid; gap: var(--t20-space-2); }
+.t20tk-chat .t20tk-mo-chat li { display: flex; align-items: center; gap: var(--t20-space-3); }
+.t20tk-chat .t20tk-mo-chat li b { flex: 1 1 auto; }
+.t20tk-chat .t20tk-mo-chat li small { display: inline-flex; align-items: center; gap: var(--t20-space-2); color: var(--c-soft); font-size: var(--t20-fs-xs); }
+.t20tk-chat .t20tk-mo-chat .is-rows li { padding: var(--t20-space-2) var(--t20-space-3); border-radius: var(--t20-radius-s); background: var(--c-alt); }
+.t20tk-chat .t20tk-mo-chat li[data-tone="warn"] :is(b, small, .t20tk-ico) { color: var(--t20-chat-warning); }
+.t20tk-chat .t20tk-mo-chat .is-rows li[data-tone] b { color: inherit; }
+.t20tk-chat .t20tk-mo-chat li[data-tone="ok"] small { color: var(--t20-chat-success); }
+.t20tk-chat .t20tk-mo-chat .t20tk-ico { flex: 0 0 auto; width: 13px; height: 13px; }
+.t20tk-chat .t20tk-mo-gains { display: grid; grid-template-columns: 1fr 1fr; gap: var(--t20-space-3); }
+.t20tk-chat .t20tk-mo-gains span { display: flex; align-items: center; gap: var(--t20-space-2); padding: var(--t20-space-3); border-radius: var(--t20-radius-s); background: var(--c-alt); }
+.t20tk-chat .t20tk-mo-gains small { flex: 1 1 auto; font-weight: 700; }
+.t20tk-chat .t20tk-mo-gains b { font-size: var(--t20-fs-lg); }
+.t20tk-chat .t20tk-mo-chatbtns { display: flex; gap: var(--t20-space-3); }
+.t20tk-chat .t20tk-mo-chatbtns button { flex: 1 1 auto; width: auto; margin: 0; }
+.t20tk-chat .t20tk-mo-chatbtns .is-main { flex-grow: 3; border-color: var(--c-accent); font-weight: 700; }
+
+/* Acerto crítico e 1 natural no cartão de ataque (ataques/ataques-actions.js). */
+.t20tk-atk .t20tk-atk-moment { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 var(--t20-space-3); margin: 0; padding: var(--t20-space-3); border: 2px solid var(--t20-chat-gold); border-radius: var(--t20-radius); }
+.t20tk-atk .t20tk-atk-moment .t20tk-ico { width: 15px; height: 15px; }
+.t20tk-atk .t20tk-atk-moment :is(b, .t20tk-ico) { color: var(--t20-chat-gold); }
+.t20tk-atk .t20tk-atk-moment :is(small, span) { color: var(--t20-chat-soft); font-size: var(--t20-fs-xs); }
+.t20tk-atk .t20tk-atk-moment span { grid-column: 2 / -1; }
+.t20tk-atk .t20tk-atk-moment[data-moment="fumble"] { border: 2px dashed var(--t20-chat-error); }
+.t20tk-atk .t20tk-atk-moment[data-moment="fumble"] :is(b, .t20tk-ico) { color: var(--t20-chat-error); }
+.chat-message.t20tk-has-crit { outline: 2px solid var(--t20-gold); outline-offset: -2px; }
+.chat-message.t20tk-has-fumble { outline: 2px dashed var(--t20-error); outline-offset: -2px; }

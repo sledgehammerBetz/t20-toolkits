@@ -9,6 +9,7 @@ import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
+import { momentFlags } from '../momentos/momentos.js';
 import { hostedWide } from '../ui/shell-app.js';
 import { sectionHead, disclosure, plural } from '../ui/components.js';
 import { sceneHead, sideHead, kvList, stepper, chipFilter, pickCard, cardGrid, primary, button, segments, note } from '../ui/cenas.js';
@@ -780,7 +781,7 @@ export class DominiosApp extends ApplicationV2 {
       return domainOp('battle', { id: d.id, key: e.key, regentTest: r.total, helpers: this.ui.helpers, free: this.#free });
     });
     if (res) this.ui.lastBattle = { id: d.id, name: res.name, regent: res.regent, enemy: res.enemy, text: [res.text, res.effects.length ? `${res.effects.join(', ')}.` : ''].join(' ') };
-    if (res) await domainCard(this.roller, { tone: res.win ? 'success' : 'error', title: `${d.name}: ${res.name}`, rows: [['Regente', String(res.regent)], ['Inimigo', String(res.enemy)], ['Poder', `${res.power} × ${res.enemyPower}`]], note: [res.text, ...res.effects].join(' ') });
+    if (res) await domainCard(this.roller, { ...(res.tier === 3 ? { flags: momentFlags({ tipo: 'vitoria', titulo: res.name, linha: d.name, nota: res.text, img: domainActor(d.id)?.img ?? '' }) } : {}), tone: res.win ? 'success' : 'error', title: `${d.name}: ${res.name}`, rows: [['Regente', String(res.regent)], ['Inimigo', String(res.enemy)], ['Poder', `${res.power} × ${res.enemyPower}`]], note: [res.text, ...res.effects].join(' ') });
     this.render();
   }
 

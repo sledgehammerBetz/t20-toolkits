@@ -139,6 +139,7 @@ if (globalThis.Hooks?.once) {
     import('./dominios/dominios-actions.js').then(m=>m.installDominios()).catch(error=>console.error('[T20 Toolkit] Domínios:',error));
     import('./bases/bases-actions.js').then(m=>m.installBases()).catch(error=>console.error('[T20 Toolkit] Bases:',error));
     import('./combate/criticos-actions.js').then(m=>m.installCriticos()).catch(error=>console.error('[T20 Toolkit] Críticos:',error));
+    import('./momentos/momentos.js').then(m=>m.installMomentos()).catch(error=>console.error('[T20 Toolkit] Momentos:',error));
     import('./combate/morte-actions.js').then(m=>m.installMorte()).catch(error=>console.error('[T20 Toolkit] Morte:',error));
     import('./combate/posicao-actions.js').then(m=>m.installPosicao()).catch(error=>console.error('[T20 Toolkit] Posição em combate:',error));
     import('./mestre/cenario-actions.js').then(m=>m.installCenario()).catch(error=>console.error('[T20 Toolkit] Cenário:',error));

@@ -32,6 +32,7 @@ import { powerChoice, powerChoiceLabel } from './power-choices.js';
 import { scalingFor, applyScaling, undoScaling } from './scaling.js';
 import { renderDoneLevel, RETRAIN_ACTIONS } from './retrain-view.js';
 import { renderRetroLevel, renderRetroPage, bindRetro, looseItems, unrecordedLevels, RETRO_ACTIONS } from './retro-view.js';
+import { levelMoment } from '../momentos/momentos.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 /** Ações que gravam várias vezes: a janela redesenha uma vez no fim. */
@@ -448,6 +449,9 @@ export class PlannerApp extends ApplicationV2 {
 
   static #onPickLevel(event, target) { this.selected = Number(target.dataset.level); this.browse = null; this.page = null; this.render(); }
 
+  /** Aplica o nível planejado (o botão do cartão de subida de nível no chat). Pede a mesma confirmação da janela. */
+  applyLevel(level) { return batch(this, async () => { await flushDraft(this.actor); return PlannerApp.#onApply.call(this, null, { dataset: { level: String(level) } }); }); }
+
   static async #onClearLevel(event, target) { await this.#clear(Number(target.dataset.level)); }
 
   static async #onApply(event, target) {
@@ -552,6 +556,7 @@ export class PlannerApp extends ApplicationV2 {
       });
       const createdDocs = created.map(id => actor.items.get(id)).filter(Boolean);
       await postCard(actor, {
+        flags: levelMoment(actor, level, `${row.cls} ${row.classLevel}`),
         tool: 'planner', tone: 'success', title: `${level}º nível`, subtitle: `${actor.name} · ${row.cls} ${row.classLevel}`,
         itemsTitle: 'Adicionado à ficha', items: [...createdDocs.map(d => ({ name: choiceName(d), img: d.img })), ...scaling.map(s => ({ name: s.patch.changed ? `${s.item.name}: ${s.step.from.at(-1)} → ${s.step.to}` : `${s.item.name}: ${s.step.to} (ajuste à mão)`, img: s.item.img })), ...newSkills.map(k => ({ name: `Treinado em ${labels[k] ?? k}` }))],
         note: g.gains.some(x => x.kind === 'spells') ? 'Escolha as magias novas no Buscador.' : ''
