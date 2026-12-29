@@ -20,6 +20,7 @@ import { readGrimorio, isMago, ownGrimorio, grimorioState } from './grimorio-sta
 import { ensureGrimorio, syncGrimorio, promptDamage, promptRecover, lossRuleOn, studyState } from './grimorio-item.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { plural } from '../ui/components.js';
+import { primary } from '../ui/cenas.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
@@ -99,7 +100,7 @@ export class GrimorioApp extends ApplicationV2 {
     ].filter(Boolean) : [];
     const name = this.actor ? this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0] : '';
     return toolFrame({
-      tool: 'grimorio', extra: 't20tk-gr', actor: this.actor, who, eyebrow: 'Magias e estudo',
+      tool: 'grimorio', extra: 't20tk-gr t20tk-cn', actor: this.actor, who, eyebrow: 'Magias e estudo',
       title: this.actor ? `Grimório de ${name}` : 'Grimório', // toolFrame escapa o título
       subtitle: 'Memorização do Mago: estude 1 hora e prepare metade das magias que conhece.', stats, chips
     }, this.actor ? this.#renderBody() : '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Abra pela ficha (botão Toolkit) de um Arcanista Mago.</p></div>');
@@ -163,8 +164,7 @@ export class GrimorioApp extends ApplicationV2 {
       <p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Trocar magias só no próximo estudo (uma vez por dia, no relógio do mundo). JdA p. 37.</p>
       ${gm ? `<label class="t20tk-bz-check t20tk-grim-check"><input type="checkbox" name="advanceTime" ${this.advanceTime ? 'checked' : ''}> Avançar o relógio do mundo em 1 hora</label>` : ''}
       <div class="t20tk-gr-pair">${gm && c.studiedToday ? `<button type="button" class="t20tk-ui-button" data-action="release">${ico('undo')}Liberar memorização</button>` : ''}<button type="button" class="t20tk-ui-button t20tk-ui-button--outline" data-action="openBuscador">${ico('search')}Abrir no Buscador</button></div>
-      <span class="t20tk-gr-tabsfill"></span>
-      <button type="button" class="t20tk-ui-button t20tk-ui-button--primary t20tk-gr-split-all" data-action="study" ${locked || !this.actor.isOwner ? 'disabled' : ''}>${ico('book2')}Estudar e memorizar</button>`;
+      <div class="t20tk-cn-foot">${primary({ icon: 'book2', text: 'Estudar e memorizar', disabled: locked || !this.actor.isOwner, data: { 'data-action': 'study' } })}</div>`;
     return `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-grim-col">${main}</div><aside class="t20tk-gr-side">${side}</aside></div>`;
   }
 

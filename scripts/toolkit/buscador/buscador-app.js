@@ -7,7 +7,7 @@ import { watchActor } from '../ui/live-refresh.js';
 import { enrichDescription } from '../ui/enrich.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
-import { SPELL_TYPES, SPELL_SCHOOLS, fold, escapeHtml, actorPowers } from '../core/t20.js';
+import { SPELL_SCHOOLS, fold, escapeHtml, actorPowers } from '../core/t20.js';
 import { evaluateSpell, necromancerRatioOk, learnedByFor, CASTER_CLASSES } from '../core/caster-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { readSchools, casterContext } from '../core/caster-context.js';
@@ -15,19 +15,21 @@ import { refreshCompendiumIndex } from '../core/spell-index.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hosted, present } from '../ui/shell-app.js';
+
 import { toolkitDialog } from '../ui/dialog.js';
+import { t20Label, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox } from '../ui/escolas.js';
+import { sideHead, primary } from '../ui/cenas.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-/** Rótulo traduzido de uma lista do CONFIG.T20 (ex.: timePeriods.inst → "Instantânea"). */
-function t20Label(map, key) {
-  if (!key) return '';
-  const raw = globalThis.CONFIG?.T20?.[map]?.[key];
-  const text = typeof raw === 'string' ? raw : raw?.label;
-  return text ? game.i18n.localize(text) : key;
-}
-const STATUS_LABEL = { allowed: 'Pode aprender', review: 'Conferir', blocked: 'Fora da regra', owned: 'Já conhece' };
-const STATUS_ICO = { allowed: 'check', review: 'alert', blocked: 'lock', owned: 'book2' };
+const STATUS_LABEL = { blocked: 'Fora da regra', owned: 'Já conhece' };
+/** Grupos da lista, na ordem em que aparecem (só com personagem). */
+const GROUPS = [
+  { status: 'allowed', icon: 'check', text: 'Pode aprender agora', tone: 'pos' },
+  { status: 'review', icon: 'alert', text: 'Conferir antes', tone: 'warn' },
+  { status: 'blocked', icon: 'lock', text: 'Ainda não', tone: 'warn' },
+  { status: 'owned', icon: 'book2', text: 'Já na ficha', tone: '' }
+];
 /** Motivo curto de "Fora da regra" para a linha (o texto inteiro fica no title): "Exige 4º círculo" quando é o círculo. */
 const shortReason = (reasons = []) => {
   const circle = reasons.map(r => /^(\d+)º círculo:/.exec(r)).find(Boolean);
@@ -140,13 +142,13 @@ export class BuscadorApp extends ApplicationV2 {
   async _renderHTML() {
     const who = this.actor ? (this.ctx.classes.map(c => `${escapeHtml(c.name)} ${c.level}`).join(' / ') || 'sem classe') : '';
     return toolFrame({
-      tool: 'buscador', actor: this.actor, who,
+      tool: 'buscador', extra: 't20tk-cn', actor: this.actor, who,
       eyebrow: 'Consulta', title: 'Buscador de Magias',
       subtitle: this.actor ? `Todas as magias dos compêndios. Mostra na hora o que ${escapeHtml(this.actor.name)} pode aprender.` : 'Explore o catálogo. Abra pela ficha para conferir a classe.',
       ...this.#hero()
     }, `<div class="t20tk-gr-split t20tk-bz-split"><div class="t20tk-gr-col">${this.#renderPickBanner()}${this.#renderProfiles()}
         ${this.#renderFilters()}
-        <ol class="t20tk-gr-items t20tk-bz-rows" data-region="results">${this.#renderResults()}</ol>
+        <ol class="t20tk-cn-spells" data-region="results">${this.#renderResults()}</ol>
       </div><aside class="t20tk-gr-side t20tk-bz-detail" data-region="detail">${this.#renderDetail()}</aside></div>`);
   }
 
@@ -276,7 +278,7 @@ export class BuscadorApp extends ApplicationV2 {
     const extra = `${this.actor ? `<label class="t20tk-bz-check"><input type="checkbox" data-filter="onlyAllowed" ${st.onlyAllowed ? 'checked' : ''}> Só o que posso aprender</label>` : ''}
       <label class="t20tk-bz-check"><input type="checkbox" data-filter="hideOwned" ${st.hideOwned ? 'checked' : ''}> Ocultar as que já tenho</label>
       <button type="button" class="t20tk-ui-button" data-action="reload" title="Baixa os compêndios de novo do servidor (use se o mestre mudou algum compêndio)">Recarregar compêndios</button>`;
-    return spellFilterPanel(st, this.sfOptions, { count: this.#countText(), maxCircle: this.actor && st.onlyAllowed ? maxCircle : 0, extra, packs: this.index.packs })
+    return spellFilterPanel(st, this.sfOptions, { count: this.#countText(), maxCircle: this.actor && st.onlyAllowed ? maxCircle : 0, extra, packs: this.index.packs, quick: true })
       + (this.filterError ? `<p class="t20tk-bz-warn t20tk-sf-error">${escapeHtml(this.filterError)}</p>` : '');
   }
 
@@ -289,48 +291,73 @@ export class BuscadorApp extends ApplicationV2 {
     const rows = this.filtered();
     if (!this.index.spells.length) return `<li class="t20tk-bz-empty">Nenhuma magia encontrada nos compêndios. Confira se o sistema Tormenta20 está ativo.</li>`;
     if (!rows.length) return `<li class="t20tk-bz-empty">Nenhuma magia com esses filtros.</li>`;
-    // Linha do Figma: ícone, nome com o estado (Pode aprender, Na ficha, Fora da regra), escola · círculo · PM · alcance e Aprender.
-    return rows.map(({ spell, status, reasons, via }) => {
-      const selected = this.filters.selected === spell.uuid;
-      const canAdd = this.actor?.isOwner && status !== 'owned' && (status !== 'blocked' || game.user.isGM);
-      const meta = [SPELL_SCHOOLS[spell.school] ?? spell.school, spell.circle ? `${spell.circle}º` : '', spell.cost ? `${spell.cost} PM` : '', t20Label('distanceUnits', spell.range)].filter(Boolean).join(' · ');
-      // B7 (Figma, Etapa 4): Fora da regra e Já conhece saem da etiqueta e vão para o lugar do botão, com ícone e a 100%.
-      const off = this.actor && (status === 'blocked' || status === 'owned');
-      const badge = this.actor && !off ? `<span class="t20tk-bz-badge" data-status="${status}" title="${escapeHtml(reasons.join(' '))}">${ico(STATUS_ICO[status])}${STATUS_LABEL[status]}</span>` : '';
-      const why = off ? `<span class="t20tk-bz-why" data-status="${status}" title="${escapeHtml(reasons.join(' '))}">${ico(status === 'owned' ? 'check' : 'lock')}${escapeHtml(status === 'owned' ? STATUS_LABEL.owned : shortReason(reasons))}</span>` : '';
-      return `<li class="t20tk-gr-item t20tk-bz-row${selected ? ' is-lead is-selected' : ''}" data-status="${status}" data-action="select" data-uuid="${spell.uuid}" tabindex="0" role="button" aria-pressed="${selected}">
-        <span class="t20tk-gr-item-ico">${spell.img && !/mystery/.test(spell.img) ? `<img src="${escapeHtml(spell.img)}" alt="" loading="lazy">` : ico('wand')}</span>
-        <span class="t20tk-gr-item-text"><b>${escapeHtml(spell.name)}${badge}</b><small title="${escapeHtml(spell.book || spell.packLabel)}">${ico(spell.type === 'div' ? 'sun' : 'wand')}${escapeHtml(meta)}</small>${viaTags(via)}</span>
-        <span class="t20tk-gr-item-act">${why}${canAdd ? `<button type="button" class="t20tk-ui-button" data-action="add" data-uuid="${spell.uuid}">${ico('plus')}${status === 'allowed' ? 'Aprender' : 'Aprender…'}</button>` : ''}</span>
-      </li>`;
+    const line = r => this.#renderRow(r);
+    if (!this.actor) return rows.map(line).join('');
+    // Com personagem, a lista vem em grupos: o que dá para aprender primeiro, com a ordem escolhida dentro de cada um.
+    const cap = this.ctx.capacity;
+    return GROUPS.map(g => {
+      const list = rows.filter(r => r.status === g.status);
+      if (!list.length) return '';
+      const left = g.status === 'allowed' && cap?.allowed ? (cap.remaining > 0 ? `, ${cap.remaining} para escolher` : ', lista completa') : '';
+      return spellGroup({ ...g, note: `${list.length} magia${list.length === 1 ? '' : 's'}${left}` }) + list.map(line).join('');
     }).join('');
+  }
+
+  #canAdd(row) {
+    return !!(this.actor?.isOwner && row && row.status !== 'owned' && (row.status !== 'blocked' || game.user.isGM));
+  }
+
+  #renderRow(row) {
+    const { spell, status, reasons, via } = row;
+    const off = this.actor && (status === 'blocked' || status === 'owned');
+    const why = off ? spellWhy({ icon: status === 'owned' ? 'check' : 'lock', text: status === 'owned' ? STATUS_LABEL.owned : shortReason(reasons), tone: status === 'owned' ? 'done' : 'warn', title: reasons.join(' ') }) : '';
+    const canAdd = this.#canAdd(row);
+    return spellRow({
+      school: spell.school, name: spell.name, status, selected: this.filters.selected === spell.uuid,
+      sub: [SPELL_SCHOOLS[spell.school] ?? spell.school, t20Label('distanceUnits', spell.range).toLowerCase()].filter(Boolean).join(', '),
+      title: spell.book || spell.packLabel,
+      cells: [{ text: spell.circle ? `${spell.circle}º círculo` : '' }, { text: spell.cost ? `${spell.cost} PM` : '', tone: 'gold' }],
+      actHtml: `${why}${canAdd ? `<button type="button" class="t20tk-ui-button" data-action="add" data-uuid="${spell.uuid}" title="${escapeHtml(reasons.join(' '))}">${ico('plus')}${status === 'allowed' ? 'Aprender' : 'Aprender…'}</button>` : ''}`,
+      picked: canAdd ? 'Escolhida' : '', extraHtml: viaTags(via),
+      data: { 'data-action': 'select', 'data-uuid': spell.uuid }
+    });
+  }
+
+  /** Situação da magia para esta ficha, no painel. */
+  #statusBox(row) {
+    if (!this.actor || !row) return '';
+    const who = this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0];
+    const cap = this.ctx.capacity;
+    const left = !cap?.allowed ? '' : cap.remaining > 0 ? `${cap.remaining === 1 ? 'Resta 1 escolha' : `Restam ${cap.remaining} escolhas`}.` : `A ficha já tem ${cap.current} de ${cap.allowed} magias.`;
+    if (row.status === 'owned') return statusBox({ icon: 'check', title: `${who} já conhece`, lines: ['A magia está na ficha.'] });
+    if (row.status === 'allowed') return statusBox({ icon: 'checkc', title: `${who} pode aprender`, lines: [left].filter(Boolean), tone: 'pos' });
+    return statusBox({ icon: row.status === 'blocked' ? 'lock' : 'alert', title: row.status === 'blocked' ? `${who} ainda não pode aprender` : 'Confira antes de aprender', lines: row.reasons, tone: 'warn' });
   }
 
   #renderDetail() {
     const uuid = this.filters.selected;
-    if (!uuid) return `<h4 class="t20tk-gr-sidehead">${ico('wand')}Magia</h4><p class="t20tk-bz-note">Escolha uma magia na lista para ver a descrição e os aprimoramentos.</p>`;
+    const blank = text => `${sideHead('wand', 'Magia')}<p class="t20tk-bz-note">${text}</p>`;
+    if (!uuid) return blank('Escolha uma magia na lista para ver a descrição e os aprimoramentos.');
     const d = this.details.get(uuid);
-    if (!d) return `<h4 class="t20tk-gr-sidehead">${ico('wand')}Magia</h4><p class="t20tk-bz-note">Carregando…</p>`;
+    if (!d) return blank('Carregando…');
     if (d.error) return `<p class="t20tk-bz-warn">${escapeHtml(d.error)}</p>`;
     const row = this.row(uuid);
-    const reasons = row?.reasons?.length ? `<ul class="t20tk-bz-reasons">${row.reasons.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>` : '';
     const s = d.system;
-    const kv = (icon, k, v, tone = '') => `<li>${ico(icon)}<span>${k}</span><b${tone ? ` data-tone="${tone}"` : ''}>${escapeHtml(v || '—')}</b></li>`;
     const duration = s.duracao?.special || [s.duracao?.value, t20Label('timePeriods', s.duracao?.units)].filter(Boolean).join(' ');
-    const tag = (icon, text) => text ? `<span class="t20tk-bz-tag">${ico(icon)}${escapeHtml(text)}</span>` : '';
-    const enh = d.enhancements.length
-      ? `<h4 class="t20tk-gr-sidehead">${ico('up')}Aprimoramentos</h4><ul class="t20tk-bz-enh">${d.enhancements.map(e => `<li><b>${e.cost ? `+${escapeHtml(e.cost)} PM` : 'Especial'}</b><span>${escapeHtml(e.text)}</span></li>`).join('')}</ul>`
-      : '';
-    const more = [['target', 'Alvo', s.alvo], ['map', 'Área', s.area], ['zap', 'Efeito', s.efeito], ['clock', 'Duração', duration], ['book2', 'Fonte', s.source || d.pack]].filter(([, , v]) => v).map(([i, k, v]) => kv(i, k, v)).join('');
-    const canAdd = this.actor?.isOwner && row && row.status !== 'owned' && (row.status !== 'blocked' || game.user.isGM);
-    return `<h4 class="t20tk-gr-sidehead">${ico('heart')}${escapeHtml(d.name)}</h4>
-      <div class="t20tk-bz-tags">${tag(s.tipo === 'div' ? 'sun' : 'wand', SPELL_TYPES[s.tipo] ?? s.tipo)}${tag('star', `${Number(s.circulo)}º círculo`)}${tag('book2', SPELL_SCHOOLS[s.escola] ?? s.escola)}</div>
-      ${reasons}
-      <div class="t20tk-bz-description">${d.html}</div>
-      <ul class="t20tk-gr-kv">${kv('clock', 'Execução', t20Label('abilityActivationTypes', s.ativacao?.execucao))}${kv('target', 'Alcance', t20Label('distanceUnits', s.alcance))}${kv('shield', 'Resistência', s.resistencia?.txt || '—')}${kv('mana', 'Custo', s.ativacao?.custo ? `${s.ativacao.custo} PM` : '—', 'gold')}${more}</ul>
-      ${enh}
-      <span class="t20tk-gr-tabsfill"></span>
-      ${canAdd ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary t20tk-gr-split-all" data-action="add" data-uuid="${uuid}">${ico('plus')}Adicionar à ficha de ${escapeHtml(this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0])}</button>` : ''}`;
+    const card = spellCard({
+      school: s.escola, circle: Number(s.circulo) || 0, name: d.name, line: schoolLine(s.escola, s.tipo),
+      facts: [
+        { ico: 'mana', label: 'Custo', value: s.ativacao?.custo ? `${s.ativacao.custo} PM` : '—', tone: 'gold' },
+        { ico: 'clock', label: 'Execução', value: t20Label('abilityActivationTypes', s.ativacao?.execucao) },
+        { ico: 'target', label: 'Alcance', value: t20Label('distanceUnits', s.alcance) },
+        { ico: 'shield', label: 'Resistência', value: s.resistencia?.txt || 'Não tem' },
+        { ico: 'user', label: 'Alvo', value: s.alvo }, { ico: 'map', label: 'Área', value: s.area }, { ico: 'zap', label: 'Efeito', value: s.efeito },
+        { ico: 'clock', label: 'Duração', value: duration }, { ico: 'book2', label: 'Fonte', value: s.source || d.pack }
+      ],
+      descriptionHtml: d.html, enhancements: d.enhancements
+    });
+    return `${card}${this.#statusBox(row)}
+      ${this.#canAdd(row) ? `<div class="t20tk-cn-foot">${primary({ icon: 'plus', text: `Aprender ${d.name}`, data: { 'data-action': 'add', 'data-uuid': uuid } })}</div>` : ''}`;
   }
 
   async #loadDetail(uuid) {
@@ -354,7 +381,7 @@ export class BuscadorApp extends ApplicationV2 {
     await this.#loadDetail(uuid);
     await this.render({ force: true });
     this.bringToFront?.();
-    this.element?.querySelector('.t20tk-bz-row.is-selected')?.scrollIntoView?.({ block: 'nearest' });
+    this.element?.querySelector('.t20tk-cn-spell.is-selected')?.scrollIntoView?.({ block: 'nearest' });
   }
 
   /* ---------- ações ---------- */
@@ -362,10 +389,9 @@ export class BuscadorApp extends ApplicationV2 {
   static async #onSelect(event, target) {
     const uuid = target.dataset.uuid;
     this.filters.selected = uuid;
-    this.element.querySelectorAll('.t20tk-bz-row').forEach(r => {
+    this.element.querySelectorAll('.t20tk-cn-spell').forEach(r => {
       const on = r.dataset.uuid === uuid;
       r.classList.toggle('is-selected', on);
-      r.classList.toggle('is-lead', on);
       r.setAttribute('aria-pressed', String(on));
     });
     const detail = this.element.querySelector('[data-region="detail"]');

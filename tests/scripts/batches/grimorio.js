@@ -120,7 +120,7 @@ export function grimorioBatch(context) {
       const app = await openApp(() => game.t20Toolkit.escriba.open({ actor: outro }));
       app.view.tab = 'grimoire';
       await app.render({ force: true });
-      assert.equal(app.element.querySelectorAll('.t20tk-es-list > li').length, 6);
+      assert.equal(app.element.querySelectorAll('.t20tk-cn-spells > .t20tk-cn-spell').length, 6);
       await app.close();
 
       await book.recoverGrimorio(mago);

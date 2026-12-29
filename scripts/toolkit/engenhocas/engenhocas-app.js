@@ -3,32 +3,37 @@
  * Bancada: engenhocas da ficha (ativar, consertar, novo dia, desmontar).
  * Oficina: fabricar engenhocas a partir das magias dos compêndios.
  * Aparatos: instalar e remover aparatos (Heróis de Arton).
- * Gambiarras (Aprimorar Bugiganga): no detalhe de cada engenhoca da Bancada.
+ * Gambiarras (Aprimorar Bugiganga) e acoplar: no painel da engenhoca que está na mesa.
  */
 import { watchActor } from '../ui/live-refresh.js';
 import { enrichDescription } from '../ui/enrich.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { SPELL_TYPES, SPELL_SCHOOLS, escapeHtml, fold } from '../core/t20.js';
+import { SPELL_SCHOOLS, escapeHtml, fold } from '../core/t20.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
-import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, ico, bindRoleButtons } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
-import { metric, pill } from '../ui/components.js';
-import { APARATOS, APARATO_BY_ID, CRAFTABLE_TYPES, craftCheck, activationDC, aparatoBlocker, engenhocaState, needsReset } from './engenhocas-rules.js';
-import { actorInventor, actorEngenhocas, craftEngenhoca, activateEngenhoca, repairEngenhoca, resetEngenhoca, newDay, newScene, dismantleEngenhoca, installAparato, removeAparato, couplingArmors, automatoUsed, coupleEngenhoca, uncoupleEngenhoca, syncEngenhocas, activationSubstitutes, installGambiarra, removeGambiarra } from './engenhocas-actions.js';
+import { sceneHead, sideHead, kvList, pickCard, cardGrid, primary, button, note } from '../ui/cenas.js';
+import { t20Label, schoolIcon, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox } from '../ui/escolas.js';
+import { coinsOf, totalTC, toTC, formatTC } from '../core/wallet.js';
+import { APARATOS, APARATO_BY_ID, CRAFTABLE_TYPES, craftCheck, activationDC, aparatoDC, aparatoBlocker, engenhocaState, needsReset } from './engenhocas-rules.js';
+import { actorInventor, actorEngenhocas, craftEngenhoca, activateEngenhoca, repairEngenhoca, resetEngenhoca, newDay, newScene, dismantleEngenhoca, installAparato, removeAparato, couplingArmors, automatoUsed, coupleEngenhoca, uncoupleEngenhoca, syncEngenhocas, activationSubstitutes, activationOdds, installGambiarra, removeGambiarra } from './engenhocas-actions.js';
 import { GAMBIARRAS, GAMBIARRA_BY_ID, GAMBIARRA_PRICE, gambiarraBlocker, autoFailMax } from './engenhocas-rules.js';
 import { COUPLE_PRICE, coupleBlocker, engenhocaExecution, effectReminders, engenhocaFlags, limitCount, craftTime } from './engenhocas-rules.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
-function t20Label(map, key) {
-  if (!key) return '';
-  const raw = globalThis.CONFIG?.T20?.[map]?.[key];
-  const text = typeof raw === 'string' ? raw : raw?.label;
-  return text ? game.i18n.localize(text) : key;
-}
-
+const signed = n => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+/** Nome curto das partes da CD (activationDC) nos ladrilhos da bancada. */
+const partLabel = label => (/hoje$/.test(label) ? 'usada hoje' : label.toLowerCase());
+/** Nível de inventor que libera o círculo (o inverso de maxCircle). */
+const levelOf = circle => (circle <= 1 ? 1 : 6 + (circle - 2) * 4);
+const HERO = {
+  bancada: ['Engenhocas', 'Bancada (ativar e consertar), Oficina (fabricar) e Aparatos, numa janela só.'],
+  oficina: ['Oficina', 'Fabrique engenhocas: escolha a magia base, veja o custo e faça o teste de Ofício.'],
+  aparatos: ['Aparatos', 'Encaixe aparatos nas engenhocas e veja na hora o que muda na CD.']
+};
 const VIEWS = [['bancada', 'Bancada'], ['oficina', 'Oficina'], ['aparatos', 'Aparatos']];
 
 export class EngenhocasApp extends ApplicationV2 {
@@ -47,6 +52,7 @@ export class EngenhocasApp extends ApplicationV2 {
       dismantle: EngenhocasApp.#onDismantle,
       newDay: EngenhocasApp.#onNewDay,
       newScene: EngenhocasApp.#onNewScene,
+      slot: EngenhocasApp.#onSlot,
       pickAparato: EngenhocasApp.#onPickAparato,
       installGambiarra: EngenhocasApp.#onInstallGambiarra,
       removeGambiarra: EngenhocasApp.#onRemoveGambiarra,
@@ -112,6 +118,13 @@ export class EngenhocasApp extends ApplicationV2 {
       .map(({ spell, via }) => ({ spell, via, check: craftCheck(spell, opts), made: made.has(spell.key) }));
   }
 
+  /** Dinheiro da ficha em TC, com todas as moedas. */
+  wallet() { return this.#once('wallet', () => totalTC(coinsOf(this.actor))); }
+  /** Quanto falta para pagar `price` T$ (texto), ou ''. */
+  #short(price) { const due = toTC(price) - this.wallet(); return due > 0 ? formatTC(due) : ''; }
+  #odds(st) { return activationOdds(this.actor, st, this.inv()); }
+  #dc(st) { return activationDC(st, { personalizado: this.inv().personalizado }); }
+
   /* ---------- render ---------- */
 
   async _renderHTML() { return this.#withMemo(() => this.#html()); }
@@ -125,15 +138,22 @@ export class EngenhocasApp extends ApplicationV2 {
     const out = this.ui.view === 'oficina' ? this.#renderOficina() : this.ui.view === 'aparatos' ? this.#renderAparatosSplit() : this.#renderBancada();
     const view = typeof out === 'object' ? out : { main: out, side: '' };
     // Herói do Figma: engenhocas, enguiçadas e PM; o resto do resumo (poderes, avisos) vai para o topo do conteúdo.
-    const frame = { tool: 'engenhocas', extra: 't20tk-eng', actor: this.actor, who, eyebrow: 'Mecânicas especiais', title: 'Engenhocas', subtitle: 'Bancada (ativar e consertar), Oficina (fabricar) e Aparatos, numa janela só.' };
+    const frame = { tool: 'engenhocas', extra: 't20tk-eng t20tk-cn', actor: this.actor, who, eyebrow: 'Mecânicas especiais', title: HERO[this.ui.view][0], subtitle: HERO[this.ui.view][1] };
     if (this.actor && inv) {
       const items = this.items();
       const pm = this.actor.system?.attributes?.pm ?? {};
-      frame.stats = [{ ico: 'gear', label: 'Engenhocas', value: `${limitCount(items)}/${inv.limit}` }, { ico: 'alert', label: 'Enguiçadas', value: items.filter(i => engenhocaState(i).jammed).length }, { ico: 'mana', label: 'PM', value: `${pm.value ?? 0}/${pm.max ?? 0}` }];
+      const states = items.map(engenhocaState);
+      const count = { ico: 'gear', label: 'Engenhocas', value: `${limitCount(items)}/${inv.limit}` };
+      const purse = { ico: 'coins', label: 'Bolsa', value: formatTC(this.wallet()), tone: 'gold' };
+      frame.stats = {
+        bancada: [count, { ico: 'alert', label: 'Enguiçadas', value: states.filter(st => st.jammed).length }, { ico: 'mana', label: 'PM', value: `${pm.value ?? 0}/${pm.max ?? 0}` }],
+        oficina: [count, purse],
+        aparatos: [purse, { ico: 'check', label: 'Encaixes', value: `${states.reduce((n, st) => n + st.aparatos.length, 0)}/${items.length * 2}` }]
+      }[this.ui.view];
       const enge = Number(this.actor.system?.pericias?.enge?.value) || 0;
       frame.chips = [{ ico: 'user', text: `${this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0]}${inv.level ? ` · Inventor ${inv.level}` : ''}` }, { ico: 'hammer', text: `Ofício (engenhoqueiro) ${enge >= 0 ? '+' : ''}${enge}` }, inv.maxCircle ? { ico: 'star', text: `até ${inv.maxCircle}º círculo` } : null].filter(Boolean);
     }
-    const main = `${seg}${this.#renderStatus(inv)}${tools}${view.main}`;
+    const main = `${seg}${this.#renderStatus(inv)}${tools}<div class="t20tk-cn-body">${view.main}</div>`;
     return toolFrame(frame, view.side
       ? `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${main}</div><aside class="t20tk-gr-side t20tk-eng-side" data-region="detail">${view.side}</aside></div>`
       : main);
@@ -143,6 +163,7 @@ export class EngenhocasApp extends ApplicationV2 {
 
   _onRender() {
     const root = this.element;
+    bindRoleButtons(this);
     bindSpellFilterPanel(root, this.sf, kind => {
       if (kind !== 'query') return this.render();
       this.#withMemo(() => {
@@ -154,12 +175,13 @@ export class EngenhocasApp extends ApplicationV2 {
     for (const el of root.querySelectorAll('[data-ui]')) {
       el.addEventListener('change', () => {
         const key = el.dataset.ui;
-        if (key === 'target') {
+        if (key === 'target' && el.type === 'radio') this.ui.targets = [el.value];
+        else if (key === 'target') {
           const set = new Set(this.ui.targets);
           el.checked ? set.add(el.value) : set.delete(el.value);
           this.ui.targets = [...set];
         } else this.ui[key] = el.type === 'checkbox' ? el.checked : el.value;
-        if (['hideMade', 'target', 'mode'].includes(key)) this.render();
+        if (['hideMade', 'target', 'mode', 'pay', 'name'].includes(key)) this.render();
       });
     }
   }
@@ -195,57 +217,103 @@ export class EngenhocasApp extends ApplicationV2 {
     const items = this.items();
     const inv = this.inv();
     if (!items.length) return `<p class="t20tk-bz-empty">Nenhuma engenhoca na ficha. Fabrique uma na <button type="button" class="t20tk-bz-link" data-action="view" data-view="oficina">Oficina</button>.</p>`;
-    const selected = this.ui.item && items.find(i => i.id === this.ui.item) ? this.ui.item : items[0].id;
-    this.ui.item = selected;
-    // Cartas do Figma: ícone, nome, forma, estado (Pronta ou Enguiçada), CD, ativações e Ativar ou Consertar.
-    const rows = items.map(item => {
-      const st = engenhocaState(item);
-      const dc = activationDC(st, { personalizado: inv.personalizado }).dc;
-      const isSel = item.id === selected;
-      const state = st.jammed ? `<span class="t20tk-bz-badge" data-status="blocked">${ico('alert')}Enguiçada</span>` : `<span class="t20tk-bz-badge" data-status="allowed">${ico('check')}Pronta</span>`;
-      const btn = st.jammed
-        ? `<button type="button" class="t20tk-loja-add" data-action="repair" data-id="${item.id}">${ico('hammer')}Consertar</button>`
-        : `<button type="button" class="t20tk-loja-add" data-action="activate" data-id="${item.id}">${ico('zap')}Ativar</button>`;
-      return `<li class="t20tk-loja-card t20tk-bz-row t20tk-card${isSel ? ' is-in is-selected' : ''}" data-status="${st.jammed ? 'blocked' : 'allowed'}">
-        <button type="button" class="t20tk-loja-card-top t20tk-eng-pick" data-action="select" data-id="${item.id}" aria-pressed="${isSel}">
-          <span class="t20tk-loja-tile">${item.img && !/item-bag|mystery/.test(item.img) ? `<img src="${escapeHtml(item.img)}" alt="" loading="lazy">` : ico('gear')}</span>
-          <span class="t20tk-gr-item-text"><b>${escapeHtml(item.name)}</b><small>${escapeHtml(this.#formLabel(st))}</small></span>${state}
-        </button>
-        <span class="t20tk-golpe-text">${escapeHtml(st.spellName)}${st.aparatos.length ? ` · ${escapeHtml(st.aparatos.map(a => APARATO_BY_ID.get(a)?.label).join(', '))}` : ''}</span>
-        <span class="t20tk-loja-card-foot"><span class="t20tk-golpe-chips"><span class="t20tk-gr-qty t20tk-loja-circle">${ico('dice')}CD ${dc}</span><span class="t20tk-gr-qty t20tk-loja-circle">${ico('star')}${st.circle}º</span>${st.usesToday ? `<span class="t20tk-gr-qty t20tk-loja-circle">${ico('clock')}${st.usesToday} hoje</span>` : ''}</span>${btn}</span>
-      </li>`;
+    const item = items.find(i => i.id === this.ui.item) ?? items[0];
+    this.ui.item = item.id;
+    const count = limitCount(items);
+    const cards = items.map(i => this.#shelfCard(i, i === item)).join('');
+    const free = inv.limit - count;
+    const vacancy = free > 0 ? `<li class="is-free">${ico('plus')}<span>${free === 1 ? 'Vaga livre' : `${free} vagas livres`}</span>${button({ icon: 'hammer', text: 'Fabricar', data: { 'data-action': 'view', 'data-view': 'oficina' } })}</li>` : '';
+    return {
+      main: `${this.#bench(item)}${sceneHead('gear', 'Estante', `${count} de ${inv.limit} engenhocas`)}<ol class="t20tk-eg-shelf" data-region="bench">${cards}${vacancy}</ol>`,
+      side: this.#renderItemDetail(item, inv)
+    };
+  }
+
+  /** A engenhoca na mesa: encaixes dos lados, a conta da CD embaixo e a chance de cada uso à direita. */
+  #bench(item) {
+    const st = engenhocaState(item);
+    const dc = this.#dc(st);
+    const odds = this.#odds(st);
+    const slot = i => {
+      const def = APARATO_BY_ID.get(st.aparatos[i]);
+      return def
+        ? `<button type="button" class="t20tk-eg-slot" data-action="slot" data-id="${item.id}" data-type="${def.id}" title="${escapeHtml(def.text)}">${ico(def.auto ? 'zap' : 'scroll')}${escapeHtml(def.label)}</button>`
+        : `<button type="button" class="t20tk-eg-slot is-free" data-action="slot" data-id="${item.id}" title="Escolher um aparato para este encaixe">${ico('plus')}Encaixe livre</button>`;
+    };
+    const wire = i => `<span class="t20tk-eg-wire${st.aparatos[i] ? '' : ' is-free'}" aria-hidden="true"></span>`;
+    const sum = dc.parts.map(([k, v], i) => `${i ? `<i>${v < 0 ? '−' : '+'}</i>` : ''}<span><b${/hoje$/.test(k) ? ' data-tone="warn"' : ''}>${Math.abs(v)}</b><small>${escapeHtml(partLabel(k))}</small></span>`).join('');
+    const fail = autoFailMax(st);
+    const tip = !st.jammed && st.aparatos.includes('supressor-seguranca') ? `<p class="t20tk-eg-tip">${escapeHtml(APARATO_BY_ID.get('supressor-seguranca').text)}</p>` : '';
+    const chance = odds.chance(dc.dc);
+    // A partir do último uso: o que já foi usado hoje, o próximo e os seguintes.
+    const first = Math.max(0, st.usesToday - 1);
+    const uses = Array.from({ length: 4 }, (_, i) => first + i).map(n => {
+      const at = this.#dc({ ...st, usesToday: n }).dc, pct = odds.chance(at);
+      const state = n < st.usesToday ? ' class="is-past"' : n === st.usesToday && !st.jammed ? ' class="is-now" aria-current="step"' : '';
+      return `<li${state}><b>${n + 1}º uso</b><span>CD ${at}</span><b>${n < st.usesToday ? 'já usado' : `${pct}%`}</b><span class="t20tk-eg-bar" aria-hidden="true"><i style="--eg-odds:${pct}%"></i></span></li>`;
     }).join('');
-    return { main: `<p class="t20tk-loja-label">Bancada</p><ol class="t20tk-loja-grid-cards t20tk-eng-cards" data-region="bench">${rows}</ol>`, side: this.#renderItemDetail(items.find(i => i.id === selected), inv) };
+    const head = st.jammed
+      ? '<strong class="is-word" data-tone="neg">Enguiçada</strong><p>Consertar leva 1 hora de trabalho.</p>'
+      : `<strong>${chance}%</strong><p>Tire ${odds.need(dc.dc)} ou mais no d20, com ${escapeHtml(odds.label)} ${signed(odds.bonus)}.</p>`;
+    return `<section class="t20tk-eg-bench" aria-label="Na mesa">
+      <div class="t20tk-eg-table">
+        <header><div><h3>${escapeHtml(item.name)}</h3><p>Simula ${escapeHtml(st.spellName)}, ${st.circle}º círculo. ${escapeHtml(this.#formLabel(st, true))}.</p></div>
+          <span class="t20tk-eg-state" data-tone="${st.jammed ? 'neg' : 'pos'}">${ico(st.jammed ? 'alert' : 'check')}${st.jammed ? 'Enguiçada' : 'Pronta'}</span></header>
+        <div class="t20tk-eg-rig">${slot(0)}${wire(0)}<span class="t20tk-eg-core${st.jammed ? ' is-jammed' : ''}" aria-hidden="true"><span class="t20tk-eg-gear">${ico('gear')}</span><span class="t20tk-eg-heart">${ico(schoolIcon(this.#school(item)))}</span></span>${wire(1)}${slot(1)}</div>
+        ${tip}
+        <p class="t20tk-eg-sum" aria-label="Conta da CD">${sum}<i>=</i><span class="is-total"><b>${dc.dc}</b><small>CD agora</small></span></p>
+      </div>
+      <div class="t20tk-eg-odds"><h4>Chance de funcionar</h4>${head}${fail ? `<p data-tone="warn">Falha sozinha com 1 a ${fail} no d20.</p>` : ''}
+        <h4>A cada uso no dia</h4><ol class="t20tk-eg-uses">${uses}</ol></div>
+    </section>`;
+  }
+
+  #school(item) { return engenhocaFlags(item)?.school || engenhocaState(item).snapshot?.system?.escola || ''; }
+
+  #shelfCard(item, selected) {
+    const st = engenhocaState(item);
+    const dc = this.#dc(st).dc;
+    const act = selected ? `<span class="t20tk-cn-picked">${ico('check')}Na mesa</span>`
+      : st.jammed ? button({ icon: 'hammer', text: 'Consertar', data: { 'data-action': 'repair', 'data-id': item.id } })
+        : button({ icon: 'zap', text: 'Ativar', data: { 'data-action': 'activate', 'data-id': item.id } });
+    return `<li class="${[selected ? 'is-selected' : '', st.jammed ? 'is-jammed' : ''].filter(Boolean).join(' ')}">
+      <button type="button" class="t20tk-eg-pick" data-action="select" data-id="${item.id}" aria-pressed="${selected}"><b>${ico(schoolIcon(this.#school(item)))}${escapeHtml(item.name)}</b>
+        <strong>${st.jammed ? 'Enguiçada' : `${this.#odds(st).chance(dc)}%`}</strong>
+        <small>${st.jammed ? 'Consertar leva 1 hora' : `CD ${dc}${st.usesToday ? `, usada ${st.usesToday}× hoje` : ', pronta'}`}</small></button>${act}</li>`;
   }
 
   #renderItemDetail(item, inv) {
-    if (!item) return '';
     const st = engenhocaState(item);
-    const dc = activationDC(st, { personalizado: inv.personalizado });
+    const flags = engenhocaFlags(item);
     const sys = st.snapshot?.system ?? {};
-    const aparatos = st.aparatos.length
-      ? `<ul class="t20tk-pl-gains">${st.aparatos.map(a => { const d = APARATO_BY_ID.get(a); return `<li data-kind="power"><b>${escapeHtml(d.label)}</b> <span class="t20tk-bz-meta">${escapeHtml(d.text)}</span> <button type="button" class="t20tk-bz-link" data-action="removeAparato" data-id="${item.id}" data-type="${a}">remover</button></li>`; }).join('')}</ul>`
-      : '<p class="t20tk-bz-note">Sem aparatos. Instale na aba Aparatos (até dois por engenhoca).</p>';
+    const dc = this.#dc(st).dc;
     const duration = sys.duracao?.special || [sys.duracao?.value, t20Label('timePeriods', sys.duracao?.units)].filter(Boolean).join(' ');
-    return `<div class="t20tk-detail-head"><img src="${escapeHtml(item.img)}" alt=""><div>
-        <p class="t20tk-eyebrow">Engenhoca</p><h3>${escapeHtml(item.name)}</h3>
-        <div class="t20tk-pills">${pill(`${st.circle}º círculo`)}${pill(this.#formLabel(st, true))}${pill(`PV ${item.system?.pv?.value ?? '—'}/${item.system?.pv?.max ?? '—'}`)}${pill('Defesa 15 · RD 5')}</div>
-      </div></div>
-      ${st.jammed ? '<p class="t20tk-bz-warn">Enguiçada: consertar leva 1 hora de trabalho.</p>' : ''}
-      ${engenhocaFlags(item)?.makerActorId && engenhocaFlags(item).makerActorId !== this.actor.id ? '<p class="t20tk-bz-warn">Outro personagem fabricou esta engenhoca: só o fabricante pode ativá-la.</p>' : ''}
-      ${effectReminders(sys).map(r => `<p class="t20tk-bz-note">${escapeHtml(r)}</p>`).join('')}
-      <div class="t20tk-metrics">${metric('Próxima CD', String(dc.dc))}${metric('Ativações hoje', String(st.usesToday))}${metric('Execução', t20Label('abilityActivationTypes', engenhocaExecution(sys.ativacao?.execucao)))}${metric('Alcance', t20Label('distanceUnits', sys.alcance))}${metric('Duração', duration)}${metric('Resistência', sys.resistencia?.txt || 'Sem resistência')}</div>
-      <p class="t20tk-bz-note">CD = ${dc.parts.map(([k, v]) => `${k.toLowerCase()} ${v}`).join(' + ')}. Aprimoramentos somam +1 por PM (limite ${inv.int} PM).</p>
-      <div class="t20tk-eng-actions">
-        ${st.jammed ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="repair" data-id="${item.id}">Consertar</button>` : `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="activate" data-id="${item.id}">Ativar</button>`}
-        ${needsReset(st) ? `<button type="button" class="t20tk-ui-button" data-action="reset" data-id="${item.id}" title="Zera as ativações de hoje e conserta só esta engenhoca">Restaurar</button>` : ''}
-        <button type="button" class="t20tk-ui-button" data-action="openItem" data-id="${item.id}">Abrir item</button>
-        <button type="button" class="t20tk-ui-button" data-action="dismantle" data-id="${item.id}">Desmontar</button>
+    const id = { 'data-id': item.id };
+    const card = spellCard({
+      school: this.#school(item), eyebrow: 'O que ela faz', name: st.spellName, line: schoolLine(this.#school(item), sys.tipo),
+      facts: [
+        { ico: 'clock', label: 'Execução', value: t20Label('abilityActivationTypes', engenhocaExecution(sys.ativacao?.execucao)) },
+        { ico: 'target', label: 'Alcance', value: t20Label('distanceUnits', sys.alcance) },
+        { ico: 'shield', label: 'Resistência', value: sys.resistencia?.txt || 'Não tem' },
+        { ico: 'clock', label: 'Duração', value: duration },
+        { ico: 'heart', label: 'PV', value: `${item.system?.pv?.value ?? '—'}/${item.system?.pv?.max ?? '—'}` },
+        { ico: 'lock', label: 'Defesa e RD', value: '15 e 5' }
+      ],
+      descriptionHtml: sys.description?.value ?? '<p>Sem descrição.</p>'
+    });
+    const foreign = flags?.makerActorId && flags.makerActorId !== this.actor.id;
+    return `${card}
+      ${foreign ? statusBox({ icon: 'lock', title: 'Outra pessoa fabricou', lines: ['Só o fabricante pode ativar esta engenhoca.'], tone: 'warn' }) : ''}
+      ${statusBox({ icon: 'mana', title: 'Cada PM de aprimoramento soma 1 na CD', lines: [`Limite de ${inv.int} PM por ativação.`, ...effectReminders(sys)] })}
+      ${sideHead('gear', 'Nesta engenhoca')}
+      <div class="t20tk-eg-buttons">
+        ${needsReset(st) ? button({ icon: 'refresh', text: 'Restaurar', title: 'Zera as ativações de hoje e conserta só esta engenhoca', data: { 'data-action': 'reset', ...id } }) : ''}
+        ${button({ icon: 'package', text: 'Abrir item', data: { 'data-action': 'openItem', ...id } })}
+        ${button({ icon: 'trash', text: 'Desmontar', tone: 'danger', data: { 'data-action': 'dismantle', ...id } })}
       </div>
       ${this.#renderCouple(item, st, inv)}
       ${this.#renderGambiarras(item, st, inv)}
-      <details class="t20tk-disclosure" open data-key="aparatos"><summary>Aparatos <span class="t20tk-count">${st.aparatos.length}/2</span></summary><div class="t20tk-disclosure-body">${aparatos}</div></details>
-      <details class="t20tk-disclosure" data-key="efeito"><summary>Efeito simulado: ${escapeHtml(st.spellName)}</summary><div class="t20tk-disclosure-body t20tk-bz-description">${sys.description?.value ?? '<p>Sem descrição.</p>'}</div></details>`;
+      <div class="t20tk-cn-foot">${st.jammed ? primary({ icon: 'hammer', text: 'Consertar', data: { 'data-action': 'repair', ...id } }) : primary({ icon: 'zap', text: `Ativar com CD ${dc}`, data: { 'data-action': 'activate', ...id } })}</div>`;
   }
 
   /** Gambiarras (Aprimorar Bugiganga, HdA p. 159): instaladas e as que ainda cabem. */
@@ -309,66 +377,90 @@ export class EngenhocasApp extends ApplicationV2 {
     const extra = `<label class="t20tk-bz-check"><input type="checkbox" data-ui="hideMade" ${this.ui.hideMade ? 'checked' : ''}> Ocultar já fabricadas</label>`;
     const filters = spellFilterPanel(this.sf, this.sfOptions, { count: `${this.spells().length} magias`, maxCircle: inv?.maxCircle ?? 0, extra, packs: this.index.packs })
       + (this.filterError ? `<p class="t20tk-bz-warn t20tk-sf-error">${escapeHtml(this.filterError)}</p>` : '');
-    return { main: `<div class="t20tk-es-filters">${filters}</div><ol class="t20tk-bz-list" data-region="results">${this.#renderSpellRows()}</ol>`, side: this.#renderCraftDetail() };
+    return { main: `${this.#plan()}${filters}<ol class="t20tk-cn-spells" data-region="results">${this.#renderSpellRows()}</ol>`, side: this.#renderCraftDetail() };
+  }
+
+  /** Magia escolhida na Oficina, com a conta da fabricação. Só depende do catálogo, não da descrição. */
+  #chosen() {
+    const spell = this.ui.spell ? this.craftable?.find(s => s.uuid === this.ui.spell) : null;
+    if (!spell) return null;
+    const inv = this.inv();
+    return { spell, inv, check: craftCheck(spell, { inventorLevel: inv?.level ?? 0, goblinoide: inv?.goblinoide, owned: limitCount(this.items()), limit: inv?.limit ?? 0 }) };
+  }
+
+  /** Planta: a magia base vira a engenhoca, com CD, preço e tempo. */
+  #plan() {
+    const c = this.#chosen();
+    if (!c) return '<p class="t20tk-bz-empty">Escolha uma magia na lista para ver a planta da engenhoca.</p>';
+    const { spell, inv, check } = c;
+    const odds = this.actor ? activationOdds(this.actor, { aparatos: [], gambiarras: [], coupled: null }, inv, { craft: true }) : null;
+    const tile = (icon, value, label, tone = '') => `<div>${ico(icon)}<span><b${tone ? ` data-tone="${tone}"` : ''}>${escapeHtml(value)}</b><small>${escapeHtml(label)}</small></span></div>`;
+    return `<section class="t20tk-eg-plan" aria-label="Planta">
+      <h4 class="t20tk-eg-label">Planta</h4>
+      <div class="t20tk-eg-flow">
+        <div class="t20tk-eg-base" data-school="${escapeHtml(spell.school)}"><span>${ico(schoolIcon(spell.school))}</span><div><small>Magia base</small><b>${escapeHtml(spell.name)}</b><small>${spell.circle}º círculo, ${check.pm} PM</small></div></div>
+        ${ico('hammer')}
+        <div class="t20tk-eg-made">${ico('gear')}<div><b>${escapeHtml(this.ui.name || `${spell.name} (engenhoca)`)}</b><small>Minúscula, ocupa ${inv?.manutencao ? '0,5' : '1'} espaço</small>
+          <span class="t20tk-eg-chips"><span>${ico('shield')}Defesa 15</span><span>${ico('lock')}RD 5</span>${inv ? `<span>${ico('heart')}PV ${Math.floor((inv.maxPV ?? 0) / 2)}</span>` : ''}<span data-tone="gold">${ico('zap')}Ativa com CD ${15 + check.pm}</span></span></div></div>
+      </div>
+      <div class="t20tk-eg-tiles">${tile('dice', `CD ${check.dc}`, odds ? `teste de ${odds.label} (${odds.chance(check.dc)}% com ${signed(odds.bonus)})` : 'teste de Ofício (engenhoqueiro)')}${tile('coins', `T$ ${check.price}`, 'em material', 'gold')}${tile('clock', craftTime({ goblinoide: inv?.goblinoide }), 'de trabalho')}</div>
+    </section>`;
   }
 
   #renderSpellRows() {
     const rows = this.spells();
     if (!this.index?.spells?.length) return '<li class="t20tk-bz-empty">Nenhuma magia nos compêndios.</li>';
     if (!rows.length) return '<li class="t20tk-bz-empty">Nenhuma magia com esses filtros.</li>';
-    return rows.map(({ spell, check, made, via }) => {
-      const sel = this.ui.spell === spell.uuid;
-      const line1 = [SPELL_TYPES[spell.type], SPELL_SCHOOLS[spell.school], t20Label('abilityActivationTypes', spell.execution)].filter(Boolean).join(' • ');
-      const line2 = `T$ ${check.price} · fabricar CD ${check.dc} · ativar CD ${15 + check.pm}`;
-      const status = made ? 'owned' : check.ok ? 'allowed' : 'blocked';
-      return `<li class="t20tk-bz-row t20tk-card ${sel ? 'is-selected' : ''}" data-status="${status}">
-        <button type="button" class="t20tk-bz-main" data-action="select" data-uuid="${spell.uuid}" aria-pressed="${sel}">
-          <img src="${escapeHtml(spell.img)}" alt="" loading="lazy">
-          <span class="t20tk-card-copy">
-            <span class="t20tk-bz-name">${escapeHtml(spell.name)}</span>
-            <span class="t20tk-card-meta">${escapeHtml(line1)}</span>
-            <span class="t20tk-card-sub">${escapeHtml(line2)}</span>
-            <span class="t20tk-card-source">${escapeHtml(spell.book || spell.packLabel)}</span>
-            ${viaTags(via)}
-          </span>
-        </button>
-        <span class="t20tk-card-side"><span class="t20tk-pill">${spell.circle ?? '?'}º</span>${made ? '<span class="t20tk-bz-status">Já fabricada</span>' : check.ok ? '' : `<span class="t20tk-bz-status" title="${escapeHtml(check.reason)}">Fora do limite</span>`}</span>
-      </li>`;
+    const inv = this.inv();
+    const statusOf = r => (r.made ? 'owned' : r.check.ok ? 'allowed' : 'blocked');
+    const row = r => {
+      const { spell, check, via } = r;
+      const status = statusOf(r);
+      const early = inv?.level && spell.circle > inv.maxCircle;
+      return spellRow({
+        school: spell.school, name: spell.name, status, selected: this.ui.spell === spell.uuid, title: spell.book || spell.packLabel,
+        sub: [SPELL_SCHOOLS[spell.school] ?? spell.school, t20Label('abilityActivationTypes', spell.execution).toLowerCase()].filter(Boolean).join(', '),
+        cells: [{ text: `T$ ${check.price}`, tone: 'gold' }, { text: `fabricar CD ${check.dc}` }, { text: `ativar CD ${15 + check.pm}` }],
+        actHtml: status === 'allowed' ? `<span class="t20tk-ui-button">Escolher</span>`
+          : spellWhy(status === 'owned' ? { icon: 'check', text: 'Já fabricada', tone: 'done' } : { icon: 'lock', text: early ? `Libera no nível ${levelOf(spell.circle)}` : 'Fora do limite', tone: 'warn', title: check.reason }),
+        picked: status === 'allowed' ? 'Na planta' : '', extraHtml: viaTags(via),
+        data: { 'data-action': 'select', 'data-uuid': spell.uuid }
+      });
+    };
+    if (!this.actor) return rows.map(row).join('');
+    return [
+      { status: 'allowed', icon: 'check', text: 'Dá para fabricar', tone: 'pos', note: `até o ${inv.maxCircle}º círculo no nível ${inv.level} de inventor` },
+      { status: 'owned', icon: 'gear', text: 'Já fabricadas', note: 'dá para fazer outra igual' },
+      { status: 'blocked', icon: 'lock', text: 'Ainda não', tone: 'warn', note: 'o motivo está em cada linha' }
+    ].map(g => {
+      const list = rows.filter(r => statusOf(r) === g.status);
+      return list.length ? spellGroup(g) + list.map(row).join('') : '';
     }).join('');
   }
 
   #renderCraftDetail() {
-    const uuid = this.ui.spell;
-    if (!uuid) return '<p class="t20tk-bz-empty">Escolha uma magia para ver o custo e fabricar a engenhoca.</p>';
-    const d = this.details.get(uuid);
-    if (!d) return '<p class="t20tk-bz-empty">Carregando…</p>';
-    if (d.error) return `<p class="t20tk-bz-warn">${escapeHtml(d.error)}</p>`;
-    const s = d.system;
-    const inv = this.inv();
-    const check = craftCheck({ circle: Number(s.circulo), type: s.tipo }, { inventorLevel: inv?.level ?? 0, goblinoide: inv?.goblinoide, owned: limitCount(this.items()), limit: inv?.limit ?? 0 });
-    const pv = Math.floor((inv?.maxPV ?? 0) / 2);
-    const name = this.ui.name || `${d.name} (engenhoca)`;
-    const canCraft = this.actor?.isOwner && (check.ok || game.user.isGM);
-    const form = this.actor ? `<section class="t20tk-eng-craft">
+    const c = this.#chosen();
+    if (!c) return `${sideHead('hammer', 'Fabricar')}${note('Escolha uma magia para ver o custo e fabricar a engenhoca.')}`;
+    const { spell, inv, check } = c;
+    const d = this.details.get(spell.uuid);
+    const name = this.ui.name || `${spell.name} (engenhoca)`;
+    const short = this.actor && this.ui.pay ? this.#short(check.price) : '';
+    const canCraft = this.actor?.isOwner && (check.ok || game.user.isGM) && !short;
+    const mode = (value, icon, label) => `<label><input type="radio" name="engMode" data-ui="mode" value="${value}" ${(this.ui.mode === 'body') === (value === 'body') ? 'checked' : ''}>${ico(icon)}<span>${label}</span></label>`;
+    const form = this.actor ? `${sideHead('hammer', 'Fabricar')}
         <label class="t20tk-pl-field">Nome da engenhoca <input type="text" data-ui="name" value="${escapeHtml(name)}"></label>
-        <div class="t20tk-seg t20tk-seg--small" role="radiogroup" aria-label="Forma">
-          <label><input type="radio" name="engMode" data-ui="mode" value="hand" ${this.ui.mode !== 'body' ? 'checked' : ''}><span>Empunhada</span></label>
-          <label><input type="radio" name="engMode" data-ui="mode" value="body" ${this.ui.mode === 'body' ? 'checked' : ''}><span>Vestida</span></label>
-        </div>
-        ${this.ui.mode === 'body' ? '<p class="t20tk-bz-note">Vestida conta no limite de itens vestidos, mas não ocupa o lugar da armadura: dá para vestir várias.</p>' : ''}
-        <label class="t20tk-bz-check"><input type="checkbox" data-ui="roll" ${this.ui.roll ? 'checked' : ''}> Fazer o teste de fabricação contra CD ${check.dc} (Ofício ou a perícia que um poder libera)</label>
+        <fieldset class="t20tk-eg-form" aria-label="Forma">${mode('hand', 'hammer', 'Empunhada')}${mode('body', 'user', 'Vestida')}</fieldset>
+        ${this.ui.mode === 'body' ? note('Vestida conta no limite de itens vestidos, mas não ocupa o lugar da armadura: dá para vestir várias.') : ''}
+        <label class="t20tk-bz-check"><input type="checkbox" data-ui="roll" ${this.ui.roll ? 'checked' : ''}> Fazer o teste contra CD ${check.dc} (Ofício ou a perícia que um poder libera)</label>
         <label class="t20tk-bz-check"><input type="checkbox" data-ui="pay" ${this.ui.pay ? 'checked' : ''}> Descontar T$ ${check.price} da ficha</label>
-        ${check.ok ? '' : `<p class="t20tk-bz-warn">${escapeHtml(check.reason)}${game.user.isGM ? ' (o mestre pode criar mesmo assim)' : ''}</p>`}
-        <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="craft" ${canCraft ? '' : 'disabled'}>Fabricar engenhoca</button>
-      </section>` : '';
-    return `<div class="t20tk-detail-head"><img src="${escapeHtml(d.img)}" alt=""><div>
-        <p class="t20tk-eyebrow">Oficina</p><h3>${escapeHtml(d.name)}</h3>
-        <div class="t20tk-pills">${pill(`${Number(s.circulo)}º círculo`)}${pill(`${check.pm} PM`)}${pill(SPELL_TYPES[s.tipo] ?? s.tipo)}${pill(SPELL_SCHOOLS[s.escola] ?? s.escola)}</div>
-      </div></div>
-      ${form}
-      <div class="t20tk-metrics">${metric('Preço', `T$ ${check.price}`)}${metric('CD fabricar', String(check.dc))}${metric('CD ativar', String(15 + check.pm))}${metric('PV do item', String(pv))}${metric('Espaço', inv?.manutencao ? '0,5' : '1')}${metric('Execução', t20Label('abilityActivationTypes', engenhocaExecution(s.ativacao?.execucao)))}${metric('Tempo', craftTime({ goblinoide: inv?.goblinoide }))}</div>
-      <details class="t20tk-disclosure" data-key="efeito"><summary>Descrição da magia</summary><div class="t20tk-disclosure-body t20tk-bz-description">${d.html}</div></details>
-      <details class="t20tk-disclosure" data-key="aprimoramentos"><summary>Aprimoramentos <span class="t20tk-count">${d.enhancements.length}</span></summary><div class="t20tk-disclosure-body">${d.enhancements.length ? `<div class="t20tk-enh">${d.enhancements.map(e => `<div class="t20tk-enh-row"><span class="t20tk-enh-cost">${e.cost ? `+${escapeHtml(e.cost)} PM` : 'Especial'}</span><div>${escapeHtml(e.text)}</div></div>`).join('')}</div><p class="t20tk-bz-note">Na ativação, cada PM de aprimoramento soma +1 na CD.</p>` : '<p class="t20tk-bz-note">Sem aprimoramentos.</p>'}</div></details>`;
+        ${!this.ui.pay ? '' : statusBox(short
+          ? { icon: 'coins', title: `Faltam ${short}`, lines: [`A bolsa tem ${formatTC(this.wallet())}.`], tone: 'warn' }
+          : { icon: 'coins', title: 'Bolsa depois de fabricar', lines: [`${formatTC(this.wallet())} menos T$ ${check.price} = ${formatTC(this.wallet() - toTC(check.price))}`] })}
+        ${check.ok ? '' : statusBox({ icon: 'lock', title: 'Fora do limite', lines: [`${check.reason}${game.user.isGM ? ' O mestre pode criar mesmo assim.' : ''}`], tone: 'warn' })}` : '';
+    const about = !d ? note('Carregando a descrição…') : d.error ? note(d.error, 'warn')
+      : `<details class="t20tk-disclosure" data-key="efeito"><summary>Descrição da magia</summary><div class="t20tk-disclosure-body"><div class="t20tk-bz-description">${d.html}</div></div></details>
+      ${d.enhancements.length ? `<details class="t20tk-disclosure" data-key="aprimoramentos"><summary>Aprimoramentos <span class="t20tk-count">${d.enhancements.length}</span></summary><div class="t20tk-disclosure-body">${note('Na ativação, cada PM de aprimoramento soma 1 na CD.')}<ul class="t20tk-cn-enh">${d.enhancements.map(e => `<li><b>${e.cost ? `+${escapeHtml(String(e.cost))} PM` : 'Especial'}</b><span>${escapeHtml(e.text)}</span></li>`).join('')}</ul></div></details>` : ''}`;
+    return `${form}${about}${this.actor ? `<div class="t20tk-cn-foot">${primary({ icon: 'hammer', text: 'Fabricar engenhoca', disabled: !canCraft, data: { 'data-action': 'craft' } })}</div>` : ''}`;
   }
 
   async #loadDetail(uuid) {
@@ -386,55 +478,68 @@ export class EngenhocasApp extends ApplicationV2 {
 
   /* ----- Aparatos ----- */
 
-  #renderAparatos() {
-    const items = this.items();
-    const sel = this.ui.aparato;
-    const cards = APARATOS.map(a => {
-      const installed = items.filter(i => engenhocaState(i).aparatos.includes(a.id));
-      const isSel = sel === a.id;
-      return `<li class="t20tk-bz-row t20tk-card ${isSel ? 'is-selected' : ''}" data-status="${installed.length ? 'owned' : 'allowed'}">
-        <button type="button" class="t20tk-bz-main" data-action="pickAparato" data-type="${a.id}" aria-pressed="${isSel}">
-          <span class="t20tk-card-noimg" aria-hidden="true"><i class="fa-solid fa-gears" inert></i></span>
-          <span class="t20tk-card-copy">
-            <span class="t20tk-bz-name">${escapeHtml(a.label)}</span>
-            <span class="t20tk-card-meta">${escapeHtml(a.text)}</span>
-            ${installed.length ? `<span class="t20tk-card-sub">Em: ${escapeHtml(installed.map(i => i.name).join(', '))}</span>` : ''}
-          </span>
-        </button>
-        <span class="t20tk-card-side"><span class="t20tk-pill">T$ ${a.price}</span>${a.auto ? '<span class="t20tk-bz-status" title="O Toolkit aplica na ativação">automático</span>' : ''}</span>
-      </li>`;
-    }).join('');
-    return `<p class="t20tk-bz-note t20tk-eng-intro">Aparatos (Heróis de Arton, p. 235): até dois por engenhoca. Um aparato soma +2 na CD de ativação; dois somam +5${this.inv()?.personalizado ? ' (Aparato Personalizado: o primeiro não conta)' : ''}. Os marcados como automático entram sozinhos na ativação; os outros ficam anotados para a mesa.</p>
-      <ol class="t20tk-bz-list">${cards}</ol>`;
-  }
-
-  /** Aparatos em linhas e o painel de instalação (Figma). */
   #renderAparatosSplit() {
-    const html = this.#renderAparatos();
-    return { main: html, side: this.#renderInstall(this.items()) };
+    const items = this.items();
+    const def = APARATO_BY_ID.get(this.ui.aparato);
+    const rack = items.length
+      ? `<ol class="t20tk-eg-rack">${items.map(i => this.#rackCard(i, def)).join('')}</ol>`
+      : `<p class="t20tk-bz-empty">${this.actor ? 'Nenhuma engenhoca na ficha para receber aparatos.' : 'Abra pela ficha para instalar.'}</p>`;
+    const cards = APARATOS.map(a => {
+      const short = this.actor ? this.#short(a.price) : '';
+      return pickCard({
+        icon: a.auto ? 'zap' : 'scroll', name: a.label, value: `T$ ${a.price}`, valueTone: short ? '' : 'gold', text: a.text, warn: short ? `falta ${short}` : '',
+        selected: def?.id === a.id, data: { 'data-action': 'pickAparato', 'data-type': a.id }, title: a.auto ? 'Automático: o Toolkit aplica na ativação' : 'Manual: fica anotado para a mesa'
+      });
+    });
+    const personal = this.inv()?.personalizado ? ' Com Aparato Personalizado, o primeiro não conta.' : '';
+    return {
+      main: `${sceneHead('package', 'Encaixes', 'cada engenhoca aceita dois')}${note(`Um aparato soma 2 na CD de ativação e dois somam 5 (Heróis de Arton, p. 235).${personal}`)}${rack}
+        ${sceneHead('gear', 'Prateleira', `${APARATOS.length} aparatos`)}<p class="t20tk-eg-chips"><span data-tone="pos">${ico('zap')}Automático: o Toolkit aplica na ativação</span><span>${ico('scroll')}Manual: fica anotado para a mesa</span></p>${cardGrid(cards, 2)}`,
+      side: this.#renderInstall(items, def)
+    };
   }
 
-  #renderInstall(items) {
-    const def = APARATO_BY_ID.get(this.ui.aparato);
-    if (!def) return '<p class="t20tk-bz-empty">Escolha um aparato para instalar.</p>';
-    if (!this.actor) return '<p class="t20tk-bz-empty">Abra pela ficha para instalar.</p>';
-    if (!items.length) return '<p class="t20tk-bz-empty">Nenhuma engenhoca na ficha.</p>';
-    const targets = new Set(this.ui.targets);
+  /** Uma engenhoca com os dois encaixes; o aparato escolhido aparece no encaixe em que vai entrar. */
+  #rackCard(item, def) {
+    const st = engenhocaState(item);
+    const on = !!def && this.ui.targets.includes(item.id);
+    const extra = n => aparatoDC(n, this.inv().personalizado);
+    const now = extra(st.aparatos.length);
+    const plugs = [0, 1].map(i => {
+      const a = APARATO_BY_ID.get(st.aparatos[i]);
+      if (a) return `<div class="t20tk-eg-plug" title="${escapeHtml(a.text)}">${ico('check')}<span>${escapeHtml(a.label)}</span><button type="button" data-action="removeAparato" data-id="${item.id}" data-type="${a.id}" aria-label="Remover ${escapeHtml(a.label)} de ${escapeHtml(item.name)}" title="Remover">${ico('trash')}</button></div>`;
+      const next = on && i === st.aparatos.length;
+      return `<div class="t20tk-eg-plug is-free${next ? ' is-next' : ''}">${ico('plus')}<span>${next ? `${escapeHtml(def.label)} entra aqui` : 'Livre'}</span></div>`;
+    }).join('');
+    const line = on ? `+${now} na CD, vai a +${extra(st.aparatos.length + 1)}` : `+${now} na CD${st.aparatos.length >= 2 ? ', cheia' : ''}`;
+    return `<li class="${on ? 'is-selected' : ''}"><header><span>${ico(schoolIcon(this.#school(item)))}</span><div><b>${escapeHtml(item.name)}</b><small>${line}</small></div></header>${plugs}</li>`;
+  }
+
+  #renderInstall(items, def) {
+    if (!def) return `${sideHead('package', 'Aparato')}${note('Escolha um aparato na prateleira para instalar.')}`;
+    const chosen = `<div class="t20tk-eg-chosen">${ico('gear')}<div><b>${escapeHtml(def.label)}</b><small>T$ ${def.price}, ${def.auto ? 'automático' : 'manual'}</small><p>${escapeHtml(def.text)}</p></div></div>`;
+    if (!this.actor) return `${chosen}${note('Abra pela ficha para instalar.')}`;
+    if (!items.length) return `${chosen}${note('Nenhuma engenhoca na ficha.')}`;
+    const many = def.targets > 1;
     const list = items.map(i => {
       const st = engenhocaState(i);
       const why = aparatoBlocker(st, def.id);
-      return `<label class="t20tk-bz-check ${why ? 'is-off' : ''}"><input type="checkbox" data-ui="target" value="${i.id}" ${targets.has(i.id) ? 'checked' : ''} ${why ? 'disabled' : ''}> <b>${escapeHtml(i.name)}</b> <span class="t20tk-bz-meta">${st.aparatos.length}/2${why ? ` · ${escapeHtml(why)}` : ''}</span></label>`;
+      const free = 2 - st.aparatos.length;
+      return `<label class="t20tk-eg-target${why ? ' is-off' : ''}"><input type="${many ? 'checkbox' : 'radio'}" name="engTarget" data-ui="target" value="${i.id}" ${this.ui.targets.includes(i.id) ? 'checked' : ''} ${why ? 'disabled' : ''}><b>${escapeHtml(i.name)}</b><small>${escapeHtml(why || `${free} encaixe${free > 1 ? 's livres' : ' livre'}`)}</small></label>`;
     }).join('');
-    const ready = this.ui.targets.length === def.targets;
-    return `<div class="t20tk-detail-head"><span class="t20tk-card-noimg t20tk-card-noimg--big" aria-hidden="true"><i class="fa-solid fa-gears" inert></i></span><div>
-        <p class="t20tk-eyebrow">Aparato</p><h3>${escapeHtml(def.label)}</h3>
-        <div class="t20tk-pills">${pill(`T$ ${def.price}`)}${pill(def.targets > 1 ? `${def.targets} engenhocas` : '1 engenhoca')}${def.auto ? pill('automático') : ''}</div>
-      </div></div>
-      <p>${escapeHtml(def.text)}</p>
-      <p class="t20tk-eyebrow">Instalar em ${def.targets > 1 ? `exatamente ${def.targets}` : 'uma'} engenhoca${def.targets > 1 ? 's' : ''}</p>
-      <div class="t20tk-eng-targets">${list}</div>
+    const change = this.ui.targets.map(id => items.find(i => i.id === id)).filter(Boolean).map(i => {
+      const st = engenhocaState(i), after = { ...st, aparatos: [...st.aparatos, def.id] };
+      const dc = [this.#dc(st).dc, this.#dc(after).dc], odds = [this.#odds(st).chance(dc[0]), this.#odds(after).chance(dc[1])];
+      return `<div class="t20tk-cn-box"><b>O que muda: ${escapeHtml(i.name)}</b>${kvList([{ label: 'CD para ativar', value: `${dc[0]}, passa a ${dc[1]}` }, { label: 'Chance de funcionar', value: `${odds[0]}%, passa a ${odds[1]}%` }])}</div>`;
+    }).join('');
+    const short = this.ui.pay ? this.#short(def.price) : '';
+    const ready = this.actor.isOwner && this.ui.targets.length === def.targets && !short;
+    return `${chosen}
+      ${sideHead('package', many ? `Instalar em exatamente ${def.targets}` : 'Instalar em')}
+      <div class="t20tk-eg-targets">${list}</div>${change}
       <label class="t20tk-bz-check"><input type="checkbox" data-ui="pay" ${this.ui.pay ? 'checked' : ''}> Descontar T$ ${def.price} da ficha</label>
-      <div class="t20tk-eng-actions"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="install" ${ready ? '' : 'disabled'}>Instalar ${escapeHtml(def.label)}</button></div>`;
+      ${short ? note(`Faltam ${short}: a bolsa tem ${formatTC(this.wallet())}.`, 'warn') : ''}
+      <div class="t20tk-cn-foot">${primary({ icon: 'plus', text: `Instalar ${def.label}`, disabled: !ready, data: { 'data-action': 'install' } })}</div>`;
   }
 
   /* ---------- ações ---------- */
@@ -445,11 +550,14 @@ export class EngenhocasApp extends ApplicationV2 {
     if (target.dataset.id) { this.ui.item = target.dataset.id; return this.render(); }
     const uuid = target.dataset.uuid;
     this.ui.spell = uuid; this.ui.name = '';
-    this.element.querySelectorAll('[data-region="results"] .t20tk-bz-row').forEach(r => r.classList.toggle('is-selected', r.querySelector('[data-uuid]')?.dataset.uuid === uuid));
-    const detail = this.element.querySelector('[data-region="detail"]');
-    if (detail) detail.innerHTML = this.#renderCraftDetail();
-    await this.#loadDetail(uuid);
+    if (!this.details.has(uuid)) { this.render(); await this.#loadDetail(uuid); }
     if (this.ui.spell === uuid) this.render();
+  }
+
+  /** Encaixe da bancada: abre os Aparatos com esta engenhoca já marcada. */
+  static #onSlot(event, target) {
+    Object.assign(this.ui, { view: 'aparatos', aparato: target.dataset.type ?? null, targets: target.dataset.type ? [] : [target.dataset.id] });
+    this.render();
   }
 
   static async #onCraft() {
@@ -470,7 +578,15 @@ export class EngenhocasApp extends ApplicationV2 {
   static async #onUncouple(event, target) { const i = this.#item(target); if (i) await uncoupleEngenhoca(i); }
   static async #onInstallGambiarra(event, target) { const i = this.#item(target); if (i) await installGambiarra(this.actor, i, target.dataset.type, { pay: this.ui.pay }); }
   static async #onRemoveGambiarra(event, target) { const i = this.#item(target); if (i) await removeGambiarra(i, target.dataset.type); }
-  static #onPickAparato(event, target) { this.ui.aparato = target.dataset.type; this.ui.targets = []; this.render(); }
+  static #onPickAparato(event, target) { this.#pickAparato(target.dataset.type); }
+
+  /** Troca o aparato e mantém as engenhocas marcadas que também o aceitam. */
+  #pickAparato(type) {
+    const def = APARATO_BY_ID.get(type);
+    const keep = this.ui.targets.filter(id => { const i = this.actor?.items.get(id); return i && !aparatoBlocker(engenhocaState(i), type); });
+    Object.assign(this.ui, { aparato: type, targets: keep.slice(0, def?.targets ?? 1) });
+    this.render();
+  }
 
   static async #onInstall() {
     const targets = this.ui.targets.map(id => this.actor.items.get(id)).filter(Boolean);

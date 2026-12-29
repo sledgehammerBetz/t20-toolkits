@@ -593,7 +593,6 @@
 .t20tk-frame :is(.t20tk-eng-toolrow, .t20tk-eng-new) .t20tk-ico { width: calc(14px * var(--t20tk-ui-scale, 1)); height: calc(14px * var(--t20tk-ui-scale, 1)); }
 .t20tk-frame .t20tk-eng-powers { margin-top: 0; }
 .t20tk-shell.t20tk-frame .t20tk-eng-pick { width: 100%; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; box-shadow: none; cursor: pointer; }
-.t20tk-frame .t20tk-eng-cards .t20tk-loja-card { min-height: 112px; }
 .t20tk-frame .t20tk-eng-side .t20tk-detail-head h3 { margin: 0; font-family: var(--t20-font-head); font-size: var(--t20-fs-md); text-transform: uppercase; color: var(--t20-accent); }
 .t20tk-frame .t20tk-eng-side .t20tk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .t20tk-frame .t20tk-gr-col > .t20tk-loja-label { margin-top: 0; }
