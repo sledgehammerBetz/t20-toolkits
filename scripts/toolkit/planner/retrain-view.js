@@ -13,7 +13,7 @@ import { getTableRules, retrainStatus } from '../core/table-rules.js';
 import { distinctionChoices } from '../distincoes/distincoes-rules.js';
 import { postCard } from '../ui/chat.js';
 import { powerClassKeys } from '../core/class-levels.js';
-import { powerCard, chipRow, toggleRow, bf, bookField, catOf, GENERAL_CATS } from './level-view.js';
+import { powerCard, chipRow, toggleRow, bf, bookField, catOf, aumentoAttr, GENERAL_CATS } from './level-view.js';
 import { canRedo } from './retro-view.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
@@ -122,7 +122,8 @@ function renderRetrainBrowser(app) {
     && (!words.length || matchesWords(words, recordText(p)))
     && (!f.cat || (p.tipo === 'geral' && catOf(p) === f.cat))
     && (!f.book || bookOf(p) === f.book)
-    && (!f.hideOwned || isRepeatable(p.description) || !app.ownsPower(p.name))), f.q);
+    && (!f.hideOwned || aumentoAttr(p.name) || isRepeatable(p.description) || !app.ownsPower(p.name))
+    && !(fold(p.name) === 'aumento de atributo' && pool.some(x => aumentoAttr(x.name)))), f.q);
   const rows = f.eligible ? found.filter(p => evaluatePower(p, ctx).status !== 'missing') : found;
   const hidden = found.length - rows.length;
   const groups = ['classe', 'geral', 'distincao'].includes(old.system?.tipo)

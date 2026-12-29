@@ -400,28 +400,28 @@ export function ageEffects(system, band, opts = {}) {
   return none;
 }
 
-/** Complicações de idade (Heróis de Arton, "O Peso da Idade"). Não existem no compêndio: viram poderes na ficha. */
+/** Complicações de idade (Heróis de Arton, "O Peso da Idade"). `id`: o item na Biblioteca de Arton; sem ela, viram poderes só com o texto. */
 export const AGE_COMPLICATIONS = Object.freeze([
-  ['Abatido', 'Seu vigor se foi. Você recebe –2 PV por nível.'],
-  ['Catarata', 'Seus olhos já não são os mesmos. Você sofre –5 em Percepção e Pontaria.'],
-  ['Dedos Trêmulos', 'Você sofre –2 em Luta e Pontaria. Além disso, quando usa um item que esteja empunhando, role 1d4. Em um resultado 1, você derruba esse item.'],
-  ['Definhamento', 'A idade roubou seu peso, deixando-o um fiapo do que era antes. Você sofre –5 em Fortitude e em testes de manobras de combate.'],
-  ['Desatento', 'Na primeira rodada de qualquer cena de ação, role um dado. Em um resultado ímpar, você fica surpreendido (mesmo que um efeito possa evitar isso).'],
-  ['"Devagar, Jovem!"', 'Seu deslocamento diminui em –3m e você não pode correr ou fazer investidas.'],
-  ['Gota', 'Sempre que faz um teste de Destreza ou de perícias baseadas nesse atributo você perde 1d6 pontos de vida. Você só pode recuperar esses PV com descanso.'],
-  ['Juntas Duras', 'Suas articulações doem. Você sofre –5 em testes de Acrobacia e Reflexos.'],
-  ['Melancólico', 'Você já não tem mais tanta motivação para realizar grandes façanhas. Você perde 1 PM por nível.'],
-  ['Memórias Tristes', 'Sempre que rola um resultado 1 natural em qualquer teste, você fica pasmo por 1 rodada e frustrado até o fim do dia (cumulativo).'],
-  ['"No Meu Tempo..."', 'Você se prende a visões idealizadas de um passado que nunca existiu e se torna presa fácil para manipulação. Você sofre –5 em Intuição e Vontade.'],
-  ['Pulmão Ruim', 'Quando corre ou prende a respiração, você precisa fazer testes de Fortitude para não ficar fatigado a partir da primeira rodada. Além disso, sempre que faz uma investida, você fica fatigado até o fim da cena.'],
-  ['Rabugento', 'Você reclama de tudo. Você sofre –5 em testes de Carisma e de perícias baseadas nesse atributo, exceto Intimidação.'],
-  ['Recurvado', 'Você conta como uma categoria de tamanho menor para alcance natural, modificador de manobras e armas que pode empunhar (mas não para espaço ocupado, modificador de Furtividade ou dano de armas naturais).'],
-  ['Sono Ruim', 'Sua recuperação de PM e PV é sempre uma categoria pior. Se a condição de descanso já é ruim, você recupera apenas 1 PM e 1 PV; se já recupera apenas 1, não recupera nada.'],
-  ['Teimoso', 'Sempre que falha em um teste de atributo ou de perícia que possa tentar novamente, você é obrigado a tentar pelo menos mais uma vez.'],
-  ['Tosse', 'Em cenas de ação, role 1d6 no início de cada rodada; num 1, fica atordoado por 1 rodada. Em cenas de interpretação, role 1d6 em testes de perícia de Carisma; num 1, sofre –5 nesse teste.'],
-  ['Turrão', 'Você não recebe o bônus de metade do nível em perícias nas quais não é treinado.'],
-  ['Velha Ferida', 'Sempre que você sofre um acerto crítico, o multiplicador de dano aumenta em +1 e você fica fraco (mesmo que seja imune, cumulativo).']
-].map(([name, text]) => Object.freeze({ name, text })));
+  ['Abatido', '91QH7jgZfHtq9uQv', 'Seu vigor se foi. Você recebe –2 PV por nível.'],
+  ['Catarata', 'Yk6fperXjskmnubY', 'Seus olhos já não são os mesmos. Você sofre –5 em Percepção e Pontaria.'],
+  ['Dedos Trêmulos', 'JHo2MTjZkWWdH3Y5', 'Você sofre –2 em Luta e Pontaria. Além disso, quando usa um item que esteja empunhando, role 1d4. Em um resultado 1, você derruba esse item.'],
+  ['Definhamento', 'F6wqOSbNSTHfW1Qb', 'A idade roubou seu peso, deixando-o um fiapo do que era antes. Você sofre –5 em Fortitude e em testes de manobras de combate.'],
+  ['Desatento', 'XlHNzOJNYhXgG0zx', 'Na primeira rodada de qualquer cena de ação, role um dado. Em um resultado ímpar, você fica surpreendido (mesmo que um efeito possa evitar isso).'],
+  ['"Devagar, Jovem!"', 'o2rp00Uvi6UaLz1D', 'Seu deslocamento diminui em –3m e você não pode correr ou fazer investidas.'],
+  ['Gota', 'GhjdneeWlmzRl6VA', 'Sempre que faz um teste de Destreza ou de perícias baseadas nesse atributo você perde 1d6 pontos de vida. Você só pode recuperar esses PV com descanso.'],
+  ['Juntas Duras', 'q17MVi8On6i3kRyY', 'Suas articulações doem. Você sofre –5 em testes de Acrobacia e Reflexos.'],
+  ['Melancólico', '2gAVSGQNCAvThjmS', 'Você já não tem mais tanta motivação para realizar grandes façanhas. Você perde 1 PM por nível.'],
+  ['Memórias Tristes', 'fTHSTZ7iueC8vPBf', 'Sempre que rola um resultado 1 natural em qualquer teste, você fica pasmo por 1 rodada e frustrado até o fim do dia (cumulativo).'],
+  ['"No Meu Tempo..."', 'MbD8LnoNd2sdhVA6', 'Você se prende a visões idealizadas de um passado que nunca existiu e se torna presa fácil para manipulação. Você sofre –5 em Intuição e Vontade.'],
+  ['Pulmão Ruim', 'qKHx2r8Omg9GsgUk', 'Quando corre ou prende a respiração, você precisa fazer testes de Fortitude para não ficar fatigado a partir da primeira rodada. Além disso, sempre que faz uma investida, você fica fatigado até o fim da cena.'],
+  ['Rabugento', 'K0cf5ABrvgq6jnBt', 'Você reclama de tudo. Você sofre –5 em testes de Carisma e de perícias baseadas nesse atributo, exceto Intimidação.'],
+  ['Recurvado', '6GWDyUmYnkTlOPtx', 'Você conta como uma categoria de tamanho menor para alcance natural, modificador de manobras e armas que pode empunhar (mas não para espaço ocupado, modificador de Furtividade ou dano de armas naturais).'],
+  ['Sono Ruim', 'DrIJyX7grQrNOTzt', 'Sua recuperação de PM e PV é sempre uma categoria pior. Se a condição de descanso já é ruim, você recupera apenas 1 PM e 1 PV; se já recupera apenas 1, não recupera nada.'],
+  ['Teimoso', 'uEzIaNUaRTs41kyE', 'Sempre que falha em um teste de atributo ou de perícia que possa tentar novamente, você é obrigado a tentar pelo menos mais uma vez.'],
+  ['Tosse', 'lmZVPFp4ae5uguwp', 'Em cenas de ação, role 1d6 no início de cada rodada; num 1, fica atordoado por 1 rodada. Em cenas de interpretação, role 1d6 em testes de perícia de Carisma; num 1, sofre –5 nesse teste.'],
+  ['Turrão', 'jeAJ71SpQZy4YNiH', 'Você não recebe o bônus de metade do nível em perícias nas quais não é treinado.'],
+  ['Velha Ferida', 'zSzKDFNyFdxsezR6', 'Sempre que você sofre um acerto crítico, o multiplicador de dano aumenta em +1 e você fica fraco (mesmo que seja imune, cumulativo).']
+].map(([name, id, text]) => Object.freeze({ name, id, text })));
 
 /** Dados de um poder de complicação de idade para criar na ficha. */
 export function ageComplicationItem(name) {

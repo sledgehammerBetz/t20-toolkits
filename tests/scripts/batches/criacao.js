@@ -90,6 +90,41 @@ export function criacaoBatch(context) {
     });
   });
 
+  describe('Criação: idade e Aspirante a herói pela Biblioteca de Arton', function () {
+    this.timeout(60000);
+    let L, app;
+    const creation = { method: 'points', base: { for: 2, des: 1, con: 2, int: 0, sab: 1, car: 0 }, ageRule: 'jda', age: 'velho', origin: 'Aspirante a herói', originAttr: { 'Aspirante a herói': 'con' }, seen: { gear: true } };
+    before(async () => { L = await tk('planner/library-items.js'); });
+    after(async () => { await app?.close(); await cleanup(); });
+
+    it('o bônus entra uma vez só, no item ou na base, e conta nos atributos finais', async () => {
+      const cls = await compendiumItem('Guerreiro', { type: 'classe' });
+      const actor = await makeActor('Aspirante velho');
+      await actor.update({ 'flags.t20-toolkit.plan.creation': { ...creation, cls: cls.uuid } });
+      app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
+      const { applyCreation } = await tk('planner/creation-view.js');
+      const orig = foundry.applications.api.DialogV2.confirm;
+      foundry.applications.api.DialogV2.confirm = async () => true;
+      try { await applyCreation(app); } finally { foundry.applications.api.DialogV2.confirm = orig; }
+      const want = { for: -1, des: -2, con: 0, int: 2, sab: 3, car: 2 };
+      const values = () => Object.fromEntries(Object.keys(want).map(a => [a, actor.system.atributos[a].value]));
+      await waitFor(() => Object.keys(want).every(a => values()[a] === want[a]), { what: 'os atributos finais' }).catch(() => {});
+      assert.deepEqual(values(), want);
+      const hasItem = !!await L.ageItemData('jda', 'velho');
+      assert.equal(actor.items.some(i => L.ageOfItem(i)?.band === 'velho'), hasItem);
+      assert.equal(actor.system.atributos.int.base, hasItem ? 0 : 2);
+    });
+
+    it('ficha antiga, com a idade na base: soltar o item não soma duas vezes', async function () {
+      const data = await L.ageItemData('jda', 'maduro');
+      if (!data) return this.skip();
+      const actor = await makeActor('Maduro antigo', { attrs: { for: -1, des: -1, con: -1, int: 1, sab: 1, car: 1 }, flags: { 't20-toolkit': { creationRules: { ageRule: 'jda', age: 'maduro' } } } });
+      await addItems(actor, [data]);
+      await waitFor(() => actor.system.atributos.int.base === 0, { what: 'a idade sair da base' });
+      assert.deepEqual(['for', 'des', 'con', 'int', 'sab', 'car'].map(a => actor.system.atributos[a].value), [-1, -1, -1, 1, 1, 1]);
+    });
+  });
+
   describe('Criação: etapas Magias e Equipamento no assistente', function () {
     this.timeout(90000);
     let app, actor;
