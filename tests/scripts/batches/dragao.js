@@ -71,8 +71,8 @@ export function dragaoBatch(context) {
       const message = await KA.startCards([bia.uuid], { naipes: ['paus'], camaras: 6 });
       await KA.cardStep(message, 'corredor');
       const s = await KA.cardStep(message, 'camara');
-      assert.equal(s.found, 1);
-      assert.lengthOf(s.log, 2);
+      assert.equal(s.found, 2, 'a entrada conta como a primeira câmara');
+      assert.lengthOf(s.log, 3);
       for (const god of Object.keys(K.ORACLE)) for (const mode of ['bencao', 'aprimorada', 'maldicao']) {
         for (const [key] of K.oracleEffect(god, mode).changes) assert.isTrue(foundry.utils.hasProperty(bia, key.replace(/\.(bonus|temp)$/, '')) || key.startsWith('system.modificadores'), `${god}: ${key}`);
       }

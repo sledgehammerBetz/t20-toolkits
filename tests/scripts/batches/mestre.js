@@ -4,7 +4,7 @@
  * lista os tokens da cena.
  * Personagens: uma Aventureira e um NPC "Brutamontes" com token na cena vista.
  */
-import { makeActor, cleanup, tk, waitFor, openApp, wait } from '../helpers.js';
+import { makeActor, classData, cleanup, tk, waitFor, openApp, wait } from '../helpers.js';
 
 const MODULE_ID = 't20-toolkit';
 
@@ -27,7 +27,7 @@ export function mestreBatch(context) {
       await game.settings.set(MODULE_ID, M.SETTING_LOG, 'mestre');
       await game.settings.set(MODULE_ID, M.SETTING_HISTORY, true);
       await game.settings.set(MODULE_ID, M.SETTING_QUEUE, 'perguntar');
-      ana = await makeActor('Aventureira do Painel');
+      ana = await makeActor('Aventureira do Painel', { attrs: { con: 2 }, items: [classData('Guerreiro', 3)] });
       npc = await Actor.create({ name: '[Teste] Brutamontes do Painel', type: 'npc', folder: ana.folder?.id });
       await npc.update({ 'system.attributes.pv.max': 60, 'system.attributes.pv.value': 60, 'system.attributes.pm.max': 10, 'system.attributes.pm.value': 10 });
       if (scene()) {

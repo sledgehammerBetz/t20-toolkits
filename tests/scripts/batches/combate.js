@@ -19,7 +19,7 @@ export function combateBatch(context) {
       [C, CA, M, MA, O, D, DA, P, PA, K, T] = await Promise.all(['combate/criticos-rules.js', 'combate/criticos-actions.js', 'combate/morte-rules.js', 'combate/morte-actions.js',
         'combate/oportunidade-rules.js', 'perigos/masmorra-rules.js', 'perigos/masmorra-actions.js', 'grupo/papeis-rules.js', 'grupo/papeis-actions.js', 'fabricacao/culinaria-rules.js', 'core/table-rules.js'].map(tk));
       saved = game.settings.get('t20-toolkit', T.TABLE_RULES_SETTING);
-      bia = await makeActor('Bia', { attrs: { con: 2 }, system: { attributes: { pv: { value: 20, max: 20 } } } });
+      bia = await makeActor('Bia', { attrs: { con: 2 }, items: [classData('Guerreiro', 1)], system: { attributes: { pv: { value: 20, max: 20 } } } });
     });
     after(async () => {
       await game.settings.set('t20-toolkit', T.TABLE_RULES_SETTING, saved);
@@ -152,6 +152,7 @@ export function combateBatch(context) {
       assert.deepEqual([high.int, high.sab, high.car], [7, 8, 6], '18 dá +4');
       assert.equal(high.ego, 50, '20 + 21 dos atributos + 3 menores + 2 maiores (4) + telepatia (2)');
       const [sword] = await bia.createEmbeddedDocuments('Item', [{ name: 'Espada Estranha', type: 'arma' }]);
+      await sword.update({ 'system.equipado': 1 });
       const base = bia.system.attributes.defesa.value;
       await X.curseItem(sword, 'temeraria');
       assert.equal(bia.system.attributes.defesa.value, base - 2);

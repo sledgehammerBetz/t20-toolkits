@@ -47,7 +47,7 @@ export function distincoesBatch(context) {
           const r = D.fixPower(data);
           if (!r) continue;
           found.add(r.fix);
-          const system = { ...src.system, ...(r.rolls ? { rolls: r.rolls } : {}) };
+          const system = foundry.utils.mergeObject(foundry.utils.deepClone(src.system), { ...(r.system ?? {}), ...(r.rolls ? { rolls: r.rolls } : {}) });
           assert.isNull(D.fixPower({ ...data, effects: [...r.effects, ...r.created], system }), `${d.name} corrigido duas vezes`);
         }
       }
