@@ -131,9 +131,9 @@ export function aparenciaBatch(context) {
 
     it('barra do personagem e faixa do combate ficam no espaço livre ao lado da barra lateral', async () => {
       const { freeSpan } = await tk('ui/camada.js');
-      const size = { sidebar: 348, 'sidebar-tabs': 48 };
+      const size = { 'sidebar-content': 312, 'sidebar-tabs': 48 };
       const doc = { getElementById: id => id === 'ui-left-column-1' ? { getBoundingClientRect: () => ({ right: 88 }) } : id in size ? { offsetWidth: size[id] } : null };
-      assert.deepEqual(freeSpan('ui-left-column-1', { doc, width: 1500, open: true }), { left: 88, right: 1152 });
+      assert.deepEqual(freeSpan('ui-left-column-1', { doc, width: 1500, open: true }), { left: 88, right: 1140 });
       assert.deepEqual(freeSpan('ui-left-column-1', { doc, width: 1500, open: false }), { left: 88, right: 1452 });
       assert.deepEqual(freeSpan('não existe', { doc, width: 600, open: true }), { left: 0, right: 600 }, 'tela estreita: usa tudo');
     });
