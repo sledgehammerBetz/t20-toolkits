@@ -23,7 +23,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { setting } from '../core/util.js';
-import { escapeHtml, messageItem, actorLevel, hasPower } from '../core/t20.js';
+import { escapeHtml, messageItem, actorLevel, hasPower, usedCost } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { coinsOf, totalTC, toTC, pay } from '../core/wallet.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
@@ -267,12 +267,10 @@ function stampRitual(message, userId) {
 
 /** Acerta o ritual depois do cartão: cobra os T$, devolve metade dos PM (regra opcional) e explica no chat. */
 export async function settleRitual(actor, item, message) {
-  const t20 = message.flags?.tormenta20 ?? {};
-  const { usedAsTruque } = await import('../mesa/mesa-rules.js');
   const { halfCostRefundFor } = await import('../mesa/mesa-actions.js');
-  const custo = Number(t20.itemData?.ativacao?.custo) || 0;
-  if (usedAsTruque(item.type, t20.onUseEffects) || !(custo > 0)) return null;
-  const spent = Math.max(1, custo) + pmFacts(actor).custoPM;
+  const custo = usedCost(message, item);
+  if (!custo) return null;
+  const spent = custo + pmFacts(actor).custoPM;
   const reduced = getTableRules().halfCostFix ? halfCostRefundFor(actor, item, message) : 0;
   const plan = ritualPlan({ cost: spent - reduced, half: halfRitual() });
   const refund = autoSpend() ? Math.max(0, spent - plan.pm) : 0;
@@ -509,7 +507,7 @@ async function onRoll(payload) {
   const itemData = message.flags?.tormenta20?.itemData ?? {};
   const rec = castingRecord({
     id: castId, item: { id: payload.item?.id, name: payload.item?.name ?? itemData.name, img: payload.item?.img }, duracao: itemData.duracao,
-    now: now(), targets: payload.targets ?? [], message: message.id, cost: Number(itemData.ativacao?.custo) || 0
+    now: now(), targets: payload.targets ?? [], message: message.id, cost: usedCost(message, payload.item)
   });
   if (!rec) return;
   await actor.update({ [`flags.${MODULE_ID}.${ACTIVE_FLAG}.${castId}`]: rec });

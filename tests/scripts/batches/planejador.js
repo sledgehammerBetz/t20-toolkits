@@ -247,6 +247,34 @@ export function planejadorBatch(context) {
     });
   });
 
+  describe('Ficha: poderes repetidos', function () {
+    let D;
+    const texto = 'Voc&ecirc; pode escolher este poder v&aacute;rias vezes, mas apenas uma vez por patamar para um mesmo atributo.';
+    const poder = (name, t = 0, { value = '', choice } = {}) => ({ type: 'poder', name, _stats: { createdTime: t }, system: { description: { value } }, flags: choice ? { 't20-toolkit': { choice } } : {} });
+    const classe = (name, niveis) => ({ type: 'classe', name, system: { niveis } });
+    const aumentos = n => Array.from({ length: n }, (_, i) => poder('Aumento de Atributo (Força)', i + 1, { value: texto }));
+    before(async () => { D = await tk('planner/duplicates.js'); });
+
+    it('Aumento de Atributo no mesmo atributo: um por patamar não é cópia', () => {
+      assert.equal(D.duplicateCount([classe('Arcanista', 4), ...aumentos(1)]), 0);
+      assert.equal(D.duplicateCount([classe('Arcanista', 5), ...aumentos(2)]), 0);
+      assert.equal(D.duplicateCount([classe('Arcanista', 20), ...aumentos(4)]), 0);
+      assert.equal(D.duplicateCount([classe('Arcanista', 4), poder('Aumento de Atributo (Força)'), poder('Aumento de Atributo (Destreza)')]), 0);
+      assert.equal(D.duplicateCount(aumentos(3)), 0, 'sem classe não dá para saber');
+      const [g] = D.findDuplicates([classe('Arcanista', 5), ...aumentos(3)]);
+      assert.deepEqual([g.kept, g.extra.map(i => i._stats.createdTime)], [2, [3]], 'passou do limite: sai só o mais novo');
+    });
+
+    it('poder que se repete só é cópia com a mesma escolha gravada; os outros continuam contando', () => {
+      const value = 'Voc&ecirc; pode escolher este poder quantas vezes quiser.';
+      assert.equal(D.duplicateCount([poder('Conhecimento Mágico', 1, { value }), poder('Conhecimento Mágico', 2, { value })]), 0);
+      assert.equal(D.duplicateCount([poder('Foco em Arma', 1, { value, choice: 'a' }), poder('Foco em Arma', 2, { value, choice: 'b' })]), 0);
+      assert.equal(D.duplicateCount([poder('Foco em Arma', 1, { value, choice: 'a' }), poder('Foco em Arma', 2, { value, choice: 'a' })]), 1);
+      assert.equal(D.duplicateCount([poder('Ataque Poderoso', 1), poder('Ataque Poderoso', 2)]), 1);
+      assert.equal(D.duplicateCount([classe('Arcanista', 5), classe('Arcanista', 5)]), 1);
+    });
+  });
+
   describe('Ficha: aviso de pré-requisito perdido', function () {
     this.timeout(30000);
     let actor, PW;

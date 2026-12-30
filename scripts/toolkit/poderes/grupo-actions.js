@@ -4,7 +4,7 @@
  * O mestre ativo grava, porque quase tudo mexe na ficha de outro jogador.
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorLevel, escapeHtml, fold, hasPower } from '../core/t20.js';
+import { actorLevel, escapeHtml, fold, hasPower, messageItem, usedCost } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { gmCall, isActiveGM, registerGmAction } from '../core/socket.js';
 import { sheetSkills } from '../core/sheet-skills.js';
@@ -91,7 +91,7 @@ async function onReaction({ writer, actor, item, loss, allyUuid, ref, pericia })
   if (item?.name === 'Apontar Fraqueza') await applyTimedEffect(actor, oneUse('Apontar Fraqueza (se acertar, é crítico)', [change('criticoM', -20)], { attack: true }), '1 rodada');
   if (item?.name === 'Uma Mão Lava a Outra' && pericia) await rollSkill(actor, pericia, 'Uma Mão Lava a Outra', '(rolado de novo)');
   if (item?.name === 'Magia Comunitária') {
-    const cost = Number(game.messages.get(ref)?.flags?.tormenta20?.itemData?.ativacao?.custo) || 0;
+    const cast = game.messages.get(ref), cost = usedCost(cast, messageItem(actor, cast));
     const mates = await pickMates(actor, 'Magia Comunitária', `Quem também recebe o efeito? Cada um custa ${cost} PM.`);
     if (!mates?.length) return;
     if (cost) await actor.spendMana(cost * mates.length, 0, false);

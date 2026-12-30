@@ -9,7 +9,7 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance, recordText } from '../core/search.js';
 import { bookOf, bookList, bookOptions } from '../core/books.js';
-import { BASE_CLASSES, classInfo, gainsAt, evaluatePower, isRepeatable, missingParts } from './planner-rules.js';
+import { BASE_CLASSES, aumentoAttr, classInfo, gainsAt, evaluatePower, isRepeatable, missingParts, tierOf } from './planner-rules.js';
 import { CASTER_CLASSES } from '../core/caster-rules.js';
 import { getTableRules } from '../core/table-rules.js';
 import { skillLabels, actorHasSkill } from './creation-view.js';
@@ -34,10 +34,7 @@ const flag = (app, path, value) => draftUpdate(app, { [`flags.${MODULE_ID}.plan.
 /* ---------- Aumento de Atributo: uma vez por patamar para o mesmo atributo (JdA, poderes gerais) ----------
  * O patamar é um portão: até o fim do patamar N, o mesmo atributo pode ter no máximo N aumentos.
  * Quem não pegou o aumento no patamar iniciante pode pegar dois no veterano, e assim por diante. */
-const AUMENTO = { forca: 'for', destreza: 'des', constituicao: 'con', inteligencia: 'int', sabedoria: 'sab', carisma: 'car' };
-/** "Aumento de Atributo (Força)" → 'for'; o genérico → null. */
-export const aumentoAttr = name => { const m = fold(name).match(/^aumento de atributo \((\w+)\)/); return m ? AUMENTO[m[1]] ?? null : null; };
-export const tierOf = level => (level <= 4 ? 1 : level <= 10 ? 2 : level <= 16 ? 3 : 4);
+export { aumentoAttr, tierOf };
 const TIER_LABEL = { 1: 'iniciante', 2: 'veterano', 3: 'campeão', 4: 'lenda' };
 
 /** Aumentos de Atributo já tomados (ficha + plano), por atributo: [{ level, where }]. Ignora a vaga `skipGain` do nível `skipLevel`. */

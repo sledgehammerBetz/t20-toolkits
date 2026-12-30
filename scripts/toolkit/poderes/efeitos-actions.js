@@ -3,7 +3,7 @@
  * na ficha que tem o poder com aquele nome. O interruptor é o mesmo dos outros poderes ("Poderes: automações").
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorLevel, actorPowers, escapeHtml, fold, hasPower, messageItem, spellCircle } from '../core/t20.js';
+import { actorLevel, actorPowers, escapeHtml, fold, hasPower, messageItem, spellCircle, usedCost } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { spendActorUse, usesUsed } from '../core/events.js';
 import { gmCall, registerGmAction } from '../core/socket.js';
@@ -195,7 +195,7 @@ async function heavyAttack(actor, message, attack, weapon) {
 async function wynllaRefund(actor, item, message) {
   const power = [...actor.items].find(i => i.type === 'poder' && fold(i.name) === 'presente de wynlla');
   if (!power || !['arc', 'uni'].includes(item.system?.tipo)) return;
-  const base = Number(item.system?.ativacao?.custo) || 0, cost = Number(message?.flags?.tormenta20?.itemData?.ativacao?.custo) || 0;
+  const base = Number(item.system?.ativacao?.custo) || 0, cost = usedCost(message, item);
   const attrs = actor.system?.atributos ?? {}, attr = Number(attrs[item.system?.atributo || actor.system?.attributes?.conjuracao]?.value) || 0;
   const n = wynllaDiscount({ chosen: fold(power.flags?.[MODULE_ID]?.magia ?? '') === fold(item.name), inWynlla: currentPlace() === 'wynlla', attr, extras: cost - base });
   if (!n) return;

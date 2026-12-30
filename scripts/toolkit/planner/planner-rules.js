@@ -6,7 +6,7 @@
  */
 import { PROGRESSION as BOOK_PROGRESSION } from './progression.js';
 import { DB_PROGRESSION } from './progression-db.js';
-import { fold } from '../core/t20.js';
+import { fold, plainText } from '../core/t20.js';
 import { LOOSE_SUBTYPES } from '../core/distinctions.js';
 
 const PROGRESSION = Object.freeze({ ...BOOK_PROGRESSION, ...DB_PROGRESSION });
@@ -32,9 +32,15 @@ export const excludedPower = (className, powerKey) => (EXCLUDED_CLASS_POWERS[fol
 
 /** Poder que pode ser escolhido mais de uma vez ("pode escolher este poder outras vezes", "quantas vezes quiser"). */
 export function isRepeatable(html) {
-  const text = String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const text = plainText(html).replace(/\s+/g, ' '); // o compêndio escreve "v&aacute;rias"
   return /escolher (?:este|esse|esta|essa) (?:poder|b[êe]n[çc][ãa]o|habilidade) (?:outras vezes|v[aá]rias vezes|quantas vezes quiser|mais de uma vez)/i.test(text);
 }
+
+const AUMENTO = { forca: 'for', destreza: 'des', constituicao: 'con', inteligencia: 'int', sabedoria: 'sab', carisma: 'car' };
+/** "Aumento de Atributo (Força)" → 'for'; o genérico → null. */
+export const aumentoAttr = name => { const m = fold(name).match(/^aumento de atributo \((\w+)\)/); return m ? AUMENTO[m[1]] ?? null : null; };
+/** Patamar do nível: 1 iniciante, 2 veterano, 3 campeão, 4 lenda. */
+export const tierOf = level => (level <= 4 ? 1 : level <= 10 ? 2 : level <= 16 ? 3 : 4);
 
 /** Raça escrita no subtipo, sem o "Raça (...)" em volta. */
 const raceSubtype = subtipo => fold(subtipo).replace(/^raca \((.+)\)$/, '$1');

@@ -14,12 +14,13 @@ export function mesaBatch(context) {
 
   describe('Mesa', function () {
     this.timeout(30000);
-    let R, A, T, J, JR, P, guerreiro, espada, saved;
+    let R, A, T, J, JR, P, T20, guerreiro, espada, saved;
 
     before(async () => {
       R = await tk('mesa/mesa-rules.js');
       A = await tk('mesa/mesa-actions.js');
       T = await tk('core/table-rules.js');
+      T20 = await tk('core/t20.js');
       J = await tk('mesa/janela.js');
       JR = await tk('mesa/janela-rules.js');
       P = await tk('poderes/poderes-rules.js');
@@ -197,10 +198,25 @@ export function mesaBatch(context) {
       assert.equal(R.halfCostRefund({ custo: 1, baseCusto: 1 }), 0, 'nunca abaixo de 1 PM');
       assert.equal(R.halfCostRefund({ custo: 0, baseCusto: 0 }), 0, 'sem custo, nada gasto');
       assert.equal(R.halfCostRefund({ custo: 6, baseCusto: 6, truque: true }), 0);
-      assert.isTrue(R.usedAsTruque('magia', [{ cost: 'Truque' }]));
-      assert.isFalse(R.usedAsTruque('magia', [{ cost: -1 }]), '-1 é redução de PM (Harmonizado)');
-      assert.isFalse(R.usedAsTruque('magia', [{ cost: '' }, { cost: 2 }]));
+      assert.isTrue(T20.usedAsTruque('magia', [{ cost: 'Truque' }]));
+      assert.isFalse(T20.usedAsTruque('magia', [{ cost: -1 }]), '-1 é redução de PM (Harmonizado)');
+      assert.isFalse(T20.usedAsTruque('magia', [{ cost: '' }, { cost: 2 }]));
       assert.isTrue(R.isHalfCostChange({ key: 'custo', value: '/2' }));
+    });
+
+    it('custo de um uso: o cartão guarda o custo de origem, as opções entram na conta', () => {
+      const cartao = (custo, ...costs) => ({ flags: { tormenta20: { itemData: { ativacao: { custo } }, onUseEffects: costs.map(cost => ({ cost })) } } });
+      const magia = custo => ({ type: 'magia', system: { ativacao: { custo } } });
+      assert.equal(T20.usedCost(cartao(6, 4, ''), magia(6)), 10, '6 PM + aprimoramento de 4; a Alta Arcana não custa');
+      assert.equal(T20.usedCost(cartao(6, '2', -1)), 7, 'sem o item, vale o custo do cartão');
+      assert.equal(T20.usedCost(cartao(1, -1), magia(1)), 1, 'no mínimo 1 PM');
+      assert.equal(T20.usedCost(cartao(0), magia(0)), 0);
+      assert.equal(T20.usedCost(cartao(3, 'Truque'), magia(3)), 0);
+      const actor = { system: { modificadores: { custoPM: 0 } } };
+      const alta = { name: 'Alta Arcana', changes: [{ key: 'custo', value: '/2' }] };
+      const uso = cartao(6, 4, '');
+      uso.flags.tormenta20.onUseEffects[1].description = 'Alta Arcana';
+      assert.equal(A.halfCostRefundFor(actor, { ...magia(6), validOnUseEffects: [alta] }, uso), 5, 'metade de 10, não de 6');
     });
 
     it('metade do custo: Alta Arcana gasta só a metade de uma magia de 6 PM', async () => {
@@ -223,6 +239,12 @@ export function mesaBatch(context) {
         await waitFor(() => mago.system.attributes.pm.value === 17, { what: 'PM devolvidos (20 - 3)' });
         // O aviso vem logo depois do PM: espera por ele também.
         await waitFor(() => game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.mesa?.halfCost === 3), { what: 'o aviso no chat' });
+        // Com um aprimoramento de 4 PM: o sistema gasta 10, voltam 5.
+        await magia.createEmbeddedDocuments('ActiveEffect', [{ name: 'Aprimoramento de teste', disabled: false, changes: [], flags: { tormenta20: { onuse: true, self: true, spell: true, custo: '4' } } }]);
+        await mago.update({ 'system.attributes.pm.value': 20 });
+        await magia.roll({ configureDialog: false });
+        await waitFor(() => game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.mesa?.halfCost === 5), { what: 'PM devolvidos sobre o custo total' });
+        await waitFor(() => mago.system.attributes.pm.value === 15, { what: 'PM finais (20 - 5)' });
       } finally {
         await game.settings.set('tormenta20', 'automaticManaSpend', auto);
       }
