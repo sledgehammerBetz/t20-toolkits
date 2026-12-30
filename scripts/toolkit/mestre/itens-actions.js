@@ -28,6 +28,12 @@ export async function rollSmartItem(categoria = 'menor') {
 
 export const cursesOf = item => [...(item?.flags?.[MODULE_ID]?.[CURSE_FLAG] ?? [])];
 
+/** O efeito no item e, já que o Foundry só copia os efeitos quando o item entra na ficha, também no portador. */
+async function addCurseEffect(item, data) {
+  if (item.actor) await item.actor.createEmbeddedDocuments('ActiveEffect', [{ ...data, origin: item.uuid }]);
+  await item.createEmbeddedDocuments('ActiveEffect', [{ ...data, origin: item.uuid }]);
+}
+
 /** Põe a maldição `id` no item (até três). Sem `id`, sorteia. O efeito numérico entra no portador. */
 export async function curseItem(item, id = '', { tipo = '' } = {}) {
   requireGM();
@@ -37,20 +43,20 @@ export async function curseItem(item, id = '', { tipo = '' } = {}) {
   const curse = id ? options.find(c => c.id === id) : options[die(options.length) - 1];
   if (!curse) throw new Error(`Essa maldição não serve para ${item.name}, ou ele já a tem.`);
   if (curse.changes) {
-    await item.createEmbeddedDocuments('ActiveEffect', [{
+    await addCurseEffect(item, {
       name: `Maldição: ${curse.label}`, img: 'icons/svg/skull.svg', transfer: true, disabled: false,
       changes: curse.changes.map(([key, value]) => ({ key, mode: 2, value: String(value), priority: 0 })), description: `<p>${curse.text}</p>`,
       flags: { tormenta20: { onuse: false, durationScene: false }, [MODULE_ID]: { maldicao: curse.id } }
-    }]);
+    });
   }
   // Modesto: a perícia de maior bônus (menos Luta e Pontaria) rola dois dados e fica com o pior.
   const best = curse.id === 'modesto' ? Object.entries(item.actor?.system?.pericias ?? {}).filter(([k]) => !['luta', 'pont'].includes(k)).sort((a, b) => (Number(b[1].value) || 0) - (Number(a[1].value) || 0))[0] : null;
   if (best) {
     const name = game.i18n.localize(best[1].label ?? CONFIG.T20.pericias?.[best[0]]?.label ?? best[0]);
-    await item.createEmbeddedDocuments('ActiveEffect', [{
+    await addCurseEffect(item, {
       name: `Maldição: Modesto (${name}, pior de dois dados)`, img: 'icons/svg/skull.svg', transfer: true, disabled: false, description: `<p>${curse.text}</p>`,
       changes: [{ key: 'roll', mode: 0, value: 'kl', priority: 0 }], flags: { tormenta20: { onuse: true, skill: true, items: name, durationScene: false }, [MODULE_ID]: { maldicao: curse.id } }
-    }]);
+    });
   }
   const kinds = Object.keys(CONFIG.T20.creatureTypes ?? {});
   const type = curse.id === 'procriatura' ? (tipo || kinds[die(kinds.length) - 1]) : '';
@@ -67,8 +73,10 @@ export async function liftCurses(item) {
   requireGM();
   const has = cursesOf(item);
   if (!has.length) return 0;
-  const ids = [...item.effects].filter(e => e.flags?.[MODULE_ID]?.maldicao).map(e => e.id);
-  if (ids.length) await item.deleteEmbeddedDocuments('ActiveEffect', ids);
+  for (const doc of [item.actor, item]) {
+    const ids = [...(doc?.effects ?? [])].filter(e => e.flags?.[MODULE_ID]?.maldicao && (doc === item || String(e.origin ?? '').endsWith(`Item.${item.id}`))).map(e => e.id);
+    if (ids.length) await doc.deleteEmbeddedDocuments('ActiveEffect', ids);
+  }
   const slots = CURSES.filter(c => has.includes(c.id)).reduce((n, c) => n + (c.slots ?? 0), 0);
   await item.update({ [`flags.${MODULE_ID}.-=${CURSE_FLAG}`]: null, ...(slots ? { 'system.espacos': Math.max(0, (Number(item.system?.espacos) || 0) - slots) } : {}) });
   return has.length;

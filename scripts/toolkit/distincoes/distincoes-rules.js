@@ -14,7 +14,7 @@ import { SPELL_FIXES } from './fixes-magias.js';
 import { MAGIC_FIXES } from './fixes-magicos.js';
 
 /** Aumente quando `FIXES` ganhar correções: as fichas já conferidas são conferidas de novo. */
-export const FIX_VERSION = 3;
+export const FIX_VERSION = 4;
 
 const SYSTEM_PACK = 'tormenta20.poderes-distincao';
 const fix = (power, sub, text, ...ops) => fixOf({ name: power, power, sub, type: 'poder', pack: SYSTEM_PACK, text }, ...ops);

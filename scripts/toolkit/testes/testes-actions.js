@@ -13,6 +13,7 @@
  * Fica de fora o que já tem automação própria: Aura de Medo e Aura de Paz (poderes/aura-devoto.js) e venenos
  * (poderes/veneno.js), para não pedir o teste duas vezes.
  */
+import { skipDialogEvent } from '../core/system-roll.js';
 import { MODULE_ID } from '../../constants.js';
 import { setting, signed as sign, serialQueue } from '../core/util.js';
 import { escapeHtml, actorPowers, fold } from '../core/t20.js';
@@ -44,13 +45,6 @@ const savesOn = () => setting(SETTING_SAVES, 'auto') !== 'off';
 const autoApply = () => setting(SETTING_APPLY, 'botao') === 'auto';
 const npcAuto = () => !!setting(SETTING_NPC, false);
 const emit = emitter(log);
-
-/** Pula a janela de aprimoramentos do sistema (UsageConfig "default": Shift pula; nos outros modos, sem Shift). */
-const skipDialogEvent = () => {
-  let mode = 'default';
-  try { mode = game.settings.get('tormenta20', 'UsageConfig'); } catch { /* sistema sem a opção */ }
-  return { shiftKey: mode === 'default' };
-};
 
 export const saveRequestOf = message => {
   const raw = message?.flags?.[MODULE_ID]?.[SAVE_FLAG];

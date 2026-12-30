@@ -30,6 +30,12 @@ export function actorClasses(actor) {
   return out;
 }
 
+/** Defesa da ficha, ou null se não há. Quando a soma dá 0 (inconsciente, por exemplo), o sistema grava NaN: vale 0. */
+export function defenseOf(actor) {
+  const v = actor?.system?.attributes?.defesa?.value;
+  return v === undefined || v === null || v === '' ? null : Number(v) || 0;
+}
+
 /** Nível total: o sistema calcula em `actor.nivel` somando as classes. */
 export function actorLevel(actor) {
   if (Number.isFinite(actor?.nivel)) return actor.nivel;

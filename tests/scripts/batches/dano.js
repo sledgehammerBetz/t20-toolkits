@@ -69,6 +69,7 @@ export function danoBatch(context) {
     it('armadura: Fortificado soma nas defesas; Gélido dá 10 PV temporários por 2 PM', async () => {
       const item = await armor({ encanto1: 'ortification', encanto2: 'frost' });
       assert.include(D.defenseLines(ana).map(l => l.join(' ')).join('|'), '50%');
+      await ana.update({ 'system.attributes.pm.value': 20 });
       const pm = Number(ana.system.attributes.pm.value);
       assert.isTrue(await X.activateEnchant(item, 'frost'));
       assert.equal(Number(ana.system.attributes.pv.temp), 10);

@@ -415,7 +415,7 @@ export function poderesBatch(context) {
       await PA.applyPanelEdit(ator, `efeito.${fx.id}`, null);
       assert.isUndefined(ator.effects.get(fx.id));
       const app = await openApp(() => game.t20Toolkit.automacoes.open({ actor: ator }), { selector: '.t20tk-painel' });
-      assert.ok(app.element.querySelector('[data-painel-key="poderes.sanguinario"]'));
+      assert.ok([...app.element.querySelectorAll('.t20tk-au-row')].some(li => li.dataset.sel.includes('poderes.sanguinario')));
       await app.close();
     });
   });

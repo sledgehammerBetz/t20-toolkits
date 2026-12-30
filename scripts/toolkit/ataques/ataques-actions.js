@@ -17,7 +17,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { setting, icon as mark, serialQueue } from '../core/util.js';
-import { escapeHtml, messageItem } from '../core/t20.js';
+import { defenseOf, escapeHtml, messageItem } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
 import { classifyMessage, emitter } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
@@ -102,9 +102,9 @@ function targetRow(tokenDoc, { attacker = null, item = null } = {}) {
   const token = tokenDoc?.documentName === 'Token' ? tokenDoc : tokenDoc?.document ?? null;
   const actor = token?.actor;
   if (!actor) return null;
-  const defesa = Number(actor.system?.attributes?.defesa?.value);
+  const defesa = defenseOf(actor);
   const mods = attacker ? defenseAdjust(attacker, token, item) : [];
-  return { id: token.id, uuid: token.uuid, name: token.name, actor: actor.uuid, player: !!actor.hasPlayerOwner, defesa: Number.isFinite(defesa) ? defesa + mods.reduce((n, m) => n + m.value, 0) : null, ajuste: mods.map(m => `${m.value > 0 ? '+' : '−'}${Math.abs(m.value)} ${m.label}`).join(', ') };
+  return { id: token.id, uuid: token.uuid, name: token.name, actor: actor.uuid, player: !!actor.hasPlayerOwner, defesa: defesa !== null ? defesa + mods.reduce((n, m) => n + m.value, 0) : null, ajuste: mods.map(m => `${m.value > 0 ? '+' : '−'}${Math.abs(m.value)} ${m.label}`).join(', ') };
 }
 
 const currentTargets = (actor = null, item = null) => { const attacker = attackerToken(actor); return [...(game.user?.targets ?? [])].map(t => targetRow(t.document, { attacker, item })).filter(Boolean); };

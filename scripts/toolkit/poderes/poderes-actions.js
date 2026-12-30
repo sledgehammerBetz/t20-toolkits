@@ -10,7 +10,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { attackRoll } from '../core/util.js';
-import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
+import { defenseOf, escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -62,7 +62,7 @@ export function targetInfo(token) {
     id: token?.id ?? token?.document?.id, uuid: token?.document?.uuid ?? token?.uuid ?? '', name: token?.name ?? a?.name ?? '',
     tipo: a?.system?.detalhes?.tipo ?? '', raca: race,
     desprevenido: !!a?.statuses?.has?.('desprevenido'),
-    defesa: a?.system?.attributes?.defesa?.value
+    defesa: defenseOf(a)
   };
 }
 

@@ -3,7 +3,7 @@
  * as partes que precisam de todos os controles do sistema (inventário, diário, efeitos e o modo de edição)
  * entram como as partes do próprio sistema, por `partial(nome)`.
  */
-import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
+import { defenseOf, escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
 import { icon as ico } from '../core/util.js';
 import { plural } from '../ui/components.js';
 import { clockRing } from '../ui/relogio.js';
@@ -120,7 +120,7 @@ export function headerHTML(data, { editable = false, temps = null, quick = false
     </div>
     <div class="t20tk-fc-bars">${bar('PV', 'pv', at.pv, editable, temps, quick)}${bar('PM', 'pm', at.pm, editable, temps, quick)}${quick ? lastHTML(last) : ''}</div>
     ${condsHTML(conds)}
-    <div class="t20tk-fc-stats">${stat(at.defesa?.value ?? '—', 'Defesa', 'Def')}${stat(walk, 'Desloc.')}${stat(at.nivel?.value ?? '—', 'Nível')}</div>
+    <div class="t20tk-fc-stats">${stat(defenseOf({ system: { attributes: at } }) ?? '—', 'Defesa', 'Def')}${stat(walk, 'Desloc.')}${stat(at.nivel?.value ?? '—', 'Nível')}</div>
   </header>`;
 }
 

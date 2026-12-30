@@ -17,6 +17,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { setting } from '../core/util.js';
 import { escapeHtml, messageItem } from '../core/t20.js';
+import { skipDialogEvent } from '../core/system-roll.js';
 import { hookName, emitter } from '../core/events-rules.js';
 import { spendActorUse, usesUsed } from '../core/events.js';
 import { isActiveGM, sendToUsers, registerClientAction } from '../core/socket.js';
@@ -399,7 +400,7 @@ export async function useReaction({ actorUuid, itemId, trigger, loss = 0, ref = 
   let reduced = 0;
   // Manobras Defensivas, Intimidar a Morte: o dano cai no resultado do teste, rolado agora com o cartão do sistema.
   const skill = reductionSkill(entry.reacao.reduzir);
-  const test = skill ? await doc.rollPericia(skill, { event: { shiftKey: false } }) : null;
+  const test = skill ? await doc.rollPericia(skill, { event: dialog ? { shiftKey: false } : skipDialogEvent() }) : null;
   const back = reductionAmount(skill ? Number(test?.total) || 0 : entry.reacao.reduzir, loss);
   if (back > 0) {
     const pv = doc.system?.attributes?.pv ?? {};

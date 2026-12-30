@@ -134,6 +134,8 @@ export function combateBatch(context) {
     });
 
     it('objetivo heroico: benefício uma vez por aventura e penalidade até o fim dela', async () => {
+      // Os testes de morte a deixaram inconsciente: com Defesa 0, o sistema grava NaN.
+      await bia.deleteEmbeddedDocuments('ActiveEffect', bia.effects.map(e => e.id));
       const base = bia.system.attributes.defesa.value;
       await PA.setGoal(bia, { tipo: 'salvacao', texto: 'Libertar o irmão' });
       await PA.goalBenefit(bia);
