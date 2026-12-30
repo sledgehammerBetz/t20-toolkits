@@ -213,3 +213,4 @@ body.t20tk-chat-skin :is(.t20tk-chat :is(.t20tk-test-list, .t20tk-test-row, .t20
   background: rgb(255 255 255 / .55); color: var(--t20-chat-accent); font-weight: 700; line-height: 1.25;
 }
 body.t20tk-chat-skin :is(.t20tk-chat, .t20tk-atk) button:not(:disabled):hover { background: rgb(255 255 255 / .85); }
+body.t20tk-chat-skin .t20tk-chat button > :is(i, .t20tk-ico) { flex: none; }
