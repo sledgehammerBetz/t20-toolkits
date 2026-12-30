@@ -2,7 +2,7 @@
  * Dano por acerto (RD, os dois tipos de imunidade, fortificação), durações variadas e os efeitos dos encantos, das
  * inovações e das maldições. Personagem com 100 PV.
  */
-import { makeActor, addItems, cleanup, tk, wait, waitFor } from '../helpers.js';
+import { makeActor, addItems, classData, cleanup, tk, wait, waitFor } from '../helpers.js';
 
 const MODULE_ID = 't20-toolkit';
 
@@ -32,8 +32,8 @@ export function danoBatch(context) {
       I = await tk('mestre/itens-actions.js');
       saved = game.settings.get(MODULE_ID, D.SETTING_DAMAGE);
       await game.settings.set(MODULE_ID, D.SETTING_DAMAGE, true);
-      ana = await makeActor('Blindada', { attrs: { for: 3, con: 2, car: 2 } });
-      await ana.update({ 'system.attributes.pv.max': 100, 'system.attributes.pv.value': 100, 'system.attributes.pm.value': 20 });
+      ana = await makeActor('Blindada', { attrs: { for: 3, con: 2, car: 2 }, items: [classData('Guerreiro', 20)] }); // PV e PM máximos de verdade
+      await ana.update({ 'system.attributes.pv.value': 100, 'system.attributes.pm.value': 20 });
     });
     after(async () => { await game.settings.set(MODULE_ID, D.SETTING_DAMAGE, saved); await cleanup(); });
 
