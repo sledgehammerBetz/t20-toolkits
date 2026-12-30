@@ -176,7 +176,7 @@ export const RETRAIN_ACTIONS = {
         ${st.mode === 'levelUp' && !game.user?.isGM ? '<p>Esta é a sua troca deste nível.</p>' : ''}`,
       rejectClose: false
     });
-    if (!ok) return;
+    if (!ok || !actor.items.get(old.id)) return;
     try {
       const doc = await fromUuid(ref.uuid);
       if (!doc) throw new Error('Poder não encontrado no compêndio.');

@@ -14,11 +14,11 @@
  * (poderes/veneno.js), para não pedir o teste duas vezes.
  */
 import { MODULE_ID } from '../../constants.js';
-import { setting, signed as sign } from '../core/util.js';
+import { setting, signed as sign, serialQueue } from '../core/util.js';
 import { escapeHtml, actorPowers, fold } from '../core/t20.js';
 import { applyRolls, chanceForMessage, chanceText, ignoresMessage, ignoresStatus, saveBonusAgainst } from '../combate/dano-actions.js';
 import { isActiveGM, registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
-import { hookName, d20Info } from '../core/events-rules.js';
+import { hookName, d20Info, emitter } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { getTableRules } from '../core/table-rules.js';
 import { currentUpgrades } from '../fabricacao/forja-rules.js';
@@ -43,7 +43,7 @@ const log = error => console.error('[T20 Toolkit] Testes:', error);
 const savesOn = () => setting(SETTING_SAVES, 'auto') !== 'off';
 const autoApply = () => setting(SETTING_APPLY, 'botao') === 'auto';
 const npcAuto = () => !!setting(SETTING_NPC, false);
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 
 /** Pula a janela de aprimoramentos do sistema (UsageConfig "default": Shift pula; nos outros modos, sem Shift). */
 const skipDialogEvent = () => {
@@ -237,13 +237,7 @@ export async function rollSave(messageId, targetId, event = null) {
 }
 
 // Uma gravação por cartão de cada vez (dois alvos rolando juntos leriam o mesmo pedido).
-const queues = new Map();
-function queued(messageId, fn) {
-  const run = (queues.get(messageId) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(messageId, run);
-  run.finally(() => { if (queues.get(messageId) === run) queues.delete(messageId); }).catch(() => null);
-  return run;
-}
+const queued = serialQueue();
 
 async function recordSave({ messageId, targetId, total, natural }, user) {
   const message = game.messages.get(messageId);

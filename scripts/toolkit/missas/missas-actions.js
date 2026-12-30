@@ -16,7 +16,7 @@ import { MODULE_ID } from '../../constants.js';
 import { setting } from '../core/util.js';
 import { escapeHtml, actorLevel, actorClasses, actorPowers, fold } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall, QueuedRequest } from '../core/socket.js';
-import { hookName } from '../core/events-rules.js';
+import { hookName, emitter } from '../core/events-rules.js';
 import { unlinkedActors } from '../core/scene-actors.js';
 import { clock, registerUseGate, usesLeft, spendActorUse } from '../core/events.js';
 import { allowQueue } from '../mestre/mestre-rules.js';
@@ -38,7 +38,7 @@ const CATHEDRAL_USE = 'missa-catedral';
 const QUIET = { t20tkUndo: true };         // sem o cartão de PV/PM da Mesa
 
 const log = error => console.error('[T20 Toolkit] Missas:', error);
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 const num = v => Number(v) || 0;
 
 /* ---------- configurações ---------- */

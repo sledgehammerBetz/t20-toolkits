@@ -27,7 +27,7 @@ import { escapeHtml, messageItem, actorLevel, hasPower } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { coinsOf, totalTC, toTC, pay } from '../core/wallet.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
-import { hookName } from '../core/events-rules.js';
+import { hookName, emitter } from '../core/events-rules.js';
 import { unlinkedActors, someEffect } from '../core/scene-actors.js';
 import { registerUseGate, clock } from '../core/events.js';
 import { defyLimit } from '../combate/morte-actions.js';
@@ -60,7 +60,7 @@ const pmMode = () => setting(SETTING_PM, 'avisar');
 const areaMode = () => setting(SETTING_AREA, 'todos');
 const sustainMode = () => setting(SETTING_SUSTAIN, 'cartao');
 const effectsOn = () => setting(SETTING_EFFECTS, true) !== false;
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 const SAVES_SETTING = 'testesResistencia';
 
 /* ---------- configurações ---------- */

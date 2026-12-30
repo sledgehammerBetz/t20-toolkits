@@ -4,7 +4,7 @@
  * Toolkit conta os sucessos e aplica o dano e as condições. A Jornada pelos ermos fica em estendido-actions.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorFromUuid as actorOf, actorNow, formulaBonus as signed } from '../core/util.js';
+import { actorFromUuid as actorOf, actorNow, formulaBonus as signed, serialQueue } from '../core/util.js';
 import { escapeHtml, fold, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { naturalOf } from '../core/system-roll.js';
@@ -245,13 +245,7 @@ export async function actComplex(message, uuid, pick = null) {
 }
 
 // Uma gravação por cartão de cada vez: dois jogadores juntos leriam o mesmo estado e um apagaria o outro.
-const queues = new Map();
-function enqueue(id, fn) {
-  const run = (queues.get(id) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(id, run);
-  run.finally(() => { if (queues.get(id) === run) queues.delete(id); }).catch(() => null);
-  return run;
-}
+const enqueue = serialQueue();
 const cleanRoll = r => (r && Number.isFinite(Number(r.total)) ? { total: Number(r.total), natural: r.natural === null || r.natural === undefined ? null : Number(r.natural) } : null);
 
 function writePick({ messageId, uuid, action, key, target, total, natural, save, value, flag }, user) {

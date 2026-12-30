@@ -16,10 +16,10 @@
  * tem cartão próprio e fica de fora. Não mexe em core/events.js. Regras em ataques-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { setting, icon as mark } from '../core/util.js';
+import { setting, icon as mark, serialQueue } from '../core/util.js';
 import { escapeHtml, messageItem } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
-import { hookName, classifyMessage } from '../core/events-rules.js';
+import { classifyMessage, emitter } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { onDown, OPT as DEATH_OPT } from '../combate/morte-actions.js';
@@ -44,7 +44,7 @@ const hideDefense = () => setting(SETTING_DEFENSE, 'mostrar') === 'ocultar';
 const autoApply = () => setting(SETTING_APPLY, 'botao') === 'auto';
 const downOn = () => setting(SETTING_DOWN, true) !== false;
 const npcMode = () => setting(SETTING_NPC, 'morto');
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 
 export const attackCardOf = message => {
   const raw = message?.flags?.[MODULE_ID]?.[ATTACK_FLAG];
@@ -175,13 +175,7 @@ export function attackResult(message) {
 /* ---------- aplicar ---------- */
 
 // Uma gravação por cartão de cada vez (dois cliques juntos leriam o mesmo cartão).
-const queues = new Map();
-function queued(messageId, fn) {
-  const run = (queues.get(messageId) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(messageId, run);
-  run.finally(() => { if (queues.get(messageId) === run) queues.delete(messageId); }).catch(() => null);
-  return run;
-}
+const queued = serialQueue();
 
 async function applyNow({ messageId, targetId, mult = 1, force = false }, user = game.user) {
   if (!game.user?.isGM) throw new Error('Só o mestre aplica o dano.');

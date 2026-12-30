@@ -21,7 +21,7 @@ import { MODULE_ID } from '../../constants.js';
 import { setting } from '../core/util.js';
 import { escapeHtml, messageItem } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
-import { hookName, periodKey } from '../core/events-rules.js';
+import { hookName, periodKey, emitter } from '../core/events-rules.js';
 import { registerUseGate, usesUsed, spendActorUse, clock } from '../core/events.js';
 import {
   itemLimit, useText, useKey, PER_TEXT, normalizeEntry, BUILTIN, firing, windowEntries, windowEntryFor, conditionsHold,
@@ -42,7 +42,7 @@ const log = error => console.error('[T20 Toolkit] Registro de poderes:', error);
 
 const usesMode = () => setting(SETTING_USES, 'avisar');
 const automationOn = () => setting('powerAutomation', true) !== false;
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 
 export function registerRegistroSettings() {
   game.settings.register(MODULE_ID, SETTING_USES, {

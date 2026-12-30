@@ -221,9 +221,6 @@ export const barPct = (value, max) => {
   return m > 0 ? Math.max(0, Math.min(100, Math.round(v / m * 100))) : 0;
 };
 
-/** Cor própria: só #rrggbb. */
-export const validAccent = c => /^#[0-9a-f]{6}$/i.test(String(c ?? '').trim()) ? String(c).trim().toLowerCase() : null;
-
 /* ---------------------------------------------------------------------- */
 /*  Painel lateral (Figma "Painel lateral da ficha" 306:1970, Direção B)  */
 /* ---------------------------------------------------------------------- */

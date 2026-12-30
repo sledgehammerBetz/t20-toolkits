@@ -43,3 +43,17 @@ export const formData = button => Object.fromEntries(new FormData(button.form));
 
 /** Ícone da interface (icons/ via toolkit-icons.css). */
 export const icon = name => `<i class="t20tk-ico" data-ico="${name}" aria-hidden="true"></i>`;
+
+/**
+ * Fila por chave: quem chega com a mesma chave (cartão, ficha) espera o anterior terminar, dando certo ou não.
+ * Evita que dois cliques juntos leiam o mesmo estado e um apague o outro. Uma fila por arquivo: `const queued = serialQueue()`.
+ */
+export function serialQueue() {
+  const queues = new Map();
+  return (key, fn) => {
+    const run = (queues.get(key) ?? Promise.resolve()).catch(() => null).then(fn);
+    queues.set(key, run);
+    run.finally(() => { if (queues.get(key) === run) queues.delete(key); }).catch(() => null);
+    return run;
+  };
+}
