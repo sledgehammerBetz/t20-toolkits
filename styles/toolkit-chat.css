@@ -81,7 +81,7 @@ body.t20tk-chat-skin .chat-message .tormenta20.chat-card {
 .t20tk-mesa-preview-title { margin: 0 0 var(--t20-space-2); font-weight: 700; }
 .t20tk-mesa-preview dl { display: grid; gap: var(--t20-space-1); margin: 0; }
 .t20tk-mesa-preview dl > div { display: flex; justify-content: space-between; gap: var(--t20-space-3); }
-.t20tk-mesa-preview dt { font-weight: 400; color: inherit; }
+.t20tk-mesa-preview dt { font-weight: 400; color: inherit; text-shadow: none; }
 .t20tk-mesa-preview dd { margin: 0; font-weight: 700; text-align: right; }
 .t20tk-mesa-preview small { display: block; font-weight: 400; opacity: .8; }
 

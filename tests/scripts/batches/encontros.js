@@ -300,9 +300,10 @@ export function encontrosBatch(context) {
       try {
         const turn = parts.filter(p => p.getFlag('t20-toolkit', 'parte').turno);
         const list = await combat.createEmbeddedDocuments('Combatant', [boss, ...turn].map(a => ({ actorId: a.id })));
-        await list[0].update({ initiative: 27 });
-        for (let i = 0; i < 30 && list.slice(1).some(c => c.initiative === null); i++) await wait(100);
-        assert.sameMembers(list.slice(1).map(c => c.initiative), [22, 17, 12]);
+        const chief = list.find(c => c.actorId === boss.id), others = list.filter(c => c !== chief); // o Foundry pode devolver em outra ordem
+        await chief.update({ initiative: 27 });
+        for (let i = 0; i < 30 && others.some(c => c.initiative === null); i++) await wait(100);
+        assert.sameMembers(others.map(c => c.initiative), [22, 17, 12]);
         await turn[0].update({ 'system.attributes.pv.value': 0 });
         await wait(300);
         assert.isTrue(turn[0].getFlag('t20-toolkit', 'parte').desabilitada);
