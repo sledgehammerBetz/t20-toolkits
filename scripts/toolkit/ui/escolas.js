@@ -14,6 +14,9 @@ export const schoolIcon = school => SCHOOL_ICON[school] ?? 'wand';
 /** Arte da magia, ou '' quando ela só tem uma imagem genérica do Foundry (aí a tela mostra o ícone da escola). */
 const spellArt = img => (img && !/mystery|item-bag|icons\/svg\//.test(img) ? `<img src="${escapeHtml(img)}" alt="" loading="lazy" draggable="false">` : '');
 
+/** O que vai no ladrilho da magia: a arte dela ou, sem arte própria, `icon` (de fábrica, o ícone da escola). */
+export const spellFace = ({ img = '', school = '', icon = '' }) => spellArt(img) || ico(icon || schoolIcon(school));
+
 /** Rótulo traduzido de uma lista do CONFIG.T20 (ex.: timePeriods.inst → "Instantânea"). */
 export function t20Label(map, key) {
   if (!key) return '';
@@ -40,7 +43,7 @@ export const spellWhy = ({ icon, text, tone = '', title = '' }) =>
  */
 export const spellRow = ({ school, icon = '', img = '', name, sub = '', cells = [], actHtml = '', picked = '', status = '', selected = false, data = {}, extraHtml = '', title = '' }) =>
   `<li class="t20tk-cn-spell${selected ? ' is-selected' : ''}" role="button" tabindex="0"${attrs({ ...data, 'data-school': school, 'data-status': status, 'aria-pressed': String(!!selected) })}>
-    <span class="t20tk-cn-tile">${spellArt(img) || ico(icon || schoolIcon(school))}</span>
+    <span class="t20tk-cn-tile">${spellFace({ img, school, icon })}</span>
     <span class="t20tk-cn-spell-text"><b>${escapeHtml(name)}</b><small${attrs({ title: title || null })}>${escapeHtml(sub)}</small>${extraHtml}</span>
     <span class="t20tk-cn-cells">${cells.map(c => `<span${attrs({ 'data-tone': c.tone })}>${c.html ?? ''}${escapeHtml(c.text)}</span>`).join('')}</span>
     <span class="t20tk-cn-spell-act">${actHtml}${picked ? `<span class="t20tk-cn-picked">${ico('check')}${escapeHtml(picked)}</span>` : ''}</span>

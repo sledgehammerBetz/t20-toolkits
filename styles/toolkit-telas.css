@@ -7,6 +7,7 @@
 .t20tk-cn .t20tk-cn-tome { position: relative; display: flex; flex-direction: column; min-height: 150px; margin: 0; overflow: hidden; border: 1px solid var(--t20-accent); border-radius: var(--t20-radius-l); background: var(--t20-bg-surface); }
 .t20tk-cn .t20tk-cn-tome-top { position: relative; display: flex; align-items: center; justify-content: space-between; height: 76px; padding: var(--t20-space-3) var(--t20-space-4); overflow: hidden; border-bottom: 1px solid var(--t20-accent); background: linear-gradient(165deg, var(--t20-school), color-mix(in srgb, var(--t20-school) 45%, #000)); color: var(--t20-on-school); }
 .t20tk-cn .t20tk-cn-tome-top > .t20tk-ico { width: calc(28px * var(--t20tk-ui-scale, 1)); height: calc(28px * var(--t20tk-ui-scale, 1)); }
+.t20tk-cn .t20tk-cn-tome-top > img { flex: 0 0 auto; width: 56px; height: 56px; border: 2px solid currentColor; border-radius: var(--t20-radius); object-fit: cover; }
 .t20tk-cn .t20tk-cn-tome-water { position: absolute; right: 12px; top: 2px; opacity: .16; }
 .t20tk-cn .t20tk-cn-tome-water .t20tk-ico { width: 88px; height: 88px; }
 .t20tk-cn .t20tk-cn-tome-state { position: relative; z-index: 1; align-self: flex-start; display: inline-flex; align-items: center; gap: var(--t20-space-2); padding: var(--t20-space-1) var(--t20-space-3); border-radius: var(--t20-radius); background: var(--t20-bg-surface); color: var(--t20-text-primary); font-size: var(--t20-fs-xs); font-weight: 700; }

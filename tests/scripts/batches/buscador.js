@@ -104,6 +104,7 @@ export function buscadorBatch(context) {
       const app = await openApp(() => game.t20Toolkit.escriba.open({ actor: mago }));
       await waitFor(() => app.element.querySelector('.t20tk-ec-lines'), { what: 'a página' });
       assert.lengthOf(app.element.querySelectorAll('.t20tk-ec-lines li'), 1, '1º círculo: 1 PM');
+      assert.isOk(app.element.querySelector('.t20tk-ec-source img'), 'a mesa mostra a imagem da magia');
       await app.close();
     });
   });
