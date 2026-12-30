@@ -16,4 +16,21 @@ export function layer(id, cls, host = globalThis.document?.body) {
   return el;
 }
 
+/**
+ * Trecho livre da tela, entre a coluna esquerda do Foundry (`from`) e a barra lateral. A barra lateral é lida pelo estado e
+ * pela largura, e não pela posição: quando o gancho chega, ela ainda está no meio da animação. `#ui-right` não serve, porque
+ * inclui a coluna dos avisos do chat, que fica vazia.
+ */
+export function freeSpan(from = 'ui-left-column-1', { doc = globalThis.document, width = globalThis.innerWidth, open = !!globalThis.ui?.sidebar?.expanded } = {}) {
+  const wide = id => doc?.getElementById(id)?.offsetWidth ?? 0;
+  const left = doc?.getElementById(from)?.getBoundingClientRect?.().right ?? 0;
+  const right = width - (open ? wide('sidebar') : wide('sidebar-tabs'));
+  return { left: left < width / 2 ? left : 0, right: right > width / 2 ? right : width };
+}
+/** Centraliza a camada no trecho livre, sem passar da largura dele. */
+export function centerIn(el, { left, right }, margin = 12) {
+  el.style.left = `${(left + right) / 2}px`;
+  el.style.maxWidth = `${Math.max(280, right - left - margin * 2)}px`;
+}
+
 export const removeLayer = id => globalThis.document?.getElementById(id)?.remove();

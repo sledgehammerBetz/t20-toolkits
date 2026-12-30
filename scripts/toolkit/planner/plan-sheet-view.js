@@ -304,7 +304,7 @@ async function openPath(app, target) {
     const opts = [...new Map(cls.flatMap(k => { const o = app.powerOptions(k); return [...o.cls, ...o.general]; }).map(p => [p.uuid, p])).values()].filter(p => !app.ownsPower(p.name)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const got = await toolkitDialog().prompt({
       window: { title: 'Traçar caminho' }, rejectClose: false,
-      content: `<div class="form-group"><label for="t20tk-ps-goal">Quero ter</label><input id="t20tk-ps-goal" name="poder" list="t20tk-ps-goals" autocomplete="off" autofocus placeholder="Nome do poder"><datalist id="t20tk-ps-goals">${opts.map(p => `<option value="${escapeHtml(p.name)}"></option>`).join('')}</datalist></div>
+      content: `<div class="form-group"><label for="t20tk-ps-goal">Quero ter</label><input type="text" id="t20tk-ps-goal" name="poder" list="t20tk-ps-goals" autocomplete="off" autofocus placeholder="Nome do poder"><datalist id="t20tk-ps-goals">${opts.map(p => `<option value="${escapeHtml(p.name)}"></option>`).join('')}</datalist></div>
         <div class="form-group"><label for="t20tk-ps-by">Até o nível</label><select id="t20tk-ps-by" name="nivel">${rows.map(r => `<option value="${r.level}"${r === rows.at(-1) ? ' selected' : ''}>${r.level} (${escapeHtml(r.cls)} ${r.classLevel})</option>`).join('')}</select></div>`,
       ok: { label: 'Traçar', callback: (_e, b) => ({ name: b.form.elements.poder.value, level: Number(b.form.elements.nivel.value) }) }
     });

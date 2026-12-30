@@ -93,4 +93,49 @@ export function aparenciaBatch(context) {
       assert.isAbove(r, b, 'o laranja, não o fundo roxo');
     });
   });
+
+  describe('Visual do Toolkit por cima do Foundry', function () {
+    /** Monta um pedaço de janela no tema escuro, mede e tira. */
+    const measure = (html, fn) => {
+      const box = document.createElement('div');
+      box.className = 't20tk-shell t20tk-bz themed theme-dark';
+      box.innerHTML = html;
+      document.body.append(box);
+      try { return fn(box); } finally { box.remove(); }
+    };
+
+    it('campos, caixas de marcar e títulos usam as cores e a fonte do Toolkit', () => {
+      measure(`<h4>Título</h4><p style="color: var(--t20-text-secondary); background: var(--t20-bg-window)"></p>
+        <input type="checkbox"><select><option>Um</option></select><input type="text">`, box => {
+        const ref = getComputedStyle(box.querySelector('p'));
+        assert.equal(getComputedStyle(box.querySelector('input[type="checkbox"]'), '::before').color, ref.color, 'contorno da caixa vazia');
+        for (const s of ['select', 'input[type="text"]']) {
+          const css = getComputedStyle(box.querySelector(s));
+          assert.equal(css.backgroundColor, ref.backgroundColor, s);
+          assert.equal(css.lineHeight, 'normal', `${s}: texto no meio do campo`);
+        }
+        assert.notInclude(getComputedStyle(box.querySelector('h4')).fontFamily, 'Modesto');
+      });
+    });
+
+    it('todo cartão do chat tem ícone desenhado, nunca um quadrado cheio', async () => {
+      const { chatCard } = await tk('ui/chat.js');
+      for (const tool of ['mesa', 'grupo', 'encontros', 'mestre', 'missas', 'amigo', 'viagem', 'diario', 'parceiros', 'negocios', 'dominios', 'bases']) {
+        measure(chatCard({ tool, title: tool }), box => {
+          const mask = getComputedStyle(box.querySelector('.t20tk-chat-icon i')).maskImage;
+          assert.include(mask, '/icons/', tool);
+          assert.notInclude(mask, 'star.svg', `${tool}: falta a linha do ícone em toolkit-icons.css`);
+        });
+      }
+    });
+
+    it('barra do personagem e faixa do combate ficam no espaço livre ao lado da barra lateral', async () => {
+      const { freeSpan } = await tk('ui/camada.js');
+      const size = { sidebar: 348, 'sidebar-tabs': 48 };
+      const doc = { getElementById: id => id === 'ui-left-column-1' ? { getBoundingClientRect: () => ({ right: 88 }) } : id in size ? { offsetWidth: size[id] } : null };
+      assert.deepEqual(freeSpan('ui-left-column-1', { doc, width: 1500, open: true }), { left: 88, right: 1152 });
+      assert.deepEqual(freeSpan('ui-left-column-1', { doc, width: 1500, open: false }), { left: 88, right: 1452 });
+      assert.deepEqual(freeSpan('não existe', { doc, width: 600, open: true }), { left: 0, right: 600 }, 'tela estreita: usa tudo');
+    });
+  });
 }

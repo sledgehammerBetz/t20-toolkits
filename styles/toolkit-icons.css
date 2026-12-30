@@ -1,6 +1,7 @@
 /* T20 Toolkit — ícones do Figma (estilo Lucide, icons/*.svg) no lugar do Font Awesome dentro das janelas e cartões do Toolkit.
- * O ícone é pintado com a cor do texto (máscara); a fonte do Font Awesome não é usada aqui. Fora do Toolkit nada muda. */
-:is(.t20tk-shell, .t20tk-chat) i:is(.fa-solid, .fas, .fa-regular) { display: inline-block; width: 1em; height: 1em; font-size: inherit; line-height: 1; vertical-align: -.125em; background-color: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+ * O ícone é pintado com a cor do texto (máscara); a fonte do Font Awesome não é usada aqui. Fora do Toolkit nada muda.
+ * Nome sem linha aqui aparece como estrela: ao usar um ícone novo no código, acrescente a linha dele. */
+:is(.t20tk-shell, .t20tk-chat) i:is(.fa-solid, .fas, .fa-regular) { display: inline-block; width: 1em; height: 1em; font-size: inherit; line-height: 1; vertical-align: -.125em; background-color: currentColor; -webkit-mask: url("../icons/star.svg") center / contain no-repeat; mask: url("../icons/star.svg") center / contain no-repeat; }
 :is(.t20tk-shell, .t20tk-chat) i:is(.fa-solid, .fas, .fa-regular)::before { content: none; }
 :is(.t20tk-shell, .t20tk-chat) i.fa-star { -webkit-mask-image: url("../icons/star.svg"); mask-image: url("../icons/star.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-dice-d20 { -webkit-mask-image: url("../icons/dice.svg"); mask-image: url("../icons/dice.svg"); }
@@ -98,3 +99,18 @@
 :is(.t20tk-shell, .t20tk-chat) i.fa-khanda { -webkit-mask-image: url("../icons/swords.svg"); mask-image: url("../icons/swords.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-circle { -webkit-mask-image: url("../icons/target.svg"); mask-image: url("../icons/target.svg"); }
 :is(.t20tk-shell, .t20tk-chat) i.fa-hand-holding-dollar { -webkit-mask-image: url("../icons/coins.svg"); mask-image: url("../icons/coins.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-bone { -webkit-mask-image: url("../icons/skull.svg"); mask-image: url("../icons/skull.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-check-double { -webkit-mask-image: url("../icons/checkc.svg"); mask-image: url("../icons/checkc.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-circle-info { -webkit-mask-image: url("../icons/alert.svg"); mask-image: url("../icons/alert.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-syringe { -webkit-mask-image: url("../icons/flask.svg"); mask-image: url("../icons/flask.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-clapperboard { -webkit-mask-image: url("../icons/clock.svg"); mask-image: url("../icons/clock.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-hands-praying { -webkit-mask-image: url("../icons/sun.svg"); mask-image: url("../icons/sun.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-handshake { -webkit-mask-image: url("../icons/handshake.svg"); mask-image: url("../icons/handshake.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-map { -webkit-mask-image: url("../icons/map.svg"); mask-image: url("../icons/map.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-paw { -webkit-mask-image: url("../icons/paw.svg"); mask-image: url("../icons/paw.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-pencil { -webkit-mask-image: url("../icons/pencil.svg"); mask-image: url("../icons/pencil.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-hourglass-half { -webkit-mask-image: url("../icons/clock.svg"); mask-image: url("../icons/clock.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-right-left { -webkit-mask-image: url("../icons/refresh.svg"); mask-image: url("../icons/refresh.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-users { -webkit-mask-image: url("../icons/users.svg"); mask-image: url("../icons/users.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-users-slash { -webkit-mask-image: url("../icons/users.svg"); mask-image: url("../icons/users.svg"); }
+:is(.t20tk-shell, .t20tk-chat) i.fa-wine-glass { -webkit-mask-image: url("../icons/flask.svg"); mask-image: url("../icons/flask.svg"); }
