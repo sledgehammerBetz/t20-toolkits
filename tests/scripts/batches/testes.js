@@ -92,6 +92,9 @@ export function testesBatch(context) {
       assert.strictEqual(Number(used.ativacao.custo), 1, 'o custo continua o de origem');
       const { readMessage } = await tk('core/events.js');
       assert.deepInclude(A.buildSaveRequest(readMessage(message), { targets: [] }), { key: 'fort', effect: 'parcial' });
+      // O pedido sai sozinho do cartão: apagar para não confundir o teste seguinte.
+      const request = await waitFor(() => game.messages.contents.find(m => m.flags?.[MODULE_ID]?.[A.SAVE_FLAG]?.origin === message.id), { what: 'o pedido de resistência' });
+      await ChatMessage.deleteDocuments([request.id, message.id]);
     });
 
     it('cartão do item com resistência vira pedido; quem falha leva o dano inteiro, quem passa, metade', async function () {
