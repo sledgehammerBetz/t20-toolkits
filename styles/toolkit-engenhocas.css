@@ -421,6 +421,7 @@
 .t20tk-frame .t20tk-loja-grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--t20-space-4); margin: 0 var(--t20-space-6) var(--t20-space-5); padding: 0; list-style: none; }
 .t20tk-frame .t20tk-loja-grid-cards > .t20tk-bz-empty { grid-column: 1 / -1; }
 .t20tk-frame .t20tk-loja-card { display: flex; flex-direction: column; justify-content: space-between; gap: var(--t20-space-3); min-width: 0; min-height: 88px; padding: var(--t20-space-4); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface); }
+.t20tk-frame .t20tk-loja-card { content-visibility: auto; contain-intrinsic-size: auto 212px; }
 .t20tk-frame .t20tk-loja-card:hover { border-color: var(--t20-border-strong); }
 .t20tk-frame .t20tk-loja-card.is-in { border: 2px solid var(--t20-accent); padding: var(--t20-space-4); box-shadow: 0 0 14px color-mix(in srgb, var(--t20-accent) 35%, transparent); }
 /* B7 (Figma, Etapa 4): indisponível = só o conteúdo a 55%; o motivo (cadeado + Sem dinheiro) fica a 100%. */

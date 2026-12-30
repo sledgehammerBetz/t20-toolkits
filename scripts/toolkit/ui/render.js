@@ -40,11 +40,14 @@ function keyer(root) {
 
 const summaryKey = d => (d.dataset.key ?? d.querySelector(':scope > summary')?.textContent ?? '').replace(/\d+\s*$/, '').trim();
 
+/** Fora das linhas das listas longas: medir o miolo delas obrigaria o navegador a montar as que estão fora da tela. */
+const OUTSIDE_ROWS = ':not(:is(.t20tk-bz-row, .t20tk-loja-card) *)';
+
 export function captureState(root) {
   const scroll = new Map();
   const keyOf = keyer(root);
   if (root.scrollTop || root.scrollLeft) scroll.set('', [root.scrollTop, root.scrollLeft]);
-  for (const el of root.querySelectorAll('*')) {
+  for (const el of root.querySelectorAll(OUTSIDE_ROWS)) {
     if (el.scrollTop || el.scrollLeft) scroll.set(keyOf(el), [el.scrollTop, el.scrollLeft]);
   }
   const open = new Set([...root.querySelectorAll('details[open]')].map(summaryKey));
