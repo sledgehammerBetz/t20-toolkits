@@ -820,6 +820,8 @@ async function applyCreationOnce(app) {
     tc: Number(actor.system?.dinheiro?.tc) || 0
   };
   const created = [];
+  const before = new Set(actor.items.map(i => i.id));
+  let oldRaceData = [], saved = false;
   // Os itens são juntados numa fila e criados de uma vez (uma ida ao servidor em vez de uma por item).
   // A raça é a exceção: vai antes, sozinha, porque o sistema pode perguntar atributos ao criá-la.
   const queue = [];
@@ -871,7 +873,8 @@ async function applyCreationOnce(app) {
     const race = info.race;
     const raceNotes = [];
     if (cr.race) {
-      const oldRaces = actor.items.filter(i => i.type === 'race').map(i => i.id);
+      oldRaceData = actor.items.filter(i => i.type === 'race').map(i => i.toObject());
+      const oldRaces = oldRaceData.map(d => d._id);
       const custom = race && (rules.openRaces || Object.keys(info.attrBonus).length || race.dynamic?.length);
       const [raceDoc] = await Promise.all([isCustom(cr.race) ? null : fromUuid(cr.race), oldRaces.length ? actor.deleteEmbeddedDocuments('Item', oldRaces) : null]);
       if (race?.custom) {
@@ -1026,8 +1029,10 @@ async function applyCreationOnce(app) {
     });
     const docs = slots.length ? await actor.createEmbeddedDocuments('Item', slots.map(i => datas[i])) : [];
     created.push(...docs.map(d => d.id));
-    const classItem = classSlot === null ? null : docs[slots.indexOf(classSlot)] ?? null;
-    if (ageSlot !== null) await applySmallerSize(actor, docs[slots.indexOf(ageSlot)]);
+    // O Foundry não garante a ordem do que volta: cada item é achado pelo tipo e pelo nome.
+    const madeFrom = slot => { const d = slot === null ? null : datas[slot]; return d ? docs.find(i => i.type === d.type && i.name === d.name) ?? null : null; };
+    const classItem = madeFrom(classSlot);
+    if (ageSlot !== null) await applySmallerSize(actor, madeFrom(ageSlot));
     // 8) Atributos, perícias, origem, divindade e histórico para desfazer: uma gravação só
     Object.assign(update, {
       [`flags.${MODULE_ID}.history.1`]: { cls: cls?.name ?? '', classId: classItem?.id ?? null, classCreated: true, created, creation: true, prev, trained: tr.trained, customSkills: tr.created },
@@ -1038,6 +1043,7 @@ async function applyCreationOnce(app) {
     const own = origins.filter(o => o.origin.custom).map(({ origin, S }) => ({ name: origin.name, story: S.custom?.story ?? '', benefits: customPicks(cr, S, rules).map(b => b.kind === 'unique' ? { kind: 'unique', name: b.name } : { kind: b.kind, value: b.value }), itemsNote: S.custom?.itemsNote ?? '' }));
     if (own.length) update[`flags.${MODULE_ID}.customOrigins`] = own;
     await actor.update(update);
+    saved = true;
     const raceName = race?.name ?? '';
     await postCard(actor, {
       tool: 'planner', tone: 'success', title: 'Personagem criado', subtitle: `${actor.name} · ${raceName} ${cls?.name ?? ''}`.trim(),
@@ -1049,7 +1055,16 @@ async function applyCreationOnce(app) {
     if (gainsAt(cls?.name ?? '', 1).gains.some(g => g.kind === 'spells') && (!sp.profile || sp.missing > 0)) game.t20Toolkit?.buscador?.open({ actor, closeWhenDone: true });
   } catch (error) {
     console.error('[T20 Toolkit] Criação:', error);
-    ui.notifications.error(`Não foi possível criar o personagem: ${error.message}. O que já foi aplicado continua na ficha.`);
+    if (saved) { ui.notifications.error(`O personagem foi criado, mas a última parte falhou: ${error.message}`); return; }
+    // Falhou antes de gravar o histórico: sem isto a ficha ficaria com metade dos itens, sem refazer nem desfazer.
+    const back = await (async () => {
+      const extra = actor.items.filter(i => !before.has(i.id)).map(i => i.id);
+      if (extra.length) await actor.deleteEmbeddedDocuments('Item', extra);
+      const races = oldRaceData.filter(d => !actor.items.has(d._id));
+      if (races.length) await actor.createEmbeddedDocuments('Item', races, { keepId: true });
+      return true;
+    })().catch(e => { console.error('[T20 Toolkit] Criação (voltar atrás):', e); return false; });
+    ui.notifications.error(`Não foi possível criar o personagem: ${error.message}. ${back ? 'A ficha voltou a como estava.' : 'Parte do que foi aplicado continua na ficha.'}`);
   }
 }
 

@@ -1,7 +1,6 @@
 /**
  * Leitura da ficha do Tormenta20 1.5.015.
- * Todos os campos usados aqui estão documentados em docs/REFERENCIA-DADOS-T20-1.5.015.md
- * e foram conferidos no código-fonte do sistema. Não adicione campos sem conferir.
+ * Todos os campos usados aqui foram conferidos no código-fonte do sistema. Não adicione campos sem conferir.
  */
 
 export const SPELL_TYPES = Object.freeze({ arc: 'Arcana', div: 'Divina', uni: 'Universal', eng: 'Engenhoca', sim: 'Simulacro' });
@@ -39,6 +38,25 @@ export function actorLevel(actor) {
 
 export function actorPowers(actor) {
   return [...(actor?.items ?? [])].filter(i => i.type === 'poder');
+}
+
+/**
+ * Raça da ficha, para procurar palavras nela: o texto livre (NPCs; vazio nos personagens) e o nome do item de raça.
+ */
+export function raceText(actor) {
+  return [actor?.system?.detalhes?.raca, ...[...(actor?.items ?? [])].filter(i => i.type === 'race').map(i => i.name)].filter(Boolean).join(', ');
+}
+
+/**
+ * Cria itens na ficha e equipa os que vêm com `equipado`: o sistema desequipa toda arma e todo equipamento ao criar.
+ * A ordem do que volta não é garantida pelo Foundry: procure pelo nome, tipo ou flag, nunca pela posição.
+ */
+export async function createItems(actor, items) {
+  const made = await actor.createEmbeddedDocuments('Item', items);
+  const worn = new Map(items.filter(d => d.system?.equipado).map(d => [`${d.type}|${d.name}`, d.system.equipado]));
+  const wear = made.filter(i => worn.has(`${i.type}|${i.name}`));
+  if (wear.length) await actor.updateEmbeddedDocuments('Item', wear.map(i => ({ _id: i.id, 'system.equipado': worn.get(`${i.type}|${i.name}`) })));
+  return made;
 }
 
 export function hasPower(actor, name) {

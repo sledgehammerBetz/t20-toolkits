@@ -29,6 +29,7 @@ import { REACTION_VERSIONS } from './reacoes-catalogo.js';
 import { classifyMessage } from '../core/events-rules.js';
 import { registryEntries, useState } from './registro.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { isEquipped } from '../melhorias/acessorios.js';
 
 export const SETTING_REACTIONS = 'poderesReacoes';
 export const SETTING_REACTION_TIME = 'poderesReacoesTempo';
@@ -73,7 +74,9 @@ export function actorReactions(actor) {
   const offNames = all.filter(e => e.ativo === false);
   const out = [];
   for (const item of actor?.items ?? []) {
-    if (item.type !== 'poder') continue;
+    // Item vestido (Pingente da Dor Partilhada) e consumível (runa, encanto): só os que estão na lista de reações.
+    if (item.type !== 'poder' && !(item.type === 'consumivel' || (item.type === 'equipamento' && isEquipped(item)))) continue;
+    if (item.type !== 'poder' && !named(registered, item)) continue;
     const flag = item.flags?.[MODULE_ID]?.[REACTION_FLAG];
     if (flag === false) continue;
     // Amigo Protetor fica na ficha do melhor amigo, mas reage ao dano do treinador: quem pergunta é amigo/amigo-actions.js.
@@ -385,12 +388,14 @@ export async function useReaction({ actorUuid, itemId, trigger, loss = 0, ref = 
   const entry = actorReactions(doc).find(r => r.item.id === item.id)?.entry;
   if (!entry) throw new Error(`Reação: ${item.name} não reage a isso.`);
   if (entry.limite) {
-    const r = await spendActorUse(doc, `reg-${entry.id}`, limitOf(doc, item, entry));
-    if (!r.ok) { ui.notifications?.warn?.(`${item.name}: sem usos.`); return { used: false }; }
+    // Só confere aqui; o uso conta depois da rolagem, para não perdê-lo ao fechar a janela.
+    const limite = limitOf(doc, item, entry);
+    if (usesUsed(doc, `reg-${entry.id}`, limite.per) >= limite.max) { ui.notifications?.warn?.(`${item.name}: sem usos.`); return { used: false }; }
   }
   const hasOptions = !!item.validOnUseEffects?.length || !!item.system?.rolls?.length;
   const message = await item.roll({ configureDialog: dialog && hasOptions });
   if (!message) return { used: false };
+  if (entry.limite) await spendActorUse(doc, `reg-${entry.id}`, limitOf(doc, item, entry));
   let reduced = 0;
   // Manobras Defensivas, Intimidar a Morte: o dano cai no resultado do teste, rolado agora com o cartão do sistema.
   const skill = reductionSkill(entry.reacao.reduzir);

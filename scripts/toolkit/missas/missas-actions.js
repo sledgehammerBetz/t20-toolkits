@@ -166,7 +166,7 @@ function effectsFor(person, plan, info, ctx) {
           [EFFECT_FLAG]: {
             id: b.id, name: m.name, celebrant: info.actor.name, celebrantUuid: info.actor.uuid, dia: info.dia, factor: plan.factor,
             uses: b.uses, usesMax: b.uses, power: power ? { name: power.name, uuid: power.uuid, img: power.img } : null,
-            temp: { pv: 0, pm: 0 }, message: ctx.messageId ?? null
+            temp: { pv: 0, pm: 0 }, ref: ctx.ref
           }
         }
       }
@@ -176,10 +176,12 @@ function effectsFor(person, plan, info, ctx) {
 }
 
 /** Mestre: aplica o plano nos participantes. Devolve [{ uuid, name, effects: [ids], pv, pm, skipped }]. */
-async function applyPlan({ celebrant, missas, participants, cathedral, cajado, incenso, power, img, attr }, user) {
+async function applyPlan({ celebrant, missas, participants, cathedral, cajado, incenso, power, img, attr, ref = null }, user) {
   const actor = await actorFrom(celebrant);
   if (!actor) throw new Error('Celebrante não encontrado.');
   if (!user?.isGM && !actor.testUserPermission?.(user, 'OWNER')) throw new Error(`Você não controla ${actor.name}.`);
+  // Missa que esperou na fila e foi desfeita antes de o mestre entrar.
+  if (ref && game.messages.some(m => { const c = m.flags?.[MODULE_ID]?.[CARD_FLAG]; return c?.ref === ref && c.done; })) return { applied: [], undone: true };
   const info = await celebrantInfo(actor, { all: !!user?.isGM && !!power?.all, attr });
   const people = [];
   for (const uuid of participants ?? []) {
@@ -188,7 +190,7 @@ async function applyPlan({ celebrant, missas, participants, cathedral, cajado, i
   }
   const plan = buildPlan(info, { missas, participants: people, cathedral, cajado, incenso, power: power?.id ?? null });
   if (!plan.ok) throw new Error(plan.problems.join(' '));
-  const ctx = { img: img || 'systems/tormenta20/icons/classes/clerigo.webp', power: info.granted.find(g => g.id === power?.id) ?? null };
+  const ctx = { img: img || 'systems/tormenta20/icons/classes/clerigo.webp', power: info.granted.find(g => g.id === power?.id) ?? null, ref };
   const out = [];
   for (const person of plan.people) {
     const target = people.find(p => p.uuid === person.id)?.actor;
@@ -225,7 +227,7 @@ export async function celebrate(actor, o = {}) {
   const costTC = charge ? toTC(plan.cost) : 0;
   if (costTC && !canAfford(actor, costTC)) throw new Error(`${actor.name} não tem T$ ${plan.cost} para os materiais da Missa.`);
   const payload = {
-    celebrant: actor.uuid, missas: plan.missas.map(b => b.id), participants: people.map(p => p.uuid),
+    ref: foundry.utils.randomID(), celebrant: actor.uuid, missas: plan.missas.map(b => b.id), participants: people.map(p => p.uuid),
     cathedral: !!o.cathedral, cajado: !!o.cajado, incenso: !!o.incenso, attr: info.attr,
     power: o.power ? { id: o.power, all: !!o.all } : (o.all ? { all: true } : null),
     img: actorPowers(actor).find(p => isMissaPower(p.name))?.img ?? ''
@@ -269,7 +271,7 @@ async function postMissaCard(actor, plan, result, { costTC, queued, payload, inf
       tool: 'missas', title: `Missa de ${actor.name}`, subtitle: queued ? 'Na fila: o mestre aplica quando entrar.' : `${applied.length} participante${applied.length === 1 ? '' : 's'}`,
       tone: queued ? 'warning' : 'success', rows, items, itemsTitle: 'Participantes', note: notes.join(' '), html
     }),
-    flags: { [MODULE_ID]: { [CARD_FLAG]: { celebrant: actor.uuid, costTC, applied: applied.map(p => ({ uuid: p.uuid, name: p.name, effects: p.effects })), queued: !!queued, done: null, power: payload.power?.id ? payload.power.id : null } } }
+    flags: { [MODULE_ID]: { [CARD_FLAG]: { ref: payload.ref, celebrant: actor.uuid, costTC, applied: applied.map(p => ({ uuid: p.uuid, name: p.name, effects: p.effects })), queued: !!queued, done: null, power: payload.power?.id ? payload.power.id : null } } }
   });
 }
 
@@ -285,8 +287,8 @@ async function undoCard({ messageId }, user) {
   for (const p of card.applied ?? []) {
     const a = await actorFrom(p.uuid);
     if (!a) continue;
-    // Os efeitos daquele cartão (ou, na fila, os da mesma celebração pelo dia e celebrante).
-    const ids = (p.effects ?? []).filter(id => a.effects.has(id));
+    // Os efeitos daquele cartão. Missa que passou pela fila não tem os ids no cartão: valem os que levam a mesma referência.
+    const ids = [...a.effects].filter(e => (p.effects ?? []).includes(e.id) || (card.ref && e.flags?.[MODULE_ID]?.[EFFECT_FLAG]?.ref === card.ref)).map(e => e.id);
     if (ids.length) { await a.deleteEmbeddedDocuments('ActiveEffect', ids); removed += ids.length; }
   }
   if (card.costTC && celebrant) await receive(celebrant, card.costTC, { announced: true });

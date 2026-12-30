@@ -12,7 +12,7 @@
  */
 import { saveBonuses } from '../melhorias/ativacoes-rules.js';
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower, messageItem, plainText } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, messageItem, plainText, raceText } from '../core/t20.js';
 import { classifyMessage } from '../core/events-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
@@ -58,12 +58,12 @@ const tormentaCount = actor => powers(actor).filter(p => fold(p.system?.subtipo)
 /** Lefeu, lefou e aberrantes: imunes ao dano extra da matéria vermelha (JdA p. 167). */
 export function isAberrant(actor) {
   if (!actor) return false;
-  const names = [actor.name, actor.system?.detalhes?.raca, ...[...(actor.items ?? [])].filter(i => i.type === 'raca' || /imunidades aberrantes/.test(fold(i.name))).map(i => i.name)];
+  const names = [actor.name, raceText(actor), ...[...(actor.items ?? [])].filter(i => /imunidades aberrantes/.test(fold(i.name))).map(i => i.name)];
   return names.some(n => /\b(?:lefeu|lefou|aberrantes?)\b/.test(fold(n)));
 }
 
 /** Lefeu de verdade, sem os lefou: só eles ignoram a chance de falha da matéria vermelha e perdem as imunidades para o aço-rubi. */
-export const isLefeu = actor => isAberrant(actor) && ![actor.name, actor.system?.detalhes?.raca, ...[...(actor.items ?? [])].filter(i => i.type === 'raca').map(i => i.name)].some(n => /\blefou\b/.test(fold(n)));
+export const isLefeu = actor => isAberrant(actor) && ![actor.name, raceText(actor)].some(n => /\blefou\b/.test(fold(n)));
 
 const manualOf = actor => actor?.flags?.[MODULE_ID]?.[DEFENSES_FLAG] ?? {};
 
@@ -100,7 +100,9 @@ export function defensesOf(actor) {
 /* ---------- dados do ataque na rolagem ---------- */
 
 const IGNORES_ALL = /^(?:rompedor da realidade|a espada-deus)$/;
-const SMELL = i => ['poder', 'raca'].includes(i.type) && (fold(i.name) === 'faro' || (i.type === 'raca' && /\bfaro\b/.test(fold(plainText(i.system?.description?.value)))));
+/** Dá faro: o poder Faro, a raça ou a habilidade racial que o traz no texto (Sentidos Selvagens, Sentidos de Predador, tipo Animal). */
+const SMELL = i => (i.type === 'poder' && fold(i.name) === 'faro')
+  || ((i.type === 'race' || (i.type === 'poder' && ['racial', 'ability'].includes(i.system?.tipo))) && /\bfaro\b/.test(fold(plainText(i.system?.description?.value))));
 
 /** O que o ataque tem de especial: { mágico, camuflagem ignorada, crítico contra lefeu... }. */
 export function attackContext(actor, item, message = null) {

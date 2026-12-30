@@ -310,7 +310,7 @@
 /* Equipamento inicial: cada vaga é um cartão curto; as opções abrem no painel da direita */
 .t20tk-gear-cards > li.t20tk-gear-card { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--t20-space-3); padding: var(--t20-space-2) var(--t20-space-3); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface-alt); }
 .t20tk-gear-card > span { display: flex; flex-direction: column; min-width: 0; }
-.t20tk-gear-card small { color: var(--t20-text-muted); font-size: var(--t20-fs-xs); }
+.t20tk-gear-card small { color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); }
 .t20tk-gear-card b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t20tk-gear-card em { font-style: normal; font-size: var(--t20-fs-xs); }
 .t20tk-gear-card.is-done, .t20tk-gear-card.is-fixed { border-left: 3px solid var(--t20-success); }
