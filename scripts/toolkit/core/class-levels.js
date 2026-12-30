@@ -81,7 +81,9 @@ export const GRANTED_ABILITIES = Object.freeze({
   'cavaleiro bandido': ['Ataque Furtivo'],             // HA p. 62, como ladino do nível de cavaleiro
   escriba: ['Lendas e Histórias'],                     // origem, HA p. 47
   'presenca majestosa': ['Presença Aristocrática'],    // DB #220 p. 74
-  'conexao feerica (marca)': ['Empatia Selvagem']      // HA p. 144
+  'conexao feerica (marca)': ['Empatia Selvagem'],     // HA p. 144
+  'ginete altivo': ['Ginete'],                         // concedido de Hippion: conta como Ginete para pré-requisitos
+  'ladainha de combate': ['Aura Sagrada']              // Santo, HA: conta como Aura Sagrada para pré-requisitos
 });
 
 export const sourceFor = name => CROSS_CLASS_SOURCES[fold(name)] ?? null;

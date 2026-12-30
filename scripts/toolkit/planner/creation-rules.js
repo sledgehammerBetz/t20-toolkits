@@ -6,6 +6,7 @@
  * - Origem: 2 benefícios da lista (perícias e/ou poderes).
  */
 import { fold } from '../core/t20.js';
+import { splitPrerequisites, parseAttribute } from '../core/prerequisites.js';
 
 export const ATTRS = Object.freeze(['for', 'des', 'con', 'int', 'sab', 'car']);
 export const ATTR_LABELS = Object.freeze({ for: 'Força', des: 'Destreza', con: 'Constituição', int: 'Inteligência', sab: 'Sabedoria', car: 'Carisma' });
@@ -44,10 +45,9 @@ export function validatePoints(base, budget = POINT_BUDGET) {
  */
 export function attributeRequirements(text) {
   const out = [];
-  for (const piece of String(text ?? '').split(/,|\se\s(?=[A-ZÁÉÍÓÚ0-9])/).map(s => s.trim()).filter(Boolean)) {
-    if (/\sou\s/i.test(piece)) continue;
-    const m = fold(piece).match(/^(for|des|con|int|sab|car)\s*(-?\d+)$/);
-    if (m) out.push({ attr: m[1], min: Number(m[2]) });
+  for (const piece of splitPrerequisites(text)) {
+    const a = piece.alts.length === 1 ? parseAttribute(piece.text) : null;
+    if (a?.min !== undefined) out.push(a);
   }
   return out;
 }
@@ -58,10 +58,9 @@ export function attributeRequirements(text) {
  */
 export function attributeChoices(text) {
   const out = [];
-  String(text ?? '').split(/,|\se\s(?=[A-ZÁÉÍÓÚ0-9])/).map(s => s.trim()).filter(Boolean).forEach((piece, i) => {
-    if (!/\sou\s/i.test(piece)) return;
-    const alts = piece.split(/\s+ou\s+/i).map(s => fold(s).trim().match(/^(for|des|con|int|sab|car)\s*(-?\d+)$/));
-    if (alts.every(Boolean)) out.push({ i, text: piece, alts: alts.map(m => ({ attr: m[1], min: Number(m[2]) })) });
+  splitPrerequisites(text).forEach((piece, i) => {
+    const alts = piece.alts.map(parseAttribute);
+    if (alts.length > 1 && alts.every(a => a?.min !== undefined)) out.push({ i, text: piece.text, alts });
   });
   return out;
 }

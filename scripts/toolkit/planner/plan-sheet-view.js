@@ -9,7 +9,8 @@ import { getTableRules } from '../core/table-rules.js';
 import { ico } from '../ui/frame.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { TIERS } from '../momentos/momentos-rules.js';
-import { gainsAt, buildTimeline, evaluatePower, missingParts } from './planner-rules.js';
+import { gainsAt, buildTimeline, evaluatePower, missingParts, powerForPart } from './planner-rules.js';
+import { parseAttribute } from '../core/prerequisites.js';
 import { viaSlots } from './cross-class.js';
 import { aumentoAttr, aumentoBloqueio, levelUnmet, tierOf } from './level-view.js';
 import { planFlag, draftUpdate, flushDraft } from './plan-draft.js';
@@ -283,10 +284,10 @@ export function tracePath(app, power, level) {
     const ctx = app.prereqContext(level), { fixed, fixable } = missingParts(evaluatePower(p, ctx), ctx.attributes);
     for (const x of fixed) notes.push(`${p.name} pede ${x.text}.`);
     for (const x of fixable) {
-      const m = fold(x.text).match(/^(for|des|con|int|sab|car)\s*(-?\d+)$/), dep = app.index.powers.find(q => q.key === fold(x.text));
+      const m = parseAttribute(x.text), dep = m ? null : powerForPart(app.index.powers, x.text, ctx.ownClasses);
       if (m) {
-        const up = app.index.powers.find(q => aumentoAttr(q.name) === m[1]);
-        for (let n = (Number(ctx.attributes[m[1]]) || 0) + (attrsDone[m[1]] ?? 0); up && n < Number(m[2]); n++) { put(up); attrsDone[m[1]] = (attrsDone[m[1]] ?? 0) + 1; }
+        const up = app.index.powers.find(q => aumentoAttr(q.name) === m.attr);
+        for (let n = (Number(ctx.attributes[m.attr]) || 0) + (attrsDone[m.attr] ?? 0); up && n < m.min; n++) { put(up); attrsDone[m.attr] = (attrsDone[m.attr] ?? 0) + 1; }
       } else if (dep) { walk(dep); if (!steps.some(s => s.power.uuid === dep.uuid)) put(dep); } else notes.push(`Falta cumprir por fora do plano: ${x.text}.`);
     }
   };
