@@ -17,6 +17,17 @@ export function criacaoBatch(context) {
       assert.isEmpty(O.originSpells(text('ou')));
     });
 
+    it('Futura Lenda: só poderes da própria classe; Estudante da Academia escolhe magia', async () => {
+      const O = await tk('planner/origins.js'), C = await tk('planner/cross-class.js');
+      const p = (subtipo, key = 'x') => ({ tipo: 'classe', subtipo, key });
+      assert.isTrue(C.ownClassPower('Guerreiro', p('guerreiro')));
+      assert.isTrue(C.ownClassPower('Guerreiro', p('geral', 'aumento de atributo (forca)')));
+      assert.isFalse(C.ownClassPower('Guerreiro', p('mago')));
+      assert.isFalse(C.ownClassPower('Guerreiro', { tipo: 'geral', subtipo: 'combate', key: 'x' }));
+      assert.isTrue(O.hasOriginSpell({ origin: 'Soldado', extraOrigins: { 1: { origin: 'Estudante da Academia' } } }));
+      assert.isFalse(O.hasOriginSpell({ origin: 'Futura Lenda' }));
+    });
+
     it('Cosmopolita e Estandarte Vivo escolhem o poder na criação; Samurai recebe o Código', async () => {
       const O = await tk('planner/origins.js'), R = await tk('planner/race-choices.js'), P = await tk('planner/planner-rules.js');
       const pool = name => R.powerGroupFilter(O.ORIGIN_POWER_CHOICE[name]);

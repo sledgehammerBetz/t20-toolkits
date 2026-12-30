@@ -18,12 +18,12 @@ import { planFlag, draftUpdate } from './plan-draft.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { ATTRS, ATTR_LABELS, POINT_COST, stepPoint, validatePoints, spendTarget, parseClassSkills, skillKeyFor, intBonusSkills, attributeRequirements, attributeChoices, attributeFloors, applyFloors } from './creation-rules.js';
-import { originPowerData, originSpells, ORIGIN_POWER_CHOICE, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
+import { originPowerData, originSpells, ORIGIN_POWER_CHOICE, ORIGIN_EXTRA_POWER, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
 import { ORIGIN_ITEMS, originItemChoices, weaponOptions, findGear } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, evaluatePower, prerequisiteText } from './planner-rules.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
-import { viaFlag } from './cross-class.js';
+import { viaFlag, ownClassPower } from './cross-class.js';
 import { extraIssues, queueStartingGear, queueCreationSpells, leftoverCoins } from './creation-extras.js';
 import { startingMoney } from './starting-gear.js';
 import { formatTC } from '../core/wallet.js';
@@ -165,7 +165,9 @@ export function fxUuids(idx, cr, rules = getTableRules(), info = raceInfo(idx, c
     if (o.custom) { customPicks(cr, S, rules).filter(b => b.kind === 'power').forEach(b => out.push(b.value)); continue; }
     if (o.fixed) { const pw = idx.powers.find(x => x.tipo === 'origem' && x.key === fold(o.fixed.power)); if (pw) out.push(pw.uuid); }
     S.picks.filter(x => x.startsWith('power:')).forEach(x => out.push(x.slice(6)));
-    if (S.choice) out.push(S.choice);
+    if (S.choice && ORIGIN_POWER_CHOICE[S.origin] !== 'spell') out.push(S.choice);
+    const extra = ORIGIN_EXTRA_POWER[S.origin] && idx.powers.find(x => x.tipo === 'origem' && x.key === fold(ORIGIN_EXTRA_POWER[S.origin]));
+    if (extra) out.push(extra.uuid);
   }
   for (const u of [cr.path, cr.godPower, cr.godPower2, cr.complicationPower, cr.agePower]) if (u) out.push(u);
   return [...new Set(out.filter(Boolean))];
@@ -696,7 +698,13 @@ export function creationIssues(app, cr) {
       continue;
     }
     if (!o?.special && !o?.fixed && S.picks.length !== need) push('origin', `${need} benefício(s) de ${label}`);
-    if (ORIGIN_POWER_CHOICE[S.origin] && !S.choice) push('origin', `poder de ${label}`);
+    const originPool = ORIGIN_POWER_CHOICE[S.origin];
+    if (originPool && !S.choice) push('origin', `${originPool === 'spell' ? 'magia' : 'poder'} de ${label}`);
+    else if (originPool === 'classePropria') {
+      // A classe pode ter sido trocada depois da escolha.
+      const cls = idx.classes.find(c => c.uuid === cr.cls), p = idx.powerByUuid.get(S.choice);
+      if (cls && p && !ownClassPower(cls.name, p)) push('origin', `${label}: ${p.name} não é poder de ${cls.name}, escolha outro`);
+    }
     if (originItemChoices(S.origin).some(e => !S.items?.[e.id])) push('origin', `itens de ${label}`);
     if (S.picks.some(x => x.startsWith('generic:')) && !S.choice) push('origin', `poder de ${label}`);
   }
@@ -942,7 +950,9 @@ async function applyCreationOnce(app) {
         const power = idx.powers.find(x => x.tipo === 'origem' && x.key === fold(origin.fixed.power));
         if (power) queueFrom(power.uuid);
         else if (origin.text) queueData(originPowerData(origin));
-        if (ORIGIN_POWER_CHOICE[origin.name] && S.choice) queueFrom(S.choice);
+        const extra = ORIGIN_EXTRA_POWER[origin.name] && idx.powers.find(x => x.tipo === 'origem' && x.key === fold(ORIGIN_EXTRA_POWER[origin.name]));
+        if (extra) queueFrom(extra.uuid);
+        if (ORIGIN_POWER_CHOICE[origin.name] && S.choice) queueFrom(S.choice, ORIGIN_POWER_CHOICE[origin.name] === 'spell' ? { flags: { [MODULE_ID]: { learnedBy: 'poder' } } } : undefined);
         // Magias que o poder ensina: não são de classe, então não contam no limite do Buscador.
         for (const u of originSpells(power?.description)) queueFrom(u, { flags: { [MODULE_ID]: { learnedBy: 'poder' } } });
         continue;
