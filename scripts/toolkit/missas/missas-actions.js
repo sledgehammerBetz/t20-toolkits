@@ -13,7 +13,7 @@
  * Jogador sem mestre conectado: a celebração entra na fila de pedidos do mestre.
  */
 import { MODULE_ID } from '../../constants.js';
-import { setting } from '../core/util.js';
+import { setting, serialQueue } from '../core/util.js';
 import { escapeHtml, actorLevel, actorClasses, actorPowers, fold } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall, QueuedRequest } from '../core/socket.js';
 import { hookName, emitter } from '../core/events-rules.js';
@@ -39,6 +39,8 @@ const QUIET = { t20tkUndo: true };         // sem o cartão de PV/PM da Mesa
 
 const log = error => console.error('[T20 Toolkit] Missas:', error);
 const emit = emitter(log);
+// Dois cliques em Desfazer não devolvem o dinheiro duas vezes.
+const undoing = serialQueue();
 const num = v => Number(v) || 0;
 
 /* ---------- configurações ---------- */
@@ -432,7 +434,7 @@ export function installMissas() {
   allowQueue('missas.aplicar', 'Efeitos de Missa');
   registerUseGate('missas', gate);
   registerGmAction('missas.aplicar', (payload, user) => applyPlan(payload, user));
-  registerGmAction('missas.desfazer', (payload, user) => undoCard(payload, user));
+  registerGmAction('missas.desfazer', (payload, user) => undoing(payload?.messageId, () => undoCard(payload ?? {}, user)));
   registerGmAction('missas.superar', async ({ messageId, roll, from, d6 }, user) => {
     const message = game.messages.get(messageId);
     if (!message) throw new Error('Mensagem não encontrada.');
