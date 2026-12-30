@@ -93,6 +93,10 @@ export function buscadorBatch(context) {
       app.element.querySelector('.t20tk-cn-spell').click();
       await waitFor(() => app.element.querySelector('.t20tk-cn-spellcard'), { what: 'a carta da magia' });
       assert.isAbove(app.element.querySelectorAll('.t20tk-cn-group').length, 0, 'a lista vem em grupos');
+      const row = app.element.querySelector('.t20tk-cn-spell.is-selected');
+      const { img } = await fromUuid(row.dataset.uuid);
+      assert.equal(row.querySelector('.t20tk-cn-tile img')?.getAttribute('src'), img, 'a linha mostra a imagem da magia');
+      assert.equal(app.element.querySelector('.t20tk-cn-art img')?.getAttribute('src'), img, 'a carta mostra a imagem da magia');
       await app.close();
     });
 

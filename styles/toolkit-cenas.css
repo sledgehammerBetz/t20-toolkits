@@ -294,6 +294,8 @@
 .t20tk-cn .t20tk-cn-spell.is-selected { --t20-text-secondary: var(--t20-text-primary); border-color: var(--t20-accent); border-left-color: var(--t20-school); background: var(--t20-bg-selected); box-shadow: 0 0 0 1px var(--t20-accent); }
 .t20tk-cn .t20tk-cn-tile { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--t20-radius); background: var(--t20-school); color: var(--t20-on-school); }
 .t20tk-cn .t20tk-cn-tile .t20tk-ico { width: calc(17px * var(--t20tk-ui-scale, 1)); height: calc(17px * var(--t20tk-ui-scale, 1)); }
+.t20tk-cn .t20tk-cn-tile:has(> img) { width: 42px; height: 42px; overflow: hidden; }
+.t20tk-cn :is(.t20tk-cn-tile, .t20tk-cn-art) > img { display: block; width: 100%; height: 100%; border: 0; object-fit: cover; }
 .t20tk-cn .t20tk-cn-spell-text { display: flex; flex-direction: column; min-width: 0; }
 .t20tk-cn .t20tk-cn-spell-text b { overflow-wrap: anywhere; }
 .t20tk-cn .t20tk-cn-spell-text > small { color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); }
@@ -314,6 +316,7 @@
 
 .t20tk-cn .t20tk-cn-spellcard { flex: 0 0 auto; overflow: hidden; border: 2px solid var(--t20-school); border-radius: var(--t20-radius-l); background: var(--t20-bg-window); font-size: var(--t20-fs-md); }
 .t20tk-cn .t20tk-cn-spellcard > header { position: relative; display: flex; align-items: center; gap: var(--t20-space-4); padding: var(--t20-space-4) var(--t20-space-5); background: var(--t20-school); color: var(--t20-on-school); }
+.t20tk-cn .t20tk-cn-art { flex: 0 0 62px; height: 62px; overflow: hidden; border: 2px solid currentColor; border-radius: var(--t20-radius); }
 .t20tk-cn .t20tk-cn-ring { display: flex; flex: 0 0 62px; flex-direction: column; align-items: center; justify-content: center; height: 62px; border: 2px solid currentColor; border-radius: 50%; line-height: 1.2; }
 .t20tk-cn .t20tk-cn-ring b { font-family: var(--t20-font-head); font-size: var(--t20-fs-xl); }
 .t20tk-cn .t20tk-cn-ring small { font-size: var(--t20-fs-3xs); font-weight: 700; text-transform: uppercase; }
