@@ -380,14 +380,19 @@ export function criacaoBatch(context) {
       const { applyCreation } = await tk('planner/creation-view.js');
       const orig = foundry.applications.api.DialogV2.confirm;
       foundry.applications.api.DialogV2.confirm = async () => true;
-      try { await applyCreation(app); } finally { foundry.applications.api.DialogV2.confirm = orig; }
+      const T = await tk('core/table-rules.js'), rules = game.settings.get('t20-toolkit', T.TABLE_RULES_SETTING);
+      await T.setTableRules({ complications: true });
+      try { await applyCreation(app); } finally {
+        foundry.applications.api.DialogV2.confirm = orig;
+        await game.settings.set('t20-toolkit', T.TABLE_RULES_SETTING, rules);
+      }
       const race = actor.items.find(i => i.type === 'race');
       assert.equal(race?.name, 'Povo das Marés');
       assert.equal(actor.system.atributos.des.racial, 2);
       assert.includeMembers(actor.items.map(i => i.name), ['Respirar na Água', 'Bênção das Ondas', 'Arpão de osso']);
       assert.equal(actor.system.detalhes.divindade, 'Ondina');
       assert.include(actor.items.map(i => i.name), 'Sorte de Marinheiro', 'o poder extra da complicação, próprio');
-      if ((await tk('core/table-rules.js')).getTableRules().complications) assert.include(actor.items.map(i => i.name), 'Medo do Mar Aberto');
+      assert.include(actor.items.map(i => i.name), 'Medo do Mar Aberto');
     });
   });
 }

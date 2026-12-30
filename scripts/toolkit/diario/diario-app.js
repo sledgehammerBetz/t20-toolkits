@@ -25,7 +25,7 @@ export class DiarioApp extends ApplicationV2 {
     id: ID, classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-diario-app'], tag: 'section',
     window: { title: 'Diário da campanha', icon: 'fa-solid fa-pencil', resizable: true }, position: { width: 1200, height: 840 },
     actions: {
-      tab: DiarioApp.#onTab, session: DiarioApp.#onSession, person: DiarioApp.#onPerson, start: DiarioApp.#onStart, write: DiarioApp.#onWrite, details: DiarioApp.#onDetails,
+      openTab: DiarioApp.#onTab, session: DiarioApp.#onSession, person: DiarioApp.#onPerson, start: DiarioApp.#onStart, write: DiarioApp.#onWrite, details: DiarioApp.#onDetails,
       chat: DiarioApp.#onChat, newTodo: DiarioApp.#onNewTodo, dropTodo: DiarioApp.#onDropTodo, newPerson: DiarioApp.#onNewPerson, editPerson: DiarioApp.#onEditPerson, dropPerson: DiarioApp.#onDropPerson,
       t20nav: onNavigate, theme: onTheme
     }
@@ -38,7 +38,7 @@ export class DiarioApp extends ApplicationV2 {
   async _renderHTML() {
     const gm = !!game.user?.isGM, d = readDiary(), todo = visibleTodo(d, gm), people = visiblePeople(d, gm);
     const view = this.ui.tab === 'pessoas' ? this.#people(d, gm, people, todo) : this.#sessions(d, gm, todo);
-    const tabs = `<div class="t20tk-es-tabs t20tk-vg-tabs" role="tablist">${TABS.map(([id, label, icon]) => `<button type="button" role="tab" data-action="tab" data-tab="${id}" aria-pressed="${this.ui.tab === id}" aria-selected="${this.ui.tab === id}">${ico(icon)}${label}</button>`).join('')}</div>`;
+    const tabs = `<div class="t20tk-es-tabs t20tk-vg-tabs" role="tablist">${TABS.map(([id, label, icon]) => `<button type="button" role="tab" data-action="openTab" data-tab="${id}" aria-pressed="${this.ui.tab === id}" aria-selected="${this.ui.tab === id}">${ico(icon)}${label}</button>`).join('')}</div>`;
     const body = `<div class="t20tk-cn-body">${tabs}${view.main}</div>`;
     return toolFrame({
       tool: 'diario', extra: 't20tk-eng t20tk-cn t20tk-diario', actor: false, title: getGroup().name, subtitle: 'O que aconteceu em cada sessão, quem o grupo conheceu e o que ainda falta fazer.',

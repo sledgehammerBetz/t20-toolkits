@@ -94,8 +94,10 @@ export function isCriticalRoll(roll) {
 
 /* ---------- Estudar o Adversário ---------- */
 
-/** O ataque errou? Só decide com o total e a Defesa conhecidos. */
-export function missed(total, defesa) {
+/** O ataque errou? Só decide com o total e a Defesa conhecidos, ou com 20 e 1 natural (acerto e erro automáticos). */
+export function missed(total, defesa, natural = null) {
+  if (Number(natural) === 20) return false;
+  if (natural !== null && Number(natural) === 1) return true;
   const t = Number(total), d = Number(defesa);
   if (!Number.isFinite(t) || !Number.isFinite(d) || d <= 0) return null;
   return t < d;

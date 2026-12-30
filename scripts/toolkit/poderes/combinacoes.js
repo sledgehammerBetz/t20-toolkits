@@ -12,6 +12,7 @@ import { MODULE_ID } from '../../constants.js';
 import { attackRoll } from '../core/util.js';
 import { escapeHtml, hasPower, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
+import { d20Info } from '../core/events-rules.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { missed, freshState } from './poderes-rules.js';
 import { enabled, sceneKey, roundInfo, userTargets } from './poderes-actions.js';
@@ -136,7 +137,7 @@ export async function afterCombo(actor, message, { targets = userTargets() } = {
     return [[c.power, 'sem um alvo selecionado: a contagem não mudou.']];
   }
   const t = targets[0];
-  const miss = missed(roll.total, t.defesa);
+  const miss = missed(roll.total, t.defesa, d20Info(roll)?.natural ?? null);
   if (miss === null) {
     await writeCombo(actor, s);
     return [[c.power, `não deu para ler a Defesa de ${t.name}: a contagem não mudou.`]];

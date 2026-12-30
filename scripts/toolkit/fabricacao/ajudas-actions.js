@@ -4,7 +4,7 @@ import { escapeHtml, fold, hasPower, actorPowers } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { getSpellIndex } from '../core/spell-index.js';
 import { getTableRules } from '../core/table-rules.js';
-import { formatTC, toTC, pay, canAfford } from '../core/wallet.js';
+import { formatTC, toTC, pay, receive, canAfford } from '../core/wallet.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
 import { applyTimedEffect } from '../condicoes/condicoes-actions.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
@@ -234,20 +234,27 @@ const partnerOf = actor => { const w = weddingOf(actor); return w ? fromUuidSync
 
 /** Casa dois personagens: T$ 150 por pessoa, reserva conjunta de 3 PM. */
 async function marry(actor) {
-  const list = (game.actors ?? []).filter(a => a.type === 'character' && a.id !== actor.id).map(a => [a.uuid, a.name]);
-  if (!list.length) { ui.notifications.warn('Não há outro personagem para casar.'); return null; }
+  const list = (game.actors ?? []).filter(a => a.type === 'character' && a.id !== actor.id && !partnerOf(a)).map(a => [a.uuid, a.name]);
+  if (!list.length) { ui.notifications.warn('Não há outro personagem solteiro para casar.'); return null; }
   const r = await ask('Casamento', `<p>T$ 150 por pessoa. O casal ganha uma reserva conjunta de ${WEDDING_PM} PM.</p><label class="t20tk-pl-field">Com <select name="uuid">${options(list)}</select></label><label class="t20tk-bz-check"><input type="checkbox" name="both"> ${escapeHtml(actor.name)} paga pelos dois</label>`, 'Casar');
-  if (!r || !(await charge(actor, r.both ? 300 : 150, 'o casamento'))) return null;
-  await gmCall('fabricacao.casar', { a: actor.uuid, b: r.uuid, pay: !r.both });
-  return postCard(actor, { tool: 'fabricacao', tone: 'success', title: 'Casamento', subtitle: `${actor.name} e ${list.find(([u]) => u === r.uuid)[1]}`, rows: [['Reserva conjunta', `${WEDDING_PM} PM`]], note: 'Só em alcance curto um do outro. Volta com o descanso de qualquer um dos dois (Deuses de Arton p. 54).' });
+  if (!r) return null;
+  const price = r.both ? 300 : 150;
+  if (!(await charge(actor, price, 'o casamento'))) return null;
+  let done;
+  try { done = await gmCall('fabricacao.casar', { a: actor.uuid, b: r.uuid, pay: !r.both }); }
+  catch (error) { await receive(actor, toTC(price)); throw error; }   // sem mestre conectado: o dinheiro volta
+  return postCard(actor, { tool: 'fabricacao', tone: 'success', title: 'Casamento', subtitle: `${actor.name} e ${list.find(([u]) => u === r.uuid)[1]}`, rows: [['Reserva conjunta', `${WEDDING_PM} PM`], ['Falta pagar', done?.paid === false ? `T$ 150 de ${list.find(([u]) => u === r.uuid)[1]}, na ficha dele(a)` : '']], note: 'Só em alcance curto um do outro. Volta com o descanso de qualquer um dos dois (Deuses de Arton p. 54).' });
 }
 async function marryNow({ a, b, pay: payB }, user) {
   const one = await fromUuid(a), two = await fromUuid(b);
   if (!one || !two || !(user?.isGM || one.testUserPermission?.(user, 'OWNER'))) throw new Error('Personagem não encontrado.');
-  if (payB && !(await pay(two, toTC(150)))) ui.notifications.warn(`${two.name} não tinha T$ 150.`);
+  const taken = [one, two].find(partnerOf);
+  if (taken) throw new Error(`${taken.name} já tem um casamento.`);
+  // Só cobra da outra ficha quando quem pediu também a controla; senão o cartão lembra de combinar.
+  const paid = !payB || ((user?.isGM || two.testUserPermission?.(user, 'OWNER')) && await pay(two, toTC(150)));
   await one.update({ [`flags.${MODULE_ID}.${WEDDING_FLAG}`]: { uuid: two.uuid, pm: WEDDING_PM } });
   await two.update({ [`flags.${MODULE_ID}.${WEDDING_FLAG}`]: { uuid: one.uuid, pm: WEDDING_PM } });
-  return true;
+  return { paid: !!paid };
 }
 /** Muda a reserva nas duas fichas. `n` negativo gasta e devolve esses PM ao mana de quem usa. */
 async function weddingNow({ uuid, n }, user) {

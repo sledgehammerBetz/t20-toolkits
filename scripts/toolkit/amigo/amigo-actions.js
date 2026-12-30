@@ -9,7 +9,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { setting } from '../core/util.js';
-import { actorClasses, actorLevel, actorPowers, escapeHtml, fold, hasPower } from '../core/t20.js';
+import { actorClasses, actorLevel, actorPowers, createItems, escapeHtml, fold, hasPower } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { spendActorUse, usesLeft } from '../core/events.js';
 import { gmCall, isActiveGM, registerClientAction, registerGmAction, sendToUsers } from '../core/socket.js';
@@ -170,9 +170,9 @@ export async function learnTrick(friend, id, { choice = null, force = false } = 
   choice ??= await askChoice(trick);
   if (!choice) return null;
   const walk = num(friend.system?.attributes?.movement?.walk?.value) || 12;
-  const made = await friend.createEmbeddedDocuments('Item', await trickItems(trick, choice, walk));
+  const made = await createItems(friend, await trickItems(trick, choice, walk));
   if (id === 'amigao') await friend.update({ prototypeToken: { width: TOKEN_SIZE.eno, height: TOKEN_SIZE.eno } });
-  return made[0];
+  return made.find(i => i.type === 'poder') ?? made[0];
 }
 
 export async function forgetTrick(friend, itemId) {
@@ -204,7 +204,7 @@ export async function createFriend(trainer, draft) {
 
 /** Põe os itens e espera os efeitos deles chegarem à ficha: o Tormenta20 usa a transferência antiga, que os copia logo depois. */
 async function addAndSettle(actor, items) {
-  const before = actor.effects.size, made = await actor.createEmbeddedDocuments('Item', items);
+  const before = actor.effects.size, made = await createItems(actor, items);
   if (CONFIG.ActiveEffect?.legacyTransferral === false) return made;
   const want = before + made.reduce((n, i) => n + [...i.effects].filter(e => e.transfer).length, 0), end = Date.now() + 4000;
   while (actor.effects.size < want && Date.now() < end) await new Promise(r => { setTimeout(r, 50); });

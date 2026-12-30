@@ -9,7 +9,7 @@ import { planFlag, draftUpdate, flushDraft, isOwnDraft } from './plan-draft.js';
 import { watchActor, batch, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, actorClasses, arcanistPaths } from '../core/t20.js';
+import { escapeHtml, fold, actorClasses, arcanistPaths, actorLevel } from '../core/t20.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
 import { getPlannerIndex } from '../core/spell-index.js';
 import { classLevelMap, grantedAbilityKeys, CROSS_CLASS_SOURCES, isPowerOfClass } from '../core/class-levels.js';
@@ -497,9 +497,10 @@ export class PlannerApp extends ApplicationV2 {
         ${missing.length ? `<p>Ainda sem escolha: ${missing.map(x => escapeHtml(x)).join(', ')}. Você pode adicionar depois pela ficha.</p>` : ''}`,
       rejectClose: false
     });
-    if (!ok) return;
+    // A mesma janela pode ter sido confirmada duas vezes: só vale se a ficha ainda está no nível anterior.
+    if (!ok || actorLevel(actor) + 1 !== level) return;
     const created = [];
-    let classId = null, classCreated = false;
+    let classId = null, classCreated = false, scaled = [], saved = false;
     try {
       // 1) Classe
       const existing = c.classes.find(x => fold(x.name) === fold(row.cls));
@@ -550,7 +551,7 @@ export class PlannerApp extends ApplicationV2 {
       }
       // 2b) Habilidades que crescem com o nível (Ataque Furtivo +2d6, Fúria +3…): troca o valor no item que já existe.
       const scaling = scalingFor(actor, row.cls, row.classLevel);
-      const scaled = await applyScaling(scaling);
+      scaled = await applyScaling(scaling);
       for (const s of scaling) summary.push(s.patch.changed ? `${s.item.name}: ${s.step.from.at(-1)} → ${s.step.to}` : `${s.item.name}: ajuste à mão para ${s.step.to}`);
       // 3) Perícias novas pelo Aumento de Atributo (Inteligência)
       const labels = skillLabels();
@@ -563,6 +564,7 @@ export class PlannerApp extends ApplicationV2 {
         [`flags.${MODULE_ID}.history.${level}`]: { cls: row.cls, classLevel: row.classLevel, classId, classCreated, created, trained, customSkills: tr.created, scaled },
         [`flags.${MODULE_ID}.plan.levels.-=${level}`]: null
       });
+      saved = true;
       const createdDocs = created.map(id => actor.items.get(id)).filter(Boolean);
       await postCard(actor, {
         flags: levelMoment(actor, level, `${row.cls} ${row.classLevel}`),
@@ -574,6 +576,15 @@ export class PlannerApp extends ApplicationV2 {
       if (g.gains.some(x => x.kind === 'spells')) game.t20Toolkit?.buscador?.open({ actor, closeWhenDone: true });
     } catch (error) {
       console.error('[T20 Toolkit] Planejador:', error);
+      if (saved) { ui.notifications.warn(`O nível foi aplicado, mas o cartão no chat falhou: ${error.message}`); return; }
+      // Parou no meio: volta a ficha, senão ela ficaria com o nível e sem como desfazer.
+      try {
+        await undoScaling(actor, scaled);
+        const ids = [...created, ...(classCreated ? [classId] : [])].filter(id => actor.items.get(id));
+        if (ids.length) await actor.deleteEmbeddedDocuments('Item', ids);
+        const cls = classCreated ? null : actor.items.get(classId);
+        if (cls) await cls.update({ 'system.niveis': row.classLevel - 1 });
+      } catch (undoError) { console.error('[T20 Toolkit] Planejador:', undoError); }
       ui.notifications.error(`Não foi possível aplicar o nível: ${error.message}`);
     }
   }
@@ -588,7 +599,8 @@ export class PlannerApp extends ApplicationV2 {
       content: h.creation ? '<p>Desfazer a criação? Remove raça, classe e poderes adicionados e volta atributos e perícias.</p>' : `<p>Remover os itens adicionados no ${level}º nível e voltar ${escapeHtml(h.cls)} um nível?</p>`,
       rejectClose: false
     });
-    if (!ok) return;
+    // Confirmado duas vezes: o histórico deste nível já saiu, então não há mais nada para desfazer.
+    if (!ok || !actor.getFlag(MODULE_ID, 'history')?.[level]) return;
     if (h.creation) {
       await undoCreation(actor, h, { [`flags.${MODULE_ID}.history.-=${level}`]: null });
       this.selected = 1;

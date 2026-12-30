@@ -530,7 +530,7 @@ export function planejadorBatch(context) {
     it('com a Biblioteca ativa, os compêndios dela são os usados', function () {
       if (!game.modules.get('biblioteca-de-arton')?.active) this.skip();
       assert.equal(S.supplementIds()[0], 'biblioteca-de-arton');
-      for (const name of ['herois-de-arton', 'ameacas-de-arton', 'deuses-de-arton', 'atlas-de-arton', 'distincoes']) {
+      for (const name of ['herois-de-arton', 'ameacas-de-arton', 'deuses-de-arton', 'atlas-de-arton']) {
         assert.equal(S.supplementPack(name)?.collection, `biblioteca-de-arton.${name}`, name);
       }
     });

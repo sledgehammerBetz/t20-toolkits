@@ -5,7 +5,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { rollTotal as die } from '../core/util.js';
-import { escapeHtml, actorLevel } from '../core/t20.js';
+import { escapeHtml, actorLevel, usedData } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { hookName } from '../core/events-rules.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
@@ -65,7 +65,7 @@ function damageTypes(message) {
     if (r?.options?.type !== 'damage') continue;
     for (const t of r.terms ?? []) { const f = t.options?.flavor ?? t.flavor; if (f && !/^dano/i.test(f)) types.push(f); }
   }
-  const parts = message.flags?.tormenta20?.itemData?.rolls?.find?.(r => r.type === 'dano')?.parts ?? [];
+  const parts = usedData(message)?.rolls?.find?.(r => r.type === 'dano')?.parts ?? [];
   return [...parts.map(p => p?.[1]).filter(Boolean), ...types];
 }
 
@@ -87,7 +87,7 @@ async function onAttack({ message, attack, rows, writer }) {
   const first = actor && rules.fumbles === 'first' ? countsAsFirst(actor) : true;
   if (rules.fumbles !== 'off' && attack.natural === 1 && actor?.type === 'character' && first) await postFumble(actor);
   if (!rules.critEffects && !(rules.aimedAttacks && aim)) return;
-  const mult = Number(message.flags?.tormenta20?.itemData?.criticoX) || 2, types = damageTypes(message);
+  const mult = Number(usedData(message)?.criticoX) || 2, types = damageTypes(message);
   const list = [];
   for (const row of rows.filter(r => r.verdict?.hit)) {
     const r = resolveCritical({

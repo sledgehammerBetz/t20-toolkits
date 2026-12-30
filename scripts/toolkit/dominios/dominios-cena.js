@@ -84,7 +84,7 @@ export function mapHTML(d, { person = () => '', select = false, sel = '', next =
   const threats = d.events.map(e => {
     const ev = eventoOf(e.id);
     return ev.battle
-      ? `<button type="button" class="t20tk-dm-threat" data-action="tab" data-tab="batalhas">${ico('skull')}${escapeHtml(ev.name)} na estrada · Poder ${lo(e.power)}</button>`
+      ? `<button type="button" class="t20tk-dm-threat" data-action="openTab" data-tab="batalhas">${ico('skull')}${escapeHtml(ev.name)} na estrada · Poder ${lo(e.power)}</button>`
       : `<span class="t20tk-dm-threat" data-tone="warn">${ico('alert')}${escapeHtml(ev.name)}</span>`;
   }).join('');
   const troops = UNIDADES.filter(u => d.units[u.id]).map(u => `<span class="t20tk-dm-troop">${ico(UNIT_ICON[u.id])}${escapeHtml(u.name)} × ${d.units[u.id]}</span>`).join('');

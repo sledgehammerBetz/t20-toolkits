@@ -13,7 +13,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { setting, count as int } from './util.js';
-import { hookName } from './events-rules.js';
+import { hookName, emitter } from './events-rules.js';
 import { unlinkedActors } from './scene-actors.js';
 import { clock } from './events.js';
 import { isActiveGM, registerGmAction, gmCall } from './socket.js';
@@ -30,7 +30,7 @@ const OPT = 't20tkTemp';
 
 const log = error => console.error('[T20 Toolkit] Temporários:', error);
 const enabled = () => setting(SETTING_AUTO, true) !== false;
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 
 /* ---------- configurações ---------- */
 

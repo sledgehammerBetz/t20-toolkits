@@ -7,7 +7,7 @@
  * Regras da mesa: `testPopup` liga a janela na tela do jogador (sem ela, fica só o cartão no chat).
  */
 import { MODULE_ID } from '../../constants.js';
-import { signed as sign } from '../core/util.js';
+import { signed as sign, serialQueue } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
@@ -82,15 +82,11 @@ export function sendPrompts(message) {
 }
 
 // Uma gravação por cartão de cada vez: dois jogadores rolando juntos leriam o mesmo pedido e um apagaria o outro.
-const queues = new Map();
+const queued = serialQueue();
 
 /** Mestre: anota o resultado no cartão. Confere se quem mandou controla a ficha. */
 export function recordResult(payload, user = game.user) {
-  const key = payload?.messageId ?? '';
-  const run = (queues.get(key) ?? Promise.resolve()).catch(() => null).then(() => writeResult(payload, user));
-  queues.set(key, run);
-  run.finally(() => { if (queues.get(key) === run) queues.delete(key); }).catch(() => null);
-  return run;
+  return queued(payload?.messageId ?? '', () => writeResult(payload, user));
 }
 
 async function writeResult({ messageId, actorId, total }, user) {

@@ -23,11 +23,12 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { setting } from '../core/util.js';
-import { escapeHtml, messageItem, actorLevel, hasPower } from '../core/t20.js';
+import { escapeHtml, messageItem, actorLevel, hasPower, usedData } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { coinsOf, totalTC, toTC, pay } from '../core/wallet.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
-import { hookName } from '../core/events-rules.js';
+import { hookName, emitter } from '../core/events-rules.js';
+import { hasSave } from '../testes/testes-rules.js';
 import { unlinkedActors, someEffect } from '../core/scene-actors.js';
 import { registerUseGate, clock } from '../core/events.js';
 import { defyLimit } from '../combate/morte-actions.js';
@@ -60,7 +61,7 @@ const pmMode = () => setting(SETTING_PM, 'avisar');
 const areaMode = () => setting(SETTING_AREA, 'todos');
 const sustainMode = () => setting(SETTING_SUSTAIN, 'cartao');
 const effectsOn = () => setting(SETTING_EFFECTS, true) !== false;
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 const SAVES_SETTING = 'testesResistencia';
 
 /* ---------- configurações ---------- */
@@ -392,7 +393,7 @@ async function onTemplateCreated(doc, _options, userId) {
 /* ---------- 3. efeitos nos alvos ---------- */
 
 const messageEffects = message => (message?.flags?.tormenta20?.effects ?? []).filter(e => (Array.isArray(e) ? e.length : !!e));
-const savesHandle = message => !!message?.flags?.tormenta20?.itemData?.resistencia?.txt && setting(SAVES_SETTING, 'auto') !== 'off';
+const savesHandle = message => hasSave(usedData(message)?.resistencia) && setting(SAVES_SETTING, 'auto') !== 'off';
 const stampedTargets = message => (Array.isArray(message?.flags?.[MODULE_ID]?.targets) ? message.flags[MODULE_ID].targets : []);
 
 function targetRow(uuid) {
@@ -480,7 +481,7 @@ function stampCasting(message, _data, _options, userId) {
   if (!t20.itemData || message.flags?.[MODULE_ID]?.[CAST_FLAG]) return;
   const actor = speakerActor(message);
   const item = messageItem(actor, message);
-  if (item?.type !== 'magia' || !tracksDuration(t20.itemData?.duracao?.units)) return;
+  if (item?.type !== 'magia' || !tracksDuration(usedData(message)?.duracao?.units)) return;
   const castId = foundry.utils.randomID();
   const tag = e => {
     const data = foundry.utils.deepClone(e?.toObject?.() ?? e ?? {});
@@ -506,7 +507,7 @@ async function onRoll(payload) {
   if (message?.flags?.[MODULE_ID]?.[RITUAL_FLAG] && actor?.isOwner && payload.item) await settleRitual(actor, payload.item, message).catch(log);
   if (actor?.isOwner && payload.item && isSpell(payload.item)) await askCastChecks(actor, payload.item, message, castId ?? '').catch(log);
   if (!castId || !actor?.isOwner || activeOf(actor)[castId]) return;
-  const itemData = message.flags?.tormenta20?.itemData ?? {};
+  const itemData = usedData(message) ?? {};
   const rec = castingRecord({
     id: castId, item: { id: payload.item?.id, name: payload.item?.name ?? itemData.name, img: payload.item?.img }, duracao: itemData.duracao,
     now: now(), targets: payload.targets ?? [], message: message.id, cost: Number(itemData.ativacao?.custo) || 0

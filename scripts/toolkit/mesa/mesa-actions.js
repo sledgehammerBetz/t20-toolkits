@@ -11,7 +11,7 @@
  * Sem trocar métodos do sistema: só ganchos e uma subclasse da régua.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, messageItem, isToolkitMessage } from '../core/t20.js';
+import { escapeHtml, messageItem, isToolkitMessage, usedData } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { chatCard } from '../ui/chat.js';
 import {
@@ -118,6 +118,12 @@ async function rerollDamageForCrit(message, critical) {
   if (!item || item.type !== 'arma' || !itemData?.rolls?.some(r => r.type === 'dano')) return null;
   const { rolled: _drop, ...system } = foundry.utils.deepClone(itemData);
   const clone = item.clone({ system }, { keepId: true });
+  // Os bônus da janela de uso: postos depois de montar o item, para as melhorias da arma não entrarem duas vezes.
+  if (message.flags?.[MODULE_ID]?.uso) {
+    const used = foundry.utils.deepClone(usedData(message));
+    if (used.criticoX) clone.system.criticoX = used.criticoX;
+    if (used.rolls) clone.system.rolls = used.rolls;
+  }
   clone.system.rolled = { Ataque: { _critical: critical } };
   await clone.rollDamage({ options: {} });
   const out = {};

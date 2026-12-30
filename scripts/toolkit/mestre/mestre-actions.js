@@ -16,7 +16,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { isActiveGM, runAs, QUEUE_FLAG, QUEUE_SETTING } from '../core/socket.js';
-import { hookName } from '../core/events-rules.js';
+import { hookName, emitter } from '../core/events-rules.js';
 import { escapeHtml, replaceFlag } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { poolSnapshot, poolDiff, hasDiff, undoUpdate } from '../mesa/mesa-rules.js';
@@ -36,7 +36,7 @@ export const REFRESH_HOOK = 't20Toolkit.mestreRefresh';
 
 const log = error => console.error('[T20 Toolkit] Painel do Mestre:', error);
 const setting = (key, fallback) => { try { return game.settings.get(MODULE_ID, key) ?? fallback; } catch { return fallback; } };
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 const refresh = () => { try { Hooks.callAll(REFRESH_HOOK); } catch (error) { log(error); } };
 const gmIds = () => game.users.filter(u => u.isGM).map(u => u.id);
 
@@ -375,6 +375,8 @@ export async function undoLast(id = null) {
   const group = id ? history.find(g => g.id === id) : lastUndoable(history);
   if (!group) throw new Error('T20 Toolkit: nada para desfazer.');
   if (group.done) throw new Error('T20 Toolkit: isso já foi desfeito.');
+  // Marca antes de mexer: um segundo clique não desfaz a mesma mudança de novo.
+  history = history.map(g => (g.id === group.id ? { ...g, done: game.user.name } : g));
   let ops = 0;
   for (const op of undoOrder(group)) {
     const actor = await fromUuid(op.actor);
@@ -391,7 +393,6 @@ export async function undoLast(id = null) {
       }
     } catch (error) { log(error); }
   }
-  history = history.map(g => (g.id === group.id ? { ...g, done: game.user.name } : g));
   const text = historyText(group);
   emit('undone', { group: { id: group.id, text }, ops, writer: true });
   refresh();

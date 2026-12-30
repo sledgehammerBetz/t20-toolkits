@@ -191,7 +191,7 @@ export function dominiosBatch(context) {
       assert.ok(app.element.querySelector('[data-action="rollEvent"]'), 'o passo seguinte é o evento');
       app.element.querySelector('.t20tk-es-tabs [data-tab="construcoes"]').click();
       await wait(200);
-      app.element.querySelector('.t20tk-cn-card[data-building="fazenda"]').click();
+      app.element.querySelector('[data-action="lot"][data-building="fazenda"]').click();
       await wait(200);
       assert.ok(app.element.querySelector('[data-action="build"][data-building="fazenda"]:not([disabled])'), 'construir fica no painel');
       app.element.querySelector('.t20tk-es-tabs [data-tab="tropas"]').click();

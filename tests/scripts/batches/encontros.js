@@ -268,8 +268,8 @@ export function encontrosBatch(context) {
     });
 
     it('Mestre da Fonte: estágios por patamar, cartões e fonte desabilitada', async () => {
-      const Q = await import('../../../scripts/toolkit/encontros/arquetipos-rules.js');
-      const X = await import('../../../scripts/toolkit/encontros/arquetipos-actions.js');
+      const Q = await tk('encontros/arquetipos-rules.js');
+      const X = await tk('encontros/arquetipos-actions.js');
       assert.deepEqual(Q.stagePlan('campo', 1, { nd: '5' }).save, { key: 'fort', effect: 'metade', damage: '2d6', hazard: 'emanacao-campo' });
       assert.deepEqual(Q.stagePlan('tempestade', 2, { nd: '12', resist: 'fort' }).extended, { skills: ['acro', 'atle', 'fort'], need: 5, damage: '3d6' });
       const boss = await A.makeChefe(ogro, { arquetipo: 'fonte', fonte: 'fluxo', emanacao: 'vortice' });
@@ -285,7 +285,7 @@ export function encontrosBatch(context) {
     });
 
     it('Vilão Modular: PV sem dobrar, fichas das partes, iniciativa e parte que cai', async () => {
-      const Q = await import('../../../scripts/toolkit/encontros/arquetipos-rules.js');
+      const Q = await tk('encontros/arquetipos-rules.js');
       assert.deepEqual(Q.partInitiatives(27, [true, false, true, true]), [22, null, 17, 12], 'exemplo do livro; a blindagem não tem turno');
       let err = null;
       try { await A.makeChefe(ogro, { arquetipo: 'modular', partes: ['asas'] }); } catch (e) { err = e; }

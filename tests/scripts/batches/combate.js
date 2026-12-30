@@ -4,7 +4,7 @@
  * inteligentes e amaldiçoados, pequenos luxos e estilos de jogo.
  * Personagem: Con 2. As regras da mesa voltam ao que eram no fim.
  */
-import { tk, makeActor, cleanup } from '../helpers.js';
+import { tk, makeActor, classData, cleanup } from '../helpers.js';
 
 const last = flag => game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.[flag]);
 
@@ -19,7 +19,7 @@ export function combateBatch(context) {
       [C, CA, M, MA, O, D, DA, P, PA, K, T] = await Promise.all(['combate/criticos-rules.js', 'combate/criticos-actions.js', 'combate/morte-rules.js', 'combate/morte-actions.js',
         'combate/oportunidade-rules.js', 'perigos/masmorra-rules.js', 'perigos/masmorra-actions.js', 'grupo/papeis-rules.js', 'grupo/papeis-actions.js', 'fabricacao/culinaria-rules.js', 'core/table-rules.js'].map(tk));
       saved = game.settings.get('t20-toolkit', T.TABLE_RULES_SETTING);
-      bia = await makeActor('Bia', { attrs: { con: 2 }, system: { attributes: { pv: { value: 20, max: 20 } } } });
+      bia = await makeActor('Bia', { attrs: { con: 2 }, items: [classData('Guerreiro', 1)], system: { attributes: { pv: { value: 20, max: 20 } } } });
     });
     after(async () => {
       await game.settings.set('t20-toolkit', T.TABLE_RULES_SETTING, saved);
@@ -134,6 +134,8 @@ export function combateBatch(context) {
     });
 
     it('objetivo heroico: benefício uma vez por aventura e penalidade até o fim dela', async () => {
+      // Os testes de morte a deixaram inconsciente: com Defesa 0, o sistema grava NaN.
+      await bia.deleteEmbeddedDocuments('ActiveEffect', bia.effects.map(e => e.id));
       const base = bia.system.attributes.defesa.value;
       await PA.setGoal(bia, { tipo: 'salvacao', texto: 'Libertar o irmão' });
       await PA.goalBenefit(bia);
@@ -152,6 +154,7 @@ export function combateBatch(context) {
       assert.deepEqual([high.int, high.sab, high.car], [7, 8, 6], '18 dá +4');
       assert.equal(high.ego, 50, '20 + 21 dos atributos + 3 menores + 2 maiores (4) + telepatia (2)');
       const [sword] = await bia.createEmbeddedDocuments('Item', [{ name: 'Espada Estranha', type: 'arma' }]);
+      await sword.update({ 'system.equipado': 1 });
       const base = bia.system.attributes.defesa.value;
       await X.curseItem(sword, 'temeraria');
       assert.equal(bia.system.attributes.defesa.value, base - 2);

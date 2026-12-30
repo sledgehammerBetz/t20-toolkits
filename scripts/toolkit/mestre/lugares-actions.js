@@ -4,7 +4,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { hookName } from '../core/events-rules.js';
-import { hasPower, spellCircle } from '../core/t20.js';
+import { hasPower, spellCircle, usedData } from '../core/t20.js';
 import { isActiveGM } from '../core/socket.js';
 import { chatFlavor, postCard } from '../ui/chat.js';
 import { PLACES, chaosEffect, placeOf, placeSource, placeSpell } from './lugares-rules.js';
@@ -32,7 +32,7 @@ async function onSpell(p) {
   if (!p?.writer || !p.kinds?.includes('magia') || !p.actor) return;
   const id = currentPlace(game.scenes?.get?.(p.message?.speaker?.scene) ?? undefined);
   if (!id) return;
-  const data = p.message?.flags?.tormenta20?.itemData ?? p.item?.system ?? {};
+  const data = usedData(p.message) ?? p.item?.system ?? {};
   const cost = Math.max(0, Number(data.ativacao?.custo ?? p.item?.system?.ativacao?.custo) || 0);
   const rolls = JSON.stringify(data.rolls ?? []);
   const r = placeSpell(id, { type: p.item?.system?.tipo, school: p.item?.system?.escola, cost, negative: /trevas/.test(rolls), heals: /cura/.test(rolls) });

@@ -2,7 +2,7 @@
  * Distinções: correções dos poderes do compêndio do sistema (ao entrar na ficha e nas fichas antigas), versões de um
  * mesmo poder nas reações e a regra opcional das distinções da edição original.
  */
-import { tk, makeActor, itemData, addItems, cleanup } from '../helpers.js';
+import { tk, makeActor, classData, itemData, addItems, cleanup } from '../helpers.js';
 
 const PACK = 'tormenta20.poderes-distincao';
 const power = name => itemData(name, { pack: PACK });
@@ -20,7 +20,7 @@ export function distincoesBatch(context) {
       RG = await tk('poderes/registro-rules.js');
       C = await tk('poderes/reacoes-catalogo.js');
       X = await tk('poderes/reacoes.js');
-      heroi = await makeActor('Teste Distinções', { attrs: { int: 3, sab: 0 } });
+      heroi = await makeActor('Teste Distinções', { attrs: { int: 3, sab: 0 }, items: [classData('Guerreiro', 5)] });
     });
     after(cleanup);
 
@@ -47,7 +47,7 @@ export function distincoesBatch(context) {
           const r = D.fixPower(data);
           if (!r) continue;
           found.add(r.fix);
-          const system = { ...src.system, ...(r.rolls ? { rolls: r.rolls } : {}) };
+          const system = foundry.utils.mergeObject(foundry.utils.deepClone(src.system), { ...(r.system ? { ativacao: r.system } : {}), ...(r.rolls ? { rolls: r.rolls } : {}) });
           assert.isNull(D.fixPower({ ...data, effects: [...r.effects, ...r.created], system }), `${d.name} corrigido duas vezes`);
         }
       }

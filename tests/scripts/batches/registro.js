@@ -43,6 +43,12 @@ export function registroBatch(context) {
       assert.deepEqual(R.parseUseLimit('Duas vezes por dia, você pode...'), { max: 2, per: 'dia' });
       assert.deepEqual(R.parseUseLimit('Uma vez por rodada'), { max: 1, per: 'rodada' });
       assert.isNull(R.parseUseLimit('uma vez por aventura'));
+      // Limite de cada alvo não é limite do poder.
+      assert.isNull(R.parseUseLimit('Se ele falhar, fica atordoado por uma rodada (apenas uma vez por cena).'));
+      assert.isNull(R.parseUseLimit('Você só pode usar este poder uma vez por dia numa mesma criatura.'));
+      assert.isNull(R.parseUseLimit('Uma mesma criatura só pode receber os benefícios da mesma missa uma vez por dia.'));
+      assert.isNull(R.parseUseLimit('Uma vez por rodada por aliado, você pode gastar 3 PM.'));
+      assert.deepEqual(R.parseUseLimit('O alvo fica atordoado (apenas uma vez por cena). Você só pode usar este poder uma vez por rodada.'), { max: 1, per: 'rodada' });
       assert.lengthOf(R.firing(R.BUILTIN, { trigger: 'critico', powers: ['Sede Sanguinária'], ctx: { inFury: true } }), 1);
       assert.lengthOf(R.firing(R.BUILTIN, { trigger: 'critico', powers: ['Sede Sanguinária'], ctx: { inFury: false } }), 0);
       assert.throws(() => R.normalizeEntry({ id: 'x', poder: 'X', gatilho: 'nunca', efeito: { tipo: 'nota' } }));

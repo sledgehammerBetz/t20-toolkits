@@ -104,6 +104,14 @@ export function poderesBatch(context) {
       assert.equal(R.decide('estudar', { targets: [{ id: 'x', name: 'X' }], state: A.readState(barbaro) }).value, 0);
     });
 
+    it('ameaça de crítico que erra a Defesa não é acerto; 20 natural acerta e 1 natural erra', () => {
+      assert.isTrue(R.missed(17, 25, 19));
+      assert.isFalse(R.missed(17, 25, 20));
+      assert.isTrue(R.missed(30, 15, 1));
+      assert.isFalse(R.missed(30, 15));
+      assert.isNull(R.missed(30, null, 10));
+    });
+
     it('Primeiro Sangue: o Toolkit põe o efeito de uso e tira junto com o poder', async () => {
       const [power] = await addItems(barbaro, [simplePower('Primeiro Sangue')]);
       const effect = await waitFor(() => barbaro.effects.find(e => e.flags?.['t20-toolkit']?.poder === 'primeiro'), { what: 'o efeito do Primeiro Sangue' });
@@ -415,7 +423,7 @@ export function poderesBatch(context) {
       await PA.applyPanelEdit(ator, `efeito.${fx.id}`, null);
       assert.isUndefined(ator.effects.get(fx.id));
       const app = await openApp(() => game.t20Toolkit.automacoes.open({ actor: ator }), { selector: '.t20tk-painel' });
-      assert.ok(app.element.querySelector('[data-painel-key="poderes.sanguinario"]'));
+      assert.ok([...app.element.querySelectorAll('.t20tk-au-row')].some(li => li.dataset.sel.includes('poderes.sanguinario')));
       await app.close();
     });
   });

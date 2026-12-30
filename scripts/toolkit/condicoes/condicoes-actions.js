@@ -16,10 +16,10 @@
  * Não mexe em core/events.js, core/expiry.js nem na fase de testes. Regras em condicoes-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { setting } from '../core/util.js';
+import { setting, serialQueue } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
-import { hookName, d20Info } from '../core/events-rules.js';
+import { hookName, d20Info, emitter } from '../core/events-rules.js';
 import { clock } from '../core/events.js';
 import { unlinkedActors, someEffect } from '../core/scene-actors.js';
 import { EXPIRY_FLAG, turnOf, untilNext, expiryFlags } from '../core/expiry.js';
@@ -47,7 +47,7 @@ const log = error => console.error('[T20 Toolkit] Condições:', error);
 const turnOn = () => setting(SETTING_TURN, 'auto') !== 'off';
 const autoDamage = () => setting(SETTING_DAMAGE, 'botao') === 'auto';
 const durationOn = () => setting(SETTING_DURATION, true) !== false;
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 
 /* ---------- configurações ---------- */
 
@@ -495,13 +495,7 @@ async function postTurnCard(payload) {
 }
 
 // Uma gravação por cartão de cada vez.
-const queues = new Map();
-function queued(id, fn) {
-  const run = (queues.get(id) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(id, run);
-  run.finally(() => { if (queues.get(id) === run) queues.delete(id); }).catch(() => null);
-  return run;
-}
+const queued = serialQueue();
 
 /**
  * Mestre: resolve uma condição do cartão.

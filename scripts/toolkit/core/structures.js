@@ -8,6 +8,7 @@
  * Só o mestre (ou quem controla a ficha) grava.
  */
 import { MODULE_ID } from '../../constants.js';
+import { serialQueue } from './util.js';
 import { escapeHtml } from './t20.js';
 
 const F = MODULE_ID;
@@ -77,13 +78,7 @@ function sameEffect(effect, data) {
     && keys.length === want.length && keys.every((k, i) => k === want[i]);
 }
 
-const queues = new Map();
-function queued(id, fn) {
-  const prev = queues.get(id) ?? Promise.resolve();
-  const next = prev.catch(() => null).then(fn);
-  queues.set(id, next.finally(() => { if (queues.get(id) === next) queues.delete(id); }));
-  return next;
-}
+const queued = serialQueue();
 
 /** Refaz o efeito "Estruturas" de um personagem (e apaga efeitos antigos de base da PR #36). */
 export function syncActorStructures(actor) {

@@ -4,6 +4,7 @@
  * As contas que os efeitos não fazem ficam aqui: reações, bônus que não se acumulam, cura, −1 PM e a primeira rodada.
  */
 import { MODULE_ID } from '../../constants.js';
+import { serialQueue } from '../core/util.js';
 import { actorLevel, isToolkitMessage, messageItem } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -35,12 +36,7 @@ async function apply(actor, reaction, cause) {
 }
 
 /** Uma reação por ficha de cada vez: a primeira muda as condições que a segunda leria. */
-const queues = new WeakMap();
-function queued(actor, fn) {
-  const run = (queues.get(actor) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(actor, run);
-  return run;
-}
+const queued = serialQueue();
 
 /** Condição já ativa aplicada de novo pelo Toolkit. Devolve true se virou outra. */
 async function onRepeat(actor, id) {

@@ -16,10 +16,11 @@
  * tem cartão próprio e fica de fora. Não mexe em core/events.js. Regras em ataques-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { setting, icon as mark } from '../core/util.js';
-import { escapeHtml, messageItem } from '../core/t20.js';
+import { setting, icon as mark, serialQueue } from '../core/util.js';
+import { defenseOf, escapeHtml, messageItem, usedData } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
-import { hookName, classifyMessage } from '../core/events-rules.js';
+import { classifyMessage, emitter } from '../core/events-rules.js';
+import { hasSave } from '../testes/testes-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { onDown, OPT as DEATH_OPT } from '../combate/morte-actions.js';
@@ -44,7 +45,7 @@ const hideDefense = () => setting(SETTING_DEFENSE, 'mostrar') === 'ocultar';
 const autoApply = () => setting(SETTING_APPLY, 'botao') === 'auto';
 const downOn = () => setting(SETTING_DOWN, true) !== false;
 const npcMode = () => setting(SETTING_NPC, 'morto');
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 
 export const attackCardOf = message => {
   const raw = message?.flags?.[MODULE_ID]?.[ATTACK_FLAG];
@@ -102,9 +103,9 @@ function targetRow(tokenDoc, { attacker = null, item = null } = {}) {
   const token = tokenDoc?.documentName === 'Token' ? tokenDoc : tokenDoc?.document ?? null;
   const actor = token?.actor;
   if (!actor) return null;
-  const defesa = Number(actor.system?.attributes?.defesa?.value);
+  const defesa = defenseOf(actor);
   const mods = attacker ? defenseAdjust(attacker, token, item) : [];
-  return { id: token.id, uuid: token.uuid, name: token.name, actor: actor.uuid, player: !!actor.hasPlayerOwner, defesa: Number.isFinite(defesa) ? defesa + mods.reduce((n, m) => n + m.value, 0) : null, ajuste: mods.map(m => `${m.value > 0 ? '+' : '−'}${Math.abs(m.value)} ${m.label}`).join(', ') };
+  return { id: token.id, uuid: token.uuid, name: token.name, actor: actor.uuid, player: !!actor.hasPlayerOwner, defesa: defesa !== null ? defesa + mods.reduce((n, m) => n + m.value, 0) : null, ajuste: mods.map(m => `${m.value > 0 ? '+' : '−'}${Math.abs(m.value)} ${m.label}`).join(', ') };
 }
 
 const currentTargets = (actor = null, item = null) => { const attacker = attackerToken(actor); return [...(game.user?.targets ?? [])].map(t => targetRow(t.document, { attacker, item })).filter(Boolean); };
@@ -113,7 +114,7 @@ const currentTargets = (actor = null, item = null) => { const attacker = attacke
 const handledElsewhere = item => { try { return !!item && isSeta(item); } catch { return false; } };
 
 /** O dano deste item vai pelo cartão de resistência (fase de testes)? */
-const saveHandlesDamage = itemData => !!itemData?.resistencia?.txt && setting(SAVES_SETTING, 'auto') !== 'off';
+const saveHandlesDamage = itemData => hasSave(itemData?.resistencia) && setting(SAVES_SETTING, 'auto') !== 'off';
 
 /** Chances de falha e de fortificação de cada alvo que o ataque acertaria: { [id do alvo]: chances }. */
 function rollTargetChances(message, targets, attack) {
@@ -137,7 +138,7 @@ function stampAttack(message, _data, _options, userId) {
   const info = classifyMessage({ t20, tk: {}, rolls: message.rolls ?? [], itemType: item?.type ?? null });
   if (!info?.attack && !info?.damage) return;
   const targets = currentTargets(actor, info.attack ? item : null);
-  const card = normalizeAttackCard({ targets, save: saveHandlesDamage(t20.itemData), chances: rollTargetChances(message, targets, info.attack) });
+  const card = normalizeAttackCard({ targets, save: saveHandlesDamage(usedData(message)), chances: rollTargetChances(message, targets, info.attack) });
   message.updateSource({ [`flags.${MODULE_ID}.${ATTACK_FLAG}`]: card });
 }
 
@@ -175,13 +176,7 @@ export function attackResult(message) {
 /* ---------- aplicar ---------- */
 
 // Uma gravação por cartão de cada vez (dois cliques juntos leriam o mesmo cartão).
-const queues = new Map();
-function queued(messageId, fn) {
-  const run = (queues.get(messageId) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(messageId, run);
-  run.finally(() => { if (queues.get(messageId) === run) queues.delete(messageId); }).catch(() => null);
-  return run;
-}
+const queued = serialQueue();
 
 async function applyNow({ messageId, targetId, mult = 1, force = false }, user = game.user) {
   if (!game.user?.isGM) throw new Error('Só o mestre aplica o dano.');
@@ -302,7 +297,7 @@ function momentHtml(message, attack, rows) {
   if (!attack.critical) return '';
   const known = rows.filter(r => r.verdict && r.verdict.hit !== null), hit = known.some(r => r.verdict.critical && !r.verdict.anulado);
   if (known.length && !hit) return '';
-  const mult = Math.max(2, Number(message.flags?.tormenta20?.itemData?.criticoX) || 2);
+  const mult = Math.max(2, Number(usedData(message)?.criticoX) || 2);
   return `<p class="t20tk-atk-moment" data-moment="crit">${mark('star')}<b>${hit ? 'Acerto crítico' : 'Ameaça de crítico'}</b><small>dano ×${mult}</small><span>${escapeHtml(`${attack.natural ?? '?'} no dado. ${hit ? 'Os' : 'Se o ataque acertar, os'} dados de dano da arma são multiplicados por ${mult}.`)}</span></p>`;
 }
 

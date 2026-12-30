@@ -4,6 +4,7 @@
  * mestre grava. O jogador rola a perícia na janela do sistema e manda o total.
  */
 import { MODULE_ID } from '../../constants.js';
+import { serialQueue } from '../core/util.js';
 import { escapeHtml } from '../core/t20.js';
 import { gmCall, registerGmAction } from '../core/socket.js';
 import { sheetSkills } from '../core/sheet-skills.js';
@@ -77,13 +78,7 @@ export async function pressCard(message, id, { actor: chosen = null } = {}) {
   return gmCall('mestre.cartao', { messageId: message.id, id, uuid: actor?.uuid ?? '', total, pick });
 }
 
-const queues = new Map();
-/** Uma ação por vez em cada cartão, para dois cliques juntos não se apagarem. */
-function serial(id, fn) {
-  const next = (queues.get(id) ?? Promise.resolve()).catch(() => {}).then(fn);
-  queues.set(id, next);
-  return next;
-}
+const serial = serialQueue();
 async function runAction({ messageId, id, uuid, total, pick }, user) {
   const message = game.messages.get(messageId), state = structuredClone(cardState(message)), type = TYPES.get(state?.kind);
   if (!type || state.ended) return null;

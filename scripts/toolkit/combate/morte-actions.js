@@ -4,7 +4,7 @@
  * Só vale para personagens. Regras opcionais, desligadas por padrão.
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorFromUuid as actorOf, actorNow } from '../core/util.js';
+import { actorFromUuid as actorOf, actorNow, serialQueue } from '../core/util.js';
 import { escapeHtml, actorLevel } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { hookName } from '../core/events-rules.js';
@@ -122,13 +122,7 @@ export async function onDown(actor, { before, after, dead = false } = {}) {
 
 /* ---------- teste de morte ---------- */
 
-const queues = new Map();
-function queued(id, fn) {
-  const run = (queues.get(id) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(id, run);
-  run.finally(() => { if (queues.get(id) === run) queues.delete(id); }).catch(() => null);
-  return run;
-}
+const queued = serialQueue();
 
 /** Mestre: fecha o cartão com o teste de Constituição (`action` teste) ou os primeiros socorros (`action` cura). */
 function resolveCard({ messageId, action, total }, user) {
