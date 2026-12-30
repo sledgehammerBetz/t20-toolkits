@@ -8,7 +8,7 @@
  *   com um aviso no chat. Regra da mesa `pmDiscount`.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, messageItem, isToolkitMessage } from '../core/t20.js';
+import { escapeHtml, fold, messageItem, isToolkitMessage, summedCost } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { forgeCategory } from '../fabricacao/forja-rules.js';
@@ -140,7 +140,7 @@ async function onMessage(message, userId) {
   if (!item?.system?.ativacao) return;
   const { halfCostEffects } = await import('../mesa/mesa-actions.js');
   if (halfCostEffects(item, message).length) return; // a metade do custo já é acertada à parte
-  const debt = discountDebt({ base: item.system.ativacao.custo, custo: t20.itemData?.ativacao?.custo, costs: used.map(u => u.cost), single: isSingle(item) });
+  const debt = discountDebt({ base: item.system.ativacao.custo, custo: summedCost(message, item), costs: used.map(u => u.cost), single: isSingle(item) });
   if (!debt) return;
   await actor.spendMana(debt, 0, false);
   await ChatMessage.create({

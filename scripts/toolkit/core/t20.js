@@ -153,6 +153,29 @@ export function messageItem(actor, message) {
   return id ? actor?.items?.get?.(id) ?? null : null;
 }
 
+/** Truque como o sistema decide: magia com um aprimoramento de custo não numérico (aí não gasta PM). -1 é desconto. */
+export const usedAsTruque = (type, onUseEffects = []) => type === 'magia'
+  && onUseEffects.some(e => e?.cost !== '' && e?.cost !== undefined && !Number.isFinite(Number(e.cost)));
+
+/**
+ * PM de um uso com as opções marcadas, sem o mínimo de 1 e sem o modificador da ficha. O sistema soma as opções só no
+ * item que ele usa na hora; o `itemData` gravado no cartão traz o custo de origem. Por isso a conta é refeita com as
+ * opções do cartão (o `cost` delas já vem multiplicado pela quantidade).
+ */
+export function summedCost(message, item = null) {
+  const t20 = message?.flags?.tormenta20 ?? {};
+  const base = Number(item?.system?.ativacao?.custo ?? t20.itemData?.ativacao?.custo) || 0;
+  return (t20.onUseEffects ?? []).reduce((sum, e) => sum + (Number(e?.cost) || 0), base);
+}
+
+/** PM que o sistema cobra por um uso, sem o modificador da ficha: no mínimo 1 quando há custo, 0 no truque. */
+export function usedCost(message, item = null) {
+  const t20 = message?.flags?.tormenta20 ?? {};
+  const base = Number(item?.system?.ativacao?.custo ?? t20.itemData?.ativacao?.custo) || 0, total = summedCost(message, item);
+  if (usedAsTruque(item?.type, t20.onUseEffects) || !(base > 0 || total > 0)) return 0;
+  return Math.max(1, total);
+}
+
 /** Perícia treinada cujo nome contém o texto (ex.: Ofício "escriba"). Perícias de ofício extras são criadas pelo usuário. */
 export function trainedSkillMatching(actor, text) {
   const wanted = fold(text);

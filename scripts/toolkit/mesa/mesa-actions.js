@@ -11,14 +11,14 @@
  * Sem trocar métodos do sistema: só ganchos e uma subclasse da régua.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, messageItem, isToolkitMessage, usedData } from '../core/t20.js';
+import { escapeHtml, messageItem, isToolkitMessage, usedData, summedCost, usedAsTruque } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { chatCard } from '../ui/chat.js';
 import {
   d20Status, D20_OPTION_KEYS, parseDieValues,
   poolSnapshot, touchesPools, poolDiff, hasDiff, undoUpdate, diffRows, diffTitle, diffTone,
   formatRange, cleanFormula, critLabel, stepSquares, pathSquares,
-  halfCostRefund, usedAsTruque, isHalfCostChange, redoUpdate, changedRolls, resizedArea
+  halfCostRefund, isHalfCostChange, redoUpdate, changedRolls, resizedArea
 } from './mesa-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
@@ -551,12 +551,11 @@ export function halfCostEffects(item, message) {
 /** Quanto devolver por esta mensagem do sistema (0 se nada a corrigir). */
 export function halfCostRefundFor(actor, item, message) {
   if (!actor || !item || !halfCostEffects(item, message).length) return 0;
-  const flags = message.flags?.tormenta20 ?? {};
   return halfCostRefund({
-    custo: flags.itemData?.ativacao?.custo,
+    custo: summedCost(message, item),
     baseCusto: item.system?.ativacao?.custo,
     custoPM: actor.system?.modificadores?.custoPM,
-    truque: usedAsTruque(item.type, flags.onUseEffects)
+    truque: usedAsTruque(item.type, message.flags?.tormenta20?.onUseEffects)
   });
 }
 
