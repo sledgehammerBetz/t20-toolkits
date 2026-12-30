@@ -472,7 +472,7 @@ function onAbilityDialog(app, html) {
         console.debug('[T20 Toolkit] Mesa: prévia indisponível.', error);
         if (mine === seq) box.innerHTML = '';
       }
-      app.setPosition?.({ height: 'auto' });
+      if (form.isConnected) app.setPosition?.({ height: 'auto' }); // a janela pode ter fechado durante a conta
     }, 120);
   };
   form.addEventListener('change', refresh);

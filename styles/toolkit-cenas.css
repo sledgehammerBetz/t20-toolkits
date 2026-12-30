@@ -328,6 +328,12 @@
 .t20tk-cn .t20tk-cn-ring small { font-size: var(--t20-fs-3xs); font-weight: 700; text-transform: uppercase; }
 .t20tk-cn .t20tk-cn-mark .t20tk-ico { width: calc(26px * var(--t20tk-ui-scale, 1)); height: calc(26px * var(--t20tk-ui-scale, 1)); }
 .t20tk-cn .t20tk-cn-cardname { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+/* Carta estreita com imagem e selo: o nome desce para a linha de baixo, senão a palavra quebra no meio. */
+.t20tk-cn .t20tk-cn-spellcard { container-type: inline-size; }
+@container (max-width: 370px) {
+  .t20tk-cn .t20tk-cn-spellcard > header:has(> .t20tk-cn-art) { flex-wrap: wrap; justify-content: space-between; }
+  .t20tk-cn .t20tk-cn-art ~ .t20tk-cn-cardname { flex: 1 0 100%; order: 1; }
+}
 .t20tk-cn .t20tk-cn-cardname strong { font-family: var(--t20-font-head); font-size: var(--t20-fs-xl); line-height: 1.25; }
 .t20tk-cn .t20tk-cn-cardname :is(small, span) { font-size: var(--t20-fs-xs); }
 .t20tk-cn .t20tk-cn-water { position: absolute; top: 50%; right: var(--t20-space-4); opacity: .28; transform: translateY(-50%); }

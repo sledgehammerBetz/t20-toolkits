@@ -528,6 +528,7 @@
 .t20tk-grimorio-app .t20tk-gr-side > :not(.t20tk-gr-tabsfill) { flex-shrink: 0; }
 .t20tk-frame .t20tk-grim-check { font-size: var(--t20-fs-md); }
 .t20tk-frame .t20tk-grim-filters { margin: 0 var(--t20-space-6) var(--t20-space-4); }
+.t20tk-frame .t20tk-grim-filters > summary { display: flex; align-items: center; gap: var(--t20-space-3); }
 /* Escriba Arcano (Figma): requisitos em etiquetas, fontes em linhas e avisos. */
 .t20tk-frame.t20tk-es .t20tk-gr-col { padding-top: 0; }
 .t20tk-frame .t20tk-es-filters { margin: 0 var(--t20-space-6) var(--t20-space-4); }
@@ -756,6 +757,7 @@
 /* ---------- Janelas de confirmação do Toolkit (DialogV2 com .t20tk-shell.t20tk-dialog): forja e afins ---------- */
 .t20tk-shell.t20tk-dialog { background: var(--t20-bg-window); color: var(--t20-text-primary); font-family: var(--t20-font-ui); font-size: var(--t20-fs-md); border: 1px solid var(--t20-border-strong); border-radius: var(--t20-radius-l); box-shadow: 0 16px 40px rgb(0 0 0 / .45); max-height: 92vh; }
 .t20tk-shell.t20tk-dialog .window-header { background: var(--t20-bg-surface); color: var(--t20-text-primary); border-bottom: 1px solid var(--t20-border-subtle); font-family: var(--t20-font-head, inherit); font-size: var(--t20-fs-md); }
+.t20tk-shell.t20tk-dialog .window-header .window-title { color: inherit; }
 .t20tk-shell.t20tk-dialog .window-header .window-icon { color: var(--t20-accent); }
 .t20tk-shell.t20tk-dialog .window-content { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; background: none; color: inherit; }
 .t20tk-shell.t20tk-dialog .window-content > form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 0; gap: 0; }

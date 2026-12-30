@@ -301,7 +301,7 @@ export function encontrosBatch(context) {
         const turn = parts.filter(p => p.getFlag('t20-toolkit', 'parte').turno);
         const list = await combat.createEmbeddedDocuments('Combatant', [boss, ...turn].map(a => ({ actorId: a.id })));
         await list[0].update({ initiative: 27 });
-        await wait(300);
+        for (let i = 0; i < 30 && list.slice(1).some(c => c.initiative === null); i++) await wait(100);
         assert.sameMembers(list.slice(1).map(c => c.initiative), [22, 17, 12]);
         await turn[0].update({ 'system.attributes.pv.value': 0 });
         await wait(300);
