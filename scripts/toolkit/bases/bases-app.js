@@ -1,14 +1,14 @@
 /**
  * Bases — ficha da base e janela Nova base (Heróis de Arton, p. 244–251).
- * Visão geral (tipo, porte, segurança, residentes, benefícios, ampliar, reformar, início da aventura, empreendimento),
- * Cômodos (construídos e catálogo), Mobílias (compradas, onde estão e catálogo) e Nova base (construir, comprar, receber).
+ * Cômodos (corte da base, entre aventuras, segurança e catálogo; no painel, o cômodo escolhido, os residentes e os
+ * efeitos ativos), Mobílias (compradas, onde estão e catálogo) e Nova base (construir, comprar, receber).
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
-import { cardHTML, metric, sectionHead } from '../ui/components.js';
+import { cardHTML, sectionHead } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
@@ -28,7 +28,7 @@ import { linkedBusiness } from '../negocios/negocios-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const VIEWS = [['geral', 'Visão geral'], ['comodos', 'Cômodos'], ['mobilias', 'Mobílias']];
+const VIEWS = [['comodos', 'Cômodos'], ['mobilias', 'Mobílias']];
 const tib = v => formatTC(toTC(v));
 const opt = (value, label, selected) => `<option value="${escapeHtml(value)}" ${selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
 
@@ -68,7 +68,7 @@ export class BasesApp extends ApplicationV2 {
     super(options);
     this.actor = actor;
     this.ui = {
-      view: view ?? 'geral', baseId, draftId, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false,
+      view: view ?? 'comodos', baseId, draftId, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false,
       name: '', tipo: 'residencia', mode: 'construir', porte: 'min', reformTo: '', nd: '', managed: false, pay: true
     };
     this._hooks = [];
@@ -90,19 +90,18 @@ export class BasesApp extends ApplicationV2 {
 
   /** Base apagada (ou que a pessoa não vê mais): a ficha fecha. */
   async render(...args) {
-    const here = settleDraft(this, a => Object.assign(this.ui, { baseId: a.id, view: 'geral', bonus: 0 }));
+    const here = settleDraft(this, a => Object.assign(this.ui, { baseId: a.id, view: 'comodos', bonus: 0 }));
     return !here || (this.ui.baseId && !this.base) ? this.close() : super.render(...args);
   }
 
   async _renderHTML() {
     const base = this.base;
     const view = base ? this.ui.view : 'nova';
-    const ICO = { geral: 'eye', comodos: 'home', mobilias: 'package' };
+    const ICO = { comodos: 'home', mobilias: 'package' };
     const tabs = !base ? '' : `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${view === id}">${ico(ICO[id])}${label}${id === 'comodos' && base ? ` <span class="t20tk-count">${stateOf(base).rooms.length}/${maxRooms(stateOf(base))}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span></div>`;
     const body = view === 'nova' ? this.#renderNew()
-      : view === 'comodos' ? this.#renderRooms(base)
-        : view === 'mobilias' ? this.#renderFurniture(base)
-          : this.#renderOverview(base);
+      : view === 'mobilias' ? this.#renderFurniture(base)
+        : this.#renderRooms(base);
     // Figma "Bases": porte, segurança, manutenção e cômodos no herói; quem paga e o teste no painel.
     const frame = {
       tool: 'bases', extra: 't20tk-eng t20tk-bases t20tk-mx', actor: base ? this.actor : false, who: base && this.actor ? (isResident(base, this.actor) ? 'residente' : 'não mora aqui') : '', place: placeHead(this.place), buttons: importButton(),
@@ -116,10 +115,7 @@ export class BasesApp extends ApplicationV2 {
       const residents = residentIds(base).map(id => game.actors.get(id)).filter(Boolean);
       frame.stats = [{ ico: 'home', label: 'Porte', value: p.label }, { ico: 'shield', label: 'Segurança', value: `+${security(state).total}` }, { ico: 'coins', label: 'Manutenção', value: tib(p.upkeep), tone: 'gold' }, { ico: 'package', label: 'Cômodos', value: `${state.rooms.length}/${p.rooms}` }];
       frame.chips = [{ ico: 'users', text: `${residents.length} residente${residents.length === 1 ? '' : 's'}` }, tipoOf(state.tipo) ? { ico: 'star', text: tipoOf(state.tipo).label } : null].filter(Boolean);
-      const resHTML = residents.length ? `<ul class="t20tk-loja-slines">${residents.map(r => `<li class="t20tk-loja-sline"><span class="t20tk-gr-item-ico">${r.img ? `<img src="${escapeHtml(r.img)}" alt="">` : ico('user')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(r.name)}</b><small>nível ${r.system?.attributes?.nivel?.value ?? '—'}</small></span></li>`).join('')}</ul>` : '<p class="t20tk-bz-note">Ninguém mora aqui ainda.</p>';
-      side = `${view === 'comodos' ? this.#renderRoomSide(base) : ''}<h4 class="t20tk-gr-sidehead">${ico('users')}Residentes</h4>${resHTML}
-        <p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Benefícios viram efeitos na ficha enquanto o personagem mora na base.</p>
-        `;
+      side = `${view === 'comodos' ? this.#renderRoomSide(base) : ''}${this.#renderResidents(base, residents)}${this.#renderBenefits(base, residents)}`;
     }
     else side = this.#renderNewSide();
     return toolFrame(frame, side
@@ -151,40 +147,34 @@ export class BasesApp extends ApplicationV2 {
     </section>`;
   }
 
-  #renderOverview(base) {
-    const state = stateOf(base);
-    const p = porteOf(state.porte);
-    const t = tipoOf(state.tipo);
-    const sec = security(state);
-    const manage = canManage(base);
-    const residents = residentIds(base).map(id => game.actors.get(id)).filter(Boolean);
-    const metrics = `<div class="t20tk-metrics">${metric('Tipo', t?.label ?? (base.system.tipo || '—'))}${metric('Porte', p.label)}${metric('Segurança', `${sec.total} / 20`)}${metric('Manutenção', `${tib(p.upkeep)} por aventura`)}${metric('Cômodos', `${state.rooms.length} / ${p.rooms}`)}</div>`;
-    const secList = sec.parts.length ? `<p class="t20tk-bz-note">Segurança: ${sec.parts.map(x => `${escapeHtml(x.label)} +${x.value}`).join(', ')}${sec.raw > 20 ? ' (máximo 20)' : ''}.</p>` : '<p class="t20tk-bz-note">Segurança 0: construa guarita, sistema de segurança ou domo protetor (ou escolha Fortificação).</p>';
-    const inv = this.ui.nd !== '' ? invaderPenalty(sec.total, this.ui.nd) : null;
-    const invader = `<div class="t20tk-loja-grid"><label class="t20tk-pl-field">ND de um invasor <input type="text" name="nd" value="${escapeHtml(this.ui.nd)}" placeholder="ex.: 3 ou 1/2" size="6"></label>
-      <p class="t20tk-bz-note">${inv ? (inv.blocked ? 'Não consegue invadir a base (ND 5 ou mais abaixo da segurança).' : inv.penalty ? `Dentro da base: −${inv.penalty} em testes de perícia e rolagens de dano.` : 'Sem penalidade (ND igual ou maior que a segurança).') : 'Invasores com ND menor que a segurança sofrem a diferença em perícias e dano; 5 abaixo não entram (p. 246).'}</p></div>`;
-    const me = this.actor;
-    const resList = residents.length ? `<ol class="t20tk-bz-list">${residents.map(r => cardHTML({
-      img: r.img, name: r.name, meta: `nível ${r.system?.attributes?.nivel?.value ?? '—'}`,
-      side: `<button type="button" class="t20tk-bz-link" data-action="openActor" data-id="${r.id}">Ficha</button>${(game.user?.isGM || r.isOwner) ? `<button type="button" class="t20tk-bz-link" data-action="moveOut" data-id="${r.id}">Sair</button>` : ''}`
-    })).join('')}</ol>` : '<p class="t20tk-bz-empty">Ninguém mora aqui ainda.</p>';
-    const join = `<div class="t20tk-wz-chips">
-      ${me?.isOwner && me.type === 'character' && !isResident(base, me) ? `<button type="button" class="t20tk-ui-button" data-action="moveIn"><i class="fa-solid fa-door-open" inert></i> ${escapeHtml(me.name)} mora aqui</button>` : ''}
-      ${game.user?.isGM && groupMembers().some(m => !isResident(base, m)) ? '<button type="button" class="t20tk-ui-button" data-action="addGroup"><i class="fa-solid fa-people-group" inert></i> Todo o grupo mora aqui</button>' : ''}
-    </div>${game.user?.isGM ? '<div class="t20tk-loja-drop" data-bases-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste personagens para cá</div>' : ''}`;
-    const who = me && isResident(base, me) ? me : residents[0];
-    let benefits = '';
-    if (who) {
-      const b = residentBenefits(state, who.id);
-      benefits = `<section class="t20tk-fab-section">${sectionHead('star', `Benefícios de ${who.name}`)}
-        ${b.sources.length ? `<ul class="t20tk-ba-list">${b.sources.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul><p class="t20tk-bz-note">Já estão na ficha, no efeito "Estruturas" (com negócios e outras bases, cada bônus vale o maior, sem somar).</p>` : '<p class="t20tk-bz-empty">Nada que mexa na ficha.</p>'}
-        ${b.reminders.length ? `<h4>Lembretes</h4><ul class="t20tk-ba-list is-reminders">${b.reminders.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul>` : ''}
-        <p class="t20tk-bz-note">Benefícios da base não se acumulam com os de outras estruturas (dádivas, domínios, negócios).</p></section>`;
-    }
+  /** Quem mora na base, no painel: abrir a ficha, sair e pôr mais gente. */
+  #renderResidents(base, residents) {
+    const me = this.actor, gm = !!game.user?.isGM;
+    const list = residents.length ? `<ul class="t20tk-loja-slines">${residents.map(r => `<li class="t20tk-loja-sline"><span class="t20tk-gr-item-ico">${r.img ? `<img src="${escapeHtml(r.img)}" alt="">` : ico('user')}</span><span class="t20tk-gr-item-text"><b>${escapeHtml(r.name)}</b><small>nível ${r.system?.attributes?.nivel?.value ?? '—'}</small></span>
+        <button type="button" class="t20tk-bz-link" data-action="openActor" data-id="${r.id}" aria-label="Ficha de ${escapeHtml(r.name)}">Ficha</button>${gm || r.isOwner ? `<button type="button" class="t20tk-bz-link" data-action="moveOut" data-id="${r.id}" aria-label="Tirar ${escapeHtml(r.name)} da base">Sair</button>` : ''}</li>`).join('')}</ul>` : '<p class="t20tk-bz-note">Ninguém mora aqui ainda.</p>';
+    const join = `${me?.isOwner && me.type === 'character' && !isResident(base, me) ? `<button type="button" class="t20tk-ui-button" data-action="moveIn">${ico('home')}${escapeHtml(me.name)} mora aqui</button>` : ''}${gm && groupMembers().some(m => !isResident(base, m)) ? `<button type="button" class="t20tk-ui-button" data-action="addGroup">${ico('users')}Todo o grupo mora aqui</button>` : ''}`;
+    return `<h4 class="t20tk-gr-sidehead">${ico('users')}Residentes</h4>${list}${join ? `<div class="t20tk-bc-acts">${join}</div>` : ''}${gm ? `<div class="t20tk-loja-drop" data-bases-drop>${ico('user')}Arraste personagens para cá</div>` : ''}`;
+  }
+
+  /** O que a base soma na ficha de quem abriu (ou do primeiro residente), com os lembretes. */
+  #renderBenefits(base, residents) {
+    const who = this.actor && isResident(base, this.actor) ? this.actor : residents[0];
+    if (!who) return '';
+    const b = residentBenefits(stateOf(base), who.id);
+    const lines = list => `<ul class="t20tk-ba-list">${list.map(s => `<li><b>${escapeHtml(s.name)}</b>: ${escapeHtml(s.text)}</li>`).join('')}</ul>`;
+    return `<h4 class="t20tk-gr-sidehead">${ico('star')}Efeitos ativos</h4>
+      ${b.sources.length ? lines(b.sources) : '<p class="t20tk-bz-note">Nada que mexa na ficha.</p>'}
+      ${b.reminders.length ? `<p class="t20tk-gr-sublabel">Lembretes</p>${lines(b.reminders)}` : ''}
+      <p class="t20tk-gr-callout t20tk-golpe-ok" data-tooltip="Efeito Estruturas na ficha. Com negócios, domínios e outras bases, cada bônus vale o maior, sem somar.">${ico('check')}Valem na ficha de ${escapeHtml(who.name)} enquanto morar na base.</p>`;
+  }
+
+  /** Ampliar, reformar, empreendimento e início da aventura. Quem paga e o teste vêm de #renderWork, na mesma aba. */
+  #renderBetween(base) {
+    if (!canManage(base)) return '';
+    const state = stateOf(base), p = porteOf(state.porte), t = tipoOf(state.tipo), me = this.actor;
     const up = upgradeCost(state);
     const rf = reformCost(state);
-    const actions = manage ? `${this.#renderWork()}
-      <section class="t20tk-fab-section t20tk-ba-actions">${sectionHead('clock', 'Entre aventuras')}
+    return `<section class="t20tk-fab-section t20tk-ba-actions">${sectionHead('clock', 'Entre aventuras')}
         <div class="t20tk-ba-action">${up ? `<p><b>Ampliar para ${escapeHtml(up.label)}</b>: ${tib(up.cost)}, CD ${up.dc}, até ${porteOf(up.porte).rooms} cômodos.</p><button type="button" class="t20tk-ui-button" data-action="upgrade"><i class="fa-solid fa-up-right-and-down-left-from-center" inert></i> Ampliar</button>` : '<p>A base já é suprema.</p>'}</div>
         <div class="t20tk-ba-action"><p><b>Reformar</b> (troca o tipo, a critério do mestre): ${tib(rf.cost)}, CD ${rf.dc}.</p>
           <label class="t20tk-pl-field">Novo tipo <select name="reformTo">${TIPOS.filter(x => x.id !== t?.id).map(x => opt(x.id, `${x.label} — ${x.short}`, x.id === this.ui.reformTo)).join('')}</select></label>
@@ -196,10 +186,17 @@ export class BasesApp extends ApplicationV2 {
         ${game.user?.isGM ? `<div class="t20tk-ba-action"><p><b>Início da aventura</b>: manutenção de ${tib(p.upkeep)}; sem pagar, um cômodo fica danificado. Também rola os PM da Ala dos Criados e lista o que cada um escolhe para a aventura.</p>
           <label class="t20tk-bz-check"><input type="checkbox" name="pay" ${this.ui.pay ? 'checked' : ''}> Pagar a manutenção</label>
           <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="adventure"><i class="fa-solid fa-flag-checkered" inert></i> Começar aventura</button></div>` : ''}
-      </section>` : '';
-    return `<section class="t20tk-fab-section">${sectionHead('shield', 'Situação')}${metrics}${secList}${invader}</section>
-      <section class="t20tk-fab-section">${sectionHead('users', 'Residentes', residents.length)}${resList}${join}</section>
-      ${benefits}${actions}`;
+      </section>`;
+  }
+
+  /** Segurança por fonte e a penalidade de um invasor. */
+  #renderSecurity(base) {
+    const sec = security(stateOf(base));
+    const secList = sec.parts.length ? `<p class="t20tk-bz-note">Segurança: ${sec.parts.map(x => `${escapeHtml(x.label)} +${x.value}`).join(', ')}${sec.raw > 20 ? ' (máximo 20)' : ''}.</p>` : '<p class="t20tk-bz-note">Segurança 0: construa guarita, sistema de segurança ou domo protetor (ou escolha Fortificação).</p>';
+    const inv = this.ui.nd !== '' ? invaderPenalty(sec.total, this.ui.nd) : null;
+    const invader = `<div class="t20tk-loja-grid"><label class="t20tk-pl-field">ND de um invasor <input type="text" name="nd" value="${escapeHtml(this.ui.nd)}" placeholder="ex.: 3 ou 1/2" size="6"></label>
+      <p class="t20tk-bz-note">${inv ? (inv.blocked ? 'Não consegue invadir a base (ND 5 ou mais abaixo da segurança).' : inv.penalty ? `Dentro da base: −${inv.penalty} em testes de perícia e rolagens de dano.` : 'Sem penalidade (ND igual ou maior que a segurança).') : 'Invasores com ND menor que a segurança sofrem a diferença em perícias e dano; 5 abaixo não entram (p. 246).'}</p></div>`;
+    return `<section class="t20tk-fab-section">${sectionHead('shield', `Segurança ${sec.total} / 20`)}${secList}${invader}</section>`;
   }
 
   #renderRooms(base) {
@@ -220,7 +217,7 @@ export class BasesApp extends ApplicationV2 {
       });
     }).join('')}</ol>`;
     return `${built}
-      ${manage ? this.#renderWork() : ''}
+      ${manage ? this.#renderWork() : ''}${this.#renderBetween(base)}${this.#renderSecurity(base)}
       <section class="t20tk-fab-section" data-bases-build>${sectionHead('hammer', 'Construir um cômodo')}<p class="t20tk-bz-note">Cada cômodo: ação entre aventuras, ${tib(BUILD_COST)} e teste com CD ${roomDC(state.porte)} (20 + cômodos que a base pode ter). O dinheiro é gasto mesmo se falhar.${state.extraRooms ? ' Âmago de Escultor: um cômodo acima do limite, e 20% a menos quando quem tem o poder paga.' : ''}${full ? ' A base está cheia: amplie o porte para construir mais.' : ''}</p>${catalog}</section>`;
   }
 

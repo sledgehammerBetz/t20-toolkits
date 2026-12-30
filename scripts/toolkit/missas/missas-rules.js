@@ -216,7 +216,7 @@ export function planMissa({ missas = [], participants = [], celebrant = {} } = {
     const pm = gets.reduce((s, b) => s + b.pm, 0) + (gets.length ? extras.pm : 0);
     return { id: p.id, name: p.name, gets: gets.map(b => b.id), skipped, pv, pm };
   });
-  if (participants.length && people.every(p => !p.gets.length)) problems.push('Todos os participantes já receberam essas Missas hoje.');
+  if (chosen.length && participants.length && people.every(p => !p.gets.length)) problems.push('Todos os participantes já receberam essas Missas hoje.');
   const days = Math.max(DURATION_DAYS, ...benefits.map(b => b.days));
   return {
     ok: !problems.length, problems, factor, max, cost: missaCost(chosen.length),

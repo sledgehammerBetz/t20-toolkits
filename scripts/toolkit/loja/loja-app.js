@@ -606,7 +606,7 @@ export class LojaApp extends ApplicationV2 {
       <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('book2')}Catálogo</h4>
       ${this.#filters(this.catalog, 'no catálogo')}<ol class="t20tk-gr-items" data-region="results">${this.#renderCatalogRows()}</ol>`;
     const opt = (v, label) => `<option value="${v}" ${s.mode === v ? 'selected' : ''}>${label}</option>`;
-    const field = (icon, label, control) => `<li>${ico(icon)}<span>${label}</span>${control}</li>`;
+    const field = (icon, label, control) => `<li>${ico(icon)}<span>${label}</span>${control.replace(/<(input|select)(?![^>]*aria-label)/g, `<$1 aria-label="${label.replace(/<[^>]*>/g, '')}"`)}</li>`;
     const toggle = (name, on, extra = '') => `<label class="t20tk-loja-toggle"><input type="checkbox" name="${name}" ${on ? 'checked' : ''} ${extra}><span>${on ? 'sim' : 'não'}</span></label>`;
     const side = `<div class="t20tk-loja-gm t20tk-gr-sidebox" data-loja-settings>
       <h4 class="t20tk-gr-sidehead">${ico('store')}Esta loja</h4>

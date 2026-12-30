@@ -20,7 +20,7 @@ const face = types => `<span class="t20tk-pa-face">${ico(TYPE_ICON[types[0]] ?? 
 
 export class ParceirosApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
-    classes: ['t20tk-app', 't20tk-parceiros-app'], tag: 'section',
+    classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-parceiros-app'], tag: 'section',
     window: { title: 'Parceiros', icon: 'fa-solid fa-handshake', resizable: true }, position: { width: 1200, height: 840 },
     actions: { add: ParceirosApp.#onAdd, offer: ParceirosApp.#onOffer, edit: ParceirosApp.#onEdit, take: ParceirosApp.#onTake, leave: ParceirosApp.#onLeave, takeOne: ParceirosApp.#onTakeOne, t20nav: onNavigate, theme: onTheme, openSheet: ParceirosApp.#onOpenSheet }
   };

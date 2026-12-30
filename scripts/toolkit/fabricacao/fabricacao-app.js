@@ -14,7 +14,7 @@ import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { bookOf, bookList, bookOptions } from '../core/books.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -640,7 +640,7 @@ export async function openFabricacao({ actor = null, view = null } = {}) {
     if (view) existing.ui.view = view;
     return reopen(existing);
   }
-  const app = new FabricacaoApp({ actor, view, ...hosted() });
+  const app = new FabricacaoApp({ actor, view, ...hostedWide() });
   await present(app);
   return app;
 }

@@ -10,7 +10,7 @@ import { clockRing } from '../ui/relogio.js';
 import { HEADER_CHOICES, headerBgHTML } from '../ui/cabecalho.js';
 import {
   layoutTabs, blockLabel, FICHA_BLOCKS, GROUPINGS, DENSITIES, hostChoices, groupPowers, powerAction, isActive,
-  powerCost, shortDescription, barPct, SKILL_VIEWS, skillsByAttr, ACTION_GROUPS, NO_FOLDER, sideBlocks, spellCasting, usesBadge, usesNote
+  powerCost, shortDescription, barPct, hpTone, SKILL_VIEWS, skillsByAttr, ACTION_GROUPS, NO_FOLDER, sideBlocks, spellCasting, usesBadge, usesNote
 } from './ficha-rules.js';
 
 /** HTML do texto do item (já enriquecido pelo sistema no getData) limpo pelo Foundry: tira scripts e eventos (onerror…). */
@@ -64,7 +64,7 @@ function bar(label, key, res = {}, editable, temps = null, quick = false) {
   const input = editable
     ? `<input class="t20tk-fc-res-input" type="number" data-dtype="Number" name="system.attributes.${key}.value" value="${value}" aria-label="${label} atuais">`
     : `<b>${value}</b>`;
-  return `<div class="t20tk-fc-bar" data-res="${key}">
+  return `<div class="t20tk-fc-bar" data-res="${key}"${key === 'pv' ? ` data-tone="${hpTone(value, max)}"` : ''}>
     <div class="t20tk-fc-bar-top"><span>${label}</span><span class="t20tk-fc-bar-val">${input}<span>/ ${max}</span>${tempHTML(label, key, temp, temps?.[key] ?? [], !!temps?.clearable)}</span></div>
     <div class="t20tk-fc-bar-track"><span style="width:${barPct(value, max)}%"></span></div>
     ${quick ? quickHTML(key) : ''}

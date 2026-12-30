@@ -10,7 +10,7 @@ import { ico } from '../ui/frame.js';
 import { clockRing } from '../ui/relogio.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { timedEffects } from '../ficha/efeitos-ficha.js';
-import { barPct, powerCost } from '../ficha/ficha-rules.js';
+import { barPct, hpTone, powerCost } from '../ficha/ficha-rules.js';
 import { weaponNumbers } from '../golpe/golpe-actions.js';
 import { ATTR_ICON, SLOTS, normalizeSlots, saves, signed, suggestSlots } from './barra-rules.js';
 
@@ -69,7 +69,7 @@ function slotHTML(actor, slot, i) {
 
 function barHTML(actor) {
   const at = actor.system?.attributes ?? {}, conds = timedEffects(actor), c = conds[0];
-  const line = (key, label) => `<div class="t20tk-bar-res" data-res="${key}"><i><i style="width:${barPct(at[key]?.value, at[key]?.max)}%"></i></i><b>${Number(at[key]?.value) || 0}/${Number(at[key]?.max) || 0} ${label}</b></div>`;
+  const line = (key, label) => `<div class="t20tk-bar-res" data-res="${key}"${key === 'pv' ? ` data-tone="${hpTone(at.pv?.value, at.pv?.max)}"` : ''}><i><i style="width:${barPct(at[key]?.value, at[key]?.max)}%"></i></i><b>${Number(at[key]?.value) || 0}/${Number(at[key]?.max) || 0} ${label}</b></div>`;
   const stat = (icon, value, label, key = '') => `<${key ? `button type="button" data-save="${key}" title="Rolar ${label}"` : 'span'} class="t20tk-bar-stat">${ico(icon)}<b>${escapeHtml(value)}</b><small>${label}</small></${key ? 'button' : 'span'}>`;
   return `<button type="button" class="t20tk-bar-face" data-open title="Abrir a ficha de ${escapeHtml(actor.name)}">${actor.img && !/mystery-man/.test(actor.img) ? `<img src="${escapeHtml(actor.img)}" alt="">` : ico('user')}</button>
     <div class="t20tk-bar-who"><strong>${escapeHtml(actor.name)}</strong>${line('pv', 'PV')}${line('pm', 'PM')}
