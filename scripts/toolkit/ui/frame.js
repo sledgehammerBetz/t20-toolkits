@@ -47,7 +47,7 @@ export const ico = (name, cls = '') => `<i class="t20tk-ico ${cls}" data-ico="${
 /** Etiquetas do herói (Figma): [{ ico, text }]. */
 const chipsHTML = chips => chips?.length ? `<span class="t20tk-hero-chips">${chips.filter(c => c?.text).map(c => `<span class="t20tk-hero-chip">${c.ico ? ico(c.ico) : ''}${escapeHtml(c.text)}</span>`).join('')}</span>` : '';
 /** Cartões de número à direita do herói (Figma): [{ ico, label, value, tone: 'gold' }]. */
-const statsHTML = stats => stats?.length ? `<span class="t20tk-hero-stats">${stats.map(st => `<span class="t20tk-hero-stat"${st.tone ? ` data-tone="${st.tone}"` : ''}>${st.ico ? ico(st.ico) : ''}<small>${escapeHtml(st.label)}</small><b>${escapeHtml(String(st.value))}</b></span>`).join('')}</span>` : '';
+const statsHTML = stats => stats?.length ? `<span class="t20tk-hero-stats">${stats.map(st => `<span class="t20tk-hero-stat"${st.tone ? ` data-tone="${st.tone}"` : ''}><span>${st.ico ? ico(st.ico) : ''}<small>${escapeHtml(st.label)}</small></span><b>${escapeHtml(String(st.value))}</b></span>`).join('')}</span>` : '';
 
 /** Pedaços da moldura, em HTML. */
 export function frameParts({ tool, actor = null, who = '', eyebrow = '', title = '', subtitle = '', chips = [], stats = [], portrait = '', place = null, buttons = '' }) {
@@ -58,9 +58,12 @@ export function frameParts({ tool, actor = null, who = '', eyebrow = '', title =
   // Ficha de base, negócio ou domínio (lugares/ficha.js): o retrato e o nome são os do lugar e dá para trocar os dois.
   const name = place?.editable ? `<h2><input type="text" class="t20tk-place-name" name="rename" value="${escapeHtml(place.name)}" aria-label="Nome"></h2>` : `<h2>${escapeHtml(place?.name ?? title)}</h2>`;
   const missing = place?.note ? `<p class="t20tk-place-note">${ico('alert')}${escapeHtml(place.note)}</p>` : '';
-  const heading = title || place ? `<div class="t20tk-titlebar-text">${eyebrow ? `<p class="t20tk-eyebrow">${escapeHtml(eyebrow)}</p>` : ''}${name}${subtitle ? `<p class="t20tk-subtitle">${subtitle}</p>` : ''}${chipsHTML(chips)}${missing}</div>` : '';
+  // Com etiquetas, a descrição sai da vista e vira a dica do título: o cabeçalho fica baixo (Figma, revisão de 30/12).
+  const hint = subtitle && chips.some(c => c?.text);
+  const tip = hint ? ` data-tooltip="${subtitle.replace(/<[^>]*>/g, '').replaceAll('"', '&quot;')}"` : '';
+  const heading = title || place ? `<div class="t20tk-titlebar-text"${tip}>${eyebrow ? `<p class="t20tk-eyebrow">${escapeHtml(eyebrow)}</p>` : ''}${name}${subtitle ? `<p class="t20tk-subtitle${hint ? ' is-hint' : ''}">${subtitle}</p>` : ''}${chipsHTML(chips)}${missing}</div>` : '';
   // Planejador (Figma): retrato do personagem num anel no lugar do ícone da ferramenta.
-  const hero = place ? `<button type="button" class="t20tk-hero-portrait t20tk-place-img" data-action="placeImg" ${place.canImg ? 'data-tooltip="Trocar a imagem"' : 'disabled'}><img src="${escapeHtml(place.img)}" alt=""></button>`
+  const hero = place ? `<button type="button" class="t20tk-hero-portrait t20tk-place-img" data-action="placeImg" aria-label="${place.canImg ? 'Trocar a imagem' : 'Imagem do lugar'}" ${place.canImg ? 'data-tooltip="Trocar a imagem"' : 'disabled'}><img src="${escapeHtml(place.img)}" alt=""></button>`
     : portrait ? `<span class="t20tk-hero-portrait"><img src="${escapeHtml(portrait)}" alt=""></span>` : `<span class="t20tk-hero-ico">${ico(toolInfo(tool)?.ico ?? 'home')}</span>`;
   // Os botões da ficha e quem age ficam numa segunda linha: o nome precisa da primeira.
   const extra = place?.buttons || buttons;

@@ -5,7 +5,7 @@
  */
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { watchActor } from '../ui/live-refresh.js';
 import { MISSA_ITEMS, ATTR_LABEL, ATTR_SHORT } from './missas-rules.js';
@@ -201,7 +201,7 @@ export async function openMissas({ actor = null, pick = null } = {}) {
   const id = `t20tk-missas-${actor?.id ?? 'livre'}`;
   const existing = foundry.applications.instances.get(id);
   if (existing) { existing.pick?.(pick); await existing.render(); return reopen(existing); }
-  const app = new MissasApp({ actor, pick, ...hosted() });
+  const app = new MissasApp({ actor, pick, ...hostedWide() });
   await present(app);
   return app;
 }

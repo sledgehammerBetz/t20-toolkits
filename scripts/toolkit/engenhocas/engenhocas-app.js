@@ -163,6 +163,8 @@ export class EngenhocasApp extends ApplicationV2 {
 
   _onRender() {
     const root = this.element;
+    const spell = this.ui.view === 'oficina' ? this.ui.spell : null;
+    if (spell && !this.details.has(spell)) this.#loadDetail(spell).then(() => { if (this.rendered && this.ui.view === 'oficina' && this.ui.spell === spell) this.render(); });
     bindRoleButtons(this);
     bindSpellFilterPanel(root, this.sf, kind => {
       if (kind !== 'query') return this.render();
@@ -373,6 +375,8 @@ export class EngenhocasApp extends ApplicationV2 {
   /* ----- Oficina ----- */
 
   #renderOficina() {
+    // Painel e planta nunca vazios: sem escolha, abre na primeira magia que dá para fabricar.
+    if (!this.ui.spell) { const rows = this.spells(); this.ui.spell = (rows.find(r => r.check.ok && !r.made) ?? rows[0])?.spell.uuid ?? null; }
     const inv = this.inv();
     const extra = `<label class="t20tk-bz-check"><input type="checkbox" data-ui="hideMade" ${this.ui.hideMade ? 'checked' : ''}> Ocultar já fabricadas</label>`;
     const filters = spellFilterPanel(this.sf, this.sfOptions, { count: `${this.spells().length} magias`, maxCircle: inv?.maxCircle ?? 0, extra, packs: this.index.packs })

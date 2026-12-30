@@ -16,7 +16,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { actorLevel, escapeHtml, fold } from '../core/t20.js';
 import { searchWords, matchesWords } from '../core/search.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { sectionHead, plural } from '../ui/components.js';
 import { formatTC, formatCoins, coinsOf, totalTC, toTC } from '../core/wallet.js';
@@ -67,8 +67,8 @@ function conditionsOf(actor) {
 const statRow = (label, kind, value, max = null) => `<span class="t20tk-gr-val" data-kind="${kind}"><small>${label}</small><b>${escapeHtml(String(value))}</b>${max != null ? `<i>/${escapeHtml(String(max))}</i>` : ''}</span>`;
 
 /**
- * Retrato do Figma (Grupo › Membros): arte cobrindo o cartão, véus em cima e embaixo para o texto ler sobre a arte,
- * nome e selo raça · classe no topo, valores e barra de PV embaixo, condições por último.
+ * Retrato do Figma (Grupo › Membros): arte à esquerda e, ao lado, nome, selo raça · classe, valores, barra de PV e
+ * condições. Três por linha, para o grupo caber sem rolar.
  */
 function portraitHTML(actor, c, { self = false, mode = 'all', gm = false } = {}) {
   const full = gm || c.owner;
@@ -96,7 +96,7 @@ function portraitHTML(actor, c, { self = false, mode = 'all', gm = false } = {})
     ? `<img class="t20tk-gr-art" src="${escapeHtml(c.img)}" alt="">`
     : `<span class="t20tk-gr-art t20tk-gr-initial" aria-hidden="true">${escapeHtml((c.name || '?').trim().charAt(0).toUpperCase())}</span>`;
   return `<article class="t20tk-gr-card t20tk-gr-portrait-card${self ? ' is-self' : ''}${fallen ? ' is-fallen' : ''}" data-id="${c.id}">
-    <button type="button" class="t20tk-gr-portrait" data-action="openActor" data-id="${c.id}" aria-label="${escapeHtml(label)}" title="Abrir ficha · Shift+clique seleciona o token">${img}<span class="t20tk-gr-veil is-top"></span><span class="t20tk-gr-veil is-bottom"></span></button>
+    <button type="button" class="t20tk-gr-portrait" data-action="openActor" data-id="${c.id}" aria-label="${escapeHtml(label)}" title="Abrir ficha · Shift+clique seleciona o token">${img}</button>
     <header class="t20tk-gr-head"><h3 title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</h3><span class="t20tk-gr-badge" title="${escapeHtml(badge)}">${escapeHtml(badge)}</span></header>
     ${self ? `<span class="t20tk-gr-you">${ico('user')}VOCÊ</span>` : fallen ? '<span class="t20tk-gr-you is-fallen">CAÍDO</span>' : ''}
     <div class="t20tk-gr-vals">${rows}</div>
@@ -187,7 +187,9 @@ export class GrupoApp extends ApplicationV2 {
       : typeof out === 'object' ? out.chips ?? ''
         : vitalsLabel ? `<span class="t20tk-gr-chip" title="O mestre muda isto em Configurar grupo">${ico('eye')}PV e PM dos colegas: ${escapeHtml(vitalsLabel.toLowerCase())}</span>` : '';
     const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label, icon]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}" aria-selected="${this.ui.view === id}">${ico(icon)}${label}${id === 'membros' ? ` <span class="t20tk-count">${members.length}</span>` : ''}</button>`).join('')}</div>
-      <span class="t20tk-gr-tabsfill"></span>${right}<button type="button" class="t20tk-ui-button t20tk-gr-open" data-action="t20nav" data-tool="viagem">${ico('map')}Viagem</button><button type="button" class="t20tk-ui-button t20tk-gr-open" data-action="t20nav" data-tool="diario">${ico('pencil')}Diário</button></div>`;
+      <span class="t20tk-gr-tabsfill"></span>${right}</div>`;
+    // Viagem e Diário ficam na segunda linha do cabeçalho, com quem age (Figma): a linha das abas cabe inteira.
+    const buttons = `<button type="button" class="t20tk-place-btn" data-action="t20nav" data-tool="viagem">${ico('map')}Viagem e perigos</button><button type="button" class="t20tk-place-btn" data-action="t20nav" data-tool="diario">${ico('pencil')}Diário da campanha</button>`;
     // Abas com painel à direita (Figma: 330 de largura, do topo ao rodapé): as abas ficam na coluna do conteúdo.
     const content = typeof out === 'object'
       ? `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${tabs}${out.main}</div><aside class="t20tk-gr-side">${out.side}</aside></div>`
@@ -210,7 +212,7 @@ export class GrupoApp extends ApplicationV2 {
       tool: 'grupo', extra: 't20tk-eng t20tk-grupo', actor: this.actor, who: this.actor && !isMember(this.actor, group) ? 'fora do grupo' : '',
       eyebrow: 'Grupo', title: hero.title,
       subtitle: hero.subtitle,
-      stats: heroStats,
+      stats: heroStats, buttons,
       chips: HEROES[this.ui.view] ? [] : [{ ico: 'users', text: `${members.length} ${members.length === 1 ? 'personagem' : 'personagens'}` }, gmUser ? { ico: 'crown', text: `Mestre: ${gmUser.name}` } : null].filter(Boolean)
     }, content);
   }
@@ -461,12 +463,12 @@ export class GrupoApp extends ApplicationV2 {
         return `<td class="${v.value === r.best?.value ? 'is-best' : ''}${v.trained ? ' is-trained' : ''}">${sign(v.value)}</td>`;
       }).join('');
       const label = r.label;
-      return `<tr data-skill="${escapeHtml(r.key)}" data-label="${escapeHtml(fold(label))}"><th scope="row">${ico(ABL_ICO[meta.abl] ?? 'target')}${escapeHtml(label)}</th><td class="t20tk-gr-best">${best}</td>${cells}<td class="t20tk-gr-rowact">${gm ? `<button type="button" class="t20tk-gr-ask" data-action="rowTest" data-skill="${escapeHtml(r.key)}" title="Pede a todos os membros, sem CD e com a rolagem à vista. Para CD secreta, use as ações do mestre em Membros.">${ico('dice')}Pedir teste</button>` : ''}</td></tr>`;
+      return `<tr data-skill="${escapeHtml(r.key)}" data-label="${escapeHtml(fold(label))}"><th scope="row">${ico(ABL_ICO[meta.abl] ?? 'target')}${escapeHtml(label)}</th><td class="t20tk-gr-best">${best}</td>${cells}<td class="t20tk-gr-rowact">${gm ? `<button type="button" class="t20tk-gr-ask" data-action="rowTest" data-skill="${escapeHtml(r.key)}" aria-label="Pedir teste de ${escapeHtml(label)}" title="Pede a todos os membros, sem CD e com a rolagem à vista. Para CD secreta, use as ações do mestre em Membros.">${ico('dice')}<span>Pedir teste</span></button>` : ''}</td></tr>`;
     };
     const main = rows.filter(r => !isOficio(r)), crafts = rows.filter(isOficio);
     const span = members.length + 3;
     const body = `${filter === 'oficios' ? '' : main.map(row).join('')}${crafts.length ? `<tr class="t20tk-gr-sect"><th colspan="${span}">${ico('minus')}Ofícios (${crafts.length})</th></tr>${crafts.map(row).join('')}` : ''}`;
-    return `<div class="t20tk-gr-legend-row"><span class="t20tk-gr-key is-best"></span>Maior bônus do grupo (empates também)<b>+8</b>treinada<span>+3</span>sem treino<span>—</span>não pode usar<span class="t20tk-gr-tabsfill"></span><small>Clique no cabeçalho para ordenar${gm ? ' · passe o mouse numa linha para pedir o teste' : ''}</small></div>
+    return `<div class="t20tk-gr-legend-row"><span class="t20tk-gr-key is-best"></span>Maior bônus do grupo (empates também)<b>+8</b>treinada<span>+3</span>sem treino<span>—</span>não pode usar<span class="t20tk-gr-tabsfill"></span><small>Clique no cabeçalho para ordenar${gm ? ' · o dado pede o teste' : ''}</small></div>
       <div class="t20tk-gr-table-wrap"><table class="t20tk-gr-table"><thead><tr>${th('label', 'Perícia')}${th('best', 'Melhor')}${head}<th scope="col" class="t20tk-gr-rowact"></th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
@@ -512,7 +514,7 @@ export class GrupoApp extends ApplicationV2 {
       ${canUse ? `<label class="t20tk-gr-coinfield">T$ <input type="number" name="coins" min="0" step="0.1" value="${this.ui.coins || ''}" placeholder="0"></label>
       <div class="t20tk-gr-pair"><button type="button" class="t20tk-ui-button" data-action="coins" data-dir="deposit">${ico('plus')}Guardar moedas</button><button type="button" class="t20tk-ui-button" data-action="coins" data-dir="withdraw">${ico('minus')}Pegar moedas</button></div>` : '<p class="t20tk-bz-note">Abra pela ficha de um membro para guardar e pegar.</p>'}
       ${others.length ? `<h4 class="t20tk-gr-sidehead">${ico('users')}Dar a um membro</h4>
-      <ul class="t20tk-gr-kv"><li>${ico('user')}<span>Para</span><select name="giveTo">${others.map(m => `<option value="${m.id}" ${m.id === this.ui.giveTo ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select></li>${kv('check', 'Entrega', group.confirmGive ? 'com aceite no chat' : 'direta', 'accent')}</ul>
+      <ul class="t20tk-gr-kv"><li>${ico('user')}<span>Para</span><select name="giveTo" aria-label="Para quem">${others.map(m => `<option value="${m.id}" ${m.id === this.ui.giveTo ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}</select></li>${kv('check', 'Entrega', group.confirmGive ? 'com aceite no chat' : 'direta', 'accent')}</ul>
       <div class="t20tk-gr-pair"><button type="button" class="t20tk-ui-button" data-action="giveCoins">${ico('coins')}Dar moedas</button></div>
       <p class="t20tk-bz-note">Para dar um item, use Dar a… na linha dele.</p>` : ''}
       <h4 class="t20tk-gr-sidehead">${ico('package')}Guardar</h4>
@@ -559,9 +561,9 @@ export class GrupoApp extends ApplicationV2 {
     const users = gm ? [...game.users].filter(u => !u.isGM) : [];
     const roll = `<h4 class="t20tk-gr-sidehead">${ico('dice')}Rolagem</h4>
       <ul class="t20tk-gr-kv">
-        <li>${ico('skull')}<span>ND</span><select name="nd">${NDS.map(n => `<option value="${n}" ${this.ui.nd === n ? 'selected' : ''}>${n}</option>`).join('')}</select></li>
-        <li>${ico('target')}<span>Tipo</span><select name="kind">${KINDS.map(k => `<option value="${k.id}" ${this.ui.kind === k.id ? 'selected' : ''}>${k.label}</option>`).join('')}</select></li>
-        <li>${ico('users')}<span>Criaturas</span><input type="number" name="count" min="1" max="20" step="1" value="${this.ui.count}"></li>
+        <li>${ico('skull')}<span>ND</span><select name="nd" aria-label="ND">${NDS.map(n => `<option value="${n}" ${this.ui.nd === n ? 'selected' : ''}>${n}</option>`).join('')}</select></li>
+        <li>${ico('target')}<span>Tipo</span><select name="kind" aria-label="Tipo de tesouro">${KINDS.map(k => `<option value="${k.id}" ${this.ui.kind === k.id ? 'selected' : ''}>${k.label}</option>`).join('')}</select></li>
+        <li>${ico('users')}<span>Criaturas</span><input type="number" name="count" aria-label="Criaturas" min="1" max="20" step="1" value="${this.ui.count}"></li>
       </ul>
       ${gm ? `<p class="t20tk-gr-sublabel">Como rolar</p><div class="t20tk-gr-radios">${radio('stepMode', 'auto', 'Tudo de uma vez', this.ui.stepMode !== 'passo')}${radio('stepMode', 'passo', 'Passo a passo', this.ui.stepMode === 'passo')}</div>
       ${this.ui.stepMode === 'passo' ? `<p class="t20tk-gr-sublabel">Quem rola</p><div class="t20tk-gr-radios">${radio('stepUser', '', 'Mestre', !this.ui.stepUser)}${users.map(u => radio('stepUser', u.id, `${escapeHtml(u.character?.name?.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0] ?? u.name)}${u.active ? '' : ' (fora)'}`, this.ui.stepUser === u.id)).join('')}</div>` : ''}` : ''}
@@ -923,7 +925,7 @@ export async function openGrupo({ actor = null, view = null } = {}) {
     if (existing.rendered) { existing.render(); return reopen(existing); }
     return reopen(existing);
   }
-  const app = new GrupoApp({ actor, view, ...hosted() });
+  const app = new GrupoApp({ actor, view, ...hostedWide() });
   await present(app);
   return app;
 }

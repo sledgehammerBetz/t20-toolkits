@@ -246,7 +246,7 @@ export class PlannerApp extends ApplicationV2 {
     const sys = this.actor.system ?? {};
     // Figma: PV e PM de hoje → no próximo nível, com o quanto sobe; sem próximo nível, o valor atual.
     const next = nextPreview(this);
-    const bar = (icon, label, v, max, tone, to = null) => `<div class="t20tk-grim-bar t20tk-pl-bar" data-tone="${tone}"><span>${ico(icon)}<b>${label}</b><b>${to ? `${max} → ${to}<small class="t20tk-pl-up">+${to - max}</small>` : `${v}${max ? ` / ${max}` : ''}`}</b></span><i><em style="width:${max ? Math.min(100, Math.round((v / max) * 100)) : 100}%"></em></i></div>`;
+    const bar = (icon, label, v, max, tone, to = null) => `<div class="t20tk-grim-bar t20tk-pl-bar" data-tone="${tone}"><span>${ico(icon)}<b>${label}</b><b>${to ? `${max} → ${to}<small class="t20tk-pl-up">+${to - max}</small>` : `${v}${max ? ` / ${max}` : ''}`}</b></span><i><em style="width:${to ? Math.round((max / to) * 100) : max ? Math.min(100, Math.round((v / max) * 100)) : 100}%"></em>${to ? `<em class="is-gain" style="width:${100 - Math.round((max / to) * 100)}%"></em>` : ''}</i></div>`;
     const pv = sys.attributes?.pv ?? {}, pm = sys.attributes?.pm ?? {};
     const ATTR = [['for', 'FOR', 'str'], ['des', 'DES', 'dex'], ['con', 'CON', 'heart'], ['int', 'INT', 'int'], ['sab', 'SAB', 'eye'], ['car', 'CAR', 'crown']];
     const attrs = ATTR.map(([k, l, i]) => {

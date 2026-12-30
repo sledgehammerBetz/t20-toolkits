@@ -5,7 +5,7 @@
  */
 import { actorLevel, escapeHtml, hasPower } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { BOOK, DAMAGE, SIZES, SKILLS, SKILL_COUNT, TRICKS, TYPES, creationProblems, naturalWeapons, trickById, trickLimit, trickMissing } from './amigo-rules.js';
@@ -208,7 +208,7 @@ export async function openAmigo({ actor = null } = {}) {
   if (isFriend(actor) && trainerOf(actor)) { view = actor.id; actor = trainerOf(actor); }
   const existing = foundry.applications.instances.get(`t20tk-amigo-${actor?.id ?? 'livre'}`);
   if (existing) { if (view) existing.view = view; await existing.render(); return reopen(existing); }
-  const app = new AmigoApp({ actor, view, ...hosted() });
+  const app = new AmigoApp({ actor, view, ...hostedWide() });
   await present(app);
   return app;
 }

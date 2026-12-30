@@ -221,6 +221,14 @@ export const barPct = (value, max) => {
   return m > 0 ? Math.max(0, Math.min(100, Math.round(v / m * 100))) : 0;
 };
 
+/** Tom da barra de PV: normal acima da metade, aviso até a metade, erro até um quarto (e caído em 0). */
+export function hpTone(value, max) {
+  const m = Number(max) || 0;
+  if (m <= 0) return 'ok';
+  const p = (Number(value) || 0) / m;
+  return p <= 0 ? 'down' : p <= 0.25 ? 'error' : p <= 0.5 ? 'warning' : 'ok';
+}
+
 /** Cor própria: só #rrggbb. */
 export const validAccent = c => /^#[0-9a-f]{6}$/i.test(String(c ?? '').trim()) ? String(c).trim().toLowerCase() : null;
 

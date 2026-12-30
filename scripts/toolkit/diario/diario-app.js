@@ -22,7 +22,7 @@ const area = (name, label, value) => `<div class="form-group stacked"><label>${l
 
 export class DiarioApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
-    id: ID, classes: ['t20tk-app', 't20tk-diario-app'], tag: 'section',
+    id: ID, classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-diario-app'], tag: 'section',
     window: { title: 'Diário da campanha', icon: 'fa-solid fa-pencil', resizable: true }, position: { width: 1200, height: 840 },
     actions: {
       tab: DiarioApp.#onTab, session: DiarioApp.#onSession, person: DiarioApp.#onPerson, start: DiarioApp.#onStart, write: DiarioApp.#onWrite, details: DiarioApp.#onDetails,

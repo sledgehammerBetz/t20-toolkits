@@ -6,7 +6,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hosted, hostedWide, present } from '../ui/shell-app.js';
 import { getTableRules, setTableRules, MAX_ORIGINS, ATTRIBUTE_METHODS, PLAY_STYLES, stylePatch } from '../core/table-rules.js';
 import { MODULE_ID, MODULE_VERSION } from '../../constants.js';
 import { SETUP_SETTING, SETUP_OPTIONS, SETUP_STEPS, IMPACT, CREATION_PRESETS, PERFORMANCE_PROFILES, initialDraft, parseOptionValue,
@@ -372,7 +372,7 @@ export async function openRegras({ actor = null, setup = false } = {}) {
     if (setup && game.user?.isGM && !existing.setup) existing.setup = initialDraft(currentSetupValues());
     existing.render({ force: true }); existing.bringToFront?.(); return existing;
   }
-  return present(new RegrasApp({ actor, setup, ...hosted() }));
+  return present(new RegrasApp({ actor, setup, ...(setup ? hosted() : hostedWide()) }));
 }
 
 /* ---------- configuração guiada ---------- */

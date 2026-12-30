@@ -186,13 +186,8 @@ export function filterRows(rows, filter = 'todos') {
   return rows;
 }
 
-/** Tom da barra de PV. */
-export function hpTone(value, max) {
-  const m = num(max);
-  if (m <= 0) return 'ok';
-  const p = num(value) / m;
-  return p <= 0 ? 'down' : p <= 0.25 ? 'error' : p <= 0.5 ? 'warning' : 'ok';
-}
+/** Tom da barra de PV: o mesmo da ficha. */
+export { hpTone } from '../ficha/ficha-rules.js';
 
 export const BATCH_MODES = Object.freeze({
   dano: { label: 'Dano', mult: 1 },
