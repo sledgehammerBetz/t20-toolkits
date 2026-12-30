@@ -114,6 +114,27 @@ export function mesaBatch(context) {
       assert.include(m.content, String(m.rolls[i].total));
     });
 
+    it('dano refeito no crítico mantém os bônus e o multiplicador da janela de uso', async () => {
+      const { usedData } = await tk('core/t20.js');
+      const [ef] = await espada.createEmbeddedDocuments('ActiveEffect', [{
+        name: 'Golpe de Teste', transfer: false, disabled: false,
+        changes: [{ key: 'criticoX', mode: 2, value: '1' }, { key: 'dano', mode: 2, value: '7' }],
+        flags: { tormenta20: { onuse: true, self: true, attack: true, custo: '0' } }
+      }]);
+      try {
+        const message = await espada.roll({ configureDialog: false });
+        const i = message.rolls.findIndex(r => r.options?.type === 'attack');
+        const dmg = () => game.messages.get(message.id).rolls.find(r => r.options?.type === 'damage');
+        assert.strictEqual(Number(usedData(message).criticoX), Number(espada.system.criticoX) + 1);
+        await A.changeRoll(message, i, { values: [[1]], show3d: false });
+        const dice = dmg().dice[0].number;
+        assert.include(dmg().formula, '7');
+        await A.changeRoll(game.messages.get(message.id), i, { values: [[20]], show3d: false });
+        assert.include(dmg().formula, '7', 'o bônus de dano da janela continua');
+        assert.equal(dmg().dice[0].number, dice * (Number(espada.system.criticoX) + 1), 'multiplicador com o +1 da janela');
+      } finally { await ef.delete(); }
+    });
+
     it('dano com Desfazer: cartão com antes e depois, Desfazer devolve os PV', async () => {
       await guerreiro.update({ 'system.attributes.pv.value': guerreiro.system.attributes.pv.max });
       const start = pv(guerreiro);

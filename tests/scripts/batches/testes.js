@@ -45,6 +45,8 @@ export function testesBatch(context) {
       assert.deepInclude(R.parseSave('Reflexos reduz à metade'), { key: 'refl', effect: 'metade' });
       assert.deepInclude(R.parseSave('Vontade anula'), { key: 'vont', effect: 'anula' });
       assert.isNull(R.parseSave('Nenhuma'));
+      assert.isFalse(R.hasSave({ txt: 'Veja texto' }), 'sem teste que dê para pedir, o dano fica no cartão');
+      assert.isTrue(R.hasSave({ txt: 'Relfexos parcial' }), 'erro de digitação do compêndio (Erupção Glacial)');
       assert.strictEqual(R.saveDC({ save: { atributo: 'int', bonus: 2 }, caster: { type: 'character', nivel: 6, atributos: { int: 4 } } }), 19);
       // A CD escrita no cartão (com aprimoramentos e bônus) vale mais que a CD de origem guardada no itemData.
       const card = '<p>Magia Pungente (CD +2)</p><b>Resistência:</b> Vontade anula (CD 35); ';
@@ -68,6 +70,28 @@ export function testesBatch(context) {
       const op = R.normalizeOpposed({ a: { name: 'Ladina', skill: 'enga' }, b: { name: 'Capanga', skill: 'intu', autoFail: true } });
       assert.strictEqual(op.winner, 'a', 'capanga perde sem rolar');
       assert.isNull(R.normalizeOpposed({ a: { autoFail: true }, b: { autoFail: true } }).winner, 'dois capangas rolam normalmente');
+    });
+
+    it('o que a janela de uso muda no item (duração e resistência) vale para o Toolkit', async () => {
+      const { usedData } = await tk('core/t20.js');
+      const [magia] = await maga.createEmbeddedDocuments('Item', [{
+        name: 'Magia Mudada de Teste', type: 'magia',
+        system: { ativacao: { custo: 1, execucao: 'action' }, duracao: { units: 'inst', value: 0 }, resistencia: { txt: 'Reflexos anula', atributo: 'int', bonus: 0 } },
+        effects: [{
+          name: 'muda a duração para cena e a resistência para Fortitude parcial', transfer: false, disabled: false,
+          changes: [{ key: 'duracao', mode: 5, value: 'cena' }, { key: 'resistencia', mode: 5, value: 'Fortitude parcial' }, { key: 'execucao', mode: 5, value: 'Movimento' }],
+          flags: { tormenta20: { onuse: true, self: true, spell: true, custo: '1' } }
+        }]
+      }]);
+      await maga.update({ 'system.attributes.pm.value': 10 });
+      const message = await magia.roll({ configureDialog: false });
+      const used = usedData(message);
+      assert.strictEqual(message.flags.tormenta20.itemData.duracao.units, 'inst', 'o sistema grava a duração de origem');
+      assert.strictEqual(used.duracao.units, 'scene');
+      assert.strictEqual(used.ativacao.execucao, 'move');
+      assert.strictEqual(Number(used.ativacao.custo), 1, 'o custo continua o de origem');
+      const { readMessage } = await tk('core/events.js');
+      assert.deepInclude(A.buildSaveRequest(readMessage(message), { targets: [] }), { key: 'fort', effect: 'parcial' });
     });
 
     it('cartão do item com resistência vira pedido; quem falha leva o dano inteiro, quem passa, metade', async function () {

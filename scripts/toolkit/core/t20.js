@@ -119,6 +119,34 @@ export function isToolkitMessage(message, moduleId = 't20-toolkit') {
   return !(t20.itemData || 'rollTotal' in t20);
 }
 
+/**
+ * O que a janela de uso mudou no item, para guardar no cartão. `system` é o item já modificado (instância do sistema).
+ * O sistema grava no cartão só os dados de ORIGEM: duração, resistência, crítico, execução e dano mudados por
+ * aprimoramentos e poderes se perdem. O custo fica de fora de propósito.
+ */
+export function useData(system) {
+  const src = system?._source ?? {}, copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const out = {};
+  for (const k of ['alcance', 'alvo', 'area', 'criticoM', 'criticoX']) if (system?.[k] !== undefined) out[k] = copy(system[k]);
+  if (system?.duracao) out.duracao = copy(system.duracao);
+  if (system?.resistencia) {
+    out.resistencia = copy(system.resistencia);
+    // A perícia de origem não vale para um teste trocado ("muda a resistência para Fortitude parcial").
+    if (fold(out.resistencia.txt) !== fold(src.resistencia?.txt)) out.resistencia.pericia = '';
+  }
+  if (system?.ativacao) out.execucao = system.ativacao.execucao ?? '';
+  if (Array.isArray(system?.rolls)) out.rolls = system.rolls.map(r => copy(r?.toObject ? r.toObject(false) : r));
+  return out;
+}
+
+/** Dados do item como foi usado: o `itemData` do cartão com o que a janela de uso mudou. O custo é o de origem. */
+export function usedData(message, moduleId = 't20-toolkit') {
+  const base = message?.flags?.tormenta20?.itemData, use = message?.flags?.[moduleId]?.uso;
+  if (!base || !use) return base;
+  const { execucao, ...rest } = use;
+  return { ...base, ...rest, ...(execucao === undefined ? {} : { ativacao: { ...(base.ativacao ?? {}), execucao } }) };
+}
+
 /** Item da ficha usado numa mensagem do sistema (o cartão do item traz `data-item-id`). */
 export function messageItem(actor, message) {
   const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];

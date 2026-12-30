@@ -12,7 +12,7 @@
  */
 import { saveBonuses } from '../melhorias/ativacoes-rules.js';
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower, messageItem, plainText, raceText } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, messageItem, plainText, raceText, usedData } from '../core/t20.js';
 import { classifyMessage } from '../core/events-rules.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { forgeCategory, currentUpgrades } from '../fabricacao/forja-rules.js';
@@ -163,7 +163,7 @@ function sneakDice(actor, message) {
 function stampRolls(message, actor, item) {
   const rolls = damageRolls(message);
   if (!rolls.length || rolls.some(r => r.options[CTX])) return;
-  const sys = message.flags?.tormenta20?.itemData ?? {};
+  const sys = usedData(message) ?? {};
   const crit = !!classifyMessage({ t20: message.flags?.tormenta20 ?? {}, rolls: message.rolls ?? [], itemType: item?.type ?? null })?.attack?.critical;
   const base = { ...attackContext(actor, item, message), k: foundry.utils.randomID(), critico: crit ? Math.max(2, Number(sys.criticoX) || 2) : 0, ator: actor?.uuid ?? '', item: item?.uuid ?? '' };
   base.lancinante = crit && Object.values(sys.upgrades ?? {}).includes('lancinating') && game.settings.get('tormenta20', 'lancinatingVersion') !== 'revised';

@@ -17,9 +17,10 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { setting, icon as mark, serialQueue } from '../core/util.js';
-import { defenseOf, escapeHtml, messageItem } from '../core/t20.js';
+import { defenseOf, escapeHtml, messageItem, usedData } from '../core/t20.js';
 import { isActiveGM, registerGmAction, gmCall } from '../core/socket.js';
 import { classifyMessage, emitter } from '../core/events-rules.js';
+import { hasSave } from '../testes/testes-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.js';
 import { onDown, OPT as DEATH_OPT } from '../combate/morte-actions.js';
@@ -113,7 +114,7 @@ const currentTargets = (actor = null, item = null) => { const attacker = attacke
 const handledElsewhere = item => { try { return !!item && isSeta(item); } catch { return false; } };
 
 /** O dano deste item vai pelo cartão de resistência (fase de testes)? */
-const saveHandlesDamage = itemData => !!itemData?.resistencia?.txt && setting(SAVES_SETTING, 'auto') !== 'off';
+const saveHandlesDamage = itemData => hasSave(itemData?.resistencia) && setting(SAVES_SETTING, 'auto') !== 'off';
 
 /** Chances de falha e de fortificação de cada alvo que o ataque acertaria: { [id do alvo]: chances }. */
 function rollTargetChances(message, targets, attack) {
@@ -137,7 +138,7 @@ function stampAttack(message, _data, _options, userId) {
   const info = classifyMessage({ t20, tk: {}, rolls: message.rolls ?? [], itemType: item?.type ?? null });
   if (!info?.attack && !info?.damage) return;
   const targets = currentTargets(actor, info.attack ? item : null);
-  const card = normalizeAttackCard({ targets, save: saveHandlesDamage(t20.itemData), chances: rollTargetChances(message, targets, info.attack) });
+  const card = normalizeAttackCard({ targets, save: saveHandlesDamage(usedData(message)), chances: rollTargetChances(message, targets, info.attack) });
   message.updateSource({ [`flags.${MODULE_ID}.${ATTACK_FLAG}`]: card });
 }
 
@@ -296,7 +297,7 @@ function momentHtml(message, attack, rows) {
   if (!attack.critical) return '';
   const known = rows.filter(r => r.verdict && r.verdict.hit !== null), hit = known.some(r => r.verdict.critical && !r.verdict.anulado);
   if (known.length && !hit) return '';
-  const mult = Math.max(2, Number(message.flags?.tormenta20?.itemData?.criticoX) || 2);
+  const mult = Math.max(2, Number(usedData(message)?.criticoX) || 2);
   return `<p class="t20tk-atk-moment" data-moment="crit">${mark('star')}<b>${hit ? 'Acerto crítico' : 'Ameaça de crítico'}</b><small>dano ×${mult}</small><span>${escapeHtml(`${attack.natural ?? '?'} no dado. ${hit ? 'Os' : 'Se o ataque acertar, os'} dados de dano da arma são multiplicados por ${mult}.`)}</span></p>`;
 }
 
