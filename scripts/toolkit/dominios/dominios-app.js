@@ -252,7 +252,7 @@ export class DominiosApp extends ApplicationV2 {
     const chosen = acts.find(x => x.id && x.id === this.ui.act) ?? null;
     const cards = acts.map(x => pickCard({
       icon: x.icon, name: x.label, value: x.value, valueTone: x.tone ?? 'gold', text: x.text, side: x.side ?? (x.skill && x.dc ? `CD ${x.dc}` : ''),
-      selected: !!x.id && x.id === chosen?.id, data: x.go ? { 'data-action': 'tab', 'data-tab': x.go } : { 'data-action': 'pickAct', 'data-value': x.id }
+      selected: !!x.id && x.id === chosen?.id, data: x.go ? { 'data-action': 'openTab', 'data-tab': x.go } : { 'data-action': 'pickAct', 'data-value': x.id }
     }));
     const blocked = chosen && (chosen.off || (!left && !free) || !canPay(chosen.cost ?? 0));
     const why = chosen && !chosen.off ? (!left && !free ? 'Sem ações neste turno.' : !canPay(chosen.cost ?? 0) ? lack(chosen.cost) : '') : '';
@@ -280,7 +280,7 @@ export class DominiosApp extends ApplicationV2 {
         const sum = m.enemyBonus ? `${signed(m.enemyBonus)} em Guerra para eles; você tem ${signed(m.regentBonus)}` : `${signed(m.regentBonus)} em Guerra: ${lo(extra)} de Poder e ${fort} de Fortificação`;
         return `${text}<div class="t20tk-dm-duel"><span data-tone="pos"><small>Você</small><b>Poder ${lo(power)}</b></span><span data-tone="neg"><small>${escapeHtml(ev.name)}</small><b>Poder ${lo(e.power)}</b></span></div>
           <p class="t20tk-cn-sum" data-tone="${m.enemyBonus > m.regentBonus ? 'warn' : 'pos'}">${escapeHtml(sum)}</p>
-          ${button({ icon: 'swords', text: `Enfrentar${e.id === 'bandidos' ? ' (gasta 1 ação)' : ''}`, data: { 'data-action': 'tab', 'data-tab': 'batalhas' } })}${dismiss}`;
+          ${button({ icon: 'swords', text: `Enfrentar${e.id === 'bandidos' ? ' (gasta 1 ação)' : ''}`, data: { 'data-action': 'openTab', 'data-tab': 'batalhas' } })}${dismiss}`;
       }
       return `${text}<div class="t20tk-gr-pair">${(ev.skills ?? []).map(k => button({ icon: 'dice', text: `${SKILL_NAMES[k]} CD ${eventDC(d.level)}`, disabled: !actionsLeft(d) && !this.#free, data: { 'data-action': 'resolve', 'data-key': e.key, 'data-skill': k } })).join('')}${dismiss}</div>`;
     }).join('');

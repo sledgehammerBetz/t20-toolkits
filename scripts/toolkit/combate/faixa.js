@@ -4,7 +4,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from '../core/t20.js';
-import { layer, removeLayer } from '../ui/camada.js';
+import { centerIn, freeSpan, layer, removeLayer } from '../ui/camada.js';
 import { ico } from '../ui/frame.js';
 import { barPct, hpTone } from '../ficha/ficha-rules.js';
 import { bandOf, lifeWord } from './faixa-rules.js';
@@ -64,13 +64,6 @@ async function onClick(ev) {
   } catch (error) { b.disabled = false; log(error); ui.notifications.error(error.message); }
 }
 
-/** No meio do espaço livre entre a coluna esquerda do Foundry e a barra lateral. */
-function place(el) {
-  const right = document.getElementById('ui-right')?.getBoundingClientRect?.(), left = document.getElementById('ui-left')?.getBoundingClientRect?.();
-  const a = left && left.right < innerWidth / 2 ? left.right : 0, z = right && right.width && right.left > innerWidth / 2 ? right.left : innerWidth;
-  el.style.left = `${(a + z) / 2}px`;
-  el.style.maxWidth = `${Math.max(280, z - a - 24)}px`;
-}
 function draw() {
   const combat = on() ? combatNow() : null;
   if (!combat?.started || !combat.turns?.length) return removeLayer(ID);
@@ -90,7 +83,7 @@ function draw() {
     if (now.offsetLeft < row.scrollLeft || now.offsetLeft + now.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = now.offsetLeft;
   }
   if (key) el.querySelector(key)?.focus();
-  place(el);
+  centerIn(el, freeSpan('ui-left-column-2')); // depois dos nomes das cenas, que ficam no topo à esquerda
 }
 let timer = null;
 export function refresh() {

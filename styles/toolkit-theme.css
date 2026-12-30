@@ -188,3 +188,22 @@
 .t20tk-ch-colors span { display: inline-flex; align-items: center; gap: var(--t20-space-3); }
 .t20tk-ch-colors i { width: 34px; height: 24px; border: 1px solid var(--t20-border-strong); border-radius: var(--t20-radius-xs); }
 .t20tk-ch-colors small { flex: 1 0 100%; }
+/* Campos, botões e títulos do Foundry e do sistema dentro das janelas do Toolkit: as cores e a fonte padrão deles não
+ * combinam com o tema (caixa de marcar quase invisível no escuro, seletor em outra cor, título em Modesto). Aqui só trocam
+ * as variáveis do Foundry e o que elas não cobrem; :where() deixa qualquer regra do Toolkit vencer estas. */
+:where(.t20tk-shell) :where(input, select, textarea) {
+  --input-background-color: var(--t20-bg-window); --input-text-color: var(--t20-text-primary); --input-border-color: var(--t20-border-strong);
+  --input-placeholder-color: var(--t20-text-secondary); --input-focus-outline-color: var(--t20-accent);
+}
+:where(.t20tk-shell) :where(select, input:not([type="checkbox"], [type="radio"], [type="range"])) { line-height: normal; }
+:where(.t20tk-shell) :where(input[type="checkbox"], input[type="radio"]) {
+  --checkbox-background-color: var(--t20-text-secondary); --checkbox-checked-color: var(--t20-accent);
+  --checkbox-checkmark-color: var(--t20-text-on-accent); --checkbox-disabled-color: var(--t20-border-strong);
+}
+:where(.t20tk-shell) :where(input[type="checkbox"], input[type="radio"]):where(:not(:checked, :indeterminate)) { --checkbox-font-weight: 400; }
+:where(.t20tk-shell) :where(input[type="range"]) {
+  --range-track-color: var(--t20-border-strong); --range-track-border-color: transparent;
+  --range-thumb-background-color: var(--t20-accent); --range-thumb-border-color: var(--t20-accent);
+}
+:where(.t20tk-shell) :where(button) { --button-text-color: var(--t20-text-primary); --button-border-color: var(--t20-border-strong); --button-focus-outline-color: var(--t20-accent); }
+:where(.t20tk-shell) :where(h1, h2, h3, h4, h5, h6) { font-family: var(--t20-font-ui); }

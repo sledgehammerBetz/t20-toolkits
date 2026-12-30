@@ -54,6 +54,7 @@ body.t20tk-chat-skin .chat-message .tormenta20.chat-card {
 .t20tk-chat-sub { margin: 0; padding: var(--t20-space-3) var(--t20-space-3) 0; font-size: var(--t20-fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-accent); }
 .t20tk-chat-items { list-style: none; margin: 0; padding: var(--t20-space-2) var(--t20-space-3) var(--t20-space-3); display: grid; gap: var(--t20-space-2); }
 .t20tk-chat-items li { display: flex; align-items: center; gap: var(--t20-space-3); }
+.t20tk-chat-items img[src$=".svg"] { background: var(--c-accent); }
 .t20tk-chat-items img { flex: 0 0 28px; width: 28px; height: 28px; border: 0; border-radius: var(--t20-radius-s); object-fit: cover; }
 .t20tk-chat-dot { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border-radius: var(--t20-radius-s); background: var(--c-alt); color: var(--c-accent); }
 .t20tk-chat-items li > span:last-child { display: flex; flex-direction: column; min-width: 0; }
@@ -205,3 +206,11 @@ body.t20tk-chat-skin .t20tk-mesa-undo button { height: 28px; border: 1px solid v
 .t20tk-atk-chance { flex: 1 0 100%; margin: 0; font-size: var(--t20-fs-xs); color: var(--t20-chat-soft); }
 .t20tk-ativ { display: grid; gap: var(--t20-space-3); }
 .t20tk-ativ p { margin: 0; }
+/* Botões dos cartões do Toolkit (rolar o teste, aplicar, passos da masmorra): iguais ao Desfazer, e o nome comprido quebra
+ * em duas linhas sem sair do botão. */
+body.t20tk-chat-skin :is(.t20tk-chat :is(.t20tk-test-list, .t20tk-test-row, .t20tk-chat-gm) button, .t20tk-chat .t20tk-test-remind, .t20tk-missa-btn, .t20tk-atk button) {
+  height: auto; min-height: 28px; padding: var(--t20-space-1) var(--t20-space-3); border: 1px solid var(--t20-accent); border-radius: var(--t20-radius-s);
+  background: rgb(255 255 255 / .55); color: var(--t20-chat-accent); font-weight: 700; line-height: 1.25;
+}
+body.t20tk-chat-skin :is(.t20tk-chat, .t20tk-atk) button:not(:disabled):hover { background: rgb(255 255 255 / .85); }
+body.t20tk-chat-skin .t20tk-chat button > :is(i, .t20tk-ico) { flex: none; }

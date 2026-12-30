@@ -179,7 +179,7 @@ export class ViagemApp extends ApplicationV2 {
       side: `${sideHead('flame', 'Acampamento')}${kvList([{ ico: 'coins', label: 'Custo por atividade', value: `T$ ${CAMP_COST.toLocaleString('pt-BR')}` }, { ico: 'target', label: 'Dificuldade', value: `CD ${CAMP_DC}` }, { ico: 'users', label: 'Personagens', value: team.length }])}
         <p class="t20tk-vg-box" data-tone="warn">${ico('alert')}<span>Cada atividade custa T$ ${CAMP_COST.toLocaleString('pt-BR')} e 8 horas. Quem falha perde os dois. (Revista T20 #17 p. 9)</span></p><div class="t20tk-gr-side-fill"></div>
         ${gm ? `<div class="t20tk-gr-pair">${info ? button({ icon: 'moon', text: 'Passar a noite', data: { 'data-action': 'night' } }) : ''}${button({ icon: 'x', text: 'Desfazer', data: { 'data-action': 'endCamp' }, title: 'Desfaz o acampamento' })}</div>` : ''}
-        ${button({ icon: 'left', text: 'Voltar para a viagem', data: { 'data-action': 'tab', 'data-tab': 'viagem' } })}
+        ${button({ icon: 'left', text: 'Voltar para a viagem', data: { 'data-action': 'openTab', 'data-tab': 'viagem' } })}
         ${primary({ icon: 'dice', text: s ? `Rolar ${s.label}` : 'Sem a perícia', disabled: locked || !s, data: { 'data-action': 'rollCamp', 'data-id': pick?.id, 'data-uuid': now?.uuid } })}`
     };
   }

@@ -212,10 +212,10 @@
 .t20tk-fc-group[data-fc-folder].is-drop > .t20tk-fc-rows { outline: 2px dashed var(--t20-accent); outline-offset: -2px; }
 .t20tk-ficha ul.t20tk-fc-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--t20-border-subtle) !important; border-radius: var(--t20-radius); overflow: hidden; }
 /* Linha de poder (261:1170): grip, ícone 32, linha 1 = nome + custo + meta, linha 2 = texto, Usar, favorito */
-.t20tk-ficha li.t20tk-fc-row { display: flex; align-items: center; gap: var(--t20-space-4); padding: var(--fc-row-py) var(--t20-space-4); border: 0; border-top: 1px solid var(--t20-border-subtle); background: var(--t20-bg-surface); }
+.t20tk-ficha li.t20tk-fc-row { display: flex; align-items: center; font-weight: 400; gap: var(--t20-space-4); padding: var(--fc-row-py) var(--t20-space-4); border: 0; border-top: 1px solid var(--t20-border-subtle); background: var(--t20-bg-surface); }
 .t20tk-ficha li.t20tk-fc-row:first-child { border-top: 0; }
 .t20tk-fc-grip { color: var(--t20-text-secondary); opacity: .5; font-size: var(--t20-fs-xs); letter-spacing: -2px; cursor: grab; user-select: none; }
-.t20tk-fc-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--t20-space-1); }
+.t20tk-fc-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: var(--t20-space-1); }
 .t20tk-fc-row-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20-space-1) var(--t20-space-3); }
 .t20tk-ficha .t20tk-fc-thumb { flex: 0 0 32px; width: 32px; height: 32px; margin: 0; border: 0; border-radius: var(--t20-radius-s); background: var(--t20-accent-soft); object-fit: cover; }
 .t20tk-ficha span.t20tk-fc-thumb.is-empty { display: grid; place-items: center; color: var(--t20-accent); font-weight: 700; font-size: var(--t20-fs-md); }

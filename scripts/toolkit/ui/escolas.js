@@ -28,6 +28,10 @@ export function t20Label(map, key) {
 /** "Evocação, divina" */
 export const schoolLine = (school, type) => [SPELL_SCHOOLS[school] ?? school, (SPELL_TYPES[type] ?? type ?? '').toLowerCase()].filter(Boolean).join(', ');
 
+const TYPE_ICON = Object.freeze({ arc: 'wand', div: 'sun', uni: 'star' });
+/** Ícone de arcana, divina ou universal, com o nome na dica. Vazio para outro tipo. */
+export const typeIcon = type => (TYPE_ICON[type] ? `<span class="t20tk-cn-type" role="img"${attrs({ title: SPELL_TYPES[type], 'aria-label': SPELL_TYPES[type] })}>${ico(TYPE_ICON[type])}</span>` : '');
+
 /** Título de um grupo da lista. Tons: pos, warn, '' (neutro). */
 export const spellGroup = ({ icon, text, note = '', tone = '' }) =>
   `<li class="t20tk-cn-group"${tone ? ` data-tone="${tone}"` : ''}>${ico(icon)}<b>${escapeHtml(text)}</b>${note ? `<small>${escapeHtml(note)}</small>` : ''}</li>`;

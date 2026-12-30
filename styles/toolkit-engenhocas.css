@@ -36,7 +36,7 @@
 .t20tk-fab .t20tk-fab-magic .t20tk-card-sub { white-space: normal; }
 .t20tk-fab-confirm .t20tk-fab-augs { display: flex; flex-direction: column; gap: var(--t20-space-2); }
 /* Golpe Pessoal (usa a base das Engenhocas) */
-.t20tk-golpe .t20tk-golpe-list { margin: 0 var(--t20-pad) var(--t20-space-4); flex: 0 0 auto; }
+.t20tk-golpe .t20tk-golpe-list { margin: var(--t20-space-4) var(--t20-pad) var(--t20-space-4); flex: 0 0 auto; }
 .t20tk-golpe .t20tk-golpe-weapons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20-space-2) var(--t20-space-4); }
 .t20tk-golpe .t20tk-golpe-weapons > span:first-child { font-weight: 700; }
 .t20tk-golpe .t20tk-golpe-effects:not(.t20tk-loja-grid-cards) { list-style: none; margin: 0 var(--t20-pad) var(--t20-space-4); padding: 0; display: flex; flex-direction: column; gap: var(--t20-space-2); }
@@ -238,7 +238,7 @@
 .t20tk-homebrew .t20tk-hb-form { display: flex; flex-direction: column; gap: var(--t20-space-3); }
 .t20tk-homebrew .t20tk-loja-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--t20-space-3) var(--t20-space-4); }
 .t20tk-homebrew .t20tk-pl-field input, .t20tk-homebrew .t20tk-pl-field select, .t20tk-homebrew .t20tk-pl-field textarea { width: 100%; font-weight: 400; }
-.t20tk-homebrew .t20tk-pl-field select[multiple] { height: auto; min-height: 96px; }
+.t20tk-homebrew .t20tk-pl-field select[multiple] { height: auto; min-height: 96px; padding-right: var(--t20-space-3) !important; background-image: none; }
 .t20tk-homebrew .t20tk-hb-bonuses { border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius-s); padding: var(--t20-space-3) var(--t20-space-3); display: flex; flex-direction: column; gap: var(--t20-space-2); }
 .t20tk-homebrew .t20tk-hb-bonuses legend { font-size: var(--t20-fs-md); font-weight: 700; padding: 0 var(--t20-space-2); }
 .t20tk-homebrew .t20tk-hb-bonus { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) 72px auto; gap: var(--t20-space-2); align-items: center; }
@@ -522,7 +522,7 @@
 .t20tk-frame .t20tk-grim-bar span { display: flex; align-items: center; gap: var(--t20-space-3); }
 .t20tk-frame .t20tk-grim-bar span b:last-child { margin-left: auto; }
 .t20tk-frame .t20tk-grim-bar .t20tk-ico { width: calc(14px * var(--t20tk-ui-scale, 1)); height: calc(14px * var(--t20tk-ui-scale, 1)); color: var(--t20-accent); }
-.t20tk-frame .t20tk-grim-bar i { display: block; height: 6px; overflow: hidden; border-radius: var(--t20-radius-2xs); background: var(--t20-bg-surface-alt); }
+.t20tk-frame .t20tk-grim-bar i:not(.t20tk-ico) { display: block; height: 6px; overflow: hidden; border-radius: var(--t20-radius-2xs); background: var(--t20-bg-surface-alt); }
 .t20tk-frame .t20tk-grim-bar em { display: block; height: 100%; border-radius: var(--t20-radius-2xs); background: var(--t20-accent); }
 /* O painel do Grimório pode passar da altura da janela: rola em vez de espremer os botões. */
 .t20tk-grimorio-app .t20tk-gr-side > :not(.t20tk-gr-tabsfill) { flex-shrink: 0; }
@@ -598,10 +598,11 @@
 .t20tk-frame .t20tk-rg-col { padding: var(--t20-space-6) var(--t20-space-6) var(--t20-space-5); }
 .t20tk-shell.t20tk-frame .t20tk-gr-side .t20tk-ui-button--outline.t20tk-gr-split-all { border: 1px solid var(--t20-border-strong); background: var(--t20-bg-surface); color: var(--t20-text-primary); }
 /* Regras da mesa (Figma): cada regra numa linha (título, fonte e texto à esquerda; opções compactas à direita). */
+.t20tk-rg .t20tk-regras.t20tk-setup { padding-top: var(--t20-space-5); }
 .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) { display: flex; flex-direction: column; gap: 0; }
 .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) > .t20tk-eyebrow { display: flex; align-items: center; gap: var(--t20-space-3); margin: var(--t20-space-5) 0 var(--t20-space-3); color: var(--t20-accent); font-family: var(--t20-font-head); font-size: var(--t20-fs-md); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) > .t20tk-eyebrow::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--t20-accent); opacity: .7; }
-.t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--t20-space-2) var(--t20-space-5); padding: var(--t20-space-3) var(--t20-space-4); border: 1px solid var(--t20-border-subtle); border-radius: 0; background: var(--t20-bg-surface); }
+.t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; align-items: start; gap: var(--t20-space-2) var(--t20-space-5); padding: var(--t20-space-3) var(--t20-space-4); border: 1px solid var(--t20-border-subtle); border-radius: 0; background: var(--t20-bg-surface); }
 .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy + .t20tk-policy { border-top: 0; }
 .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) > .t20tk-eyebrow + .t20tk-policy, .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) > .t20tk-policy:first-child { border-radius: var(--t20-radius) var(--t20-radius) 0 0; }
 .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy:has(+ .t20tk-eyebrow), .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy:last-child { border-radius: 0 0 var(--t20-radius) var(--t20-radius); }
@@ -612,7 +613,7 @@
 .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy h4 { margin: 0; font-size: var(--t20-fs-md); font-weight: 700; }
 .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy-src { font-size: var(--t20-fs-xs); font-style: normal; }
 .t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy > .t20tk-bz-note { grid-column: 1; font-size: var(--t20-fs-xs); }
-.t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy > :is(.t20tk-policy-opts, .t20tk-chips) { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--t20-space-1); max-width: 360px; padding: var(--t20-space-1); border-radius: var(--t20-radius); background: var(--t20-bg-surface-alt); }
+.t20tk-frame.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy > :is(.t20tk-policy-opts, .t20tk-chips) { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--t20-space-1); max-width: 360px; padding: var(--t20-space-1); border-radius: var(--t20-radius); background: var(--t20-bg-surface-alt); }
 .t20tk-bz.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy-opts button, .t20tk-bz.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy .t20tk-chips .t20tk-chip { width: auto; height: 26px; padding: 0 var(--t20-space-3); border: 0; border-radius: var(--t20-radius-s); background: none; font-size: var(--t20-fs-md); font-weight: 600; }
 .t20tk-bz.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy-opts button[aria-pressed="true"], .t20tk-bz.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy .t20tk-chips .t20tk-chip.is-on { background: var(--t20-bg-selected); color: var(--t20-text-primary); box-shadow: inset 0 0 0 1px var(--t20-accent); }
 .t20tk-bz.t20tk-rg .t20tk-regras:not(.t20tk-setup) .t20tk-policy-opts button[aria-pressed="true"][data-tone] { color: var(--t20-text-primary); }
@@ -712,7 +713,7 @@
 .t20tk-homebrew .t20tk-hb-preview-main small { color: var(--t20-text-secondary); font-size: var(--t20-fs-md); }
 .t20tk-homebrew .t20tk-hb-help { display: flex; gap: var(--t20-space-3); align-items: flex-start; margin: 0; padding: var(--t20-space-3) var(--t20-space-4); border-left: 3px solid var(--t20-accent); border-radius: var(--t20-radius-s); background: var(--t20-bg-surface-alt); color: var(--t20-text-primary); font-size: var(--t20-fs-md); }
 .t20tk-homebrew .t20tk-hb-help .t20tk-ico { flex: 0 0 auto; width: calc(15px * var(--t20tk-ui-scale, 1)); height: calc(15px * var(--t20tk-ui-scale, 1)); color: var(--t20-gold, var(--t20-accent)); margin-top: var(--t20-space-1); }
-.t20tk-homebrew .t20tk-hb-side .t20tk-loja-grid { grid-template-columns: 1fr 1fr; gap: var(--t20-space-3); }
+.t20tk-homebrew .t20tk-hb-side .t20tk-loja-grid { grid-template-columns: 1fr 1fr; align-items: end; gap: var(--t20-space-3); }
 .t20tk-homebrew .t20tk-hb-side .t20tk-pl-field { gap: var(--t20-space-2); color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .t20tk-homebrew .t20tk-hb-side .t20tk-pl-field :is(input, select, textarea) { letter-spacing: 0; text-transform: none; color: var(--t20-text-primary); font-size: var(--t20-fs-md); }
 .t20tk-homebrew .t20tk-hb-side .t20tk-hb-bonus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px auto; }

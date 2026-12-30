@@ -5,7 +5,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { defenseOf, escapeHtml } from '../core/t20.js';
-import { layer, removeLayer } from '../ui/camada.js';
+import { centerIn, freeSpan, layer, removeLayer } from '../ui/camada.js';
 import { ico } from '../ui/frame.js';
 import { clockRing } from '../ui/relogio.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -107,10 +107,11 @@ async function onClick(ev) {
 }
 
 let timer = null;
-/** Fica logo acima da barra de macros do Foundry. */
+/** Fica logo acima da barra de macros do Foundry, no espaço que a barra lateral deixa livre. */
 function place(el) {
   const top = document.getElementById('hotbar')?.getBoundingClientRect?.().top;
   el.style.bottom = `${top && top > innerHeight / 2 ? Math.max(8, innerHeight - top + 8) : 8}px`;
+  centerIn(el, freeSpan());
 }
 function draw() {
   const actor = barraOn() ? barActor() : null;

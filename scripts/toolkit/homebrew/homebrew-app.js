@@ -145,7 +145,7 @@ export class HomebrewApp extends ApplicationV2 {
   #fields(kind, d, gm) {
     const dis = gm ? '' : 'disabled';
     const field = (label, html) => `<label class="t20tk-pl-field">${label} ${html}</label>`;
-    const input = (name, value, attrs = '') => `<input name="${name}" value="${escapeHtml(value ?? '')}" ${attrs} ${dis}>`;
+    const input = (name, value, attrs = '') => `<input ${attrs.includes('type=') ? '' : 'type="text" '}name="${name}" value="${escapeHtml(value ?? '')}" ${attrs} ${dis}>`;
     const number = (name, value, attrs = '') => input(name, value, `type="number" step="1" ${attrs}`);
     const multi = (name, options, chosen) => `<select name="${name}" multiple size="6" ${dis}>${options.map(([v, l]) => opt(v, l, chosen.includes(v))).join('')}</select>`;
     const item = ITEM_KINDS.includes(kind);
