@@ -7,6 +7,7 @@
 import { draftUpdate } from './plan-draft.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, plainText } from '../core/t20.js';
+import { withoutPrerequisites } from '../core/prerequisites.js';
 import { searchWords, matchesWords, sortByRelevance, recordText } from '../core/search.js';
 import { bookOf, bookList, bookOptions } from '../core/books.js';
 import { BASE_CLASSES, aumentoAttr, classInfo, gainsAt, evaluatePower, isRepeatable, missingParts, tierOf } from './planner-rules.js';
@@ -217,7 +218,7 @@ export function levelUnmet(app, level) {
 function renderUnmet(app, level) {
   const list = levelUnmet(app, level);
   if (!list.length) return '';
-  return `<section class="t20tk-wz-box t20tk-lv-unmet"><header><b>Pré-requisitos a cumprir antes deste nível</b><small>O nível só pode ser aplicado depois de cumprir: escolha o poder, a perícia ou o Aumento de Atributo num nível anterior (ou ganhe por fora da progressão).</small></header>
+  return `<section class="t20tk-wz-box t20tk-lv-unmet"><header><b>Pré-requisitos a cumprir antes deste nível</b><small>O nível só pode ser aplicado depois de cumprir: escolha o poder ou o Aumento de Atributo num nível anterior (ou ganhe por fora da progressão). Perícia treinada e divindade também podem ser marcadas na ficha.</small></header>
     <ul>${list.map(x => `<li><b>${escapeHtml(x.p.name)}</b> pede ${escapeHtml(x.parts.join(', '))}</li>`).join('')}</ul></section>`;
 }
 
@@ -270,7 +271,7 @@ export function powerCard(app, p, ctx, { action = '', gain = '', selected = fals
   const later = level && ev.status === 'missing' && !prereqBlock(app, p, ctx, level);
   const [mark, label] = later ? ['⏳', `Cumprir antes do ${level}º nível`] : STATUS[ev.status];
   const prereq = ev.parts.length ? `<span class="t20tk-lv-prereq">${ev.parts.map(x => `<i data-ok="${x.ok}">${x.ok === true ? '✔' : x.ok === false ? '✘' : '?'} ${escapeHtml(x.text)}</i>`).join('')}</span>` : '';
-  const sub = strip(p.description).replace(/Pr[ée]-?requisitos?:.*$/i, '').slice(0, 150);
+  const sub = withoutPrerequisites(strip(p.description)).slice(0, 150);
   return `<li class="t20tk-wz-card ${selected ? 'is-selected' : ''} ${owned || taken ? 'is-off' : ''}" data-status="${ev.status}">
     ${p.img ? `<img src="${escapeHtml(p.img)}" alt="" loading="lazy">` : '<span class="t20tk-wz-noimg"><i class="fa-solid fa-star" inert></i></span>'}
     <span class="t20tk-wz-copy"><b>${escapeHtml(p.name)}</b><small title="${escapeHtml(strip(p.description))}">${escapeHtml(sub)}${sub.length >= 150 ? '…' : ''}</small>

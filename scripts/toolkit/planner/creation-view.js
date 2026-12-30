@@ -583,7 +583,9 @@ export function creationSkills(idx, cr, rules = getTableRules(), info = raceInfo
   const attrMax = currentMethod(cr, rules) === 'points' ? Object.fromEntries(ATTRS.map(a => [a, finals[a] - base[a] + 4])) : null;
   const plan = skillPlan({ labels, classSpec: spec, oneOfPicks: cr.classOneOf ?? {}, classCraft: cr.classCraft, locked, picks: cr.skillPicks ?? {}, counts: { race: info.skillSlots, int: intBonusSkills(finals.int) } });
   const genericCraft = !!spec?.fixed.some(n => keysForName(n, labels).length > 1);
-  return { cls, spec, plan, locked, customs, genericCraft, finals, attrMax };
+  // Nada mais a escolher: classe (com os "A ou B" e o Ofício), raça e Inteligência.
+  const done = !!cls && plan.done && !spec?.oneOf.some((_, i) => !cr.classOneOf?.[i]) && !(genericCraft && !cr.classCraft);
+  return { cls, spec, plan, locked, customs, genericCraft, finals, attrMax, done };
 }
 
 /**
@@ -593,14 +595,18 @@ export function creationSkills(idx, cr, rules = getTableRules(), info = raceInfo
 export function creationPrereqContext(idx, cr, rules = getTableRules(), info = raceInfo(idx, cr)) {
   const sk = creationSkills(idx, cr, rules, info);
   const nm = v => fold(v).replace(/[^a-z0-9º ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const powers = new Set(fxUuids(idx, cr, rules, info).map(u => idx.powerByUuid.get(u)?.key).filter(Boolean));
-  for (const u of info.race?.grants ?? []) { const p = idx.powerByUuid.get(u); if (p) powers.add(p.key); }
+  const owned = [...fxUuids(idx, cr, rules, info), ...(info.race?.grants ?? [])].map(u => idx.powerByUuid.get(u)).filter(Boolean);
+  const powers = new Set(owned.map(p => p.key));
+  // Habilidades de 1º nível da classe (Fúria, Briga, Ataque Furtivo...).
+  if (sk.cls) for (const g of gainsAt(sk.cls.name, 1).gains) if (g.kind === 'ability') powers.add(fold(g.item));
   const classes = sk.cls ? [{ name: sk.cls.name, level: 1 }] : [];
+  const profiles = buildCasterProfiles({ classes, god: cr.god });
   return {
+    owned, casters: profiles, god: cr.god || undefined, skillsPending: !cr.seen?.attributes || !sk.done,
     attributes: sk.finals, attributeMax: sk.attrMax, attributesPending: !cr.seen?.attributes, classLevels: sk.cls ? { [sk.cls.key]: 1 } : {}, ownClasses: classes.map(c => fold(c.name)), totalLevel: 1,
     powers, skills: new Set(sk.plan.tiles.filter(t => t.lockedBy || t.pickedBy).map(t => nm(t.label))),
     knownPowerNames: new Set(idx.powers.map(p => p.key)), race: info.race?.name ?? '',
-    maxCircle: Math.max(0, ...buildCasterProfiles({ classes, god: cr.god }).map(p => p.maxCircle))
+    maxCircle: Math.max(0, ...profiles.map(p => p.maxCircle))
   };
 }
 

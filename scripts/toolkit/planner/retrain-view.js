@@ -105,6 +105,7 @@ function poolFor(app, old) {
 function retrainContext(app, old) {
   const ctx = app.prereqContext(app.selected);
   ctx.powers = new Set([...ctx.powers].filter(k => k !== fold(old.name)));
+  ctx.owned = ctx.owned.filter(p => p.key !== fold(old.name));
   return ctx;
 }
 

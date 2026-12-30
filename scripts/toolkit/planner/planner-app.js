@@ -17,6 +17,7 @@ import { crossClassExtra } from '../core/caster-context.js';
 import { viaSlots, viaFlag, viaCtx, isAlmaLivrePick, almaLivre } from './cross-class.js';
 import { devotionCheck, mustBeDevout } from '../core/gods.js';
 import { classInfo, gainsAt, buildTimeline, evaluatePower, excludedPower } from './planner-rules.js';
+import { sheetFacts, skillName } from './prereq-context.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
@@ -40,7 +41,6 @@ import { toolkitDialog } from '../ui/dialog.js';
 const inBatch = fn => function (event, target) { return batch(this, async () => { await flushDraft(this.actor); return fn.call(this, event, target); }); };
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
-const norm = v => fold(v).replace(/[^a-z0-9º ]+/g, ' ').replace(/\s+/g, ' ').trim();
 /** Nomes de todos os poderes do índice (só leitura), montados uma vez por índice e não a cada conferência. */
 const powerKeys = new WeakMap();
 const powerKeysOf = index => {
@@ -112,26 +112,32 @@ export class PlannerApp extends ApplicationV2 {
     const c = this.ctxData;
     const actor = this.actor;
     const own = Object.fromEntries(c.classes.map(x => [x.key, x.level]));
-    const powers = new Set([...(actor?.items ?? [])].filter(i => i.type === 'poder').map(i => fold(i.name)));
+    const facts = sheetFacts(actor);
+    const { skills, owned } = facts;
+    const powers = new Set(owned.map(p => p.key));
+    // Perícia que ainda falta escolher (ficha sem criação, Treinamento em Perícia ou Inteligência no plano): conferir, não "falta".
+    let skillsPending = !c.current;
     for (const row of c.timeline) {
       if (row.done || row.level > level || !row.cls) continue;
       own[fold(row.cls)] = row.classLevel;
-      const p = c.plan[row.level]?.picks ?? {};
-      for (const uuid of Object.values(p)) { const pw = this.index.powerByUuid.get(uuid); if (pw && row.level < level) powers.add(pw.key); }
-      for (const g of gainsAt(row.cls, row.classLevel).gains) if (g.kind === 'ability' && row.level < level) powers.add(fold(g.item));
-    }
-    const skills = new Set();
-    for (const [key, sk] of Object.entries(actor?.system?.pericias ?? {})) {
-      if (!sk?.treinado) continue;
-      const label = sk.label || globalThis.CONFIG?.T20?.pericias?.[key]?.label || key;
-      skills.add(norm(game.i18n?.localize?.(label) ?? label));
+      const { gains } = gainsAt(row.cls, row.classLevel);
+      const same = row.level === level;
+      for (const [id, uuid] of Object.entries(c.plan[row.level]?.picks ?? {})) {
+        // Do próprio nível só vale o caminho da classe (Montaria, no 5º de cavaleiro): os poderes são escolhidos ao mesmo tempo.
+        const pw = same && !gains.some(g => g.id === id && g.kind === 'path') ? null : this.index.powerByUuid.get(uuid);
+        if (!pw) continue;
+        powers.add(pw.key);
+        owned.push(pw);
+        if (pw.key === 'treinamento em pericia') skillsPending = true;
+      }
+      // As habilidades fixas do nível entram junto com ele e já contam, como o próprio nível.
+      for (const g of gains) if (g.kind === 'ability') powers.add(fold(g.item));
     }
     // Perícias de Inteligência planejadas em níveis anteriores também contam.
     for (const row of c.timeline) {
       if (row.done || row.level >= level) continue;
       for (const key of c.plan[row.level]?.intSkills ?? []) {
-        const label = globalThis.CONFIG?.T20?.pericias?.[key]?.label ?? skillLabels()[key] ?? key;
-        skills.add(norm(game.i18n?.localize?.(label) ?? label));
+        skills.add(skillName(globalThis.CONFIG?.T20?.pericias?.[key]?.label ?? skillLabels()[key] ?? key));
       }
     }
     const attributes = Object.fromEntries(Object.entries(actor?.system?.atributos ?? {}).map(([k, v]) => [k, Number(v?.value) || 0]));
@@ -141,6 +147,7 @@ export class PlannerApp extends ApplicationV2 {
       for (const uuid of Object.values(c.plan[row.level]?.picks ?? {})) {
         const a = aumentoAttr(this.index.powerByUuid.get(uuid)?.name ?? '');
         if (a) attributes[a] = (attributes[a] ?? 0) + 1;
+        if (a === 'int' && !c.plan[row.level]?.intSkills?.length) skillsPending = true;
       }
     }
     // Variantes contam como a classe básica (HA p. 21); poderes que dão habilidades de outra classe contam como tê-las.
@@ -149,7 +156,8 @@ export class PlannerApp extends ApplicationV2 {
     for (const k of grantedAbilityKeys([...powers])) powers.add(k);
     const profiles = buildCasterProfiles({ classes: ownClasses, arcanistPaths: arcanistPaths(actor), extra: crossClassExtra(actor, ownClasses), god: actor?.system?.detalhes?.divindade });
     return {
-      attributes, classLevels, ownClasses: Object.keys(own), totalLevel: level, powers, skills, maxCircle: Math.max(0, ...profiles.map(p => p.maxCircle)),
+      ...facts, god: facts.god || (c.current ? '' : undefined), skillsPending, casters: profiles,
+      attributes, classLevels, ownClasses: Object.keys(own), totalLevel: level, powers, maxCircle: Math.max(0, ...profiles.map(p => p.maxCircle)),
       race: [...(actor?.items ?? [])].find(i => i.type === 'race')?.name ?? '',
       knownPowerNames: powerKeysOf(this.index)
     };
