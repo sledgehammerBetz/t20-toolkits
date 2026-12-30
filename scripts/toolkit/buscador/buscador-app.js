@@ -328,7 +328,7 @@ export class BuscadorApp extends ApplicationV2 {
     const why = off ? spellWhy({ icon: status === 'owned' ? 'check' : 'lock', text: status === 'owned' ? STATUS_LABEL.owned : shortReason(reasons), tone: status === 'owned' ? 'done' : 'warn', title: reasons.join(' ') }) : '';
     const canAdd = this.#canAdd(row);
     return spellRow({
-      school: spell.school, name: spell.name, status, selected: this.filters.selected === spell.uuid,
+      school: spell.school, img: spell.img, name: spell.name, status, selected: this.filters.selected === spell.uuid,
       sub: [SPELL_SCHOOLS[spell.school] ?? spell.school, t20Label('distanceUnits', spell.range).toLowerCase()].filter(Boolean).join(', '),
       title: spell.book || spell.packLabel,
       cells: [{ text: spell.circle ? `${spell.circle}º círculo` : '' }, { text: spell.cost ? `${spell.cost} PM` : '', tone: 'gold' }],
@@ -360,7 +360,7 @@ export class BuscadorApp extends ApplicationV2 {
     const s = d.system;
     const duration = s.duracao?.special || [s.duracao?.value, t20Label('timePeriods', s.duracao?.units)].filter(Boolean).join(' ');
     const card = spellCard({
-      school: s.escola, circle: Number(s.circulo) || 0, name: d.name, line: schoolLine(s.escola, s.tipo),
+      school: s.escola, circle: Number(s.circulo) || 0, img: d.img, name: d.name, line: schoolLine(s.escola, s.tipo),
       facts: [
         { ico: 'mana', label: 'Custo', value: s.ativacao?.custo ? `${s.ativacao.custo} PM` : '—', tone: 'gold' },
         { ico: 'clock', label: 'Execução', value: t20Label('abilityActivationTypes', s.ativacao?.execucao) },

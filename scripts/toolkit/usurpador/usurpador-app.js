@@ -29,7 +29,7 @@ import {
 import { today } from '../grimorio/grimorio-app.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
 import { sceneHead } from '../ui/cenas.js';
-import { spellRow, schoolIcon, schoolLine } from '../ui/escolas.js';
+import { spellRow, spellFace, schoolLine } from '../ui/escolas.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
 import { enrichDescription } from '../ui/enrich.js';
@@ -278,7 +278,7 @@ export class UsurpadorApp extends ApplicationV2 {
     if (!list.length) return '';
     return `<div class="t20tk-cn-headwrap">${sceneHead('sun', 'Magias usurpadas', 'na ficha')}</div>
       <ol class="t20tk-cn-loans">${list.map(s => `<li class="t20tk-cn-loan" data-school="${escapeHtml(s.school ?? '')}">
-        <span class="t20tk-cn-tile">${ico(schoolIcon(s.school))}</span>
+        <span class="t20tk-cn-tile">${spellFace({ img: s.item.img, school: s.school })}</span>
         <span class="t20tk-cn-spell-text"><b>${escapeHtml(s.name)}</b><small>${escapeHtml([schoolLine(s.school, s.type), s.circle ? `${s.circle}º círculo` : ''].filter(Boolean).join(' · '))}</small></span>
         <button type="button" class="t20tk-ui-button" data-action="castBorrowed" data-id="${escapeHtml(s.id)}" ${this.actor.isOwner ? '' : 'disabled'}>${ico('wand')}Lançar</button></li>`).join('')}</ol>`;
   }
@@ -304,7 +304,7 @@ export class UsurpadorApp extends ApplicationV2 {
     return rows.map(s => {
       const dc = usurpDC(s.cost);
       return spellRow({
-        school: s.school, name: s.name, sub: [SPELL_SCHOOLS[s.school], s.book || s.packLabel].filter(Boolean).join(' · '),
+        school: s.school, img: s.img, name: s.name, sub: [SPELL_SCHOOLS[s.school], s.book || s.packLabel].filter(Boolean).join(' · '),
         data: { 'data-action': 'openSpell', 'data-uuid': s.uuid }, status: 'allowed', extraHtml: viaTags(viaOf.get(s.uuid)),
         title: `Chance no d20 com ${setup.skill.label} ${sign(setup.bonus)}; CD sem aprimoramentos`,
         cells: [{ text: `${s.circle}º círculo` }, { text: `${s.cost ?? '?'} PM`, tone: 'gold' }, { text: `CD ${dc}` }, { text: `${chanceOf(dc, setup.bonus)}%` }],

@@ -131,6 +131,9 @@ export function grimorioBatch(context) {
     it('a janela abre para o Mago sem erro', async () => {
       const app = await openApp(() => game.t20Toolkit.grimorio.open({ actor: mago }));
       assert.match(app.element.textContent, /memoriz/i);
+      const known = [...app.element.querySelectorAll('.t20tk-cn-tome, .t20tk-grim-row')];
+      assert.isAbove(known.length, 0);
+      for (const el of known) assert.equal(el.querySelector('.t20tk-cn-tome-top > img, .t20tk-cn-tile > img')?.getAttribute('src'), mago.items.get(el.querySelector('input[name="memorize"]').value).img);
       await app.close();
     });
 

@@ -165,10 +165,12 @@ export function engenhocasBatch(context) {
       const inv = A.actorInventor(inventor), item = inventor.items.get(app.ui.item), st = R.engenhocaState(item);
       const { dc } = R.activationDC(st, { personalizado: inv.personalizado });
       assert.equal(app.element.querySelector('.t20tk-eg-sum .is-total b').textContent, String(dc));
+      assert.equal(app.element.querySelector('.t20tk-eg-heart img')?.getAttribute('src'), item.img, 'a mesa mostra a imagem da engenhoca');
       if (!st.jammed) assert.equal(app.element.querySelector('.t20tk-eg-odds > strong').textContent, `${A.activationOdds(inventor, st, inv).chance(dc)}%`);
       await clickAndRender(app, '[data-view="oficina"]');
       app.element.querySelector('.t20tk-cn-spell').click();
       await waitFor(() => app.element.querySelector('.t20tk-eg-plan'), { what: 'a planta' });
+      assert.isOk(app.element.querySelector('.t20tk-eg-base img'), 'a planta mostra a imagem da magia');
       await clickAndRender(app, '[data-view="aparatos"]');
       assert.lengthOf(app.element.querySelectorAll('.t20tk-cn-card[data-type]'), R.APARATOS.length);
       await app.close();
