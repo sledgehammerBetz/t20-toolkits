@@ -5,7 +5,7 @@
 import { MODULE_ID } from '../../constants.js';
 import { fold } from '../core/t20.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts, overlayClassLevel, baseClassKey, isPowerOfClass } from '../core/class-levels.js';
-import { gainsAt } from './planner-rules.js';
+import { gainsAt, excludedPower } from './planner-rules.js';
 
 export const ALMA_LIVRE = 'alma livre';
 export const almaLivre = CROSS_CLASS_SOURCES[ALMA_LIVRE];
@@ -41,6 +41,13 @@ export function viaSlots(app, level, row, entry, keyOf = uuid => app.index.power
 export function viaPool(app, def, ctx) {
   const opts = { own: ctx.ownClasses ?? [], chosen: def === almaLivre ? almaLivreClass(app.actor) : '' };
   return app.index.powers.filter(p => (p.tipo === 'classe' && sourceAccepts(def, p.subtipo, opts)) || (def.general && p.tipo === 'geral'));
+}
+
+/** É um "poder da sua classe" (o que a vaga do 2º nível da classe `cls` aceita)? Subtipo "Geral": Aumento de Atributo. */
+export function ownClassPower(cls, p) {
+  if (p?.tipo !== 'classe' || !cls) return false;
+  const key = fold(gainsAt(cls, 2).gains.find(g => g.kind === 'power')?.powerClass || cls);
+  return (isPowerOfClass(p.subtipo, key) || fold(p.subtipo) === 'geral') && !excludedPower(cls, p.key);
 }
 
 /** Contexto de pré-requisitos do poder `p` escolhido pela fonte: o nível na classe do poder é o efetivo. */

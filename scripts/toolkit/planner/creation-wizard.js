@@ -9,6 +9,7 @@ import { escapeHtml } from '../core/t20.js';
 import { ATTRS, placeRollsForFloors } from './creation-rules.js';
 import { customPowerUuid, customItemUuid, nextId } from './custom-creations.js';
 import { grantedPowerCount } from '../core/gods.js';
+import { hasOriginSpell } from './origins.js';
 import { getTableRules } from '../core/table-rules.js';
 import { toggleSkill } from './skill-plan.js';
 import {
@@ -137,7 +138,7 @@ export const WIZARD_ACTIONS = {
     const leaving = w.step;
     w.step = target.dataset.step;
     if (leaving && leaving !== w.step && !readCreation(this.actor).seen?.[leaving]) await draftUpdate(this, { [`${FLAG}.seen.${leaving}`]: true });
-    if (w.step === 'raceChoices' || w.step === 'spells') await ensureSpells(this);
+    if (['raceChoices', 'spells'].includes(w.step) || (['origin', 'summary'].includes(w.step) && hasOriginSpell(readCreation(this.actor)))) await ensureSpells(this);
     this.render();
     if (['attributes', 'skills', 'summary'].includes(w.step)) refreshAttrEffects(this);
   },

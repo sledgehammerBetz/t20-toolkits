@@ -218,6 +218,7 @@ export function powerGroupFilter(group) {
     if (group === 'geralOuOrigem') return p.tipo === 'geral' || p.tipo === 'origem';
     if (group === 'origemPropria') return p.tipo === 'geral' || p.tipo === 'origem';   // benefício de origem própria (JdA p. 95)
     if (group === 'classe') return p.tipo === 'classe';
+    if (group === 'classePropria') return p.tipo === 'classe';   // Futura Lenda: o buscador ainda filtra pela classe (ownClassPower)
     if (group === 'geralOuClasse') return p.tipo === 'geral' || p.tipo === 'classe';   // Cosmopolita
     if (group === 'combateOuTormenta') return p.tipo === 'geral' && ['combate', 'tormenta'].includes(fold(p.subtipo));   // Estandarte Vivo
     if (group === 'combate') return p.tipo === 'geral' && fold(p.subtipo) === 'combate';
