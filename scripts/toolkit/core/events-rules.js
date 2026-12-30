@@ -20,6 +20,11 @@ export const EVENTS = Object.freeze({
 export const HOOK_PREFIX = 't20Toolkit.';
 export const hookName = name => `${HOOK_PREFIX}${name}`;
 
+/** Emissor de eventos do Toolkit: um ouvinte com erro vai para `log` e não para quem emitiu. */
+export const emitter = log => (name, data) => {
+  try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); }
+};
+
 /** Perícias de resistência do sistema (system.pericias). */
 export const SAVE_KEYS = Object.freeze(['fort', 'refl', 'vont']);
 

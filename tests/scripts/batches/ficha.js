@@ -77,8 +77,6 @@ export function fichaBatch(context) {
       assert.equal(R.barPct(38, 52), 73);
       assert.equal(R.barPct(60, 52), 100);
       assert.equal(R.barPct(5, 0), 0);
-      assert.equal(R.validAccent('#A41D2C'), '#a41d2c');
-      assert.isNull(R.validAccent('red'));
     });
 
     it('painel lateral (Direção B): Atributos, Perícias e Favoritos do Resumo; a aba Resumo some só se não sobrar nada', () => {

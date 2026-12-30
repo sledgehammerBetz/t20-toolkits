@@ -3,6 +3,7 @@
  * (bônus fixo) e, para dano extra, um bônus para marcar na janela de ataque. Só quem controla a ficha muda.
  */
 import { MODULE_ID } from '../../constants.js';
+import { serialQueue } from '../core/util.js';
 import { actorLevel, escapeHtml, fold } from '../core/t20.js';
 import { oneUse } from '../poderes/efeitos-actions.js';
 import { isResident, stateOf, worldBases } from '../bases/bases-actions.js';
@@ -57,10 +58,10 @@ function wantedEffects(p) {
     return out;
   });
 }
-const running = new Map();
+const queued = serialQueue();
 /** Deixa os efeitos da ficha iguais à lista. Uma vez de cada por ficha. */
 function sync(actor) {
-  const run = (running.get(actor.id) ?? Promise.resolve()).catch(() => null).then(async () => {
+  return queued(actor.id, async () => {
     const list = partnersOf(actor), mine = [...actor.effects].filter(e => e.flags?.[MODULE_ID]?.[EFFECT]);
     const good = e => { const m = e.flags[MODULE_ID][EFFECT], p = list.find(x => x.id === m.id); return !!p?.along && signature(p) === m.sig; };
     const drop = mine.filter(e => !good(e)), kept = new Set(mine.filter(good).map(e => e.flags[MODULE_ID][EFFECT].id));
@@ -68,8 +69,6 @@ function sync(actor) {
     const add = list.filter(p => !kept.has(p.id)).flatMap(wantedEffects);
     if (add.length) await actor.createEmbeddedDocuments('ActiveEffect', add);
   });
-  running.set(actor.id, run);
-  return run;
 }
 async function save(actor, list) {
   if (!actor?.isOwner) throw new Error('Você não controla esta ficha.');

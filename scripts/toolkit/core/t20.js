@@ -1,7 +1,6 @@
 /**
  * Leitura da ficha do Tormenta20 1.5.015.
- * Todos os campos usados aqui estão documentados em docs/REFERENCIA-DADOS-T20-1.5.015.md
- * e foram conferidos no código-fonte do sistema. Não adicione campos sem conferir.
+ * Todos os campos usados aqui foram conferidos no código-fonte do sistema. Não adicione campos sem conferir.
  */
 
 export const SPELL_TYPES = Object.freeze({ arc: 'Arcana', div: 'Divina', uni: 'Universal', eng: 'Engenhoca', sim: 'Simulacro' });
@@ -31,6 +30,12 @@ export function actorClasses(actor) {
   return out;
 }
 
+/** Defesa da ficha, ou null se não há. Quando a soma dá 0 (inconsciente, por exemplo), o sistema grava NaN: vale 0. */
+export function defenseOf(actor) {
+  const v = actor?.system?.attributes?.defesa?.value;
+  return v === undefined || v === null || v === '' ? null : Number(v) || 0;
+}
+
 /** Nível total: o sistema calcula em `actor.nivel` somando as classes. */
 export function actorLevel(actor) {
   if (Number.isFinite(actor?.nivel)) return actor.nivel;
@@ -39,6 +44,25 @@ export function actorLevel(actor) {
 
 export function actorPowers(actor) {
   return [...(actor?.items ?? [])].filter(i => i.type === 'poder');
+}
+
+/**
+ * Raça da ficha, para procurar palavras nela: o texto livre (NPCs; vazio nos personagens) e o nome do item de raça.
+ */
+export function raceText(actor) {
+  return [actor?.system?.detalhes?.raca, ...[...(actor?.items ?? [])].filter(i => i.type === 'race').map(i => i.name)].filter(Boolean).join(', ');
+}
+
+/**
+ * Cria itens na ficha e equipa os que vêm com `equipado`: o sistema desequipa toda arma e todo equipamento ao criar.
+ * A ordem do que volta não é garantida pelo Foundry: procure pelo nome, tipo ou flag, nunca pela posição.
+ */
+export async function createItems(actor, items) {
+  const made = await actor.createEmbeddedDocuments('Item', items);
+  const worn = new Map(items.filter(d => d.system?.equipado).map(d => [`${d.type}|${d.name}`, d.system.equipado]));
+  const wear = made.filter(i => worn.has(`${i.type}|${i.name}`));
+  if (wear.length) await actor.updateEmbeddedDocuments('Item', wear.map(i => ({ _id: i.id, 'system.equipado': worn.get(`${i.type}|${i.name}`) })));
+  return made;
 }
 
 export function hasPower(actor, name) {
@@ -95,10 +119,61 @@ export function isToolkitMessage(message, moduleId = 't20-toolkit') {
   return !(t20.itemData || 'rollTotal' in t20);
 }
 
+/**
+ * O que a janela de uso mudou no item, para guardar no cartão. `system` é o item já modificado (instância do sistema).
+ * O sistema grava no cartão só os dados de ORIGEM: duração, resistência, crítico, execução e dano mudados por
+ * aprimoramentos e poderes se perdem. O custo fica de fora de propósito.
+ */
+export function useData(system) {
+  const src = system?._source ?? {}, copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const out = {};
+  for (const k of ['alcance', 'alvo', 'area', 'criticoM', 'criticoX']) if (system?.[k] !== undefined) out[k] = copy(system[k]);
+  if (system?.duracao) out.duracao = copy(system.duracao);
+  if (system?.resistencia) {
+    out.resistencia = copy(system.resistencia);
+    // A perícia de origem não vale para um teste trocado ("muda a resistência para Fortitude parcial").
+    if (fold(out.resistencia.txt) !== fold(src.resistencia?.txt)) out.resistencia.pericia = '';
+  }
+  if (system?.ativacao) out.execucao = system.ativacao.execucao ?? '';
+  if (Array.isArray(system?.rolls)) out.rolls = system.rolls.map(r => copy(r?.toObject ? r.toObject(false) : r));
+  return out;
+}
+
+/** Dados do item como foi usado: o `itemData` do cartão com o que a janela de uso mudou. O custo é o de origem. */
+export function usedData(message, moduleId = 't20-toolkit') {
+  const base = message?.flags?.tormenta20?.itemData, use = message?.flags?.[moduleId]?.uso;
+  if (!base || !use) return base;
+  const { execucao, ...rest } = use;
+  return { ...base, ...rest, ...(execucao === undefined ? {} : { ativacao: { ...(base.ativacao ?? {}), execucao } }) };
+}
+
 /** Item da ficha usado numa mensagem do sistema (o cartão do item traz `data-item-id`). */
 export function messageItem(actor, message) {
   const id = String(message?.content ?? '').match(/data-item-id="([^"]+)"/)?.[1];
   return id ? actor?.items?.get?.(id) ?? null : null;
+}
+
+/** Truque como o sistema decide: magia com um aprimoramento de custo não numérico (aí não gasta PM). -1 é desconto. */
+export const usedAsTruque = (type, onUseEffects = []) => type === 'magia'
+  && onUseEffects.some(e => e?.cost !== '' && e?.cost !== undefined && !Number.isFinite(Number(e.cost)));
+
+/**
+ * PM de um uso com as opções marcadas, sem o mínimo de 1 e sem o modificador da ficha. O sistema soma as opções só no
+ * item que ele usa na hora; o `itemData` gravado no cartão traz o custo de origem. Por isso a conta é refeita com as
+ * opções do cartão (o `cost` delas já vem multiplicado pela quantidade).
+ */
+export function summedCost(message, item = null) {
+  const t20 = message?.flags?.tormenta20 ?? {};
+  const base = Number(item?.system?.ativacao?.custo ?? t20.itemData?.ativacao?.custo) || 0;
+  return (t20.onUseEffects ?? []).reduce((sum, e) => sum + (Number(e?.cost) || 0), base);
+}
+
+/** PM que o sistema cobra por um uso, sem o modificador da ficha: no mínimo 1 quando há custo, 0 no truque. */
+export function usedCost(message, item = null) {
+  const t20 = message?.flags?.tormenta20 ?? {};
+  const base = Number(item?.system?.ativacao?.custo ?? t20.itemData?.ativacao?.custo) || 0, total = summedCost(message, item);
+  if (usedAsTruque(item?.type, t20.onUseEffects) || !(base > 0 || total > 0)) return 0;
+  return Math.max(1, total);
 }
 
 /** Perícia treinada cujo nome contém o texto (ex.: Ofício "escriba"). Perícias de ofício extras são criadas pelo usuário. */

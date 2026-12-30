@@ -30,8 +30,11 @@
 .t20tk-mestre .t20tk-ms-def { display: inline-flex; align-items: center; gap: var(--t20-space-2); color: var(--t20-text-primary); font-size: var(--t20-fs-md); }
 .t20tk-mestre .t20tk-ms-conds { display: flex; flex-wrap: wrap; gap: var(--t20-space-2); min-width: 0; }
 .t20tk-mestre .t20tk-ms-cond { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; overflow: hidden; border: 1px solid var(--t20-accent); border-radius: var(--t20-radius-pill); background: var(--t20-bg-window); color: var(--t20-accent); cursor: pointer; }
+/* O desenho das condições do sistema é branco: fundo escuro nos dois temas. */
+.t20tk-mestre .t20tk-ms-cond:has(img) { background: #27111a; }
 .t20tk-mestre .t20tk-ms-cond img { width: 16px; height: 16px; border: 0; }
-.t20tk-mestre .t20tk-ms-cond:hover { background: var(--t20-accent-soft); }
+.t20tk-mestre .t20tk-ms-cond:not(:has(img)):hover { background: var(--t20-accent-soft); }
+.t20tk-mestre .t20tk-ms-cond:has(img):hover { border-width: 2px; }
 .t20tk-mestre .t20tk-ms-none { color: var(--t20-text-secondary); }
 
 .t20tk-mestre .t20tk-ms-side { gap: var(--t20-space-5); }
@@ -139,6 +142,7 @@
 
 /* ---------- Cabeçalho das fichas de base, negócio e domínio (lugares/ficha.js) ---------- */
 .t20tk-shell .t20tk-titlebar button.t20tk-place-img { flex-basis: 48px; width: 48px; height: 48px; padding: var(--t20-space-1); border-width: 2px; display: block; min-height: 0; margin: 0; overflow: visible; box-shadow: none; cursor: pointer; }
+.t20tk-shell .t20tk-titlebar button.t20tk-place-img img[src$=".svg"] { background: light-dark(var(--t20-accent), var(--t20-bg-window)); }
 .t20tk-shell .t20tk-titlebar button.t20tk-place-img:disabled { opacity: 1; cursor: default; }
 .t20tk-shell .t20tk-titlebar h2 input.t20tk-place-name { width: 100%; height: auto; margin: 0; padding: 0 var(--t20-space-2); border: 1px solid transparent; border-bottom-color: var(--t20-border-strong); border-radius: var(--t20-radius-s); background: none; color: inherit; font: inherit; }
 .t20tk-shell .t20tk-titlebar h2 input.t20tk-place-name:is(:hover, :focus) { border-color: var(--t20-accent); background: var(--t20-bg-window); }

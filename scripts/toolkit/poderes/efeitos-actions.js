@@ -3,7 +3,7 @@
  * na ficha que tem o poder com aquele nome. O interruptor é o mesmo dos outros poderes ("Poderes: automações").
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorLevel, actorPowers, escapeHtml, fold, hasPower, messageItem, spellCircle } from '../core/t20.js';
+import { actorLevel, actorPowers, escapeHtml, fold, hasPower, messageItem, spellCircle, usedCost } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { spendActorUse, usesUsed } from '../core/events.js';
 import { gmCall, registerGmAction } from '../core/socket.js';
@@ -195,7 +195,7 @@ async function heavyAttack(actor, message, attack, weapon) {
 async function wynllaRefund(actor, item, message) {
   const power = [...actor.items].find(i => i.type === 'poder' && fold(i.name) === 'presente de wynlla');
   if (!power || !['arc', 'uni'].includes(item.system?.tipo)) return;
-  const base = Number(item.system?.ativacao?.custo) || 0, cost = Number(message?.flags?.tormenta20?.itemData?.ativacao?.custo) || 0;
+  const base = Number(item.system?.ativacao?.custo) || 0, cost = usedCost(message, item);
   const attrs = actor.system?.atributos ?? {}, attr = Number(attrs[item.system?.atributo || actor.system?.attributes?.conjuracao]?.value) || 0;
   const n = wynllaDiscount({ chosen: fold(power.flags?.[MODULE_ID]?.magia ?? '') === fold(item.name), inWynlla: currentPlace() === 'wynlla', attr, extras: cost - base });
   if (!n) return;
@@ -287,24 +287,29 @@ export async function medicine(actor, alvo = null) {
   if (!actor?.isOwner) throw new Error('T20 Toolkit: escolha um personagem seu.');
   const doc = alvo ?? [...(game.user?.targets ?? [])][0]?.document ?? actor, target = doc?.actor ?? doc;
   if (usesUsed(target, 'medicina', 'dia')) { ui.notifications.warn(`${target.name} já recebeu Medicina hoje.`); return null; }
+  const local = target.isOwner;
+  if (!local && !game.users?.activeGM) throw new Error(`Curar ${target.name} precisa de um mestre conectado.`);
   const total = await rollSkill(actor, 'cura', `Medicina em ${target.name}`, 'contra CD 15');
   if (total === null) return null;
-  await spendActorUse(target, 'medicina', { per: 'dia', max: 1 });
-  const dice = medicineDice(total);
+  const payload = { uuid: target.uuid, healer: actor.uuid, total };
+  return local ? healByMedicine(payload, game.user) : gmCall('poderes.medicina', payload);
+}
+
+/** Cura da Medicina: confere quem cuida e o uso do dia, rola os dados pelo total do teste e sobe os PV. */
+async function healByMedicine({ uuid, healer, total }, user) {
+  const [doc, who] = await Promise.all([fromUuid(uuid), healer ? fromUuid(healer) : null]), target = doc?.actor ?? doc, actor = who?.actor ?? who;
+  if (!target || !actor) throw new Error('Alvo não encontrado.');
+  if (!(user?.isGM || actor.testUserPermission?.(user, 'OWNER'))) throw new Error(`Você não controla ${actor.name}.`);
+  const use = await spendActorUse(target, 'medicina', { per: 'dia', max: 1 });
+  if (!use.ok) throw new Error(`${target.name} já recebeu Medicina hoje.`);
+  const dice = Math.min(medicineDice(total), 20);
   if (!dice) return 0;
   const bonus = hasPower(actor, 'Médico de Campo') ? Math.max(0, Number(actor.system?.atributos?.sab?.value) || 0) : 0;
   const roll = await new Roll(`${dice}d6${bonus ? ` + ${bonus}` : ''}`).evaluate();
   await roll.toMessage({ speaker: ChatMessage.getSpeaker({ actor }), flavor: chatFlavor({ tool: 'poderes', title: `Medicina em ${target.name}`, result: `${roll.total} PV`, tone: 'success' }) });
-  await gmCall('poderes.medicina', { uuid: target.uuid, pv: roll.total });
+  const pv = target.system.attributes.pv, cur = Number(pv.value) || 0;
+  await target.update({ 'system.attributes.pv.value': Math.max(cur, Math.min(Number(pv.max) || 0, cur + roll.total)) });
   return roll.total;
-}
-
-async function healByMedicine({ uuid, pv }) {
-  const doc = await fromUuid(uuid), actor = doc?.actor ?? doc;
-  if (!actor) throw new Error('Alvo não encontrado.');
-  const cur = actor.system.attributes.pv, n = Math.min(Math.max(0, Math.floor(Number(pv) || 0)), 200);
-  await actor.update({ 'system.attributes.pv.value': Math.max(Number(cur.value) || 0, Math.min(Number(cur.max) || 0, (Number(cur.value) || 0) + n)) });
-  return true;
 }
 
 let installed = false;

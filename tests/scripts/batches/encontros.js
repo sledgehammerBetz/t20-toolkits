@@ -268,8 +268,8 @@ export function encontrosBatch(context) {
     });
 
     it('Mestre da Fonte: estágios por patamar, cartões e fonte desabilitada', async () => {
-      const Q = await import('../../../scripts/toolkit/encontros/arquetipos-rules.js');
-      const X = await import('../../../scripts/toolkit/encontros/arquetipos-actions.js');
+      const Q = await tk('encontros/arquetipos-rules.js');
+      const X = await tk('encontros/arquetipos-actions.js');
       assert.deepEqual(Q.stagePlan('campo', 1, { nd: '5' }).save, { key: 'fort', effect: 'metade', damage: '2d6', hazard: 'emanacao-campo' });
       assert.deepEqual(Q.stagePlan('tempestade', 2, { nd: '12', resist: 'fort' }).extended, { skills: ['acro', 'atle', 'fort'], need: 5, damage: '3d6' });
       const boss = await A.makeChefe(ogro, { arquetipo: 'fonte', fonte: 'fluxo', emanacao: 'vortice' });
@@ -285,7 +285,7 @@ export function encontrosBatch(context) {
     });
 
     it('Vilão Modular: PV sem dobrar, fichas das partes, iniciativa e parte que cai', async () => {
-      const Q = await import('../../../scripts/toolkit/encontros/arquetipos-rules.js');
+      const Q = await tk('encontros/arquetipos-rules.js');
       assert.deepEqual(Q.partInitiatives(27, [true, false, true, true]), [22, null, 17, 12], 'exemplo do livro; a blindagem não tem turno');
       let err = null;
       try { await A.makeChefe(ogro, { arquetipo: 'modular', partes: ['asas'] }); } catch (e) { err = e; }
@@ -300,9 +300,10 @@ export function encontrosBatch(context) {
       try {
         const turn = parts.filter(p => p.getFlag('t20-toolkit', 'parte').turno);
         const list = await combat.createEmbeddedDocuments('Combatant', [boss, ...turn].map(a => ({ actorId: a.id })));
-        await list[0].update({ initiative: 27 });
-        await wait(300);
-        assert.sameMembers(list.slice(1).map(c => c.initiative), [22, 17, 12]);
+        const chief = list.find(c => c.actorId === boss.id), others = list.filter(c => c !== chief); // o Foundry pode devolver em outra ordem
+        await chief.update({ initiative: 27 });
+        for (let i = 0; i < 30 && others.some(c => c.initiative === null); i++) await wait(100);
+        assert.sameMembers(others.map(c => c.initiative), [22, 17, 12]);
         await turn[0].update({ 'system.attributes.pv.value': 0 });
         await wait(300);
         assert.isTrue(turn[0].getFlag('t20-toolkit', 'parte').desabilitada);

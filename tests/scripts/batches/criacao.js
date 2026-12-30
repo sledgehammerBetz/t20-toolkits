@@ -17,6 +17,17 @@ export function criacaoBatch(context) {
       assert.isEmpty(O.originSpells(text('ou')));
     });
 
+    it('Futura Lenda: só poderes da própria classe; Estudante da Academia escolhe magia', async () => {
+      const O = await tk('planner/origins.js'), C = await tk('planner/cross-class.js');
+      const p = (subtipo, key = 'x') => ({ tipo: 'classe', subtipo, key });
+      assert.isTrue(C.ownClassPower('Guerreiro', p('guerreiro')));
+      assert.isTrue(C.ownClassPower('Guerreiro', p('geral', 'aumento de atributo (forca)')));
+      assert.isFalse(C.ownClassPower('Guerreiro', p('mago')));
+      assert.isFalse(C.ownClassPower('Guerreiro', { tipo: 'geral', subtipo: 'combate', key: 'x' }));
+      assert.isTrue(O.hasOriginSpell({ origin: 'Soldado', extraOrigins: { 1: { origin: 'Estudante da Academia' } } }));
+      assert.isFalse(O.hasOriginSpell({ origin: 'Futura Lenda' }));
+    });
+
     it('Cosmopolita e Estandarte Vivo escolhem o poder na criação; Samurai recebe o Código', async () => {
       const O = await tk('planner/origins.js'), R = await tk('planner/race-choices.js'), P = await tk('planner/planner-rules.js');
       const pool = name => R.powerGroupFilter(O.ORIGIN_POWER_CHOICE[name]);
@@ -369,14 +380,19 @@ export function criacaoBatch(context) {
       const { applyCreation } = await tk('planner/creation-view.js');
       const orig = foundry.applications.api.DialogV2.confirm;
       foundry.applications.api.DialogV2.confirm = async () => true;
-      try { await applyCreation(app); } finally { foundry.applications.api.DialogV2.confirm = orig; }
+      const T = await tk('core/table-rules.js'), rules = game.settings.get('t20-toolkit', T.TABLE_RULES_SETTING);
+      await T.setTableRules({ complications: true });
+      try { await applyCreation(app); } finally {
+        foundry.applications.api.DialogV2.confirm = orig;
+        await game.settings.set('t20-toolkit', T.TABLE_RULES_SETTING, rules);
+      }
       const race = actor.items.find(i => i.type === 'race');
       assert.equal(race?.name, 'Povo das Marés');
       assert.equal(actor.system.atributos.des.racial, 2);
       assert.includeMembers(actor.items.map(i => i.name), ['Respirar na Água', 'Bênção das Ondas', 'Arpão de osso']);
       assert.equal(actor.system.detalhes.divindade, 'Ondina');
       assert.include(actor.items.map(i => i.name), 'Sorte de Marinheiro', 'o poder extra da complicação, próprio');
-      if ((await tk('core/table-rules.js')).getTableRules().complications) assert.include(actor.items.map(i => i.name), 'Medo do Mar Aberto');
+      assert.include(actor.items.map(i => i.name), 'Medo do Mar Aberto');
     });
   });
 }

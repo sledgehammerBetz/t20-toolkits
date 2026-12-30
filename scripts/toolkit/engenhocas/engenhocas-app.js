@@ -16,7 +16,7 @@ import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-fil
 import { toolFrame, onNavigate, onTheme, ico, bindRoleButtons } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { sceneHead, sideHead, kvList, pickCard, cardGrid, primary, button, note } from '../ui/cenas.js';
-import { t20Label, schoolIcon, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox } from '../ui/escolas.js';
+import { t20Label, spellFace, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox } from '../ui/escolas.js';
 import { coinsOf, totalTC, toTC, formatTC } from '../core/wallet.js';
 import { APARATOS, APARATO_BY_ID, CRAFTABLE_TYPES, craftCheck, activationDC, aparatoDC, aparatoBlocker, engenhocaState, needsReset } from './engenhocas-rules.js';
 import { actorInventor, actorEngenhocas, craftEngenhoca, activateEngenhoca, repairEngenhoca, resetEngenhoca, newDay, newScene, dismantleEngenhoca, installAparato, removeAparato, couplingArmors, automatoUsed, coupleEngenhoca, uncoupleEngenhoca, syncEngenhocas, activationSubstitutes, activationOdds, installGambiarra, removeGambiarra } from './engenhocas-actions.js';
@@ -261,7 +261,7 @@ export class EngenhocasApp extends ApplicationV2 {
       <div class="t20tk-eg-table">
         <header><div><h3>${escapeHtml(item.name)}</h3><p>Simula ${escapeHtml(st.spellName)}, ${st.circle}º círculo. ${escapeHtml(this.#formLabel(st, true))}.</p></div>
           <span class="t20tk-eg-state" data-tone="${st.jammed ? 'neg' : 'pos'}">${ico(st.jammed ? 'alert' : 'check')}${st.jammed ? 'Enguiçada' : 'Pronta'}</span></header>
-        <div class="t20tk-eg-rig">${slot(0)}${wire(0)}<span class="t20tk-eg-core${st.jammed ? ' is-jammed' : ''}" aria-hidden="true"><span class="t20tk-eg-gear">${ico('gear')}</span><span class="t20tk-eg-heart">${ico(schoolIcon(this.#school(item)))}</span></span>${wire(1)}${slot(1)}</div>
+        <div class="t20tk-eg-rig">${slot(0)}${wire(0)}<span class="t20tk-eg-core${st.jammed ? ' is-jammed' : ''}" aria-hidden="true"><span class="t20tk-eg-gear">${ico('gear')}</span><span class="t20tk-eg-heart">${this.#face(item)}</span></span>${wire(1)}${slot(1)}</div>
         ${tip}
         <p class="t20tk-eg-sum" aria-label="Conta da CD">${sum}<i>=</i><span class="is-total"><b>${dc.dc}</b><small>CD agora</small></span></p>
       </div>
@@ -269,6 +269,9 @@ export class EngenhocasApp extends ApplicationV2 {
         <h4>A cada uso no dia</h4><ol class="t20tk-eg-uses">${uses}</ol></div>
     </section>`;
   }
+
+  /** A imagem da engenhoca (nasce igual à da magia) ou o ícone da escola. */
+  #face(item) { return spellFace({ img: item.img, school: this.#school(item) }); }
 
   #school(item) { return engenhocaFlags(item)?.school || engenhocaState(item).snapshot?.system?.escola || ''; }
 
@@ -279,7 +282,7 @@ export class EngenhocasApp extends ApplicationV2 {
       : st.jammed ? button({ icon: 'hammer', text: 'Consertar', data: { 'data-action': 'repair', 'data-id': item.id } })
         : button({ icon: 'zap', text: 'Ativar', data: { 'data-action': 'activate', 'data-id': item.id } });
     return `<li class="${[selected ? 'is-selected' : '', st.jammed ? 'is-jammed' : ''].filter(Boolean).join(' ')}">
-      <button type="button" class="t20tk-eg-pick" data-action="select" data-id="${item.id}" aria-pressed="${selected}"><b>${ico(schoolIcon(this.#school(item)))}${escapeHtml(item.name)}</b>
+      <button type="button" class="t20tk-eg-pick" data-action="select" data-id="${item.id}" aria-pressed="${selected}"><b>${this.#face(item)}${escapeHtml(item.name)}</b>
         <strong>${st.jammed ? 'Enguiçada' : `${this.#odds(st).chance(dc)}%`}</strong>
         <small>${st.jammed ? 'Consertar leva 1 hora' : `CD ${dc}${st.usesToday ? `, usada ${st.usesToday}× hoje` : ', pronta'}`}</small></button>${act}</li>`;
   }
@@ -292,7 +295,7 @@ export class EngenhocasApp extends ApplicationV2 {
     const duration = sys.duracao?.special || [sys.duracao?.value, t20Label('timePeriods', sys.duracao?.units)].filter(Boolean).join(' ');
     const id = { 'data-id': item.id };
     const card = spellCard({
-      school: this.#school(item), eyebrow: 'O que ela faz', name: st.spellName, line: schoolLine(this.#school(item), sys.tipo),
+      school: this.#school(item), img: st.snapshot?.img || item.img, eyebrow: 'O que ela faz', name: st.spellName, line: schoolLine(this.#school(item), sys.tipo),
       facts: [
         { ico: 'clock', label: 'Execução', value: t20Label('abilityActivationTypes', engenhocaExecution(sys.ativacao?.execucao)) },
         { ico: 'target', label: 'Alcance', value: t20Label('distanceUnits', sys.alcance) },
@@ -402,7 +405,7 @@ export class EngenhocasApp extends ApplicationV2 {
     return `<section class="t20tk-eg-plan" aria-label="Planta">
       <h4 class="t20tk-eg-label">Planta</h4>
       <div class="t20tk-eg-flow">
-        <div class="t20tk-eg-base" data-school="${escapeHtml(spell.school)}"><span>${ico(schoolIcon(spell.school))}</span><div><small>Magia base</small><b>${escapeHtml(spell.name)}</b><small>${spell.circle}º círculo, ${check.pm} PM</small></div></div>
+        <div class="t20tk-eg-base" data-school="${escapeHtml(spell.school)}"><span>${spellFace(spell)}</span><div><small>Magia base</small><b>${escapeHtml(spell.name)}</b><small>${spell.circle}º círculo, ${check.pm} PM</small></div></div>
         ${ico('hammer')}
         <div class="t20tk-eg-made">${ico('gear')}<div><b>${escapeHtml(this.ui.name || `${spell.name} (engenhoca)`)}</b><small>Minúscula, ocupa ${inv?.manutencao ? '0,5' : '1'} espaço</small>
           <span class="t20tk-eg-chips"><span>${ico('shield')}Defesa 15</span><span>${ico('lock')}RD 5</span>${inv ? `<span>${ico('heart')}PV ${Math.floor((inv.maxPV ?? 0) / 2)}</span>` : ''}<span data-tone="gold">${ico('zap')}Ativa com CD ${15 + check.pm}</span></span></div></div>
@@ -422,7 +425,7 @@ export class EngenhocasApp extends ApplicationV2 {
       const status = statusOf(r);
       const early = inv?.level && spell.circle > inv.maxCircle;
       return spellRow({
-        school: spell.school, name: spell.name, status, selected: this.ui.spell === spell.uuid, title: spell.book || spell.packLabel,
+        school: spell.school, img: spell.img, name: spell.name, status, selected: this.ui.spell === spell.uuid, title: spell.book || spell.packLabel,
         sub: [SPELL_SCHOOLS[spell.school] ?? spell.school, t20Label('abilityActivationTypes', spell.execution).toLowerCase()].filter(Boolean).join(', '),
         cells: [{ text: `T$ ${check.price}`, tone: 'gold' }, { text: `fabricar CD ${check.dc}` }, { text: `ativar CD ${15 + check.pm}` }],
         actHtml: status === 'allowed' ? `<span class="t20tk-ui-button">Escolher</span>`
@@ -516,7 +519,7 @@ export class EngenhocasApp extends ApplicationV2 {
       return `<div class="t20tk-eg-plug is-free${next ? ' is-next' : ''}">${ico('plus')}<span>${next ? `${escapeHtml(def.label)} entra aqui` : 'Livre'}</span></div>`;
     }).join('');
     const line = on ? `+${now} na CD, vai a +${extra(st.aparatos.length + 1)}` : `+${now} na CD${st.aparatos.length >= 2 ? ', cheia' : ''}`;
-    return `<li class="${on ? 'is-selected' : ''}"><header><span>${ico(schoolIcon(this.#school(item)))}</span><div><b>${escapeHtml(item.name)}</b><small>${line}</small></div></header>${plugs}</li>`;
+    return `<li class="${on ? 'is-selected' : ''}"><header><span>${this.#face(item)}</span><div><b>${escapeHtml(item.name)}</b><small>${line}</small></div></header>${plugs}</li>`;
   }
 
   #renderInstall(items, def) {

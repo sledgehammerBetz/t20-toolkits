@@ -150,8 +150,9 @@ export function golpeBatch(context) {
       const { openGolpe } = await tk('golpe/golpe-app.js');
       const app = await openApp(() => openGolpe({ actor: guerreiro }));
       await wait(100);
-      assert.ok(app.element.querySelector('.t20tk-golpe-effects'));
-      assert.include(app.element.textContent, 'Sifão');
+      assert.ok(app.element.querySelector('.t20tk-golpe-tile'));
+      app.element.querySelector('[data-action="showAll"]').click();
+      await waitFor(() => app.element.textContent.includes('Sifão'), { what: 'todos os efeitos' });
       await app.close();
     });
   });

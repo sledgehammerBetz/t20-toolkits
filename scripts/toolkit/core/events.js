@@ -21,7 +21,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { isActiveGM, registerGmAction, gmCall } from './socket.js';
-import { messageItem, escapeHtml } from './t20.js';
+import { messageItem, escapeHtml, useData } from './t20.js';
 import {
   hookName, classifyMessage, isSceneEndContent, turnTransition, daysCrossed, dayIndex,
   periodKey, usedIn, spendUse, restCondition
@@ -221,8 +221,8 @@ export function readMessage(message) {
   return out;
 }
 
-/** Quem rola grava na mensagem a perícia rolada e os alvos marcados naquele momento. */
-function stampMessage(message, _data, _options, userId) {
+/** Quem rola grava na mensagem a perícia rolada, os alvos marcados e o que a janela de uso mudou no item. */
+function stampMessage(message, data, _options, userId) {
   if (userId !== game.user?.id) return;
   // O sistema cria a mensagem com chaves "tormenta20.rollTotal"; no documento elas já vêm expandidas.
   const t20 = message.flags?.tormenta20 ?? {};
@@ -233,6 +233,9 @@ function stampMessage(message, _data, _options, userId) {
   if (p && 'rollTotal' in t20 && message.speaker?.actor === p.actorId) stamp.roll = { kind: p.kind, key: p.key };
   const targets = [...(game.user?.targets ?? [])].map(t => t.document?.uuid).filter(Boolean);
   if (targets.length) stamp.targets = targets;
+  // Só o item vivo do sistema traz as mudanças; mensagem copiada ou importada vem com dados simples.
+  const used = data?.flags?.tormenta20?.itemData ?? data?.flags?.['tormenta20.itemData'];
+  if (used?._source) stamp.uso = useData(used);
   if (Object.keys(stamp).length) message.updateSource({ [`flags.${MODULE_ID}`]: { ...(message.flags?.[MODULE_ID] ?? {}), ...stamp } });
 }
 

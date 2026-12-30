@@ -1070,7 +1070,7 @@ const ATLAS_ORIGINS = [
   "name": "Competidor do Circuito",
   "region": "Trebuck",
   "skills": [],
-  "note": "Também recebe o poder Torcida: adicione pela ficha."
+  "note": "Também recebe o poder Torcida."
  },
  {
   "name": "Cosmopolita",
@@ -1150,7 +1150,7 @@ const ATLAS_ORIGINS = [
   "name": "Estudante da Academia",
   "region": "Academia Arcana",
   "skills": [],
-  "note": "Escolha uma magia arcana de 1º círculo e adicione pela ficha."
+  "note": "Escolha uma magia arcana de 1º círculo (atributo-chave Inteligência)."
  },
  {
   "name": "Estudante do Colégio Real",
@@ -1176,7 +1176,7 @@ const ATLAS_ORIGINS = [
   "name": "Futura Lenda",
   "region": "Nova Malpetrim",
   "skills": [],
-  "note": "Escolha um poder da sua classe (de 2º nível) e adicione pela ficha."
+  "note": "Escolha um poder da sua classe, como no 2º nível."
  },
  {
   "name": "Ginete de Tumarkhân",
@@ -1404,8 +1404,14 @@ export const ORIGINS = Object.freeze([
   ...DB_ORIGINS.map(o => ({ name: o.name, skills: [], powers: [o.name], items: '', source: 'Dragão Brasil', edition: `Dragão Brasil #${o.issue}`, region: o.region, note: o.note, page: o.page, needsPack: true, fixed: { power: o.name, skills: o.skills } }))
 ]);
 
-/** Origens de benefício fixo que dão um poder à escolha: nome → lista do buscador (powerGroupFilter). */
-export const ORIGIN_POWER_CHOICE = Object.freeze({ 'Cosmopolita': 'geralOuClasse', 'Estandarte Vivo': 'combateOuTormenta' });
+/** Origens de benefício fixo que dão um poder (ou magia) à escolha: nome → lista do buscador (powerGroupFilter ou 'spell'). */
+export const ORIGIN_POWER_CHOICE = Object.freeze({ 'Cosmopolita': 'geralOuClasse', 'Estandarte Vivo': 'combateOuTormenta', 'Futura Lenda': 'classePropria', 'Estudante da Academia': 'spell' });
+
+/** Alguma origem escolhida dá uma magia à escolha? (O nome dela só aparece com a lista de magias carregada.) */
+export const hasOriginSpell = cr => [cr, ...Object.values(cr?.extraOrigins ?? {})].some(S => ORIGIN_POWER_CHOICE[S?.origin] === 'spell');
+
+/** Origens de benefício fixo que também dão um poder de origem já definido. */
+export const ORIGIN_EXTRA_POWER = Object.freeze({ 'Competidor do Circuito': 'Torcida' });
 
 /**
  * Magias que o poder da origem ensina ("aprende e pode lançar X e Y", Sábio Matemático): uuids da frase, na ordem.

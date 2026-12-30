@@ -4,7 +4,7 @@
  * janela do sistema; o mestre anota (ação `mestre.estendido`), aplica o dano da falha e o cartão se fecha sozinho.
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorFromUuid as actorOf, actorNow } from '../core/util.js';
+import { actorFromUuid as actorOf, actorNow, serialQueue } from '../core/util.js';
 import { escapeHtml, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { registerGmAction, gmCall } from '../core/socket.js';
@@ -121,13 +121,7 @@ export async function rollExtended(message, uuid, { key = null, event = null } =
 }
 
 // Uma gravação por cartão de cada vez: dois jogadores rolando juntos leriam o mesmo estado e um apagaria o outro.
-const queues = new Map();
-function enqueue(id, fn) {
-  const run = (queues.get(id) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(id, run);
-  run.finally(() => { if (queues.get(id) === run) queues.delete(id); }).catch(() => null);
-  return run;
-}
+const enqueue = serialQueue();
 
 function writeTest({ messageId, uuid, key, total }, user) {
   return enqueue(messageId, async () => {

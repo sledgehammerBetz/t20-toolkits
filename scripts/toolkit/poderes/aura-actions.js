@@ -7,7 +7,7 @@
  * Auras dos devotos (Medo, Paz, Restauradora) em aura-devoto.js; a Aura de Medo é recalculada junto.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, hasPower } from '../core/t20.js';
+import { escapeHtml, fold, hasPower, raceText } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import { isActiveGM } from '../core/socket.js';
 import { enabled, sceneKey } from './poderes-actions.js';
@@ -95,7 +95,7 @@ export function queueSync() {
 
 const isAlly = (source, t) => t.disposition === source.disposition;
 const hurtByHeal = a => healHurts({
-  tipo: a?.system?.detalhes?.tipo, race: a?.system?.detalhes?.raca,
+  tipo: a?.system?.detalhes?.tipo, race: raceText(a),
   powers: [...(a?.items ?? [])].filter(i => i.type === 'poder').map(i => i.name)
 });
 

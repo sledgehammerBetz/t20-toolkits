@@ -4,7 +4,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { hookName } from '../core/events-rules.js';
-import { hasPower, spellCircle } from '../core/t20.js';
+import { hasPower, spellCircle, usedData, usedCost } from '../core/t20.js';
 import { isActiveGM } from '../core/socket.js';
 import { chatFlavor, postCard } from '../ui/chat.js';
 import { PLACES, chaosEffect, placeOf, placeSource, placeSpell } from './lugares-rules.js';
@@ -32,8 +32,8 @@ async function onSpell(p) {
   if (!p?.writer || !p.kinds?.includes('magia') || !p.actor) return;
   const id = currentPlace(game.scenes?.get?.(p.message?.speaker?.scene) ?? undefined);
   if (!id) return;
-  const data = p.message?.flags?.tormenta20?.itemData ?? p.item?.system ?? {};
-  const cost = Math.max(0, Number(data.ativacao?.custo ?? p.item?.system?.ativacao?.custo) || 0);
+  const data = usedData(p.message) ?? p.item?.system ?? {};
+  const cost = usedCost(p.message, p.item);
   const rolls = JSON.stringify(data.rolls ?? []);
   const r = placeSpell(id, { type: p.item?.system?.tipo, school: p.item?.system?.escola, cost, negative: /trevas/.test(rolls), heals: /cura/.test(rolls) });
   if (!r) return;
@@ -49,8 +49,7 @@ async function onSpell(p) {
 /** Área desencantada: cobra 1 PM a mais de toda habilidade que gasta PM. */
 async function onAbility(p) {
   if (!p?.writer || !p.item || !p.actor?.isOwner || currentPlace(game.scenes?.get?.(p.message?.speaker?.scene) ?? undefined) !== 'desencantada') return;
-  const cost = Number(p.message?.flags?.tormenta20?.itemData?.ativacao?.custo ?? p.item.system?.ativacao?.custo) || 0;
-  if (cost <= 0) return;
+  if (!usedCost(p.message, p.item)) return;
   await p.actor.spendMana(1, 0, false);
   await postCard(p.actor, { tool: 'mestre', tone: 'warning', title: `${p.item.name}: +1 PM`, subtitle: p.actor.name, note: `Área desencantada, já cobrado (${placeSource('desencantada')}).` });
 }

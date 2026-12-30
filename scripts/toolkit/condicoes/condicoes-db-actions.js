@@ -4,7 +4,8 @@
  * As contas que os efeitos não fazem ficam aqui: reações, bônus que não se acumulam, cura, −1 PM e a primeira rodada.
  */
 import { MODULE_ID } from '../../constants.js';
-import { actorLevel, isToolkitMessage, messageItem } from '../core/t20.js';
+import { serialQueue } from '../core/util.js';
+import { actorLevel, isToolkitMessage, messageItem, usedCost } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { getTableRules } from '../core/table-rules.js';
 import { postCard } from '../ui/chat.js';
@@ -35,12 +36,7 @@ async function apply(actor, reaction, cause) {
 }
 
 /** Uma reação por ficha de cada vez: a primeira muda as condições que a segunda leria. */
-const queues = new WeakMap();
-function queued(actor, fn) {
-  const run = (queues.get(actor) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(actor, run);
-  return run;
-}
+const queued = serialQueue();
 
 /** Condição já ativa aplicada de novo pelo Toolkit. Devolve true se virou outra. */
 async function onRepeat(actor, id) {
@@ -82,8 +78,9 @@ const heal = async (actor, amount, title) => {
 async function onPowerful(message, userId) {
   if (userId !== game.user.id || !loaded || isToolkitMessage(message) || !game.settings.get('tormenta20', 'automaticManaSpend')) return;
   const actor = ChatMessage.getSpeakerActor(message.speaker);
-  if (!actor?.isOwner || !actor.statuses?.has('poderoso') || !messageItem(actor, message)) return;
-  if (!(Number(message.flags?.tormenta20?.itemData?.ativacao?.custo) > 0)) return;
+  if (!actor?.isOwner || !actor.statuses?.has('poderoso')) return;
+  const item = messageItem(actor, message);
+  if (!item || !usedCost(message, item)) return;
   const pm = actor.system.attributes.pm, next = Math.min(Number(pm.max) || 0, (Number(pm.value) || 0) + 1);
   if (next !== pm.value) await actor.update({ 'system.attributes.pm.value': next }, { [`${MODULE_ID}Poderoso`]: true });
 }

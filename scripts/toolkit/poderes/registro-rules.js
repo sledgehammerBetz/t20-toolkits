@@ -43,18 +43,28 @@ export const decodeEntities = s => String(s ?? '')
 /** Texto sem HTML (e sem entidades). */
 export const plain = html => decodeEntities(String(html ?? '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 
+const OWN_USE = /\bvoce (?:so |tambem )?pode (?:usar|lancar|ativar|proferir|fazer)\b/;
+/** O "uma vez por cena" fala de cada alvo, e não do uso do poder? `before`: a frase até ali; `after`: o que vem depois. */
+function limitPerTarget(before, after) {
+  if (/^ de crime\b/.test(after)) return true;
+  if (/^,? (?:contra|numa?|em|por|com|para) (?:(?:uma?|cada|o|a) )?(?:mesm[oa] )?(?:criatura|alvo|aliado|oponente|inimigo|pessoa)\b/.test(after)) return true;
+  if (/\b(?:criatura|alvo|aliado|construto|inimigo|oponente|vitima|pessoa)s? so pode[m]?\b/.test(before)) return true;
+  return /\bapenas $/.test(before) && !OWN_USE.test(before);
+}
+
 /**
  * Limite de usos escrito no texto: { max, per } ou null.
  * "Uma vez por rodada, quando..." → { max: 1, per: 'rodada' }; "duas vezes por dia" → { max: 2, per: 'dia' }.
- * "por aventura" e "por semana" ficam de fora (o relógio do Toolkit não conta esses períodos).
+ * "por aventura" e "por semana" ficam de fora (o relógio do Toolkit não conta esses períodos), e também o limite que é
+ * de cada alvo e não do poder: "fica atordoado (apenas uma vez por cena)", "uma vez por dia numa mesma criatura".
  */
 export function parseUseLimit(text) {
   const f = fold(plain(text));
-  const m = f.match(/\b(uma|um|duas|dois|tres|quatro|cinco|seis|\d+) vez(?:es)? (?:a cada|por) (rodada|turno|cena|combate|dia)\b/);
-  if (!m) return null;
-  const max = COUNT[m[1]] ?? Math.floor(num(m[1]));
-  if (!(max > 0)) return null;
-  return { max, per: PER[m[2]] };
+  for (const m of f.matchAll(/\b(uma|um|duas|dois|tres|quatro|cinco|seis|\d+) vez(?:es)? (?:a cada|por) (rodada|turno|cena|combate|dia)\b/g)) {
+    const max = COUNT[m[1]] ?? Math.floor(num(m[1]));
+    if (max > 0 && !limitPerTarget(f.slice(0, m.index).split(/[.;!?]/).pop(), f.slice(m.index + m[0].length))) return { max, per: PER[m[2]] };
+  }
+  return null;
 }
 
 /** Limite do item: flag do Toolkit (vence; false desliga) ou o texto. */

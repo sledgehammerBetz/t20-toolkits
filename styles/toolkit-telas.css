@@ -7,6 +7,7 @@
 .t20tk-cn .t20tk-cn-tome { position: relative; display: flex; flex-direction: column; min-height: 150px; margin: 0; overflow: hidden; border: 1px solid var(--t20-accent); border-radius: var(--t20-radius-l); background: var(--t20-bg-surface); }
 .t20tk-cn .t20tk-cn-tome-top { position: relative; display: flex; align-items: center; justify-content: space-between; height: 76px; padding: var(--t20-space-3) var(--t20-space-4); overflow: hidden; border-bottom: 1px solid var(--t20-accent); background: linear-gradient(165deg, var(--t20-school), color-mix(in srgb, var(--t20-school) 45%, #000)); color: var(--t20-on-school); }
 .t20tk-cn .t20tk-cn-tome-top > .t20tk-ico { width: calc(28px * var(--t20tk-ui-scale, 1)); height: calc(28px * var(--t20tk-ui-scale, 1)); }
+.t20tk-cn .t20tk-cn-tome-top > img { flex: 0 0 auto; width: 56px; height: 56px; border: 2px solid currentColor; border-radius: var(--t20-radius); object-fit: cover; }
 .t20tk-cn .t20tk-cn-tome-water { position: absolute; right: 12px; top: 2px; opacity: .16; }
 .t20tk-cn .t20tk-cn-tome-water .t20tk-ico { width: 88px; height: 88px; }
 .t20tk-cn .t20tk-cn-tome-state { position: relative; z-index: 1; align-self: flex-start; display: inline-flex; align-items: center; gap: var(--t20-space-2); padding: var(--t20-space-1) var(--t20-space-3); border-radius: var(--t20-radius); background: var(--t20-bg-surface); color: var(--t20-text-primary); font-size: var(--t20-fs-xs); font-weight: 700; }
@@ -325,6 +326,7 @@
 .t20tk-shell .t20tk-bc-ground { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20-space-3); margin: 0 calc(var(--t20-space-5) * -1); padding: var(--t20-space-3) var(--t20-space-6); background: color-mix(in srgb, var(--t20-gold) 18%, var(--t20-bg-surface)); font-size: var(--t20-fs-xs); }
 .t20tk-bc-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--t20-space-3); }
 .t20tk-shell .t20tk-bc-acts .t20tk-ui-button { margin: 0; }
+.t20tk-shell.t20tk-frame .t20tk-gr-side .t20tk-bc-acts .t20tk-ui-button { min-width: 0; height: auto; min-height: 34px; white-space: normal; }
 @container (max-width: 560px) { .t20tk-shell .t20tk-bc-rooms { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Loja com mercador (loja/mercador.js) ---------- */
@@ -538,6 +540,7 @@
 .t20tk-shell.t20tk-diario :is(.t20tk-di-session, .t20tk-di-card)[aria-pressed="true"] { --t20-text-secondary: var(--t20-text-primary); border-color: var(--t20-gold); background: var(--t20-bg-selected); }
 .t20tk-di-n { display: grid; justify-items: center; align-content: start; font-size: var(--t20-fs-xs); }
 .t20tk-di-n b { color: var(--t20-gold); font-size: var(--t20-fs-xl); }
+.t20tk-di-session[aria-pressed="true"] .t20tk-di-n b { color: color-mix(in srgb, var(--t20-gold) 65%, var(--t20-text-primary)); }
 .t20tk-di-body { display: grid; gap: 3px; min-width: 0; }
 .t20tk-di-body > span:first-child { display: flex; justify-content: space-between; gap: var(--t20-space-3); font-size: var(--t20-fs-md); }
 .t20tk-di-body small { color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); }

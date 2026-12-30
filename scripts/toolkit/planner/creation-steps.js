@@ -8,7 +8,7 @@ import { searchWords, matchesWords, recordText } from '../core/search.js';
 import { typeMatches } from '../core/spells/spell-filter.js';
 import { ATTRS, attributeRequirements } from './creation-rules.js';
 import {
-  ORIGINS, ORIGIN_POWER_CHOICE, originAvailable, findOriginPower, regionsWithPowers, regionalPowersFor, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName,
+  ORIGINS, ORIGIN_POWER_CHOICE, ORIGIN_EXTRA_POWER, originAvailable, findOriginPower, regionsWithPowers, regionalPowersFor, CUSTOM_ORIGIN, CUSTOM_ORIGIN_SOURCE, originOf, originName,
   customBenefitDone
 } from './origins.js';
 import { CUSTOM_RACE, CUSTOM_GOD, CUSTOM_COMPLICATION, CUSTOM_SOURCE, CUSTOM_POWER_TYPES, raceAbilities, godName, isCustom } from './custom-creations.js';
@@ -24,7 +24,7 @@ import { CASTER_CLASSES } from '../core/caster-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts, powerClassKeys, isPowerOfClass } from '../core/class-levels.js';
 import { MINOR_GODS, minorGod, minorGodLabel, minorGodPm } from '../core/minor-gods.js';
 import { minorPaladin } from '../devocao/devocao-actions.js';
-import { viaCtx } from './cross-class.js';
+import { viaCtx, ownClassPower } from './cross-class.js';
 import {
   creationSkills, ageFor, finalAttributes, originSlots, originSlot, slotPaths, otherAttributes, ORIGIN_ATTR, powerFloors, creationPrereqContext,
   customPicks, customItems, chipField, devotionContext, renderOriginItems, craftChips, pickButton, skillLabels, skillAbl, sign
@@ -235,6 +235,17 @@ function prereqTag(p, pctx) {
 
 /* ---------- etapa: Origem ---------- */
 
+/** Poder ou magia à escolha de uma origem de benefício fixo. */
+function originChoiceRow(app, cr, origin, S, P) {
+  const pool = ORIGIN_POWER_CHOICE[origin.name];
+  if (!pool) return '';
+  const spell = pool === 'spell';
+  // Futura Lenda: a etapa Classe vem depois da origem.
+  if (pool === 'classePropria' && !cr.cls) return '<div class="t20tk-wz-row"><span>Poder à escolha</span><small class="t20tk-bz-meta">escolha a classe primeiro (etapa <b>Classe</b>) e volte aqui: o poder é da sua classe</small></div>';
+  const item = spell ? (wizardState(app).spells ?? []).find(x => x.uuid === S.choice) ?? (S.choice ? { name: 'Magia escolhida' } : null) : app.index.powerByUuid.get(S.choice);
+  return `<div class="t20tk-wz-row"><span>${spell ? 'Magia' : 'Poder'} à escolha</span>${pickButton({ path: P.choice, pool, title: `${origin.name}: ${spell ? 'magia arcana de 1º círculo' : 'poder à escolha'}`, item, type: spell ? 'arc' : '' })}</div>`;
+}
+
 export function stepOrigin(app, cr, rules, info) {
   const idx = app.index;
   const w = wizardState(app);
@@ -272,7 +283,7 @@ export function stepOrigin(app, cr, rules, info) {
       detail = `<p class="t20tk-bz-note">${origin.region ? `Origem regional (${escapeHtml(origin.region)}) do ${escapeHtml(origin.edition ?? origin.source)}` : `Origem especial de ${escapeHtml(origin.source)}`}: benefício fixo.</p>
         ${origin.note ? `<p class="t20tk-bz-warn">${escapeHtml(origin.note)}</p>` : ''}
         <ul class="t20tk-wz-abil"><li><b>${escapeHtml(origin.fixed.power)}</b><small>${pw ? escapeHtml(strip(pw.description).replace(/@UUID\[[^\]]*\]\{([^}]*)\}/g, '$1')) : origin.text ? `${escapeHtml(origin.text)} (o Toolkit cria o poder na ficha: não está nos compêndios ativos)` : 'poder de origem — não está nos compêndios ativos'}</small></li>${origin.fixed.skills.length ? `<li><b>Treinado em</b><small>${origin.fixed.skills.map(escapeHtml).join(', ')}</small></li>` : ''}</ul>
-        ${ORIGIN_POWER_CHOICE[origin.name] ? `<div class="t20tk-wz-row"><span>Poder à escolha</span>${pickButton({ path: P.choice, pool: ORIGIN_POWER_CHOICE[origin.name], title: `${origin.name}: poder à escolha`, item: idx.powerByUuid.get(S.choice) })}</div>` : ''}
+        ${originChoiceRow(app, cr, origin, S, P)}
         ${needsCraft ? `<div class="t20tk-wz-row"><span>Qual Ofício</span>${craftChips(P.craft, S.craft, labels)}</div>` : ''}`;
     } else {
       const need = Math.min(2, age.originBenefits ?? 2);
@@ -570,7 +581,8 @@ export function stepSummary(app, cr, rules, info, issues) {
   const age = ageFor(cr, rules);
   const pw = u => idx.powerByUuid.get(u)?.name;
   const fromChoices = info.choices.flatMap(c => c.slots.map((slot, i) => { const v = cr.raceChoices?.[c.key]?.[i] ?? {}; const isP = slot.kind === 'power' || (['skillOrPower', 'bonusOrPower'].includes(slot.kind) && v.mode === 'power'); return isP ? pw(v.value) : slot.kind === 'spell' ? (w.spells ?? []).find(x => x.uuid === v.value)?.name : null; })).filter(Boolean);
-  const powers = [pw(cr.path), ...info.poolChosen.map(p => p.name), ...fromChoices, cr.godPower && pw(cr.godPower), cr.godPower2 && pw(cr.godPower2), cr.complication && pw(cr.complication), cr.complicationPower && pw(cr.complicationPower)].filter(Boolean);
+  const fromOrigins = slots.map(k => originSlot(cr, k)).flatMap(S => [ORIGIN_EXTRA_POWER[S.origin], ORIGIN_POWER_CHOICE[S.origin] && (pw(S.choice) ?? (w.spells ?? []).find(x => x.uuid === S.choice)?.name)]).filter(Boolean);
+  const powers = [...fromOrigins, pw(cr.path), ...info.poolChosen.map(p => p.name), ...fromChoices, cr.godPower && pw(cr.godPower), cr.godPower2 && pw(cr.godPower2), cr.complication && pw(cr.complication), cr.complicationPower && pw(cr.complicationPower)].filter(Boolean);
   const row = (k, v) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v || '—')}</dd></div>`;
   return `<div class="t20tk-wz-page"><button type="button" class="t20tk-ui-button t20tk-ps-srcbtn" data-action="psSources">${ico('sliders')}Atributos por fonte</button><dl class="t20tk-wz-summary">
     ${row('Raça', info.race?.name)}${row('Atributos', ATTRS.map(a => `${a.toUpperCase()} ${sign(finals[a]) || '0'}`).join(' · '))}
@@ -589,7 +601,7 @@ const SPELL_TYPES = { arc: 'Arcana', div: 'Divina', uni: 'Universal' };
 const POWER_KINDS = { geral: 'Poder geral', origem: 'Poder de origem', classe: 'Poder de classe' };
 export const valueAt = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
 
-/** Cosmopolita: o poder de classe é visto como se o personagem tivesse 2 níveis na classe dele. */
+/** Cosmopolita e Futura Lenda: o poder de classe é visto como se o personagem tivesse 2 níveis na classe dele. */
 const twoLevelsCtx = (ctx, p) => (p.tipo !== 'classe' ? ctx : { ...ctx, classLevels: { ...ctx.classLevels, ...Object.fromEntries(powerClassKeys(p.subtipo).map(k => [k, Math.max(2, ctx.classLevels?.[k] ?? 0)])) } });
 
 export function renderPicker(app, cr) {
@@ -621,6 +633,7 @@ export function renderPicker(app, cr) {
     // Vaga de outra classe (Diferentão): só classes que o personagem não tem, nível efetivo da fonte nos pré-requisitos.
     const viaDef = String(pk.pool).startsWith('via:') ? CROSS_CLASS_SOURCES[pk.pool.slice(4)] : null;
     all = viaDef ? idx.powers.filter(p => p.tipo === 'classe' && sourceAccepts(viaDef, p.subtipo, { own: pctx.ownClasses })) : idx.powers.filter(powerGroupFilter(pk.pool));
+    if (pk.pool === 'classePropria') { const cls = idx.classes.find(c => c.uuid === cr.cls)?.name; all = all.filter(p => ownClassPower(cls, p)); }
     const rows = ranked(app, 'pick', all.filter(p => (!words.length || matchesWords(words, recordText(p)))
       && (!f.kind || p.tipo === f.kind) && (!f.cat || (p.tipo === 'geral' && catOf(p) === f.cat)) && (!f.cls || isPowerOfClass(p.subtipo, f.cls)) && inBook(app, 'pick', p)));
     const kinds = [...new Set(all.map(p => p.tipo))];
@@ -630,12 +643,12 @@ export function renderPicker(app, cr) {
     filters = `${kinds.length > 1 ? oneFilter(app, 'pick', 'kind', 'Grupo', kinds.map(k => ({ value: k, label: POWER_KINDS[k] ?? k }))) : ''}${hasGeneral ? oneFilter(app, 'pick', 'cat', 'Categoria', GENERAL_CATS.map(([value, label]) => ({ value, label }))) : ''}${classes.length ? oneFilter(app, 'pick', 'cls', 'Classe', classes.map(k => ({ value: k, label: clsLabel(k) }))) : ''}`;
     count = `${rows.length} poderes`;
     // Poder geral à escolha de uma origem ("um poder de combate", "um poder da Tormenta"): precisa cumprir os pré-requisitos (JdA p. 85).
-    const strict = !!viaDef || ['combate', 'tormenta', 'combateOuTormenta', 'origemPropria'].includes(pk.pool);
+    const strict = !!viaDef || ['combate', 'tormenta', 'combateOuTormenta', 'origemPropria', 'classePropria'].includes(pk.pool);
     list = rows.map(p => {
       const pre = prerequisiteText(p.description);
       const t = text(p);
       const tag = p.tipo === 'classe' ? powerClassKeys(p.subtipo).map(clsLabel).join(' ou ') : p.tipo === 'geral' ? GENERAL_CATS.find(([k]) => k === catOf(p))?.[1] : POWER_KINDS[p.tipo];
-      const pr = pre || p.tipo === 'geral' ? prereqTag(p, viaDef ? viaCtx(pctx, viaDef, p) : pk.pool === 'geralOuClasse' ? twoLevelsCtx(pctx, p) : pctx) : { tag: null, blocked: false };
+      const pr = pre || p.tipo === 'geral' ? prereqTag(p, viaDef ? viaCtx(pctx, viaDef, p) : ['geralOuClasse', 'classePropria'].includes(pk.pool) ? twoLevelsCtx(pctx, p) : pctx) : { tag: null, blocked: false };
       return card({ img: p.img, name: p.name, sub: pre ? `Pré-requisitos: ${pre}` : (t.length > 140 ? `${t.slice(0, 140)}…` : t), tags: [pr.tag, { text: tag ?? '' }, { text: p.packLabel }].filter(x => x?.text), selected: current === p.uuid, value: p.uuid, kind: 'pick', disabled: strict && pr.blocked && current !== p.uuid, reason: 'Não cumpre os pré-requisitos' });
     }).join('');
   }

@@ -52,11 +52,22 @@ export function cenasBatch(context) {
       assert.isFalse(bia.statuses.has('fraco'));
     });
 
+    it('reações: a Cauda-Chicote gravada com número em vez da perícia é consertada', async () => {
+      const R = await tk('mestre/reacoes-ameaca.js'), data = R.reactionItem(bia, 'cauda');
+      data.system.rolls[0].parts = [['1d20', '', ''], ['16', '', '']];
+      const [old] = await bia.createEmbeddedDocuments('Item', [data]);
+      assert.isAtLeast(await R.fixOldReactions(), 1);
+      assert.oneOf(bia.items.get(old.id)._source.system.rolls[0].parts[1][0], ['luta', 'pont']);
+      await bia.deleteEmbeddedDocuments('Item', [old.id]);
+    });
+
     it('reações: entram na ficha uma vez só', async () => {
       const R = await tk('mestre/reacoes-ameaca.js');
       await R.addReactions([ana.uuid], ['castigo', 'cauda']);
       await R.addReactions([ana.uuid], ['castigo']);
       assert.equal(ana.items.filter(i => i.name.includes('(Reação)')).length, 2);
+      const cauda = ana.items.find(i => i.name.startsWith('Cauda-Chicote'));
+      assert.oneOf(cauda.system.rolls[0].parts[1][0], ['luta', 'pont'], 'a perícia, não o número');
     });
 
     it('perigo próprio: guarda, começa e tem botões no cartão', async () => {

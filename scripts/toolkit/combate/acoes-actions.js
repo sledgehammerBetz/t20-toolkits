@@ -3,7 +3,7 @@
  * Mostra só o turno em curso. Ataque com arma e magia marcam sozinhos; o resto é um clique, que também desfaz.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml } from '../core/t20.js';
+import { escapeHtml, usedData } from '../core/t20.js';
 import { getTableRules, TABLE_RULES_SETTING } from '../core/table-rules.js';
 import { hookName } from '../core/events-rules.js';
 import { gmCall, registerGmAction } from '../core/socket.js';
@@ -40,7 +40,7 @@ export async function markAction(combatant, kind) {
 
 async function onRoll(p) {
   if (!p?.writer || !p.item || !on()) return;
-  const kind = actionOf({ itemType: p.item.type, attack: p.attack, execution: p.message?.flags?.tormenta20?.itemData?.ativacao?.execucao ?? p.item.system?.ativacao?.execucao });
+  const kind = actionOf({ itemType: p.item.type, attack: p.attack, execution: usedData(p.message)?.ativacao?.execucao ?? p.item.system?.ativacao?.execucao });
   const combatant = kind ? currentFor(p.actor, p.message?.speaker?.token) : null;
   if (combatant?.isOwner) await markAction(combatant, kind);
 }

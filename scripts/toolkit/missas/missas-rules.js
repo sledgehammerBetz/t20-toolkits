@@ -177,16 +177,6 @@ export function itemExtras({ cajado = false, incenso = false } = {}) {
   return { pv, pm };
 }
 
-/** Pontos temporários não somam: fica o maior (como as refeições). Devolve o valor novo e quanto de fato subiu. */
-export function tempGain(current, gain) {
-  const cur = Math.max(0, int(current)), g = Math.max(0, int(gain));
-  const next = Math.max(cur, g);
-  return { next, added: next - cur };
-}
-
-/** Ao fim da Missa, tira o que ela deu (sem tirar o que veio de outro lugar depois). */
-export const tempLoss = (current, granted) => Math.max(0, int(current) - Math.max(0, int(granted)));
-
 /**
  * Plano da celebração (o que a janela mostra e o que `celebrar` grava).
  * @param {object} o

@@ -11,7 +11,7 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { attackRoll } from '../core/util.js';
-import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag } from '../core/t20.js';
+import { defenseOf, escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
 import {
   EFFECT, normalizeBuild, golpeCost, golpeChanges, golpeNotes, golpeSummary, golpeProblems, effectName, chargedName,
@@ -244,7 +244,7 @@ async function onGolpeUsed(actor, effect, message) {
     }
     if (id === 'amplo' && roll && token) {
       const around = [...(token.parent?.tokens ?? [])].filter(t => t.id !== token.id && t.actor && tokenDistance(token, t) <= AMPLO_RANGE)
-        .map(t => ({ id: t.id, name: t.name, defesa: t.actor.system?.attributes?.defesa?.value }));
+        .map(t => ({ id: t.id, name: t.name, defesa: defenseOf(t.actor) }));
       const { hit, miss, unknown } = amploHits(roll.total, around);
       const names = list => list.map(c => c.name).join(', ');
       text = around.length

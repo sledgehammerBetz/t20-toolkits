@@ -23,7 +23,7 @@ import { coinsOf, totalTC, toTC, formatTC, pay } from '../core/wallet.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { sideHead, primary, note, chipFilter } from '../ui/cenas.js';
 import { otherGrimorios, grimorioState } from '../grimorio/grimorio-state.js';
-import { schoolIcon, spellGroup, spellWhy, spellRow, statusBox } from '../ui/escolas.js';
+import { spellFace, spellGroup, spellWhy, spellRow, statusBox } from '../ui/escolas.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const money = n => `T$ ${Number(n).toLocaleString('pt-BR')}`;
@@ -213,7 +213,7 @@ export class EscribaApp extends ApplicationV2 {
     return `<section class="t20tk-ec-desk" aria-label="Na mesa">
       <div class="t20tk-ec-copy">
         <div class="t20tk-ec-source" data-school="${escapeHtml(spell.school ?? '')}"><span class="t20tk-eg-label">Copiar de</span><b>${escapeHtml(scroll?.name ?? book?.name ?? 'Grimório de outro mago')}</b>
-          <div><span>${ico(schoolIcon(spell.school))}</span><p><b>${escapeHtml(spell.name)}</b>${escapeHtml(SPELL_SCHOOLS[spell.school] ?? '')}</p></div>
+          <div><span>${spellFace(spell)}</span><p><b>${escapeHtml(spell.name)}</b>${escapeHtml(SPELL_SCHOOLS[spell.school] ?? '')}</p></div>
           <b data-tone="gold">${spell.circle}º círculo, ${cost.pm} PM</b>
           <p class="t20tk-ec-keep" data-tone="pos">${ico('checkc')}${scroll ? SCROLL_KEPT : 'O grimório não se gasta'}</p></div>
         <span class="t20tk-ec-pen">${ico('pencil')}</span>
@@ -255,7 +255,7 @@ export class EscribaApp extends ApplicationV2 {
       const cost = copyCost(spell.circle);
       const early = spell.circle > c.maxCircle;
       return spellRow({
-        school: spell.school, icon: scroll ? 'scroll' : 'book2', name: spell.name, sub: scroll ? scroll.name : `${book?.name ?? 'Grimório'}, ${(SPELL_SCHOOLS[spell.school] ?? '').toLowerCase()}`,
+        school: spell.school, icon: scroll ? 'scroll' : 'book2', img: spell.img, name: spell.name, sub: scroll ? scroll.name : `${book?.name ?? 'Grimório'}, ${(SPELL_SCHOOLS[spell.school] ?? '').toLowerCase()}`,
         status: owned ? 'owned' : can.ok ? 'allowed' : 'blocked', selected: r.key === picked, extraHtml: viaTags(via),
         cells: cost && !owned ? [{ text: plural(cost.days), html: `<span class="t20tk-ec-days" aria-hidden="true">${'<i></i>'.repeat(cost.days)}</span>` }, { text: money(cost.tibares), tone: 'gold' }] : [],
         actHtml: owned ? spellWhy({ icon: 'check', text: 'Já conhece', tone: 'done' }) : can.ok ? '<span class="t20tk-ui-button">Escolher</span>' : spellWhy({ icon: 'lock', text: early ? `Só com ${spell.circle}º círculo` : can.reason, tone: 'warn', title: can.reason }),

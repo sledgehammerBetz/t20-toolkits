@@ -47,8 +47,6 @@ export function missasBatch(context) {
       assert.equal(R.missaOfPower('Missa: Escudo Divino')?.id, 'escudo');
       const p = R.planMissa({ missas: ['bencao'], participants: [{ id: 'a', name: 'A', blocked: ['bencao'] }], celebrant: { level: 5, sab: 3 } });
       assert.isFalse(p.ok, 'quem já recebeu a Missa hoje fica de fora');
-      assert.deepEqual(R.tempGain(3, 8), { next: 8, added: 5 });
-      assert.equal(R.tempLoss(10, 5), 5);
     });
 
     it('o celebrante conhece as Missas da ficha', async () => {

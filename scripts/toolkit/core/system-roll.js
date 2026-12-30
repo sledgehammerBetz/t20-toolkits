@@ -12,5 +12,12 @@ export async function systemSkillRoll(actor, key) {
   return roll ?? null;
 }
 
+/** Pula a janela de aprimoramentos do sistema (UsageConfig "default": Shift pula; nos outros modos, sem Shift). */
+export const skipDialogEvent = () => {
+  let mode = 'default';
+  try { mode = game.settings.get('tormenta20', 'UsageConfig'); } catch { /* sistema sem a opção */ }
+  return { shiftKey: mode === 'default' };
+};
+
 /** Resultado do d20 da rolagem (para falha automática e críticos), ou null se a rolagem não tem d20. */
 export const naturalOf = roll => roll?.dice?.find?.(d => Number(d.faces) === 20)?.total ?? null;

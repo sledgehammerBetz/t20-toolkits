@@ -74,9 +74,15 @@ export async function makeActor(name, { attrs = {}, items = [], system = {}, fla
  */
 export async function addItems(actor, items) {
   const before = actor.effects.size;
-  const created = await actor.createEmbeddedDocuments('Item', await Promise.all(items));
+  const wanted = await Promise.all(items);
+  // O Foundry pode devolver os itens em outra ordem: entrega na ordem pedida.
+  const left = [...await actor.createEmbeddedDocuments('Item', wanted)];
+  const created = wanted.map(d => left.splice(Math.max(0, left.findIndex(i => i.name === d.name && i.type === d.type)), 1)[0]);
   const expected = created.reduce((n, i) => n + i.effects.filter(e => e.transfer).length, 0);
   if (expected) await waitFor(() => actor.effects.size >= before + expected, { what: 'os efeitos dos poderes' });
+  // O sistema desequipa o que nasce dentro da ficha: equipa de novo o que o teste pediu equipado.
+  const worn = created.flatMap((i, n) => (wanted[n].system?.equipado ? [{ _id: i.id, 'system.equipado': wanted[n].system.equipado, ...(wanted[n].system.equipado2 ? { 'system.equipado2': wanted[n].system.equipado2 } : {}) }] : []));
+  if (worn.length) await actor.updateEmbeddedDocuments('Item', worn);
   return created;
 }
 

@@ -40,7 +40,7 @@ export const MAGIC_FIXES = Object.freeze([
   item('Pingente da Saúde', 'faltava a imunidade a doenças e venenos',
     create('Pingente da Saúde', ['veneno', 'envenenado', 'doente'].map(c => ['system.tracos.ic.value', c]))),
   // Armaduras e escudos (JdA p. 339–340)
-  item('Armadura da Luz', 'a RD é igual ao Carisma', change('system.tracos.resistencias.dano.value', '', 'max(0, @car)')),
+  item('Armadura da Luz', 'a RD é igual ao Carisma', change('system.tracos.resistencias.dano.bonus', '', 'max(0, @car)')),
   item('Carapaça Demoníaca', 'faltava o +1d8 de trevas nos ataques corpo a corpo', onUse('Carapaça Demoníaca (devoto de energia negativa)', 'attack', [['dano', '1d8[trevas]']])),
   item('Couraça do Comando', 'os bônus vinham desligados', turnOn('Couraça do Comando'), turnOn('Defensora'), turnOn('Banhada a ouro')),
   item('Escudo do Leão', 'a mordida (2 PM, 2d6+2 de perfuração) não rolava: use o escudo na ficha para morder',

@@ -18,12 +18,12 @@ import { planFlag, draftUpdate } from './plan-draft.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { escapeHtml, fold } from '../core/t20.js';
 import { ATTRS, ATTR_LABELS, POINT_COST, stepPoint, validatePoints, spendTarget, parseClassSkills, skillKeyFor, intBonusSkills, attributeRequirements, attributeChoices, attributeFloors, applyFloors } from './creation-rules.js';
-import { originPowerData, originSpells, ORIGIN_POWER_CHOICE, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
+import { originPowerData, originSpells, ORIGIN_POWER_CHOICE, ORIGIN_EXTRA_POWER, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
 import { ORIGIN_ITEMS, originItemChoices, weaponOptions, findGear } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, evaluatePower, prerequisiteText } from './planner-rules.js';
 import { buildCasterProfiles } from '../core/caster-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
-import { viaFlag } from './cross-class.js';
+import { viaFlag, ownClassPower } from './cross-class.js';
 import { extraIssues, queueStartingGear, queueCreationSpells, leftoverCoins } from './creation-extras.js';
 import { startingMoney } from './starting-gear.js';
 import { formatTC } from '../core/wallet.js';
@@ -165,7 +165,9 @@ export function fxUuids(idx, cr, rules = getTableRules(), info = raceInfo(idx, c
     if (o.custom) { customPicks(cr, S, rules).filter(b => b.kind === 'power').forEach(b => out.push(b.value)); continue; }
     if (o.fixed) { const pw = idx.powers.find(x => x.tipo === 'origem' && x.key === fold(o.fixed.power)); if (pw) out.push(pw.uuid); }
     S.picks.filter(x => x.startsWith('power:')).forEach(x => out.push(x.slice(6)));
-    if (S.choice) out.push(S.choice);
+    if (S.choice && ORIGIN_POWER_CHOICE[S.origin] !== 'spell') out.push(S.choice);
+    const extra = ORIGIN_EXTRA_POWER[S.origin] && idx.powers.find(x => x.tipo === 'origem' && x.key === fold(ORIGIN_EXTRA_POWER[S.origin]));
+    if (extra) out.push(extra.uuid);
   }
   for (const u of [cr.path, cr.godPower, cr.godPower2, cr.complicationPower, cr.agePower]) if (u) out.push(u);
   return [...new Set(out.filter(Boolean))];
@@ -581,7 +583,9 @@ export function creationSkills(idx, cr, rules = getTableRules(), info = raceInfo
   const attrMax = currentMethod(cr, rules) === 'points' ? Object.fromEntries(ATTRS.map(a => [a, finals[a] - base[a] + 4])) : null;
   const plan = skillPlan({ labels, classSpec: spec, oneOfPicks: cr.classOneOf ?? {}, classCraft: cr.classCraft, locked, picks: cr.skillPicks ?? {}, counts: { race: info.skillSlots, int: intBonusSkills(finals.int) } });
   const genericCraft = !!spec?.fixed.some(n => keysForName(n, labels).length > 1);
-  return { cls, spec, plan, locked, customs, genericCraft, finals, attrMax };
+  // Nada mais a escolher: classe (com os "A ou B" e o Ofício), raça e Inteligência.
+  const done = !!cls && plan.done && !spec?.oneOf.some((_, i) => !cr.classOneOf?.[i]) && !(genericCraft && !cr.classCraft);
+  return { cls, spec, plan, locked, customs, genericCraft, finals, attrMax, done };
 }
 
 /**
@@ -591,14 +595,18 @@ export function creationSkills(idx, cr, rules = getTableRules(), info = raceInfo
 export function creationPrereqContext(idx, cr, rules = getTableRules(), info = raceInfo(idx, cr)) {
   const sk = creationSkills(idx, cr, rules, info);
   const nm = v => fold(v).replace(/[^a-z0-9º ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  const powers = new Set(fxUuids(idx, cr, rules, info).map(u => idx.powerByUuid.get(u)?.key).filter(Boolean));
-  for (const u of info.race?.grants ?? []) { const p = idx.powerByUuid.get(u); if (p) powers.add(p.key); }
+  const owned = [...fxUuids(idx, cr, rules, info), ...(info.race?.grants ?? [])].map(u => idx.powerByUuid.get(u)).filter(Boolean);
+  const powers = new Set(owned.map(p => p.key));
+  // Habilidades de 1º nível da classe (Fúria, Briga, Ataque Furtivo...).
+  if (sk.cls) for (const g of gainsAt(sk.cls.name, 1).gains) if (g.kind === 'ability') powers.add(fold(g.item));
   const classes = sk.cls ? [{ name: sk.cls.name, level: 1 }] : [];
+  const profiles = buildCasterProfiles({ classes, god: cr.god });
   return {
+    owned, casters: profiles, god: cr.god || undefined, skillsPending: !cr.seen?.attributes || !sk.done,
     attributes: sk.finals, attributeMax: sk.attrMax, attributesPending: !cr.seen?.attributes, classLevels: sk.cls ? { [sk.cls.key]: 1 } : {}, ownClasses: classes.map(c => fold(c.name)), totalLevel: 1,
     powers, skills: new Set(sk.plan.tiles.filter(t => t.lockedBy || t.pickedBy).map(t => nm(t.label))),
     knownPowerNames: new Set(idx.powers.map(p => p.key)), race: info.race?.name ?? '',
-    maxCircle: Math.max(0, ...buildCasterProfiles({ classes, god: cr.god }).map(p => p.maxCircle))
+    maxCircle: Math.max(0, ...profiles.map(p => p.maxCircle))
   };
 }
 
@@ -696,7 +704,13 @@ export function creationIssues(app, cr) {
       continue;
     }
     if (!o?.special && !o?.fixed && S.picks.length !== need) push('origin', `${need} benefício(s) de ${label}`);
-    if (ORIGIN_POWER_CHOICE[S.origin] && !S.choice) push('origin', `poder de ${label}`);
+    const originPool = ORIGIN_POWER_CHOICE[S.origin];
+    if (originPool && !S.choice) push('origin', `${originPool === 'spell' ? 'magia' : 'poder'} de ${label}`);
+    else if (originPool === 'classePropria') {
+      // A classe pode ter sido trocada depois da escolha.
+      const cls = idx.classes.find(c => c.uuid === cr.cls), p = idx.powerByUuid.get(S.choice);
+      if (cls && p && !ownClassPower(cls.name, p)) push('origin', `${label}: ${p.name} não é poder de ${cls.name}, escolha outro`);
+    }
     if (originItemChoices(S.origin).some(e => !S.items?.[e.id])) push('origin', `itens de ${label}`);
     if (S.picks.some(x => x.startsWith('generic:')) && !S.choice) push('origin', `poder de ${label}`);
   }
@@ -820,6 +834,8 @@ async function applyCreationOnce(app) {
     tc: Number(actor.system?.dinheiro?.tc) || 0
   };
   const created = [];
+  const before = new Set(actor.items.map(i => i.id));
+  let oldRaceData = [], saved = false;
   // Os itens são juntados numa fila e criados de uma vez (uma ida ao servidor em vez de uma por item).
   // A raça é a exceção: vai antes, sozinha, porque o sistema pode perguntar atributos ao criá-la.
   const queue = [];
@@ -871,7 +887,8 @@ async function applyCreationOnce(app) {
     const race = info.race;
     const raceNotes = [];
     if (cr.race) {
-      const oldRaces = actor.items.filter(i => i.type === 'race').map(i => i.id);
+      oldRaceData = actor.items.filter(i => i.type === 'race').map(i => i.toObject());
+      const oldRaces = oldRaceData.map(d => d._id);
       const custom = race && (rules.openRaces || Object.keys(info.attrBonus).length || race.dynamic?.length);
       const [raceDoc] = await Promise.all([isCustom(cr.race) ? null : fromUuid(cr.race), oldRaces.length ? actor.deleteEmbeddedDocuments('Item', oldRaces) : null]);
       if (race?.custom) {
@@ -942,7 +959,9 @@ async function applyCreationOnce(app) {
         const power = idx.powers.find(x => x.tipo === 'origem' && x.key === fold(origin.fixed.power));
         if (power) queueFrom(power.uuid);
         else if (origin.text) queueData(originPowerData(origin));
-        if (ORIGIN_POWER_CHOICE[origin.name] && S.choice) queueFrom(S.choice);
+        const extra = ORIGIN_EXTRA_POWER[origin.name] && idx.powers.find(x => x.tipo === 'origem' && x.key === fold(ORIGIN_EXTRA_POWER[origin.name]));
+        if (extra) queueFrom(extra.uuid);
+        if (ORIGIN_POWER_CHOICE[origin.name] && S.choice) queueFrom(S.choice, ORIGIN_POWER_CHOICE[origin.name] === 'spell' ? { flags: { [MODULE_ID]: { learnedBy: 'poder' } } } : undefined);
         // Magias que o poder ensina: não são de classe, então não contam no limite do Buscador.
         for (const u of originSpells(power?.description)) queueFrom(u, { flags: { [MODULE_ID]: { learnedBy: 'poder' } } });
         continue;
@@ -1026,8 +1045,10 @@ async function applyCreationOnce(app) {
     });
     const docs = slots.length ? await actor.createEmbeddedDocuments('Item', slots.map(i => datas[i])) : [];
     created.push(...docs.map(d => d.id));
-    const classItem = classSlot === null ? null : docs[slots.indexOf(classSlot)] ?? null;
-    if (ageSlot !== null) await applySmallerSize(actor, docs[slots.indexOf(ageSlot)]);
+    // O Foundry não garante a ordem do que volta: cada item é achado pelo tipo e pelo nome.
+    const madeFrom = slot => { const d = slot === null ? null : datas[slot]; return d ? docs.find(i => i.type === d.type && i.name === d.name) ?? null : null; };
+    const classItem = madeFrom(classSlot);
+    if (ageSlot !== null) await applySmallerSize(actor, madeFrom(ageSlot));
     // 8) Atributos, perícias, origem, divindade e histórico para desfazer: uma gravação só
     Object.assign(update, {
       [`flags.${MODULE_ID}.history.1`]: { cls: cls?.name ?? '', classId: classItem?.id ?? null, classCreated: true, created, creation: true, prev, trained: tr.trained, customSkills: tr.created },
@@ -1038,6 +1059,7 @@ async function applyCreationOnce(app) {
     const own = origins.filter(o => o.origin.custom).map(({ origin, S }) => ({ name: origin.name, story: S.custom?.story ?? '', benefits: customPicks(cr, S, rules).map(b => b.kind === 'unique' ? { kind: 'unique', name: b.name } : { kind: b.kind, value: b.value }), itemsNote: S.custom?.itemsNote ?? '' }));
     if (own.length) update[`flags.${MODULE_ID}.customOrigins`] = own;
     await actor.update(update);
+    saved = true;
     const raceName = race?.name ?? '';
     await postCard(actor, {
       tool: 'planner', tone: 'success', title: 'Personagem criado', subtitle: `${actor.name} · ${raceName} ${cls?.name ?? ''}`.trim(),
@@ -1049,7 +1071,16 @@ async function applyCreationOnce(app) {
     if (gainsAt(cls?.name ?? '', 1).gains.some(g => g.kind === 'spells') && (!sp.profile || sp.missing > 0)) game.t20Toolkit?.buscador?.open({ actor, closeWhenDone: true });
   } catch (error) {
     console.error('[T20 Toolkit] Criação:', error);
-    ui.notifications.error(`Não foi possível criar o personagem: ${error.message}. O que já foi aplicado continua na ficha.`);
+    if (saved) { ui.notifications.error(`O personagem foi criado, mas a última parte falhou: ${error.message}`); return; }
+    // Falhou antes de gravar o histórico: sem isto a ficha ficaria com metade dos itens, sem refazer nem desfazer.
+    const back = await (async () => {
+      const extra = actor.items.filter(i => !before.has(i.id)).map(i => i.id);
+      if (extra.length) await actor.deleteEmbeddedDocuments('Item', extra);
+      const races = oldRaceData.filter(d => !actor.items.has(d._id));
+      if (races.length) await actor.createEmbeddedDocuments('Item', races, { keepId: true });
+      return true;
+    })().catch(e => { console.error('[T20 Toolkit] Criação (voltar atrás):', e); return false; });
+    ui.notifications.error(`Não foi possível criar o personagem: ${error.message}. ${back ? 'A ficha voltou a como estava.' : 'Parte do que foi aplicado continua na ficha.'}`);
   }
 }
 

@@ -10,8 +10,9 @@
  */
 import { MODULE_ID } from '../../constants.js';
 import { attackRoll } from '../core/util.js';
-import { escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
+import { defenseOf, escapeHtml, fold, hasPower, actorLevel, messageItem, replaceFlag, isToolkitMessage } from '../core/t20.js';
 import { chatCard } from '../ui/chat.js';
+import { d20Info } from '../core/events-rules.js';
 import { isActiveGM } from '../core/socket.js';
 import { getTableRules } from '../core/table-rules.js';
 import { flankReport } from '../mesa/janela.js';
@@ -62,7 +63,7 @@ export function targetInfo(token) {
     id: token?.id ?? token?.document?.id, uuid: token?.document?.uuid ?? token?.uuid ?? '', name: token?.name ?? a?.name ?? '',
     tipo: a?.system?.detalhes?.tipo ?? '', raca: race,
     desprevenido: !!a?.statuses?.has?.('desprevenido'),
-    defesa: a?.system?.attributes?.defesa?.value
+    defesa: defenseOf(a)
   };
 }
 
@@ -270,7 +271,10 @@ export async function afterUse(actor, message, { targets = userTargets() } = {})
     if (turnKey && used.some(n => n.includes('tiro de abate'))) { s.abate = turnKey; dirty = true; }
     const roll = attackRoll(message);
     const crit = !!roll && isCriticalRoll(roll);
-    if (crit && hasPower(actor, 'Sangue dos Inimigos') && inFury(actor)) {
+    const natural = d20Info(roll)?.natural ?? null, miss = t => missed(roll.total, t.defesa, natural);
+    // Ameaça que errou todos os alvos não é acerto crítico.
+    const hitCrit = crit && !(targets.length && targets.every(t => miss(t) === true));
+    if (hitCrit && hasPower(actor, 'Sangue dos Inimigos') && inFury(actor)) {
       if (dirty) { await writeState(actor, s); dirty = false; }
       const bonus = await gainSangue(actor);
       Object.assign(s, readState(actor));
@@ -279,7 +283,7 @@ export async function afterUse(actor, message, { targets = userTargets() } = {})
     // Sede Sanguinária (crítico em fúria) agora vem do registro de poderes (registro.js), pelo t20Toolkit.roll.
     if (roll && turnKey && hasPower(actor, 'Sequência de Golpes') && isMeleeWeapon(item.system) && targets.length === 1) {
       const t = targets[0];
-      if (missed(roll.total, t.defesa) === false) {
+      if (miss(t) === false) {
         s.sequencia = nextSequencia(s.sequencia, { turnKey, target: t.id, str: strengthOf(actor) });
         dirty = true;
         lines.push(['Sequência de Golpes', `acertou ${t.name}: agora +${s.sequencia.n} no ataque e no dano contra ele neste turno`]);
@@ -287,9 +291,8 @@ export async function afterUse(actor, message, { targets = userTargets() } = {})
     }
     if (roll && hasPower(actor, 'Estudar o Adversário') && targets.length === 1) {
       const t = targets[0];
-      const miss = missed(roll.total, t.defesa);
       const already = roundKey && s.estudarRodada === roundKey;
-      if (miss && !already) {
+      if (miss(t) && !already) {
         s.estudar = { ...(s.estudar ?? {}), [t.id]: (Number(s.estudar?.[t.id]) || 0) + 1 };
         if (roundKey) s.estudarRodada = roundKey;
         dirty = true;
@@ -311,7 +314,8 @@ async function postLines(actor, lines) {
 
 function onPreUpdateActor(actor, change, options) {
   const v = foundry.utils.getProperty(change, 'system.attributes.pv.value');
-  if (v === undefined) return;
+  // Desfazer e Refazer dos cartões não são dano novo.
+  if (v === undefined || options?.t20tkUndo) return;
   const prev = Number(actor.system?.attributes?.pv?.value);
   if (prev > 0 && Number(v) <= 0) options.t20tkDowned = true;
   if (Number(v) < prev) options.t20tkLoss = prev - Number(v);

@@ -17,7 +17,8 @@
 import { MODULE_ID } from '../../constants.js';
 import { setting } from '../core/util.js';
 import { escapeHtml, messageItem } from '../core/t20.js';
-import { hookName } from '../core/events-rules.js';
+import { skipDialogEvent } from '../core/system-roll.js';
+import { hookName, emitter } from '../core/events-rules.js';
 import { spendActorUse, usesUsed } from '../core/events.js';
 import { isActiveGM, sendToUsers, registerClientAction } from '../core/socket.js';
 import { pickRoller } from '../core/remote-roll.js';
@@ -29,6 +30,7 @@ import { REACTION_VERSIONS } from './reacoes-catalogo.js';
 import { classifyMessage } from '../core/events-rules.js';
 import { registryEntries, useState } from './registro.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { isEquipped } from '../melhorias/acessorios.js';
 
 export const SETTING_REACTIONS = 'poderesReacoes';
 export const SETTING_REACTION_TIME = 'poderesReacoesTempo';
@@ -39,7 +41,7 @@ const log = error => console.error('[T20 Toolkit] Reações:', error);
 
 const mode = () => setting(SETTING_REACTIONS, 'dono');
 const automationOn = () => setting('powerAutomation', true) !== false;
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
+const emit = emitter(log);
 
 export function registerReacoesSettings() {
   game.settings.register(MODULE_ID, SETTING_REACTIONS, {
@@ -73,7 +75,9 @@ export function actorReactions(actor) {
   const offNames = all.filter(e => e.ativo === false);
   const out = [];
   for (const item of actor?.items ?? []) {
-    if (item.type !== 'poder') continue;
+    // Item vestido (Pingente da Dor Partilhada) e consumível (runa, encanto): só os que estão na lista de reações.
+    if (item.type !== 'poder' && !(item.type === 'consumivel' || (item.type === 'equipamento' && isEquipped(item)))) continue;
+    if (item.type !== 'poder' && !named(registered, item)) continue;
     const flag = item.flags?.[MODULE_ID]?.[REACTION_FLAG];
     if (flag === false) continue;
     // Amigo Protetor fica na ficha do melhor amigo, mas reage ao dano do treinador: quem pergunta é amigo/amigo-actions.js.
@@ -385,16 +389,18 @@ export async function useReaction({ actorUuid, itemId, trigger, loss = 0, ref = 
   const entry = actorReactions(doc).find(r => r.item.id === item.id)?.entry;
   if (!entry) throw new Error(`Reação: ${item.name} não reage a isso.`);
   if (entry.limite) {
-    const r = await spendActorUse(doc, `reg-${entry.id}`, limitOf(doc, item, entry));
-    if (!r.ok) { ui.notifications?.warn?.(`${item.name}: sem usos.`); return { used: false }; }
+    // Só confere aqui; o uso conta depois da rolagem, para não perdê-lo ao fechar a janela.
+    const limite = limitOf(doc, item, entry);
+    if (usesUsed(doc, `reg-${entry.id}`, limite.per) >= limite.max) { ui.notifications?.warn?.(`${item.name}: sem usos.`); return { used: false }; }
   }
   const hasOptions = !!item.validOnUseEffects?.length || !!item.system?.rolls?.length;
   const message = await item.roll({ configureDialog: dialog && hasOptions });
   if (!message) return { used: false };
+  if (entry.limite) await spendActorUse(doc, `reg-${entry.id}`, limitOf(doc, item, entry));
   let reduced = 0;
   // Manobras Defensivas, Intimidar a Morte: o dano cai no resultado do teste, rolado agora com o cartão do sistema.
   const skill = reductionSkill(entry.reacao.reduzir);
-  const test = skill ? await doc.rollPericia(skill, { event: { shiftKey: false } }) : null;
+  const test = skill ? await doc.rollPericia(skill, { event: dialog ? { shiftKey: false } : skipDialogEvent() }) : null;
   const back = reductionAmount(skill ? Number(test?.total) || 0 : entry.reacao.reduzir, loss);
   if (back > 0) {
     const pv = doc.system?.attributes?.pv ?? {};

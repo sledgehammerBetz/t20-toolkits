@@ -247,6 +247,119 @@ export function planejadorBatch(context) {
     });
   });
 
+  describe('Ficha: poderes repetidos', function () {
+    let D;
+    const texto = 'Voc&ecirc; pode escolher este poder v&aacute;rias vezes, mas apenas uma vez por patamar para um mesmo atributo.';
+    const poder = (name, t = 0, { value = '', choice } = {}) => ({ type: 'poder', name, _stats: { createdTime: t }, system: { description: { value } }, flags: choice ? { 't20-toolkit': { choice } } : {} });
+    const classe = (name, niveis) => ({ type: 'classe', name, system: { niveis } });
+    const aumentos = n => Array.from({ length: n }, (_, i) => poder('Aumento de Atributo (Força)', i + 1, { value: texto }));
+    before(async () => { D = await tk('planner/duplicates.js'); });
+
+    it('Aumento de Atributo no mesmo atributo: um por patamar não é cópia', () => {
+      assert.equal(D.duplicateCount([classe('Arcanista', 4), ...aumentos(1)]), 0);
+      assert.equal(D.duplicateCount([classe('Arcanista', 5), ...aumentos(2)]), 0);
+      assert.equal(D.duplicateCount([classe('Arcanista', 20), ...aumentos(4)]), 0);
+      assert.equal(D.duplicateCount([classe('Arcanista', 4), poder('Aumento de Atributo (Força)'), poder('Aumento de Atributo (Destreza)')]), 0);
+      assert.equal(D.duplicateCount(aumentos(3)), 0, 'sem classe não dá para saber');
+      const [g] = D.findDuplicates([classe('Arcanista', 5), ...aumentos(3)]);
+      assert.deepEqual([g.kept, g.extra.map(i => i._stats.createdTime)], [2, [3]], 'passou do limite: sai só o mais novo');
+    });
+
+    it('poder que se repete só é cópia com a mesma escolha gravada; os outros continuam contando', () => {
+      const value = 'Voc&ecirc; pode escolher este poder quantas vezes quiser.';
+      assert.equal(D.duplicateCount([poder('Conhecimento Mágico', 1, { value }), poder('Conhecimento Mágico', 2, { value })]), 0);
+      assert.equal(D.duplicateCount([poder('Foco em Arma', 1, { value, choice: 'a' }), poder('Foco em Arma', 2, { value, choice: 'b' })]), 0);
+      assert.equal(D.duplicateCount([poder('Foco em Arma', 1, { value, choice: 'a' }), poder('Foco em Arma', 2, { value, choice: 'a' })]), 1);
+      assert.equal(D.duplicateCount([poder('Ataque Poderoso', 1), poder('Ataque Poderoso', 2)]), 1);
+      assert.equal(D.duplicateCount([classe('Arcanista', 5), classe('Arcanista', 5)]), 1);
+    });
+  });
+
+  describe('Planejador: leitura dos pré-requisitos', function () {
+    this.timeout(30000);
+    let PR, P;
+    before(async () => { PR = await tk('planner/planner-rules.js'); P = await tk('core/prerequisites.js'); });
+    const known = new Set(['bater e correr', 'ambidestria (cacador)', 'ambidestria (guerreiro)', 'caminho do arcanista: mago', 'caminho do arcanista: bruxo', 'estilo desarmado', 'briga',
+      'foco em arma', 'carapaca', 'brado: assombroso', 'estou bem, pessoal!', 'dobra elemental: ar', 'dobra elemental: fogo', 'externo: conhecimento', 'garras']);
+    const ctx = (o = {}) => ({ attributes: {}, classLevels: {}, totalLevel: 5, powers: new Set(), skills: new Set(['luta', 'vontade', 'oficio alquimista']), knownPowerNames: known, maxCircle: 0, casters: [], owned: [], race: 'Hynne', god: '', ...o });
+    const status = (text, o) => PR.evaluatePrerequisites(text, ctx(o)).status;
+    const texts = text => P.splitPrerequisites(text, n => known.has(n.toLowerCase())).map(x => x.text);
+
+    it('acha o texto em qualquer grafia, sem link do Foundry nem o parágrafo seguinte', () => {
+      assert.equal(P.prerequisiteText('<p>Texto. <strong>Pré-requisitos</strong>: Des 1, Esquiva</p><p>Outra coisa.</p>'), 'Des 1, Esquiva');
+      assert.equal(P.prerequisiteText('<p>Pré-requisito: @UUID[Compendium.a.b.Item.c]{Golpe}, 5º nível de guerreiro.</p>'), 'Golpe, 5º nível de guerreiro');
+      assert.equal(P.prerequisiteText('<p>Requisitos: treinado em Luta.</p>'), 'treinado em Luta');
+      assert.equal(P.prerequisiteText('<p>Pré-requisito: Golpe (veja p. 270), gastar T$ 100.000. Fim.</p>'), 'Golpe (veja p. 270), gastar T$ 100.000');
+      assert.equal(P.prerequisiteText('<p>Escolha um poder cujos pré-requisitos cumpra.</p>'), '');
+      assert.equal(P.withoutPrerequisites('Você ataca. Pré-requisitos : For 2.'), 'Você ataca.');
+    });
+
+    it('separa as partes: listas de perícia, nomes com "e" ou vírgula, parênteses', () => {
+      assert.deepEqual(texts('treinado em Atletismo, Conhecimento e Vontade'), ['treinado em Atletismo', 'treinado em Conhecimento', 'treinado em Vontade']);
+      assert.deepEqual(texts('Bater e Correr, 5º nível de guerreiro'), ['Bater e Correr', '5º nível de guerreiro']);
+      assert.deepEqual(texts('Estou Bem, Pessoal!, Des 1'), ['Estou Bem, Pessoal!', 'Des 1']);
+      assert.deepEqual(texts('Foco em Arma (adaga, clava ou lança), Luta Suja'), ['Foco em Arma (adaga, clava ou lança)', 'Luta Suja']);
+      assert.deepEqual(texts('10º nível de samurai, arma ancestral profana ou sagrada'), ['10º nível de samurai', 'arma ancestral profana ou sagrada']);
+      assert.deepEqual(texts('eiradaan, qareen ou sílfide'), ['eiradaan, qareen ou sílfide']);
+    });
+
+    it('perícia não treinada é "não cumpre"; com perícia por escolher é "conferir"', () => {
+      assert.equal(status('treinado em Luta e Vontade'), 'ok');
+      assert.equal(status('treinado em Luta e Cura'), 'missing');
+      assert.equal(status('treinado em Cura ou Luta'), 'ok');
+      assert.equal(status('treinado em Cura', { skillsPending: true }), 'review');
+      assert.equal(status('treinado em Ofício (alquimia)'), 'ok');
+      assert.equal(status('treinado na perícia escolhida'), 'review');
+    });
+
+    it('acha o poder com a classe ou o caminho no nome', () => {
+      assert.equal(status('Ambidestria'), 'missing');
+      assert.equal(status('Ambidestria', { powers: new Set(['ambidestria (guerreiro)']) }), 'ok');
+      assert.equal(status('Bruxo ou Mago', { powers: new Set(['caminho do arcanista: mago']) }), 'ok');
+      assert.equal(status('Estilo Desarmado (ou Briga)', { powers: new Set(['briga']) }), 'ok');
+      assert.equal(status('Foco em Arma (espada longa)'), 'missing');
+      assert.equal(status('Foco em Arma (espada longa)', { powers: new Set(['foco em arma']) }), 'review', 'qual arma o jogador confere');
+      assert.equal(status('dobra de ar ou de fogo', { powers: new Set(['dobra elemental: fogo']) }), 'ok');
+      assert.equal(status('garras'), 'review', 'minúscula não é nome de poder');
+    });
+
+    it('devoção, raça, conjuração, atributo e proficiência', () => {
+      assert.equal(status('devoto de Marah', { god: 'Marah' }), 'ok');
+      assert.equal(status('devoto de um deus maior', { god: 'Nimb' }), 'ok');
+      assert.equal(status('devoto de Marah'), 'missing');
+      assert.equal(status('devoto de Marah', { god: undefined }), 'review', 'criação sem deus escolhido');
+      assert.equal(status('não ser devoto de Megalokk, Sszzaas ou Tenebra', { god: 'Marah' }), 'ok');
+      assert.equal(status('não ser devoto de Megalokk, Sszzaas ou Tenebra', { god: 'Tenebra' }), 'missing');
+      assert.equal(status('hynne'), 'ok');
+      assert.equal(status('medusa'), 'missing');
+      const mago = { maxCircle: 2, casters: [{ tradition: 'arc', maxCircle: 2 }] };
+      assert.equal(status('lançar magias arcanas de 2º círculo', mago), 'ok');
+      assert.equal(status('lançar magias divinas de 2º círculo', mago), 'missing');
+      assert.equal(status('Força 4', { attributes: { for: 4 } }), 'ok');
+      assert.equal(status('Car –1 ou menor', { attributes: { car: 1 } }), 'missing');
+      assert.equal(status('proficiência com escudos', { proficiencies: new Set(['esc']) }), 'ok');
+      assert.equal(status('proficiência com escudos'), 'review', 'a ficha pode não ter a proficiência marcada');
+    });
+
+    it('conta os poderes de uma distinção, da Tormenta e de uma família', () => {
+      const owned = [{ key: 'carapaca', tipo: 'geral', subtipo: 'Tormenta' }, { key: 'brado: assombroso', tipo: 'classe', subtipo: 'barbaro' }, { key: 'a', tipo: 'distincao', subtipo: 'Bufão' }];
+      assert.equal(status('um poder da Tormenta', { owned }), 'ok');
+      const two = PR.evaluatePrerequisites('três outros poderes da Tormenta', ctx({ owned }));
+      assert.equal(two.status, 'missing');
+      assert.equal(PR.missingParts(two).steps, 2);
+      assert.equal(status('outro poder de brado', { owned }), 'ok');
+      const power = { key: 'z', name: 'Z', tipo: 'distincao', subtipo: 'bufão', description: '<p>Pré-requisito: dois outros poderes da distinção.</p>' };
+      assert.equal(PR.evaluatePower(power, ctx({ owned })).status, 'missing');
+      assert.equal(PR.evaluatePower(power, ctx({ owned: [...owned, { key: 'b', tipo: 'distincao', subtipo: 'Bufão' }] })).status, 'ok');
+    });
+
+    it('poder de um deus só pede a devoção que está no nome', () => {
+      const p = { key: 'autoridade eclesiastica (marah)', name: 'Autoridade Eclesiástica (Marah)', tipo: 'classe', subtipo: 'clerigo/frade', description: '' };
+      assert.equal(PR.evaluatePower(p, ctx({ god: 'Marah' })).status, 'ok');
+      assert.equal(PR.evaluatePower(p, ctx({ god: 'Nimb' })).status, 'missing');
+    });
+  });
+
   describe('Ficha: aviso de pré-requisito perdido', function () {
     this.timeout(30000);
     let actor, PW;
@@ -530,7 +643,7 @@ export function planejadorBatch(context) {
     it('com a Biblioteca ativa, os compêndios dela são os usados', function () {
       if (!game.modules.get('biblioteca-de-arton')?.active) this.skip();
       assert.equal(S.supplementIds()[0], 'biblioteca-de-arton');
-      for (const name of ['herois-de-arton', 'ameacas-de-arton', 'deuses-de-arton', 'atlas-de-arton', 'distincoes']) {
+      for (const name of ['herois-de-arton', 'ameacas-de-arton', 'deuses-de-arton', 'atlas-de-arton']) {
         assert.equal(S.supplementPack(name)?.collection, `biblioteca-de-arton.${name}`, name);
       }
     });

@@ -229,9 +229,6 @@ export function hpTone(value, max) {
   return p <= 0 ? 'down' : p <= 0.25 ? 'error' : p <= 0.5 ? 'warning' : 'ok';
 }
 
-/** Cor própria: só #rrggbb. */
-export const validAccent = c => /^#[0-9a-f]{6}$/i.test(String(c ?? '').trim()) ? String(c).trim().toLowerCase() : null;
-
 /* ---------------------------------------------------------------------- */
 /*  Painel lateral (Figma "Painel lateral da ficha" 306:1970, Direção B)  */
 /* ---------------------------------------------------------------------- */

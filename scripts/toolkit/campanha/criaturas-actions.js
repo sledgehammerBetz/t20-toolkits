@@ -1,7 +1,7 @@
 /** Licantropos, vampiros, Masaru, aço sillariano, kum'shrak e a Maldição do Menestrel na mesa (regras em criaturas-rules.js). */
 import { MODULE_ID } from '../../constants.js';
 import { rollTotal as die, formulaBonus as signed } from '../core/util.js';
-import { actorLevel, actorPowers, fold, hasPower, messageItem } from '../core/t20.js';
+import { actorLevel, actorPowers, createItems, fold, hasPower, messageItem, raceText } from '../core/t20.js';
 import { hookName } from '../core/events-rules.js';
 import { clock, spendActorUse, usesLeft } from '../core/events.js';
 import { gmCall, isActiveGM, registerGmAction } from '../core/socket.js';
@@ -55,7 +55,7 @@ export async function takeForm(actor, id, { forced = false } = {}) {
   if (!forced) await actor.spendMana(LYCAN.pm, 0, false);
   const walk = Number(actor.system.attributes?.movement?.walk?.value ?? actor.system.attributes?.movement?.walk) || 9;
   await actor.createEmbeddedDocuments('ActiveEffect', [passive(f.label, [...f.changes, ...(f.speed ? [{ key: 'system.attributes.movement.walk.bonus', value: f.speed - walk }] : [])], `${f.text} (${LYCAN.book})`, { [FORM]: id }, 'icons/svg/pawprint.svg')]);
-  await actor.createEmbeddedDocuments('Item', f.weapons.map((w, i) => ({ ...weaponItem(w), name: `${w.name}${f.weapons.filter(x => x.name === w.name).length > 1 ? ` ${i}` : ''}`, flags: { [MODULE_ID]: { [FORM]: id } } })));
+  await createItems(actor, f.weapons.map((w, i) => ({ ...weaponItem(w), name: `${w.name}${f.weapons.filter(x => x.name === w.name).length > 1 ? ` ${i}` : ''}`, flags: { [MODULE_ID]: { [FORM]: id } } })));
   await postCard(actor, { tool: 'poderes', tone: forced ? 'error' : 'success', title: `${actor.name}: ${f.label.toLowerCase()}`, note: `${forced ? 'Transformação involuntária: fica sob controle do mestre até o amanhecer. ' : `Ação completa e ${LYCAN.pm} PM. `}${f.text} (${LYCAN.book})` });
   return id;
 }
@@ -80,7 +80,7 @@ async function askLycan(uuids) {
 /* ---------- vampiros ---------- */
 
 const VAMP = 'vampiro', GROUND = 'chamadoDasTrevas', ANIMAL = 'sangueAnimal', DOSES = 'dosesDeSangue';
-export const isVampire = actor => !!flag(actor, VAMP) || hasPower(actor, 'Sede de Sangue') || /vampir/.test(fold(actor?.system?.detalhes?.raca ?? ''));
+export const isVampire = actor => !!flag(actor, VAMP) || hasPower(actor, 'Sede de Sangue') || /vampir/.test(fold(raceText(actor)));
 const blessings = actor => blessingCount(actorPowers(actor).map(p => p.name));
 const vampState = actor => ({ dose: clock().dia, ...(flag(actor, VAMP) ?? {}) });
 const dropFlagged = async (actor, key) => { const ids = [...actor.effects].filter(e => flag(e, key)).map(e => e.id); if (ids.length) await actor.deleteEmbeddedDocuments('ActiveEffect', ids); };
@@ -175,7 +175,7 @@ export async function masaru(actor, level = 0, jutsu = '') {
 
 const SHARD = 'acoSillariano';
 const shardItems = actor => [...(actor?.items ?? [])].filter(i => flag(i, SHARD) && (i.system?.equipado || i.system?.equipado2?.slot));
-const describeActor = a => ({ tipo: a?.system?.detalhes?.tipo ?? '', nome: a?.name ?? '', raca: a?.system?.detalhes?.raca ?? '', deus: a?.system?.detalhes?.divindade ?? '' });
+const describeActor = a => ({ tipo: a?.system?.detalhes?.tipo ?? '', nome: a?.name ?? '', raca: raceText(a), deus: a?.system?.detalhes?.divindade ?? '' });
 const against = (item, foe) => isDivine(describeActor(foe), !!flag(item, SHARD)?.antidevoto);
 
 async function writeQualities(item, q) {
@@ -240,7 +240,7 @@ async function writeKum(item, kills, quiet = false) {
 async function askKum(uuids) {
   const [actor] = await actorsOf(uuids), item = kumOf(actor);
   if (!item) {
-    const [made] = await actor.createEmbeddedDocuments('Item', [{ ...weaponItem({ name: "Kum'shrak", dice: '1d6', type: 'impacto', img: 'icons/svg/bones.svg', extra: { proficiencia: 'exotica', espacos: 1 } }), flags: { [MODULE_ID]: { [KUMF]: { kills: 0, own: [] } } } }]);
+    const [made] = await createItems(actor, [{ ...weaponItem({ name: "Kum'shrak", dice: '1d6', type: 'impacto', img: 'icons/svg/bones.svg', extra: { proficiencia: 'exotica', espacos: 1 } }), flags: { [MODULE_ID]: { [KUMF]: { kills: 0, own: [] } } } }]);
     await writeKum(made, 0, true);
     return postCard(actor, { tool: 'poderes', title: `${actor.name} recebeu um kum'shrak`, note: `Um osso grande, arma improvisada. Cresce com as mortes: 1, 5, 10, 20, 40 e 80. (${KUM.book})` });
   }

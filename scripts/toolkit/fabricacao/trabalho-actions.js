@@ -44,8 +44,9 @@ export const resetAdventure = actor => actor.update({ [`flags.${MODULE_ID}.-=${A
 const classLevel = (actor, key) => actorClasses(actor).filter(c => c.key === key).reduce((s, c) => s + c.level, 0);
 /** Nível de nobre para Riqueza (a partir do 3º), ou 0. */
 export const wealthLevel = actor => { const n = classLevel(actor, 'nobre'); return n >= 3 ? n : 0; };
+const TITLE_POWERS = ['Título', 'Título (Nobre)', 'Título (Cavaleiro)'];
 /** Nível da classe que dá o Título: a maior entre nobre e cavaleiro; 0 sem o poder. */
-export const titleLevel = actor => (hasPower(actor, 'Título') ? Math.max(classLevel(actor, 'nobre'), classLevel(actor, 'cavaleiro')) : 0);
+export const titleLevel = actor => (TITLE_POWERS.some(n => hasPower(actor, n)) ? Math.max(classLevel(actor, 'nobre'), classLevel(actor, 'cavaleiro')) : 0);
 
 /** Rola a perícia e posta. `extra`: ajuste somado depois. Devolve o total, ou null se a janela foi fechada. */
 async function rollWork(actor, skill, { title, extra = 0, extraLabel = '', take = 'roll', describe }) {

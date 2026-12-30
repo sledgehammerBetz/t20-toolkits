@@ -6,7 +6,7 @@
  * Regras em dificil-rules.js.
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml, fold, actorClasses } from '../core/t20.js';
+import { escapeHtml, fold, actorClasses, usedCost } from '../core/t20.js';
 import { getTableRules } from '../core/table-rules.js';
 import { registerUseGate } from '../core/events.js';
 import { chatCard } from '../ui/chat.js';
@@ -27,7 +27,7 @@ export function checksFor(actor, item, message) {
   const casters = actorClasses(actor).map(c => c.key).filter(k => k === 'arcanista' || k === 'bardo');
   const player = actor?.type === 'character';
   return castChecks({
-    cost: Number(t20.itemData?.ativacao?.custo) || 0,
+    cost: usedCost(message, item),
     statuses: actor?.statuses ?? [],
     arcane: player && item?.system?.tipo === 'arc',
     armor: armor?.system?.tipo ?? '',

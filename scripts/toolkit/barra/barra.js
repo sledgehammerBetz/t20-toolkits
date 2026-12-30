@@ -4,8 +4,8 @@
  * Personalizar, na ficha. Mostra o personagem do usuário (ou o token dele que estiver selecionado).
  */
 import { MODULE_ID } from '../../constants.js';
-import { escapeHtml } from '../core/t20.js';
-import { layer, removeLayer } from '../ui/camada.js';
+import { defenseOf, escapeHtml } from '../core/t20.js';
+import { centerIn, freeSpan, layer, removeLayer } from '../ui/camada.js';
 import { ico } from '../ui/frame.js';
 import { clockRing } from '../ui/relogio.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -74,7 +74,7 @@ function barHTML(actor) {
   return `<button type="button" class="t20tk-bar-face" data-open title="Abrir a ficha de ${escapeHtml(actor.name)}">${actor.img && !/mystery-man/.test(actor.img) ? `<img src="${escapeHtml(actor.img)}" alt="">` : ico('user')}</button>
     <div class="t20tk-bar-who"><strong>${escapeHtml(actor.name)}</strong>${line('pv', 'PV')}${line('pm', 'PM')}
       ${c ? `<span class="t20tk-bar-cond" data-tone="${c.good ? 'good' : 'bad'}" title="${escapeHtml(conds.map(x => `${x.name}${x.dur ? ` (${x.dur})` : ''}`).join(', '))}">${c.clock ? clockRing(c.clock) : ico('clock')}${escapeHtml(c.name)}${c.dur ? ` · ${escapeHtml(c.dur)}` : ''}${conds.length > 1 ? ` +${conds.length - 1}` : ''}</span>` : ''}</div>
-    <div class="t20tk-bar-stats">${stat('shield', at.defesa?.value ?? '—', 'Defesa')}${saves(actor.system?.pericias).map(s => stat(s.icon, signed(s.value), s.label, s.key)).join('')}</div>
+    <div class="t20tk-bar-stats">${stat('shield', defenseOf(actor) ?? '—', 'Defesa')}${saves(actor.system?.pericias).map(s => stat(s.icon, signed(s.value), s.label, s.key)).join('')}</div>
     <div class="t20tk-bar-slots" role="group" aria-label="Ações rápidas">${slotsOf(actor).map((s, i) => slotHTML(actor, s, i)).join('')}</div>`;
 }
 
@@ -107,10 +107,11 @@ async function onClick(ev) {
 }
 
 let timer = null;
-/** Fica logo acima da barra de macros do Foundry. */
+/** Fica logo acima da barra de macros do Foundry, no espaço que a barra lateral deixa livre. */
 function place(el) {
   const top = document.getElementById('hotbar')?.getBoundingClientRect?.().top;
   el.style.bottom = `${top && top > innerHeight / 2 ? Math.max(8, innerHeight - top + 8) : 8}px`;
+  centerIn(el, freeSpan());
 }
 function draw() {
   const actor = barraOn() ? barActor() : null;

@@ -42,7 +42,7 @@ export class ViagemApp extends ApplicationV2 {
     id: ID, classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-viagem-app'], tag: 'section',
     window: { title: 'Viagem e perigos', icon: 'fa-solid fa-map', resizable: true }, position: { width: 1200, height: 840 },
     actions: {
-      tab: ViagemApp.#onTab, list: ViagemApp.#onList, pick: ViagemApp.#onPick, allSkills: ViagemApp.#onAll, roll: ViagemApp.#onRoll,
+      openTab: ViagemApp.#onTab, list: ViagemApp.#onList, pick: ViagemApp.#onPick, allSkills: ViagemApp.#onAll, roll: ViagemApp.#onRoll,
       start: ViagemApp.#onStart, march: ViagemApp.#onMarch, undo: ViagemApp.#onUndo, endTrip: ViagemApp.#onEndTrip, camp: ViagemApp.#onCampTab,
       use: ViagemApp.#onUse, act: ViagemApp.#onAct, ask: ViagemApp.#onAsk, endHazard: ViagemApp.#onEndHazard, resolve: ViagemApp.#onResolve, hazard: ViagemApp.#onPickHazard,
       makeCamp: ViagemApp.#onMakeCamp, activity: ViagemApp.#onActivity, rollCamp: ViagemApp.#onRollCamp, night: ViagemApp.#onNight, endCamp: ViagemApp.#onEndCamp,
@@ -73,7 +73,7 @@ export class ViagemApp extends ApplicationV2 {
     const about = !t ? 'Atravesse os ermos, enfrente perigos e monte acampamento.' : t.ended ? ENDED[t.ended]
       : `Viagem ${(DISTANCES[t.need] ?? '').toLowerCase()} · ${TERRAIN_NAMES[t.cd] ?? `CD ${t.cd}`}${info.weather ? ` · ${WEATHER[info.weather]?.label ?? info.weather}` : ''}. O grupo precisa de ${t.need} sucessos antes de ${t.maxFails} falhas.`;
     const me = gm ? null : this.actor ?? game.user.character;
-    const tabs = `<div class="t20tk-es-tabs t20tk-vg-tabs" role="tablist">${TABS.map(([id, label, icon]) => `<button type="button" role="tab" data-action="tab" data-tab="${id}" aria-pressed="${this.ui.tab === id}" aria-selected="${this.ui.tab === id}">${ico(icon)}${label}</button>`).join('')}</div>`;
+    const tabs = `<div class="t20tk-es-tabs t20tk-vg-tabs" role="tablist">${TABS.map(([id, label, icon]) => `<button type="button" role="tab" data-action="openTab" data-tab="${id}" aria-pressed="${this.ui.tab === id}" aria-selected="${this.ui.tab === id}">${ico(icon)}${label}</button>`).join('')}</div>`;
     const body = `<div class="t20tk-cn-body">${tabs}${view.main}</div>`;
     return toolFrame({
       tool: 'viagem', extra: 't20tk-eng t20tk-cn t20tk-viagem', actor: me ?? false, eyebrow: '', title: t ? tripTitle(info) : 'Viagem e perigos', subtitle: escapeHtml(view.subtitle ?? about),
@@ -179,7 +179,7 @@ export class ViagemApp extends ApplicationV2 {
       side: `${sideHead('flame', 'Acampamento')}${kvList([{ ico: 'coins', label: 'Custo por atividade', value: `T$ ${CAMP_COST.toLocaleString('pt-BR')}` }, { ico: 'target', label: 'Dificuldade', value: `CD ${CAMP_DC}` }, { ico: 'users', label: 'Personagens', value: team.length }])}
         <p class="t20tk-vg-box" data-tone="warn">${ico('alert')}<span>Cada atividade custa T$ ${CAMP_COST.toLocaleString('pt-BR')} e 8 horas. Quem falha perde os dois. (Revista T20 #17 p. 9)</span></p><div class="t20tk-gr-side-fill"></div>
         ${gm ? `<div class="t20tk-gr-pair">${info ? button({ icon: 'moon', text: 'Passar a noite', data: { 'data-action': 'night' } }) : ''}${button({ icon: 'x', text: 'Desfazer', data: { 'data-action': 'endCamp' }, title: 'Desfaz o acampamento' })}</div>` : ''}
-        ${button({ icon: 'left', text: 'Voltar para a viagem', data: { 'data-action': 'tab', 'data-tab': 'viagem' } })}
+        ${button({ icon: 'left', text: 'Voltar para a viagem', data: { 'data-action': 'openTab', 'data-tab': 'viagem' } })}
         ${primary({ icon: 'dice', text: s ? `Rolar ${s.label}` : 'Sem a perícia', disabled: locked || !s, data: { 'data-action': 'rollCamp', 'data-id': pick?.id, 'data-uuid': now?.uuid } })}`
     };
   }

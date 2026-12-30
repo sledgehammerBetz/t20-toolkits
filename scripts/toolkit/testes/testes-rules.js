@@ -41,7 +41,7 @@ const positive = v => { const n = int(v); return n && n > 0 ? n : null; };
 
 const SKILL_WORDS = [
   ['fort', /\bfort(?:itude)?\b/],
-  ['refl', /\bref(?:l(?:exos?)?)?\b/],
+  ['refl', /\b(?:ref(?:l(?:exos?)?)?|relfexos)\b/],
   ['vont', /\bvon(?:t(?:ade)?)?\b/]
 ];
 
@@ -74,6 +74,9 @@ export function parseSave(txt, pericia = '') {
   else if (/\bdesacredita\b/.test(rest)) effect = 'desacredita';
   return { key, label: SAVES[key], effect, text };
 }
+
+/** O item pede um teste que o Toolkit sabe rolar? "nenhuma" e "veja texto" não pedem: o dano e os efeitos ficam no cartão. */
+export const hasSave = save => !!parseSave(save?.txt, save?.pericia);
 
 /** "(CD 17)" escrito no cartão do sistema. Com `txt`, só vale o "(CD n)" logo depois do texto da resistência. */
 export function dcFromText(content, txt = '') {

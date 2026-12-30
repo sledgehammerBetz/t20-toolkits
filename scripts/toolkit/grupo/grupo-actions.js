@@ -11,7 +11,7 @@
  * mexe na ficha de outro jogador (dividir o dinheiro), o pedido vai para o mestre pelo socket (core/socket.js).
  */
 import { MODULE_ID } from '../../constants.js';
-import { num } from '../core/util.js';
+import { num, serialQueue } from '../core/util.js';
 import { fold, actorClasses, actorLevel, escapeHtml, hasPower } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { coinsOf, totalTC, formatTC, payCoins, addCoins } from '../core/wallet.js';
@@ -42,9 +42,9 @@ export function registerGrupoSetting() {
   });
   Hooks.on('t20Toolkit.groupChanged', () => refresh());
   registerGmAction('grupo.split', (payload, user) => splitCoins({ user }));
-  registerGmAction('grupo.stash', (payload, user) => stashOp(payload, user));
-  registerGmAction('grupo.transfer', (payload, user) => transferOp(payload, user));
-  registerGmAction('grupo.offer', (payload, user) => resolveOffer(payload, user));
+  registerGmAction('grupo.stash', (payload, user) => queued(BAG, () => stashOp(payload, user)));
+  registerGmAction('grupo.transfer', (payload, user) => queued(BAG, () => transferOp(payload, user)));
+  registerGmAction('grupo.offer', (payload, user) => queued(BAG, () => resolveOffer(payload, user)));
   Hooks.on('t20Toolkit.nightRest', p => { familiarComfort(p).catch(error => console.error('[T20 Toolkit] Conforto Familiar:', error)); });
   Hooks.on('renderChatMessageHTML', (message, html) => { try { decorateOffer(message, html); } catch (error) { console.error('[T20 Toolkit] Grupo:', error); } });
   installTestRequests();
@@ -157,6 +157,10 @@ export const groupLevel = actors => (actors.length ? Math.max(1, Math.round(acto
 
 /* ---------- estoque: moedas e itens ---------- */
 
+// Uma entrega por vez: duas juntas leriam o mesmo saldo (ou o mesmo item) e dinheiro sumiria ou dobraria.
+const queued = serialQueue();
+const BAG = 'bens';
+
 const coinUpdate = c => ({ 'system.dinheiro.tc': c.tc, 'system.dinheiro.tp': c.tp, 'system.dinheiro.to': c.to });
 
 /** Item igual já na ficha para empilhar: consumíveis e tesouros com o mesmo nome, sem marcas do Toolkit. */
@@ -238,14 +242,15 @@ export async function stash(payload) {
   if (!s) throw new Error('O grupo ainda não tem estoque.');
   const actor = payload.actorId ? game.actors.get(payload.actorId) : null;
   const local = s.isOwner && (!actor || actor.isOwner);
-  return local ? stashOp(payload, game.user) : gmCall('grupo.stash', payload);
+  return local ? queued(BAG, () => stashOp(payload, game.user)) : gmCall('grupo.stash', payload);
 }
 
 /**
  * Divide o dinheiro do estoque em partes iguais entre os membros (em TC). O que não dividir fica no estoque.
  * Mexe em fichas de outros jogadores: só o mestre executa (os jogadores pedem com `requestSplit`).
  */
-export async function splitCoins({ user = game.user } = {}) {
+export const splitCoins = ({ user = game.user } = {}) => queued(BAG, () => splitNow(user));
+async function splitNow(user) {
   const g = getGroup();
   const s = getStash(g);
   const members = groupMembers(g);
@@ -303,7 +308,7 @@ export async function transfer(payload) {
     stash: !!to?.getFlag?.(MODULE_ID, 'stash') || to?.id === getGroup().stashId
   });
   if (accept) return offerTransfer(payload);
-  return from?.isOwner && to?.isOwner ? transferOp(payload, game.user) : gmCall('grupo.transfer', payload);
+  return from?.isOwner && to?.isOwner ? queued(BAG, () => transferOp(payload, game.user)) : gmCall('grupo.transfer', payload);
 }
 
 /* ---------- entrega com aceite ---------- */

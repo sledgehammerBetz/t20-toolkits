@@ -105,6 +105,7 @@ function poolFor(app, old) {
 function retrainContext(app, old) {
   const ctx = app.prereqContext(app.selected);
   ctx.powers = new Set([...ctx.powers].filter(k => k !== fold(old.name)));
+  ctx.owned = ctx.owned.filter(p => p.key !== fold(old.name));
   return ctx;
 }
 
@@ -176,7 +177,7 @@ export const RETRAIN_ACTIONS = {
         ${st.mode === 'levelUp' && !game.user?.isGM ? '<p>Esta é a sua troca deste nível.</p>' : ''}`,
       rejectClose: false
     });
-    if (!ok) return;
+    if (!ok || !actor.items.get(old.id)) return;
     try {
       const doc = await fromUuid(ref.uuid);
       if (!doc) throw new Error('Poder não encontrado no compêndio.');

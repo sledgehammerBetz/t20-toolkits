@@ -36,7 +36,7 @@ export function apiBatch(context) {
     it('Aparência: preset e modo por usuário, aplicados na hora nas janelas abertas', async () => {
       const oldPreset = game.settings.get('t20-toolkit', 'preset');
       const oldMode = game.settings.get('t20-toolkit', 'theme');
-      const accent = el => getComputedStyle(el.querySelector('[data-t20-preset][aria-pressed="true"]')).borderTopColor; // o preset escolhido tem borda --t20-accent
+      const accent = el => { const b = el.querySelector('[data-t20-preset][aria-pressed="true"]'); b.style.transition = 'none'; return getComputedStyle(b).borderTopColor; }; // o preset escolhido tem borda --t20-accent
       let panel;
       try {
         assert.strictEqual(game.settings.settings.get('t20-toolkit.preset').scope, 'user');
@@ -48,7 +48,7 @@ export function apiBatch(context) {
         await waitFor(() => panel.element?.querySelector('.t20tk-appearance'), { what: 'o painel Aparência' });
         let shell = panel.element.querySelector('.t20tk-appearance');
         assert.strictEqual(shell.dataset.preset, 'joia');
-        assert.strictEqual(accent(shell), 'rgb(31, 61, 132)');
+        await waitFor(() => accent(shell) === 'rgb(31, 61, 132)', { what: 'a cor da Joia (a borda muda com transição)' });
         assert.lengthOf(shell.querySelectorAll('[data-t20-preset]'), 20);
         shell.querySelector('[data-t20-preset="fim"]').click();
         await waitFor(() => api.theme.preset() === 'fim' && shell.dataset.preset === 'fim', { what: 'o preset Fim dos Tempos' });
@@ -56,7 +56,7 @@ export function apiBatch(context) {
         const cur = () => panel.element.querySelector(".t20tk-appearance");
         await waitFor(() => cur()?.classList.contains("theme-dark") && cur().querySelector("[data-t20-mode=\"dark\"]")?.getAttribute("aria-pressed") === "true", { what: "o modo escuro" });
         shell = cur();
-        assert.strictEqual(accent(shell), 'rgb(255, 93, 71)');
+        await waitFor(() => accent(cur()) === 'rgb(255, 93, 71)', { what: 'a cor do Fim dos Tempos (a borda muda com transição)' });
         assert.strictEqual(shell.querySelector('[data-t20-mode="dark"]').getAttribute('aria-pressed'), 'true');
       } finally {
         await panel?.close();

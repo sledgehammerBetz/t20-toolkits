@@ -9,7 +9,8 @@ import { getTableRules } from '../core/table-rules.js';
 import { ico } from '../ui/frame.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { TIERS } from '../momentos/momentos-rules.js';
-import { gainsAt, buildTimeline, evaluatePower, missingParts } from './planner-rules.js';
+import { gainsAt, buildTimeline, evaluatePower, missingParts, powerForPart } from './planner-rules.js';
+import { parseAttribute } from '../core/prerequisites.js';
 import { viaSlots } from './cross-class.js';
 import { aumentoAttr, aumentoBloqueio, levelUnmet, tierOf } from './level-view.js';
 import { planFlag, draftUpdate, flushDraft } from './plan-draft.js';
@@ -283,10 +284,10 @@ export function tracePath(app, power, level) {
     const ctx = app.prereqContext(level), { fixed, fixable } = missingParts(evaluatePower(p, ctx), ctx.attributes);
     for (const x of fixed) notes.push(`${p.name} pede ${x.text}.`);
     for (const x of fixable) {
-      const m = fold(x.text).match(/^(for|des|con|int|sab|car)\s*(-?\d+)$/), dep = app.index.powers.find(q => q.key === fold(x.text));
+      const m = parseAttribute(x.text), dep = m ? null : powerForPart(app.index.powers, x.text, ctx.ownClasses);
       if (m) {
-        const up = app.index.powers.find(q => aumentoAttr(q.name) === m[1]);
-        for (let n = (Number(ctx.attributes[m[1]]) || 0) + (attrsDone[m[1]] ?? 0); up && n < Number(m[2]); n++) { put(up); attrsDone[m[1]] = (attrsDone[m[1]] ?? 0) + 1; }
+        const up = app.index.powers.find(q => aumentoAttr(q.name) === m.attr);
+        for (let n = (Number(ctx.attributes[m.attr]) || 0) + (attrsDone[m.attr] ?? 0); up && n < m.min; n++) { put(up); attrsDone[m.attr] = (attrsDone[m.attr] ?? 0) + 1; }
       } else if (dep) { walk(dep); if (!steps.some(s => s.power.uuid === dep.uuid)) put(dep); } else notes.push(`Falta cumprir por fora do plano: ${x.text}.`);
     }
   };
@@ -304,7 +305,7 @@ async function openPath(app, target) {
     const opts = [...new Map(cls.flatMap(k => { const o = app.powerOptions(k); return [...o.cls, ...o.general]; }).map(p => [p.uuid, p])).values()].filter(p => !app.ownsPower(p.name)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const got = await toolkitDialog().prompt({
       window: { title: 'Traçar caminho' }, rejectClose: false,
-      content: `<div class="form-group"><label for="t20tk-ps-goal">Quero ter</label><input id="t20tk-ps-goal" name="poder" list="t20tk-ps-goals" autocomplete="off" autofocus placeholder="Nome do poder"><datalist id="t20tk-ps-goals">${opts.map(p => `<option value="${escapeHtml(p.name)}"></option>`).join('')}</datalist></div>
+      content: `<div class="form-group"><label for="t20tk-ps-goal">Quero ter</label><input type="text" id="t20tk-ps-goal" name="poder" list="t20tk-ps-goals" autocomplete="off" autofocus placeholder="Nome do poder"><datalist id="t20tk-ps-goals">${opts.map(p => `<option value="${escapeHtml(p.name)}"></option>`).join('')}</datalist></div>
         <div class="form-group"><label for="t20tk-ps-by">Até o nível</label><select id="t20tk-ps-by" name="nivel">${rows.map(r => `<option value="${r.level}"${r === rows.at(-1) ? ' selected' : ''}>${r.level} (${escapeHtml(r.cls)} ${r.classLevel})</option>`).join('')}</select></div>`,
       ok: { label: 'Traçar', callback: (_e, b) => ({ name: b.form.elements.poder.value, level: Number(b.form.elements.nivel.value) }) }
     });

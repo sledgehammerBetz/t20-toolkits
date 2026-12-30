@@ -9,6 +9,7 @@
  */
 import { fold } from './t20.js';
 import { isSupplementPack } from './supplements.js';
+import { prerequisiteText, splitPrerequisites } from './prerequisites.js';
 
 /**
  * Subtipos de poder geral que não são poder de escolha: vêm de uma aventura (afinidades e bênçãos das Jornadas Heroicas)
@@ -22,11 +23,7 @@ export function isDistinctionPack(pack) {
 }
 
 /** Nomes citados no pré-requisito ("Pré-requisitos: Jogo Perigoso, 17º nível de personagem" → ["jogo perigoso", ...]). */
-function prerequisiteKeys(html) {
-  const text = String(html ?? '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
-  const m = text.match(/Pr[ée]-?\s?requis+itos?\s*:\s*([^.]*)/i);
-  return m ? m[1].split(/,|\s+e\s+|\s+ou\s+/).map(s => fold(s).trim()).filter(Boolean) : [];
-}
+const prerequisiteKeys = html => splitPrerequisites(prerequisiteText(html)).flatMap(p => p.alts).map(s => fold(s).trim()).filter(Boolean);
 
 /**
  * Pistas tiradas dos poderes de distinção já identificados (`tipo` "distincao", `subtipo` e `key` normalizados):

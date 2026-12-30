@@ -147,7 +147,7 @@ export class EncontrosApp extends ApplicationV2 {
     </div>`;
     const rows = shown.map(t => cardHTML({
       img: t.img, name: t.name, action: 'openThreat', uuid: t.uuid,
-      meta: `${ndValue(t.nd) === null ? 'Sem ND' : `ND ${t.nd}`} · ${ROLE_LABELS[t.role] ?? 'sem papel'}${t.tipo ? ` · ${TIPO_LABELS[t.tipo] ?? t.tipo}` : ''}${t.subtypeLabels?.length ? ` (${t.subtypeLabels.join(', ')})` : ''}${t.swim ? ' · nada' : ''}${t.fly ? ' · voa' : ''}${t.antiga ? ' · regra antiga' : ''}`, source: t.fonte ? `${t.source} · ${t.fonte}` : t.source,
+      meta: `${ndValue(t.nd) === null ? 'Sem ND' : `ND ${t.nd}`} · ${ROLE_LABELS[t.role] ?? 'sem papel'}${t.tipo ? ` · ${TIPO_LABELS[t.tipo] ?? t.tipo}` : ''}${t.subtypeLabels?.length ? ` (${t.subtypeLabels.join(', ')})` : ''}${t.swim ? ' · natação' : ''}${t.fly ? ' · voo' : ''}${t.antiga ? ' · regra antiga' : ''}`, source: t.fonte ? `${t.source} · ${t.fonte}` : t.source,
       side: `<button type="button" class="t20tk-ui-button" data-action="addThreat" data-uuid="${escapeHtml(t.uuid)}" aria-label="Adicionar ${escapeHtml(t.name)}"><i class="fa-solid fa-plus" inert></i></button>`
     })).join('');
     return `<section class="t20tk-fab-section t20tk-en-threats">
@@ -214,7 +214,7 @@ export class EncontrosApp extends ApplicationV2 {
         <label class="t20tk-pl-field">Estrutura <select name="structure">${STRUCTURE_GROUPS.map(g => `<optgroup label="${escapeHtml(g)}">${STRUCTURES.filter(s => s.group === g).map(s => opt(s.id, s.label, this.ui.structure)).join('')}</optgroup>`).join('')}</select></label>
         <button type="button" class="t20tk-ui-button" data-action="suggest"><i class="fa-solid fa-dice" inert></i> Sugerir</button>
       </div>
-      <p class="t20tk-bz-note">${escapeHtml(STRUCTURES.find(s => s.id === this.ui.structure)?.hint ?? '')} Sorteia entre as ameaças do filtro de tipo, subtipo, ambiente e fonte à esquerda e troca o encontro atual.</p>
+      <p class="t20tk-bz-note">${escapeHtml(STRUCTURES.find(s => s.id === this.ui.structure)?.hint ?? '')} Sorteia entre as ameaças do filtro de tipo, subtipo, ambiente e fonte abaixo e troca o encontro atual.</p>
     </div></details>`;
     const entries = enc.entries.length ? `<ol class="t20tk-en-entries" data-en-entries>${enc.entries.map((e, i) => this.#entryRow(e, i)).join('')}</ol>` : '<p class="t20tk-bz-empty">Encontro vazio. Adicione ameaças da lista ou use "Montar por estrutura".</p>';
     const disabled = enc.entries.length ? '' : 'disabled';

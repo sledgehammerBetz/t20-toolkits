@@ -13,12 +13,13 @@
  * Fica de fora o que já tem automação própria: Aura de Medo e Aura de Paz (poderes/aura-devoto.js) e venenos
  * (poderes/veneno.js), para não pedir o teste duas vezes.
  */
+import { skipDialogEvent } from '../core/system-roll.js';
 import { MODULE_ID } from '../../constants.js';
-import { setting, signed as sign } from '../core/util.js';
-import { escapeHtml, actorPowers, fold } from '../core/t20.js';
+import { setting, signed as sign, serialQueue } from '../core/util.js';
+import { escapeHtml, actorPowers, fold, usedData } from '../core/t20.js';
 import { applyRolls, chanceForMessage, chanceText, ignoresMessage, ignoresStatus, saveBonusAgainst } from '../combate/dano-actions.js';
 import { isActiveGM, registerGmAction, registerClientAction, gmCall, sendToUsers } from '../core/socket.js';
-import { hookName, d20Info } from '../core/events-rules.js';
+import { hookName, d20Info, emitter } from '../core/events-rules.js';
 import { chatCard } from '../ui/chat.js';
 import { getTableRules } from '../core/table-rules.js';
 import { currentUpgrades } from '../fabricacao/forja-rules.js';
@@ -29,7 +30,7 @@ import { applyCondition, removeCondition } from '../condicoes/condicoes-actions.
 import { devotoKind } from '../poderes/aura-rules.js';
 import { poisonByName } from '../poderes/veneno-rules.js';
 import {
-  SAVES, SAVE_EFFECTS, parseSave, saveDC, normalizeSaveRequest, withSaveResult, withApplied, summarizeSave,
+  SAVES, SAVE_EFFECTS, parseSave, hasSave, saveDC, normalizeSaveRequest, withSaveResult, withApplied, summarizeSave,
   targetConsequence, needsChoice, nothingToApply, damageText, OPPOSED_PAIRS, MANEUVERS, maneuverBonus, opposedOutcome, normalizeOpposed, withOpposedResult, isMinion
 } from './testes-rules.js';
 
@@ -43,14 +44,7 @@ const log = error => console.error('[T20 Toolkit] Testes:', error);
 const savesOn = () => setting(SETTING_SAVES, 'auto') !== 'off';
 const autoApply = () => setting(SETTING_APPLY, 'botao') === 'auto';
 const npcAuto = () => !!setting(SETTING_NPC, false);
-const emit = (name, data) => { try { Hooks.callAll(hookName(name), Object.freeze({ event: name, at: Date.now(), ...data })); } catch (error) { log(error); } };
-
-/** Pula a janela de aprimoramentos do sistema (UsageConfig "default": Shift pula; nos outros modos, sem Shift). */
-const skipDialogEvent = () => {
-  let mode = 'default';
-  try { mode = game.settings.get('tormenta20', 'UsageConfig'); } catch { /* sistema sem a opção */ }
-  return { shiftKey: mode === 'default' };
-};
+const emit = emitter(log);
 
 export const saveRequestOf = message => {
   const raw = message?.flags?.[MODULE_ID]?.[SAVE_FLAG];
@@ -130,7 +124,7 @@ function fixedItemDC(item) {
  */
 export function buildSaveRequest(info, { targets = null } = {}) {
   const message = info?.message;
-  const itemData = message?.flags?.tormenta20?.itemData;
+  const itemData = usedData(message);
   const save = itemData?.resistencia;
   if (!save?.txt) return null;
   const parsed = parseSave(save.txt, save.pericia);
@@ -142,7 +136,7 @@ export function buildSaveRequest(info, { targets = null } = {}) {
   const effects = (message.flags?.tormenta20?.effects ?? []).filter(Boolean).length;
   return normalizeSaveRequest({
     key: parsed.key, effect: parsed.effect, text: parsed.text, cd,
-    item: info.item?.uuid ?? '', itemName: info.item?.name ?? message.flags?.tormenta20?.itemData?.name ?? '',
+    item: info.item?.uuid ?? '', itemName: info.item?.name ?? '',
     source: actor?.uuid ?? '', sourceName: actor?.name ?? '', origin: message.id,
     damage: info.damage ? { total: info.damage.total } : null, effects, targets: rows
   });
@@ -179,7 +173,7 @@ async function onRoll(payload) {
  */
 export async function requestSaveFromMessage(message = null, { alvos = null } = {}) {
   const m = typeof message === 'string' ? game.messages.get(message)
-    : message ?? [...game.messages.contents].reverse().find(x => x.flags?.tormenta20?.itemData?.resistencia?.txt);
+    : message ?? [...game.messages.contents].reverse().find(x => hasSave(usedData(x)?.resistencia));
   if (!m) throw new Error('T20 Toolkit: nenhuma mensagem de item com resistência no chat.');
   const { readMessage } = await import('../core/events.js');
   const info = readMessage(m);
@@ -237,13 +231,7 @@ export async function rollSave(messageId, targetId, event = null) {
 }
 
 // Uma gravação por cartão de cada vez (dois alvos rolando juntos leriam o mesmo pedido).
-const queues = new Map();
-function queued(messageId, fn) {
-  const run = (queues.get(messageId) ?? Promise.resolve()).catch(() => null).then(fn);
-  queues.set(messageId, run);
-  run.finally(() => { if (queues.get(messageId) === run) queues.delete(messageId); }).catch(() => null);
-  return run;
-}
+const queued = serialQueue();
 
 async function recordSave({ messageId, targetId, total, natural }, user) {
   const message = game.messages.get(messageId);

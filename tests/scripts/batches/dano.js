@@ -2,7 +2,7 @@
  * Dano por acerto (RD, os dois tipos de imunidade, fortificação), durações variadas e os efeitos dos encantos, das
  * inovações e das maldições. Personagem com 100 PV.
  */
-import { makeActor, cleanup, tk, waitFor } from '../helpers.js';
+import { makeActor, addItems, classData, cleanup, tk, wait, waitFor } from '../helpers.js';
 
 const MODULE_ID = 't20-toolkit';
 
@@ -15,9 +15,10 @@ export function danoBatch(context) {
     const pv = () => Number(ana.system.attributes.pv.value);
     const reset = () => ana.update({ 'system.attributes.pv.value': 100, 'system.attributes.pv.temp': 0 });
     const roll = f => new Roll(f, {}, { type: 'damage' }).evaluate();
-    const clear = () => ana.deleteEmbeddedDocuments('ActiveEffect', ana.effects.map(e => e.id));
+    // Cair e levantar mexem nas condições por conta própria: espera assentar antes de apagar o que sobrou.
+    const clear = async () => { await wait(400); await ana.deleteEmbeddedDocuments('ActiveEffect', ana.effects.map(e => e.id)); };
     const armor = async upgrades => {
-      const [item] = await ana.createEmbeddedDocuments('Item', [{ name: 'Peça de Teste', type: 'equipamento', system: { tipo: 'pesada', equipado: 1, equipado2: { slot: 1, type: 'body' }, enableAutoUpgrades: true, upgrades } }]);
+      const [item] = await addItems(ana, [{ name: 'Peça de Teste', type: 'equipamento', system: { tipo: 'pesada', equipado: 1, equipado2: { slot: 1, type: 'body' }, enableAutoUpgrades: true, upgrades } }]);
       await M.syncEnchantEffects(item);
       return item;
     };
@@ -31,8 +32,8 @@ export function danoBatch(context) {
       I = await tk('mestre/itens-actions.js');
       saved = game.settings.get(MODULE_ID, D.SETTING_DAMAGE);
       await game.settings.set(MODULE_ID, D.SETTING_DAMAGE, true);
-      ana = await makeActor('Blindada', { attrs: { for: 3, con: 2, car: 2 } });
-      await ana.update({ 'system.attributes.pv.max': 100, 'system.attributes.pv.value': 100, 'system.attributes.pm.value': 20 });
+      ana = await makeActor('Blindada', { attrs: { for: 3, con: 2, car: 2 }, items: [classData('Guerreiro', 20)] }); // PV e PM máximos de verdade
+      await ana.update({ 'system.attributes.pv.value': 100, 'system.attributes.pm.value': 20 });
     });
     after(async () => { await game.settings.set(MODULE_ID, D.SETTING_DAMAGE, saved); await cleanup(); });
 
@@ -68,6 +69,7 @@ export function danoBatch(context) {
     it('armadura: Fortificado soma nas defesas; Gélido dá 10 PV temporários por 2 PM', async () => {
       const item = await armor({ encanto1: 'ortification', encanto2: 'frost' });
       assert.include(D.defenseLines(ana).map(l => l.join(' ')).join('|'), '50%');
+      await ana.update({ 'system.attributes.pm.value': 20 });
       const pm = Number(ana.system.attributes.pm.value);
       assert.isTrue(await X.activateEnchant(item, 'frost'));
       assert.equal(Number(ana.system.attributes.pv.temp), 10);
@@ -77,7 +79,7 @@ export function danoBatch(context) {
     });
 
     it('arma: Anticriatura e Destruidora viram opções dela, e somem com o encanto', async () => {
-      const [arma] = await ana.createEmbeddedDocuments('Item', [{ name: 'Lâmina de Teste', type: 'arma', system: { equipado: 1, enableAutoUpgrades: true, upgrades: { encanto1: 'bane', encanto2: 'destructive' } } }]);
+      const [arma] = await addItems(ana, [{ name: 'Lâmina de Teste', type: 'arma', system: { equipado: 1, enableAutoUpgrades: true, upgrades: { encanto1: 'bane', encanto2: 'destructive' } } }]);
       await M.syncEnchantEffects(arma);
       const kinds = () => arma.effects.map(e => e.flags[MODULE_ID]?.encantos).filter(Boolean);
       assert.includeMembers(kinds(), ['enc-bane', 'enc-destructive']);
@@ -97,7 +99,7 @@ export function danoBatch(context) {
     });
 
     it('maldição Avarenta corta o dano para o múltiplo de 10', async () => {
-      const [arma] = await ana.createEmbeddedDocuments('Item', [{ name: 'Cobiça', type: 'arma' }]);
+      const [arma] = await addItems(ana, [{ name: 'Cobiça', type: 'arma' }]);
       await I.curseItem(arma, 'avarenta');
       const r = await roll('17[corte]');
       r.options.t20tk = { ...D.attackContext(ana, arma), k: foundry.utils.randomID() };
@@ -120,7 +122,7 @@ export function danoBatch(context) {
         await game.settings.set(MODULE_ID, 'tableRules', { ...saved, itemStack: true });
         const rd = () => Number(ana.system.tracos.resistencias.dano.value);
         const before = rd(), a = await armor({ material: 'adamant', encanto1: 'invulnerable' });
-        const [b] = await ana.createEmbeddedDocuments('Item', [{ name: 'Broquel de Teste', type: 'equipamento', system: { tipo: 'escudo', equipado: 1, equipado2: { slot: 2, type: 'hand' }, enableAutoUpgrades: true, upgrades: { encanto1: 'invulnerable' } } }]);
+        const [b] = await addItems(ana, [{ name: 'Broquel de Teste', type: 'equipamento', system: { tipo: 'escudo', equipado: 1, equipado2: { slot: 2, type: 'hand' }, enableAutoUpgrades: true, upgrades: { encanto1: 'invulnerable' } } }]);
         await M.syncEnchantEffects(b);
         assert.equal(rd(), before + 10, 'adamante 5 + Invulnerável 5; os 2 do escudo não somam');
         await a.delete();
@@ -150,7 +152,7 @@ export function danoBatch(context) {
 
     it('Injeção alquímica: carrega duas doses, gasta o item e devolve ao tirar', async () => {
       const J = await tk('melhorias/injecao.js');
-      const [arma, acido] = await ana.createEmbeddedDocuments('Item', [
+      const [arma, acido] = await addItems(ana, [
         { name: 'Punhal de Teste', type: 'arma', system: { equipado: 1, enableAutoUpgrades: true, upgrades: { melhoria1: 'injection' } } },
         { name: 'Ácido', type: 'consumivel', system: { qtd: 3, rolls: [{ name: 'Dano', key: 'dano0', type: 'dano', parts: [['2d4', 'acido', '']], versatil: '' }] } }
       ]);
