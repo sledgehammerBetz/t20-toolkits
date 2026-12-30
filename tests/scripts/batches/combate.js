@@ -4,7 +4,7 @@
  * inteligentes e amaldiçoados, pequenos luxos e estilos de jogo.
  * Personagem: Con 2. As regras da mesa voltam ao que eram no fim.
  */
-import { tk, makeActor, cleanup } from '../helpers.js';
+import { tk, makeActor, classData, cleanup } from '../helpers.js';
 
 const last = flag => game.messages.contents.findLast(m => m.flags?.['t20-toolkit']?.[flag]);
 
