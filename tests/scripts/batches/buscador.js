@@ -93,6 +93,7 @@ export function buscadorBatch(context) {
       app.element.querySelector('.t20tk-cn-spell').click();
       await waitFor(() => app.element.querySelector('.t20tk-cn-spellcard'), { what: 'a carta da magia' });
       assert.isAbove(app.element.querySelectorAll('.t20tk-cn-group').length, 0, 'a lista vem em grupos');
+      for (const row of app.element.querySelectorAll('.t20tk-cn-spell')) assert.match(row.querySelector('.t20tk-cn-type')?.title ?? '', /^(Arcana|Divina|Universal)$/, 'cada magia mostra o tipo');
       await app.close();
     });
 

@@ -17,7 +17,7 @@ import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-fil
 import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
-import { t20Label, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox } from '../ui/escolas.js';
+import { t20Label, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox, typeIcon } from '../ui/escolas.js';
 import { sideHead, primary } from '../ui/cenas.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
@@ -331,7 +331,7 @@ export class BuscadorApp extends ApplicationV2 {
       school: spell.school, name: spell.name, status, selected: this.filters.selected === spell.uuid,
       sub: [SPELL_SCHOOLS[spell.school] ?? spell.school, t20Label('distanceUnits', spell.range).toLowerCase()].filter(Boolean).join(', '),
       title: spell.book || spell.packLabel,
-      cells: [{ text: spell.circle ? `${spell.circle}º círculo` : '' }, { text: spell.cost ? `${spell.cost} PM` : '', tone: 'gold' }],
+      cells: [{ text: '', html: typeIcon(spell.type) }, { text: spell.circle ? `${spell.circle}º círculo` : '' }, { text: spell.cost ? `${spell.cost} PM` : '', tone: 'gold' }],
       actHtml: `${why}${canAdd ? `<button type="button" class="t20tk-ui-button" data-action="add" data-uuid="${spell.uuid}" title="${escapeHtml(reasons.join(' '))}">${ico('plus')}${status === 'allowed' ? 'Aprender' : 'Aprender…'}</button>` : ''}`,
       picked: canAdd ? 'Escolhida' : '', extraHtml: viaTags(via),
       data: { 'data-action': 'select', 'data-uuid': spell.uuid }
