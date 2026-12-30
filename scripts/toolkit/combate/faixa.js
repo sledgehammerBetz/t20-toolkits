@@ -6,7 +6,7 @@ import { MODULE_ID } from '../../constants.js';
 import { escapeHtml } from '../core/t20.js';
 import { layer, removeLayer } from '../ui/camada.js';
 import { ico } from '../ui/frame.js';
-import { barPct } from '../ficha/ficha-rules.js';
+import { barPct, hpTone } from '../ficha/ficha-rules.js';
 import { bandOf, lifeWord } from './faixa-rules.js';
 
 export const BAND_SETTING = 'faixaCombate';
@@ -32,7 +32,7 @@ const entries = combat => [...(combat.turns ?? [])].map(c => {
 });
 
 const face = (c, icon) => `<span class="t20tk-fx-face">${c.img && !/mystery-man/.test(c.img) && !/\.(webm|mp4|m4v)$/i.test(c.img) ? `<img src="${escapeHtml(c.img)}" alt="">` : ico(icon)}</span>`;
-const bar = (key, v, label) => Number(v?.max) > 0 ? `<span class="t20tk-fx-bar" data-res="${key}"><i><i style="width:${barPct(v.value, v.max)}%"></i></i><b>${Number(v.value) || 0} ${label}</b></span>` : '';
+const bar = (key, v, label) => Number(v?.max) > 0 ? `<span class="t20tk-fx-bar" data-res="${key}"${key === 'pv' ? ` data-tone="${hpTone(v.value, v.max)}"` : ''}><i><i style="width:${barPct(v.value, v.max)}%"></i></i><b>${Number(v.value) || 0} ${label}</b></span>` : '';
 const card = (c, body, icon, title) => `<button type="button" class="t20tk-fx-card${c.active ? ' is-now' : ''}${c.out ? ' is-out' : ''}" data-id="${escapeHtml(c.id)}"${c.active ? ' aria-current="true"' : ''} title="${escapeHtml(title)}">${face(c, icon)}
   <span class="t20tk-fx-info"><strong>${escapeHtml(c.name)}</strong>${body}<small>${c.hidden ? 'Oculto · ' : ''}${c.status}</small></span></button>`;
 const allyCard = c => card(c, bar('pv', c.pv, 'PV') + bar('pm', c.pm, 'PM'), 'user', `Abrir a ficha de ${c.name}`);

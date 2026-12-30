@@ -9,7 +9,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { searchWords, matchesWords } from '../core/search.js';
 import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
-import { hosted, present } from '../ui/shell-app.js';
+import { hostedWide, present } from '../ui/shell-app.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { COMODOS, PORTES } from '../bases/bases-rules.js';
 import { CONSTRUCOES, GRUPOS } from '../dominios/dominios-rules.js';
@@ -333,7 +333,7 @@ export async function openHomebrew({ actor = null, kind = null } = {}) {
     existing.render();
     return reopen(existing);
   }
-  const app = new HomebrewApp({ actor, kind: kind ?? 'comodos', ...hosted() });
+  const app = new HomebrewApp({ actor, kind: kind ?? 'comodos', ...hostedWide() });
   await present(app);
   return app;
 }

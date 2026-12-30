@@ -116,9 +116,9 @@ export class MestreApp extends ApplicationV2 {
       const img = r.img && !r.img.includes('mystery-man') ? `<img src="${escapeHtml(r.img)}" alt="">` : `<span>${escapeHtml(r.name.charAt(0).toUpperCase())}</span>`;
       return `<li class="t20tk-ms-row${this.selected.has(r.uuid) ? ' is-on' : ''}${tone === 'down' ? ' is-down' : ''}" data-uuid="${escapeHtml(r.uuid)}">
         <label class="t20tk-ms-pick"><input type="checkbox" data-pick="${escapeHtml(r.uuid)}" ${this.selected.has(r.uuid) ? 'checked' : ''} aria-label="Marcar ${escapeHtml(r.name)}"></label>
-        <button type="button" class="t20tk-ms-avatar" data-action="openRow" data-uuid="${escapeHtml(r.uuid)}" data-tooltip="Abrir ficha">${img}</button>
+        <button type="button" class="t20tk-ms-avatar" data-action="openRow" data-uuid="${escapeHtml(r.uuid)}" data-tooltip="Abrir ficha" aria-label="Abrir a ficha de ${escapeHtml(r.name)}">${img}</button>
         <span class="t20tk-ms-who"><b title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</b><small>${tags.map(t => `<span class="t20tk-ms-tag">${escapeHtml(t)}</span>`).join('')}</small></span>
-        ${bar('PV', r.pv, tone)}${bar('PM', r.pm, null)}
+        ${bar('PV', r.pv, tone)}${bar('PM', r.pm, r.pm.max > 0 ? 'pm' : null)}
         <span class="t20tk-ms-def" data-tooltip="Defesa">${ico('shield')}<b>${r.defesa}</b></span>
         <span class="t20tk-ms-conds">${r.conds.length ? r.conds.map(x => cond({ ...x, uuid: r.uuid })).join('') : '<small class="t20tk-ms-none">—</small>'}</span>
       </li>`;
@@ -215,12 +215,14 @@ export class MestreApp extends ApplicationV2 {
           ${h.meters ? `<label class="t20tk-ms-field">Altura (m) <input type="number" name="metros" min="1.5" step="1.5" value="${escapeHtml(this.ui.metros)}"></label>` : ''}
           ${h.askCd ? `<label class="t20tk-ms-field">CD <input type="number" name="perigoCd" min="1" placeholder="${h.save.cd}" value="${escapeHtml(this.ui.perigoCd)}"></label>` : ''}</div>
         <p class="t20tk-bz-note">${escapeHtml([facts, h.note ?? '', h.curse ? `${h.curse.text} Remover: ${h.curse.remove}` : ''].filter(Boolean).join('. '))}</p>
-        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="hazard" ${chosen ? '' : 'disabled'}>${ico('flame')}Disparar nos marcados</button>
-          <button type="button" class="t20tk-ui-button" data-action="chase" ${chosen > 1 ? '' : 'disabled'} data-tooltip="Monta uma perseguição com os marcados">${ico('target')}Perseguição</button>
-          <button type="button" class="t20tk-ui-button" data-action="battle" ${chosen ? '' : 'disabled'} data-tooltip="Exércitos em rodadas de 30 minutos, com os marcados como heróis (Guerra Artoniana p. 370)">${ico('swords')}Batalha</button></div>
-        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button" data-action="complex" ${chosen ? '' : 'disabled'} data-tooltip="Avalanche, naufrágio, briga de taverna, labirinto e outros, por rodadas (JdA p. 319, Deuses de Arton p. 316, Ameaças de Arton p. 363)">${ico('flame')}Perigo complexo</button>
-          <button type="button" class="t20tk-ui-button" data-action="journey" data-tooltip="Jornada, perigos em andamento e acampamento numa janela. Com marcados, a viagem já começa com eles (JdA p. 320)">${ico('map')}Viagem e perigos</button>
-          <button type="button" class="t20tk-ui-button" data-action="dungeon" ${chosen ? '' : 'disabled'} data-tooltip="Dado de encontro, barulho, segmentos de tempo e noite de sono (Heróis de Arton p. 310)">${ico('map')}Masmorra</button>
+        <div class="t20tk-ms-btns"><button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="hazard" ${chosen ? '' : 'disabled'}>${ico('flame')}Disparar nos marcados</button></div>
+        <h5 class="t20tk-ms-sub">Montar uma cena</h5>
+        <div class="t20tk-ms-btns is-pairs"><button type="button" class="t20tk-ui-button" data-action="chase" ${chosen > 1 ? '' : 'disabled'} data-tooltip="Monta uma perseguição com os marcados">${ico('target')}Perseguição</button>
+          <button type="button" class="t20tk-ui-button" data-action="battle" ${chosen ? '' : 'disabled'} data-tooltip="Exércitos em rodadas de 30 minutos, com os marcados como heróis (Guerra Artoniana p. 370)">${ico('swords')}Batalha</button>
+          <button type="button" class="t20tk-ui-button" data-action="complex" ${chosen ? '' : 'disabled'} data-tooltip="Avalanche, naufrágio, briga de taverna, labirinto e outros, por rodadas (JdA p. 319, Deuses de Arton p. 316, Ameaças de Arton p. 363)">${ico('flame')}Perigo complexo</button>
+          <button type="button" class="t20tk-ui-button" data-action="journey" data-tooltip="Jornada, perigos em andamento e acampamento numa janela. Com marcados, a viagem já começa com eles (JdA p. 320)">${ico('map')}Viagem e perigos</button></div>
+        <h5 class="t20tk-ms-sub">Sortear</h5>
+        <div class="t20tk-ms-btns is-pairs"><button type="button" class="t20tk-ui-button" data-action="dungeon" ${chosen ? '' : 'disabled'} data-tooltip="Dado de encontro, barulho, segmentos de tempo e noite de sono (Heróis de Arton p. 310)">${ico('map')}Masmorra</button>
           <button type="button" class="t20tk-ui-button" data-action="cards" data-tooltip="Corredores e câmaras sorteados com cartas, e o Oráculo dos Deuses (Dragão Brasil 224 e 225)">${ico('map')}Masmorra de cartas</button>
           <button type="button" class="t20tk-ui-button" data-action="strangeItems" data-tooltip="Sorteia um item inteligente ou amaldiçoa um item dos marcados (Heróis de Arton p. 269 e 271)">${ico('star')}Itens estranhos</button></div>
         <div class="t20tk-ms-btns"><label class="t20tk-ms-field" data-tooltip="Atlas de Arton: o lugar vale para magias e descanso nesta cena">Lugar da cena <select name="lugar"><option value="">Comum</option>${Object.entries(PLACES).map(([k, x]) => `<option value="${k}" ${sel(k, currentPlace())}>${escapeHtml(x.label)}</option>`).join('')}</select></label>${currentPlace() === 'vectora' ? `<button type="button" class="t20tk-ui-button" data-action="vectora" data-tooltip="Encontro do dia, incursões, torneio e audiência (Uma Visita a Vectora)">${ico('map')}Visita a Vectora</button>` : ''}</div>

@@ -11,6 +11,7 @@
   --t20-bg-canvas: color-mix(in srgb, var(--t20-bg-surface-alt) 55%, transparent);
   --t20-bg-interactive: color-mix(in srgb, var(--t20-text-primary) 10%, transparent);
   --t20-accent-hover: color-mix(in srgb, var(--t20-accent) 78%, var(--t20-text-primary));
+  --t20-pm: light-dark(#1a4f96, #9ccaff); /* Figma recurso/pm: PM sempre azul, em qualquer paleta */
   --t20-focus-ring: var(--t20-text-primary); /* A2: anel em text/primary (antes accent, que sumia no botão primário) */
 }
 .t20tk-shell, .t20tk-ficha, :is(.chat-message, .t20tk-chat) { --t20-bg-window: light-dark(#f7eef1, #1f0c18); --t20-bg-surface: light-dark(#efd9e0, #451a2e); --t20-bg-surface-alt: light-dark(#e2c5cf, #53283c); --t20-bg-selected: light-dark(#b9bcc6, #4f485c); --t20-text-primary: light-dark(#27111a, #f1e4ea); --t20-text-secondary: light-dark(#67515a, #af9aa3); --t20-text-on-accent: light-dark(#ffffff, #1f0c18); --t20-border-subtle: light-dark(#d4c8cc, #43313c); --t20-border-strong: light-dark(#89797f, #806f79); --t20-accent: light-dark(#0e5f74, #6ed8ed); --t20-accent-soft: light-dark(#d2d7dd, #2c2d3a); --t20-success: light-dark(#256242, #81cfa6); --t20-warning: light-dark(#7b4714, #eab27b); --t20-error: light-dark(#a12132, #eca2ac); --t20-gold: light-dark(#6b540f, #ebcc70); }
@@ -51,7 +52,7 @@
 .t20tk-appearance button { display: flex; align-items: center; gap: var(--t20-space-3); width: 100%; min-height: 36px; height: auto; margin: 0; padding: var(--t20-space-2) var(--t20-space-3); font-family: var(--t20-font-ui); font-size: var(--t20-fs-md); line-height: 1.2; text-align: left; color: var(--t20-text-primary); background: var(--t20-bg-surface); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); box-shadow: none; text-shadow: none; cursor: pointer; }
 .t20tk-ap-modes button { justify-content: center; }
 .t20tk-appearance button:hover { border-color: var(--t20-border-strong); }
-.t20tk-appearance button[aria-pressed="true"] { background: var(--t20-bg-selected); border-color: var(--t20-accent); box-shadow: inset 3px 0 0 var(--t20-accent); font-weight: 700; }
+.t20tk-appearance button[aria-pressed="true"] { --t20-text-secondary: var(--t20-text-primary); background: var(--t20-bg-selected); border-color: var(--t20-accent); box-shadow: inset 3px 0 0 var(--t20-accent); font-weight: 700; }
 .t20tk-ap-swatch { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 9px); height: 22px; border-radius: var(--t20-radius-xs); overflow: hidden; border: 1px solid var(--t20-border-subtle); }
 .t20tk-ap-swatch i { display: block; }
 .t20tk-ap-name { min-width: 0; overflow-wrap: anywhere; }
@@ -93,7 +94,7 @@
 .t20tk-ap-thumb { position: relative; display: grid; place-items: center; overflow: hidden; width: 100%; height: 48px; border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius-s); background: var(--t20-bg-window); color: var(--t20-text-primary); }
 .t20tk-ap-drawing:hover .t20tk-ap-thumb { border-color: var(--t20-border-strong); }
 .t20tk-appearance .t20tk-ap-drawing[aria-pressed="true"] { background: none; box-shadow: none; }
-.t20tk-ap-drawing[aria-pressed="true"] .t20tk-ap-thumb { border-color: var(--t20-accent); background: var(--t20-bg-selected); box-shadow: 0 0 0 1px var(--t20-accent); }
+.t20tk-ap-drawing[aria-pressed="true"] .t20tk-ap-thumb { --t20-text-secondary: var(--t20-text-primary); border-color: var(--t20-accent); background: var(--t20-bg-selected); box-shadow: 0 0 0 1px var(--t20-accent); }
 
 /* Cabeçalho das janelas e da ficha (ui/cabecalho.js): desenho pintado com o destaque, ou imagem do jogador com véu.
  * Cada SVG é a máscara de um desenho de 1202 × 128, encostado à direita. */
@@ -162,7 +163,7 @@
 .t20tk-pa-preview small { margin-left: auto; font-size: var(--t20-fs-md); color: var(--t20-text-secondary); }
 .t20tk-pa-btns span { padding: var(--t20-space-3) var(--t20-space-4); border: 1px solid var(--t20-border-strong); border-radius: var(--t20-radius-s); background: var(--t20-bg-window); font-weight: 700; line-height: 1.2; }
 .t20tk-pa-btns .is-primary { border-color: var(--t20-accent); background: var(--t20-accent); color: var(--t20-text-on-accent); }
-.t20tk-pa-btns .is-on { border-color: var(--t20-accent); background: var(--t20-bg-selected); }
+.t20tk-pa-btns .is-on { --t20-text-secondary: var(--t20-text-primary); border-color: var(--t20-accent); background: var(--t20-bg-selected); }
 .t20tk-pa-ok { display: flex; align-items: center; gap: var(--t20-space-3); margin: var(--t20-space-5) 0 0; color: var(--t20-success); }
 .t20tk-pa-ok .t20tk-ico { flex: 0 0 auto; width: 16px; height: 16px; }
 .t20tk-pa-note { margin: var(--t20-space-4) 0 0; font-size: var(--t20-fs-xs); color: var(--t20-text-secondary); }

@@ -39,7 +39,7 @@ const br = n => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 
 export class ViagemApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
-    id: ID, classes: ['t20tk-app', 't20tk-viagem-app'], tag: 'section',
+    id: ID, classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-viagem-app'], tag: 'section',
     window: { title: 'Viagem e perigos', icon: 'fa-solid fa-map', resizable: true }, position: { width: 1200, height: 840 },
     actions: {
       openTab: ViagemApp.#onTab, list: ViagemApp.#onList, pick: ViagemApp.#onPick, allSkills: ViagemApp.#onAll, roll: ViagemApp.#onRoll,

@@ -299,10 +299,12 @@ export function basesBatch(context) {
       assert.lengthOf(RR.waitingRolls(), 0);
     });
 
-    it('janela: visão geral, cômodos, mobílias e, à parte, nova base', async () => {
+    it('janela: cômodos com residentes e efeitos, mobílias e, à parte, nova base', async () => {
       const r = await A.runOp('create', { name: '[Teste] Janela', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
       const app = await openApp(() => game.t20Toolkit.bases.open({ actor: nobre, baseId: r.baseId }), { selector: '.t20tk-bases' });
-      assert.ok(app.element.querySelector('.t20tk-metric'));
+      assert.equal(app.ui.view, 'comodos', 'abre nos cômodos');
+      assert.ok(app.element.querySelector('.t20tk-gr-side [data-action="moveOut"]'), 'quem mora na base fica no painel');
+      assert.ok(app.element.querySelector('[data-action="reform"]'), 'entre aventuras na mesma aba');
       for (const view of ['mobilias', 'comodos']) {
         app.element.querySelector(`[data-action="view"][data-view="${view}"]`).click();
         await wait(200);

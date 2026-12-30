@@ -140,7 +140,16 @@ export class BuscadorApp extends ApplicationV2 {
 
   /* ---------- render ---------- */
 
+  /** Painel nunca vazio: sem escolha, abre na primeira magia da lista (a ordem é a dos grupos). */
+  #pickFirst() {
+    if (this.filters.selected) return;
+    const rows = this.filtered();
+    const first = (this.actor ? GROUPS.map(g => rows.find(r => r.status === g.status)).find(Boolean) : rows[0]) ?? null;
+    this.filters.selected = first?.spell.uuid ?? null;
+  }
+
   async _renderHTML() {
+    this.#pickFirst();
     const who = this.actor ? (this.ctx.classes.map(c => `${escapeHtml(c.name)} ${c.level}`).join(' / ') || 'sem classe') : '';
     return toolFrame({
       tool: 'buscador', extra: 't20tk-cn', actor: this.actor, who,
@@ -175,6 +184,7 @@ export class BuscadorApp extends ApplicationV2 {
 
   _onRender() {
     const root = this.element;
+    if (this.filters.selected && !this.details.has(this.filters.selected)) this.#showDetail(this.filters.selected);
     bindRoleButtons(this);
     root.querySelector('[data-region="profile"]')?.addEventListener('toggle', ev => { this.filters.profileOpen = ev.target.open; });
     bindSpellFilterPanel(root, this.filters, kind => (kind === 'query' ? this.#updateResults() : this.render({ filtersOnly: true })));
@@ -405,10 +415,15 @@ export class BuscadorApp extends ApplicationV2 {
       r.classList.toggle('is-selected', on);
       r.setAttribute('aria-pressed', String(on));
     });
-    const detail = this.element.querySelector('[data-region="detail"]');
-    detail.innerHTML = this.#renderDetail();
+    await this.#showDetail(uuid);
+  }
+
+  /** Painel da magia: o que já se sabe na hora, e o resto quando o compêndio responder. */
+  async #showDetail(uuid) {
+    const put = () => { const el = this.element?.querySelector('[data-region="detail"]'); if (el && this.filters.selected === uuid) el.innerHTML = this.#renderDetail(); };
+    put();
     await this.#loadDetail(uuid);
-    if (this.filters.selected === uuid) detail.innerHTML = this.#renderDetail();
+    put();
   }
 
   static async #onAdd(event, target) {
