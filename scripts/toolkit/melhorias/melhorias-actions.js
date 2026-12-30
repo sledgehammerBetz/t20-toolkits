@@ -21,6 +21,7 @@ import { installAcessorios, isEquipped as equipped } from './acessorios.js';
 import { installEncantosChat, storedSpell, storeSpell, clearStored } from './encantos-chat.js';
 import { escapeHtml, hasPower } from '../core/t20.js';
 import { isActiveGM } from '../core/socket.js';
+import { serialQueue } from '../core/util.js';
 import { hookName } from '../core/events-rules.js';
 import { getTableRules } from '../core/table-rules.js';
 import { forgeCategory, currentUpgrades, forgeProblems, CATEGORIES, MATERIALS } from '../fabricacao/forja-rules.js';
@@ -277,9 +278,17 @@ export async function syncMaterialItem(item) {
   return true;
 }
 
-/** Refaz os efeitos dos encantos do item (no item e, se transfere, no personagem). Devolve quantos criou. */
+/**
+ * Refaz os efeitos dos encantos do item (no item e, se transfere, no personagem). Devolve quantos criou.
+ * Uma vez por item de cada vez: duas ao mesmo tempo (criar e já trocar um encanto) deixavam o efeito em dobro.
+ */
 export async function syncEnchantEffects(item) {
   if (!item?.isOwner || !forgeCategory(item)) return 0;
+  return syncing(item.uuid, () => syncNow(item));
+}
+const syncing = serialQueue();
+async function syncNow(item) {
+  if (item.actor ? !item.actor.items.has(item.id) : item.id && !item.pack && !game.items.has(item.id)) return 0; // apagado enquanto esperava
   const want = wantedEnchantChanges(item);
   const cat = forgeCategory(item);
   const names = automatedNames(item, cat).join(', ');

@@ -74,7 +74,7 @@ export class MestreApp extends ApplicationV2 {
     position: { width: 1180, height: 820 },
     actions: {
       t20nav: onNavigate, theme: onTheme,
-      filter: MestreApp.#onFilter, tab: MestreApp.#onTab, selectAll: MestreApp.#onSelectAll, selectNone: MestreApp.#onSelectNone, selectCanvas: MestreApp.#onSelectCanvas,
+      filter: MestreApp.#onFilter, openTab: MestreApp.#onTab, selectAll: MestreApp.#onSelectAll, selectNone: MestreApp.#onSelectNone, selectCanvas: MestreApp.#onSelectCanvas,
       openRow: MestreApp.#onOpenRow, batch: MestreApp.#onBatch, condition: MestreApp.#onCondition, test: MestreApp.#onTest,
       endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
       runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
@@ -149,7 +149,7 @@ export class MestreApp extends ApplicationV2 {
 
     // Pedidos dos jogadores e "Mais ferramentas" ficam em cima das abas; o resto só aparece na aba dele.
     const tools = `<section class="t20tk-ms-sect" data-ms="ferramentas"><button type="button" class="t20tk-ui-button t20tk-ms-tools" data-action="tools" data-tooltip="Clima, viagem, arena, navios, reações, perigos próprios, organizações e outras regras de uso raro">${ico('gear')}Mais ferramentas</button><div class="t20tk-ms-more"><button type="button" class="t20tk-ui-button" data-action="gmTool" data-tool="loja">${ico('store')}Loja</button><button type="button" class="t20tk-ui-button" data-action="gmTool" data-tool="homebrew">${ico('hammer')}Homebrew</button><button type="button" class="t20tk-ui-button" data-action="gmTool" data-tool="regras">${ico('sliders')}Regras da mesa</button></div></section>`;
-    const tabs = `<div class="t20tk-ms-tabs" role="group" aria-label="Ferramentas do painel">${TABS.map(([k, label]) => `<button type="button" class="t20tk-ms-chip" data-action="tab" data-tab="${k}" aria-pressed="${this.ui.aba === k}">${label}</button>`).join('')}</div>`;
+    const tabs = `<div class="t20tk-ms-tabs" role="group" aria-label="Ferramentas do painel">${TABS.map(([k, label]) => `<button type="button" class="t20tk-ms-chip" data-action="openTab" data-tab="${k}" aria-pressed="${this.ui.aba === k}">${label}</button>`).join('')}</div>`;
     const sceneHTML = () => `
       <section class="t20tk-ms-sect" data-ms="ritmo"><h4 class="t20tk-gr-sidehead">${ico('clock')}Ritmo · ${escapeHtml(clockText(c))}</h4>
         <div class="t20tk-ms-btns">

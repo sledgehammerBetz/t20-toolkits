@@ -203,6 +203,7 @@ export function mestreBatch(context) {
       const E = await tk('perigos/estendido-actions.js');
       const message = await E.startExtended([ana.uuid], { title: 'Travessia', cd: 1, need: 2, skills: ['sobr'], step: 50, damage: '1', maxFails: 2 });
       const send = total => socket.gmCall('mestre.estendido', { messageId: message.id, uuid: ana.uuid, key: 'sobr', total });
+      await ana.update({ 'system.attributes.pv.value': 10, 'system.attributes.pv.temp': 0 });
       const pv = Number(ana.system.attributes.pv.value);
       assert.isTrue((await send(10)).passed, 'CD 1');
       assert.isFalse((await send(10)).passed, 'CD 51');
@@ -285,12 +286,24 @@ export function mestreBatch(context) {
         assert.isFalse(app.element.querySelector('[data-action="batch"][data-mode="dano"]').disabled);
         const parts = () => [...app.element.querySelectorAll('[data-ms]')].map(s => s.dataset.ms);
         assert.include(parts(), 'lote');
-        app.element.querySelector('[data-action="tab"][data-tab="perigos"]').click();
+        app.element.querySelector('[data-action="openTab"][data-tab="perigos"]').click();
         await waitFor(() => parts().includes('perigos') && !parts().includes('lote'), { what: 'a aba Perigos' });
-        app.element.querySelector('[data-action="tab"][data-tab="preparacao"]').click();
+        app.element.querySelector('[data-action="openTab"][data-tab="preparacao"]').click();
         await waitFor(() => parts().includes('nomes') && parts().includes('tabelas'), { what: 'a aba Preparação' });
         assert.strictEqual(app.selected.size, rows.length, 'trocar de aba não desmarca ninguém');
       } finally { await app.close(); }
+    });
+
+    it('Viagem e Diário: clicar numa aba troca a aba', async () => {
+      for (const [tool, tab] of [['viagem', 'acampamento'], ['diario', 'pessoas']]) {
+        const app = await openApp(() => game.t20Toolkit[tool].open());
+        try {
+          const button = () => app.element.querySelector(`[role="tab"][data-tab="${tab}"]`);
+          assert.notEqual(button().dataset.action, 'tab', '"tab" é ação reservada do Foundry e nunca chega à janela');
+          button().click();
+          await waitFor(() => button()?.getAttribute('aria-selected') === 'true' || button()?.getAttribute('aria-pressed') === 'true', { what: `a aba ${tab} de ${tool}` });
+        } finally { await app.close(); }
+      }
     });
 
     it('botões na ficha: só o que o personagem usa, sem duplicar, em janela própria', async () => {

@@ -42,7 +42,7 @@ export class DominiosApp extends ApplicationV2 {
     window: { title: 'Domínio', icon: 'fa-solid fa-chess-king', resizable: true },
     position: { width: 1020, height: 840 },
     actions: {
-      tab: DominiosApp.#onTab,
+      openTab: DominiosApp.#onTab, // "tab" é uma ação reservada do Foundry e não chega aqui
       lot: DominiosApp.#onLot,
       filter: DominiosApp.#onFilter,
       pickAct: DominiosApp.#onPickAct,
@@ -140,7 +140,7 @@ export class DominiosApp extends ApplicationV2 {
     const view = !d ? this.#viewNew()
       : !this.#mine(d) ? this.#viewGuest(d)
         : ({ turno: () => this.#viewTurn(d), construcoes: () => this.#viewBuild(d), mistico: () => this.#viewBuild(d), tropas: () => this.#viewTroops(d), batalhas: () => this.#viewBattles(d) })[this.ui.tab]();
-    const tabButton = t => `<button type="button" role="tab" data-action="tab" data-tab="${t.id}" data-uuid="${escapeHtml(t.to)}" aria-pressed="${!!d && this.ui.tab === t.id}">${ico(t.ico)}${t.label}</button>`;
+    const tabButton = t => `<button type="button" role="tab" data-action="openTab" data-tab="${t.id}" data-uuid="${escapeHtml(t.to)}" aria-pressed="${!!d && this.ui.tab === t.id}">${ico(t.ico)}${t.label}</button>`;
     return toolFrame({
       tool: 'dominios', extra: `t20tk-eng t20tk-negocios t20tk-dominios t20tk-mx t20tk-cn${d ? ` t20tk-dm-${this.ui.tab}` : ''}`, actor: d ? this.actor : false, place: placeHead(this.place, { editable: !!d && this.#mine(d) }), buttons: importButton(),
       eyebrow: !d ? (this.draft ? 'Novo domínio' : 'Domínios') : d.mystic ? 'Domínio místico' : 'Domínio', title: view.title, subtitle: d ? '' : escapeHtml(view.subtitle), chips: view.chips ?? [], stats: view.stats ?? []

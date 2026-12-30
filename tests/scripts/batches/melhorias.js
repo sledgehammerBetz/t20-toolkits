@@ -124,7 +124,7 @@ export function melhoriasBatch(context) {
       assert.deepEqual(s.actor.map(c => [c.key, c.value]).slice(0, 2), [['system.attributes.defesa.bonus', '4'], ['system.tracos.resistencias.dano.value', '2']]);
       assert.equal(s.actor.filter(c => c.value === '10').length, 4, 'Opaco: RD 10 de ácido, eletricidade, fogo e frio');
       assert.equal(M.enchantChanges('pesada', ['invulnerable']).actor[0].value, '5', 'Invulnerável: RD 5 em armadura');
-      assert.deepEqual(M.enchantChanges('arma', ['formidable', 'energy']).use.map(c => c.value), ['4', '2'], 'Energética: ataque +4; dano +2 da Formidável');
+      assert.deepEqual(M.enchantChanges('arma', ['formidable', 'energy']).use.map(c => c.value), ['4', '2', '20', 'essencia'], 'Energética: ataque +4; dano +2 da Formidável, todo ele de essência');
       assert.deepEqual(M.materialChanges('arma', 'mithril').use.map(c => [c.key, c.value]), [['criticoM', '-1']], 'Mitral: margem +1 (p. 167)');
       assert.equal(M.materialChanges('pesada', 'adamant').actor[0].value, '5', 'Adamante: RD 5 em armadura pesada (p. 166)');
       assert.equal(M.materialChanges('escudo', 'everlasting-ice').actor[0].value, '5', 'Gelo eterno: redução de fogo 5 no escudo');
@@ -193,7 +193,7 @@ export function melhoriasBatch(context) {
       const [eso] = await addItems(smith, [game.items.fromCompendium(wand)]);
       await eso.update({ 'system.enableAutoUpgrades': true, 'system.upgrades.melhoria1': 'specialmaterial', 'system.upgrades.material': 'mithril' });
       await waitFor(() => eso.effects.some(e => e.flags?.['t20-toolkit']?.encantos === 'opcao-mitral'), { what: 'a opção do Mitral no esotérico' });
-      const fx = eso.effects.find(e => e.flags['t20-toolkit'].encantos === 'opcao-mitral');
+      const fx = eso.effects.find(e => e.flags?.['t20-toolkit']?.encantos === 'opcao-mitral');
       assert.include(fx.flags.tormenta20, { onuse: true, spell: true, custo: '2' });
       await eso.update({ 'system.upgrades.melhoria1': '', 'system.upgrades.material': '' });
       await waitFor(() => !eso.effects.some(e => e.flags?.['t20-toolkit']?.encantos?.startsWith?.('opcao-')), { what: 'tirar a opção' });
@@ -377,7 +377,7 @@ export function melhoriasBatch(context) {
 
     it('Estígio: só com 0 PV ou menos, gasta 5 PM, deixa com 1 PV e vale uma vez por cena', async () => {
       const AT = await tk('melhorias/ativacoes.js');
-      const actor = await makeActor('Estígio', {});
+      const actor = await makeActor('Estígio', { items: [classData('Guerreiro', 5)] });
       const [armor] = await addItems(actor, [{ name: 'Couro Estígio', type: 'equipamento', system: { tipo: 'leve', equipado: 1, enableAutoUpgrades: true, upgrades: { encanto1: 'bib-estigio' } } }]);
       await actor.update({ 'system.attributes.pm.value': 10, 'system.attributes.pv.value': 5 });
       assert.isFalse(await AT.activateEnchant(armor, 'bib-estigio'), 'ainda de pé');

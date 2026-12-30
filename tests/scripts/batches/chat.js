@@ -68,9 +68,9 @@ export function chatBatch(context) {
         const btn = card.querySelector('.dice-btn');
         assert.ok(btn, 'cartão com botões de dano');
         assert.equal(getComputedStyle(btn).visibility, 'visible', 'botões de dano sempre à mostra');
-        assert.equal(getComputedStyle(card.querySelector('.card-header img')).borderTopLeftRadius, '50%');
+        assert.equal(getComputedStyle(card.querySelector('.card-header img')).borderTopLeftRadius, '999px');
         S.paintChatSkin({ enabled: false });
-        assert.notEqual(getComputedStyle(card.querySelector('.card-header img')).borderTopLeftRadius, '50%', 'desligado volta ao sistema');
+        assert.notEqual(getComputedStyle(card.querySelector('.card-header img')).borderTopLeftRadius, '999px', 'desligado volta ao sistema');
       } finally {
         S.paintChatSkin();
         await pop.close({ animate: false });

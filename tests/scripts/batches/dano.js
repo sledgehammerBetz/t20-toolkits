@@ -2,7 +2,7 @@
  * Dano por acerto (RD, os dois tipos de imunidade, fortificação), durações variadas e os efeitos dos encantos, das
  * inovações e das maldições. Personagem com 100 PV.
  */
-import { makeActor, addItems, cleanup, tk, waitFor } from '../helpers.js';
+import { makeActor, addItems, cleanup, tk, wait, waitFor } from '../helpers.js';
 
 const MODULE_ID = 't20-toolkit';
 
@@ -15,7 +15,8 @@ export function danoBatch(context) {
     const pv = () => Number(ana.system.attributes.pv.value);
     const reset = () => ana.update({ 'system.attributes.pv.value': 100, 'system.attributes.pv.temp': 0 });
     const roll = f => new Roll(f, {}, { type: 'damage' }).evaluate();
-    const clear = () => ana.deleteEmbeddedDocuments('ActiveEffect', ana.effects.map(e => e.id));
+    // Cair e levantar mexem nas condições por conta própria: espera assentar antes de apagar o que sobrou.
+    const clear = async () => { await wait(400); await ana.deleteEmbeddedDocuments('ActiveEffect', ana.effects.map(e => e.id)); };
     const armor = async upgrades => {
       const [item] = await addItems(ana, [{ name: 'Peça de Teste', type: 'equipamento', system: { tipo: 'pesada', equipado: 1, equipado2: { slot: 1, type: 'body' }, enableAutoUpgrades: true, upgrades } }]);
       await M.syncEnchantEffects(item);
