@@ -36,7 +36,7 @@ Cada bateria cria seus personagens na pasta **Testes automáticos** e apaga tudo
 
 | Bateria | Personagem de exemplo | Regras |
 |---|---|---|
-| Buscador de Magias | Arcanista (Mago) 1 com Teurgista Místico; Mago 5 | 4 magias no 1º nível, 9 no 5º; Bola de Fogo fora; uma divina por círculo pelo Teurgista; magias de raça e de poderes fora da conta; Escriba Arcano soma; Conhecimento Mágico +2 |
+| Buscador de Magias | Arcanista (Mago) 1 com Teurgista Místico; Mago 5 | 4 magias no 1º nível, 9 no 5º; Bola de Fogo fora; uma divina por círculo pelo Teurgista; magias de raça e de poderes fora da conta; Escriba Arcano soma; Conhecimento Mágico +2; magia aprendida recebe o atributo-chave da classe (CD certa), botão que acerta as antigas e clique duplo sem repetir |
 | Buscas e filtros | Um Arcanista (Mago) 1 | Busca por palavras em qualquer ordem, nome primeiro, texto sem HTML; universais em Arcana e Divina; condições e cura das magias; livro na Loja e na Forja; categoria dos poderes; aviso das magias ocultas no Buscador; grupo recolhido na ficha |
 | Classificação e filtros de magia | — | tipo, execução, alcance, duração e resistência lidos da magia; função, elemento, condições, alvos e proteção pelo texto (sem confundir negação, remoção ou bônus contra condição com causar); aprimoramentos (custo na flag ou no nome, truque, descrição); filtros que se contradizem e critérios que dependem de aprimoramentos diferentes |
 | Grimório | Mago 3 com magias de várias origens | só magias do Mago contam (arcanas, divina do Teurgista, copiadas, fichas antigas); metade para baixo; um estudo por dia; item de grimório criado com o poder, lista de magias em dia, dano com RD 10, perda impede o estudo, recuperar, cópia do grimório de outro mago no Escriba |

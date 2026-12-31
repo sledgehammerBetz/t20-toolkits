@@ -471,6 +471,7 @@ export function grupoBatch(context) {
         app.ui.stepUser = '';
         await app.render();
         assert.ok(app.element.querySelector('[name="stepUser"]'), 'sem a escolha de quem rola');
+        await new Promise(done => { setTimeout(done, 600); }); // clique seguido no mesmo botão conta como clique duplo (single, ui/frame.js)
         app.element.querySelector('[data-action="rollTreasure"]').click();
         await waitFor(() => app.element.querySelector('[data-action="rollStep"]'), { what: 'o botão Rolar do passo a passo' });
         await clickAndRender(app, '[data-action="cancelSteps"]');

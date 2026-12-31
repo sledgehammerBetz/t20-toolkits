@@ -4,7 +4,7 @@
  * da cena e o celebrante). Lateral: custo, limite de pessoas, dobro (Mestre Celebrante, Catedral), itens e Celebrar.
  */
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { watchActor } from '../ui/live-refresh.js';
@@ -26,7 +26,7 @@ export class MissasApp extends ApplicationV2 {
       toggleMissa: MissasApp.#onToggleMissa,
       togglePerson: MissasApp.#onTogglePerson,
       allPeople: MissasApp.#onAllPeople,
-      celebrate: MissasApp.#onCelebrate,
+      celebrate: single(MissasApp.#onCelebrate),
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: MissasApp.#onOpenSheet

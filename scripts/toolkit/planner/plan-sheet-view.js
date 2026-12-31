@@ -12,7 +12,7 @@ import { TIERS } from '../momentos/momentos-rules.js';
 import { gainsAt, buildTimeline, evaluatePower, missingParts, powerForPart } from './planner-rules.js';
 import { parseAttribute } from '../core/prerequisites.js';
 import { viaSlots } from './cross-class.js';
-import { aumentoAttr, aumentoBloqueio, levelUnmet, tierOf } from './level-view.js';
+import { aumentoAttr, aumentoBloqueio, levelUnmet, plannedAt, repeatedPicks, tierOf } from './level-view.js';
 import { planFlag, draftUpdate, flushDraft } from './plan-draft.js';
 import { readCreation, raceInfo, baseAttributes, racialAttributes, otherAttributes, powerFloors, finalAttributes } from './creation-view.js';
 import { best, planDiff, projectPlan, trailLanes } from './plan-sheet-rules.js';
@@ -39,12 +39,12 @@ export function sheetRows(app) {
       return { ...r, cls: h?.cls ?? null, classLevel: h?.classLevel ?? null, chips, given: h?.cls ? gainsAt(h.cls, h.classLevel ?? r.level).gains.filter(g => g.kind === 'ability').map(g => g.item) : [] };
     }
     if (!r.cls) return { ...r, chips: [{ name: r.level === 1 ? 'Criar personagem' : 'Escolher classe', state: 'open', icon: 'plus' }], given: [] };
-    const entry = c.plan[r.level] ?? {}, unmet = new Map(levelUnmet(app, r.level).map(u => [u.gain.id, u.parts]));
+    const entry = c.plan[r.level] ?? {}, unmet = new Map(levelUnmet(app, r.level).map(u => [u.gain.id, u.parts])), again = new Map(repeatedPicks(app, r.level).map(x => [x.gain, x.where]));
     const gains = gainsAt(r.cls, r.classLevel).gains, slots = [...gains.filter(g => ['power', 'path'].includes(g.kind)), ...viaSlots(app, r.level, r, entry)];
     const chips = slots.map(g => {
       const p = app.index.powerByUuid.get(entry.picks?.[g.id]);
       if (!p) return { name: g.kind === 'path' ? g.label ?? 'Escolher caminho' : 'Escolher poder', state: 'open', icon: 'plus', gain: g.id, kind: g.kind };
-      return { name: shortPower(p.name), power: p, state: unmet.has(g.id) ? 'unmet' : 'plan', icon: unmet.has(g.id) ? 'alert' : ATTR_ICO[aumentoAttr(p.name)] ?? 'star', gain: g.id, kind: g.kind, missing: unmet.get(g.id) ?? [] };
+      return { name: shortPower(p.name), power: p, state: unmet.has(g.id) || again.has(g.id) ? 'unmet' : 'plan', icon: unmet.has(g.id) || again.has(g.id) ? 'alert' : ATTR_ICO[aumentoAttr(p.name)] ?? 'star', gain: g.id, kind: g.kind, missing: unmet.get(g.id) ?? [], repeated: again.get(g.id) ?? '' };
     });
     return { ...r, chips, given: gains.filter(g => g.kind === 'ability').map(g => g.item) };
   });
@@ -52,11 +52,11 @@ export function sheetRows(app) {
 
 /* ---------- Lista e Trilha ---------- */
 
-const chipHTML = (row, c, tag = '') => `<button type="button" class="t20tk-ps-chip" data-state="${c.state}" data-action="psSlot" data-level="${row.level}"${c.gain ? ` data-gain="${escapeHtml(c.gain)}" data-kind="${c.kind}"` : ''} title="${escapeHtml(c.missing?.length ? `Falta: ${c.missing.join(', ')}` : `Abrir o ${row.level}º nível`)}"${tag}>${ico(c.icon)}<span>${escapeHtml(c.name)}</span></button>`;
+const chipHTML = (row, c, tag = '') => `<button type="button" class="t20tk-ps-chip" data-state="${c.state}" data-action="psSlot" data-level="${row.level}"${c.gain ? ` data-gain="${escapeHtml(c.gain)}" data-kind="${c.kind}"` : ''} title="${escapeHtml(c.repeated ? `Repetido: já está ${c.repeated}` : c.missing?.length ? `Falta: ${c.missing.join(', ')}` : `Abrir o ${row.level}º nível`)}"${tag}>${ico(c.icon)}<span>${escapeHtml(c.name)}</span></button>`;
 
 function listHTML(app, rows, only) {
   const row = r => `<li data-level="${r.level}"${r.level === app.ctxData.current + 1 ? ' class="is-next"' : ''}><button type="button" class="t20tk-ps-num" data-action="pickLevel" data-level="${r.level}" data-state="${r.done ? 'done' : r.chips.some(c => c.state !== 'plan') ? 'miss' : 'plan'}" aria-label="Abrir o nível ${r.level}">${r.level}</button>
-      <span class="t20tk-ps-line">${r.chips.map(c => chipHTML(r, c)).join('')}${r.chips.filter(c => c.state === 'unmet').map(c => `<button type="button" class="t20tk-ps-path" data-action="psPath" data-level="${r.level}" data-power="${escapeHtml(c.power.uuid)}">${ico('link')}Ver caminho</button>`).join('')}${r.given.map(g => `<span class="t20tk-ps-given">${ico('swords')}${escapeHtml(g)}</span>`).join('')}${!r.chips.length && !r.given.length ? '<span class="t20tk-ps-given">só o nível</span>' : ''}</span></li>`;
+      <span class="t20tk-ps-line">${r.chips.map(c => chipHTML(r, c)).join('')}${r.chips.filter(c => c.missing?.length).map(c => `<button type="button" class="t20tk-ps-path" data-action="psPath" data-level="${r.level}" data-power="${escapeHtml(c.power.uuid)}">${ico('link')}Ver caminho</button>`).join('')}${r.given.map(g => `<span class="t20tk-ps-given">${ico('swords')}${escapeHtml(g)}</span>`).join('')}${!r.chips.length && !r.given.length ? '<span class="t20tk-ps-given">só o nível</span>' : ''}</span></li>`;
   return `<div class="t20tk-ps-list">${TIERS.map(t => {
     const list = rows.filter(r => r.level >= t.from && r.level <= t.to && (!only || r.chips.some(c => ['open', 'unmet', 'loose'].includes(c.state))));
     return list.length ? `<section class="t20tk-ps-tier" aria-label="${t.label}"><span class="t20tk-ribbon" aria-hidden="true">${t.label}</span><ol>${list.map(row).join('')}</ol></section>` : '';
@@ -288,7 +288,8 @@ export function tracePath(app, power, level) {
       if (m) {
         const up = app.index.powers.find(q => aumentoAttr(q.name) === m.attr);
         for (let n = (Number(ctx.attributes[m.attr]) || 0) + (attrsDone[m.attr] ?? 0); up && n < m.min; n++) { put(up); attrsDone[m.attr] = (attrsDone[m.attr] ?? 0) + 1; }
-      } else if (dep) { walk(dep); if (!steps.some(s => s.power.uuid === dep.uuid)) put(dep); } else notes.push(`Falta cumprir por fora do plano: ${x.text}.`);
+      } else if (dep && plannedAt(app, dep)) notes.push(`${dep.name} já está no plano, no ${plannedAt(app, dep)}º nível: precisa vir antes do ${level}º.`);
+      else if (dep) { walk(dep); if (!steps.some(s => s.power.uuid === dep.uuid)) put(dep); } else notes.push(`Falta cumprir por fora do plano: ${x.text}.`);
     }
   };
   walk(power);
@@ -316,9 +317,11 @@ async function openPath(app, target) {
   }
   const t = tracePath(app, power, level);
   const row = c.timeline.find(r => r.level === level), taken = Object.values(c.plan[level]?.picks ?? {}).includes(power.uuid);
-  const slot = taken ? null : gainsAt(row.cls, row.classLevel).gains.find(g => g.kind === 'power' && !c.plan[level]?.picks?.[g.id]);
+  const dup = taken ? 0 : plannedAt(app, power, level);
+  if (dup) t.notes.push(`${power.name} já está no plano, no ${dup}º nível.`);
+  const slot = taken || dup ? null : gainsAt(row.cls, row.classLevel).gains.find(g => g.kind === 'power' && !c.plan[level]?.picks?.[g.id]);
   const all = [...t.steps, ...(slot ? [{ level, gain: slot.id, power }] : [])];
-  if (!taken && !slot) t.notes.push(`O ${level}º nível não tem vaga de poder livre para ${power.name}.`);
+  if (!taken && !dup && !slot) t.notes.push(`O ${level}º nível não tem vaga de poder livre para ${power.name}.`);
   const ok = await toolkitDialog().confirm({
     window: { title: `Caminho até ${power.name}` }, rejectClose: false,
     content: `<ol class="t20tk-ps-steps">${[...t.steps, { level, power, goal: true }].map(s => `<li${s.goal ? ' class="is-goal"' : ''}><b>${s.level}</b>${escapeHtml(shortPower(s.power.name))}</li>`).join('')}</ol>${t.notes.map(n => `<p class="t20tk-bz-warn">${escapeHtml(n)}</p>`).join('')}${!t.steps.length && !t.notes.length ? `<p>${fixed ? 'Os pré-requisitos já estão cumpridos.' : 'Nenhum pré-requisito a cumprir antes.'}</p>` : ''}${all.length ? '<p>Pôr essas escolhas no plano? Só entram em vagas livres.</p>' : ''}`,
@@ -331,7 +334,7 @@ async function openPath(app, target) {
 /* ---------- exportar ---------- */
 
 export function planText(app) {
-  const c = app.ctxData, lines = sheetRows(app).map(r => `${String(r.level).padStart(2, ' ')}. ${r.cls ? `${r.cls} ${r.classLevel}: ` : ''}${[...r.chips.map(x => (x.state === 'open' ? `(${x.name.toLowerCase()})` : x.state === 'unmet' ? `${x.name} (falta ${x.missing.join(', ')})` : x.name)), ...r.given].join(', ') || 'só o nível'}${r.level === c.current ? '   <- hoje' : ''}`);
+  const c = app.ctxData, lines = sheetRows(app).map(r => `${String(r.level).padStart(2, ' ')}. ${r.cls ? `${r.cls} ${r.classLevel}: ` : ''}${[...r.chips.map(x => (x.state === 'open' ? `(${x.name.toLowerCase()})` : x.repeated ? `${x.name} (repetido: já está ${x.repeated})` : x.state === 'unmet' ? `${x.name} (falta ${x.missing.join(', ')})` : x.name)), ...r.given].join(', ') || 'só o nível'}${r.level === c.current ? '   <- hoje' : ''}`);
   return `${app.actor.name} · ${planName(app)}\n\n${lines.join('\n')}\n`;
 }
 

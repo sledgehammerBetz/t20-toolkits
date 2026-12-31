@@ -8,7 +8,7 @@ import { signed as sign } from '../core/util.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
 import { bookList, bookOptions } from '../core/books.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
 import { CATEGORIES, CATEGORY, SECTORS, buyUnitTC, settle, shopRates, lineAdjText, sellsSpells, filterShopSpells, filterShopGoods, SHOP_SORTS, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
@@ -58,12 +58,12 @@ export class LojaApp extends ApplicationV2 {
       spellSchool: LojaApp.#onSpellSchool,
       removeLine: LojaApp.#onRemoveLine,
       clearCart: LojaApp.#onClearCart,
-      barganha: LojaApp.#onBarganha,
-      perkTest: LojaApp.#onPerkTest,
-      checkout: LojaApp.#onCheckout,
+      barganha: single(LojaApp.#onBarganha),
+      perkTest: single(LojaApp.#onPerkTest),
+      checkout: single(LojaApp.#onCheckout),
       toggleStock: LojaApp.#onToggleStock,
-      removeStock: LojaApp.#onRemoveStock,
-      forgive: LojaApp.#onForgive,
+      removeStock: single(LojaApp.#onRemoveStock),
+      forgive: single(LojaApp.#onForgive),
       pickGood: LojaApp.#onPickGood,
       merchantImage: LojaApp.#onMerchantImage,
       t20nav: onNavigate,

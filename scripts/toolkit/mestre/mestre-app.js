@@ -6,7 +6,7 @@
  */
 import { escapeHtml } from '../core/t20.js';
 import { postCard } from '../ui/chat.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { clock, endScene, passDays } from '../core/events.js';
 import { sheetSkills } from '../core/sheet-skills.js';
@@ -75,13 +75,13 @@ export class MestreApp extends ApplicationV2 {
     actions: {
       t20nav: onNavigate, theme: onTheme,
       filter: MestreApp.#onFilter, openTab: MestreApp.#onTab, selectAll: MestreApp.#onSelectAll, selectNone: MestreApp.#onSelectNone, selectCanvas: MestreApp.#onSelectCanvas,
-      openRow: MestreApp.#onOpenRow, batch: MestreApp.#onBatch, condition: MestreApp.#onCondition, test: MestreApp.#onTest,
-      endScene: MestreApp.#onEndScene, rest: MestreApp.#onRest, passDays: MestreApp.#onPassDays,
-      runQueue: MestreApp.#onRunQueue, refuseQueue: MestreApp.#onRefuseQueue, runAll: MestreApp.#onRunAll,
-      hazard: MestreApp.#onHazard, endHazard: MestreApp.#onEndHazard, chase: MestreApp.#onChase, complex: MestreApp.#onComplex, dungeon: MestreApp.#onDungeon, strangeItems: MestreApp.#onStrangeItems, tools: MestreApp.#onTools, vectora: MestreApp.#onVectora, journey: MestreApp.#onJourney, extended: MestreApp.#onExtended,
-      adventure: MestreApp.#onAdventure, adventureChat: MestreApp.#onAdventureChat, cards: MestreApp.#onCards, battle: MestreApp.#onBattle, counter: MestreApp.#onCounter, counterStep: MestreApp.#onCounterStep, counterSession: MestreApp.#onCounterSession, table: MestreApp.#onTable, tableChat: MestreApp.#onTableChat, names: MestreApp.#onNames, rename: MestreApp.#onRename,
+      openRow: MestreApp.#onOpenRow, batch: single(MestreApp.#onBatch), condition: single(MestreApp.#onCondition), test: single(MestreApp.#onTest),
+      endScene: single(MestreApp.#onEndScene), rest: single(MestreApp.#onRest), passDays: single(MestreApp.#onPassDays),
+      runQueue: single(MestreApp.#onRunQueue), refuseQueue: single(MestreApp.#onRefuseQueue), runAll: single(MestreApp.#onRunAll),
+      hazard: single(MestreApp.#onHazard), endHazard: single(MestreApp.#onEndHazard), chase: single(MestreApp.#onChase), complex: single(MestreApp.#onComplex), dungeon: single(MestreApp.#onDungeon), strangeItems: single(MestreApp.#onStrangeItems), tools: single(MestreApp.#onTools), vectora: single(MestreApp.#onVectora), journey: single(MestreApp.#onJourney), extended: single(MestreApp.#onExtended),
+      adventure: MestreApp.#onAdventure, adventureChat: single(MestreApp.#onAdventureChat), cards: single(MestreApp.#onCards), battle: single(MestreApp.#onBattle), counter: single(MestreApp.#onCounter), counterStep: MestreApp.#onCounterStep, counterSession: single(MestreApp.#onCounterSession), table: MestreApp.#onTable, tableChat: single(MestreApp.#onTableChat), names: MestreApp.#onNames, rename: single(MestreApp.#onRename),
       gmTool: (event, target) => game.t20Toolkit[target.dataset.tool].open(),
-      undo: MestreApp.#onUndo, removeCond: MestreApp.#onRemoveCond
+      undo: single(MestreApp.#onUndo), removeCond: single(MestreApp.#onRemoveCond)
     }
   };
 

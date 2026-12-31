@@ -7,7 +7,7 @@
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hosted, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { KINDS } from '../grupo/tesouro-rules.js';
@@ -69,16 +69,16 @@ export class EncontrosApp extends ApplicationV2 {
       toggleBando: EncontrosApp.#onToggleBando,
       toggleRaca: EncontrosApp.#onToggleRaca,
       suggest: EncontrosApp.#onSuggest,
-      place: EncontrosApp.#onPlace,
-      treasure: EncontrosApp.#onTreasure,
-      resources: EncontrosApp.#onResources,
-      randomEncounter: EncontrosApp.#onRandom,
-      xp: EncontrosApp.#onXp,
-      save: EncontrosApp.#onSave,
+      place: single(EncontrosApp.#onPlace),
+      treasure: single(EncontrosApp.#onTreasure),
+      resources: single(EncontrosApp.#onResources),
+      randomEncounter: single(EncontrosApp.#onRandom),
+      xp: single(EncontrosApp.#onXp),
+      save: single(EncontrosApp.#onSave),
       clear: EncontrosApp.#onClear,
-      chat: EncontrosApp.#onChat,
+      chat: single(EncontrosApp.#onChat),
       load: EncontrosApp.#onLoad,
-      remove: EncontrosApp.#onRemoveSaved,
+      remove: single(EncontrosApp.#onRemoveSaved),
       reindex: EncontrosApp.#onReindex,
       clearFilters: EncontrosApp.#onClearFilters,
       openThreat: EncontrosApp.#onOpenThreat,

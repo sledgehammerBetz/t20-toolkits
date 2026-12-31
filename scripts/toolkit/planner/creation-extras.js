@@ -9,7 +9,7 @@
 import { escapeHtml, fold, SPELL_SCHOOLS } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { gainsAt } from './planner-rules.js';
-import { buildCasterProfiles, evaluateForProfile } from '../core/caster-rules.js';
+import { buildCasterProfiles, evaluateForProfile, spellKeyData } from '../core/caster-rules.js';
 import { weaponOptions, findGear } from './origin-items.js';
 import { startingSlots, startingMoney, classProficiencies, cartSummary, leftoverCoins, buyable } from './starting-gear.js';
 import { formatTC } from '../core/wallet.js';
@@ -35,6 +35,12 @@ export function gearSlotOptions(idx, slot) {
   if (slot.kind === 'armor') return slot.options.map(n => findGear(gear, n)).filter(Boolean);
   const g = findGear(gear, slot.item);
   return g ? [g] : [];
+}
+
+/** Escolha gravada na vaga, se ainda está entre as opções (rascunho antigo pode ter guardado uma arma mágica). */
+export function gearSlotPick(idx, cr, slot) {
+  const u = cr.gear?.slots?.[slot.id];
+  return u && gearSlotOptions(idx, slot).some(g => g.uuid === u) ? u : '';
 }
 
 /** Carrinho gravado: [{ u, n }]. */
@@ -91,7 +97,7 @@ export function extraIssues(idx, cr, age, push) {
   const cls = creationClass(idx, cr);
   if (cls && cr.seen?.gear) {
     for (const slot of startingSlots(cls.name)) {
-      if ((slot.kind === 'weapon' || slot.kind === 'armor') && !cr.gear?.slots?.[slot.id]) push('gear', slot.label.toLowerCase());
+      if ((slot.kind === 'weapon' || slot.kind === 'armor') && !gearSlotPick(idx, cr, slot)) push('gear', slot.label.toLowerCase());
     }
     const money = gearMoney(cr, age);
     if (money !== null && !cartSummary(cartLines(idx, cr), money).ok) push('gear', 'compras acima do dinheiro inicial');
@@ -231,7 +237,7 @@ export async function queueStartingGear(actor, idx, cr, age, queueFrom, rollMone
       if (g) queueFrom(g.uuid); else notes.push(slot.item);
       continue;
     }
-    const u = cr.gear?.slots?.[slot.id];
+    const u = gearSlotPick(idx, cr, slot);
     if (u) queueFrom(u);
   }
   let money = gearMoney(cr, age);
@@ -250,6 +256,6 @@ export function queueCreationSpells(idx, cr, queueFrom, moduleId) {
   const profile = creationSpellProfile(idx, cr);
   if (!profile) return { missing: 0, profile: null };
   const picks = (cr.spells?.picks ?? []).slice(0, profile.known);
-  for (const u of picks) queueFrom(u, { flags: { [moduleId]: { learnedBy: profile.id } } });
+  for (const u of picks) queueFrom(u, { ...spellKeyData(profile.key), flags: { [moduleId]: { learnedBy: profile.id } } });
   return { missing: Math.max(0, profile.known - picks.length), profile, schools: profile.schoolsRequired ? (cr.spells?.schools ?? []) : null };
 }

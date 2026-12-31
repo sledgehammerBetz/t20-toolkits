@@ -101,6 +101,37 @@ export function buscadorBatch(context) {
       await app.close();
     });
 
+    it('atributo-chave: lido do texto do poder, e a magia com outro atributo aparece para acertar', async () => {
+      const C = await tk('core/caster-rules.js');
+      assert.deepEqual(C.keysFromText('Sono(atributo-chave Carisma). Caso aprenda'), ['car']);
+      assert.deepEqual(C.keysFromText('(atributo-chave Intelig&ecirc;ncia ou Carisma, a sua escolha)'), ['int', 'car']);
+      assert.deepEqual(C.keysFromText('usar For&ccedil;a como atributo-chave de Intimida&ccedil;&atilde;o (em vez de Carisma)'), []);
+      assert.equal(C.bestKey(['int', 'car'], { int: 1, car: 4 }), 'car');
+      const feit = [{ id: 'arcanista', key: 'car' }];
+      const magia = o => ({ id: 'x', name: 'Bola de Fogo', learnedBy: 'arcanista', key: 'int', save: true, ...o });
+      assert.deepEqual(C.wrongKeySpells([magia()], feit), [{ id: 'x', name: 'Bola de Fogo', from: 'int', to: 'car' }]);
+      for (const ok of [{ key: 'car' }, { save: false }, { learnedBy: 'raca' }, { learnedBy: null }]) assert.lengthOf(C.wrongKeySpells([magia(ok)], feit), 0, JSON.stringify(ok));
+    });
+
+    it('Feiticeiro aprende pelo Buscador com a CD de Carisma; magia antiga errada é acertada pelo botão', async () => {
+      const f = await makeActor('Feiticeiro da CD', { attrs: { int: 1, car: 4 }, items: [classData('Arcanista', 5), itemData('Caminho do Arcanista: Feiticeiro')] });
+      const [old] = await addItems(f, [itemData('Sono', { type: 'magia', patch: { 'flags.t20-toolkit.learnedBy': 'arcanista', 'system.resistencia.atributo': 'int' } })]);
+      const app = await openApp(() => game.t20Toolkit.buscador.open({ actor: f }));
+      const fix = await waitFor(() => app.element.querySelector('[data-action="fixKeys"]'), { what: 'o aviso do atributo-chave' });
+      fix.click();
+      await waitFor(() => f.items.get(old.id).system.resistencia.atributo === 'car', { what: 'o atributo acertado' });
+      await waitFor(() => !app.element.querySelector('[data-action="fixKeys"]'), { what: 'o aviso sair' });
+      app.filters.query = 'Bola de Fogo';
+      await app.render();
+      const add = await waitFor(() => app.element.querySelector('[data-action="add"]'), { what: 'o botão Adicionar' });
+      add.click();
+      add.click();
+      const spell = await waitFor(() => f.items.find(i => i.name === 'Bola de Fogo'), { what: 'a magia na ficha' });
+      assert.equal(spell.system.resistencia.atributo, 'car');
+      assert.equal(f.items.filter(i => i.name === 'Bola de Fogo').length, 1, 'clique duplo adiciona uma vez');
+      await app.close();
+    });
+
     it('Escriba Arcano: a página tem uma linha por PM da magia na mesa', async () => {
       const app = await openApp(() => game.t20Toolkit.escriba.open({ actor: mago }));
       await waitFor(() => app.element.querySelector('.t20tk-ec-lines'), { what: 'a página' });

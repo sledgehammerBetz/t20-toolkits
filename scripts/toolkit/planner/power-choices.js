@@ -8,7 +8,7 @@
  * kind 'weapon'   uma arma do compêndio
  * `distinct`      poder repetível: cada cópia precisa de uma escolha diferente
  */
-import { fold, SPELL_SCHOOLS } from '../core/t20.js';
+import { fold, escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
 
 const BASIC_FAMILIARS = /^familiar (borboleta|cobra|coruja|corvo|falcao|gato|lagarto|morcego|rato|sapo)$/;
 /** Familiar de qualquer livro: básicos do Tormenta20 ("Familiar Gato") e de outros livros ("Aquin’ne (Familiar)"). */
@@ -70,4 +70,21 @@ export function powerChoiceLabel(spec, value, idx, labels = {}) {
 /** Variantes que só fazem sentido pela escolha do poder base (somem da lista de poderes). */
 export function isChoiceVariant(power, pool) {
   return Object.entries(POWER_CHOICES).some(([base, spec]) => spec.kind === 'variant' && !spec.keepVisible && spec.match(power.key) && (spec.hideAlways || pool.some(p => p.key === base)));
+}
+
+/**
+ * Grava a escolha no item do poder. O nome fica o do livro (pré-requisitos e outras ferramentas procuram por ele); a
+ * escolha vai na flag e no começo da descrição.
+ */
+export function writeChoice(data, choice, moduleId) {
+  foundry.utils.setProperty(data, `flags.${moduleId}.choice`, choice.value);
+  foundry.utils.setProperty(data, 'system.description.value', `<p><b>Escolha:</b> ${escapeHtml(choice.label)}</p>${foundry.utils.getProperty(data, 'system.description.value') ?? ''}`);
+  return data;
+}
+
+/** Menu da escolha interna, para as janelas de pergunta (criação e retreino). `taken`: valores já usados em outra cópia. */
+export function choiceSelect(power, name, idx, labels = {}, taken = new Set()) {
+  const spec = powerChoice(power), options = powerChoiceOptions(spec, idx, labels);
+  if (!options.length) return '';
+  return `<label class="t20tk-pl-field"><span>${escapeHtml(power.name)}: ${escapeHtml(spec.label.toLowerCase())}</span><select name="${escapeHtml(name)}"><option value="">Escolher depois</option>${options.map(o => `<option value="${escapeHtml(o.value)}"${spec.distinct && taken.has(o.value) ? ' disabled' : ''}>${escapeHtml(o.label)}</option>`).join('')}</select></label>`;
 }

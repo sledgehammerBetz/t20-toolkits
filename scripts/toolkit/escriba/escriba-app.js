@@ -8,14 +8,14 @@ import { watchActor, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
 import { SPELL_SCHOOLS, escapeHtml, fold, actorClasses, arcanistPaths, actorSpells, hasPower, trainedSkillMatching } from '../core/t20.js';
-import { buildCasterProfiles, applySpellPowers } from '../core/caster-rules.js';
+import { buildCasterProfiles, applySpellPowers, spellKeyData } from '../core/caster-rules.js';
 import { spellPowers } from '../core/caster-context.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
 import { getSpellIndex } from '../core/spell-index.js';
 import { copyCost, checkRequirements, canCopy, freeDivineCircles } from './escriba-rules.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
 import { coinsOf, totalTC, toTC, formatTC, pay } from '../core/wallet.js';
@@ -44,7 +44,7 @@ export class EscribaApp extends ApplicationV2 {
     window: { title: 'Escriba Arcano', icon: 'fa-solid fa-feather', resizable: true },
     position: { width: 860, height: 720 },
     actions: {
-      copy: EscribaApp.#onCopy,
+      copy: single(EscribaApp.#onCopy),
       pick: EscribaApp.#onPick,
       pickBook: EscribaApp.#onPickBook,
       switchView: EscribaApp.#onTab,
@@ -333,6 +333,7 @@ export class EscribaApp extends ApplicationV2 {
       if (!doc) throw new Error('Magia não encontrada no compêndio.');
       const data = game.items.fromCompendium(doc);
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.learnedBy`, 'escriba');
+      foundry.utils.mergeObject(data, spellKeyData(c.arc?.key ?? 'int'));
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.learnedFrom`, target.dataset.scroll ? 'pergaminho' : 'grimorio');
       await Promise.all([actor.createEmbeddedDocuments('Item', [data]), choice.pay && enough ? pay(actor, due) : null]);
       if (choice.advance && gm) await game.time.advance(cost.days * 86400);

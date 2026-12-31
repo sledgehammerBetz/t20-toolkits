@@ -8,13 +8,13 @@ import { enrichDescription } from '../ui/enrich.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
 import { SPELL_SCHOOLS, fold, escapeHtml, actorPowers } from '../core/t20.js';
-import { evaluateSpell, necromancerRatioOk, learnedByFor, CASTER_CLASSES } from '../core/caster-rules.js';
+import { evaluateSpell, necromancerRatioOk, learnedByFor, spellKeyData, wrongKeySpells, CASTER_CLASSES } from '../core/caster-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { readSchools, casterContext } from '../core/caster-context.js';
 import { refreshCompendiumIndex } from '../core/spell-index.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico, bindRoleButtons } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico, bindRoleButtons } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { t20Label, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox, typeIcon } from '../ui/escolas.js';
@@ -57,14 +57,15 @@ export class BuscadorApp extends ApplicationV2 {
     window: { title: 'Buscador de Magias', icon: 'fa-solid fa-book-open', resizable: true },
     position: { width: 1000, height: 720 },
     actions: {
-      add: BuscadorApp.#onAdd,
+      add: single(BuscadorApp.#onAdd),
       select: BuscadorApp.#onSelect,
       t20nav: onNavigate,
       theme: onTheme,
       showHidden: BuscadorApp.#onShowHidden,
-      saveSchools: BuscadorApp.#onSaveSchools,
+      saveSchools: single(BuscadorApp.#onSaveSchools),
       saveDuplo: BuscadorApp.#onSaveDuplo,
       reload: BuscadorApp.#onReload,
+      fixKeys: single(BuscadorApp.#onFixKeys),
       openSheet: BuscadorApp.#onOpenSheet
     }
   };
@@ -252,14 +253,28 @@ export class BuscadorApp extends ApplicationV2 {
       ? `<b>${cap.current}</b> de <b>${cap.allowed}</b> magias na ficha · ${cap.remaining > 0 ? `${cap.remaining} para escolher` : cap.remaining === 0 ? 'lista completa' : `${-cap.remaining} acima da regra`}`
       : `<b>${cap.current}</b> magias na ficha`;
     const extraText = cap.extra ? ` · inclui ${cap.extra} copiada${cap.extra > 1 ? 's' : ''} com Escriba Arcano` : '';
-    const open = this.filters.profileOpen ?? profiles.some(p => p.warnings.length || (p.schoolsRequired && !p.schools));
+    const open = this.filters.profileOpen ?? (profiles.some(p => p.warnings.length || (p.schoolsRequired && !p.schools)) || this.#wrongKeys().length > 0);
     const summary = profiles.map(p => `${escapeHtml(p.label)} ${p.level} · até ${p.maxCircle}º`).join(' / ');
     return `<details class="t20tk-disclosure t20tk-profile-box" data-region="profile" ${open ? 'open' : ''}>
       <summary><span class="t20tk-profile-sum"><b>${summary}</b><span class="t20tk-bz-capacity ${capClass}">${capText}</span></span></summary>
-      <div class="t20tk-disclosure-body"><section class="t20tk-bz-profiles">${cards}${this.#renderDuploPicker()}
+      <div class="t20tk-disclosure-body"><section class="t20tk-bz-profiles">${this.#renderKeyFix()}${cards}${this.#renderDuploPicker()}
         <div class="t20tk-bz-capacity ${capClass}">${extraText ? extraText.replace(/^ · /, '') + ' · ' : ''}<small>Poderes da classe (Conhecimento Mágico, Escriba Arcano etc.) somam no total; magias de raça e de ganhos extras de poderes não contam aqui.</small></div>
       </section></div>
     </details>`;
+  }
+
+  #wrongKeys() {
+    const { known, profiles } = this.ctx;
+    return wrongKeySpells(known.map(s => ({ id: s.id, name: s.name, learnedBy: s.learnedBy, key: s.item.system?.resistencia?.atributo ?? '', save: !!s.item.system?.resistencia?.txt })), profiles);
+  }
+
+  /** Aviso das magias com a CD calculada pelo atributo errado, com o botão que acerta. */
+  #renderKeyFix() {
+    const rows = this.actor?.isOwner ? this.#wrongKeys() : [];
+    if (!rows.length) return '';
+    const one = rows.length === 1, names = rows.slice(0, 4).map(r => escapeHtml(r.name)).join(', ') + (rows.length > 4 ? ` e mais ${rows.length - 4}` : '');
+    return `<div class="t20tk-bz-keyfix"><p class="t20tk-bz-warn">${one ? 'Uma magia usa' : `${rows.length} magias usam`} na CD um atributo que não é o da classe: ${names}.</p>
+      <button type="button" class="t20tk-ui-button" data-action="fixKeys">Usar o atributo-chave da classe</button></div>`;
   }
 
   /** Duplo Feérico (Atlas de Arton p. 472): de que classe é a habilidade de 1º nível (só Magias vira perfil). */
@@ -458,6 +473,8 @@ export class BuscadorApp extends ApplicationV2 {
       const at = Math.max(by.findIndex(r => r.status === 'allowed'), by.length === 1 ? 0 : -1);
       const learnedBy = at >= 0 ? learnedByFor(this.ctx.profiles[at]) : null;
       if (learnedBy) foundry.utils.setProperty(data, `flags.${MODULE_ID}.learnedBy`, learnedBy);
+      // A CD da magia usa o atributo-chave da classe (Feiticeiro: Carisma), não o que veio do compêndio.
+      foundry.utils.mergeObject(data, spellKeyData(this.ctx.profiles[Math.max(at, 0)]?.key ?? actor.system?.attributes?.conjuracao));
       const [created] = await actor.createEmbeddedDocuments('Item', [data]);
       ui.notifications.info(`${created?.name ?? row.spell.name} adicionada a ${actor.name}.`);
       // Veio do Planejador: com a lista completa, as escolhas terminaram e a criação segue.
@@ -501,6 +518,16 @@ export class BuscadorApp extends ApplicationV2 {
       console.error('[T20 Toolkit] Recarregar compêndios:', error);
       ui.notifications.error(`Não foi possível recarregar os compêndios: ${error.message}`);
     }
+    this.render();
+  }
+
+  /** Acerta o atributo-chave das magias aprendidas antes de o Toolkit gravá-lo (a CD saía do atributo errado). */
+  static async #onFixKeys(event, target) {
+    if (!this.actor?.isOwner) return ui.notifications.warn('Você não tem permissão para alterar esta ficha.');
+    target.disabled = true;
+    const rows = this.#wrongKeys();
+    if (rows.length) await this.actor.updateEmbeddedDocuments('Item', rows.map(r => ({ _id: r.id, 'system.resistencia.atributo': r.to })));
+    ui.notifications.info(`Atributo-chave acertado em ${rows.length} magia${rows.length === 1 ? '' : 's'}.`);
     this.render();
   }
 

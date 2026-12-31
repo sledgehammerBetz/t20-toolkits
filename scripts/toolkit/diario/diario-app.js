@@ -3,7 +3,7 @@ import { escapeHtml } from '../core/t20.js';
 import { plural } from '../core/util.js';
 import { formatTC } from '../core/wallet.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { postCard } from '../ui/chat.js';
@@ -25,8 +25,8 @@ export class DiarioApp extends ApplicationV2 {
     id: ID, classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-diario-app'], tag: 'section',
     window: { title: 'Diário da campanha', icon: 'fa-solid fa-pencil', resizable: true }, position: { width: 1200, height: 840 },
     actions: {
-      openTab: DiarioApp.#onTab, session: DiarioApp.#onSession, person: DiarioApp.#onPerson, start: DiarioApp.#onStart, write: DiarioApp.#onWrite, details: DiarioApp.#onDetails,
-      chat: DiarioApp.#onChat, newTodo: DiarioApp.#onNewTodo, dropTodo: DiarioApp.#onDropTodo, newPerson: DiarioApp.#onNewPerson, editPerson: DiarioApp.#onEditPerson, dropPerson: DiarioApp.#onDropPerson,
+      openTab: DiarioApp.#onTab, session: DiarioApp.#onSession, person: DiarioApp.#onPerson, start: single(DiarioApp.#onStart), write: single(DiarioApp.#onWrite), details: DiarioApp.#onDetails,
+      chat: single(DiarioApp.#onChat), newTodo: single(DiarioApp.#onNewTodo), dropTodo: single(DiarioApp.#onDropTodo), newPerson: single(DiarioApp.#onNewPerson), editPerson: single(DiarioApp.#onEditPerson), dropPerson: single(DiarioApp.#onDropPerson),
       t20nav: onNavigate, theme: onTheme
     }
   };

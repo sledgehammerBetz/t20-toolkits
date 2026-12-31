@@ -61,6 +61,7 @@
 /* Grupo › Membros (Figma): linha de abas com a etiqueta de PV e PM, retratos com véu e rodapé com o resumo. */
 .t20tk-shell.t20tk-bz.t20tk-frame .t20tk-gr-tabsrow { display: flex; align-items: center; gap: var(--t20-space-3); margin: var(--t20-space-6) var(--t20-space-6) var(--t20-space-5); min-height: 33px; }
 .t20tk-shell.t20tk-bz.t20tk-frame .t20tk-gr-tabsrow .t20tk-es-tabs { margin: 0; }
+.t20tk-shell.t20tk-bz.t20tk-frame .t20tk-gr-tabsrow > .t20tk-ui-button { flex: 0 0 auto; }
 .t20tk-shell.t20tk-bz .t20tk-es-tabs > button { display: inline-flex; align-items: center; gap: var(--t20-space-2); }
 .t20tk-shell.t20tk-bz .t20tk-es-tabs > button .t20tk-ico { width: calc(13px * var(--t20tk-ui-scale, 1)); height: calc(13px * var(--t20tk-ui-scale, 1)); }
 .t20tk-shell.t20tk-bz .t20tk-es-tabs > button .t20tk-count { min-width: 18px; height: 18px; margin: 0; padding: 0 var(--t20-space-2); line-height: 1; font-size: var(--t20-fs-xs); font-weight: 700; background: var(--t20-bg-surface-alt); color: var(--t20-text-secondary); }
@@ -418,7 +419,7 @@
 .t20tk-frame .t20tk-loja-warn { margin: 0 var(--t20-space-6) var(--t20-space-3); }
 .t20tk-frame .t20tk-loja-label { margin: 0 var(--t20-space-6) var(--t20-space-3); font-size: var(--t20-fs-xs); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--t20-text-secondary); }
 .t20tk-frame .t20tk-loja-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20-space-2); margin: 0 var(--t20-space-6) var(--t20-space-4); }
-.t20tk-frame .t20tk-loja-n { margin-left: var(--t20-space-1); opacity: .8; }
+.t20tk-frame .t20tk-loja-n { margin-left: var(--t20-space-1); }
 /* Menus Livro e Ordenar da Loja, da Fabricação e da Forja */
 .t20tk-frame .t20tk-loja-pick { display: inline-flex; align-items: center; gap: var(--t20-space-2); font-size: var(--t20-fs-xs); font-weight: 600; color: var(--t20-text-secondary); }
 .t20tk-shell.t20tk-frame .t20tk-loja-pick select { flex: 0 1 auto; width: auto; max-width: 220px; height: calc(28px * var(--t20tk-ui-scale, 1)); margin: 0; padding: 0 var(--t20-space-2); font-size: var(--t20-fs-xs); }

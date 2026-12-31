@@ -234,7 +234,7 @@
 .t20tk-bz .t20tk-xg-type { display: grid; grid-template-columns: 26px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: var(--t20-space-3); align-items: center; width: 100%; height: auto; min-height: 0; margin: 0; padding: var(--t20-space-3) var(--t20-space-3); border: 1px solid var(--t20-border-subtle); border-radius: var(--t20-radius); background: var(--t20-bg-surface); color: var(--t20-text-primary); text-align: left; }
 .t20tk-xg-type > span { grid-row: 1 / 3; display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--t20-radius-pill); background: var(--t20-bg-interactive); color: var(--t20-accent); font-size: var(--t20-fs-md); }
 .t20tk-xg-type b { font-size: var(--t20-fs-md); }
-.t20tk-xg-type small { font-size: var(--t20-fs-xs); font-weight: 400; color: var(--t20-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t20tk-xg-type small { font-size: var(--t20-fs-xs); font-weight: 400; line-height: 1.25; color: var(--t20-text-secondary); white-space: normal; }
 .t20tk-bz .t20tk-xg-type:hover { border-color: var(--t20-border-strong); }
 .t20tk-bz .t20tk-xg-type.is-on { --t20-text-secondary: var(--t20-text-primary); border-color: var(--t20-accent); background: var(--t20-bg-selected); }
 .t20tk-xg-type.is-on > span { background: var(--t20-accent); color: var(--t20-text-on-accent); }
@@ -251,7 +251,7 @@
 .t20tk-xg-foot b { color: var(--t20-text-primary); }
 
 /* ---------- níveis aplicados e retreino ---------- */
-.t20tk-rt-badge { --t20-text-secondary: var(--t20-text-primary); margin-left: var(--t20-space-2); padding: var(--t20-space-1) var(--t20-space-3); border-radius: var(--t20-radius-pill); background: var(--t20-bg-selected); color: var(--t20-accent); font-family: var(--t20-font-ui); font-size: var(--t20-fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; }
+.t20tk-rt-badge { --t20-text-secondary: var(--t20-text-primary); margin-left: var(--t20-space-2); padding: var(--t20-space-1) var(--t20-space-3); border-radius: var(--t20-radius-pill); background: var(--t20-bg-selected); color: var(--t20-accent); font-family: var(--t20-font-ui); font-size: var(--t20-fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; white-space: nowrap; display: inline-block; }
 .t20tk-rt-log { margin: 0; padding-left: var(--t20-space-5); font-size: var(--t20-fs-md); }
 .t20tk-rt-log small { color: var(--t20-text-secondary); }
 .t20tk-rt-old { padding: 0 var(--t20-space-1) var(--t20-space-2); }
@@ -325,6 +325,11 @@
 /* Planejador no desenho do Figma: Jornada | conteúdo | Prévia (330). */
 .t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3 { grid-template-columns: 224px minmax(0, 1fr) 350px; border-top: 0; }
 @container (max-width: 1080px) { .t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3 { grid-template-columns: 170px minmax(0, 1fr) 260px; } }
+/* Janela estreita: a Prévia desce para baixo em vez de espremer o conteúdo entre as duas colunas. */
+@container (max-width: 760px) {
+  .t20tk-shell.t20tk-frame .t20tk-wz.t20tk-pl3 { grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, auto); }
+  .t20tk-shell.t20tk-frame .t20tk-pl3 > .t20tk-pl-side { grid-column: 1 / -1; max-height: 230px; border-left: 0; border-top: 1px solid var(--t20-border-subtle); }
+}
 .t20tk-pl3 .t20tk-wz-nav { padding: var(--t20-space-5) 0 var(--t20-space-4); background: var(--t20-bg-window); }
 .t20tk-pl3 .t20tk-wz-navtitle { display: flex; align-items: center; gap: var(--t20-space-3); padding: 0 var(--t20-space-5) var(--t20-space-3); font-size: var(--t20-fs-md); letter-spacing: .08em; text-transform: uppercase; color: var(--t20-text-secondary); }
 .t20tk-pl3 .t20tk-wz-navtitle .t20tk-ico { width: calc(14px * var(--t20tk-ui-scale, 1)); height: calc(14px * var(--t20tk-ui-scale, 1)); }

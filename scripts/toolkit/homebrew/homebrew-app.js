@@ -8,7 +8,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml } from '../core/t20.js';
 import { searchWords, matchesWords } from '../core/search.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { COMODOS, PORTES } from '../bases/bases-rules.js';
@@ -19,6 +19,7 @@ import {
 } from './homebrew-rules.js';
 import { getHomebrew, saveEntry, deleteEntry, importHomebrew, exportHomebrew } from './homebrew-actions.js';
 import { toolkitDialog } from '../ui/dialog.js';
+import { plural } from '../ui/components.js';
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 const opt = (value, label, selected) => `<option value="${escapeHtml(value)}" ${selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
@@ -88,11 +89,11 @@ export class HomebrewApp extends ApplicationV2 {
       view: HomebrewApp.#onView,
       edit: HomebrewApp.#onEdit,
       newEntry: HomebrewApp.#onNew,
-      save: HomebrewApp.#onSave,
-      remove: HomebrewApp.#onRemove,
+      save: single(HomebrewApp.#onSave),
+      remove: single(HomebrewApp.#onRemove),
       addBonus: HomebrewApp.#onAddBonus,
       dropBonus: HomebrewApp.#onDropBonus,
-      unlink: HomebrewApp.#onUnlink,
+      unlink: single(HomebrewApp.#onUnlink),
       exportFile: HomebrewApp.#onExport,
       importFile: HomebrewApp.#onImport,
       t20nav: onNavigate,
@@ -125,7 +126,7 @@ export class HomebrewApp extends ApplicationV2 {
       ${gm ? `<button type="button" class="t20tk-ui-button" data-action="exportFile">${ico('export')}Exportar</button><button type="button" class="t20tk-ui-button" data-action="importFile">${ico('save')}Importar</button>` : ''}</div>`;
     const cards = list.map(e => entryCard(kind, e, e.id === this.ui.id, q)).join('');
     const newCard = gm ? `<button type="button" class="t20tk-hb-card t20tk-hb-new" data-action="newEntry"><span class="t20tk-hb-tile">${ico('plus')}</span><b>Criar ${escapeHtml(NEW_LABEL[kind])}</b><small>${escapeHtml(WHERE[kind].hint)}</small></button>` : '';
-    const grid = `<section class="t20tk-hb-section"><h4 class="t20tk-gr-sidehead">${ico(HB_ICO[kind] ?? 'hammer')}Criados neste mundo<span class="t20tk-hb-count">${list.length} ${escapeHtml(label.toLowerCase())}</span></h4>
+    const grid = `<section class="t20tk-hb-section"><h4 class="t20tk-gr-sidehead">${ico(HB_ICO[kind] ?? 'hammer')}Criados neste mundo<span class="t20tk-hb-count">${escapeHtml(plural(list.length, NEW_LABEL[kind], label.toLowerCase()))}</span></h4>
       ${list.length || gm ? `<div class="t20tk-hb-grid">${cards}${newCard}</div>` : '<p class="t20tk-bz-empty">Nada criado ainda.</p>'}</section>`;
     const sel = this.ui.id ? list.find(e => e.id === this.ui.id) : null;
     const preview = sel ? `<section class="t20tk-hb-section"><h4 class="t20tk-gr-sidehead">${ico(WHERE[kind].ico)}${escapeHtml(WHERE[kind].title)}<span class="t20tk-hb-count">prévia de ${escapeHtml(sel.name)}</span></h4>
@@ -137,7 +138,7 @@ export class HomebrewApp extends ApplicationV2 {
     return toolFrame({
       tool: 'homebrew', extra: 't20tk-eng t20tk-homebrew', actor: false, eyebrow: 'Mestre', title: 'Homebrew do mestre',
       subtitle: 'Crie cômodos, mobílias, construções, ativos, tesouros, melhorias e encantos. Eles entram nos catálogos com os bônus na ficha.',
-      chips: [{ ico: 'crown', text: 'Só o mestre edita' }, { ico: 'package', text: `${total} criações` }],
+      chips: [{ ico: 'crown', text: 'Só o mestre edita' }, { ico: 'package', text: plural(total, 'criação', 'criações') }],
       stats: [{ ico: 'hammer', label: 'Criados', value: total }, { ico: HB_ICO[kind] ?? 'hammer', label: label, value: list.length }, { ico: 'star', label: 'Com bônus', value: KINDS.reduce((n, k) => n + hb[k].filter(e => (e.bonuses ?? []).length).length, 0) }]
     }, `<div class="t20tk-gr-split t20tk-ng-cols"><div class="t20tk-gr-col t20tk-ng-main">${main}</div><aside class="t20tk-gr-side t20tk-hb-side">${side}</aside></div>`);
   }

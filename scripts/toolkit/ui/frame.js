@@ -125,3 +125,26 @@ export function bindRoleButtons(app) {
     t.click();
   });
 }
+
+/** Tempo em que o segundo clique ainda conta como clique duplo. */
+const DOUBLE_CLICK = 400;
+const running = new WeakMap(); // janela → ações em andamento
+
+/**
+ * Ação que grava, rola ou abre uma pergunta: um clique duplo faz uma vez só. O segundo clique no mesmo botão é
+ * ignorado enquanto a primeira ação não termina; se ela espera uma resposta, a pergunta aberta vem para a frente.
+ * Usar em DEFAULT_OPTIONS.actions. Botões de mais e menos ficam de fora: neles o clique repetido é de propósito.
+ */
+export const single = handler => async function (event, target) {
+  const busy = running.get(this) ?? new Set();
+  running.set(this, busy);
+  const key = JSON.stringify({ ...target?.dataset });
+  if (busy.has(key)) {
+    const open = [...(globalThis.foundry?.applications?.instances?.values?.() ?? [])].filter(a => a.rendered && a.element?.classList?.contains('t20tk-dialog')).at(-1);
+    open?.bringToFront?.();
+    return undefined;
+  }
+  busy.add(key);
+  const pause = new Promise(done => { setTimeout(done, DOUBLE_CLICK); });
+  try { return await handler.call(this, event, target); } finally { pause.then(() => busy.delete(key)); }
+};

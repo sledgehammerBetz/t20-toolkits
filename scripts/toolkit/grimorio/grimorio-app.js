@@ -14,7 +14,7 @@ import { MODULE_ID } from '../../constants.js';
 import { postCard } from '../ui/chat.js';
 import { SPELL_SCHOOLS, escapeHtml, actorSpells, actorClasses } from '../core/t20.js';
 import { magoSpells, memorizationLimit, dayKey, validateStudy, canStudyWith, GRIMORIO_LOSS_TEXT } from './grimorio-rules.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { primary, sceneHead } from '../ui/cenas.js';
 import { schoolIcon, spellFace } from '../ui/escolas.js';
 import { hostedWide, present } from '../ui/shell-app.js';
@@ -38,12 +38,12 @@ export class GrimorioApp extends ApplicationV2 {
     window: { title: 'Grimório', icon: 'fa-solid fa-book', resizable: true },
     position: { width: 720, height: 720 },
     actions: {
-      study: GrimorioApp.#onStudy,
-      release: GrimorioApp.#onRelease,
-      bookCreate: GrimorioApp.#onBook,
+      study: single(GrimorioApp.#onStudy),
+      release: single(GrimorioApp.#onRelease),
+      bookCreate: single(GrimorioApp.#onBook),
       bookOpen: GrimorioApp.#onBook,
-      bookDamage: GrimorioApp.#onBook,
-      bookRecover: GrimorioApp.#onBook,
+      bookDamage: single(GrimorioApp.#onBook),
+      bookRecover: single(GrimorioApp.#onBook),
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: GrimorioApp.#onOpenSheet,
