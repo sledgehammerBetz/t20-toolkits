@@ -4,7 +4,7 @@
  * Jogadores veem tudo, mas só o mestre altera.
  */
 import { replaceKeepingPlace } from '../ui/render.js';
-import { escapeHtml } from '../core/t20.js';
+import { escapeHtml, fold } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
 import { hosted, hostedWide, present } from '../ui/shell-app.js';
 import { getTableRules, setTableRules, MAX_ORIGINS, ATTRIBUTE_METHODS, PLAY_STYLES, stylePatch } from '../core/table-rules.js';
@@ -14,17 +14,50 @@ import { SETUP_SETTING, SETUP_OPTIONS, SETUP_STEPS, IMPACT, CREATION_PRESETS, PE
 
 const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
 
-/** Cartão de política: título, texto e opções segmentadas. `number` ({ min, max }) aceita também um valor digitado. */
-function policy({ key, title, text, source = '', options, value, gm, impact = null, action = 'setRule', number = null }) {
-  return `<section class="t20tk-policy">
-    <header><h4>${escapeHtml(title)}</h4>${impactTag(impact)}${source ? `<span class="t20tk-policy-src">${escapeHtml(source)}</span>` : ''}</header>
-    ${text ? `<p class="t20tk-bz-note">${text}</p>` : ''}
-    <div class="t20tk-policy-opts" role="radiogroup" aria-label="${escapeHtml(title)}">
-      ${options.map(o => `<button type="button" data-action="${action}" data-key="${key}" data-value="${escapeHtml(String(o.value))}" data-tone="${o.tone ?? 'neutral'}" aria-pressed="${String(value) === String(o.value)}" ${gm ? '' : 'disabled'}>${escapeHtml(o.label)}</button>`).join('')}
-      ${number ? `<label class="t20tk-policy-num"><span>Outro valor</span><input type="number" data-rulenum="${key}" min="${number.min}" ${number.max ? `max="${number.max}"` : ''} step="1" value="${escapeHtml(String(value))}" aria-label="${escapeHtml(title)}" ${gm ? '' : 'disabled'}></label>` : ''}
-    </div>
+/** Separa a primeira frase do resto. Só corta fora de marcação e antes de maiúscula, para não partir "p. 281" nem um <b>. */
+export function firstSentence(html) {
+  const text = String(html ?? '').trim(), at = /[.!?]\)?\s+(?=[A-ZÀ-Ý"<])/g;
+  for (let m; (m = at.exec(text));) {
+    const head = text.slice(0, m.index + m[0].trimEnd().length);
+    if ((head.match(/<[bi]>/g) ?? []).length === (head.match(/<\/[bi]>/g) ?? []).length) return [head, text.slice(head.length).trim()];
+  }
+  return [text, ''];
+}
+
+/** Linha de uma regra: nome, uma frase e o controle; o resto do texto, a página e o impacto ficam em "Como funciona". */
+function ruleRow({ key, title, text = '', source = '', impact = null, control, on = false, wide = false }) {
+  const [lead, rest] = firstSentence(text), why = (typeof impact === 'string' ? SETUP_OPTIONS.find(o => o.key === impact) : impact)?.why ?? '';
+  const more = rest || why || source ? `<details data-key="regra-${escapeHtml(key)}"><summary>Como funciona</summary>${rest ? `<p>${rest}</p>` : ''}${why ? `<p>${escapeHtml(why)}</p>` : ''}${source ? `<p class="t20tk-rx-src">${ico('book2')}${escapeHtml(source)}</p>` : ''}</details>` : '';
+  return `<section class="t20tk-rx-rule${on ? ' is-on' : ''}${wide ? ' is-wide' : ''}" data-rule="${escapeHtml(key)}" data-find="${escapeHtml(fold(`${title} ${source} ${text.replace(/<[^>]*>/g, '')}`))}">
+    <div class="t20tk-rx-text"><h4>${escapeHtml(title)}${impactTag(impact)}</h4>${lead ? `<p>${lead}</p>` : ''}${more}</div><div class="t20tk-rx-ctl">${control}</div>
   </section>`;
 }
+
+/** Regra da mesa. Ligar e desligar vira uma chave; poucas opções, botões lado a lado; muitas, uma lista. `number` ({ min, max }) aceita também um valor digitado. */
+function policy({ key, title, text, source = '', options, value, gm, impact = null, action = 'setRule', number = null }) {
+  const off = gm ? '' : 'disabled', now = String(value), data = `data-action="${action}" data-key="${key}"`;
+  const isSwitch = options.length === 2 && options.every(o => ['true', 'false'].includes(String(o.value)));
+  const control = isSwitch
+    ? `<button type="button" class="t20tk-rx-switch" role="switch" aria-checked="${now === 'true'}" aria-label="${escapeHtml(title)}" ${data} data-value="${now !== 'true'}" ${off}><i aria-hidden="true"></i></button>`
+    : options.length > 6 ? `<select data-rulepick="${key}" aria-label="${escapeHtml(title)}" ${off}>${options.map(o => `<option value="${escapeHtml(String(o.value))}" ${now === String(o.value) ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}</select>`
+      : `<div class="t20tk-rx-seg" role="group" aria-label="${escapeHtml(title)}">${options.map(o => `<button type="button" ${data} data-value="${escapeHtml(String(o.value))}" aria-pressed="${now === String(o.value)}" ${off}>${escapeHtml(o.label)}</button>`).join('')}</div>${number ? `<label class="t20tk-policy-num"><span>Outro</span><input type="number" data-rulenum="${key}" min="${number.min}" ${number.max ? `max="${number.max}"` : ''} step="1" value="${escapeHtml(now)}" aria-label="${escapeHtml(title)}: outro valor" ${off}></label>` : ''}`;
+  return ruleRow({ key, title, text, source, impact, control, on: isOn({ options, value }), wide: options.length > 3 && options.length <= 6 });
+}
+/** Ligada: a opção atual não é a de desligar. Regras sem opção de desligar (pontos, nível inicial) não contam. */
+const isOn = ({ options, value }) => options.some(o => o.tone === 'off') && options.find(o => String(o.value) === String(value))?.tone !== 'off';
+
+/** Assuntos da janela: cada um junta um ou mais grupos de regras, pelo título do grupo. */
+const TOPICS = [
+  ['criacao', 'Personagens', 'user', 'Como os personagens nascem e sobem de nível.', ['Atributos', 'Raças e devoções', 'Criação do personagem', 'Progressão']],
+  ['mesa', 'Na hora do jogo', 'dice', 'Rolagens, janela de ataque, cartões do chat e o que o Toolkit faz sozinho.', ['Mesa', 'Automações']],
+  ['combate', 'Combate', 'swords', 'Regras a mais para lutas mais detalhadas ou mais perigosas.', ['Combate avançado']],
+  ['itens', 'Itens e devoção', 'package', 'Como itens, encantos e deuses se comportam.', ['Itens', 'Devoção']],
+  ['dinheiro', 'Dinheiro', 'coins', 'Troco, moedas e avisos de quanto cada um gastou.', ['Dinheiro']],
+  ['tempo', 'Viagem e descanso', 'map', 'Perigos do caminho e o tempo entre aventuras.', ['Perigos e tempo entre aventuras']],
+  ['campanha', 'Campanha', 'crown', 'Regras do grupo, das Jornadas Heroicas e das batalhas.', ['Campanha avançada', 'Jornadas Heroicas']],
+  ['dragao', 'Dragão Brasil', 'book2', 'Regras opcionais publicadas na revista.', ['Dragão Brasil']]
+];
+const STYLE_ICON = { tatica: 'target', epica: 'crown', velhaGuarda: 'skull' };
 
 /** Etiqueta de impacto no desempenho, com o porquê na dica. */
 function impactTag(impact) {
@@ -92,9 +125,9 @@ export class RegrasApp extends ApplicationV2 {
     classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-regras-app'],
     tag: 'section',
     window: { title: 'Regras da mesa', icon: 'fa-solid fa-scale-balanced', resizable: true },
-    position: { width: 760, height: 760 },
+    position: { width: 1000, height: 780 },
     actions: {
-      setRule: RegrasApp.#onSetRule,
+      setRule: RegrasApp.#onSetRule, topic: RegrasApp.#onTopic,
       toggleMethod: RegrasApp.#onToggleMethod,
       toggleAge: RegrasApp.#onToggleAge,
       setSetting: RegrasApp.#onSetSetting,
@@ -116,6 +149,7 @@ export class RegrasApp extends ApplicationV2 {
   constructor({ actor = null, setup = false, ...options } = {}) {
     super(options);
     this.actor = actor;
+    this.ui = { topic: 'resumo', q: '' };
     /** Rascunho da configuração guiada; null mostra o painel normal. */
     this.setup = setup && game.user?.isGM ? initialDraft(currentSetupValues()) : null;
   }
@@ -135,11 +169,9 @@ export class RegrasApp extends ApplicationV2 {
     const ages = Object.entries(AGES).map(([id, [label, tip]]) => id === 'jda'
       ? `<button type="button" class="t20tk-chip is-on" aria-pressed="true" title="${escapeHtml(tip)} Regra do livro: sempre disponível." disabled>${escapeHtml(label)} (sempre)</button>`
       : `<button type="button" class="t20tk-chip ${rules.ages[id] ? 'is-on' : ''}" data-action="toggleAge" data-age="${id}" aria-pressed="${!!rules.ages[id]}" title="${escapeHtml(tip)}" ${gm ? '' : 'disabled'}>${escapeHtml(label)}</button>`).join('');
-    const body = `<div class="t20tk-regras">
+    const body = `
       <p class="t20tk-eyebrow">Atributos</p>
-      <section class="t20tk-policy"><header><h4>Métodos permitidos</h4><span class="t20tk-policy-src">JdA · Heróis de Arton p. 280</span></header>
-        <p class="t20tk-bz-note">Os jogadores escolhem entre os métodos marcados. Valkaria (7d6 distribuídos) ainda não está no Planejador.</p>
-        <div class="t20tk-chips">${methods}</div></section>
+      ${ruleRow({ key: 'methods', title: 'Métodos permitidos', source: 'JdA · Heróis de Arton p. 280', text: 'Os jogadores escolhem entre os métodos marcados. Valkaria (7d6 distribuídos) ainda não está no Planejador.', wide: true, control: `<div class="t20tk-chips">${methods}</div>` })}
       ${policy({ key: 'pointBudget', title: 'Pontos da compra', source: 'Pontos Variados, Heróis p. 281', text: '"Pé no chão": 5 · padrão: 10 · épica: 15. Ou digite quantos pontos a mesa quiser. Cada atributo vai até +4 na compra; tudo em +4 custa 42.', value: rules.pointBudget, gm, number: { min: 0 },
         options: [{ value: 5, label: '5 pontos' }, { value: 10, label: '10 pontos', tone: 'on' }, { value: 15, label: '15 pontos' }] })}
       <p class="t20tk-eyebrow">Raças e devoções</p>
@@ -149,9 +181,7 @@ export class RegrasApp extends ApplicationV2 {
         options: [{ value: 'off', label: 'Livro', tone: 'off' }, { value: 'race', label: 'Qualquer raça' }, { value: 'class', label: 'Qualquer classe' }, { value: 'both', label: 'As duas', tone: 'on' }] })}
       <p class="t20tk-eyebrow">Criação do personagem</p>
       ${policy({ key: 'complications', title: 'Complicações', source: 'Heróis p. 282', text: 'Na criação, o jogador pode escolher uma complicação (geral ou da classe) e recebe um poder geral extra.', value: rules.complications, gm, options: ONOFF })}
-      <section class="t20tk-policy"><header><h4>Idade</h4><span class="t20tk-policy-src">JdA p. 108 · Heróis p. 288</span></header>
-        <p class="t20tk-bz-note">A idade do Livro Básico vale sempre; marque também a de Heróis de Arton se quiser liberá-la. Cada personagem escolhe a sua na criação, antes dos atributos (ou nenhuma).</p>
-        <div class="t20tk-chips">${ages}</div></section>
+      ${ruleRow({ key: 'ages', title: 'Idade', source: 'JdA p. 108 · Heróis p. 288', text: 'A idade do Livro Básico vale sempre; marque também a de Heróis de Arton se quiser liberá-la. Cada personagem escolhe a sua na criação, antes dos atributos (ou nenhuma).', wide: true, control: `<div class="t20tk-chips">${ages}</div>` })}
       ${policy({ key: 'originsCount', title: 'Origens por personagem', source: 'homebrew', text: 'Quantas origens o personagem escolhe na criação. Cada uma dá seus benefícios e itens. Para mais de três, digite o número.', value: rules.originsCount, gm, number: { min: 1, max: MAX_ORIGINS },
         options: [{ value: 1, label: '1 (livro)', tone: 'on' }, { value: 2, label: '2 origens' }, { value: 3, label: '3 origens' }] })}
       ${policy({ key: 'customOrigins', title: 'Origem própria', source: 'JdA p. 95', text: 'O jogador pode criar a própria origem no Planejador: nome, dois benefícios (perícias, poderes ou um poder único inventado) e itens. Tudo combinado com o mestre.', value: rules.customOrigins, gm, options: ONOFF })}
@@ -200,9 +230,6 @@ export class RegrasApp extends ApplicationV2 {
       ${policy({ key: 'polishedRound', title: 'Polida só na primeira rodada', source: 'JdA p. 166', text: 'A melhoria Polida dá +5 na Defesa apenas na primeira rodada de combate, mas o sistema deixa o bônus sempre ligado. Com isto, o Toolkit liga o efeito na rodada 1 e desliga nas outras e fora de combate. Em ambiente escuro, desligue o efeito à mão.', value: rules.polishedRound, gm, options: ONOFF })}
       ${policy({ key: 'upgradePrice', title: 'Preço das melhorias e encantos', source: 'JdA p. 164–167 e 334', text: 'Na aba de melhorias do item, trocar uma melhoria, o material especial ou um encanto refaz o preço: preço base + T$ 300 / 3.000 / 9.000 / 18.000 pelas melhorias, o material e T$ 18.000 / 36.000 / 72.000 pelos encantos. O preço base fica guardado no item e pode ser corrigido lá. A aba ganha um quadro com a conta, a CD extra de fabricação e os PM sacrificados.', value: rules.upgradePrice, gm, options: ONOFF })}
       <p class="t20tk-eyebrow">Combate avançado</p>
-      <section class="t20tk-policy"><header><h4>Estilos de jogo</h4><span class="t20tk-policy-src">Heróis p. 328</span></header>
-        <p class="t20tk-bz-note">Ligam de uma vez as regras que o livro sugere, e trocam os métodos de atributos quando ele pede. O que já estava ligado continua.</p>
-        <div class="t20tk-chips">${Object.entries(PLAY_STYLES).map(([id, s]) => `<button type="button" class="t20tk-chip" data-action="playStyle" data-style="${id}" title="${escapeHtml(s.text)}" ${gm ? '' : 'disabled'}>${escapeHtml(s.label)}</button>`).join('')}</div></section>
       ${policy({ key: 'critEffects', title: 'Efeitos críticos', source: 'Heróis p. 298', text: 'Acerto crítico de arma ganha um efeito extra, sorteado pelo tipo de dano e pela parte do corpo atingida. O cartão mostra o efeito e o mestre aplica.', value: rules.critEffects, gm, options: ONOFF })}
       ${policy({ key: 'aimedAttacks', title: 'Ataques mirados', source: 'Heróis p. 297', text: 'A janela do ataque ganha a linha <b>Mirar</b>: −5 para uma parte do corpo ou −10 para a cabeça, com o efeito da tabela se acertar.', value: rules.aimedAttacks, gm, options: ONOFF })}
       ${policy({ key: 'fumbles', title: 'Falhas críticas', source: 'Heróis p. 300', text: 'Um 1 natural no ataque rola na tabela de falhas críticas (d%), e o cartão traz o botão que aplica o efeito. <b>Primeiro ataque:</b> só o primeiro da rodada conta, para não punir quem ataca várias vezes.', value: rules.fumbles, gm,
@@ -258,22 +285,49 @@ export class RegrasApp extends ApplicationV2 {
       ${autoPolicy('powerAutomation')}
       ${autoPolicy('directUse')}
       ${autoPolicy('grimorioGuard')}
-      ${autoPolicy('grimorioPerda')}
-      <p class="t20tk-bz-note">As mudanças valem na hora para todo o mundo. Personagens já criados não mudam. Passe o mouse na etiqueta de impacto para ver o porquê.</p>
-    </div>`;
-    // Figma "Regras da mesa": as regras à esquerda; o painel explica o impacto e abre a Configuração guiada.
-    const side = `<h4 class="t20tk-gr-sidehead">${ico('sliders')}Como funciona</h4>
-      <p class="t20tk-bz-note">Cada regra mostra a página do livro e, nas ferramentas de jogo, o impacto no desempenho da mesa. A mudança vale na hora para todos.</p>
-      <ul class="t20tk-gr-kv"><li>${ico('zap')}<span>Impacto alto</span><b data-tone="error">automação em todo turno</b></li><li>${ico('alert')}<span>Impacto médio</span><b>em algumas cenas</b></li><li>${ico('check')}<span>Impacto baixo</span><b data-tone="ok">só quando usa</b></li></ul>
-      ${gm ? '' : `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('lock')}Só o mestre altera estas regras.</p>`}
-      <span class="t20tk-gr-tabsfill"></span>
-      ${gm ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--outline t20tk-gr-split-all" data-action="setupOpen">${ico('sliders')}Configuração guiada</button>` : ''}`;
-    return toolFrame({ tool: 'regras', extra: 't20tk-rg', actor: false, eyebrow: 'Mestre', title: 'Regras da mesa', subtitle: 'Escolhas do mestre para este mundo. Cada regra mostra o impacto na mesa.', chips: [{ ico: 'crown', text: 'Só o mestre' }] }, `<div class="t20tk-gr-split"><div class="t20tk-gr-col t20tk-rg-col">${body}</div><aside class="t20tk-gr-side">${side}</aside></div>`);
+      ${autoPolicy('grimorioPerda')}`;
+    return toolFrame({ tool: 'regras', extra: 't20tk-rg t20tk-rx', actor: false, eyebrow: 'Mestre', title: 'Regras da mesa', subtitle: gm ? 'Ligue o que a sua mesa usa. A mudança vale na hora para todos.' : 'O que vale nesta mesa. Só o mestre altera.' }, this.#layout(body, gm));
+  }
+
+  /** Assuntos à esquerda e as regras do assunto aberto à direita. O corpo vem em grupos, cada um com o título na frente. */
+  #layout(body, gm) {
+    const groups = new Map(body.split('<p class="t20tk-eyebrow">').slice(1).map(x => { const at = x.indexOf('</p>'); return [x.slice(0, at), x.slice(at + 4).trim()]; }));
+    const count = html => (html.match(/t20tk-rx-rule is-on/g) ?? []).length;
+    const topic = ([id, label, icon, about, names]) => ({ id, label, icon, about, names, on: names.reduce((n, x) => n + count(groups.get(x) ?? ''), 0) });
+    const topics = TOPICS.map(topic), total = topics.reduce((n, x) => n + x.on, 0), tab = this.ui.topic;
+    const nav = [{ id: 'resumo', label: 'Começar por aqui', icon: 'star', on: 0 }, ...topics].map(x => `<button type="button" data-action="topic" data-topic="${x.id}" aria-pressed="${tab === x.id}">${ico(x.icon)}<span>${escapeHtml(x.label)}</span>${x.on ? `<em data-tooltip="Regras ligadas">${x.on}</em>` : ''}</button>`).join('');
+    const styles = Object.entries(PLAY_STYLES).map(([id, s]) => `<button type="button" class="t20tk-rx-style" data-action="playStyle" data-style="${id}" ${gm ? '' : 'disabled'}>${ico(STYLE_ICON[id] ?? 'star')}<b>${escapeHtml(s.label)}</b><span>${escapeHtml(s.text)}</span></button>`).join('');
+    const start = `<div class="t20tk-rx-topic" data-topic="resumo">
+      <p class="t20tk-rx-lead"><b>${total === 1 ? '1 regra ligada' : `${total} regras ligadas`} neste mundo.</b> Quem não sabe por onde começar pode responder a três perguntas ou escolher um estilo de jogo.</p>
+      ${gm ? `<button type="button" class="t20tk-rx-guide" data-action="setupOpen">${ico('sliders')}<span><b>Configuração guiada</b><small>Três passos: como os personagens nascem, quais ferramentas ficam ligadas e o resumo.</small></span>${ico('right')}</button>` : ''}
+      <h3 class="t20tk-rx-head">Estilos de jogo <small>Heróis de Arton p. 328</small></h3><div class="t20tk-rx-styles">${styles}</div>
+      <p class="t20tk-bz-note">Um estilo liga de uma vez as regras que o livro sugere. O que já estava ligado continua. Tática e Velha Guarda deixam o combate mais detalhado; Épica dá mais poder aos heróis.</p>
+      <h3 class="t20tk-rx-head">Por assunto</h3><div class="t20tk-rx-topics">${topics.map(x => `<button type="button" data-action="topic" data-topic="${x.id}">${ico(x.icon)}<span><b>${escapeHtml(x.label)}</b><small>${escapeHtml(x.about)}</small></span>${x.on ? `<em>${x.on} ${x.on === 1 ? 'ligada' : 'ligadas'}</em>` : ''}</button>`).join('')}</div>
+      <p class="t20tk-bz-note">Personagens já criados não mudam quando uma regra muda.</p></div>`;
+    const pages = topics.map(x => `<div class="t20tk-rx-topic" data-topic="${x.id}"><p class="t20tk-rx-lead" data-rx-plain><b>${escapeHtml(x.label)}.</b> ${escapeHtml(x.about)}</p>${x.names.map(n => `<div class="t20tk-rx-group">${x.names.length > 1 ? `<h3 class="t20tk-rx-head">${escapeHtml(n)}</h3>` : ''}<div class="t20tk-rx-list">${groups.get(n) ?? ''}</div></div>`).join('')}</div>`).join('');
+    return `<div class="t20tk-rx-split"><nav class="t20tk-rx-nav" aria-label="Assuntos"><label class="t20tk-rx-find">${ico('search')}<input type="search" name="busca" value="${escapeHtml(this.ui.q)}" placeholder="Procurar regra" aria-label="Procurar regra"></label>${nav}</nav>
+      <div class="t20tk-rx-body">${start}${pages}<p class="t20tk-bz-empty" data-rx-none hidden>Nenhuma regra com esse nome.</p></div></div>`;
+  }
+
+  /** Mostra o assunto aberto ou, com busca, toda regra que combina. */
+  #filter() {
+    const root = this.element?.querySelector('.t20tk-rx-body');
+    if (!root) return;
+    const words = fold(this.ui.q).split(/\s+/).filter(Boolean);
+    let found = 0;
+    for (const rule of root.querySelectorAll('.t20tk-rx-rule')) { const ok = words.every(w => rule.dataset.find.includes(w)); rule.hidden = !ok; if (ok) found += 1; }
+    for (const g of root.querySelectorAll('.t20tk-rx-group')) g.hidden = !g.querySelector('.t20tk-rx-rule:not([hidden])');
+    for (const p of root.querySelectorAll('[data-rx-plain]')) p.hidden = words.length > 0;
+    for (const x of root.querySelectorAll('.t20tk-rx-topic')) x.hidden = words.length ? !x.querySelector('.t20tk-rx-rule:not([hidden])') : x.dataset.topic !== this.ui.topic;
+    root.querySelector('[data-rx-none]').hidden = !words.length || found > 0;
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
 
   _onRender() {
+    this.#filter();
+    this.element.querySelector('[name="busca"]')?.addEventListener('input', ev => { this.ui.q = ev.target.value; this.#filter(); });
+    for (const pick of this.element.querySelectorAll('[data-rulepick]')) pick.addEventListener('change', () => this.#save({ [pick.dataset.rulepick]: Number(pick.value) }));
     for (const input of this.element.querySelectorAll('[data-rulenum]')) {
       input.addEventListener('change', () => {
         // Campo vazio não muda a regra: volta o valor atual.
@@ -288,6 +342,13 @@ export class RegrasApp extends ApplicationV2 {
     await setTableRules(patch);
     this.render();
     for (const app of foundry.applications.instances.values()) if (app !== this && app.rendered && app.constructor?.name === 'PlannerApp') app.render();
+  }
+
+  static #onTopic(event, target) {
+    Object.assign(this.ui, { topic: target.dataset.topic, q: '' });
+    const body = this.element.querySelector('.t20tk-rx-body');
+    if (body) body.scrollTop = 0;
+    this.render();
   }
 
   static async #onSetRule(event, target) {

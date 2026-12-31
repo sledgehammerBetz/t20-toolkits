@@ -9,13 +9,15 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { escapeHtml, SPELL_SCHOOLS } from '../core/t20.js';
 import { bookList, bookOptions } from '../core/books.js';
 import { toolFrame, onNavigate, onTheme, single, reopen, ico, bindRoleButtons } from '../ui/frame.js';
+import { selectBox, settingGroup, settingRow, switchBox, textBox, unitField } from '../ui/ajustes.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { formatTC, formatCoins } from '../core/wallet.js';
 import { CATEGORIES, CATEGORY, SECTORS, buyUnitTC, settle, shopRates, lineAdjText, sellsSpells, filterShopSpells, filterShopGoods, SHOP_SORTS, catalogSpell, spellOffer, shopForgeCat, forgeOffer, shopForgeProblems, normalizePick, pickLabel } from './loja-rules.js';
 import { upgradesFor, MATERIALS, materialPrice, CATEGORIES as FORGE_CATS, forgeQuote } from '../fabricacao/forja-rules.js';
 import { enchantsFor, enchantLabel } from '../fabricacao/forja-actions.js';
 import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, rollPerkTest, checkout, forgive, toStock,
-  shopSpells, addSpellToCart, extraGoods, addForgeToCart, searchItem, upgradeable, addUpgradeToCart } from './loja-actions.js';
+  shopSpells, addSpellToCart, extraGoods, addForgeToCart, searchItem, upgradeable, addUpgradeToCart } from './loja-actions.js';
+
 import { schoolIcon, schoolLine } from '../ui/escolas.js';
 import { plural } from '../ui/components.js';
 import { toolkitDialog } from '../ui/dialog.js';
@@ -40,6 +42,7 @@ export class LojaApp extends ApplicationV2 {
     window: { title: 'Loja', icon: 'fa-solid fa-store', resizable: true },
     position: { width: 940, height: 760 },
     actions: {
+      gmPart(_event, target) { this.ui.gmPart = target.dataset.part; this.render(); },
       view: LojaApp.#onView,
       category: LojaApp.#onCategory,
       addBuy: LojaApp.#onAddBuy,
@@ -131,7 +134,7 @@ export class LojaApp extends ApplicationV2 {
     const views = VIEWS.filter(([id]) => (id !== 'mestre' || gm) && (id !== 'magias' || sellsSpells(this.shop)) && (id !== 'aprimorar' || this.shop.superior));
     if (!views.some(([id]) => id === this.ui.view)) this.ui.view = 'vitrine';
     const count = this.cartCount();
-    const searchable = ['vitrine', 'magias', 'mestre'].includes(this.ui.view);
+    const searchable = ['vitrine', 'magias'].includes(this.ui.view) || (this.ui.view === 'mestre' && this.ui.gmPart === 'vitrine');
     const tabs = `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${views.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${this.ui.view === id}" aria-selected="${this.ui.view === id}">${ico(VIEW_ICO[id])}${label}${id === 'balcao' && count ? ` <span class="t20tk-count">${count}</span>` : ''}</button>`).join('')}</div>
       ${searchable ? `<label class="t20tk-gr-search t20tk-loja-search">${ico('search')}<input type="search" data-loja-query value="${escapeHtml(this.ui.query)}" placeholder="${this.ui.view === 'magias' ? 'Buscar magia…' : 'Buscar item…'}" aria-label="Buscar"></label>` : ''}<span class="t20tk-gr-tabsfill"></span></div>`;
     const body = this.ui.view === 'mestre' ? this.#renderGM()
@@ -600,40 +603,52 @@ export class LojaApp extends ApplicationV2 {
       <span class="t20tk-gr-price">${ico('coins')}${escapeHtml(formatTC(buyUnitTC(e.price, s)))}</span><span class="t20tk-gr-item-act">${btn}</span></li>`;
     const stock = s.stock.length ? `<ol class="t20tk-gr-items">${s.stock.map(e => row(e, `<button type="button" class="t20tk-ui-button" data-action="removeStock" data-uuid="${escapeHtml(e.uuid)}">${ico('x')}Tirar da vitrine</button>`)).join('')}</ol>`
       : '<div class="t20tk-gr-empty"><p class="t20tk-bz-empty">Vitrine vazia. Ponha itens pelo catálogo abaixo ou arraste do diretório.</p></div>';
-    const main = `<h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('store')}Vitrine <span class="t20tk-count">${s.stock.length}</span></h4>
+    const part = this.ui.gmPart ?? 'regras';
+    const parts = `<div class="t20tk-aj-tabs" role="group" aria-label="O que ajustar">${[['regras', 'sliders', 'Como a loja funciona', 'preço, negociação e o que se vende'], ['vitrine', 'package', 'Vitrine e catálogo', s.mode === 'vitrine' ? `${s.stock.length} na vitrine` : 'todos os itens à venda']].map(([id, icon, label, about]) => `<button type="button" data-action="gmPart" data-part="${id}" aria-pressed="${part === id}">${ico(icon)}<span><b>${label}</b><small>${escapeHtml(about)}</small></span></button>`).join('')}</div>`;
+    const goods = `<h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('store')}Vitrine <span class="t20tk-count">${s.stock.length}</span></h4>
+      ${s.mode === 'vitrine' ? '' : `<p class="t20tk-gr-callout">${ico('eye')}A loja está vendendo o catálogo completo: a vitrine só vale depois de escolher "Só a vitrine montada" em Como a loja funciona.</p>`}
       <div class="t20tk-loja-drop" data-loja-drop>${ico('export')}Arraste itens do mundo ou de compêndios para cá</div>
       ${stock}
       <h4 class="t20tk-gr-sidehead t20tk-loja-sect">${ico('book2')}Catálogo</h4>
       ${this.#filters(this.catalog, 'no catálogo')}<ol class="t20tk-gr-items" data-region="results">${this.#renderCatalogRows()}</ol>`;
-    const opt = (v, label) => `<option value="${v}" ${s.mode === v ? 'selected' : ''}>${label}</option>`;
-    const field = (icon, label, control) => `<li>${ico(icon)}<span>${label}</span>${control.replace(/<(input|select)(?![^>]*aria-label)/g, `<$1 aria-label="${label.replace(/<[^>]*>/g, '')}"`)}</li>`;
-    const toggle = (name, on, extra = '') => `<label class="t20tk-loja-toggle"><input type="checkbox" name="${name}" ${on ? 'checked' : ''} ${extra}><span>${on ? 'sim' : 'não'}</span></label>`;
-    const side = `<div class="t20tk-loja-gm t20tk-gr-sidebox" data-loja-settings>
-      <h4 class="t20tk-gr-sidehead">${ico('store')}Esta loja</h4>
-      <ul class="t20tk-gr-kv t20tk-loja-form">
-        ${field('users', 'Nome', `<input type="text" name="name" value="${escapeHtml(s.name)}">`)}
-        ${field('package', 'Mercadoria', `<select name="mode">${opt('catalogo', 'catálogo completo')}${opt('vitrine', 'só a vitrine montada')}</select>`)}
-        ${field('coins', 'Preços (% do livro)', `<input type="number" name="price" min="0" max="1000" step="5" value="${s.price}">`)}
-        ${field('coins', 'Paga por usados (%)', `<input type="number" name="sell" min="0" max="100" step="5" value="${s.sell}">`)}
-        ${field('target', 'Vontade do negociante', `<input type="number" name="will" min="-10" max="40" step="1" value="${s.will}">`)}
-        ${field('sun', 'Templo de (deus)', `<input type="text" name="temple" value="${escapeHtml(s.temple)}" placeholder="não é templo">`)}
-        ${field('dice', 'Aceita barganha', toggle('barganha', s.barganha))}
-        ${field('dice', '<span title="Regra opcional de Aslavi (Coração de Rubi p. 49): 15% ou 30%; perder por 5 ou mais é ser enganado e comprar algo sem valor">Barganha intensa</span>', toggle('intense', s.intense, s.barganha ? '' : 'disabled'))}
-        ${field('eye', '<span title="Compras em Vectora (Atlas de Arton p. 169): Investigação CD 20 a 40 antes de comprar arma de fogo, item superior ou mágico. Quem falha não acha o item nesta aventura.">Procurar itens raros</span>', toggle('search', s.search))}
-        ${field('map', '<span title="Uma Visita a Vectora p. 9: com um setor, quem acha o item recebe −30% a +60% no preço, a especialização vale +5 ou −5, e quem falha pode tentar de novo.">Setor de Vectora</span>', `<select name="sector" ${s.search ? '' : 'disabled'}><option value="">fora de Vectora</option>${SECTORS.map(x => `<option value="${x.id}" ${s.sector === x.id ? 'selected' : ''}>${escapeHtml(x.name)}</option>`).join('')}</select>`)}
-        ${field('flask', 'Poções e pergaminhos', toggle('potions', s.potions))}
-        ${field('wand', 'Itens mágicos', toggle('magic', s.magic))}
-        ${field('scroll', 'Aba Magias', `${toggle('spells', s.spells, s.potions ? '' : 'disabled')}<select name="spellCircle" aria-label="Círculo máximo">${[1, 2, 3, 4, 5].map(c => `<option value="${c}" ${s.spellCircle === c ? 'selected' : ''}>até ${c}º</option>`).join('')}</select>`)}
-        ${field('hammer', `Itens superiores${s.magic ? ' e encantos' : ''}`, toggle('superior', s.superior))}
-      </ul>
-      <h4 class="t20tk-gr-sidehead">${ico('user')}Quem atende</h4>
-      <ul class="t20tk-gr-kv t20tk-loja-form">
-        ${field('user', 'Nome', `<input type="text" name="merchantName" value="${escapeHtml(s.merchantName)}" placeholder="sem mercador">`)}
-        ${field('hammer', 'Ofício', `<input type="text" name="merchantRole" value="${escapeHtml(s.merchantRole)}">`)}
-        ${field('book2', 'Fala', `<input type="text" name="merchantLine" value="${escapeHtml(s.merchantLine)}">`)}
-        ${field('eye', 'Imagem', `<button type="button" class="t20tk-bz-link" data-action="merchantImage">${s.merchantImg ? 'trocar' : 'escolher'}</button>${s.merchantImg ? '<button type="button" class="t20tk-bz-link" data-action="merchantImage" data-clear="1">tirar</button>' : ''}`)}
-      </ul>
-      <p class="t20tk-gr-callout">${ico('eye')}${s.mode === 'vitrine' ? 'Vitrine montada: arraste itens do diretório ou dos compêndios para a lista, ou ponha pelo catálogo. O x tira da vitrine.' : 'Catálogo completo: os jogadores veem todos os itens com preço dos compêndios.'} As mudanças valem na hora.</p>
+    const box = (name, label, extra = {}) => switchBox({ name, on: s[name], label, ...extra });
+    const rules = `<div class="t20tk-aj-grid" data-loja-settings>
+      ${settingGroup({ icon: 'store', title: 'A loja', rows: [
+        settingRow({ icon: 'store', label: 'Nome da loja', control: textBox({ name: 'name', value: s.name, label: 'Nome da loja' }) }),
+        settingRow({ icon: 'package', label: 'O que está à venda', help: 'O catálogo tem todo item com preço dos compêndios. A vitrine só tem o que você puser nela.', control: selectBox({ name: 'mode', label: 'O que está à venda', value: s.mode, options: [['catalogo', 'Catálogo completo'], ['vitrine', 'Só a vitrine montada']] }) }),
+        settingRow({ icon: 'sun', label: 'É o templo de um deus?', help: 'Escreva o nome do deus. Vazio: não é templo.', control: textBox({ name: 'temple', value: s.temple, placeholder: 'não é templo', label: 'Templo de qual deus' }) })
+      ] })}
+      ${settingGroup({ icon: 'coins', title: 'Preços', rows: [
+        settingRow({ icon: 'coins', label: 'Preço de venda', help: s.price === 100 ? 'Igual ao do livro.' : `Uma espada longa de T$ 15 sai por ${formatTC(buyUnitTC(15, s))}.`, control: unitField({ name: 'price', value: s.price, min: 0, max: 1000, step: 5, unit: '% do livro', label: 'Preço de venda, em % do livro' }) }),
+        settingRow({ icon: 'backpack', label: 'Paga pelos itens dos heróis', help: 'O livro usa metade do preço.', control: unitField({ name: 'sell', value: s.sell, min: 0, max: 100, step: 5, unit: '% do livro', label: 'Paga por usados, em % do livro' }) })
+      ] })}
+      ${settingGroup({ icon: 'flask', title: 'O que os heróis podem achar', rows: [
+        settingRow({ icon: 'flask', label: 'Poções e pergaminhos', control: box('potions', 'Poções e pergaminhos') }),
+        settingRow({ icon: 'scroll', label: 'Escolher a magia do pergaminho', help: s.potions ? 'Abre a aba Magias, até o círculo escolhido.' : 'Ligue Poções e pergaminhos primeiro.', off: !s.potions, control: `${selectBox({ name: 'spellCircle', label: 'Círculo máximo', value: s.spellCircle, options: [1, 2, 3, 4, 5].map(c => [c, `até ${c}º círculo`]) })}${box('spells', 'Aba Magias', { disabled: !s.potions })}` }),
+        settingRow({ icon: 'hammer', label: s.magic ? 'Itens superiores e encantos' : 'Itens superiores', help: 'Melhorias e materiais especiais por encomenda.', control: box('superior', 'Itens superiores') }),
+        settingRow({ icon: 'wand', label: 'Itens mágicos', help: 'Desligado, os heróis só os encontram em aventuras.', control: box('magic', 'Itens mágicos') })
+      ] })}
+      ${settingGroup({ icon: 'handshake', title: 'Negociação', rows: [
+        settingRow({ icon: 'dice', label: 'Aceita barganha', help: 'O herói rola Diplomacia contra a Vontade do negociante para baixar o preço.', control: box('barganha', 'Aceita barganha') }),
+        settingRow({ icon: 'target', label: 'Vontade do negociante', help: 'Quanto maior, mais difícil convencer.', off: !s.barganha, control: unitField({ name: 'will', value: s.will, min: -10, max: 40, label: 'Vontade do negociante' }) }),
+        settingRow({ icon: 'flame', label: 'Barganha intensa', help: 'Desconto de 15% ou 30%. Quem perde por 5 ou mais é enganado e leva algo sem valor. (Coração de Rubi p. 49)', off: !s.barganha, control: box('intense', 'Barganha intensa', { disabled: !s.barganha }) }),
+        settingRow({ icon: 'eye', label: 'Procurar itens raros', help: 'Exige Investigação antes de comprar arma de fogo, item superior ou mágico. (Atlas de Arton p. 169)', control: box('search', 'Procurar itens raros') }),
+        settingRow({ icon: 'map', label: 'Setor de Vectora', help: s.search ? 'O setor muda o preço do que foi achado, de −30% a +60%. (Uma Visita a Vectora p. 9)' : 'Ligue Procurar itens raros primeiro.', off: !s.search, control: selectBox({ name: 'sector', label: 'Setor de Vectora', value: s.sector, disabled: !s.search, options: [['', 'Fora de Vectora'], ...SECTORS.map(x => [x.id, x.name])] }) })
+      ] })}
+      ${settingGroup({ icon: 'user', title: 'Quem atende', hint: 'aparece para os jogadores no alto da loja', rows: [
+        settingRow({ icon: 'user', label: 'Nome', control: textBox({ name: 'merchantName', value: s.merchantName, placeholder: 'sem mercador', label: 'Nome de quem atende' }) }),
+        settingRow({ icon: 'hammer', label: 'Ofício', control: textBox({ name: 'merchantRole', value: s.merchantRole, placeholder: 'ferreira, alquimista…', label: 'Ofício de quem atende' }) }),
+        settingRow({ icon: 'book2', label: 'O que diz ao receber o grupo', wide: true, control: textBox({ name: 'merchantLine', value: s.merchantLine, label: 'Fala de quem atende' }) }),
+        settingRow({ icon: 'eye', label: 'Imagem', control: `<button type="button" class="t20tk-ui-button" data-action="merchantImage">${s.merchantImg ? 'Trocar' : 'Escolher'}</button>${s.merchantImg ? '<button type="button" class="t20tk-ui-button" data-action="merchantImage" data-clear="1">Tirar</button>' : ''}` })
+      ] })}
+    </div>`;
+    const main = `${parts}${part === 'vitrine' ? goods : rules}`;
+    const yes = (icon, label, on, text = 'sim') => `<li>${ico(icon)}<span>${label}</span><b${on ? ' data-tone="ok"' : ''}>${escapeHtml(on ? text : 'não')}</b></li>`;
+    const side = `<div class="t20tk-loja-gm t20tk-gr-sidebox">
+      <h4 class="t20tk-gr-sidehead">${ico('eye')}O que os jogadores encontram</h4>
+      ${s.merchantName || s.merchantImg ? `<div class="t20tk-aj-who">${s.merchantImg ? `<img src="${escapeHtml(s.merchantImg)}" alt="">` : ico('user')}<span><b>${escapeHtml(s.merchantName || 'Sem nome')}</b><small>${escapeHtml(s.merchantRole)}</small></span></div>` : ''}
+      <ul class="t20tk-gr-kv">${yes('package', 'À venda', true, s.mode === 'vitrine' ? `${s.stock.length} na vitrine` : 'catálogo completo')}${yes('coins', 'Preço', true, `${s.price}% do livro`)}${yes('backpack', 'Paga por usados', true, `${s.sell}% do livro`)}${yes('dice', 'Barganha', s.barganha, `Vontade ${sign(s.will)}`)}${yes('flask', 'Poções e pergaminhos', s.potions)}${yes('hammer', 'Itens superiores', s.superior)}${yes('wand', 'Itens mágicos', s.magic)}</ul>
+      <p class="t20tk-gr-callout">${ico('eye')}As mudanças valem na hora para todos.</p>
       ${this.actor?.getFlag?.('t20-toolkit', 'loja')?.offended ? `<p class="t20tk-bz-warn">${escapeHtml(this.actor.name)} ofendeu um negociante.</p><button type="button" class="t20tk-ui-button" data-action="forgive">${ico('undo')}Desfazer a ofensa</button>` : ''}
     </div>`;
     return { hero, main, side };

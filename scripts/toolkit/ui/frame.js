@@ -34,6 +34,8 @@ export const TOOLS = Object.freeze([
   { id: 'bases', ico: 'bases', label: 'Bases', group: 'GRUPO E MUNDO' },
   { id: 'negocios', ico: 'briefcase', label: 'Negócios', group: 'GRUPO E MUNDO' },
   { id: 'dominios', ico: 'castle', label: 'Domínios', group: 'GRUPO E MUNDO' },
+  { id: 'cenas', ico: 'star', label: 'Cenas de aventura', group: 'GRUPO E MUNDO', gm: true },
+  { id: 'batalha', ico: 'swords', label: 'Batalha em massa', group: 'GRUPO E MUNDO', feature: 'cenas' },
   { id: 'mestre', ico: 'crown', label: 'Painel do Mestre', group: 'MESTRE', gm: true, bottom: true },
   { id: 'homebrew', ico: 'hammer', label: 'Homebrew', title: 'Homebrew do mestre', group: 'MESTRE', gm: true, bottom: true },
   { id: 'regras', ico: 'sliders', label: 'Regras da mesa', group: 'MESTRE', gm: true, bottom: true }

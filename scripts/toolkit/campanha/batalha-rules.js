@@ -167,3 +167,10 @@ export function closeRound(state, { allies, foes, banner = state.banner, killed 
 export const stopBattle = (state, quits = '') => ({ ...state, event: '', enemy: 0, groups: [], fuga: '', ended: ['aliados', 'inimigos'].includes(quits) ? `${state[quits].nome}: o exército desistiu.` : 'Encerrada pelo mestre.' });
 /** Baixas em %: 5 por ponto de vitória do outro lado. */
 export const casualties = state => { const loss = other => Math.min(100, Math.max(0, 5 * other.pontos)); return { aliados: loss(state.inimigos), inimigos: loss(state.aliados) }; };
+/** Chance (%) de o primeiro general vencer, empatar e perder uma rodada, com `diff` a mais no teste oposto (1d20 contra 1d20). */
+export function roundOdds(diff) {
+  const d = int(diff);
+  let win = 0, tie = 0;
+  for (let a = 1; a <= 20; a++) for (let b = 1; b <= 20; b++) { if (a + d > b) win += 1; else if (a + d === b) tie += 1; }
+  return { win: Math.round(win / 4), tie: Math.round(tie / 4), lose: Math.round((400 - win - tie) / 4) };
+}

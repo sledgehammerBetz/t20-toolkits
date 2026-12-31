@@ -54,7 +54,6 @@
 :is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini b { overflow: hidden; color: var(--t20-text-primary); font-size: var(--t20-fs-md); text-overflow: ellipsis; }
 :is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini small { color: var(--t20-text-secondary); font-size: var(--t20-fs-md); }
 :is(.t20tk-mestre, .t20tk-grupo) .t20tk-ms-mini .t20tk-ui-button { flex: 0 0 auto; }
-.t20tk-mestre .t20tk-ms-sect > .t20tk-ms-tools { justify-content: center; width: 100%; border-color: var(--t20-accent); }
 
 @container (max-width: 1080px) {
   .t20tk-mestre .t20tk-ms-row { grid-template-columns: 24px 40px minmax(100px, 1fr) minmax(100px, 1fr) 56px; }
@@ -170,5 +169,3 @@
 .t20tk-ficha .t20tk-fb button[data-warn] { border-color: var(--t20-warning); background: color-mix(in srgb, var(--t20-warning) 16%, var(--t20-bg-surface)); }
 .t20tk-ficha .t20tk-fb button > b { background: var(--t20-warning); color: var(--t20-bg-window); }
 
-.t20tk-ms-more { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.t20tk-ms-more button { flex: 1 1 auto; min-width: 0; }

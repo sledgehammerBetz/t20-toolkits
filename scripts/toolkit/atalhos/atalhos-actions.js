@@ -1,7 +1,7 @@
 /**
  * Atalhos: abre as funções do Toolkit de onde elas são usadas, sem passar por um menu.
  *
- * 1. Mapa: botões em Controles de token (Painel do Mestre e Encontros, só o mestre).
+ * 1. Mapa: botões em Controles de token (Painel do Mestre, Encontros e Cenas de aventura, só o mestre).
  * 2. Teclado: um atalho para cada uma em Configurar controles, sem tecla padrão.
  * 3. Token (botão direito): dano, cura e PM (mestre), cobertura leve, defesas, duração dos efeitos e Automações.
  * 4. Rastreador de combate (mestre): registro do combate, Desfazer e Encerrar cena.
@@ -41,7 +41,7 @@ export async function openShortcut(id) {
 
 export function registerAtalhosSettings() {
   const option = (key, name, hint, onChange) => game.settings.register(MODULE_ID, key, { name, hint, scope: 'client', config: true, type: Boolean, default: true, onChange });
-  option(SETTING_MAP, 'Atalhos no mapa', 'Botões em Controles de token para abrir Painel do Mestre e Encontros (só o mestre vê).', () => ui.controls?.render?.({ reset: true }));
+  option(SETTING_MAP, 'Atalhos no mapa', 'Botões em Controles de token para abrir Painel do Mestre, Encontros e Cenas de aventura (só o mestre vê).', () => ui.controls?.render?.({ reset: true }));
   option(SETTING_TOKEN, 'Atalhos no token', 'Botão do Toolkit no menu do token (botão direito) com dano, cura, PM, cobertura, defesas, durações e Automações.', () => canvas?.hud?.token?.rendered && canvas.hud.token.render());
   option(SETTING_TRACKER, 'Atalhos no rastreador de combate', 'Registro do combate, Desfazer e Encerrar cena embaixo da ordem de iniciativa (só o mestre vê).', () => refreshTrackers());
   for (const d of DESTINOS) {

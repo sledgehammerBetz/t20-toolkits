@@ -11,38 +11,23 @@ import { toolkitDialog } from '../ui/dialog.js';
 import { tier } from '../dragao/opcionais-rules.js';
 import { getTableRules } from '../core/table-rules.js';
 import { actorsOf as marked, registerTool } from '../mestre/ferramentas-actions.js';
-import { BOOK, EVENTS, FACTORS, POSITIONS, SIZES, averageDamage, armyDie, casualties, closeRound, drawEvent, drawLoneEvents, enemyOf, loneBonus, factorTotal, heroBonus, needsEnemy, normalizeBattle, parseArmy, positionOf, positionText, reachable, stopBattle } from './batalha-rules.js';
+import { EVENTS, POSITIONS, SIZES, averageDamage, armyDie, casualties, closeRound, drawEvent, drawLoneEvents, enemyOf, loneBonus, heroBonus, needsEnemy, normalizeBattle, positionOf, positionText, reachable, stopBattle } from './batalha-rules.js';
 
 export const BATTLE_FLAG = 'batalha';
 const PATH = `flags.${MODULE_ID}.==${BATTLE_FLAG}`;
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre conduz batalhas.'); };
-const actorsOf = async uuids => (await Promise.all(uuids.map(actorOf))).filter(Boolean);
-const warOf = actor => Number(actor?.system?.pericias?.guer?.value) || 0;
+export const warOf = actor => Number(actor?.system?.pericias?.guer?.value) || 0;
 
 export const battleOf = message => { const raw = message?.flags?.[MODULE_ID]?.[BATTLE_FLAG]; return raw ? normalizeBattle(raw) : null; };
 
-/** Janela: tamanho, generais e fatores de cada lado. Devolve a mensagem, ou null se cancelou. */
+/** Batalhas sem fim que este usuário vê, da mais nova para a mais antiga: [{ message, state }]. */
+export const liveBattles = () => [...(game.messages ?? [])].reverse().filter(m => m.flags?.[MODULE_ID]?.[BATTLE_FLAG] && m.visible !== false)
+  .map(message => ({ message, state: battleOf(message) })).filter(x => !x.state.ended);
+
+/** Janela de montagem (batalha-app.js) com estes heróis marcados. */
 export async function openBattle(uuids = []) {
   requireGM();
-  const best = Math.max(0, ...(await actorsOf(uuids)).map(warOf));
-  const factors = k => Object.entries(FACTORS).map(([f, g]) => `<div class="form-group"><label>${g.label}</label><select name="${k}-${f}"><option value="0">não</option>${g.options.map(([v, t]) => `<option value="${v}">${t} (+${v})</option>`).join('')}</select></div>`).join('');
-  const block = (k, label, war) => `<fieldset><legend>${label}</legend><div class="form-group"><label>Nome</label><input type="text" name="${k}-nome" placeholder="${label}"></div>
-    <div class="form-group"><label>Guerra do general</label><input type="number" name="${k}-guerra" value="${war}"></div>${factors(k)}
-    <div class="form-group"><label>Moral</label><input type="number" name="${k}-moral" value="0"><p class="hint">Atuação CD 20: +1, e +1 a cada 5 acima. Falha por 5 ou mais: −2.</p></div>
-    <div class="form-group"><label>Pontos de vitória no início</label><input type="number" name="${k}-pontos" value="0"></div></fieldset>`;
-  const data = await toolkitDialog().prompt({
-    window: { title: 'Batalha' },
-    content: `<div class="form-group"><label>Nome</label><input type="text" name="title" placeholder="Batalha"></div>
-      <div class="form-group"><label>Tamanho</label><select name="size">${Object.entries(SIZES).map(([k, s]) => `<option value="${k}" ${k === 'media' ? 'selected' : ''}>${s.label}</option>`).join('')}</select></div>
-      <div class="form-group"><label>Pontos para vencer</label><input type="number" name="limit" min="1" value="10"><p class="hint">O padrão é 10. Limiar variado, do menor tamanho ao maior: ${Object.values(SIZES).map(s => s.limit).join(', ')}.</p></div>
-      ${block('aliados', 'Aliados', best)}${block('inimigos', 'Inimigos', 10)}
-      <div class="form-group stacked"><label>Tabela de inimigos do exército</label><textarea name="exercito" rows="6" placeholder="Nome | Defesa | Resistências | Ataque"></textarea><p class="hint">Opcional. Uma linha por inimigo, na ordem do dado: seis linhas rolam 1d6. Para um inimigo valer mais de um número, comece com 1-2 |.</p></div><p class="hint">${BOOK}</p>`,
-    ok: { label: 'Começar', callback: (_e, button) => formData(button) }, rejectClose: false
-  });
-  if (!data) return null;
-  parseArmy(data.exercito); // tabela com erro avisa antes de postar o cartão
-  const side = k => ({ pontos: data[`${k}-pontos`], nome: data[`${k}-nome`], guerra: data[`${k}-guerra`], mod: factorTotal(Object.fromEntries(Object.keys(FACTORS).map(f => [f, data[`${k}-${f}`]]))) + (Number(data[`${k}-moral`]) || 0) });
-  return startBattle(uuids, { title: data.title, size: data.size, limit: data.limit, exercito: data.exercito, aliados: side('aliados'), inimigos: side('inimigos') });
+  return (await import('./batalha-app.js')).openBatalha({ uuids, nova: true });
 }
 
 /** Começa sem a janela. `opts`: { title, size, limit, exercito, aliados: { nome, guerra, mod, pontos }, inimigos }. `exercito`: ver parseArmy. */
@@ -206,8 +191,9 @@ function decorate(message, html) {
       ${s.banner ? row('Estandarte', '+2 no teste do general') : ''}${s.fuga ? row(s[s.fuga].nome, 'começou a fugir') : ''}${s.groups.length > 1 ? s.groups.map(g => { const x = EVENTS.find(v => v.id === g.event); return row(`${POSITIONS[g.pos].label}: ${x.label} (${x.how})`, escapeHtml(x.text)) + foe(g.enemy); }).join('') : e ? row(`${e.label} (${e.how})`, escapeHtml(e.text)) + foe(s.enemy) : ''}</dl>
     ${hints ? `<p class="t20tk-chat-note">${hints}</p>` : ''}
     ${cardLog(s.log, 5)}
-    ${s.ended ? `<p class="t20tk-chat-note"><b>${escapeHtml(s.ended)}</b></p>` : game.user?.isGM ? cardButtons([s.event ? { label: 'Fechar a rodada', gm: true, attrs: 'data-battle="round"' } : { label: 'Sortear evento', gm: true, attrs: 'data-battle="event"' }, { label: 'Encerrar', gm: true, attrs: 'data-battle="end"' }]) : ''}`;
-  const ops = { event: () => battleEvent(message), round: () => battleRound(message), end: () => endBattle(message) };
+    ${s.ended ? `<p class="t20tk-chat-note"><b>${escapeHtml(s.ended)}</b></p>` : ''}
+    ${cardButtons([{ label: 'Abrir batalha', attrs: 'data-battle="open"' }, ...(s.ended || !game.user?.isGM ? [] : [s.event ? { label: 'Fechar a rodada', gm: true, attrs: 'data-battle="round"' } : { label: 'Sortear evento', gm: true, attrs: 'data-battle="event"' }, { label: 'Encerrar', gm: true, attrs: 'data-battle="end"' }])])}`;
+  const ops = { open: async () => (await import('./batalha-app.js')).openBatalha({ id: message.id }), event: () => battleEvent(message), round: () => battleRound(message), end: () => endBattle(message) };
   for (const b of box.querySelectorAll('[data-battle]')) b.addEventListener('click', async ev => {
     ev.preventDefault();
     b.disabled = true;

@@ -2,7 +2,7 @@
  * Configuração guiada: rascunho, perfis de desempenho, estilos de criação e gravação no mundo.
  * Restaura Regras da mesa e as configurações tocadas no fim.
  */
-import { tk } from '../helpers.js';
+import { tk, waitFor } from '../helpers.js';
 
 const KEYS = ['tableRules', 'powerAutomation', 'directUse', 'grimorioGuard', 'grimorioPerda', 'setupDone'];
 
@@ -69,6 +69,25 @@ export function setupBatch(context) {
       app.setup = null;
       await app.render({ force: true });
       assert.isAtLeast(app.element.querySelectorAll('.t20tk-impact').length, S.SETUP_OPTIONS.length);
+      await app.close();
+    });
+
+    it('Regras da mesa: assuntos, busca e a chave que liga', async () => {
+      assert.deepEqual(R.firstSentence('Ver p. 281 do livro. <b>Um:</b> dois.'), ['Ver p. 281 do livro.', '<b>Um:</b> dois.']);
+      assert.deepEqual(R.firstSentence('<b>Só. Isto</b> aqui'), ['<b>Só. Isto</b> aqui', '']);
+      const app = await R.openRegras(), q = s => app.element.querySelector(s), T = await tk('core/table-rules.js'), before = T.getTableRules().openRaces;
+      const shown = () => [...app.element.querySelectorAll('.t20tk-rx-rule')].filter(x => x.offsetParent).map(x => x.dataset.rule);
+      try {
+        q('[data-action="topic"][data-topic="criacao"]').click();
+        await waitFor(() => shown().includes('openRaces') && !shown().includes('fumbles'), { what: 'o assunto Personagens' });
+        q('[data-rule="openRaces"] [role="switch"]').click();
+        await waitFor(() => T.getTableRules().openRaces === !before, { what: 'a regra mudar' });
+        const find = q('[name="busca"]');
+        find.value = 'falhas criticas';
+        find.dispatchEvent(new Event('input', { bubbles: true }));
+        assert.include(shown(), 'fumbles', 'a busca acha em qualquer assunto e sem acento');
+        assert.notInclude(shown(), 'openRaces');
+      } finally { await T.setTableRules({ openRaces: before }); await app.close(); }
     });
   });
 }

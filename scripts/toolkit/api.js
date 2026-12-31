@@ -676,6 +676,8 @@ export function apiEntries(base = {}) {
     ['poderes.corrigirDistincoes', dtCorrigir, 'corrigirDistincoes(actor) → confere os poderes, magias, itens e a raça vindos dos compêndios do sistema e corrige o que não bate com o texto: [{ item, texto }].'],
     ['poderes.reagir', rcReagir, "reagir(actor, { trigger: 'danoSofrido', loss: 8 }) (mestre) pergunta as reações que valem, como se aquilo tivesse acontecido."],
     ['viagem.open', opener('./viagem/viagem-app.js', 'openViagem'), "Viagem e perigos: jornada, perigos em andamento e acampamento. open({ tab: 'perigos' }) abre noutra aba."],
+    ['cenas.open', opener('./jornada/cenas-app.js', 'openCenas'), 'Cenas de aventura: batalha em massa, viagem, perseguição, navios, arena, masmorra e desastres, com quem participa. open({ uuids }) já marca as criaturas.', true],
+    ['batalha.open', opener('./campanha/batalha-app.js', 'openBatalha'), 'Batalha em massa: abre a que está em andamento ou, sem nenhuma, a montagem (mestre). open({ nova: true }) monta outra.'],
     ['parceiros.open', opener('./parceiros/parceiros-app.js', 'openParceiros'), 'Parceiros do personagem: quem acompanha, quem ficou na base e o limite.'],
     ['diario.open', opener('./diario/diario-app.js', 'openDiario'), 'Diário da campanha: sessões, pessoas, lugares e pendências.'],
     ['mestre.open', opener('./mestre/mestre-app.js', 'openMestre'), 'Painel do Mestre: todos da cena, lote, ritmo, pedidos e Desfazer.', true],
