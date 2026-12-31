@@ -308,7 +308,7 @@ Os três funcionam igual. Cada um é um ator com ficha própria: clique nele na 
 - **Ficha do sistema:** a ficha do Tormenta20, com descrição e efeitos.
 - **Criar:** em *Criar ator*, dê o nome e escolha **Base**, **Negócio** ou **Domínio** no tipo. Sem nome, ele se chama Base, Negócio ou Domínio. A ficha abre pedindo o que falta (dono, tipo ou primeiro ativo, quem paga e o teste) e, concluído, vira a base, o negócio ou o domínio. O mestre pode criar e deixar para o jogador concluir; um jogador só cria sozinho se tiver a permissão do Foundry de criar atores.
 
-**Levar para outro mundo:** no mundo novo, clique em *Criar ator* e em **Importar base, negócio ou domínio de um arquivo** (mestre).
+**Levar para outro mundo** (mestre): no mundo novo, crie a ficha do mesmo tipo em *Criar ator*. Depois clique nela com o botão direito na aba Atores, escolha **Importar dados** (*Import Data*) e aponte o arquivo exportado.
 
 - **Vai junto:** nome, nível ou porte, ativos, construções, tropas, tesouro, cômodos, mobílias e diário, e também o homebrew que a ficha usa. Se o mundo novo já tiver um homebrew com o mesmo id, fica o dele.
 - **Religa pelo nome:** dono, regente, residentes e a base ligada ao negócio. Se a ficha com aquele nome ainda não existe no mundo novo, o cabeçalho avisa, e a ligação volta quando ela chegar. Com duas fichas de mesmo nome, o mestre escolhe (Ajustes do mestre no negócio e no domínio; residentes na base).

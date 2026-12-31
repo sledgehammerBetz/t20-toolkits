@@ -89,6 +89,27 @@ export function basesBatch(context) {
       assert.lengthOf(L.missingLinks(copy), 0);
     });
 
+    it('importar pelo Foundry: Importar dados por cima da ficha nova traz a base', async () => {
+      const L = await tk('lugares/vinculos.js');
+      const r = await A.runOp('create', { name: '[Teste] De fora', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
+      const base = game.actors.get(r.baseId);
+      await A.runOp('buildRoom', { baseId: base.id, comodo: 'suite', free: true });
+      const file = JSON.stringify(base.toCompendium(null));
+      const blank = await Actor.create({ name: '[Teste] Rascunho importado', type: 'bases', flags: { 't20-toolkit': { novo: 'bases' } } });
+      await blank.importFromJSON(file);
+      assert.isUndefined(blank.getFlag('t20-toolkit', 'novo'), 'deixa de ser rascunho');
+      assert.equal(blank.name, '[Teste] De fora');
+      assert.equal(L.placeKind(blank), 'bases');
+      assert.equal(blank.system.porte, 'bas');
+      assert.equal(blank.items.filter(i => i.type === 'comodo').length, 1);
+      // Negócio e domínio são atores `simple`: tudo o que são está nas marcas do Toolkit.
+      const shop = await Actor.create({ name: '[Teste] Negócio novo', type: 'simple', flags: { 't20-toolkit': { novo: 'negocio' } } });
+      const from = await Actor.create({ name: '[Teste] Negócio pronto', type: 'simple', flags: { 't20-toolkit': { negocio: { id: 'testeimportado00', name: '[Teste] Negócio pronto' } } } });
+      await shop.importFromJSON(JSON.stringify(from.toCompendium(null)));
+      assert.equal(L.placeKind(shop), 'negocio');
+      assert.isUndefined(shop.getFlag('t20-toolkit', 'novo'));
+    });
+
     /* ---------- regras ---------- */
 
     it('Tabela 3-6 bate com o sistema (manutenção e cômodos por porte)', () => {

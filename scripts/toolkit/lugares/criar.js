@@ -4,7 +4,7 @@
  * Negócio e Domínio não são tipos de ator (um tipo do módulo sumiria da lista com ele desligado): são opções a mais
  * no campo de tipo, com o valor `simple` e o que são num campo escondido. O ator nasce com `flags.t20-toolkit.novo` e
  * a ficha dele pede o que falta (dono, tipo, quem paga e o teste); concluído, o mesmo ator vira a base, o negócio ou
- * o domínio. A mesma janela traz um lugar exportado de outro mundo.
+ * o domínio.
  */
 import { MODULE_ID } from '../../constants.js';
 import { SHEET_ID } from '../core/actor-store.js';
@@ -76,17 +76,6 @@ export function decorateCreateDialog(app, root) {
     if (name && !hidden.disabled && !name.value.trim()) name.value = defaultName(hidden.value);
     asked = { kind: hidden.disabled ? null : hidden.value, type: select.value, at: Date.now() };
   }, true);
-  if (game.user?.isGM) {
-    const box = document.createElement('div');
-    box.className = 't20tk-criar-import';
-    box.innerHTML = '<button type="button"><i class="fa-solid fa-file-import" inert></i> Importar base, negócio ou domínio de um arquivo</button>';
-    box.firstElementChild.addEventListener('click', async ev => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      try { (await import('./ficha.js')).pickFile(() => app.close()); } catch (error) { log(error); }
-    });
-    (select.closest('.form-group') ?? select).after(box);
-  }
   app.setPosition?.({ height: 'auto' });
   return true;
 }
