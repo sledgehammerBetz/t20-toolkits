@@ -239,12 +239,12 @@ export class LojaApp extends ApplicationV2 {
 
   #renderStatus(info) {
     const s = this.shop;
-    const shopLine = `${s.mode === 'vitrine' ? `Vitrine com ${s.stock.length} item(ns)` : 'Catálogo completo'} · preços ${s.price}% · compra usados por ${s.sell}%${s.barganha ? '' : ' · não barganha'}`;
-    if (!info) return `<p class="t20tk-loja-line-note">${ico('store')}${escapeHtml(shopLine)}. Abra pela ficha para comprar e vender.</p>`;
+    const shopLine = `preços ${s.price}% · compra usados por ${s.sell}%${s.barganha ? '' : ' · não barganha'}`;
+    if (!info) return `<p class="t20tk-loja-line-note">${ico('store')}P${escapeHtml(shopLine.slice(1))}. Abra pela ficha para comprar e vender.</p>`;
     const perks = [info.perks.sellBonus ? `${info.perks.sellSource}: vende 10% mais caro (não soma com barganha).` : '', info.perks.hasContacts ? 'Contatos no Submundo: 20% de desconto em itens mundanos, poções e pergaminhos quando ativo na comunidade.' : '', info.perks.hasSmokestone ? 'Fornecedor de Smokestone: 20% em armas de fogo e munição quando ativo.' : '', info.perks.hasPrincipado ? 'Membro do Principado: 10% em tudo, soma com barganha.' : '', info.perks.hasQuebraGalho ? 'Quebra-galho: usados pela metade do preço.' : '', info.perks.hasNato ? 'Negociante Nato: vende por 60% ou mais.' : '', info.perks.hasAutoridade ? 'Autoridade Eclesiástica: metade do preço no templo da sua divindade.' : ''].filter(Boolean).join(' ');
     const offended = info.offended ? `<p class="t20tk-bz-warn t20tk-loja-warn">${escapeHtml(s.name)} está ofendido com ${escapeHtml(this.actor.name)} e não negocia até ${escapeHtml(this.#date(info.offended))}.</p>` : '';
-    // Linha curta do Figma: bolsa, Diplomacia e o jeito da loja; o resto no título.
-    return `${offended}<p class="t20tk-loja-line-note" title="${escapeHtml(perks)}">${ico('coins')}${escapeHtml(formatCoins(info.coins))} · Diplomacia ${escapeHtml(sign(info.dipl.value))} · ${escapeHtml(shopLine)}</p>`;
+    // Linha curta: Diplomacia e o jeito da loja; o dinheiro e o catálogo já estão no cabeçalho, o resto no título.
+    return `${offended}<p class="t20tk-loja-line-note" title="${escapeHtml(perks)}">${ico('dice')}Diplomacia ${escapeHtml(sign(info.dipl.value))} · ${escapeHtml(shopLine)}</p>`;
   }
 
   #date(seconds) {

@@ -276,7 +276,7 @@ export class PlannerApp extends ApplicationV2 {
     }).join('');
     const missing = this._navMissing ?? [];
     const avisos = missing.length
-      ? `<div class="t20tk-pl-missing">${ico('alert')}<p><b>${missing.length === 1 ? `Nível ${missing[0]}` : plural(missing.length, 'nível', 'níveis')}</b> ainda ${missing.length === 1 ? 'pede' : 'pedem'} escolha ou registro${missing.length > 1 ? `: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '…' : ''}` : ''}.</p>
+      ? `<div class="t20tk-pl-missing">${ico('alert')}<p><b>${missing.length === 1 ? `Nível ${missing[0]}` : plural(missing.length, 'nível', 'níveis')}</b> ainda ${missing.length === 1 ? 'pede' : 'pedem'} escolha ou registro${missing.length > 1 ? `: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '…' : '.'}` : '.'}</p>
         ${missing[0] === this.selected ? '' : `<button type="button" class="t20tk-ui-button" data-action="pickLevel" data-level="${missing[0]}">Ir para o nível ${missing[0]}</button>`}</div>`
       : `<p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Nenhuma escolha pendente no plano.</p>`;
     // O que falta vem primeiro; sem pendência, o aviso de que está tudo certo fica no fim.

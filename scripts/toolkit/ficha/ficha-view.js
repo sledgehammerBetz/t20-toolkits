@@ -349,7 +349,7 @@ function periciasHTML(data, ctx, asTab) {
 
 const favItems = data => (data.items ?? []).filter(i => i.flags?.tormenta20?.favorito && !['classe', 'race'].includes(i.type));
 
-/** Favoritos (Figma "Favorito Golpe Pessoal"): linha curta com nome, custo e Usar; passivo diz "Passivo". */
+/** Favoritos (Figma "Favorito Golpe Pessoal"): linha curta com nome, custo e Usar; passivo sem custo diz "Passivo". */
 function favoritosHTML(data, ctx) {
   const items = favItems(data);
   if (!items.length) return '<p class="t20tk-fc-empty">Marque ☆ em poderes, magias ou itens para vê-los aqui.</p>';
@@ -357,7 +357,7 @@ function favoritosHTML(data, ctx) {
     const name = escapeHtml(i.name);
     const active = i.type !== 'poder' || isActive(i);
     const c = i.type === 'magia' ? spellBase(i, ctx) : i.type === 'poder' ? powerCost(i) : 0;
-    const right = !active ? '<span class="t20tk-fc-fav-note">Passivo</span>'
+    const right = !active ? (c ? `<span class="t20tk-fc-fav-cost">${c} PM</span>` : '<span class="t20tk-fc-fav-note">Passivo</span>')
       : `${c ? `<span class="t20tk-fc-fav-cost">${c} PM</span>` : ''}${ctx.owner !== false ? `<button type="button" class="t20tk-fc-use" data-fc="use" aria-label="${i.type === 'magia' ? 'Lançar' : 'Usar'} ${name}">${i.type === 'magia' ? 'Lançar' : 'Usar'}</button>` : ''}`;
     return `<li class="item t20tk-fc-favrow" data-item-id="${escapeHtml(i._id)}"><span class="t20tk-fc-favrow-name">${name}</span>${right}</li>`;
   }).join('');
