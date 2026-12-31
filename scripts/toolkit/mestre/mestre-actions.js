@@ -121,6 +121,24 @@ async function actorOf(uuid) {
   return doc?.documentName === 'Token' ? doc.actor : doc?.documentName === 'Actor' ? doc : null;
 }
 
+/**
+ * As linhas do painel mais as fichas pedidas que não estão nele (herói fora da cena e do grupo). Devolve também os
+ * pedidos com o UUID da linha: a ficha pedida pode estar na cena como token.
+ */
+export async function castRows(uuids = []) {
+  const rows = await panelRows(), marked = [];
+  for (const uuid of new Set(uuids)) {
+    let row = rows.find(r => r.uuid === uuid || r.actorUuid === uuid);
+    if (!row) {
+      const actor = await actorOf(uuid);
+      if (!actor) continue;
+      rows.push(row = rowFor(actor, null, { offScene: true }));
+    }
+    marked.push(row.uuid);
+  }
+  return { rows, marked };
+}
+
 /* ---------- lote ---------- */
 
 const requireGM = () => { if (!game.user?.isGM) throw new Error('T20 Toolkit: só o mestre usa o Painel do Mestre.'); };

@@ -4,7 +4,7 @@ Um passeio por cada ferramenta, com capturas de tela. As capturas são da 0.16.0
 
 **Para o jogador:** [Abrir o Toolkit](#abrir-o-toolkit) · [Planejador](#planejador) · [Buscador de Magias](#buscador-de-magias) · [Grimório](#grimório) · [Escriba Arcano](#escriba-arcano) · [Usurpador](#usurpador) · [Golpe Pessoal](#golpe-pessoal) · [Missas](#missas) · [Melhor Amigo](#melhor-amigo) · [Engenhocas](#engenhocas) · [Fabricação](#fabricação) · [Automações](#automações) · [Loja](#loja) · [Grupo](#grupo) · [Bases](#bases) · [Negócios](#negócios) · [Domínios](#domínios) · [Aparência](#aparência) · [Ficha modular](#ficha-modular) · [Melhorias e encantos](#melhorias-e-encantos)
 
-**Para o mestre:** [Encontros](#encontros) · [Painel do Mestre](#painel-do-mestre) · [Homebrew do mestre](#homebrew-do-mestre) · [Regras da mesa](#regras-da-mesa) · [Relatar problema](#relatar-problema)
+**Para o mestre:** [Cenas de aventura](#cenas-de-aventura) · [Batalha em massa](#batalha-em-massa) · [Encontros](#encontros) · [Painel do Mestre](#painel-do-mestre) · [Homebrew do mestre](#homebrew-do-mestre) · [Regras da mesa](#regras-da-mesa) · [Relatar problema](#relatar-problema)
 
 As partes sem janela própria (Mesa, Combate automático e Automações de poderes) estão descritas no [README](../README.md#ferramentas).
 
@@ -17,8 +17,8 @@ O Toolkit não tem um menu central: cada função fica onde é usada e abre em j
 - **Na ficha do personagem:** botões só do que ele usa. No topo, Parceiros, Melhor Amigo (Treinador) e as ferramentas de classe (Usurpador, Golpe Pessoal, Missas, Engenhocas). Em Poderes, Planejador e Automações. Em Magias, Buscador, Grimório e Escriba. No Inventário, Loja e Fabricação. Passe o mouse para ver o que está pendente; um ponto marca o que trava algo.
 - **Em Criar ator:** a lista de tipos tem também **Base**, **Negócio** e **Domínio**. Cada um vira um ator com a própria ficha: clique nele para abrir ([ver](#fichas-de-base-negócio-e-domínio)).
 - **Na aba Atores, grupo:** ligue o grupo a uma pasta comum. Marque **Pasta do grupo** ao criar ou editar a pasta, ou clique nela com o botão direito e escolha *Usar como pasta do grupo*. Os personagens dentro dela são os membros: arrastar para dentro ou para fora muda o grupo. Quem já era membro e o estoque vão para a pasta sozinhos, e o botão **Grupo** na pasta abre a ficha do grupo (sem pasta ligada, ele fica no topo da aba). Base, domínio e negócio também são atores: os novos nascem na pasta do grupo, e os antigos podem ser arrastados. Apagar o ator apaga o domínio ou o negócio. Os que já existiam viram atores sozinhos na primeira vez que o mestre entra com esta versão; a lista antiga fica guardada no mundo como cópia. Se você desligar ou apagar a pasta, o grupo continua com os mesmos membros.
-- **No mapa** (mestre): em *Controles de token*, botões para Painel do Mestre e Encontros. A Loja também abre pelo Painel do Mestre.
-- **No teclado:** em *Configurar controles › T20 Toolkit*, escolha uma tecla para Grupo, Loja, Painel do Mestre e Encontros. Eles vêm sem tecla para não brigar com as suas.
+- **No mapa** (mestre): em *Controles de token*, botões para Painel do Mestre, Encontros e [Cenas de aventura](#cenas-de-aventura). A Loja também abre pelo Painel do Mestre.
+- **No teclado:** em *Configurar controles › T20 Toolkit*, escolha uma tecla para Grupo, Loja, Painel do Mestre, Encontros e Cenas de aventura. Eles vêm sem tecla para não brigar com as suas.
 - **No token:** clique com o botão direito e abra o ícone do Toolkit. O mestre aplica dano, metade, dobro, cura e PM em todos os tokens selecionados. O dono da ficha liga a cobertura leve e abre Defesas, Durações e Automações (é por aqui que se chega às Automações de um NPC). As condições continuam no ícone de condições do Foundry, com a duração em cima.
 - **No combate:** embaixo da ordem de iniciativa, o mestre tem o registro do combate, **Desfazer** (a última mudança de PV, PM ou efeito) e **Encerrar cena**.
 
@@ -308,7 +308,7 @@ Os três funcionam igual. Cada um é um ator com ficha própria: clique nele na 
 - **Ficha do sistema:** a ficha do Tormenta20, com descrição e efeitos.
 - **Criar:** em *Criar ator*, dê o nome e escolha **Base**, **Negócio** ou **Domínio** no tipo. Sem nome, ele se chama Base, Negócio ou Domínio. A ficha abre pedindo o que falta (dono, tipo ou primeiro ativo, quem paga e o teste) e, concluído, vira a base, o negócio ou o domínio. O mestre pode criar e deixar para o jogador concluir; um jogador só cria sozinho se tiver a permissão do Foundry de criar atores.
 
-**Levar para outro mundo:** no mundo novo, clique em *Criar ator* e em **Importar base, negócio ou domínio de um arquivo** (mestre).
+**Levar para outro mundo** (mestre): no mundo novo, crie a ficha do mesmo tipo em *Criar ator*. Depois clique nela com o botão direito na aba Atores, escolha **Importar dados** (*Import Data*) e aponte o arquivo exportado.
 
 - **Vai junto:** nome, nível ou porte, ativos, construções, tropas, tesouro, cômodos, mobílias e diário, e também o homebrew que a ficha usa. Se o mundo novo já tiver um homebrew com o mesmo id, fica o dele.
 - **Religa pelo nome:** dono, regente, residentes e a base ligada ao negócio. Se a ficha com aquele nome ainda não existe no mundo novo, o cabeçalho avisa, e a ligação volta quando ela chegar. Com duas fichas de mesmo nome, o mestre escolhe (Ajustes do mestre no negócio e no domínio; residentes na base).
@@ -454,24 +454,42 @@ No tesouro, a opção **pelo ND do encontro** faz uma conta só para XP e tesour
 
 ![Encontros salvos](img/encontros-salvos.webp)
 
+## Cenas de aventura
+
+Só o mestre. Abre pela bandeira em *Controles de token*, pelo botão no alto do Painel do Mestre ou por `game.t20Toolkit.cenas.open()`.
+
+Reúne as cenas que não são um combate comum. Cada cartão diz quando usar aquela cena e o que o Toolkit faz sozinho. No alto fica **Quem participa**, com os personagens dos jogadores já marcados; clique num nome para tirar ou pôr, ou mostre os NPCs da cena. Depois é só clicar no cartão. O que está em andamento aparece primeiro, com **Continuar**.
+
+- **Batalha em massa:** [ver](#batalha-em-massa).
+- **Viagem** e **Acampamento:** abrem a janela [Viagem e perigos](#viagem-e-perigos).
+- **Perseguição:** escolha quem foge e quem persegue. O cartão no chat rola a corrida de todos a cada rodada, com ou sem evento da tabela, cobra o fôlego e diz quem foi alcançado ou escapou.
+- **Desafio em etapas** (teste estendido; também pela aba Cena do Painel do Mestre): escolha quem participa e diga a tarefa, a complexidade (3, 5 ou 7 sucessos antes de três falhas) e a CD. Escolha até três perícias, com os sucessos exigidos em cada, ou nenhuma para o teste aberto, em que cada perícia só vale uma vez. Se quiser, a CD sobe a cada teste ou a cada falha e quem falha sofre dano. O cartão no chat tem um botão por participante, um teste por rodada, e se fecha no sucesso ou na falha total.
+- **Desastre ou perigo** (perigo complexo): avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), e dez de Ameaças de Arton (biblioteca em ruínas, briga de taverna, ciclone arcano, construção em colapso, grama carnívora, inundação de esgoto, labirinto, naufrágio, pesquisa e tempestade de areia, alguns com escolha de tamanho), e cinco da Dragão Brasil (luta contra capangas, ponte sob flechas, despistar perseguidores, exorcismo e influência no banquete), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
+- **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
+- **Masmorra sorteada** (Dragão Brasil 224): escolha quem mora ali (cultistas, bandidos, kobolds ou mortos-vivos) e quantas câmaras. O cartão, só do mestre, puxa a carta de cada corredor e câmara. **Oráculo dos Deuses** (Dragão Brasil 225) sorteia a divindade e a bênção ou maldição, que entra na ficha dos marcados e sai ao encerrar.
+- **Combate naval**, **Luta na arena** e **Perigo inventado:** os mesmos de Mais ferramentas.
+
+## Batalha em massa
+
+Guerra Artoniana p. 370. Abre pelas Cenas de aventura, e o cartão da batalha no chat tem o botão **Abrir batalha** para todos. O jogador vê o placar e o que está acontecendo; só o mestre tem os botões.
+
+1. **Montar:** quem está na batalha, o tamanho e os dois exércitos. A Guerra do general dos heróis já vem com a maior do grupo. As vantagens de cada lado são botões, e o painel mostra na hora a chance de vencer cada rodada. Em **Mais opções** ficam os pontos para vencer, a moral, os pontos iniciais e a tabela de inimigos do exército, uma linha para cada um (`Nome | Defesa | Resistências | Ataque`). Com ela, cada luta já sorteia o inimigo e o mestre vê os números dele.
+2. **Cada rodada:** escolha onde o grupo fica e clique em **Sortear o que acontece**. A janela diz o que fazer na mesa e pede só o que aquele evento usa: dano, teste, estandarte. Com o que for anotado, ela mostra o bônus que os heróis dão ao general. **Rolar os generais e fechar a rodada** faz os testes e marca os pontos.
+3. **Fim:** quem venceu, as baixas de cada lado e o que vem depois.
+
+Com a regra **Lobos Solitários**, cada herói escolhe a própria posição. Os botões do cartão no chat continuam funcionando.
+
 ## Painel do Mestre
 
-Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, PM, Defesa e condições. Marque quem vai receber (**Do mapa**, **Todos** ou **Nenhum**) e use as três abas da coluna lateral: **Cena** (ritmo, lote, condição, teste, registro do combate e Desfazer), **Perigos** (perigos, jornadas, masmorras e lugar da cena) e **Preparação** (nomes, contadores, aventura e improviso). Os pedidos sem mestre e **Mais ferramentas** ficam sempre em cima.
+Só o mestre. Todos os tokens da cena e os membros do grupo fora dela, com PV, PM, Defesa e condições. Marque quem vai receber (**Do mapa**, **Todos** ou **Nenhum**) e use as três abas da coluna lateral: **Cena** (ritmo, lote, condição, teste, registro do combate e Desfazer), **Perigos** (perigos, itens estranhos e lugar da cena) e **Preparação** (nomes, contadores, aventura e improviso). Os pedidos sem mestre e **Mais ferramentas** ficam sempre em cima.
 
 - **Em lote:** dano, metade, dobro, cura (com a RD do tipo), gastar ou recuperar PM.
 - **Condição:** aplicar ou tirar.
 - **Pedir teste:** de perícia ou resistência, para os marcados. O campo da CD sugere as dificuldades da Tabela 5-1 (5 fácil, 15 difícil, 25 formidável...).
 - **Perigos:** armadilhas, perigos do ambiente (queda, fogo, lava, clima, fome e sede, sono, altitude, sufocamento, rio congelado, lodo e outros de Ameaças de Arton, Tormenta com os fenômenos rubros), doenças e maldições. Licantropia (Bestiário p. 109) tem duas entradas: a mordida e o teste da noite, com CD +5 por teste anterior. A maldição pede a CD do ritual e muda a ficha de quem falha. **Disparar nos marcados** pede o teste, aplica o dano e a condição. Nos que se repetem, a CD sobe sozinha e o andamento fica na lista até você **Encerrar**. Quem está doente recebe o teste a cada dia que passa. Atributo perdido e morte por doença ou fome ficam com você.
-- **Perseguição:** escolha quem foge e quem persegue. O cartão no chat rola a corrida de todos a cada rodada, com ou sem evento da tabela, cobra o fôlego e diz quem foi alcançado ou escapou.
-- **Teste estendido:** marque quem participa e diga a tarefa, a complexidade (3, 5 ou 7 sucessos antes de três falhas) e a CD. Escolha até três perícias, com os sucessos exigidos em cada, ou nenhuma para o teste aberto, em que cada perícia só vale uma vez. Se quiser, a CD sobe a cada teste ou a cada falha e quem falha sofre dano. O cartão no chat tem um botão por participante, um teste por rodada, e se fecha no sucesso ou na falha total.
-- **Viagem e perigos:** abre a janela da viagem ([ver](#viagem-e-perigos)).
 - **Lugar da cena:** marque se a cena fica em área de caos arcano, em Vectora, em Salistick ou em Galrasia (Atlas de Arton p. 114, 168, 229 e 352). Quem conjura ali recebe o cartão com o teste de Misticismo ou o custo a mais, com o efeito colateral sorteado no caos arcano, e o descanso em Galrasia rende mais. Cura em dobro e +5 contra doenças ficam como lembrete.
 - **Visita a Vectora:** com o lugar da cena em Vectora, o botão rola o encontro do dia (p. 37), as incursões de cinco testes (Milícia, Catedral Invertida e Garganta do Caos: o grupo escolhe quem faz cada teste, as perdas de PV e PM máximos vão para a ficha e o tesouro abre no Grupo), o torneio do Circo da Verdade e a audiência com o Conselho.
-- **Perigo complexo:** avalanche, sala esmagadora ou tempestade em alto mar (JdA p. 319), e vento abrasador, pântano amaldiçoado ou cataclismo (Deuses de Arton p. 316), e dez de Ameaças de Arton (biblioteca em ruínas, briga de taverna, ciclone arcano, construção em colapso, grama carnívora, inundação de esgoto, labirinto, naufrágio, pesquisa e tempestade de areia, alguns com escolha de tamanho), e cinco da Dragão Brasil (luta contra capangas, ponte sob flechas, despistar perseguidores, exorcismo e influência no banquete), por rodadas. Cada jogador escolhe a ação no cartão e rola; você clica em **Fechar a rodada** e o Toolkit conta os sucessos e aplica o dano e as condições.
-- **Batalha** (Guerra Artoniana p. 370): marque os heróis, diga o tamanho, a Guerra de cada general e os fatores de cada exército. A cada rodada de 30 minutos, **Sortear evento** pede a posição do grupo e **Fechar a rodada** recebe o dano e os testes, rola os dois generais e conta os pontos de vitória, a fuga e as baixas.
 - **Contadores:** um valor que sobe e desce na aventura, como Lei & Ordem (Fim dos Tempos, Arco 2 p. 74). Pode mudar sozinho a cada sessão, gastar 1 por atividade na cidade e ficar secreto.
-- **Masmorra:** cartão de exploração (Heróis de Arton p. 310). Rola o encontro a cada sala ou corredor com o dado do barulho, conta os segmentos de tempo (seis fazem uma cena, com o botão para encerrá-la) e resolve a noite de sono, com aberturas, barricada e turnos de guarda.
-- **Masmorra de cartas** (Dragão Brasil 224): escolha quem mora ali (cultistas, bandidos, kobolds ou mortos-vivos) e quantas câmaras. O cartão, só do mestre, puxa a carta de cada corredor e câmara. **Oráculo dos Deuses** (Dragão Brasil 225) sorteia a divindade e a bênção ou maldição, que entra na ficha dos marcados e sai ao encerrar.
 - **Improviso** (Dragão Brasil 218): nome e detalhes de taverna, rumor, problema, viagem, câmara, tesouro e habitante de masmorra.
 - **Itens estranhos:** sorteia um item inteligente (atributos, sentidos, poderes, PM e ego) ou põe até três maldições num item de quem está marcado (Heróis de Arton p. 269 e 271). O cartão vai só para o mestre; Temerária, Desleixado, Exaustivo e Desengonçado mudam os números da ficha, e as outras são lembretes.
 - **Aventura:** sorteia um enredo e as cartas que ele pede, como no Baralho de Aventuras. Dá para escolher o enredo e mandar o resultado ao chat só para o mestre.
@@ -503,9 +521,11 @@ Só o mestre. Crie cômodos e mobílias de base, construções de domínio, ativ
 
 ## Regras da mesa
 
-Só o mestre. Na seção Mesa: o cartão de dano tem **Desfazer** e, depois de desfeito, **Refazer**; a rolagem trocada pelo chat ganha o resultado original riscado; e, ao posicionar a área de uma magia, **Alt + roda do mouse** aumenta ou diminui o molde.
+Só o mestre altera. As regras ficam separadas por assunto, com busca. Cada linha diz o que a regra faz e tem uma chave para ligar; **Como funciona** abre o resto e a página do livro. O número ao lado do assunto conta as ligadas. **Começar por aqui** tem a configuração guiada e os estilos de jogo.
 
-As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Os pontos da compra e as origens por personagem aceitam qualquer número digitado em **Outro valor**, e a campanha pode começar em qualquer nível, do 1º ao 20º. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
+Na seção Mesa: o cartão de dano tem **Desfazer** e, depois de desfeito, **Refazer**; a rolagem trocada pelo chat ganha o resultado original riscado; e, ao posicionar a área de uma magia, **Alt + roda do mouse** aumenta ou diminui o molde.
+
+As regras opcionais dos livros e da casa: métodos de atributos, pontos da compra, raças e devoções abertas, complicações e o resto da criação, as chaves da Mesa e das automações. Cada opção cita a página do livro. Os pontos da compra e as origens por personagem aceitam qualquer número digitado em **Outro**, e a campanha pode começar em qualquer nível, do 1º ao 20º. Na primeira vez que o mestre entra no mundo abre a configuração guiada; ela reabre com `game.t20Toolkit.regras.setup()`.
 
 **Estilos de jogo** (Heróis de Arton p. 328): **Tática**, **Épica** e **Velha Guarda** ligam de uma vez as regras que o livro sugere para cada um. Nada do que já estava ligado é desligado, fora os métodos de atributos, que Épica e Velha Guarda trocam.
 

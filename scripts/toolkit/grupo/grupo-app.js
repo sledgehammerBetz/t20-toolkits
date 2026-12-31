@@ -16,6 +16,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { actorLevel, escapeHtml, fold } from '../core/t20.js';
 import { searchWords, matchesWords } from '../core/search.js';
 import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
+import { selectBox, settingRow, textBox } from '../ui/ajustes.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { sectionHead, plural } from '../ui/components.js';
@@ -227,16 +228,14 @@ export class GrupoApp extends ApplicationV2 {
   #renderMembers(group, members) {
     const gm = !!game.user?.isGM;
     const gmBar = gm ? `<details class="t20tk-gr-config"${members.length ? '' : ' open'}><summary>${ico('gear')}Configurar grupo e ações do mestre</summary><section class="t20tk-fab-section t20tk-gr-gm" data-grupo-settings>
-      <div class="t20tk-loja-grid">
-        <label class="t20tk-pl-field">Nome do grupo <input type="text" name="name" value="${escapeHtml(group.name)}"></label>
-        <label class="t20tk-pl-field">PV e PM dos colegas <select name="vitals">${VITALS_MODES.map(m => `<option value="${m.value}" ${m.value === group.vitals ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}</select></label>
-        <label class="t20tk-pl-field">Entrega entre jogadores <select name="confirmGive"><option value="false" ${group.confirmGive ? '' : 'selected'}>Direta</option><option value="true" ${group.confirmGive ? 'selected' : ''}>Quem recebe aceita</option></select></label>
-        <label class="t20tk-pl-field">Pasta do grupo na aba Atores <select name="folder">${this.#folderOptions()}</select></label>
+      <div class="t20tk-aj-list">
+        ${settingRow({ icon: 'users', label: 'Nome do grupo', control: textBox({ name: 'name', value: group.name, label: 'Nome do grupo' }) })}
+        ${settingRow({ icon: 'heart', label: 'O que cada um vê dos colegas', help: 'PV e PM nas fichas dos outros. Da própria ficha, o jogador vê tudo.', control: selectBox({ name: 'vitals', label: 'PV e PM dos colegas', value: group.vitals, options: VITALS_MODES.map(m => [m.value, m.label]) }) })}
+        ${settingRow({ icon: 'handshake', label: 'Entregar itens a outro jogador', help: 'Com aceite, nada sai da ficha até quem recebe clicar em Aceitar no chat.', control: selectBox({ name: 'confirmGive', label: 'Entrega entre jogadores', value: String(!!group.confirmGive), options: [['false', 'Vai direto'], ['true', 'Quem recebe aceita']] }) })}
+        ${settingRow({ icon: 'package', label: 'Pasta do grupo na aba Atores', help: 'Quem está na pasta é membro: arraste para dentro ou para fora. Ao escolher, quem já está no grupo e o estoque vão para ela.', control: `<select name="folder" aria-label="Pasta do grupo na aba Atores">${this.#folderOptions()}</select>` })}
       </div>
-      <p class="t20tk-bz-note">Com uma pasta, os personagens dentro dela são os membros: arraste para dentro ou para fora. Ao escolher, quem já está no grupo e o estoque vão para ela.</p>
-      <p class="t20tk-bz-note">O jogador vê tudo da própria ficha; a escolha vale para as fichas dos colegas. Com aceite, nada sai da ficha até quem recebe clicar em Aceitar no chat.</p>
       <div class="t20tk-wz-chips">
-        <button type="button" class="t20tk-ui-button" data-action="addPlayers"><i class="fa-solid fa-user-plus" inert></i> Adicionar os personagens dos jogadores</button>
+        <button type="button" class="t20tk-ui-button${members.length ? '' : ' t20tk-ui-button--primary'}" data-action="addPlayers"><i class="fa-solid fa-user-plus" inert></i> Adicionar os personagens dos jogadores</button>
         ${getStash(group) ? '' : '<button type="button" class="t20tk-ui-button" data-action="createStash"><i class="fa-solid fa-box-archive" inert></i> Criar estoque</button>'}
       </div>
       <div class="t20tk-loja-drop" data-grupo-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste personagens para cá</div>

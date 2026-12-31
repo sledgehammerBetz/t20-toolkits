@@ -59,6 +59,8 @@ function strip(actor, place, ids, summary, api) {
     b.innerHTML = `${ico(tool.ico)}<span>${escapeHtml(toolName(tool))}</span>`;
     const todo = summary.todo.find(t => t.tool === id);
     if (todo) { b.dataset.tooltip = todo.text; b.toggleAttribute('data-warn', todo.tone === 'warn'); }
+    // O que trava o personagem aparece escrito no botão; o resto fica na dica.
+    if (todo?.tone === 'warn' && todo.action) b.insertAdjacentHTML('beforeend', `<b>${escapeHtml(todo.action)}</b>`);
     b.addEventListener('click', ev => {
       ev.preventDefault();
       ev.stopPropagation();

@@ -204,7 +204,7 @@ export class EncontrosApp extends ApplicationV2 {
       <label class="t20tk-pl-field">Personagens <input type="number" name="characters" min="1" max="12" step="1" value="${enc.characters}"></label>
     </div>
     <div class="t20tk-metrics t20tk-en-metrics">
-      <div class="t20tk-metric t20tk-en-diff is-${diff.tone}"><span>Dificuldade</span><strong>${escapeHtml(diff.label)}</strong></div>
+      <div class="t20tk-metric t20tk-en-diff is-${diff.tone}"><span>Dificuldade</span><strong>${escapeHtml(diff.label.replace(/\s*\(.*$/, ''))}</strong>${/\((.+)\)/.test(diff.label) ? `<small>${escapeHtml(diff.label.match(/\((.+)\)/)[1])}</small>` : ''}</div>
       ${metric('XP por personagem', sum.xp.each ? sum.xp.each.toLocaleString('pt-BR') : '—')}
     </div>
     <p class="t20tk-bz-note">ND igual ao nível do grupo é o combate equilibrado para quatro personagens; o grupo aguenta um ou dois desses antes de descansar (JdA p. 282).${enc.characters !== 4 ? ` ${escapeHtml(partySizeNote(enc.characters))}` : ''} ${conta}</p>`;
@@ -235,7 +235,7 @@ export class EncontrosApp extends ApplicationV2 {
       </div>
       <div class="t20tk-wz-chips">
         <button type="button" class="t20tk-ui-button" data-action="save" ${disabled}><i class="fa-solid fa-floppy-disk" inert></i> ${enc.id ? 'Salvar' : 'Salvar encontro'}</button>
-        <button type="button" class="t20tk-ui-button" data-action="chat" ${disabled}><i class="fa-solid fa-comment" inert></i> Mostrar no chat (mestre)</button>
+        <button type="button" class="t20tk-ui-button" data-action="chat" ${disabled} title="Cartão que só o mestre vê"><i class="fa-solid fa-comment" inert></i> Mostrar no chat</button>
         <button type="button" class="t20tk-ui-button" data-action="randomEncounter" title="1d20, +1 por rolagem sem encontro; com 20, sai a linha da tabela (Ameaças de Arton p. 422)"><i class="fa-solid fa-dice-d20" inert></i> Dado de encontro${this.ui.misses ? ` (+${this.ui.misses})` : ''}</button>
         <button type="button" class="t20tk-ui-button" data-action="clear"><i class="fa-solid fa-file" inert></i> Novo</button>
       </div>

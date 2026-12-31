@@ -85,9 +85,9 @@ export async function useHazard(id) {
   const data = await askForm(h.label, `${h.note ? note(h.note) : ''}${h.meters ? numberField('metros', 'Altura (m)', 3, { min: 1.5, step: 1.5 }) : ''}${h.askCd ? numberField('cd', 'CD', h.save?.cd ?? 20, { min: 1 }) : ''}${people(actors)}`, 'Usar');
   return data ? triggerHazard(chosen(actors, data), id, { metros: data.metros ?? 0, cd: data.cd ?? 0 }) : null;
 }
-export async function useComplex(id) {
+export async function useComplex(id, uuids = []) {
   requireGM();
-  const def = COMPLEX[id], actors = pool();
+  const def = COMPLEX[id], actors = pool(uuids);
   const early = def.notice ? `<fieldset class="t20tk-vg-who"><legend>Quem percebeu antes (uma ação a mais na 1ª rodada)</legend>${actors.map(a => `<label><input type="checkbox" name="x${escapeHtml(a.id)}"> ${escapeHtml(a.name)}</label>`).join('')}</fieldset>` : '';
   const data = await askForm(`${def.label} (ND ${def.nd})`, `${note(def.goal)}${def.sizes ? selectField('size', 'Tamanho', def.sizes.map((s, i) => [i, s.label])) : ''}${people(actors)}${early}`, 'Começar');
   if (!data) return null;
