@@ -48,6 +48,30 @@ export function criacaoBatch(context) {
       assert.include(s.find(x => x.id === 'armadura').options, 'Brunea');
     });
 
+    it('arma inicial: item mágico não aparece, e o que ficou num rascunho antigo conta como não escolhido', async () => {
+      const O = await tk('planner/origin-items.js'), X = await tk('planner/creation-extras.js'), V = await tk('planner/creation-view.js');
+      const arma = (name, extra = {}) => ({ uuid: `u.${name}`, name, key: name.toLowerCase(), type: 'arma', prof: 'marcial', pack: 'x.itens', price: 10, ...extra });
+      const idx = { gear: [arma('Espada longa'), arma('Espada Lendária', { magic: true }), arma('Arma Própria')] };
+      const slot = G.startingSlots('Guerreiro').find(s => s.id === 'marcial');
+      assert.deepEqual(O.weaponOptions(idx.gear, slot).map(g => g.name), ['Espada longa', 'Arma Própria']);
+      const cr = uuid => ({ gear: { slots: { marcial: uuid } } });
+      assert.equal(X.gearSlotPick(idx, cr('u.Espada longa'), slot), 'u.Espada longa');
+      assert.equal(X.gearSlotPick(idx, cr('u.Espada Lendária'), slot), '');
+      const entry = O.ORIGIN_ITEMS.Soldado.find(e => e.weapon);
+      assert.equal(V.originItemPick(idx.gear, { items: { i0: 'u.Espada longa' } }, entry, 'i0'), 'u.Espada longa');
+      assert.equal(V.originItemPick(idx.gear, { items: { i0: 'u.Espada Lendária' } }, entry, 'i0'), '');
+    });
+
+    it('nos compêndios instalados, nenhuma arma inicial é mágica', async () => {
+      const { getPlannerIndex } = await tk('core/spell-index.js'), X = await tk('planner/creation-extras.js');
+      const idx = await getPlannerIndex();
+      for (const slot of G.startingSlots('Guerreiro').filter(s => s.kind === 'weapon')) {
+        const opts = X.gearSlotOptions(idx, slot);
+        assert.isAbove(opts.length, 5, `poucas opções em ${slot.id}`);
+        assert.deepEqual(opts.filter(g => g.magic).map(g => g.name), [], slot.id);
+      }
+    });
+
     it('Arcanista começa sem armadura; Clérigo sem arma marcial, com brunea e escudo', () => {
       assert.deepEqual(G.startingSlots('Arcanista').map(x => x.id), ['kit0', 'kit1', 'kit2', 'simples']);
       const c = G.startingSlots('Clérigo').map(x => x.id);

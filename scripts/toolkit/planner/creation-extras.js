@@ -37,6 +37,12 @@ export function gearSlotOptions(idx, slot) {
   return g ? [g] : [];
 }
 
+/** Escolha gravada na vaga, se ainda está entre as opções (rascunho antigo pode ter guardado uma arma mágica). */
+export function gearSlotPick(idx, cr, slot) {
+  const u = cr.gear?.slots?.[slot.id];
+  return u && gearSlotOptions(idx, slot).some(g => g.uuid === u) ? u : '';
+}
+
 /** Carrinho gravado: [{ u, n }]. */
 export const buyList = cr => (Array.isArray(cr.gear?.buy) ? cr.gear.buy : []).filter(x => x?.u && Number(x.n) > 0);
 
@@ -91,7 +97,7 @@ export function extraIssues(idx, cr, age, push) {
   const cls = creationClass(idx, cr);
   if (cls && cr.seen?.gear) {
     for (const slot of startingSlots(cls.name)) {
-      if ((slot.kind === 'weapon' || slot.kind === 'armor') && !cr.gear?.slots?.[slot.id]) push('gear', slot.label.toLowerCase());
+      if ((slot.kind === 'weapon' || slot.kind === 'armor') && !gearSlotPick(idx, cr, slot)) push('gear', slot.label.toLowerCase());
     }
     const money = gearMoney(cr, age);
     if (money !== null && !cartSummary(cartLines(idx, cr), money).ok) push('gear', 'compras acima do dinheiro inicial');
@@ -231,7 +237,7 @@ export async function queueStartingGear(actor, idx, cr, age, queueFrom, rollMone
       if (g) queueFrom(g.uuid); else notes.push(slot.item);
       continue;
     }
-    const u = cr.gear?.slots?.[slot.id];
+    const u = gearSlotPick(idx, cr, slot);
     if (u) queueFrom(u);
   }
   let money = gearMoney(cr, age);

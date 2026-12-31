@@ -512,6 +512,12 @@ export function renderAge(cr, rules, idx, age) {
   return html;
 }
 
+/** Item gravado na escolha `id` da origem, se ainda está entre as opções (rascunho antigo pode ter guardado uma arma mágica). */
+export function originItemPick(gear, S, entry, id) {
+  const u = S.items?.[id];
+  return u && originChoiceOptions(gear, entry).some(o => o.value === u) ? u : '';
+}
+
 /** Opções de uma escolha de item de origem: itens nomeados e/ou armas do compêndio. */
 export function originChoiceOptions(gear, entry) {
   const opts = [];
@@ -711,7 +717,7 @@ export function creationIssues(app, cr) {
       const cls = idx.classes.find(c => c.uuid === cr.cls), p = idx.powerByUuid.get(S.choice);
       if (cls && p && !ownClassPower(cls.name, p)) push('origin', `${label}: ${p.name} não é poder de ${cls.name}, escolha outro`);
     }
-    if (originItemChoices(S.origin).some(e => !S.items?.[e.id])) push('origin', `itens de ${label}`);
+    if (originItemChoices(S.origin).some(e => !originItemPick(idx.gear ?? [], S, e, e.id))) push('origin', `itens de ${label}`);
     if (S.picks.some(x => x.startsWith('generic:')) && !S.choice) push('origin', `poder de ${label}`);
   }
   if (!cr.cls) { push('class', 'classe'); push('skills', 'escolher a classe primeiro'); }
@@ -1098,7 +1104,7 @@ async function queueOriginItems(actor, idx, originName, S, queueFrom) {
       money += roll.total;
       continue;
     }
-    const uuid = (e.choose || e.weapon) ? S.items?.[`i${i}`] : findGear(gear, e.item)?.uuid;
+    const uuid = (e.choose || e.weapon) ? originItemPick(gear, S, e, `i${i}`) : findGear(gear, e.item)?.uuid;
     if (!uuid) { notes.push(e.label ?? e.item ?? ''); continue; }
     queueFrom(uuid, e.qty ? { system: { qtd: e.qty } } : {});
   }

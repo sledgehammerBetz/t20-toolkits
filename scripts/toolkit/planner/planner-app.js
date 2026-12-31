@@ -28,7 +28,7 @@ import { trainSkillsUpdate } from './skill-plan.js';
 import { applyCreation, rollCreationAttributes, undoCreation, stepCreationAttribute, readCreation } from './creation-view.js';
 import { withCustomCreations } from './custom-creations.js';
 import { renderWizard, bindWizard, WIZARD_ACTIONS } from './creation-wizard.js';
-import { renderLevelEditor, bindLevelEditor, LEVEL_ACTIONS, renderExtraPage, aumentoAttr, intSkillGain, missingChoices, levelUnmet } from './level-view.js';
+import { renderLevelEditor, bindLevelEditor, LEVEL_ACTIONS, renderExtraPage, aumentoAttr, intSkillGain, missingChoices, levelUnmet, repeatedPicks } from './level-view.js';
 import { powerChoice, powerChoiceLabel } from './power-choices.js';
 import { scalingFor, applyScaling, undoScaling } from './scaling.js';
 import { renderDoneLevel, RETRAIN_ACTIONS } from './retrain-view.js';
@@ -302,7 +302,7 @@ export class PlannerApp extends ApplicationV2 {
         const missing = g.gains.some(x => ['power', 'path'].includes(x.kind) && !picks[x.id]) || ig.picks.length < ig.want
           || viaSlots(this, r.level, r, c.plan[r.level]).some(x => !picks[x.id])
           || missingChoices(this, r.level, [...g.gains, ...viaSlots(this, r.level, r, c.plan[r.level])]).length > 0
-          || levelUnmet(this, r.level).length > 0;
+          || levelUnmet(this, r.level).length > 0 || repeatedPicks(this, r.level).length > 0;
         status = missing ? 'missing' : 'ok';
       } else { title = 'Sem classe'; sub = r.level === c.current + 1 ? 'próximo nível' : 'sem plano'; status = r.level === c.current + 1 ? 'next' : 'empty'; }
       if (status === 'missing') this._navMissing.push(r.level);
@@ -499,6 +499,8 @@ export class PlannerApp extends ApplicationV2 {
       .map(([, p]) => p);
     // Pré-requisito que falta tem de ser cumprido antes (poder, perícia ou Aumento em nível anterior).
     if (unmet.length) return ui.notifications.warn(`Antes do ${level}º nível, cumpra os pré-requisitos de: ${unmet.map(p => p.name).join(', ')}.`);
+    const again = repeatedPicks(this, level);
+    if (again.length) return ui.notifications.warn(`Troque antes o poder repetido: ${again.map(x => `${x.p.name} já está ${x.where}`).join(', ')}.`);
     const ok = await toolkitDialog().confirm({
       window: { title: `Aplicar ${level}º nível` },
       content: `<p>Subir <b>${escapeHtml(actor.name)}</b> para o ${level}º nível como <b>${escapeHtml(row.cls)} ${row.classLevel}</b>?</p>

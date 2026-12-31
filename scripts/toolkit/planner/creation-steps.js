@@ -29,7 +29,8 @@ import {
   creationSkills, ageFor, finalAttributes, originSlots, originSlot, slotPaths, otherAttributes, ORIGIN_ATTR, powerFloors, creationPrereqContext,
   customPicks, customItems, chipField, devotionContext, renderOriginItems, craftChips, pickButton, skillLabels, skillAbl, sign
 } from './creation-view.js';
-import { creationSpellProfile, cartLines, gearMoney } from './creation-extras.js';
+import { creationSpellProfile, cartLines, gearMoney, gearSlotPick } from './creation-extras.js';
+import { startingSlots } from './starting-gear.js';
 import {
   strip, wizardState, card, selectedBar, filterBox, fstate, multiFilter, oneFilter, bookFilter, inBook, multiOk, clearBtn, matches, ranked, viewToggle,
   showDetail, chips, split
@@ -590,7 +591,7 @@ export function stepSummary(app, cr, rules, info, issues) {
     ${row(slots.length > 1 ? 'Origens' : 'Origem', slots.map(k => originName(originSlot(cr, k))).filter(Boolean).join(' / ') || (slots.length ? '' : 'sem origem'))}
     ${row('Classe', cls?.name)}${row('Perícias', skills.join(', '))}${row('Poderes', powers.join(', '))}${row('Divindade', ALT_DEVOTIONS[cr.god]?.label ?? godName(cr))}
     ${creationSpellProfile(idx, cr) ? row('Magias', (cr.spells?.picks ?? []).map(u => (w.spells ?? []).find(x => x.uuid === u)?.name).filter(Boolean).join(', ') || 'escolher depois, no Buscador') : ''}
-    ${cr.seen?.gear ? row('Equipamento', [...Object.values(cr.gear?.slots ?? {}).map(u => idx.gear?.find(g => g.uuid === u)?.name), ...cartLines(idx, cr).map(l => `${l.name}${l.qty > 1 ? ` × ${l.qty}` : ''}`)].filter(Boolean).join(', ') + (gearMoney(cr, age) === null ? ' · T$ 4d6 rolados ao criar' : '')) : row('Equipamento', 'não escolhido (etapa Equipamento)')}
+    ${cr.seen?.gear ? row('Equipamento', [...(cls ? startingSlots(cls.name) : []).map(s => gearSlotPick(idx, cr, s)).map(u => u && idx.gear?.find(g => g.uuid === u)?.name), ...cartLines(idx, cr).map(l => `${l.name}${l.qty > 1 ? ` × ${l.qty}` : ''}`)].filter(Boolean).join(', ') + (gearMoney(cr, age) === null ? ' · T$ 4d6 rolados ao criar' : '')) : row('Equipamento', 'não escolhido (etapa Equipamento)')}
   </dl>
   ${issues.length ? `<div class="t20tk-wz-issues"><b>Ainda falta</b><ul>${issues.map(i => `<li><button type="button" class="t20tk-bz-link" data-action="wzStep" data-step="${i.step}">${escapeHtml(i.text)}</button></li>`).join('')}</ul></div>` : '<p class="t20tk-bz-note">Tudo pronto. Se a raça tiver atributos à escolha, o sistema pergunta ao criar.</p>'}</div>`;
 }

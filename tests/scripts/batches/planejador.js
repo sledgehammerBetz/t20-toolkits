@@ -222,6 +222,41 @@ export function planejadorBatch(context) {
     });
   });
 
+  describe('Planejador: o mesmo poder em dois níveis', function () {
+    this.timeout(30000);
+    let LV;
+    const poder = (uuid, name, description = '') => ({ uuid, name, key: name.toLowerCase(), tipo: 'geral', description });
+    const powers = [poder('a', 'Esquiva'), poder('b', 'Vitalidade'), poder('r', 'Truque', '<p>Você pode escolher este poder outras vezes.</p>'),
+      poder('f', 'Foco em Arma'), poder('aum', 'Aumento de Atributo (Força)')];
+    const fake = (plan, { owned = [], levels = [2, 3, 4] } = {}) => ({
+      actor: { items: [], getFlag: () => null }, ownsPower: n => owned.includes(n),
+      index: { powers, powerByUuid: new Map(powers.map(p => [p.uuid, p])) },
+      ctxData: { current: 1, plan, timeline: [{ level: 1, done: true, cls: 'Guerreiro', classLevel: 1 }, ...levels.map(level => ({ level, done: false, cls: 'Guerreiro', classLevel: level }))] },
+    });
+    const slotOf = async n => (await tk('planner/planner-rules.js')).gainsAt('Guerreiro', n).gains.find(g => g.kind === 'power').id;
+    let s2, s3;
+    before(async () => { LV = await tk('planner/level-view.js'); s2 = await slotOf(2); s3 = await slotOf(3); });
+    const pick = (a, b) => ({ 2: { cls: 'Guerreiro', picks: { [s2]: a } }, 3: { cls: 'Guerreiro', picks: { [s3]: b } } });
+
+    it('a repetida é a do nível mais alto, e a lista de poderes diz em que nível ele já está', () => {
+      const app = fake(pick('a', 'a'));
+      assert.deepEqual(LV.repeatedPicks(app, 2), []);
+      assert.deepEqual(LV.repeatedPicks(app, 3).map(x => [x.p.name, x.where]), [['Esquiva', 'no 2º nível do plano']]);
+      assert.equal(LV.plannedAt(app, powers[0], 4, 'power-0'), 2);
+      assert.equal(LV.plannedAt(fake(pick('a', 'b')), powers[0], 2, s2), 0, 'a própria vaga não conta');
+    });
+
+    it('poder que já está na ficha também trava; os que podem repetir, não', () => {
+      assert.equal(LV.repeatedPicks(fake(pick('a', 'b'), { owned: ['Esquiva'] }), 2)[0]?.where, 'na ficha');
+      for (const u of ['r', 'f', 'aum']) assert.deepEqual(LV.repeatedPicks(fake(pick(u, u), { owned: powers.map(p => p.name) }), 3), [], u);
+    });
+
+    it('escolha guardada numa vaga que não existe mais não trava', () => {
+      const app = fake({ 2: { cls: 'Guerreiro', picks: { 'power-99': 'a' } }, 3: { cls: 'Guerreiro', picks: { [s3]: 'a' } } });
+      assert.deepEqual(LV.repeatedPicks(app, 3), []);
+    });
+  });
+
   describe('Planejador: pré-requisito cumprido em nível anterior', function () {
     this.timeout(30000);
     let PR, LV;

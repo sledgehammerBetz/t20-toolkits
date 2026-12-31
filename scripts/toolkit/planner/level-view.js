@@ -155,6 +155,55 @@ export function choiceTaken(app, power, level, gainId) {
   return out;
 }
 
+/* ---------- o mesmo poder em dois níveis ---------- */
+
+/** Poder que pode entrar mais de uma vez: o texto permite, cada cópia pede outra escolha ou é Aumento de Atributo (regra do patamar). */
+const canRepeat = p => /^aumento de atributo/.test(p.key) || isRepeatable(p.description) || !!powerChoice(p)?.distinct;
+
+/** Poderes escolhidos nas vagas do plano que existem: Map(nome → [{ level, gain }]), do nível mais baixo ao mais alto. */
+export function plannedPowers(app) {
+  const out = new Map();
+  for (const row of app.ctxData?.timeline ?? []) {
+    if (row.done || !row.cls) continue;
+    const entry = app.ctxData.plan?.[row.level];
+    for (const g of [...gainsAt(row.cls, row.classLevel).gains, ...viaSlots(app, row.level, row, entry)]) {
+      const p = g.kind === 'power' ? app.index.powerByUuid.get(entry?.picks?.[g.id]) : null;
+      if (!p) continue;
+      if (!out.has(p.key)) out.set(p.key, []);
+      out.get(p.key).push({ level: row.level, gain: g.id });
+    }
+  }
+  return out;
+}
+
+/** Nível do plano que já tem o poder `p`, fora a vaga `gainId` do nível `level` (0 = nenhum, ou o poder pode repetir). */
+export function plannedAt(app, p, level = null, gainId = null, planned = plannedPowers(app)) {
+  if (canRepeat(p)) return 0;
+  return (planned.get(p.key) ?? []).find(x => x.level !== level || x.gain !== gainId)?.level ?? 0;
+}
+
+/** Poderes do nível que o personagem já terá: [{ gain, p, where }]. Vale a primeira escolha; a repetida é a do nível mais alto. */
+export function repeatedPicks(app, level) {
+  const out = [];
+  for (const spots of plannedPowers(app).values()) {
+    spots.forEach((s, i) => {
+      if (s.level !== level) return;
+      const p = app.index.powerByUuid.get(app.ctxData.plan[level].picks[s.gain]);
+      if (canRepeat(p)) return;
+      const where = app.ownsPower(p.name) ? 'na ficha' : i ? `no ${spots[0].level}º nível do plano` : '';
+      if (where) out.push({ gain: s.gain, p, where });
+    });
+  }
+  return out;
+}
+
+function renderRepeated(app, level) {
+  const list = repeatedPicks(app, level);
+  if (!list.length) return '';
+  return `<section class="t20tk-wz-box t20tk-lv-unmet"><header><b>Poder repetido</b><small>Este poder só pode ser escolhido uma vez. Troque a escolha para aplicar o nível.</small></header>
+    <ul>${list.map(x => `<li><b>${escapeHtml(x.p.name)}</b> já está ${escapeHtml(x.where)}</li>`).join('')}</ul></section>`;
+}
+
 /** Vagas do nível com poder escolhido que ainda pedem a escolha interna: rótulos para "falta". */
 export function missingChoices(app, level, gains) {
   const entry = app.ctxData?.plan?.[level] ?? {};
@@ -254,11 +303,12 @@ export function renderLevelEditor(app) {
     gains = `<section class="t20tk-wz-box"><header><b>${escapeHtml(row.cls)} — ${row.classLevel}º nível</b>${g.text ? `<small>${escapeHtml(g.text)}</small>` : ''}</header>
       ${g.modeled ? '' : '<p class="t20tk-bz-warn">Progressão desta classe não está no Planejador: aplicar sobe o nível; adicione as habilidades pela ficha.</p>'}
       <div class="t20tk-lv-gains">${[...g.gains, ...viaSlots(app, level, row, entry)].map(gain => renderGain(app, gain, row, entry, ctx)).join('') || '<p class="t20tk-bz-note">Só o nível (PV, PM e perícias da classe).</p>'}</div>
-      ${row.classLevel === 1 ? devotionNote(app, row.cls) : ''}</section>${renderUnmet(app, level)}${renderIntSkills(app, level)}`;
+      ${row.classLevel === 1 ? devotionNote(app, row.cls) : ''}</section>${renderRepeated(app, level)}${renderUnmet(app, level)}${renderIntSkills(app, level)}`;
   }
+  const stop = repeatedPicks(app, level).length ? 'Troque o poder repetido antes' : levelUnmet(app, level).length ? 'Cumpra os pré-requisitos antes' : '';
   const footer = `<footer class="t20tk-wz-foot t20tk-lv-foot">
     ${entry.cls ? `<button type="button" class="t20tk-ui-button" data-action="clearLevel" data-level="${level}">Limpar plano</button>` : '<span></span>'}
-    ${isNext ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="apply" data-level="${level}" ${row.cls && app.actor.isOwner && !levelUnmet(app, level).length ? '' : 'disabled title="Cumpra os pré-requisitos antes"'}>Aplicar ${level}º nível à ficha</button>`
+    ${isNext ? `<button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="apply" data-level="${level}" ${row.cls && app.actor.isOwner && !stop ? '' : `disabled title="${stop || 'Escolha a classe antes'}"`}>Aplicar ${level}º nível à ficha</button>`
       : `<span class="t20tk-bz-note">Só o ${c.current + 1}º nível pode ser aplicado agora; este fica salvo como plano.</span>`}
   </footer>`;
   return `<div class="t20tk-lv-page"><h3 class="t20tk-lv-title">${level}º nível de personagem</h3>${classes}${gains}</div>${footer}`;
@@ -397,7 +447,10 @@ function renderBrowser(app, row) {
     const noPhysical = !!app.actor?.getFlag?.(MODULE_ID, 'creationRules')?.noPhysicalIncrease;
     const talentIds = new Set(talents.options.map(p => p.uuid));
     const talentTaken = talentIds.size ? raceTalentInTier(app, app.selected, b.gain, talents.options) : '';
+    const planned = b.kind === 'extra' ? null : plannedPowers(app);
     const block = p => {
+      const at = planned ? plannedAt(app, p, app.selected, b.gain, planned) : 0;
+      if (at) return `já no plano: ${at}º nível`;
       if (talentIds.has(p.uuid) && talentTaken) return `talento racial já no patamar ${TIER_LABEL[tierOf(app.selected)]}: ${talentTaken}`;
       const pre = b.kind === 'extra' ? '' : prereqBlock(app, p, ctxOf(p), app.selected);
       if (pre) return pre;
