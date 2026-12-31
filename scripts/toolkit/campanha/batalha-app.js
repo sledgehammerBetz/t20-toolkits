@@ -108,7 +108,7 @@ export class BatalhaApp extends ApplicationV2 {
       ${primary({ icon: 'swords', text: 'Começar a batalha', data: { 'data-action': 'begin' } })}
       ${sideHead('book2', 'Como funciona')}<ol class="t20tk-bt-how"><li>Cada rodada vale 30 minutos. O grupo escolhe onde ficar.</li><li>O Toolkit sorteia o que acontece com os heróis ali.</li><li>Quanto melhor eles se saem, maior o bônus do general deles.</li><li>Os generais rolam Guerra. Quem vence ganha pontos.</li><li>O primeiro a chegar ao limite destrói o outro exército.</li></ol>${note(BOOK)}`;
     return this.#frame({ title: 'Batalha em massa', subtitle: 'Diga quem luta e a força de cada lado. Depois é só seguir os passos de cada rodada.' },
-      `<div class="t20tk-gr-split"><div class="t20tk-gr-col"><div class="t20tk-cn-body"><label class="t20tk-bt-name"><span>Nome da batalha</span>${textBox({ name: 'title', value: d.title, placeholder: 'Batalha', label: 'Nome da batalha' })}</label>${main}</div></div><aside class="t20tk-gr-side">${aside}</aside></div>`);
+      `<div class="t20tk-gr-split" data-region="montar"><div class="t20tk-gr-col"><div class="t20tk-cn-body"><label class="t20tk-bt-name"><span>Nome da batalha</span>${textBox({ name: 'title', value: d.title, placeholder: 'Batalha', label: 'Nome da batalha' })}</label>${main}</div></div><aside class="t20tk-gr-side">${aside}</aside></div>`);
   }
 
   /** Bônus fixo de cada general com o que está preenchido. */
@@ -124,6 +124,8 @@ export class BatalhaApp extends ApplicationV2 {
   /* ---------- batalha em andamento ---------- */
 
   #battle(s, gm) {
+    // Passo novo, área nova: a janela volta ao topo em vez de guardar a rolagem do passo anterior.
+    const step = s.ended ? 'fim' : `${s.round}-${s.event || 'posicao'}`;
     const last = s.log.at(-1) ?? '';
     const bar = ([k, , , icon]) => {
       const x = s[k], pct = Math.max(0, Math.min(100, x.pontos / s.limit * 100));
@@ -139,7 +141,7 @@ export class BatalhaApp extends ApplicationV2 {
     return this.#frame({
       title: s.title, subtitle: s.ended ? 'A batalha acabou.' : 'Siga os passos. Cada rodada vale 30 minutos de batalha.',
       chips: [], stats: s.ended ? [] : [{ ico: 'clock', label: 'Rodada', value: s.round, tone: 'gold' }]
-    }, `<div class="t20tk-gr-split"><div class="t20tk-gr-col"><div class="t20tk-cn-body">${board}${steps}${last && !s.event && !s.ended ? `<p class="t20tk-bt-last">${ico('dice')}${escapeHtml(last)}</p>` : ''}${body}</div></div><aside class="t20tk-gr-side">${aside}</aside></div>`);
+    }, `<div class="t20tk-gr-split" data-region="${step}"><div class="t20tk-gr-col" data-region="miolo-${step}"><div class="t20tk-cn-body">${board}${steps}${last && !s.event && !s.ended ? `<p class="t20tk-bt-last">${ico('dice')}${escapeHtml(last)}</p>` : ''}${body}</div></div><aside class="t20tk-gr-side">${aside}</aside></div>`);
   }
 
   /** Cada herói numa posição: regra opcional Lobos Solitários. */
