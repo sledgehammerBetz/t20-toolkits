@@ -167,6 +167,10 @@ export const WIZARD_ACTIONS = {
       return patch(this, { 'gear.buy': bumpBuy(readCreation(this.actor), value, 1) });
     }
     if (kind === 'spellPick') return toggleSpellPick(this, value);
+    // Clicar em "Selecionado" abre os detalhes sem apagar o que já foi escolhido dentro dela.
+    const now = readCreation(this.actor);
+    const cur = kind === 'race' ? now.race : kind === 'class' ? now.cls : kind === 'god' ? now.god : kind.startsWith('origin:') ? foundry.utils.getProperty(now, slotPaths(Number(kind.split(':')[1])).origin) : null;
+    if (cur && cur === value) { w.view[kind.split(':')[0]] = 'detail'; return this.render(); }
     if (kind === 'race') await patch(this, { race: value, '-=raceMap': null, '-=raceChoices': null, '-=racePool': null });
     else if (kind === 'class') await patch(this, { cls: value, path: '', '-=classOneOf': null, classCraft: '', '-=skillPicks': null, complication: '', complicationPower: '', '-=spells': null, [drop('gear.slots')]: null });
     else if (kind === 'god') await patch(this, { god: value, godPower: '', godPower2: '' });

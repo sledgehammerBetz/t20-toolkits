@@ -16,7 +16,7 @@ import { signed as sign } from '../core/util.js';
 import { postCard, chatFlavor } from '../ui/chat.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { SPELL_SCHOOLS, escapeHtml, fold, actorClasses, actorSpells, plainText } from '../core/t20.js';
-import { buildCasterProfiles } from '../core/caster-rules.js';
+import { buildCasterProfiles, spellKeyData, CASTER_CLASSES } from '../core/caster-rules.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
@@ -27,7 +27,7 @@ import {
   TEST_SKILL, castCost, effectCost, skillSubstitutes, textBonuses, testParts, fixedBonus, testFormula, chanceOf
 } from './usurpador-rules.js';
 import { today } from '../grimorio/grimorio-app.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { sceneHead } from '../ui/cenas.js';
 import { spellRow, spellFace, schoolLine } from '../ui/escolas.js';
 import { hostedWide, present } from '../ui/shell-app.js';
@@ -53,13 +53,13 @@ export class UsurpadorApp extends ApplicationV2 {
     position: { width: 880, height: 740 },
     actions: {
       switchView: UsurpadorApp.#onSwitch,
-      usurp: UsurpadorApp.#onUsurp,
-      castBorrowed: UsurpadorApp.#onCastBorrowed,
-      capture: UsurpadorApp.#onCapture,
-      learnPower: UsurpadorApp.#onLearnPower,
-      forgetPower: UsurpadorApp.#onForgetPower,
+      usurp: single(UsurpadorApp.#onUsurp),
+      castBorrowed: single(UsurpadorApp.#onCastBorrowed),
+      capture: single(UsurpadorApp.#onCapture),
+      learnPower: single(UsurpadorApp.#onLearnPower),
+      forgetPower: single(UsurpadorApp.#onForgetPower),
       castBack: UsurpadorApp.#onCastBack,
-      castRoll: UsurpadorApp.#onCastRoll,
+      castRoll: single(UsurpadorApp.#onCastRoll),
       enhToggle: UsurpadorApp.#onEnhToggle,
       enhStep: UsurpadorApp.#onEnhStep,
       testSkill: UsurpadorApp.#onTestSkill,
@@ -71,8 +71,8 @@ export class UsurpadorApp extends ApplicationV2 {
       testZero: UsurpadorApp.#onTestZero,
       pickGod: UsurpadorApp.#onPickGod,
       togglePower: UsurpadorApp.#onTogglePower,
-      endCapture: UsurpadorApp.#onEndCapture,
-      cleanup: UsurpadorApp.#onCleanup,
+      endCapture: single(UsurpadorApp.#onEndCapture),
+      cleanup: single(UsurpadorApp.#onCleanup),
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: UsurpadorApp.#onOpenSheet,
@@ -638,6 +638,7 @@ export class UsurpadorApp extends ApplicationV2 {
         const doc = await fromUuid(k.uuid);
         const data = game.items.fromCompendium(doc);
         foundry.utils.setProperty(data, `flags.${MODULE_ID}.learnedBy`, 'usurpar');
+        foundry.utils.mergeObject(data, spellKeyData(CASTER_CLASSES.usurpador.key));
         [item] = await actor.createEmbeddedDocuments('Item', [data]);
       }
       if (theft) {

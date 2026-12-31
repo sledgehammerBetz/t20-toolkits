@@ -3,7 +3,7 @@
  * Depois de salvo, o golpe aparece na janela de ataque da arma, como o Ataque Especial (ver golpe-actions.js).
  */
 import { escapeHtml, actorLevel } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { primary, sceneHead } from '../ui/cenas.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { cardHTML } from '../ui/components.js';
@@ -32,11 +32,11 @@ export class GolpeApp extends ApplicationV2 {
     actions: {
       pick: GolpeApp.#onPick,
       step: GolpeApp.#onStep,
-      save: GolpeApp.#onSave,
-      remove: GolpeApp.#onRemove,
+      save: single(GolpeApp.#onSave),
+      remove: single(GolpeApp.#onRemove),
       reset: GolpeApp.#onReset,
       showAll: GolpeApp.#onShowAll,
-      test: GolpeApp.#onTest,
+      test: single(GolpeApp.#onTest),
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: GolpeApp.#onOpenSheet

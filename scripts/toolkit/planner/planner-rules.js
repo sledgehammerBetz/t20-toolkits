@@ -71,6 +71,28 @@ export function gainsAt(className, classLevel) {
 }
 
 /**
+ * Escolhas de um nível do plano postas nas vagas que o nível tem hoje. Trocar a classe de um nível do meio muda o nível
+ * de classe dos seguintes, e a vaga de poder deles troca de id (`power-0` vira `power-1`): sem isto a escolha sumia da
+ * tela e continuava contando. A escolha sem vaga vai para a primeira vaga livre do mesmo tipo; sem nenhuma, sai.
+ * `null` gravado é vaga esvaziada pelo jogador e não recebe nada.
+ * @param {{picks?:object, sub?:object}} entry
+ * @param {{id:string, kind:string}[]} gains  de gainsAt
+ */
+export function fitPicks(entry, gains) {
+  const ids = new Set(gains.map(g => g.id));
+  const lost = Object.keys(entry?.picks ?? {}).filter(id => /^(power|path)-\d+$/.test(id) && !ids.has(id));
+  if (!lost.length) return entry;
+  const picks = { ...entry.picks }, sub = { ...entry.sub };
+  for (const id of lost.sort()) {
+    const free = picks[id] && id.startsWith('power-') ? gains.find(g => g.kind === 'power' && !(g.id in picks)) : null;
+    if (free) { picks[free.id] = picks[id]; if (sub[id]) sub[free.id] = sub[id]; }
+    delete picks[id];
+    delete sub[id];
+  }
+  return { ...entry, picks, sub };
+}
+
+/**
  * Linha do tempo: níveis já na ficha + níveis planejados.
  * @param {{name:string, level:number}[]} sheetClasses
  * @param {Record<string,{cls:string}>} planned  por nível de personagem

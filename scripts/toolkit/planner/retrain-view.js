@@ -13,7 +13,9 @@ import { getTableRules, retrainStatus } from '../core/table-rules.js';
 import { distinctionChoices } from '../distincoes/distincoes-rules.js';
 import { postCard } from '../ui/chat.js';
 import { powerClassKeys } from '../core/class-levels.js';
-import { powerCard, chipRow, toggleRow, bf, bookField, catOf, aumentoAttr, GENERAL_CATS } from './level-view.js';
+import { powerCard, chipRow, toggleRow, bf, bookField, catOf, aumentoAttr, aumentoBloqueio, choiceTaken, GENERAL_CATS } from './level-view.js';
+import { powerChoice, powerChoiceLabel, choiceSelect, writeChoice } from './power-choices.js';
+import { skillLabels } from './creation-view.js';
 import { canRedo } from './retro-view.js';
 import { toolkitDialog } from '../ui/dialog.js';
 
@@ -102,8 +104,30 @@ function poolFor(app, old) {
   return P.filter(p => (p.tipo === 'classe' && powerClassKeys(p.subtipo).some(k => k === 'geral' || classKeys.has(k))) || p.tipo === 'geral' || distinctions.has(p));
 }
 
+/** Níveis de classe que o personagem tinha no nível `level`, pelo histórico ({ guerreiro: 3 }). null se falta registro. */
+export function classesAtLevel(history, level) {
+  const out = {};
+  for (let l = 1; l <= level; l++) {
+    const cls = fold(history?.[l]?.cls ?? '');
+    if (!cls) return null;
+    out[cls] = (out[cls] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** Nível em que o poder antigo entrou: é nele que o novo tem de caber. */
+const swapLevel = (app, old) => levelOf(old) || app.selected;
+
+/** Por que o poder novo não cabe no lugar do antigo ('' = cabe). Mesmo limite de Aumento de Atributo da subida de nível. */
+function swapBlock(app, old, p) {
+  const a = aumentoAttr(p.name);
+  if (!a) return '';
+  if (app.actor?.getFlag?.(MODULE_ID, 'creationRules')?.noPhysicalIncrease && ['for', 'des', 'con'].includes(a)) return 'idade: sem atributo físico';
+  return aumentoBloqueio(app, a, swapLevel(app, old));
+}
+
 function retrainContext(app, old) {
-  const ctx = app.prereqContext(app.selected);
+  const ctx = app.prereqContext(app.selected, { classesThen: classesAtLevel(app.ctxData.history, app.selected) });
   ctx.powers = new Set([...ctx.powers].filter(k => k !== fold(old.name)));
   ctx.owned = ctx.owned.filter(p => p.key !== fold(old.name));
   return ctx;
@@ -118,7 +142,7 @@ function renderRetrainBrowser(app) {
   const ctx = retrainContext(app, old);
   const groupOf = p => (p.tipo === 'classe' ? 'classe' : p.tipo);
   const pool = poolFor(app, old);
-  const found = sortByRelevance(pool.filter(p => fold(p.name) !== fold(old.name)
+  const found = sortByRelevance(pool.filter(p => (fold(p.name) !== fold(old.name) || powerChoice(p)?.distinct)
     && (!f.group || groupOf(p) === f.group)
     && (!words.length || matchesWords(words, recordText(p)))
     && (!f.cat || (p.tipo === 'geral' && catOf(p) === f.cat))
@@ -130,7 +154,7 @@ function renderRetrainBrowser(app) {
   const groups = ['classe', 'geral', 'distincao'].includes(old.system?.tipo)
     ? chipRow('Grupo', 'group', [['', 'Todos'], ['classe', 'De classe'], ['geral', 'Gerais'], ...(getTableRules().distinctions ? [['distincao', 'Distinções']] : [])], f.group) : '';
   const filters = `${groups}${chipRow('Categoria (poderes gerais)', 'cat', [['', 'Todas'], ...GENERAL_CATS], f.cat)}${bookField(pool, f.book)}${toggleRow('Só os que cumpro (pré-requisitos)', 'eligible', f.eligible)}${toggleRow('Ocultar os que já tenho', 'hideOwned', f.hideOwned)}`;
-  const list = rows.map(p => powerCard(app, p, ctx, { action: 'rtPick', gain: old.id })).join('');
+  const list = rows.map(p => { const why = swapBlock(app, old, p); return powerCard(app, p, ctx, { action: 'rtPick', gain: old.id, taken: !!why, takenLabel: why }); }).join('');
   return `<div class="t20tk-lv-browser">
     <header class="t20tk-lv-bhead"><button type="button" class="t20tk-ui-button" data-action="lvBack">← Voltar ao ${app.selected}º nível</button><h3>Retreinar ${escapeHtml(old.name)}</h3></header>
     <p class="t20tk-bz-note t20tk-rt-old">Sai da ficha: <b>${escapeHtml(old.name)}</b> <small>${escapeHtml(strip(old.system?.description?.value).slice(0, 140))}…</small></p>
@@ -150,6 +174,15 @@ export function dependentsOf(items, name) {
   return [...items].filter(i => i.type === 'poder' && fold(i.name) !== key && fold(prerequisiteText(i.system?.description?.value)).includes(key)).map(i => i.name);
 }
 
+/** Itens que entraram pela escolha interna do poder (Familiar → Familiar Gato): saem com ele. */
+function variantOf(actor, old, index) {
+  const value = old.flags?.[MODULE_ID]?.choice;
+  if (!value || powerChoice(old)?.kind !== 'variant') return [];
+  const name = fold(index.powerByUuid.get(value)?.name ?? '');
+  const own = [...actor.items].filter(i => i.type === 'poder' && i.id !== old.id && fold(i.name) === name);
+  return own.slice(0, 1);
+}
+
 /* ---------- ações (this = PlannerApp) ---------- */
 
 export const RETRAIN_ACTIONS = {
@@ -167,14 +200,20 @@ export const RETRAIN_ACTIONS = {
     const ref = this.index.powerByUuid.get(target.dataset.value);
     if (!old || !ref) return;
     const level = this.selected;
+    const why = swapBlock(this, old, ref);
+    if (why) return ui.notifications.warn(`${ref.name}: ${why}.`);
     const deps = dependentsOf(actor.items, old.name);
+    const spec = powerChoice(ref);
+    const field = spec ? choiceSelect(ref, 'choice', this.index, skillLabels(), choiceTaken(this, ref, null, null)) : '';
     const ev = evaluatePower(ref, retrainContext(this, old));
     const ok = await toolkitDialog().confirm({
       window: { title: 'Retreino' },
       content: `<p>Trocar <b>${escapeHtml(old.name)}</b> por <b>${escapeHtml(ref.name)}</b> (${level}º nível)?</p>
         ${ev.status === 'missing' ? '<p><b>O novo poder não cumpre os pré-requisitos.</b> Confirme com o mestre.</p>' : ''}
         ${deps.length ? `<p><b>Atenção:</b> estes poderes da ficha citam ${escapeHtml(old.name)} como pré-requisito: ${deps.map(escapeHtml).join(', ')}.</p>` : ''}
+        ${field}
         ${st.mode === 'levelUp' && !game.user?.isGM ? '<p>Esta é a sua troca deste nível.</p>' : ''}`,
+      yes: { callback: (_ev, button) => ({ choice: button.form?.elements?.choice?.value ?? '' }) },
       rejectClose: false
     });
     if (!ok || !actor.items.get(old.id)) return;
@@ -184,17 +223,26 @@ export const RETRAIN_ACTIONS = {
       const data = game.items.fromCompendium(doc);
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.plannerLevel`, levelOf(old) || level);
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.retrainedFrom`, old.name);
-      const [item] = await actor.createEmbeddedDocuments('Item', [data]);
-      const oldId = old.id, oldName = old.name;
+      const choice = spec && ok.choice ? { value: ok.choice, label: powerChoiceLabel(spec, ok.choice, this.index, skillLabels()) } : null;
+      if (choice) writeChoice(data, choice, MODULE_ID);
+      const items = [data];
+      // Familiar e afins: a escolha é outro item, que entra junto (e o do poder antigo sai junto).
+      if (choice && spec.kind === 'variant') {
+        const v = await fromUuid(choice.value);
+        if (v) items.push(foundry.utils.mergeObject(game.items.fromCompendium(v), { flags: { [MODULE_ID]: { plannerLevel: levelOf(old) || level } } }));
+      }
+      const made = await actor.createEmbeddedDocuments('Item', items);
+      const item = made.find(i => i.name === data.name) ?? made[0];
+      const oldId = old.id, oldName = old.name, gone = [oldId, ...variantOf(actor, old, this.index).map(i => i.id)];
       const c = this.ctxData;
       const hLevel = Object.entries(c.history).find(([, x]) => (x.created ?? []).includes(oldId))?.[0];
       const patch = {};
-      if (hLevel) patch[`flags.${MODULE_ID}.history.${hLevel}.created`] = c.history[hLevel].created.map(id => (id === oldId ? item.id : id));
+      if (hLevel) patch[`flags.${MODULE_ID}.history.${hLevel}.created`] = [...c.history[hLevel].created.filter(id => !gone.includes(id)), ...made.map(i => i.id)];
       if (st.mode === 'levelUp' && !game.user?.isGM) patch[`flags.${MODULE_ID}.retrain.usedAt`] = c.current;
       patch[`flags.${MODULE_ID}.retrains`] = [...(actor.getFlag(MODULE_ID, 'retrains') ?? []), { level, from: oldName, to: item.name, by: game.user?.name ?? '', at: c.current }];
-      await Promise.all([old.delete(), actor.update(patch)]);
+      await Promise.all([actor.deleteEmbeddedDocuments('Item', gone), actor.update(patch)]);
       this.browse = null;
-      await postCard(actor, { tool: 'planner', tone: 'success', title: 'Retreino', subtitle: `${actor.name} · ${level}º nível`, rows: [['Saiu', oldName], ['Entrou', item.name]], note: deps.length ? `Confira: ${deps.join(', ')} dependia de ${oldName}.` : '' });
+      await postCard(actor, { tool: 'planner', tone: 'success', title: 'Retreino', subtitle: `${actor.name} · ${level}º nível`, rows: [['Saiu', oldName], ['Entrou', choice ? `${item.name} (${choice.label})` : item.name]], note: deps.length ? `Confira: ${deps.join(', ')} dependia de ${oldName}.` : '' });
       this.render();
     } catch (error) {
       console.error('[T20 Toolkit] Retreino:', error);

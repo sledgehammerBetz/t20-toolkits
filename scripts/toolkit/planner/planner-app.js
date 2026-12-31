@@ -10,15 +10,15 @@ import { watchActor, batch, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { MODULE_ID } from '../../constants.js';
 import { escapeHtml, fold, actorClasses, arcanistPaths, actorLevel } from '../core/t20.js';
-import { buildCasterProfiles } from '../core/caster-rules.js';
+import { buildCasterProfiles, spellKeyData } from '../core/caster-rules.js';
 import { getPlannerIndex } from '../core/spell-index.js';
 import { classLevelMap, grantedAbilityKeys, CROSS_CLASS_SOURCES, isPowerOfClass } from '../core/class-levels.js';
 import { crossClassExtra } from '../core/caster-context.js';
 import { viaSlots, viaFlag, viaCtx, isAlmaLivrePick, almaLivre } from './cross-class.js';
 import { devotionCheck, mustBeDevout } from '../core/gods.js';
-import { classInfo, gainsAt, buildTimeline, evaluatePower, excludedPower } from './planner-rules.js';
+import { classInfo, gainsAt, buildTimeline, fitPicks, evaluatePower, excludedPower } from './planner-rules.js';
 import { sheetFacts, skillName } from './prereq-context.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
 import { getTableRules } from '../core/table-rules.js';
@@ -28,8 +28,8 @@ import { trainSkillsUpdate } from './skill-plan.js';
 import { applyCreation, rollCreationAttributes, undoCreation, stepCreationAttribute, readCreation } from './creation-view.js';
 import { withCustomCreations } from './custom-creations.js';
 import { renderWizard, bindWizard, WIZARD_ACTIONS } from './creation-wizard.js';
-import { renderLevelEditor, bindLevelEditor, LEVEL_ACTIONS, renderExtraPage, aumentoAttr, intSkillGain, missingChoices, levelUnmet } from './level-view.js';
-import { powerChoice, powerChoiceLabel } from './power-choices.js';
+import { renderLevelEditor, bindLevelEditor, LEVEL_ACTIONS, renderExtraPage, aumentoAttr, intSkillGain, missingChoices, levelUnmet, repeatedPicks } from './level-view.js';
+import { powerChoice, powerChoiceLabel, writeChoice } from './power-choices.js';
 import { scalingFor, applyScaling, undoScaling } from './scaling.js';
 import { renderDoneLevel, RETRAIN_ACTIONS } from './retrain-view.js';
 import { renderRetroLevel, renderRetroPage, bindRetro, looseItems, unrecordedLevels, RETRO_ACTIONS } from './retro-view.js';
@@ -57,14 +57,14 @@ export class PlannerApp extends ApplicationV2 {
     position: { width: 1040, height: 760 },
     actions: {
       pickLevel: PlannerApp.#onPickLevel,
-      apply: inBatch(PlannerApp.#onApply),
-      undo: inBatch(PlannerApp.#onUndo),
+      apply: single(inBatch(PlannerApp.#onApply)),
+      undo: single(inBatch(PlannerApp.#onUndo)),
       clearLevel: PlannerApp.#onClearLevel,
-      rollAttributes: PlannerApp.#onRollAttributes,
+      rollAttributes: single(PlannerApp.#onRollAttributes),
       attrStep: PlannerApp.#onAttrStep,
-      addExtra: inBatch(PlannerApp.#onAddExtra),
-      removeExtra: inBatch(PlannerApp.#onRemoveExtra),
-      applyCreation: inBatch(PlannerApp.#onApplyCreation),
+      addExtra: single(inBatch(PlannerApp.#onAddExtra)),
+      removeExtra: single(inBatch(PlannerApp.#onRemoveExtra)),
+      applyCreation: single(inBatch(PlannerApp.#onApplyCreation)),
       openBuscador: PlannerApp.#onOpenBuscador,
       t20nav: onNavigate,
       theme: onTheme,
@@ -96,10 +96,18 @@ export class PlannerApp extends ApplicationV2 {
     const classes = actorClasses(actor);
     const current = classes.reduce((s, c) => s + c.level, 0);
     const pf = planFlag(actor);
-    const plan = pf.levels ?? {};
+    const plan = { ...pf.levels };
     const retro = pf.retro ?? {};
     const history = actor?.getFlag?.(MODULE_ID, 'history') ?? {};
     const timeline = buildTimeline(classes.map(c => ({ name: c.name, level: c.level })), plan);
+    for (const row of timeline) {
+      if (row.done || !row.cls) continue;
+      const { gains } = gainsAt(row.cls, row.classLevel);
+      if (gains.length) plan[row.level] = fitPicks(plan[row.level], gains);
+      // Perícia por Inteligência só vale enquanto o Aumento de Inteligência está no nível.
+      const e = plan[row.level];
+      if (e.intSkills?.length && !Object.values(e.picks ?? {}).some(u => aumentoAttr(this.index.powerByUuid.get(u)?.name ?? '') === 'int')) plan[row.level] = { ...e, intSkills: [] };
+    }
     // Níveis já aplicados também podem ser abertos (ver o que entrou e retreinar).
     if (this.selected === null || !(this.selected >= 1 && this.selected <= 20)) this.selected = Math.min(current + 1, 20);
     const lastApplied = Math.max(0, ...Object.keys(history).map(Number).filter(n => n <= current));
@@ -107,11 +115,14 @@ export class PlannerApp extends ApplicationV2 {
     return this.ctxData;
   }
 
-  /** Contexto de pré-requisitos no nível de personagem `level` (ficha + o que foi planejado antes). */
-  prereqContext(level) {
+  /**
+   * Contexto de pré-requisitos no nível de personagem `level` (ficha + o que foi planejado antes).
+   * `classesThen` ({ classe: nível }): no retreino, os níveis de classe que o personagem tinha naquele nível.
+   */
+  prereqContext(level, { classesThen = null } = {}) {
     const c = this.ctxData;
     const actor = this.actor;
-    const own = Object.fromEntries(c.classes.map(x => [x.key, x.level]));
+    const own = classesThen ?? Object.fromEntries(c.classes.map(x => [x.key, x.level]));
     const facts = sheetFacts(actor);
     const { skills, owned } = facts;
     const powers = new Set(owned.map(p => p.key));
@@ -302,11 +313,11 @@ export class PlannerApp extends ApplicationV2 {
         const missing = g.gains.some(x => ['power', 'path'].includes(x.kind) && !picks[x.id]) || ig.picks.length < ig.want
           || viaSlots(this, r.level, r, c.plan[r.level]).some(x => !picks[x.id])
           || missingChoices(this, r.level, [...g.gains, ...viaSlots(this, r.level, r, c.plan[r.level])]).length > 0
-          || levelUnmet(this, r.level).length > 0;
+          || levelUnmet(this, r.level).length > 0 || repeatedPicks(this, r.level).length > 0;
         status = missing ? 'missing' : 'ok';
       } else { title = 'Sem classe'; sub = r.level === c.current + 1 ? 'próximo nível' : 'sem plano'; status = r.level === c.current + 1 ? 'next' : 'empty'; }
       if (status === 'missing') this._navMissing.push(r.level);
-      return `<li><button type="button" data-action="pickLevel" data-level="${r.level}" aria-current="${sel ? 'step' : 'false'}" data-state="${status}">
+      return `<li><button type="button" data-action="pickLevel" data-level="${r.level}" aria-current="${sel ? 'step' : 'false'}" data-state="${status}" title="${escapeHtml(`${title}: ${sub}`)}">
         <span class="t20tk-wz-dot">${String(r.level).padStart(2, '0')}</span><span class="t20tk-lv-copy"><b>${escapeHtml(title)}</b><small>${escapeHtml(sub)}</small></span><i class="t20tk-lv-status" data-state="${status}"></i></button></li>`;
     }).join('');
   }
@@ -415,14 +426,14 @@ export class PlannerApp extends ApplicationV2 {
       if (!doc) return;
       const data = game.items.fromCompendium(doc);
       foundry.utils.setProperty(data, `flags.${MODULE_ID}.extraGain`, true);
-      if (doc.type === 'magia') foundry.utils.setProperty(data, `flags.${MODULE_ID}.learnedBy`, 'poder'); // não é magia de classe
+      if (doc.type === 'magia') {
+        foundry.utils.setProperty(data, `flags.${MODULE_ID}.learnedBy`, 'poder'); // não é magia de classe
+        foundry.utils.mergeObject(data, spellKeyData(actor.system?.attributes?.conjuracao));
+      }
       // Escolha dentro do poder (Familiar → qual animal...): mesma regra da página do nível.
       const spec = powerChoice(this.index.powerByUuid.get(x.value));
       const choice = spec && x.sub ? { value: x.sub, label: powerChoiceLabel(spec, x.sub, this.index, skillLabels()) } : null;
-      if (choice) {
-        foundry.utils.setProperty(data, `flags.${MODULE_ID}.choice`, choice.value);
-        foundry.utils.setProperty(data, 'system.description.value', `<p><b>Escolha:</b> ${escapeHtml(choice.label)}</p>${foundry.utils.getProperty(data, 'system.description.value') ?? ''}`);
-      }
+      if (choice) writeChoice(data, choice, MODULE_ID);
       const variantDoc = choice && spec.kind === 'variant' ? await fromUuid(choice.value) : null;
       let variantId = null;
       if (variantDoc) {
@@ -499,6 +510,8 @@ export class PlannerApp extends ApplicationV2 {
       .map(([, p]) => p);
     // Pré-requisito que falta tem de ser cumprido antes (poder, perícia ou Aumento em nível anterior).
     if (unmet.length) return ui.notifications.warn(`Antes do ${level}º nível, cumpra os pré-requisitos de: ${unmet.map(p => p.name).join(', ')}.`);
+    const again = repeatedPicks(this, level);
+    if (again.length) return ui.notifications.warn(`Troque antes o poder repetido: ${again.map(x => `${x.p.name} já está ${x.where}`).join(', ')}.`);
     const ok = await toolkitDialog().confirm({
       window: { title: `Aplicar ${level}º nível` },
       content: `<p>Subir <b>${escapeHtml(actor.name)}</b> para o ${level}º nível como <b>${escapeHtml(row.cls)} ${row.classLevel}</b>?</p>
@@ -544,12 +557,7 @@ export class PlannerApp extends ApplicationV2 {
         const data = game.items.fromCompendium(doc);
         foundry.utils.setProperty(data, `flags.${MODULE_ID}.plannerLevel`, level);
         if (via) foundry.utils.setProperty(data, `flags.${MODULE_ID}.via`, via);
-        if (choice) {
-          // O nome fica o do livro (pré-requisitos e outras ferramentas procuram por ele); a escolha vai na descrição.
-          foundry.utils.setProperty(data, `flags.${MODULE_ID}.choice`, choice.value);
-          const desc = foundry.utils.getProperty(data, 'system.description.value') ?? '';
-          foundry.utils.setProperty(data, 'system.description.value', `<p><b>Escolha:</b> ${escapeHtml(choice.label)}</p>${desc}`);
-        }
+        if (choice) writeChoice(data, choice, MODULE_ID);
         return data;
       });
       if (toCreate.length) {

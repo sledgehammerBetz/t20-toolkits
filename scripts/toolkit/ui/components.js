@@ -5,6 +5,9 @@
  */
 import { escapeHtml } from '../core/t20.js';
 
+/** Texto de um HTML pronto, para a dica da linha que pode sair cortada. As entidades já vêm escapadas. */
+const plainText = html => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replaceAll('"', '&quot;').trim();
+
 /** Cartão de lista. `meta`/`sub`/`source` são texto cru; `metaHtml` aceita HTML pronto; `side` é HTML. */
 export function cardHTML({ img = '', name = '', nameHtml = '', meta = '', metaHtml = '', sub = '', source = '', side = '', status = 'allowed', selected = false, action = '', uuid = '', metaExtra = '' }) {
   const tag = action ? 'button' : 'span';
@@ -14,8 +17,8 @@ export function cardHTML({ img = '', name = '', nameHtml = '', meta = '', metaHt
       ${img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : '<span class="t20tk-card-noimg" aria-hidden="true"><i class="fa-solid fa-star" inert></i></span>'}
       <span class="t20tk-card-copy">
         <span class="t20tk-bz-name">${nameHtml || escapeHtml(name)}</span>
-        ${metaHtml || meta ? `<span class="t20tk-card-meta">${metaHtml || escapeHtml(meta)}</span>` : ''}
-        ${sub ? `<span class="t20tk-card-sub">${escapeHtml(sub)}</span>` : ''}
+        ${metaHtml || meta ? `<span class="t20tk-card-meta" title="${metaHtml ? plainText(metaHtml) : escapeHtml(meta)}">${metaHtml || escapeHtml(meta)}</span>` : ''}
+        ${sub ? `<span class="t20tk-card-sub" title="${escapeHtml(sub)}">${escapeHtml(sub)}</span>` : ''}
         ${source ? `<span class="t20tk-card-source">${escapeHtml(source)}</span>` : ''}${metaExtra}
       </span>
     </${tag}>

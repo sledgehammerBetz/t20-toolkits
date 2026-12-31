@@ -60,6 +60,8 @@
 /* Mensagens (componente T20 / Mensagem) */
 .t20tk-bz-warn { margin: var(--t20-space-3) 0 0; padding: var(--t20-space-3) var(--t20-space-4); border-radius: var(--t20-radius); border-left: 4px solid var(--t20-warning); background: var(--t20-bg-surface-alt); color: var(--t20-text-primary); font-size: var(--t20-fs-md); }
 .t20tk-bz-note { margin: var(--t20-space-2) 0 0; font-size: var(--t20-fs-md); color: var(--t20-text-secondary); }
+.t20tk-bz-keyfix { display: flex; flex-wrap: wrap; align-items: center; gap: var(--t20-space-3); }
+.t20tk-bz-keyfix .t20tk-bz-warn { flex: 1 1 260px; margin: 0; }
 .t20tk-bz-note b, .t20tk-bz-warn b { color: var(--t20-text-primary); }
 .t20tk-bz-empty { list-style: none; padding: var(--t20-space-6) var(--t20-space-5); text-align: center; color: var(--t20-text-secondary); font-size: var(--t20-fs-md); }
 
@@ -458,7 +460,13 @@ li:has(> * .t20tk-sf-via), li:has(.t20tk-sf-via) { box-shadow: inset 3px 0 0 var
 .t20tk-hero-stat b { font-size: var(--t20-fs-title-s); font-weight: 700; line-height: 1.2; color: var(--t20-text-primary); }
 .t20tk-hero-stat[data-tone="gold"] b { color: var(--t20-gold, var(--t20-accent)); }
 /* Janela estreita: os números do topo ficam compactos em vez de sumir (ND, XP etc. só aparecem aqui). */
+/* Nome comprido no cabeçalho: guarda a largura de uma palavra e quebra dentro dela só se nem assim couber; os números cedem espaço. */
+.t20tk-shell .t20tk-titlebar-text { min-width: min(160px, 100%); }
+.t20tk-shell .t20tk-titlebar h2 { overflow-wrap: break-word; }
+@container (max-width: 1080px) { .t20tk-hero-stats { gap: var(--t20-space-2); } .t20tk-hero-stat { min-width: 72px; padding-inline: var(--t20-space-3); } .t20tk-hero-stat .t20tk-ico { display: none; } .t20tk-shell .t20tk-titlebar .t20tk-hero-chip { white-space: normal; } .t20tk-shell .t20tk-titlebar .t20tk-head-actor { min-width: 84px; } }
 @container (max-width: 760px) { .t20tk-hero-stats { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: var(--t20-space-2); } .t20tk-hero-stat { flex-direction: row; width: auto; gap: var(--t20-space-2); padding: var(--t20-space-2) var(--t20-space-3); border-radius: var(--t20-radius); } .t20tk-hero-stat .t20tk-ico { display: none; } .t20tk-hero-stat small { font-size: var(--t20-fs-xs); } .t20tk-shell .t20tk-hero-stat b { font-size: var(--t20-fs-md); } }
+@container (max-width: 760px) { .t20tk-shell .t20tk-titlebar-text { min-width: min(140px, 100%); } }
+@container (max-width: 560px) { .t20tk-shell .t20tk-titlebar { flex-wrap: wrap; } .t20tk-shell .t20tk-titlebar .t20tk-titlebar-text { flex: 1 1 140px; } .t20tk-shell .t20tk-titlebar .t20tk-hero-stats { order: 9; flex: 1 1 100%; justify-content: flex-start; } }
 
 /* ---------- componentes no desenho do Figma (valem para todas as ferramentas) ---------- */
 .t20tk-shell.t20tk-bz .t20tk-main { background: var(--t20-bg-window); }

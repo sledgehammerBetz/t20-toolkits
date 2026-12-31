@@ -3,7 +3,7 @@
  * As etapas são conferidas pela própria janela, clicando como o jogador faria.
  * Também: rolagens no menu suspenso, Kobolds e Kallyanach (AdA p. 151 e 183), Diferentão, deuses menores e Presente de Wynlla.
  */
-import { tk, makeActor, cleanup, openApp, clickAndRender, waitFor, compendiumItem } from '../helpers.js';
+import { tk, makeActor, cleanup, openApp, clickAndRender, waitFor, wait, compendiumItem, itemData, classData } from '../helpers.js';
 
 const RAPOSA = 'Moreau - Herança da Raposa';
 
@@ -219,6 +219,128 @@ export function planejadorBatch(context) {
       assert.equal(values[next.int], 2, 'pega o +2, não gasta o +3');
       assert.equal(new Set(Object.values(next)).size, 6, 'cada resultado uma vez');
       assert.equal(next.des, 0, 'quem não foi mexido continua igual');
+    });
+  });
+
+  describe('Planejador: o mesmo poder em dois níveis', function () {
+    this.timeout(30000);
+    let LV;
+    const poder = (uuid, name, description = '') => ({ uuid, name, key: name.toLowerCase(), tipo: 'geral', description });
+    const powers = [poder('a', 'Esquiva'), poder('b', 'Vitalidade'), poder('r', 'Truque', '<p>Você pode escolher este poder outras vezes.</p>'),
+      poder('f', 'Foco em Arma'), poder('aum', 'Aumento de Atributo (Força)')];
+    const fake = (plan, { owned = [], levels = [2, 3, 4] } = {}) => ({
+      actor: { items: [], getFlag: () => null }, ownsPower: n => owned.includes(n),
+      index: { powers, powerByUuid: new Map(powers.map(p => [p.uuid, p])) },
+      ctxData: { current: 1, plan, timeline: [{ level: 1, done: true, cls: 'Guerreiro', classLevel: 1 }, ...levels.map(level => ({ level, done: false, cls: 'Guerreiro', classLevel: level }))] },
+    });
+    const slotOf = async n => (await tk('planner/planner-rules.js')).gainsAt('Guerreiro', n).gains.find(g => g.kind === 'power').id;
+    let s2, s3;
+    before(async () => { LV = await tk('planner/level-view.js'); s2 = await slotOf(2); s3 = await slotOf(3); });
+    const pick = (a, b) => ({ 2: { cls: 'Guerreiro', picks: { [s2]: a } }, 3: { cls: 'Guerreiro', picks: { [s3]: b } } });
+
+    it('a repetida é a do nível mais alto, e a lista de poderes diz em que nível ele já está', () => {
+      const app = fake(pick('a', 'a'));
+      assert.deepEqual(LV.repeatedPicks(app, 2), []);
+      assert.deepEqual(LV.repeatedPicks(app, 3).map(x => [x.p.name, x.where]), [['Esquiva', 'no 2º nível do plano']]);
+      assert.equal(LV.plannedAt(app, powers[0], 4, 'power-0'), 2);
+      assert.equal(LV.plannedAt(fake(pick('a', 'b')), powers[0], 2, s2), 0, 'a própria vaga não conta');
+    });
+
+    it('poder que já está na ficha também trava; os que podem repetir, não', () => {
+      assert.equal(LV.repeatedPicks(fake(pick('a', 'b'), { owned: ['Esquiva'] }), 2)[0]?.where, 'na ficha');
+      for (const u of ['r', 'f', 'aum']) assert.deepEqual(LV.repeatedPicks(fake(pick(u, u), { owned: powers.map(p => p.name) }), 3), [], u);
+    });
+
+    it('escolha guardada numa vaga que não existe mais não trava', () => {
+      const app = fake({ 2: { cls: 'Guerreiro', picks: { 'power-99': 'a' } }, 3: { cls: 'Guerreiro', picks: { [s3]: 'a' } } });
+      assert.deepEqual(LV.repeatedPicks(app, 3), []);
+    });
+  });
+
+  describe('Planejador: vagas do plano, retreino e escolha interna', function () {
+    this.timeout(90000);
+    after(cleanup);
+
+    it('trocar a classe de um nível do meio leva a escolha para a vaga nova do nível seguinte', async () => {
+      const { fitPicks } = await tk('planner/planner-rules.js');
+      const gains = [{ id: 'ability-0', kind: 'ability' }, { id: 'power-1', kind: 'power' }];
+      assert.deepEqual(fitPicks({ cls: 'X', picks: { 'power-0': 'a' }, sub: { 'power-0': 'Arco' } }, gains), { cls: 'X', picks: { 'power-1': 'a' }, sub: { 'power-1': 'Arco' } });
+      assert.deepEqual(fitPicks({ picks: { 'power-0': 'a', 'power-1': 'b' } }, gains).picks, { 'power-1': 'b' }, 'vaga ocupada: a escolha sem lugar sai');
+      assert.deepEqual(fitPicks({ picks: { 'power-0': 'a', 'power-1': null } }, gains).picks, { 'power-1': null }, 'vaga esvaziada pelo jogador fica vazia');
+      const same = { picks: { 'power-1': 'b', 'via-cavaleiro': 'c' } };
+      assert.strictEqual(fitPicks(same, gains), same);
+    });
+
+    it('níveis de classe na época do nível, pelo histórico', async () => {
+      const { classesAtLevel } = await tk('planner/retrain-view.js');
+      const h = { 1: { cls: 'Guerreiro' }, 2: { cls: 'Guerreiro' }, 3: { cls: 'Ladino' } };
+      assert.deepEqual(classesAtLevel(h, 2), { guerreiro: 2 });
+      assert.deepEqual(classesAtLevel(h, 3), { guerreiro: 2, ladino: 1 });
+      assert.isNull(classesAtLevel({ 2: { cls: 'Guerreiro' } }, 2), 'falta registro: vale a ficha de hoje');
+    });
+
+    it('retreino: o familiar antigo sai junto, e o poder novo leva a escolha', async () => {
+      const gato = await compendiumItem('Familiar Gato'), arma = await compendiumItem('Foco em Arma');
+      const actor = await makeActor('Arcanista do retreino', { items: [classData('Arcanista', 2), itemData('Caminho do Arcanista: Bruxo'),
+        itemData('Familiar', { patch: { 'flags.t20-toolkit.plannerLevel': 2 } }), itemData('Familiar Gato', { patch: { 'flags.t20-toolkit.plannerLevel': 2 } })] });
+      const app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
+      const familiar = actor.items.find(i => i.name === 'Familiar'), idx = app.index;
+      const uuidOf = n => idx.powers.find(p => p.key === n).uuid;
+      await familiar.setFlag('t20-toolkit', 'choice', uuidOf('familiar gato'));
+      assert.isOk(gato && arma);
+      const rules = await tk('core/table-rules.js'), saved = rules.getTableRules().retrain;
+      await game.settings.set('t20-toolkit', 'tableRules', { ...rules.getTableRules(), retrain: 'free' });
+      const orig = foundry.applications.api.DialogV2.confirm;
+      let asked = '';
+      foundry.applications.api.DialogV2.confirm = async o => { asked = o.content; return { choice: 'Arco Longo' }; };
+      try {
+        const { RETRAIN_ACTIONS } = await tk('planner/retrain-view.js');
+        app.selected = 2;
+        await app.render();
+        await RETRAIN_ACTIONS.rtPick.call(app, null, { dataset: { gain: familiar.id, value: uuidOf('foco em arma') } });
+        assert.include(asked, '<select name="choice">');
+        const names = actor.items.map(i => i.name);
+        assert.notInclude(names, 'Familiar');
+        assert.notInclude(names, 'Familiar Gato', 'a variante sai com o poder');
+        assert.equal(actor.items.find(i => i.name === 'Foco em Arma')?.getFlag('t20-toolkit', 'choice'), 'Arco Longo');
+      } finally {
+        foundry.applications.api.DialogV2.confirm = orig;
+        await game.settings.set('t20-toolkit', 'tableRules', { ...rules.getTableRules(), retrain: saved });
+        await app.close();
+      }
+    });
+
+    it('criação: clicar na raça já escolhida não apaga as escolhas dela', async () => {
+      const actor = await makeActor('Criação que não apaga');
+      const app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
+      const { readCreation } = await tk('planner/creation-view.js');
+      const race = app.index.races.find(r => r.key === 'humano');
+      const { WIZARD_ACTIONS } = await tk('planner/creation-wizard.js');
+      const select = () => WIZARD_ACTIONS.wzSelect.call(app, null, { dataset: { kind: 'race', value: race.uuid } });
+      await select();
+      const { draftUpdate, flushDraft } = await tk('planner/plan-draft.js');
+      draftUpdate(app, { 'flags.t20-toolkit.plan.creation.raceChoices.versatil.0.value': 'atua' });
+      await flushDraft(actor);
+      await select();
+      await flushDraft(actor);
+      assert.equal(readCreation(actor).raceChoices?.versatil?.[0]?.value, 'atua');
+      await app.close();
+    });
+
+    it('clique duplo em "Adicionar à ficha" (Ganhos extras) cria o poder uma vez', async () => {
+      const actor = await makeActor('Ganho extra em dobro', { items: [classData('Guerreiro', 1)] });
+      const app = await openApp(() => game.t20Toolkit.planner.open({ actor }));
+      app.page = 'extra';
+      app.extra = { type: 'geral', value: app.index.powers.find(p => p.key === 'vitalidade').uuid, sub: '', reason: '' };
+      await app.render();
+      const add = await waitFor(() => app.element.querySelector('[data-action="addExtra"]:not([disabled])'), { what: 'o botão Adicionar à ficha' });
+      add.click();
+      add.click();
+      await waitFor(() => (actor.getFlag('t20-toolkit', 'extraGains') ?? []).length, { what: 'o ganho registrado' });
+      await wait(600);
+      assert.lengthOf(actor.items.filter(i => i.name === 'Vitalidade'), 1);
+      assert.lengthOf(actor.getFlag('t20-toolkit', 'extraGains'), 1);
+      await app.close();
     });
   });
 

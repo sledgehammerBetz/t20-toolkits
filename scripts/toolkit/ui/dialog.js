@@ -27,6 +27,11 @@ export function toolkitDialog() {
       return button ? null : result;
     }
 
+    /** "Sim" e "Não" também quando o Foundry está em outro idioma: as perguntas do Toolkit são em português. */
+    static confirm({ yes = {}, no = {}, ...options } = {}) {
+      return super.confirm({ yes: { label: 'Sim', ...yes }, no: { label: 'Não', ...no }, ...options });
+    }
+
     async _onRender(context, options) {
       await super._onRender(context, options);
       paintTheme(getToolkitTheme());
