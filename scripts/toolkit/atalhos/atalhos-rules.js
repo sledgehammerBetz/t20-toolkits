@@ -4,6 +4,7 @@
 export const DESTINOS = Object.freeze([
   { id: 'mestre', label: 'Painel do Mestre', icon: 'fa-solid fa-crown', gm: true, mapa: true },
   { id: 'encontros', label: 'Encontros', icon: 'fa-solid fa-skull', gm: true, mapa: true },
+  { id: 'cenas', label: 'Cenas de aventura', icon: 'fa-solid fa-flag', gm: true, mapa: true },
   { id: 'grupo', label: 'Grupo', icon: 'fa-solid fa-users', gm: false },
   { id: 'loja', label: 'Loja', icon: 'fa-solid fa-store', gm: false }
 ].map(Object.freeze));

@@ -228,7 +228,7 @@ export class ViagemApp extends ApplicationV2 {
   static #onUndo(_ev, b) { return this.#run(() => editExtended(currentTrip().message, { desfazer: true }), b); }
   static #onEndTrip(_ev, b) { return this.#run(async () => { if (await this.#confirm('Encerrar viagem', 'Encerrar a viagem sem resultado?')) await editExtended(currentTrip().message, { encerrar: true }); }, b); }
   static #onMarch(_ev, b) { return this.#run(() => useHazard('marcha'), b); }
-  static #onUse(_ev, b) { return this.#run(() => ('complex' in b.dataset ? useComplex(b.dataset.id) : useHazard(b.dataset.id)), b); }
+  static #onUse(_ev, b) { return this.#run(() => ('complex' in b.dataset ? useComplex(b.dataset.id, this.marked) : useHazard(b.dataset.id)), b); }
   static #onAct(_ev, b) { return this.#run(() => actComplex(game.messages.get(b.dataset.id), b.dataset.uuid), b); }
   static #onResolve(_ev, b) { return this.#run(() => closeRound(game.messages.get(b.dataset.id)), b); }
   static #onEndHazard(_ev, b) { return this.#run(async () => { if (await this.#confirm('Encerrar perigo', 'Encerrar o perigo sem resultado?')) await endComplex(game.messages.get(b.dataset.id)); }, b); }
@@ -251,14 +251,17 @@ export class ViagemApp extends ApplicationV2 {
   }
 }
 
-export async function openViagem({ actor = null, tab = null, uuids = [] } = {}) {
+export async function openViagem({ actor = null, tab = null, uuids = [], list = null } = {}) {
   const old = foundry.applications.instances.get(ID);
   if (old) {
     if (tab) old.ui.tab = tab;
+    if (list) old.ui.list = list;
     if (uuids.length) old.marked = uuids;
     if (actor) old.actor = actor;
     if (old.rendered) old.render();
     return reopen(old);
   }
-  return present(new ViagemApp({ actor, tab: tab ?? 'viagem', marked: uuids, ...hostedWide() }));
+  const app = new ViagemApp({ actor, tab: tab ?? 'viagem', marked: uuids, ...hostedWide() });
+  if (list) app.ui.list = list;
+  return present(app);
 }

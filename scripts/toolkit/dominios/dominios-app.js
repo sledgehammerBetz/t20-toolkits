@@ -10,6 +10,7 @@ import { escapeHtml } from '../core/t20.js';
 import { toolFrame, onNavigate, onTheme, single, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
 import { momentFlags } from '../momentos/momentos.js';
+import { selectBox, settingRow, switchBox, unitField } from '../ui/ajustes.js';
 import { hostedWide } from '../ui/shell-app.js';
 import { sectionHead, disclosure, plural } from '../ui/components.js';
 import { sceneHead, sideHead, kvList, stepper, chipFilter, pickCard, cardGrid, primary, button, segments, note } from '../ui/cenas.js';
@@ -542,21 +543,19 @@ export class DominiosApp extends ApplicationV2 {
   #renderGm(d) {
     const domains = getDomains().filter(x => !x.mystic && x.id !== d.id);
     return `<section class="t20tk-dm-gm">
-      <p class="t20tk-bz-note">Para domínios conquistados, eventos jogados como aventura ou correções.</p>
-      <div class="t20tk-loja-grid">
-        <label class="t20tk-pl-field">Regente <select name="gm-regent">${game.actors.has(d.regentId) ? '' : opt('', '— escolha —', true)}${[...game.actors].filter(a => a.type === 'character').map(a => opt(a.id, a.name, a.id === d.regentId)).join('')}</select></label>
-        <label class="t20tk-pl-field">Nível <input type="number" name="gm-level" min="0" max="${MAX_LEVEL}" step="1" value="${d.level}"></label>
-        <label class="t20tk-pl-field">Tesouro (LO) <input type="number" name="gm-treasury" step="0.25" value="${d.treasury}"></label>
-        <label class="t20tk-pl-field">Corte <select name="gm-corte">${CORTES.map(c => opt(c.id, c.name, c.id === d.corte)).join('')}</select></label>
-        ${d.mystic ? '' : `<label class="t20tk-pl-field">Popularidade <select name="gm-popularity">${POPULARIDADES.map((p, i) => opt(String(i), p.name, i === d.popularity)).join('')}</select></label>`}
-        <label class="t20tk-pl-field">Terreno <select name="gm-terrain">${TERRENOS.map(x => opt(x.id, x.name, x.id === d.terrain)).join('')}</select></label>
-        ${d.mystic ? `<label class="t20tk-pl-field">Divide a terra com <select name="gm-coexists">${opt('', 'ninguém', !d.coexistsWith)}${domains.map(x => opt(x.id, x.name, x.id === d.coexistsWith)).join('')}</select></label>` : ''}
-      </div>
-      <div class="t20tk-wz-chips">
-        <label class="t20tk-bz-check"><input type="checkbox" name="gm-river" ${d.river ? 'checked' : ''}> Rio ou mar (+1 nível máximo)</label>
-        <label class="t20tk-bz-check"><input type="checkbox" name="gm-racial" ${d.racial ? 'checked' : ''}> Raça ligada ao terreno (floresta/subterrâneo até 6)</label>
-        <label class="t20tk-bz-check"><input type="checkbox" name="gm-element" ${d.mysticElement ? 'checked' : ''}> Elemento místico (+1 potencial)</label>
-        ${d.mystic ? '' : `<label class="t20tk-bz-check"><input type="checkbox" name="gm-revolt" ${d.revolt ? 'checked' : ''}> Revolta</label>`}
+      <p class="t20tk-bz-note">Para domínios conquistados, eventos jogados como aventura ou correções. Nada muda até clicar em Salvar.</p>
+      <div class="t20tk-aj-list">
+        ${settingRow({ icon: 'crown', label: 'Quem governa', control: `<select name="gm-regent" aria-label="Regente">${game.actors.has(d.regentId) ? '' : opt('', '— escolha —', true)}${[...game.actors].filter(a => a.type === 'character').map(a => opt(a.id, a.name, a.id === d.regentId)).join('')}</select>` })}
+        ${settingRow({ icon: 'up', label: 'Nível do domínio', control: unitField({ name: 'gm-level', value: d.level, min: 0, max: MAX_LEVEL, label: 'Nível' }) })}
+        ${settingRow({ icon: 'coins', label: 'Tesouro', help: '1 LO (lingote de ouro) vale T$ 1.000.', control: unitField({ name: 'gm-treasury', value: d.treasury, step: 0.25, unit: 'LO', label: 'Tesouro em LO' }) })}
+        ${settingRow({ icon: 'home', label: 'Corte', control: selectBox({ name: 'gm-corte', label: 'Corte', value: d.corte, options: CORTES.map(c => [c.id, c.name]) }) })}
+        ${d.mystic ? '' : settingRow({ icon: 'heart', label: 'Popularidade', help: 'O que o povo acha de quem governa.', control: selectBox({ name: 'gm-popularity', label: 'Popularidade', value: d.popularity, options: POPULARIDADES.map((p, i) => [i, p.name]) }) })}
+        ${settingRow({ icon: 'map', label: 'Terreno', control: selectBox({ name: 'gm-terrain', label: 'Terreno', value: d.terrain, options: TERRENOS.map(x => [x.id, x.name]) }) })}
+        ${d.mystic ? settingRow({ icon: 'link', label: 'Divide a terra com', control: selectBox({ name: 'gm-coexists', label: 'Divide a terra com', value: d.coexistsWith ?? '', options: [['', 'ninguém'], ...domains.map(x => [x.id, x.name])] }) }) : ''}
+        ${settingRow({ icon: 'map', label: 'Tem rio ou mar', help: 'O nível máximo sobe em 1.', control: switchBox({ name: 'gm-river', on: d.river, label: 'Rio ou mar' }) })}
+        ${settingRow({ icon: 'users', label: 'O povo é da raça daquele terreno', help: 'Floresta e subterrâneo podem chegar ao nível 6.', control: switchBox({ name: 'gm-racial', on: d.racial, label: 'Raça ligada ao terreno' }) })}
+        ${settingRow({ icon: 'mana', label: 'Tem um elemento místico', help: 'O potencial mágico sobe em 1.', control: switchBox({ name: 'gm-element', on: d.mysticElement, label: 'Elemento místico' }) })}
+        ${d.mystic ? '' : settingRow({ icon: 'flame', label: 'O povo está em revolta', control: switchBox({ name: 'gm-revolt', on: d.revolt, label: 'Revolta' }) })}
       </div>
       <div class="t20tk-gr-pair">${button({ icon: 'save', text: 'Salvar', data: { 'data-action': 'gmSave' } })}${button({ icon: 'trash', text: 'Remover', tone: 'danger', data: { 'data-action': 'removeDomain' } })}</div>
     </section>`;

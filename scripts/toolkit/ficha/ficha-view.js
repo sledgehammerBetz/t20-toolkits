@@ -57,7 +57,10 @@ function quickHTML(key) {
     </div>`;
 }
 
-/** Barra PV/PM (Figma "Barra PV"): rótulo em caixa alta à esquerda, "atual / máximo" à direita, trilho de 8px. */
+/**
+ * Barra PV/PM: o número atual é o maior da ficha, porque é o mais lido na mesa. O máximo fica menor, os temporários
+ * num selo e também na barra, depois dos PV ou PM atuais.
+ */
 function bar(label, key, res = {}, editable, temps = null, quick = false) {
   const value = Number(res.value) || 0, max = Number(res.max) || 0;
   const temp = Number(res.temp) || 0;
@@ -65,15 +68,26 @@ function bar(label, key, res = {}, editable, temps = null, quick = false) {
     ? `<input class="t20tk-fc-res-input" type="number" data-dtype="Number" name="system.attributes.${key}.value" value="${value}" aria-label="${label} atuais">`
     : `<b>${value}</b>`;
   return `<div class="t20tk-fc-bar" data-res="${key}"${key === 'pv' ? ` data-tone="${hpTone(value, max)}"` : ''}>
-    <div class="t20tk-fc-bar-top"><span>${label}</span><span class="t20tk-fc-bar-val">${input}<span>/ ${max}</span>${tempHTML(label, key, temp, temps?.[key] ?? [], !!temps?.clearable)}</span></div>
-    <div class="t20tk-fc-bar-track"><span style="width:${barPct(value, max)}%"></span></div>
+    <div class="t20tk-fc-bar-top"><span>${label}</span><span class="t20tk-fc-bar-val">${input}<span class="t20tk-fc-bar-max">/ ${max}</span>${tempHTML(label, key, temp, temps?.[key] ?? [], !!temps?.clearable)}</span></div>
+    <div class="t20tk-fc-bar-track"><span style="width:${barPct(value, max)}%"></span>${temp > 0 ? `<span class="is-temp" style="width:${Math.min(100 - barPct(value, max), Math.max(2, barPct(temp, max)))}%"></span>` : ''}</div>
     ${quick ? quickHTML(key) : ''}
   </div>`;
 }
 
 /** Número (Figma "Número DEFESA"): valor grande e rótulo em caixa alta; no celular vira "DEF 22" numa linha. */
-const stat = (value, label, short = label) =>
-  `<div class="t20tk-fc-stat"><b>${escapeHtml(value)}</b><span><span class="t20tk-fc-stat-long">${label}</span><span class="t20tk-fc-stat-short" aria-hidden="true">${short}</span></span></div>`;
+const stat = (value, label, short = label, cls = '') =>
+  `<div class="t20tk-fc-stat${cls ? ` ${cls}` : ''}"><b>${escapeHtml(value)}</b><span><span class="t20tk-fc-stat-long">${label}</span><span class="t20tk-fc-stat-short" aria-hidden="true">${short}</span></span></div>`;
+
+/** Resistências logo abaixo da Defesa: são roladas no turno dos outros, então ficam à mão com treino ou sem. */
+const SAVES = Object.freeze([['fort', 'Fortitude', 'Fort'], ['refl', 'Reflexos', 'Refl'], ['vont', 'Vontade', 'Vont']]);
+const isSave = s => SAVES.some(([key]) => key === s.key);
+function savesHTML(skills) {
+  const tiles = SAVES.map(([key, name, short]) => {
+    const s = (Array.isArray(skills) ? skills : []).find(x => x.key === key);
+    return s ? `<button type="button" class="t20tk-fc-save${s.treinado ? ' is-trained' : ''}" data-fc="skill" data-key="${key}" data-tooltip="Rolar ${name}${s.treinado ? ' (treinada)' : ''}">${sr('Rolar ')}<span class="t20tk-fc-dot" aria-hidden="true"></span><span aria-hidden="true">${short}</span>${sr(name)}<b>${sign(s.value)}</b></button>` : '';
+  }).join('');
+  return tiles ? `<div class="t20tk-fc-saves" role="group" aria-label="Resistências">${tiles}</div>` : '';
+}
 
 /**
  * Condições no painel (Figma Proposta 11/12, melhoria 1): selo com nome, duração e × para tirar; contorno de aviso
@@ -89,7 +103,7 @@ function condsHTML(conds) {
       ? `<button type="button" class="t20tk-fc-cond-x" data-fc="cond-remove" data-key="${escapeHtml(c.id)}" data-kind="${c.kind}" aria-label="Tirar ${name}" data-tooltip="Tirar">${ico('x')}</button>` : '';
     return `<li class="t20tk-fc-cond ${c.good ? 'is-good' : 'is-bad'}">${c.clock ? clockRing(c.clock) : ico('clock')}<b>${name}</b>${c.dur ? `<span class="t20tk-fc-cond-dur"> · ${escapeHtml(c.dur)}</span>` : ''}${x}</li>`;
   }).join('');
-  const add = conds.canEdit ? '<button type="button" class="t20tk-fc-btn is-accent t20tk-fc-cond-add" data-fc="cond-add">+ Condição</button>' : '';
+  const add = conds.canEdit ? '<button type="button" class="t20tk-fc-btn t20tk-fc-cond-add" data-fc="cond-add">+ Condição</button>' : '';
   const empty = !list.length ? '<p class="t20tk-fc-empty">Nenhuma condição.</p>' : '';
   return `<section class="t20tk-fc-conds" aria-label="Condições">${sectionHead('Condições', { count: list.length || null })}${chips ? `<ul class="t20tk-fc-cond-list">${chips}</ul>` : empty}${add}</section>`;
 }
@@ -120,7 +134,8 @@ export function headerHTML(data, { editable = false, temps = null, quick = false
     </div>
     <div class="t20tk-fc-bars">${bar('PV', 'pv', at.pv, editable, temps, quick)}${bar('PM', 'pm', at.pm, editable, temps, quick)}${quick ? lastHTML(last) : ''}</div>
     ${condsHTML(conds)}
-    <div class="t20tk-fc-stats">${stat(defenseOf({ system: { attributes: at } }) ?? '—', 'Defesa', 'Def')}${stat(walk, 'Desloc.')}${stat(at.nivel?.value ?? '—', 'Nível')}</div>
+    <div class="t20tk-fc-stats">${stat(defenseOf({ system: { attributes: at } }) ?? '—', 'Defesa', 'Def', 'is-key')}${stat(walk, 'Desloc.')}${stat(at.nivel?.value ?? '—', 'Nível')}</div>
+    ${savesHTML(data.skills)}
   </header>`;
 }
 
@@ -200,7 +215,7 @@ function rowMeta(item, ctx) {
   let cost = '';
   if (item.type === 'poder') {
     const c = powerCost(item);
-    cost = chip(c ? `${c} PM` : '—', 'is-cost');
+    cost = c ? chip(`${c} PM`, 'is-cost') : '';
     const u = ctx.uses?.(item);
     if (u) cost += `<span class="t20tk-fc-chip is-uses${u.left > 0 ? '' : ' is-spent'}" data-tooltip="Usos: ${escapeHtml(u.text ?? '')}">${ico('clock')}${escapeHtml(usesBadge(u))}</span>`;
     meta.push(typeLabel(item.system?.tipo || 'geral'));
@@ -249,7 +264,10 @@ export function rowHTML(item, ctx = {}) {
     : '<span class="t20tk-fc-use-gap"></span>';
   const note = spent ? `<p class="t20tk-fc-row-note">${escapeHtml(usesNote(uses))}</p>` : '';
   const open = !!ctx.open?.has?.(item._id);
-  return `<li class="item t20tk-fc-row${open ? ' is-open' : ''}${spent ? ' is-spent' : ''}" data-item-id="${escapeHtml(item._id)}" data-fc-name="${escapeHtml(`${item.name} ${(spell && SPELL_SCHOOLS[item.system?.escola]) || ''}`.trim().toLowerCase())}">
+  // Quem prepara magias só lança as preparadas: as outras ficam apagadas na lista.
+  const idle = spell && ctx.preparation && !item.system?.preparada;
+  const quiet = item.type === 'poder' && !usable && !powerCost(item);
+  return `<li class="item t20tk-fc-row${open ? ' is-open' : ''}${spent ? ' is-spent' : ''}${idle ? ' is-idle' : ''}${quiet ? ' is-passive' : ''}" data-item-id="${escapeHtml(item._id)}" data-fc-name="${escapeHtml(`${item.name} ${(spell && SPELL_SCHOOLS[item.system?.escola]) || ''}`.trim().toLowerCase())}">
     <span class="t20tk-fc-grip" aria-hidden="true">⋮⋮</span>
     ${thumbHTML(item)}
     <div class="t20tk-fc-row-main">
@@ -323,14 +341,15 @@ function periciasHTML(data, ctx, asTab) {
   const all = Array.isArray(data.skills) ? data.skills : [];
   if (asTab && ctx.layout?.skills === 'atributo') return skillGroupsHTML(data, all.filter(s => s.exibir !== false));
   const only = skillsOnlyTrained(ctx, asTab);
-  const rows = skillRows(all, only);
+  // As resistências já estão no cabeçalho, junto da Defesa: a lista curta não as repete.
+  const rows = skillRows(only ? all.filter(s => !isSave(s)) : all, only);
   const toggle = asTab ? '' : `<button type="button" class="t20tk-fc-link" data-fc="all-skills">${only ? 'Ver todas' : 'Só treinadas'}</button>`;
-  return `<ul class="t20tk-fc-skills">${rows || '<li class="t20tk-fc-empty-row">Nenhuma perícia treinada.</li>'}</ul>${toggle}`;
+  return `<ul class="t20tk-fc-skills">${rows || `<li class="t20tk-fc-empty-row">${all.some(s => s.treinado) ? 'Só as resistências, junto da Defesa.' : 'Nenhuma perícia treinada.'}</li>`}</ul>${toggle}`;
 }
 
 const favItems = data => (data.items ?? []).filter(i => i.flags?.tormenta20?.favorito && !['classe', 'race'].includes(i.type));
 
-/** Favoritos (Figma "Favorito Golpe Pessoal"): linha curta com nome, custo e Usar; passivo diz "Passivo". */
+/** Favoritos (Figma "Favorito Golpe Pessoal"): linha curta com nome, custo e Usar; passivo sem custo diz "Passivo". */
 function favoritosHTML(data, ctx) {
   const items = favItems(data);
   if (!items.length) return '<p class="t20tk-fc-empty">Marque ☆ em poderes, magias ou itens para vê-los aqui.</p>';
@@ -338,7 +357,7 @@ function favoritosHTML(data, ctx) {
     const name = escapeHtml(i.name);
     const active = i.type !== 'poder' || isActive(i);
     const c = i.type === 'magia' ? spellBase(i, ctx) : i.type === 'poder' ? powerCost(i) : 0;
-    const right = !active ? '<span class="t20tk-fc-fav-note">Passivo</span>'
+    const right = !active ? (c ? `<span class="t20tk-fc-fav-cost">${c} PM</span>` : '<span class="t20tk-fc-fav-note">Passivo</span>')
       : `${c ? `<span class="t20tk-fc-fav-cost">${c} PM</span>` : ''}${ctx.owner !== false ? `<button type="button" class="t20tk-fc-use" data-fc="use" aria-label="${i.type === 'magia' ? 'Lançar' : 'Usar'} ${name}">${i.type === 'magia' ? 'Lançar' : 'Usar'}</button>` : ''}`;
     return `<li class="item t20tk-fc-favrow" data-item-id="${escapeHtml(i._id)}"><span class="t20tk-fc-favrow-name">${name}</span>${right}</li>`;
   }).join('');
@@ -377,7 +396,7 @@ function castingHTML(data) {
   const sys = data.system ?? {};
   const c = spellCasting({ nivel: sys.attributes?.nivel?.value, key: sys.attributes?.conjuracao, atributos: sys.atributos });
   if (!c) return '';
-  return `<div class="t20tk-fc-casting">${stat(c.cd, 'CD de magia', 'CD')}${stat(ATTR_ABBR[c.key] ?? c.key.toUpperCase(), 'Atributo-chave', 'Atributo')}${stat(`${c.limit} PM`, 'Limite por magia', 'Limite')}</div>`;
+  return `<div class="t20tk-fc-casting">${stat(c.cd, 'CD de magia', 'CD', 'is-key')}${stat(ATTR_ABBR[c.key] ?? c.key.toUpperCase(), 'Atributo-chave', 'Atributo')}${stat(`${c.limit} PM`, 'Limite por magia', 'Limite')}</div>`;
 }
 
 function magiasHTML(data, ctx) {
@@ -400,7 +419,7 @@ export function blockHTML(id, data, ctx, asTab, { dup = false } = {}) {
     case 'atributos': return sectionWrap(id, atributosHTML(data, ctx), { dup });
     case 'pericias': {
       const only = !ctx.editMode && skillsOnlyTrained(ctx, asTab);
-      const count = only ? (data.skills ?? []).filter(s => s.exibir !== false && s.treinado).length : null;
+      const count = only ? (data.skills ?? []).filter(s => s.exibir !== false && s.treinado && !isSave(s)).length : null;
       return sectionWrap(id, periciasHTML(data, ctx, asTab), { label: only ? 'Perícias treinadas' : blockLabel(id), count, dup });
     }
     case 'favoritos': return sectionWrap(id, favoritosHTML(data, ctx), { count: favItems(data).length || null, dup });

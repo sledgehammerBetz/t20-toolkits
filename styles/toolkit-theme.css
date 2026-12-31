@@ -127,7 +127,7 @@
 .t20tk-desenho[data-desenho="torres"] { -webkit-mask-image: url("../icons/cabecalhos/torres.svg"); mask-image: url("../icons/cabecalhos/torres.svg"); }
 .t20tk-shell .t20tk-titlebar { position: relative; border-bottom: 2px solid var(--t20-gold); }
 .t20tk-shell .t20tk-titlebar > :not(.t20tk-hero-bg) { position: relative; z-index: 1; }
-.t20tk-titlebar .t20tk-desenho { -webkit-mask-size: auto max(100%, 128px); mask-size: auto max(100%, 128px); }
+.t20tk-titlebar .t20tk-desenho { opacity: .4; -webkit-mask-size: auto max(100%, 128px); mask-size: auto max(100%, 128px); }
 /* O texto fica sempre sobre o véu, e o subtítulo sobe para text/primary: 4,5:1 com qualquer imagem. */
 .t20tk-shell .t20tk-titlebar:has(> .is-image) .t20tk-titlebar-text { max-width: calc(55% - 90px); margin-right: auto; }
 .t20tk-shell .t20tk-titlebar:has(> .is-image) :is(.t20tk-subtitle, .t20tk-eyebrow) { color: var(--t20-text-primary) !important; }
@@ -136,7 +136,7 @@
 @container (max-width: 760px) {
   .t20tk-titlebar .t20tk-hero-veil { background: var(--cor-veu); }
   .t20tk-shell .t20tk-titlebar:has(> .is-image) .t20tk-titlebar-text { max-width: none; }
-  .t20tk-titlebar .t20tk-desenho { opacity: .45; }
+  .t20tk-titlebar .t20tk-desenho { opacity: .25; }
 }
 
 /* Minha paleta (Figma 506:12738) */

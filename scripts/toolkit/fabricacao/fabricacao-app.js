@@ -116,9 +116,9 @@ export class FabricacaoApp extends ApplicationV2 {
     };
     if (info) {
       const fed = activeFood(this.actor).some(e => e.flags?.[MODULE_ID]?.food?.day);
-      frame.stats = [{ ico: 'flask', label: 'Receitas', value: (this.recipes ?? []).length }, { ico: 'clock', label: 'Na lista', value: this.plan.length }, { ico: 'star', label: 'Refeição', value: fed ? 'Ativa' : '—' }];
+      frame.stats = [{ ico: 'coins', label: 'Dinheiro', value: formatTC(info.money), tone: 'gold' }, { ico: 'clock', label: 'Na lista', value: this.plan.length }, { ico: 'star', label: 'Refeição', value: fed ? 'Ativa' : '—', ...(fed ? { tone: 'pos' } : {}) }];
       const best = ['cozi', 'alqu', 'escr'].map(k => [k, info.skills[k]]).filter(([, s]) => s).sort((a, b) => b[1].value - a[1].value)[0];
-      frame.chips = [{ ico: 'user', text: this.actor.name.replace(/^\[[^\]]*\]\s*/, '').split(' ')[0] }, best ? { ico: 'flask', text: `${CRAFT_SKILLS[best[0]].label ?? 'Ofício'} ${sign(best[1].value)}` } : null, { ico: 'coins', text: formatTC(info.money) }].filter(Boolean);
+      frame.chips = [best ? { ico: 'flask', text: `${CRAFT_SKILLS[best[0]].label ?? 'Ofício'} ${sign(best[1].value)}` } : null].filter(Boolean);
     }
     // Sem ficha, cada aba já diz para abrir pela ficha: sem painel, para o aviso não se repetir.
     if (!info) return toolFrame(frame, `${tabs}${body}`);

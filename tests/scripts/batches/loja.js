@@ -431,6 +431,17 @@ export function lojaBatch(context) {
         await app.render();
         await waitFor(() => app.element.querySelector(`[data-view="${view}"][aria-pressed="true"]`), { what: `a aba ${view}` });
       }
+      const shopBefore = A.getShop().barganha;
+      app.ui.view = 'mestre';
+      await app.render();
+      try {
+        const names = [...app.element.querySelectorAll('[data-loja-settings] [name]')].map(x => x.name);
+        for (const k of ['name', 'mode', 'price', 'sell', 'will', 'temple', 'barganha', 'intense', 'search', 'sector', 'potions', 'magic', 'spells', 'spellCircle', 'superior', 'merchantName', 'merchantRole', 'merchantLine']) assert.include(names, k);
+        app.element.querySelector('[data-loja-settings] [name="barganha"]').click();
+        await waitFor(() => A.getShop().barganha === !shopBefore, { what: 'a chave da barganha' });
+        app.element.querySelector('[data-action="gmPart"][data-part="vitrine"]').click();
+        await waitFor(() => app.element.querySelector('[data-loja-drop]'), { what: 'a vitrine' });
+      } finally { await A.setShop({ barganha: shopBefore }); }
       await app.close();
     });
   });
