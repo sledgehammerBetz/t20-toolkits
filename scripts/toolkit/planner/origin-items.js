@@ -162,10 +162,13 @@ export function originItemChoices(origin) {
   return (ORIGIN_ITEMS[origin] ?? []).map((e, i) => ({ ...e, id: `i${i}` })).filter(e => e.choose || e.weapon);
 }
 
-/** Armas comuns para a escolha: sem itens mágicos nem ataques de criaturas, um por nome (sistema primeiro). */
+/** Artefatos que o compêndio não marca como mágicos (pasta, preço nem texto): Necroespada, da Dragão Brasil. */
+const ARTIFACTS = new Set(['necroespada']);
+
+/** Armas comuns para a escolha: sem itens mágicos, artefatos nem ataques de criaturas, um por nome (sistema primeiro). */
 export function weaponOptions(gear, spec) {
   const seen = new Set();
-  return gear.filter(g => weaponFits(g, spec) && !g.magic && !/magic|habilidad|criatura|ameaca/i.test(g.pack ?? '')).filter(g => !seen.has(g.key) && seen.add(g.key));
+  return gear.filter(g => weaponFits(g, spec) && !g.magic && !ARTIFACTS.has(g.key) && !/magic|habilidad|criatura|ameaca/i.test(g.pack ?? '')).filter(g => !seen.has(g.key) && seen.add(g.key));
 }
 
 /** Item do compêndio pelo nome (o do sistema primeiro). */

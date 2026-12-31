@@ -183,6 +183,8 @@
 .t20tk-lv-bhead { display: flex; align-items: center; gap: var(--t20-space-4); }
 .t20tk-lv-bhead h3 { font-family: var(--t20-font-head); font-size: var(--t20-fs-title-s); }
 .t20tk-lv-browser .t20tk-wz-split { flex: 1 1 auto; min-height: 420px; }
+/* Três colunas estreitas: as abas ocupam mais linhas, e a lista cede altura em vez de passar do fim da janela. */
+@container (max-width: 1080px) { .t20tk-lv-browser .t20tk-wz-split { min-height: 240px; } }
 .t20tk-lv-toggle { padding: var(--t20-space-3) var(--t20-space-4); border-radius: var(--t20-radius-l); background: var(--t20-bg-surface-alt); }
 
 /* ---------- perícias da criação: vagas no topo e grupos ---------- */
@@ -375,6 +377,6 @@
 }
 
 /* Abas do Planejador: ocupam a linha toda e as setas de nível descem, em vez de espremer as abas em três linhas. */
-.t20tk-shell.t20tk-frame .t20tk-pl3 .t20tk-pl-tabs { flex-wrap: wrap; justify-content: flex-end; }
+.t20tk-shell.t20tk-frame .t20tk-pl3 .t20tk-pl-tabs { flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
 .t20tk-shell.t20tk-frame .t20tk-pl3 .t20tk-pl-tabs .t20tk-es-tabs { flex: 1 1 100%; min-width: 0; }
 .t20tk-shell.t20tk-frame .t20tk-pl3 .t20tk-pl-tabs .t20tk-es-tabs > button { min-width: 0; }

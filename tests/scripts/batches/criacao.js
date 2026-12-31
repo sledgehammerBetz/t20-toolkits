@@ -51,7 +51,7 @@ export function criacaoBatch(context) {
     it('arma inicial: item mágico não aparece, e o que ficou num rascunho antigo conta como não escolhido', async () => {
       const O = await tk('planner/origin-items.js'), X = await tk('planner/creation-extras.js'), V = await tk('planner/creation-view.js');
       const arma = (name, extra = {}) => ({ uuid: `u.${name}`, name, key: name.toLowerCase(), type: 'arma', prof: 'marcial', pack: 'x.itens', price: 10, ...extra });
-      const idx = { gear: [arma('Espada longa'), arma('Espada Lendária', { magic: true }), arma('Arma Própria')] };
+      const idx = { gear: [arma('Espada longa'), arma('Espada Lendária', { magic: true }), arma('Necroespada', { price: 0 }), arma('Arma Própria')] };
       const slot = G.startingSlots('Guerreiro').find(s => s.id === 'marcial');
       assert.deepEqual(O.weaponOptions(idx.gear, slot).map(g => g.name), ['Espada longa', 'Arma Própria']);
       const cr = uuid => ({ gear: { slots: { marcial: uuid } } });
