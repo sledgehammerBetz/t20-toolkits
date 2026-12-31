@@ -694,7 +694,7 @@ export function apiEntries(base = {}) {
     ['mestre.lugar', async (id = '') => (await load('./mestre/lugares-actions.js')).setPlace(id), "lugar('caos'|'vectora'|'salistick'|'galrasia') marca o lugar na cena vista (Atlas de Arton); lugar() tira.", true],
     ['mestre.masmorra', msMasmorra, 'masmorra(alvos, { nome }) posta o cartão de exploração: encontro, barulho, tempo e noite de sono.', true],
     ['mestre.contador', msContador, "contador() lista os contadores da aventura; contador(nome, -1) muda; contador(nome, { valor, sessao, atividade, publico, nota }) cria.", true],
-    ['mestre.batalha', msBatalha, "batalha(alvos, { title, size, limit, aliados: { nome, guerra, mod }, inimigos }) posta o cartão da batalha; sem opções abre a janela. Tamanhos: escaramuca, pequena, media, grande, epica.", true],
+    ['mestre.batalha', msBatalha, "batalha(alvos, { title, size, limit, exercito, aliados: { nome, guerra, mod, pontos }, inimigos }) posta o cartão da batalha; sem opções abre a janela. exercito: texto com uma linha por inimigo, 'Nome | Defesa | Resistências | Ataque'. Tamanhos: escaramuca, pequena, media, grande, epica.", true],
     ['mestre.cartas', msCartas, "cartas(alvos, { naipes, camaras }) posta a masmorra de cartas; sem opções abre a janela. Naipes: copas, ouros, espadas, paus.", true],
     ['mestre.ferramentas', msFerramentas, "ferramentas(alvos, id?) abre Mais ferramentas ou vai direto a uma: 'viagem', 'arena', 'wyrt', 'naval', 'acampamento', 'testes', 'montaria', 'licantropo', 'vampiro', 'masaru', 'estilhas', 'kumshrak', 'reacoes', 'criador', 'organizacoes', 'candehssa'...", true],
     ['mestre.clima', msClima, "clima('chuva'?) põe o clima na cena vista; clima('') tira.", true],

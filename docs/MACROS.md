@@ -368,7 +368,7 @@ O **Painel do Mestre** (Controles de token ou `game.t20Toolkit.mestre.open()`) m
 | `mestre.lugar` | lugar('caos' \| 'vectora' \| 'salistick' \| 'galrasia') marca o lugar na cena vista (Atlas de Arton); lugar() tira. |
 | `mestre.masmorra` | masmorra(alvos, { nome }): cartão de exploração com encontro, barulho, tempo e noite de sono. |
 | `mestre.contador` | contador() lista os contadores da aventura; contador(nome, -1) muda; contador(nome, { valor, sessao, atividade, publico, nota }) cria. **mestre** |
-| `mestre.batalha` | batalha(alvos, { title, size, limit, aliados: { nome, guerra, mod }, inimigos }) posta o cartão da batalha; sem opções abre a janela. Tamanhos: escaramuca, pequena, media, grande, epica. **mestre** |
+| `mestre.batalha` | batalha(alvos, { title, size, limit, exercito, aliados: { nome, guerra, mod, pontos }, inimigos }) posta o cartão da batalha; sem opções abre a janela. `exercito`: texto com uma linha por inimigo, `Nome \| Defesa \| Resistências \| Ataque`. Tamanhos: escaramuca, pequena, media, grande, epica. **mestre** |
 | `mestre.cartas` | cartas(alvos, { naipes: ['copas', 'paus'], camaras: 6 }) posta a masmorra de cartas; sem opções abre a janela. **mestre** |
 | `mestre.ferramentas` | ferramentas(alvos, id?) abre Mais ferramentas ou vai direto a uma: 'viagem', 'arena', 'wyrt', 'naval', 'acampamento', 'testes', 'montaria', 'licantropo', 'vampiro', 'masaru', 'estilhas', 'kumshrak', 'reacoes', 'criador', 'organizacoes', 'candehssa'... **mestre** |
 | `mestre.clima` | clima('chuva'?) põe o clima na cena vista; clima('') tira. **mestre** |

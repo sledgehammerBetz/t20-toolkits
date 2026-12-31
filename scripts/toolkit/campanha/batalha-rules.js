@@ -41,15 +41,42 @@ export const EVENTS = o([
 ]);
 export const eventFor = total => EVENTS.find(e => total <= e.max);
 
+/** Eventos com luta sorteiam um inimigo da tabela do exército; no do general, ele diz quem são os guarda-costas. */
+export const needsEnemy = id => { const e = EVENTS.find(x => x.id === id); return !!(e?.fight || e?.general); };
+
+/**
+ * Tabela de inimigos do exército (p. 375). Texto com uma linha por inimigo: "Nome | Defesa | Resistências | Ataque". O número
+ * do dado na frente é opcional ("1 |" ou "1-2 |"); sem ele, vale a ordem. Devolve [{ min, max, nome, defesa, resistencias, ataque }].
+ */
+export function parseArmy(text) {
+  const rows = [];
+  for (const line of String(text ?? '').split(/\r?\n/).map(x => x.trim()).filter(Boolean)) {
+    const cells = line.split('|').map(x => x.trim()), last = rows.at(-1)?.max ?? 0;
+    if (cells.length > 1 && /^\d*d\d+$/i.test(cells[0])) continue; // cabeçalho copiado do livro: "1d6 | Inimigo | Def"
+    const range = cells.length > 1 ? /^(\d+)(?:\s*[-–]\s*(\d+))?$/.exec(cells[0]) : null;
+    if (range) cells.shift();
+    const min = range ? int(range[1]) : last + 1, max = range ? int(range[2] ?? range[1]) : min;
+    if (!cells[0]) throw new Error(`Tabela do exército: falta o nome do inimigo em "${line}".`);
+    if (min !== last + 1 || max < min) throw new Error(`Tabela do exército: os números do dado pulam ou se repetem em "${line}".`);
+    rows.push({ min, max, nome: cells[0], defesa: cells[1] ?? '', resistencias: cells[2] ?? '', ataque: cells.slice(3).join(' | ') });
+  }
+  return rows;
+}
+const armyRow = r => ({ min: int(r?.min), max: int(r?.max), nome: String(r?.nome ?? ''), defesa: String(r?.defesa ?? ''), resistencias: String(r?.resistencias ?? ''), ataque: String(r?.ataque ?? '') });
+/** Faces do dado da tabela (0: batalha sem tabela). */
+export const armyDie = army => army?.at(-1)?.max ?? 0;
+export const enemyOf = (state, roll) => state.exercito.find(r => roll >= r.min && roll <= r.max) ?? null;
+
 export const factorTotal = (f = {}) => Object.entries(FACTORS).reduce((s, [k, g]) => s + (g.options.some(([v]) => v === int(f[k])) ? int(f[k]) : 0), 0);
 
-const side = (raw, name) => ({ nome: String(raw?.nome ?? '').trim() || name, guerra: int(raw?.guerra), mod: int(raw?.mod), pontos: Math.max(0, int(raw?.pontos)) });
+const side = (raw, name) => ({ nome: String(raw?.nome ?? '').trim() || name, guerra: int(raw?.guerra), mod: int(raw?.mod), pontos: int(raw?.pontos) });
 export function normalizeBattle(raw = {}) {
   const size = SIZES[raw.size] ? raw.size : 'media';
   return {
     title: String(raw.title ?? '').trim() || 'Batalha', size, uuids: [...new Set(raw.uuids ?? [])], limit: Math.max(1, int(raw.limit) || 10), round: Math.max(1, int(raw.round) || 1),
     aliados: side(raw.aliados, 'Aliados'), inimigos: side(raw.inimigos, 'Inimigos'), pos: Math.min(3, Math.max(0, raw.pos === undefined ? 1 : int(raw.pos))),
-    where: { ...(raw.where ?? {}) }, groups: (Array.isArray(raw.groups) ? raw.groups : []).filter(g => EVENTS.some(e => e.id === g?.event)).map(g => ({ pos: int(g.pos), event: g.event, uuids: [...(g.uuids ?? [])] })),
+    where: { ...(raw.where ?? {}) }, groups: (Array.isArray(raw.groups) ? raw.groups : []).filter(g => EVENTS.some(e => e.id === g?.event)).map(g => ({ pos: int(g.pos), event: g.event, uuids: [...(g.uuids ?? [])], enemy: int(g.enemy) })),
+    exercito: typeof raw.exercito === 'string' ? parseArmy(raw.exercito) : (Array.isArray(raw.exercito) ? raw.exercito : []).map(armyRow), enemy: int(raw.enemy),
     event: EVENTS.some(e => e.id === raw.event) ? raw.event : '', banner: !!raw.banner, fuga: ['aliados', 'inimigos'].includes(raw.fuga) ? raw.fuga : '', ended: String(raw.ended ?? ''),
     log: (Array.isArray(raw.log) ? raw.log : []).map(String)
   };
@@ -58,10 +85,18 @@ export function normalizeBattle(raw = {}) {
 /** Posições possíveis nesta rodada: avança ou recua uma, ou fica. */
 export const reachable = pos => [pos - 1, pos, pos + 1].filter(p => p >= 0 && p < POSITIONS.length);
 
+/** Posição de um herói. Sem posição própria, vale a do grupo. */
+export const positionOf = (state, uuid) => state.where[uuid] ?? state.pos;
+/** Posições ocupadas, da menor para a maior: "Retaguarda" ou, nos Lobos Solitários, "Acampamento e Front". */
+export function positionText(state) {
+  const list = state.uuids.length ? [...new Set(state.uuids.map(u => positionOf(state, u)))].sort((a, b) => a - b) : [state.pos];
+  return list.map(p => POSITIONS[p].label).join(' e ');
+}
+
 export function drawEvent(state, { pos, natural, extra = 0 }) {
   if (state.event) throw new Error('Esta rodada já tem um evento.');
   if (!reachable(state.pos).includes(int(pos))) throw new Error('O grupo só avança ou recua uma posição por rodada.');
-  return { ...state, pos: int(pos), event: eventFor(natural + POSITIONS[int(pos)].mod + int(extra)).id };
+  return { ...state, pos: int(pos), where: Object.fromEntries(state.uuids.map(u => [u, int(pos)])), event: eventFor(natural + POSITIONS[int(pos)].mod + int(extra)).id };
 }
 
 /**
@@ -70,10 +105,11 @@ export function drawEvent(state, { pos, natural, extra = 0 }) {
  */
 export function drawLoneEvents(state, { where, naturals }) {
   if (state.event) throw new Error('Esta rodada já tem um evento.');
-  for (const uuid of state.uuids) if (!reachable(state.where[uuid] ?? 1).includes(int(where[uuid] ?? 1))) throw new Error('Cada herói só avança ou recua uma posição por rodada.');
-  const groups = [...new Set(state.uuids.map(u => int(where[u] ?? 1)))].sort((a, b) => a - b)
-    .map((pos, i) => ({ pos, event: eventFor(naturals[i] + POSITIONS[pos].mod).id, uuids: state.uuids.filter(u => int(where[u] ?? 1) === pos) }));
-  return { ...state, where: Object.fromEntries(state.uuids.map(u => [u, int(where[u] ?? 1)])), groups, event: groups[0]?.event ?? '' };
+  const to = u => int(where[u] ?? positionOf(state, u));
+  for (const uuid of state.uuids) if (!reachable(positionOf(state, uuid)).includes(to(uuid))) throw new Error('Cada herói só avança ou recua uma posição por rodada.');
+  const groups = [...new Set(state.uuids.map(to))].sort((a, b) => a - b)
+    .map((pos, i) => ({ pos, event: eventFor(naturals[i] + POSITIONS[pos].mod).id, uuids: state.uuids.filter(u => to(u) === pos), enemy: 0 }));
+  return { ...state, pos: groups[0]?.pos ?? state.pos, where: Object.fromEntries(state.uuids.map(u => [u, to(u)])), groups, event: groups[0]?.event ?? '' };
 }
 /** Bônus somado de todos os grupos. O estandarte conta uma vez só. `answers`: uma resposta por grupo. */
 export function loneBonus(state, answers, banner = state.banner) {
@@ -81,14 +117,18 @@ export function loneBonus(state, answers, banner = state.banner) {
 }
 
 /**
- * Dano médio (p. 375): a média baixa de cada dado (2 no d4, 3 no d6, 4 no d8). No crítico x2 cada dado vale o máximo; no x3,
- * uma vez e meia o máximo. `crit` 1 é o dano normal.
+ * Dano médio (p. 375): a média baixa de cada dado (2 no d4, 3 no d6, 4 no d8). No crítico x2 o dado multiplicado vale o máximo;
+ * no x3, uma vez e meia o máximo. Como no sistema, o crítico multiplica o primeiro dado e os marcados [danoMultiplicavel]; os
+ * outros ficam na média, e [danoCritico] só conta no crítico. `crit` 1 é o dano normal.
  */
 export function averageDamage(formula, crit = 1) {
-  const text = String(formula ?? '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, '');
-  let sum = 0;
-  for (const [, sign, qty, faces, flat] of text.matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/gi)) {
-    const v = faces ? (int(qty) || 1) * (crit > 1 ? int(faces) * crit / 2 : Math.floor(int(faces) / 2)) : int(flat);
+  const text = String(formula ?? '').replace(/\[(?!danoMultiplicavel\]|danoCritico\])[^\]]*\]/g, '').replace(/\s+/g, '');
+  let sum = 0, first = true;
+  for (const [, sign, qty, faces, flat, mark] of text.matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))(?:\[(\w+)\])?/gi)) {
+    if (mark === 'danoCritico' && crit <= 1) continue;
+    const multiplied = crit > 1 && (first || mark === 'danoMultiplicavel');
+    if (faces) first = false;
+    const v = faces ? (int(qty) || 1) * (multiplied ? int(faces) * crit / 2 : Math.floor(int(faces) / 2)) : int(flat);
     sum += sign === '-' ? -v : v;
   }
   return Math.max(0, Math.floor(sum));
@@ -118,9 +158,12 @@ export function closeRound(state, { allies, foes, banner = state.banner, killed 
   else if (behind && behind === state.fuga) next.ended = `${next[behind].nome}: o exército fugiu.`;
   next.fuga = next.ended ? '' : behind;
   next.event = '';
+  next.enemy = 0;
   next.groups = [];
   if (!next.ended) next.round += 1;
   return next;
 }
+/** Encerra antes do fim. `quits`: 'aliados' ou 'inimigos' se um lado desistiu ou debandou. */
+export const stopBattle = (state, quits = '') => ({ ...state, event: '', enemy: 0, groups: [], fuga: '', ended: ['aliados', 'inimigos'].includes(quits) ? `${state[quits].nome}: o exército desistiu.` : 'Encerrada pelo mestre.' });
 /** Baixas em %: 5 por ponto de vitória do outro lado. */
-export const casualties = state => ({ aliados: Math.min(100, 5 * state.inimigos.pontos), inimigos: Math.min(100, 5 * state.aliados.pontos) });
+export const casualties = state => { const loss = other => Math.min(100, Math.max(0, 5 * other.pontos)); return { aliados: loss(state.inimigos), inimigos: loss(state.aliados) }; };
