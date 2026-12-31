@@ -11,7 +11,7 @@ import { disclosure } from '../ui/components.js';
 import { button, kvList, note, primary, sceneHead, sideHead, stepper } from '../ui/cenas.js';
 import { selectBox, settingRow, switchBox, textBox, unitField } from '../ui/ajustes.js';
 import { getTableRules } from '../core/table-rules.js';
-import { panelRows } from '../mestre/mestre-actions.js';
+import { castRows } from '../mestre/mestre-actions.js';
 import { defaultCast } from '../jornada/cenas-rules.js';
 import { battleEvent, battleOf, battleRound, endBattle, liveBattles, startBattle, warOf } from './batalha-actions.js';
 import { BOOK, EVENTS, FACTORS, POSITIONS, SIZES, armyDie, casualties, enemyOf, factorTotal, heroBonus, loneBonus, parseArmy, positionOf, positionText, reachable, roundOdds } from './batalha-rules.js';
@@ -74,8 +74,8 @@ export class BatalhaApp extends ApplicationV2 {
   /* ---------- montagem ---------- */
 
   async #setup() {
-    const rows = await panelRows(), known = new Set(rows.map(r => r.uuid)), d = this.draft;
-    const cast = this._cast = new Set(this.cast ? [...this.cast].filter(u => known.has(u)) : defaultCast(rows, this.marked));
+    const { rows, marked } = await castRows(this.marked), known = new Set(rows.map(r => r.uuid)), d = this.draft;
+    const cast = this._cast = new Set(this.cast ? [...this.cast].filter(u => known.has(u)) : defaultCast(rows, marked));
     const npcs = rows.filter(r => r.kind !== 'character'), shown = rows.filter(r => r.kind === 'character' || this.npcs || cast.has(r.uuid));
     const wars = rows.filter(r => cast.has(r.uuid)).map(r => ({ name: r.name, war: warOf(actorOf(r.uuid)) })).sort((a, b) => b.war - a.war);
     this._best = wars[0] ?? null;

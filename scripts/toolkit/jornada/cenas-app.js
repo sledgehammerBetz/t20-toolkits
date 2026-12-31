@@ -8,7 +8,7 @@ import { replaceKeepingPlace } from '../ui/render.js';
 import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { sceneHead } from '../ui/cenas.js';
-import { panelRows } from '../mestre/mestre-actions.js';
+import { castRows } from '../mestre/mestre-actions.js';
 import { liveBattles } from '../campanha/batalha-actions.js';
 import { currentTrip, runningHazards } from '../viagem/viagem-actions.js';
 import { COMPLEX } from '../perigos/complexos-rules.js';
@@ -50,9 +50,9 @@ export class CenasApp extends ApplicationV2 {
   }
 
   async _renderHTML() {
-    const rows = await panelRows();
+    const { rows, marked } = await castRows(this.marked);
     const known = new Set(rows.map(r => r.uuid));
-    const cast = new Set(this.cast ? [...this.cast].filter(u => known.has(u)) : defaultCast(rows, this.marked));
+    const cast = new Set(this.cast ? [...this.cast].filter(u => known.has(u)) : defaultCast(rows, marked));
     this._cast = cast;
     const npcs = rows.filter(r => r.kind !== 'character');
     const shown = rows.filter(r => r.kind === 'character' || this.npcs || cast.has(r.uuid));
