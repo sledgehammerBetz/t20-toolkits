@@ -3,7 +3,7 @@ import { actorClasses, actorLevel, escapeHtml } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { replaceKeepingPlace } from '../ui/render.js';
 import { watchActor } from '../ui/live-refresh.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { button, kvList, note, primary, sceneHead, sideHead } from '../ui/cenas.js';
@@ -22,7 +22,7 @@ export class ParceirosApp extends ApplicationV2 {
   static DEFAULT_OPTIONS = {
     classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-parceiros-app'], tag: 'section',
     window: { title: 'Parceiros', icon: 'fa-solid fa-handshake', resizable: true }, position: { width: 1200, height: 840 },
-    actions: { add: ParceirosApp.#onAdd, offer: ParceirosApp.#onOffer, edit: ParceirosApp.#onEdit, take: ParceirosApp.#onTake, leave: ParceirosApp.#onLeave, takeOne: ParceirosApp.#onTakeOne, t20nav: onNavigate, theme: onTheme, openSheet: ParceirosApp.#onOpenSheet }
+    actions: { add: single(ParceirosApp.#onAdd), offer: single(ParceirosApp.#onOffer), edit: single(ParceirosApp.#onEdit), take: single(ParceirosApp.#onTake), leave: single(ParceirosApp.#onLeave), takeOne: single(ParceirosApp.#onTakeOne), t20nav: onNavigate, theme: onTheme, openSheet: ParceirosApp.#onOpenSheet }
   };
   constructor({ actor = null, ...options } = {}) {
     super({ id: `t20tk-parceiros-${actor?.id ?? 'livre'}`, ...options });

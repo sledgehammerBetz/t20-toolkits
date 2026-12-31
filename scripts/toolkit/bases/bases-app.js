@@ -6,7 +6,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
 import { cardHTML, sectionHead } from '../ui/components.js';
 import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
@@ -41,21 +41,21 @@ export class BasesApp extends ApplicationV2 {
     position: { width: 980, height: 800 },
     actions: {
       view: BasesApp.#onView,
-      create: BasesApp.#onCreate,
-      build: BasesApp.#onBuild,
-      buy: BasesApp.#onBuy,
-      upgrade: BasesApp.#onUpgrade,
-      reform: BasesApp.#onReform,
-      repair: BasesApp.#onRepair,
+      create: single(BasesApp.#onCreate),
+      build: single(BasesApp.#onBuild),
+      buy: single(BasesApp.#onBuy),
+      upgrade: single(BasesApp.#onUpgrade),
+      reform: single(BasesApp.#onReform),
+      repair: single(BasesApp.#onRepair),
       damage: BasesApp.#onDamage,
       pickRoom: BasesApp.#onPickRoom,
       goBuild: BasesApp.#onGoBuild,
-      removeItem: BasesApp.#onRemoveItem,
+      removeItem: single(BasesApp.#onRemoveItem),
       moveIn: BasesApp.#onMoveIn,
       moveOut: BasesApp.#onMoveOut,
       addGroup: BasesApp.#onAddGroup,
-      adventure: BasesApp.#onAdventure,
-      income: BasesApp.#onIncome,
+      adventure: single(BasesApp.#onAdventure),
+      income: single(BasesApp.#onIncome),
       openActor: BasesApp.#onOpenActor,
       ...PLACE_ACTIONS,
       t20nav: onNavigate,

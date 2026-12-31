@@ -13,7 +13,7 @@ import { SPELL_SCHOOLS, escapeHtml, fold } from '../core/t20.js';
 import { getSpellCatalog } from '../core/spells/spell-catalog.js';
 import { filterSpells, filterOptions, EMPTY_FILTERS } from '../core/spells/spell-filter.js';
 import { spellFilterPanel, bindSpellFilterPanel, viaTags } from '../ui/spell-filter-panel.js';
-import { toolFrame, onNavigate, onTheme, ico, bindRoleButtons } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, ico, bindRoleButtons } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { sceneHead, sideHead, kvList, pickCard, cardGrid, primary, button, note } from '../ui/cenas.js';
 import { t20Label, spellFace, schoolLine, spellGroup, spellWhy, spellRow, spellCard, statusBox } from '../ui/escolas.js';
@@ -45,22 +45,22 @@ export class EngenhocasApp extends ApplicationV2 {
     actions: {
       view: EngenhocasApp.#onView,
       select: EngenhocasApp.#onSelect,
-      craft: EngenhocasApp.#onCraft,
-      activate: EngenhocasApp.#onActivate,
-      repair: EngenhocasApp.#onRepair,
-      reset: EngenhocasApp.#onReset,
-      dismantle: EngenhocasApp.#onDismantle,
-      newDay: EngenhocasApp.#onNewDay,
-      newScene: EngenhocasApp.#onNewScene,
+      craft: single(EngenhocasApp.#onCraft),
+      activate: single(EngenhocasApp.#onActivate),
+      repair: single(EngenhocasApp.#onRepair),
+      reset: single(EngenhocasApp.#onReset),
+      dismantle: single(EngenhocasApp.#onDismantle),
+      newDay: single(EngenhocasApp.#onNewDay),
+      newScene: single(EngenhocasApp.#onNewScene),
       slot: EngenhocasApp.#onSlot,
       pickAparato: EngenhocasApp.#onPickAparato,
-      installGambiarra: EngenhocasApp.#onInstallGambiarra,
-      removeGambiarra: EngenhocasApp.#onRemoveGambiarra,
-      install: EngenhocasApp.#onInstall,
-      removeAparato: EngenhocasApp.#onRemoveAparato,
+      installGambiarra: single(EngenhocasApp.#onInstallGambiarra),
+      removeGambiarra: single(EngenhocasApp.#onRemoveGambiarra),
+      install: single(EngenhocasApp.#onInstall),
+      removeAparato: single(EngenhocasApp.#onRemoveAparato),
       openItem: EngenhocasApp.#onOpenItem,
-      couple: EngenhocasApp.#onCouple,
-      uncouple: EngenhocasApp.#onUncouple,
+      couple: single(EngenhocasApp.#onCouple),
+      uncouple: single(EngenhocasApp.#onUncouple),
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: EngenhocasApp.#onOpenSheet

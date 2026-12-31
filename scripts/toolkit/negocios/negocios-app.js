@@ -7,7 +7,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml, fold } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
 import { hostedWide } from '../ui/shell-app.js';
 import { cardHTML, sectionHead, disclosure, plural } from '../ui/components.js';
@@ -54,15 +54,15 @@ export class NegociosApp extends ApplicationV2 {
     actions: {
       asset: NegociosApp.#onAsset,
       filter: NegociosApp.#onFilter,
-      create: NegociosApp.#onCreate,
-      fromBase: NegociosApp.#onFromBase,
-      levelUp: NegociosApp.#onLevelUp,
-      addAsset: NegociosApp.#onAddAsset,
-      removeAsset: NegociosApp.#onRemoveAsset,
-      income: NegociosApp.#onIncome,
-      gamble: NegociosApp.#onGamble,
-      recruit: NegociosApp.#onRecruit,
-      removeBusiness: NegociosApp.#onRemove,
+      create: single(NegociosApp.#onCreate),
+      fromBase: single(NegociosApp.#onFromBase),
+      levelUp: single(NegociosApp.#onLevelUp),
+      addAsset: single(NegociosApp.#onAddAsset),
+      removeAsset: single(NegociosApp.#onRemoveAsset),
+      income: single(NegociosApp.#onIncome),
+      gamble: single(NegociosApp.#onGamble),
+      recruit: single(NegociosApp.#onRecruit),
+      removeBusiness: single(NegociosApp.#onRemove),
       ...PLACE_ACTIONS,
       t20nav: onNavigate,
       theme: onTheme,

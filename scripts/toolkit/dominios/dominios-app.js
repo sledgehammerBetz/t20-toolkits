@@ -7,7 +7,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml } from '../core/t20.js';
-import { toolFrame, onNavigate, onTheme, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
 import { momentFlags } from '../momentos/momentos.js';
 import { hostedWide } from '../ui/shell-app.js';
@@ -49,20 +49,20 @@ export class DominiosApp extends ApplicationV2 {
       pickUnit: DominiosApp.#onPickUnit,
       count: DominiosApp.#onCount,
       pickBattle: DominiosApp.#onPickBattle,
-      create: DominiosApp.#onCreate,
-      rollEvent: DominiosApp.#onEvent,
-      taxes: DominiosApp.#onTaxes,
-      endTurn: DominiosApp.#onEndTurn,
-      act: DominiosApp.#onAct,
-      build: DominiosApp.#onBuild,
-      recruit: DominiosApp.#onRecruit,
-      resolve: DominiosApp.#onResolve,
-      battle: DominiosApp.#onBattle,
-      dismiss: DominiosApp.#onDismiss,
-      demolish: DominiosApp.#onDemolish,
-      addAdvisor: DominiosApp.#onAdvisor,
-      gmSave: DominiosApp.#onGmSave,
-      removeDomain: DominiosApp.#onRemove,
+      create: single(DominiosApp.#onCreate),
+      rollEvent: single(DominiosApp.#onEvent),
+      taxes: single(DominiosApp.#onTaxes),
+      endTurn: single(DominiosApp.#onEndTurn),
+      act: single(DominiosApp.#onAct),
+      build: single(DominiosApp.#onBuild),
+      recruit: single(DominiosApp.#onRecruit),
+      resolve: single(DominiosApp.#onResolve),
+      battle: single(DominiosApp.#onBattle),
+      dismiss: single(DominiosApp.#onDismiss),
+      demolish: single(DominiosApp.#onDemolish),
+      addAdvisor: single(DominiosApp.#onAdvisor),
+      gmSave: single(DominiosApp.#onGmSave),
+      removeDomain: single(DominiosApp.#onRemove),
       ...PLACE_ACTIONS,
       t20nav: onNavigate,
       theme: onTheme,

@@ -255,6 +255,41 @@ export const NOT_CLASS_SPELL = Object.freeze(new Set(['raca', 'poder']));
  */
 export const learnedByFor = profile => (!profile ? null : profile.fromPower ? `poder:${profile.id}` : profile.id);
 
+const KEY_STEMS = Object.freeze([['for', /\bfor[cç]a/], ['des', /\bdestreza/], ['con', /\bconstitui/], ['int', /\bintelig/], ['sab', /\bsabedoria/], ['car', /\bcarisma/]]);
+
+/**
+ * Atributos-chave escritos no texto de um poder: "(atributo-chave Carisma)", "atributo-chave Inteligência ou
+ * Carisma, a sua escolha". Aceita HTML com entidades. Devolve as siglas na ordem do texto ([] quando não diz).
+ */
+export function keysFromText(text = '') {
+  const plain = fold(String(text).replace(/<[^>]*>/g, ' ').replace(/&([a-z])(?:acute|grave|circ|tilde|cedil|uml);/gi, '$1'));
+  const m = /atributo-chave([^.;()]*)/.exec(plain);
+  if (!m) return [];
+  return KEY_STEMS.map(([key, re]) => ({ key, at: m[1].search(re) })).filter(x => x.at >= 0).sort((a, b) => a.at - b.at).map(x => x.key);
+}
+
+/** Entre os atributos-chave permitidos, o de maior valor. `values`: { int: 3, car: 1... }. '' sem nenhum. */
+export const bestKey = (keys, values = {}) => [...(keys ?? [])].sort((a, b) => (Number(values[b]) || 0) - (Number(values[a]) || 0))[0] ?? '';
+
+/**
+ * Dados que gravam o atributo-chave numa magia que vai para a ficha. A ficha do sistema faz isso ao arrastar a magia
+ * (`_onDropItemCreate`); criada por código, ela ficaria com o atributo do compêndio (ou nenhum) e a CD sairia errada.
+ */
+export const spellKeyData = key => (key ? { system: { resistencia: { atributo: key } } } : {});
+
+/**
+ * Magias da ficha cuja CD usa um atributo que não é o da classe com que foram aprendidas (`learnedBy`).
+ * @param {{id:string,name:string,learnedBy?:string,key?:string,save?:boolean}[]} spells
+ */
+export function wrongKeySpells(spells, profiles) {
+  return spells.flatMap(s => {
+    if (!s.save) return [];
+    const id = s.learnedBy === 'escriba' ? 'arcanista' : s.learnedBy === 'usurpar' ? 'usurpador' : s.learnedBy;
+    const p = id ? profiles.find(x => learnedByFor(x) === id) : null;
+    return p?.key && s.key !== p.key ? [{ id: s.id, name: s.name, from: s.key || '', to: p.key }] : [];
+  });
+}
+
 /**
  * Capacidade: quantas magias as classes permitem conhecer e quantas a ficha já tem.
  * Magias de raça e de ganhos extras de poderes ficam fora da conta; poderes da classe (Conhecimento Mágico etc.)

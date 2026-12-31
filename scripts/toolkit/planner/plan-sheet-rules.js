@@ -47,7 +47,9 @@ export function planDiff(a, b) {
  */
 export function trailLanes(chips, span = 3) {
   const list = [...chips].sort((a, b) => a.level - b.level), lanes = [], links = [], where = new Map();
-  const free = (lane, level) => (lanes[lane] ?? []).every(l => Math.abs(l - level) >= span);
+  // Nas pontas o cartão é empurrado para dentro: ocupa o lugar do nível 2 ou do 19.
+  const at = level => Math.min(19, Math.max(2, level));
+  const free = (lane, level) => (lanes[lane] ?? []).every(l => Math.abs(at(l) - at(level)) >= span);
   const out = list.map(c => {
     const from = (c.needs ?? []).map(n => where.get(fold(n))).filter(x => x && x.level < c.level).sort((x, y) => y.level - x.level)[0];
     let lane = from && free(from.lane, c.level) ? from.lane : 0;

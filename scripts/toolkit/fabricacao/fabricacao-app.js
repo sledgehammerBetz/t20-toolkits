@@ -13,7 +13,7 @@ import { escapeHtml, fold, hasPower, actorLevel } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { bookOf, bookList, bookOptions } from '../core/books.js';
 import { sheetSkills } from '../core/sheet-skills.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { cardHTML, metric } from '../ui/components.js';
 import { formatTC, toTC } from '../core/wallet.js';
@@ -50,24 +50,24 @@ export class FabricacaoApp extends ApplicationV2 {
     actions: {
       view: FabricacaoApp.#onView,
       kind: FabricacaoApp.#onKind,
-      craft: FabricacaoApp.#onCraft,
-      craftSpell: FabricacaoApp.#onCraftSpell,
-      psico: FabricacaoApp.#onPsico,
-      forge: FabricacaoApp.#onForge,
-      artist: FabricacaoApp.#onArtist,
-      repair: FabricacaoApp.#onRepair,
-      damageItem: FabricacaoApp.#onDamageItem,
-      work: FabricacaoApp.#onWork,
+      craft: single(FabricacaoApp.#onCraft),
+      craftSpell: single(FabricacaoApp.#onCraftSpell),
+      psico: single(FabricacaoApp.#onPsico),
+      forge: single(FabricacaoApp.#onForge),
+      artist: single(FabricacaoApp.#onArtist),
+      repair: single(FabricacaoApp.#onRepair),
+      damageItem: single(FabricacaoApp.#onDamageItem),
+      work: single(FabricacaoApp.#onWork),
       forgeCat: FabricacaoApp.#onForgeCat,
-      eat: FabricacaoApp.#onEat,
-      endFood: FabricacaoApp.#onEndFood,
-      newDay: FabricacaoApp.#onNewDay,
+      eat: single(FabricacaoApp.#onEat),
+      endFood: single(FabricacaoApp.#onEndFood),
+      newDay: single(FabricacaoApp.#onNewDay),
       planAdd: FabricacaoApp.#onPlanAdd,
       planRemove: FabricacaoApp.#onPlanRemove,
       planTwo: FabricacaoApp.#onPlanTwo,
       planFast: FabricacaoApp.#onPlanFast,
       planClear: FabricacaoApp.#onPlanClear,
-      planCraft: FabricacaoApp.#onPlanCraft,
+      planCraft: single(FabricacaoApp.#onPlanCraft),
       t20nav: onNavigate,
       theme: onTheme,
       openSheet: FabricacaoApp.#onOpenSheet

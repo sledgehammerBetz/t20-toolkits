@@ -99,7 +99,8 @@ export function dcFromText(content, txt = '') {
  * + bônus; 4. qualquer "(CD n)" do texto do cartão.
  * @param {object} o
  * @param {object} [o.save]   system.resistencia do item (flags.tormenta20.itemData)
- * @param {object} [o.caster] { type, cd, nivel, atributos: { for: n, ... } }
+ * @param {object} [o.caster] { type, cd, nivel, key, atributos: { for: n, ... } }; `key` = atributo-chave da ficha,
+ *   usado quando a magia não diz o dela (as da Biblioteca vêm sem atributo)
  * @param {string} [o.content] HTML do cartão
  */
 export function saveDC({ save = {}, caster = {}, content = '' } = {}) {
@@ -108,7 +109,7 @@ export function saveDC({ save = {}, caster = {}, content = '' } = {}) {
   const ready = positive(save?.cd);
   if (ready) return ready;
   if (caster?.type === 'npc' && positive(caster.cd)) return positive(caster.cd);
-  const atr = save?.atributo;
+  const atr = save?.atributo || caster?.key;
   if (atr && caster?.atributos && Number.isFinite(Number(caster.atributos[atr]))) {
     return 10 + Math.floor((Number(caster.nivel) || 0) / 2) + Number(caster.atributos[atr]) + (Number(save.bonus) || 0);
   }

@@ -230,6 +230,9 @@ export function criacaoBatch(context) {
       assert.isEmpty(cr().originItems ?? {}, 'os itens escolhidos na origem anterior saem');
       await WIZARD_ACTIONS.wzSelect.call(app, null, { dataset: { kind: 'class', value: state.cls } });
       await flushDraft(actor);
+      assert.isNotEmpty(cr().gear?.slots ?? {}, 'clicar na classe já escolhida não apaga nada');
+      await WIZARD_ACTIONS.wzSelect.call(app, null, { dataset: { kind: 'class', value: app.index.classes.find(c => c.key === 'guerreiro').uuid } });
+      await flushDraft(actor);
       assert.isEmpty(cr().gear?.slots ?? {}, 'as armas e a armadura da classe anterior saem');
       // Volta o rascunho como estava, para as etapas seguintes.
       await actor.update({ 'flags.t20-toolkit.plan.==creation': state });
@@ -271,6 +274,7 @@ export function criacaoBatch(context) {
       const spells = actor.items.filter(i => i.type === 'magia');
       assert.equal(spells.length, 4);
       assert.isTrue(spells.every(s => s.getFlag('t20-toolkit', 'learnedBy') === 'arcanista'));
+      assert.isTrue(spells.every(s => s.system.resistencia.atributo === 'int'), 'a CD usa o atributo-chave da classe');
       const names = actor.items.map(i => i.name);
       assert.includeMembers(names, ['Saco de Dormir', 'Traje de viajante']);
       assert.isAtLeast(names.filter(n => n === 'Mochila').length, 2, 'a mochila do kit e a comprada');

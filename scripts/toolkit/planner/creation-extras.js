@@ -9,7 +9,7 @@
 import { escapeHtml, fold, SPELL_SCHOOLS } from '../core/t20.js';
 import { searchWords, matchesWords, sortByRelevance } from '../core/search.js';
 import { gainsAt } from './planner-rules.js';
-import { buildCasterProfiles, evaluateForProfile } from '../core/caster-rules.js';
+import { buildCasterProfiles, evaluateForProfile, spellKeyData } from '../core/caster-rules.js';
 import { weaponOptions, findGear } from './origin-items.js';
 import { startingSlots, startingMoney, classProficiencies, cartSummary, leftoverCoins, buyable } from './starting-gear.js';
 import { formatTC } from '../core/wallet.js';
@@ -256,6 +256,6 @@ export function queueCreationSpells(idx, cr, queueFrom, moduleId) {
   const profile = creationSpellProfile(idx, cr);
   if (!profile) return { missing: 0, profile: null };
   const picks = (cr.spells?.picks ?? []).slice(0, profile.known);
-  for (const u of picks) queueFrom(u, { flags: { [moduleId]: { learnedBy: profile.id } } });
+  for (const u of picks) queueFrom(u, { ...spellKeyData(profile.key), flags: { [moduleId]: { learnedBy: profile.id } } });
   return { missing: Math.max(0, profile.known - picks.length), profile, schools: profile.schoolsRequired ? (cr.spells?.schools ?? []) : null };
 }

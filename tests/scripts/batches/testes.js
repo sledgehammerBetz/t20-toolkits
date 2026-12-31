@@ -48,6 +48,9 @@ export function testesBatch(context) {
       assert.isFalse(R.hasSave({ txt: 'Veja texto' }), 'sem teste que dê para pedir, o dano fica no cartão');
       assert.isTrue(R.hasSave({ txt: 'Relfexos parcial' }), 'erro de digitação do compêndio (Erupção Glacial)');
       assert.strictEqual(R.saveDC({ save: { atributo: 'int', bonus: 2 }, caster: { type: 'character', nivel: 6, atributos: { int: 4 } } }), 19);
+      const semAtributo = { save: { atributo: '', bonus: 0 }, caster: { type: 'character', nivel: 5, atributos: { car: 4 } } };
+      assert.isNotOk(R.saveDC(semAtributo), 'sem atributo nem atributo-chave não dá para saber');
+      assert.strictEqual(R.saveDC({ ...semAtributo, caster: { ...semAtributo.caster, key: 'car' } }), 16, 'magia sem atributo usa o atributo-chave da ficha');
       // A CD escrita no cartão (com aprimoramentos e bônus) vale mais que a CD de origem guardada no itemData.
       const card = '<p>Magia Pungente (CD +2)</p><b>Resistência:</b> Vontade anula (CD 35); ';
       assert.strictEqual(R.saveDC({ save: { txt: 'Vontade anula', cd: 28 }, content: card }), 35);

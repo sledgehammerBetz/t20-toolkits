@@ -7,7 +7,7 @@ import { escapeHtml } from '../core/t20.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { chanceOf } from '../core/skill-test.js';
 import { replaceKeepingPlace } from '../ui/render.js';
-import { toolFrame, onNavigate, onTheme, reopen, ico } from '../ui/frame.js';
+import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { button, kvList, note, primary, sceneHead, segments, sideHead } from '../ui/cenas.js';
@@ -42,10 +42,10 @@ export class ViagemApp extends ApplicationV2 {
     id: ID, classes: ['t20tk-app', 't20tk-buscador-app', 't20tk-viagem-app'], tag: 'section',
     window: { title: 'Viagem e perigos', icon: 'fa-solid fa-map', resizable: true }, position: { width: 1200, height: 840 },
     actions: {
-      openTab: ViagemApp.#onTab, list: ViagemApp.#onList, pick: ViagemApp.#onPick, allSkills: ViagemApp.#onAll, roll: ViagemApp.#onRoll,
-      start: ViagemApp.#onStart, march: ViagemApp.#onMarch, undo: ViagemApp.#onUndo, endTrip: ViagemApp.#onEndTrip, camp: ViagemApp.#onCampTab,
-      use: ViagemApp.#onUse, act: ViagemApp.#onAct, ask: ViagemApp.#onAsk, endHazard: ViagemApp.#onEndHazard, resolve: ViagemApp.#onResolve, hazard: ViagemApp.#onPickHazard,
-      makeCamp: ViagemApp.#onMakeCamp, activity: ViagemApp.#onActivity, rollCamp: ViagemApp.#onRollCamp, night: ViagemApp.#onNight, endCamp: ViagemApp.#onEndCamp,
+      openTab: ViagemApp.#onTab, list: ViagemApp.#onList, pick: ViagemApp.#onPick, allSkills: ViagemApp.#onAll, roll: single(ViagemApp.#onRoll),
+      start: single(ViagemApp.#onStart), march: single(ViagemApp.#onMarch), undo: single(ViagemApp.#onUndo), endTrip: single(ViagemApp.#onEndTrip), camp: ViagemApp.#onCampTab,
+      use: single(ViagemApp.#onUse), act: single(ViagemApp.#onAct), ask: single(ViagemApp.#onAsk), endHazard: single(ViagemApp.#onEndHazard), resolve: single(ViagemApp.#onResolve), hazard: ViagemApp.#onPickHazard,
+      makeCamp: single(ViagemApp.#onMakeCamp), activity: ViagemApp.#onActivity, rollCamp: single(ViagemApp.#onRollCamp), night: single(ViagemApp.#onNight), endCamp: single(ViagemApp.#onEndCamp),
       t20nav: onNavigate, theme: onTheme, openSheet: ViagemApp.#onOpenSheet
     }
   };

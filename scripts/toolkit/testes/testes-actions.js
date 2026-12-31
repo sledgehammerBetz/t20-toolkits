@@ -79,11 +79,11 @@ export function registerTestesSettings() {
 
 /* ---------- pedido de resistência ---------- */
 
-function casterData(actor) {
+function casterData(actor, item = null) {
   const s = actor?.system ?? {};
   const atributos = {};
   for (const [k, v] of Object.entries(s.atributos ?? {})) atributos[k] = Number(v?.value) || 0;
-  return { type: actor?.type ?? '', cd: Number(s.attributes?.cd) || 0, nivel: Number(s.attributes?.nivel?.value) || 0, atributos };
+  return { type: actor?.type ?? '', cd: Number(s.attributes?.cd) || 0, nivel: Number(s.attributes?.nivel?.value) || 0, atributos, key: item?.type === 'magia' ? s.attributes?.conjuracao ?? '' : '' };
 }
 
 /** Linha de alvo do pedido a partir do uuid de um token (ou de uma ficha fora da cena). */
@@ -130,7 +130,7 @@ export function buildSaveRequest(info, { targets = null } = {}) {
   const parsed = parseSave(save.txt, save.pericia);
   if (!parsed) return null;
   const actor = info.actor ?? null;
-  const cd = fixedItemDC(info.item) || saveDC({ save, caster: casterData(actor), content: message.content });
+  const cd = fixedItemDC(info.item) || saveDC({ save, caster: casterData(actor, info.item), content: message.content });
   const uuids = targets ?? info.targets ?? [];
   const rows = uuids.map(targetRow).filter(Boolean);
   const effects = (message.flags?.tormenta20?.effects ?? []).filter(Boolean).length;

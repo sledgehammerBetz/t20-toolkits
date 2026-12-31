@@ -21,7 +21,8 @@ import { ATTRS, ATTR_LABELS, POINT_COST, stepPoint, validatePoints, spendTarget,
 import { originPowerData, originSpells, ORIGIN_POWER_CHOICE, ORIGIN_EXTRA_POWER, REGIONAL_POWERS, regionalPowerData, originOf, customBenefits, customBenefitDone, customPowerData } from './origins.js';
 import { ORIGIN_ITEMS, originItemChoices, weaponOptions, findGear } from './origin-items.js';
 import { gainsAt, classSkills, classInfo, evaluatePower, prerequisiteText } from './planner-rules.js';
-import { buildCasterProfiles } from '../core/caster-rules.js';
+import { powerChoice, powerChoiceLabel, choiceSelect, writeChoice } from './power-choices.js';
+import { buildCasterProfiles, keysFromText, bestKey, spellKeyData } from '../core/caster-rules.js';
 import { CROSS_CLASS_SOURCES, sourceAccepts } from '../core/class-levels.js';
 import { viaFlag, ownClassPower } from './cross-class.js';
 import { extraIssues, queueStartingGear, queueCreationSpells, leftoverCoins } from './creation-extras.js';
@@ -814,6 +815,32 @@ export async function applyCreation(app) {
   try { await applyCreationOnce(app); } finally { applying.delete(actor.uuid); }
 }
 
+/**
+ * Pergunta, numa janela só, a escolha interna dos poderes da criação (Foco em Arma, Proficiência, Familiar...), como a
+ * subida de nível faz. Grava nos dados e devolve os itens a mais (Familiar Gato). "Escolher depois" deixa sem escolha.
+ */
+async function askPowerChoices(app, datas) {
+  const labels = skillLabels();
+  const rows = datas.filter(d => d?.type === 'poder' && powerChoice(d) && !d.flags?.[MODULE_ID]?.choice)
+    .map((data, i) => ({ data, field: choiceSelect(data, `choice${i}`, app.index, labels) })).filter(r => r.field);
+  if (!rows.length) return [];
+  const got = await toolkitDialog().prompt({
+    window: { title: 'Escolhas dos poderes' },
+    content: `<p>Estes poderes pedem uma escolha:</p>${rows.map(r => r.field).join('')}`,
+    ok: { label: 'Continuar', callback: (_ev, button) => rows.map(r => button.form?.elements?.[/name="(choice\d+)"/.exec(r.field)[1]]?.value ?? '') },
+    rejectClose: false
+  });
+  const extra = [];
+  for (const [i, { data }] of rows.entries()) {
+    const spec = powerChoice(data), value = Array.isArray(got) ? got[i] : '';
+    if (!value) continue;
+    writeChoice(data, { value, label: powerChoiceLabel(spec, value, app.index, labels) }, MODULE_ID);
+    const doc = spec.kind === 'variant' ? await fromUuid(value) : null;
+    if (doc) extra.push(foundry.utils.mergeObject(game.items.fromCompendium(doc), { flags: { [MODULE_ID]: { plannerLevel: 1 } } }));
+  }
+  return extra;
+}
+
 async function applyCreationOnce(app) {
   const rules = getTableRules();
   const actor = app.actor;
@@ -888,6 +915,8 @@ async function applyCreationOnce(app) {
     const toBase = other.parts.filter(p => p.how === 'escolha' && (p.key === 'age' ? !ageItem : originsToBase.has(p.key)));
     const base = addAttrs(baseAttributes(cr, rules, powerFloors(idx, cr, rules, info, other)), ...toBase.map(p => p.attrs));
     const update = Object.fromEntries(ATTRS.map(a => [`system.atributos.${a}.base`, base[a] ?? 0]));
+    /** Atributos como ficam depois da raça: desempata o atributo-chave das magias de raça e de origem. */
+    const finalAttrs = () => Object.fromEntries(ATTRS.map(a => [a, (Number(update[`system.atributos.${a}.base`]) || 0) + (Number(update[`system.atributos.${a}.racial`]) || 0)]));
     // 2) Raça (substitui uma raça anterior, como a ficha faz). O Toolkit grava os modificadores finais
     //    (fixos + à escolha + "+1" de habilidades) e zera os "atributos dinâmicos" para o sistema não perguntar de novo.
     const race = info.race;
@@ -925,7 +954,7 @@ async function applyCreationOnce(app) {
         if (isPower && slot.via) queueFrom(pick.value, { flags: { [MODULE_ID]: { via: viaFlag(CROSS_CLASS_SOURCES[slot.via], idx.powerByUuid.get(pick.value)) } } });
         else if (isPower) queueFrom(pick.value);
         else if (slot.kind === 'spell' && slot.asNote) spellNotes.push(fromUuid(pick.value).then(d => `${c.name}: ${d?.name ?? pick.value}`, () => `${c.name}: ${pick.value}`));
-        else if (slot.kind === 'spell') queueFrom(pick.value, { flags: { [MODULE_ID]: { learnedBy: 'raca' } } });
+        else if (slot.kind === 'spell') queueFrom(pick.value, { ...spellKeyData(bestKey(keysFromText(c.text), finalAttrs())), flags: { [MODULE_ID]: { learnedBy: 'raca' } } });
         else if (slot.kind === 'note' || slot.kind === 'bonusOrPower') raceNotes.push(`${c.name}: ${slot.label ?? '+2 em'} ${labelsR[pick.value] ?? pick.value}`);
       }
       raceNotes.push(...await Promise.all(spellNotes));
@@ -963,13 +992,14 @@ async function applyCreationOnce(app) {
       }
       if (origin.fixed) {
         const power = idx.powers.find(x => x.tipo === 'origem' && x.key === fold(origin.fixed.power));
+        const powerSpell = { ...spellKeyData(bestKey(keysFromText(power?.description), finalAttrs())), flags: { [MODULE_ID]: { learnedBy: 'poder' } } };
         if (power) queueFrom(power.uuid);
         else if (origin.text) queueData(originPowerData(origin));
         const extra = ORIGIN_EXTRA_POWER[origin.name] && idx.powers.find(x => x.tipo === 'origem' && x.key === fold(ORIGIN_EXTRA_POWER[origin.name]));
         if (extra) queueFrom(extra.uuid);
-        if (ORIGIN_POWER_CHOICE[origin.name] && S.choice) queueFrom(S.choice, ORIGIN_POWER_CHOICE[origin.name] === 'spell' ? { flags: { [MODULE_ID]: { learnedBy: 'poder' } } } : undefined);
+        if (ORIGIN_POWER_CHOICE[origin.name] && S.choice) queueFrom(S.choice, ORIGIN_POWER_CHOICE[origin.name] === 'spell' ? powerSpell : undefined);
         // Magias que o poder ensina: não são de classe, então não contam no limite do Buscador.
-        for (const u of originSpells(power?.description)) queueFrom(u, { flags: { [MODULE_ID]: { learnedBy: 'poder' } } });
+        for (const u of originSpells(power?.description)) queueFrom(u, powerSpell);
         continue;
       }
       for (const pick of S.picks) {
@@ -1029,20 +1059,23 @@ async function applyCreationOnce(app) {
     if (sp.schools?.length && sp.profile) update[`flags.${MODULE_ID}.casting.schools.${sp.profile.id}`] = sp.schools;
     // Cria tudo de uma vez, na ordem em que entrou na fila.
     const datas = await Promise.all(queue);
+    datas.push(...await askPowerChoices(app, datas));
     // Poderes e magias entram uma vez só: se a mesma escolha veio por dois caminhos (banco da raça e escolha da raça,
     // origem e poder geral…) ou a ficha já tem o poder (habilidade racial que o sistema criou com a raça), não duplica.
     // Exceção: o que o banco da raça deixa repetir (Armadilha Terrível, para outra magia).
     const repeatable = new Set(info.pools.flatMap(pl => pl.repeat ?? []).map(fold));
     const onSheet = new Set(actor.items.filter(i => ['poder', 'magia'].includes(i.type)).map(i => `${i.type}|${fold(i.name)}`));
     const names = new Set();
-    const typed = new Set();
+    const typed = new Set(), twice = new Set(); // `twice`: escolhido em mais de um lugar, entrou uma vez só
     const slots = [];
     datas.forEach((d, i) => {
       if (!d) return;
       const name = fold(d.name);
       if (abilitySlots.has(i) && names.has(name)) return;
       if (['poder', 'magia'].includes(d.type) && !repeatable.has(name)) {
-        const k = `${d.type}|${name}`;
+        const choice = d.flags?.[MODULE_ID]?.choice;
+        const k = `${d.type}|${name}${choice ? `|${choice}` : ''}`;
+        if (typed.has(k)) twice.add(d.name);
         if (typed.has(k) || onSheet.has(k)) return;
         typed.add(k);
       }
@@ -1071,7 +1104,7 @@ async function applyCreationOnce(app) {
       tool: 'planner', tone: 'success', title: 'Personagem criado', subtitle: `${actor.name} · ${raceName} ${cls?.name ?? ''}`.trim(),
       rows: [['Origem', origins.map(o => o.origin.name).join(' / ') || '—'], ['Divindade', god || '—'], ...minorGodRows(god, dvc.classes), ...(age.label ? [['Idade', age.label]] : []), ...(gear.money !== undefined ? [['Dinheiro inicial', `T$ ${gear.money}${gear.spentTC ? ` (gasto ${formatTC(gear.spentTC)})` : ''}`]] : [])],
       itemsTitle: 'Adicionado à ficha', items: created.map(id => actor.items.get(id)).filter(Boolean).map(d => ({ name: d.name, img: d.img })),
-      note: [raceNotes.length ? `Escolhas da raça: ${raceNotes.join('; ')}.` : '', age.levels ? `Começa com ${age.levels} nível(is) a mais: suba-os no Planejador.` : '', notes.length ? `Itens de origem para combinar com o mestre: ${notes.join('; ')}` : ''].filter(Boolean).join(' ')
+      note: [twice.size ? `Escolhido em mais de um lugar, entrou uma vez só: ${[...twice].join(', ')}.` : '', raceNotes.length ? `Escolhas da raça: ${raceNotes.join('; ')}.` : '', age.levels ? `Começa com ${age.levels} nível(is) a mais: suba-os no Planejador.` : '', notes.length ? `Itens de origem para combinar com o mestre: ${notes.join('; ')}` : ''].filter(Boolean).join(' ')
     });
     // Buscador só se ainda faltam magias (classe sem a etapa Magias, ou escolhas incompletas).
     if (gainsAt(cls?.name ?? '', 1).gains.some(g => g.kind === 'spells') && (!sp.profile || sp.missing > 0)) game.t20Toolkit?.buscador?.open({ actor, closeWhenDone: true });
