@@ -64,6 +64,40 @@ export function campanhaBatch(context) {
       await message.delete();
     });
 
+    it('batalha: tabela do exército, pontos iniciais e bônus de uma rodada', async () => {
+      const message = await B.startBattle([ana.uuid], { limit: 15, exercito: '1d6 | Inimigo | Def\n1-5 | Goblin | 13 | Fort +2 | Adagas +7\n6 | Sargento | 24', aliados: { guerra: 50 }, inimigos: { guerra: 0, pontos: -1 } });
+      const drawn = await B.battleEvent(message, { pos: 1 });
+      assert.equal(BR.armyDie(drawn.exercito), 6);
+      assert.equal(!!BR.enemyOf(drawn, drawn.enemy), BR.needsEnemy(drawn.event));
+      const s = await B.battleRound(message, { damage: 0, foeMod: '1d6+200' });
+      assert.equal(s.aliados.pontos, 0, 'o bônus da rodada virou o teste');
+      assert.isAtLeast(s.inimigos.pontos, 14);
+      assert.equal(s.inimigos.guerra, 0, 'não fica para a próxima');
+      await message.delete();
+    });
+
+    it('batalha: desistência encerra com as baixas', async () => {
+      const message = await B.startBattle([ana.uuid], { inimigos: { nome: 'Puristas' }, aliados: { pontos: 4 } }), before = game.messages.size;
+      const s = await B.endBattle(message, 'inimigos');
+      assert.match(s.ended, /Puristas: o exército desistiu/);
+      assert.equal(game.messages.size, before + 1);
+      assert.include(game.messages.contents.at(-1).content, '20% de baixas');
+      await message.delete();
+    });
+
+    it('batalha: Lobos Solitários movem a posição mostrada; a tabela com furo avisa', () => {
+      const s = BR.normalizeBattle({ uuids: ['a', 'b'] });
+      assert.equal(BR.positionText(BR.drawLoneEvents(s, { where: { a: 2, b: 2 }, naturals: [10] })), 'Front');
+      assert.equal(BR.positionText(BR.drawLoneEvents(s, { where: { a: 0, b: 2 }, naturals: [10, 10] })), 'Acampamento e Front');
+      assert.throws(() => BR.parseArmy('1 | Goblin\n3 | Sargento'), /pulam/);
+    });
+
+    it('dano médio: o crítico só multiplica o dado da arma', () => {
+      assert.equal(BR.averageDamage('2d10+25', 3), 55);
+      assert.equal(BR.averageDamage('1d8+3+1d6[fogo]', 2), 14);
+      assert.equal(BR.averageDamage('1d8+3+1d6[danoMultiplicavel]', 2), 17);
+    });
+
     it('época da campanha: Keenn entra e Arsenal sai', async () => {
       const G = await tk('core/gods.js'), P = await tk('core/granted-powers.js'), rules = { epoch: 'guerra' };
       const gods = G.godsOfEpoch(P.MAJOR_GODS, rules);
