@@ -35,7 +35,7 @@ export async function startBattle(uuids = [], opts = {}) {
   requireGM();
   const state = normalizeBattle({ ...opts, uuids, round: 1, log: [], ended: '', event: '', enemy: 0, groups: [] });
   return ChatMessage.create({
-    speaker: { alias: 'Mestre' }, content: chatCard({ tool: 'mestre', title: state.title, html: '<div data-t20tk-batalha></div>' }), flags: { [MODULE_ID]: { [BATTLE_FLAG]: state } }
+    speaker: { alias: 'Mestre' }, content: chatCard({ tool: 'batalha', title: state.title, html: '<div data-t20tk-batalha></div>' }), flags: { [MODULE_ID]: { [BATTLE_FLAG]: state } }
   });
 }
 
@@ -151,7 +151,7 @@ export async function battleRound(message, opts = null) {
 /** Cartão do fim: pontos, baixas e o que o livro dá e cobra. */
 function postEnd(next) {
   const lost = casualties(next);
-  return postCard(null, { tool: 'mestre', title: `${next.title}: fim`, rows: [[next.aliados.nome, `${next.aliados.pontos} pontos, ${lost.aliados}% de baixas`], [next.inimigos.nome, `${next.inimigos.pontos} pontos, ${lost.inimigos}% de baixas`]], note: `${next.ended} Metade das baixas são feridos. Vitória rende tesouro e XP pelo ND médio do inimigo; quem estava no exército derrotado se defende contra dois inimigos para escapar.` });
+  return postCard(null, { tool: 'batalha', title: `${next.title}: fim`, rows: [[next.aliados.nome, `${next.aliados.pontos} pontos, ${lost.aliados}% de baixas`], [next.inimigos.nome, `${next.inimigos.pontos} pontos, ${lost.inimigos}% de baixas`]], note: `${next.ended} Metade das baixas são feridos. Vitória rende tesouro e XP pelo ND médio do inimigo; quem estava no exército derrotado se defende contra dois inimigos para escapar.` });
 }
 /** Encerra antes do fim. `quits`: 'aliados', 'inimigos' ou '' (ninguém desistiu). Sem ele, abre a janela. */
 export async function endBattle(message, quits = null) {

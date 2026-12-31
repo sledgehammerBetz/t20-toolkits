@@ -645,7 +645,7 @@ export class LojaApp extends ApplicationV2 {
     const main = `${parts}${part === 'vitrine' ? goods : rules}`;
     const yes = (icon, label, on, text = 'sim') => `<li>${ico(icon)}<span>${label}</span><b${on ? ' data-tone="ok"' : ''}>${escapeHtml(on ? text : 'não')}</b></li>`;
     const side = `<div class="t20tk-loja-gm t20tk-gr-sidebox">
-      <h4 class="t20tk-gr-sidehead">${ico('eye')}O que os jogadores encontram</h4>
+      <h4 class="t20tk-gr-sidehead">${ico('eye')}Para os jogadores</h4>
       ${s.merchantName || s.merchantImg ? `<div class="t20tk-aj-who">${s.merchantImg ? `<img src="${escapeHtml(s.merchantImg)}" alt="">` : ico('user')}<span><b>${escapeHtml(s.merchantName || 'Sem nome')}</b><small>${escapeHtml(s.merchantRole)}</small></span></div>` : ''}
       <ul class="t20tk-gr-kv">${yes('package', 'À venda', true, s.mode === 'vitrine' ? `${s.stock.length} na vitrine` : 'catálogo completo')}${yes('coins', 'Preço', true, `${s.price}% do livro`)}${yes('backpack', 'Paga por usados', true, `${s.sell}% do livro`)}${yes('dice', 'Barganha', s.barganha, `Vontade ${sign(s.will)}`)}${yes('flask', 'Poções e pergaminhos', s.potions)}${yes('hammer', 'Itens superiores', s.superior)}${yes('wand', 'Itens mágicos', s.magic)}</ul>
       <p class="t20tk-gr-callout">${ico('eye')}As mudanças valem na hora para todos.</p>

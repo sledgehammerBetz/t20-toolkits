@@ -301,15 +301,19 @@ export async function setupChase(uuids = []) {
   requireGM();
   const rows = [];
   for (const uuid of new Set(uuids)) { const actor = await actorOf(uuid); if (actor) rows.push({ uuid, name: targetRow(uuid)?.name ?? actor.name, player: actor.hasPlayerOwner }); }
-  if (rows.length < 2) throw new Error('Marque pelo menos um fugitivo e um perseguidor.');
+  if (rows.length < 2) throw new Error('Escolha pelo menos um fugitivo e um perseguidor.');
   const start = (await new Roll('1d10 * 3').evaluate()).total;
+  // Quem é do grupo corre atrás e os outros fogem; se todos caírem no mesmo lado, o último troca.
+  const chases = rows.map(r => r.player), hero = rows.map(r => fromUuidSync(r.uuid)?.actor?.type === 'character' || fromUuidSync(r.uuid)?.type === 'character');
+  if (!chases.some(Boolean)) hero.forEach((h, i) => { chases[i] = h; });
+  if (chases.every(x => x === chases[0])) chases[chases.length - 1] = !chases[0];
   const field = (label, name, value, hint = '') => `<div class="form-group"><label>${label}</label><input type="number" name="${name}" min="0" step="1.5" value="${value}">${hint ? `<p class="hint">${hint}</p>` : ''}</div>`;
   const data = await toolkitDialog().prompt({
     window: { title: 'Perseguição' },
-    content: `${rows.map((r, i) => `<div class="form-group"><label>${escapeHtml(r.name)}</label><select name="p${i}"><option value="persegue" ${r.player ? 'selected' : ''}>Persegue</option><option value="foge" ${r.player ? '' : 'selected'}>Foge</option></select></div>`).join('')}
-      ${field('Distância inicial (m)', 'inicio', start, 'Sugestão rolada: 1d10 × 3 m.')}
-      ${field('Refúgio a quantos metros', 'refugio', '', 'O fugitivo escapa ao percorrer essa distância. Vazio: não há.')}
-      ${field('Desistem com vantagem de (m)', 'vantagem', '', 'O fugitivo escapa ao abrir essa distância. Vazio: não desistem.')}`,
+    content: `<p>Quem foge e quem corre atrás?</p>${rows.map((r, i) => `<div class="form-group"><label>${escapeHtml(r.name)}</label><select name="p${i}"><option value="persegue" ${chases[i] ? 'selected' : ''}>Corre atrás</option><option value="foge" ${chases[i] ? '' : 'selected'}>Foge</option></select></div>`).join('')}
+      ${field('Distância no começo (m)', 'inicio', start, 'O Toolkit já rolou uma sugestão: 1d10 × 3 m.')}
+      ${field('Lugar seguro a (m)', 'refugio', '', 'Quem foge escapa ao correr essa distância. Vazio: não há lugar seguro.')}
+      ${field('Desistem se ficarem a (m)', 'vantagem', '', 'Quem foge escapa ao abrir essa distância. Vazio: ninguém desiste.')}`,
     ok: { label: 'Começar', callback: (_e, button) => Object.fromEntries(new FormData(button.form)) }, rejectClose: false
   });
   if (!data) return null;

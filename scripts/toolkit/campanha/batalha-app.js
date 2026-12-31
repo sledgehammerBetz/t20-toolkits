@@ -21,6 +21,9 @@ const ID = 't20tk-batalha';
 const SIDES = [['aliados', 'O lado dos heróis', 'Aliados', 'shield'], ['inimigos', 'O lado inimigo', 'Inimigos', 'skull']];
 /** O que muda para o grupo em cada posição, em português comum. */
 const PLACE = ['Longe da luta. Chance de curar e de levar ordens.', 'Perto do comando. Tarefas de apoio e alguma luta.', 'No meio da luta. Mais dano causado e sofrido.', 'O maior risco. É onde se acha o general inimigo.'];
+/** Como se resolve um evento de ataque (p. 373); os de defesa já dizem no próprio texto. */
+const ATTACK = 'Sem Iniciativa: cada herói tem uma rodada para atacar ou usar habilidades. A cada erro, ele sofre o dano do inimigo.';
+const ATTACK_TWO = 'Sem Iniciativa: cada herói tem uma rodada para atacar ou usar habilidades. A cada erro, ele sofre o dobro do dano do inimigo.';
 const signed = n => (n < 0 ? `−${Math.abs(n)}` : `+${n}`);
 const num = v => Math.trunc(Number(v) || 0);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -151,7 +154,7 @@ export class BatalhaApp extends ApplicationV2 {
       <div class="t20tk-bt-go">${primary({ icon: 'dice', text: 'Sortear o que acontece', data: { 'data-action': 'draw' } })}<small>O mestre rola 1d20 com o bônus da posição.</small></div>`;
   }
   #tracks(s, pos, can, act) {
-    return `<div class="t20tk-bt-track">${POSITIONS.map((p, i) => `<button type="button" data-action="place" data-pos="${i}" aria-pressed="${i === pos}" ${act && can.includes(i) ? '' : 'disabled'}><b>${escapeHtml(p.label)}</b><span>${PLACE[i]}</span><small>${i === s.pos ? 'O grupo está aqui' : can.includes(i) ? (i > s.pos ? 'Avançar' : 'Recuar') : 'Longe demais agora'} · ${signed(p.mod)}</small></button>`).join('')}</div>`;
+    return `<div class="t20tk-bt-track">${POSITIONS.map((p, i) => `<button type="button" data-action="place" data-pos="${i}" aria-pressed="${i === pos}" ${act && can.includes(i) ? '' : 'disabled'}><b>${escapeHtml(p.label)}</b><span>${PLACE[i]}</span><small>${i === s.pos ? 'O grupo está aqui' : can.includes(i) ? (i > s.pos ? 'Avançar' : 'Recuar') : 'Longe demais agora'}${p.mod ? ` · ${signed(p.mod)} no sorteio` : ''}</small></button>`).join('')}</div>`;
   }
 
   #groups(s) { return s.groups.length ? s.groups : [{ pos: s.pos, event: s.event, uuids: s.uuids, enemy: s.enemy }]; }
@@ -168,7 +171,7 @@ export class BatalhaApp extends ApplicationV2 {
         e.general ? settingRow({ icon: 'crown', label: 'Derrotaram o general inimigo?', help: 'Vale 1d4+1 pontos, e o substituto é pior.', control: switchBox({ name: n('killed'), on: !!a.killed, label: 'Derrotaram o general inimigo' }) }) : ''
       ].join('');
       const who = groups.length > 1 ? `<p class="t20tk-bt-who">${ico('map')}${escapeHtml(POSITIONS[g.pos].label)}: ${escapeHtml(g.uuids.map(u => actorOf(u)?.name ?? 'Herói').join(', '))}</p>` : '';
-      return `<article class="t20tk-bt-event">${who}<header><b>${escapeHtml(e.label)}</b><em>${escapeHtml(e.how)}</em></header><p>${escapeHtml(e.text)}</p>
+      return `<article class="t20tk-bt-event">${who}<header><b>${escapeHtml(e.label)}</b><em>${escapeHtml(e.how)}</em></header><p>${escapeHtml(e.text)}</p>${e.how.startsWith('Atacar') ? `<p class="t20tk-bt-rule">${escapeHtml(e.how.includes('dois') ? ATTACK_TWO : ATTACK)}</p>` : ''}
         ${foe ? `<div class="t20tk-bt-foe">${ico('skull')}<span><b>${escapeHtml(foe.nome)}</b>${stats.map(x => `<small>${escapeHtml(x)}</small>`).join('')}</span></div>` : ''}
         ${asks ? `<div class="t20tk-aj-list">${asks}</div>` : ''}</article>`;
     };
@@ -191,7 +194,7 @@ export class BatalhaApp extends ApplicationV2 {
     const lost = casualties(s), ahead = s.aliados.pontos === s.inimigos.pontos ? null : s.aliados.pontos > s.inimigos.pontos ? 'aliados' : 'inimigos';
     const loser = SIDES.find(([k]) => s.ended.startsWith(`${s[k].nome}:`))?.[0], won = loser ? (loser === 'aliados' ? 'inimigos' : 'aliados') : ahead;
     const box = ([k]) => `<div class="t20tk-bt-loss"><b>${lost[k]}%</b><span>${escapeHtml(s[k].nome)}</span><small>de baixas, metade feridos</small></div>`;
-    return `<div class="t20tk-bt-end" data-won="${won ?? ''}">${ico(won === 'inimigos' ? 'skull' : 'crown')}<b>${escapeHtml(loser ? `${s[won].nome} venceu` : 'Batalha encerrada')}</b><span>${escapeHtml(s.ended)}</span></div>
+    return `<div class="t20tk-bt-end" data-won="${won ?? ''}">${ico(won === 'inimigos' ? 'skull' : 'crown')}<b>${escapeHtml(loser ? `Vitória: ${s[won].nome}` : 'Batalha encerrada')}</b><span>${escapeHtml(s.ended)}</span></div>
       <div class="t20tk-bt-losses">${SIDES.map(box).join('')}</div>
       ${sceneHead('star', 'E agora?')}<ul class="t20tk-bt-next"><li>Vitória dá tesouro e XP como um combate, pelo ND médio dos inimigos.</li><li>Quem estava no exército derrotado se defende contra dois inimigos para escapar.</li></ul>
       ${gm ? `<div class="t20tk-bt-go">${button({ icon: 'swords', text: 'Montar outra batalha', data: { 'data-action': 'another' } })}${button({ icon: 'skull', text: 'Dar XP e tesouro em Encontros', data: { 'data-action': 't20nav', 'data-tool': 'encontros' } })}</div>` : ''}`;

@@ -353,6 +353,8 @@ O **Painel do Mestre** (Controles de token ou `game.t20Toolkit.mestre.open()`) m
 
 | Chamada | O que faz |
 |---|---|
+| `cenas.open` | open({ uuids }) → Cenas de aventura, com as criaturas já marcadas. **mestre** |
+| `batalha.open` | A Batalha em massa em andamento ou, sem nenhuma, a montagem (mestre). open({ nova: true }) monta outra. |
 | `mestre.open` | Painel do Mestre. |
 | `mestre.criaturas` | criaturas() → linhas do painel com PV, PM, Defesa e condições. |
 | `mestre.lote` | lote(alvos, { modo, valor, tipo }) — modo: dano, metade, dobro, cura, pmMenos, pmMais; valor: número ou fórmula. |

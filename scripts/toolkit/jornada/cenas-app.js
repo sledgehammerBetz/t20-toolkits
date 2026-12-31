@@ -27,7 +27,7 @@ const START = {
   perseguicao: async uuids => (await import('../perigos/perigos-actions.js')).setupChase(uuids),
   masmorra: async uuids => (await import('../perigos/masmorra-actions.js')).startDungeon(uuids),
   cartas: async uuids => (await import('../perigos/cartas-actions.js')).openCards(uuids),
-  complexo: async uuids => (await import('../perigos/complexos-actions.js')).setupComplex(uuids),
+  complexo: async uuids => (await import('../viagem/viagem-app.js')).openViagem({ uuids, tab: 'perigos', list: 'Complexos' }),
   estendido: async uuids => (await import('../perigos/estendido-actions.js')).setupExtended(uuids)
 };
 

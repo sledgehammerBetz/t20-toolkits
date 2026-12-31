@@ -125,7 +125,7 @@ export function campanhaBatch(context) {
         assert.match(q('[data-bt-bonus]').textContent, /\+[2-9]/, 'o estandarte já conta no bônus');
         q('[data-action="endRound"]').click();
         await waitFor(() => q('.t20tk-bt-end'), { what: 'o fim' });
-        assert.include(q('.t20tk-bt-end').textContent, 'Aliados venceu');
+        assert.include(q('.t20tk-bt-end').textContent, 'Vitória: Aliados');
         await message.delete();
       } finally { await app.close(); }
     });
