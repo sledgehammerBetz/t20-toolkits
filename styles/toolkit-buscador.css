@@ -34,6 +34,8 @@
 .t20tk-head-actor { margin-left: auto; display: grid; grid-template-columns: auto auto; justify-content: end; align-items: baseline; gap: var(--t20-space-1) var(--t20-space-3); min-width: 0; font-size: var(--t20-fs-xs); color: var(--t20-text-secondary); text-align: right; }
 .t20tk-head-actor > b { grid-column: 1 / -1; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t20tk-head-actor > :last-child { grid-column-end: -1; }
+.t20tk-head-actor > button { white-space: nowrap; }
+@container (max-width: 760px) { .t20tk-head-actor > span:has(+ button) { display: none; } }
 .t20tk-head-actor b { font-size: var(--t20-fs-md); color: var(--t20-text-primary); }
 
 .t20tk-titlebar { display: flex; align-items: flex-start; gap: var(--t20-space-4); padding: var(--t20-space-4) var(--t20-pad) var(--t20-space-3); }
