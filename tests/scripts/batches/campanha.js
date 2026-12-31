@@ -76,6 +76,22 @@ export function campanhaBatch(context) {
       await message.delete();
     });
 
+    it('batalha: Lobos Solitários guarda a posição de cada herói de uma rodada para a outra', async () => {
+      const outro = await makeActor('Batedor'), TR = await tk('core/table-rules.js'), old = TR.getTableRules().battleLone;
+      await TR.setTableRules({ battleLone: true });
+      const message = await B.startBattle([ana.uuid, outro.uuid], { limit: 99 });
+      try {
+        await B.battleEvent(message, { pos: { [ana.uuid]: 0, [outro.uuid]: 2 } });
+        assert.equal(BR.positionText(B.battleOf(message)), 'Acampamento e Front');
+        await B.battleRound(message, { groups: [{}, {}] });
+        const s = B.battleOf(message);
+        assert.equal(s.round, 2);
+        assert.deepEqual([BR.positionOf(s, ana.uuid), BR.positionOf(s, outro.uuid)], [0, 2]);
+        await B.battleEvent(message, { pos: { [ana.uuid]: 1, [outro.uuid]: 3 } });
+        assert.equal(BR.positionText(B.battleOf(message)), 'Retaguarda e Atrás das linhas inimigas');
+      } finally { await message.delete(); await TR.setTableRules({ battleLone: old }); }
+    });
+
     it('batalha: desistência encerra com as baixas', async () => {
       const message = await B.startBattle([ana.uuid], { inimigos: { nome: 'Puristas' }, aliados: { pontos: 4 } }), before = game.messages.size;
       const s = await B.endBattle(message, 'inimigos');
