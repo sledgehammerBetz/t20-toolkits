@@ -21,6 +21,7 @@ import { sheetFacts, skillName } from './prereq-context.js';
 import { toolFrame, onNavigate, onTheme, single, reopen, ico } from '../ui/frame.js';
 import { hostedWide, present } from '../ui/shell-app.js';
 import { postCard } from '../ui/chat.js';
+import { plural } from '../ui/components.js';
 import { getTableRules } from '../core/table-rules.js';
 import { distinctionChoices } from '../distincoes/distincoes-rules.js';
 import { skillLabels, actorHasSkill } from './creation-view.js';
@@ -275,18 +276,18 @@ export class PlannerApp extends ApplicationV2 {
     }).join('');
     const missing = this._navMissing ?? [];
     const avisos = missing.length
-      ? missing.slice(0, 3).map(n => `<p class="t20tk-gr-callout t20tk-loja-alert">${ico('alert')}Nível ${n}: ainda falta escolha ou registro.</p>`).join('')
-      + (missing.length > 3 ? `<p class="t20tk-bz-note">e mais ${missing.length - 3} nível(is) na Jornada.</p>` : '')
+      ? `<div class="t20tk-pl-missing">${ico('alert')}<p><b>${missing.length === 1 ? `Nível ${missing[0]}` : plural(missing.length, 'nível', 'níveis')}</b> ainda ${missing.length === 1 ? 'pede' : 'pedem'} escolha ou registro${missing.length > 1 ? `: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? '…' : ''}` : ''}.</p>
+        ${missing[0] === this.selected ? '' : `<button type="button" class="t20tk-ui-button" data-action="pickLevel" data-level="${missing[0]}">Ir para o nível ${missing[0]}</button>`}</div>`
       : `<p class="t20tk-gr-callout t20tk-golpe-ok">${ico('check')}Nenhuma escolha pendente no plano.</p>`;
-    return `<h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('star')}Prévia</h4>
+    // O que falta vem primeiro; sem pendência, o aviso de que está tudo certo fica no fim.
+    return `${missing.length ? avisos : ''}<h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('star')}Prévia</h4>
       ${bar('heart', 'PV', Number(pv.value) || 0, Number(pv.max) || 0, 'pv', next?.planned ? next.pv : null)}
       ${bar('mana', 'PM', Number(pm.value) || 0, Number(pm.max) || 0, 'pm', next?.planned && next.pm > (Number(pm.max) || 0) ? next.pm : null)}
       ${bar('shield', 'Defesa', Number(sys.attributes?.defesa?.value) || 0, 0, 'def')}
       <h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('dice')}Atributos</h4>
       <div class="t20tk-pl-attrs">${attrs}</div>
       <button type="button" class="t20tk-ui-button t20tk-pl-src" data-action="psSources">${ico('sliders')}Atributos por fonte</button>
-      <h4 class="t20tk-gr-sidehead t20tk-pl-head">${ico('alert')}Avisos</h4>
-      ${avisos}`;
+      ${missing.length ? '' : avisos}`;
   }
 
   #creating() { return this.selected === 1 && this.ctxData.current === 0; }

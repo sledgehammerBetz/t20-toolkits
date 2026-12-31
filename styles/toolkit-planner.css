@@ -378,3 +378,9 @@
 .t20tk-shell.t20tk-frame .t20tk-pl3 .t20tk-pl-tabs { flex-wrap: wrap; justify-content: flex-end; }
 .t20tk-shell.t20tk-frame .t20tk-pl3 .t20tk-pl-tabs .t20tk-es-tabs { flex: 1 1 100%; min-width: 0; }
 .t20tk-shell.t20tk-frame .t20tk-pl3 .t20tk-pl-tabs .t20tk-es-tabs > button { min-width: 0; }
+
+/* O que falta escolher, no topo do painel da direita. */
+.t20tk-pl-missing { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--t20-space-3); padding: var(--t20-space-4); border: 1px solid var(--t20-warning); border-radius: var(--t20-radius); background: color-mix(in srgb, var(--t20-warning) 14%, var(--t20-bg-surface)); color: var(--t20-text-primary); font-size: var(--t20-fs-md); line-height: 1.35; }
+.t20tk-pl-missing > p { margin: 0; }
+.t20tk-pl-missing > .t20tk-ico { width: 18px; height: 18px; color: var(--t20-warning); }
+.t20tk-shell .t20tk-pl-missing > .t20tk-ui-button { grid-column: 1 / -1; margin: 0; }

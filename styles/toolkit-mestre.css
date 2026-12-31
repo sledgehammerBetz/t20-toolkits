@@ -160,12 +160,15 @@
 .t20tk-fb { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; box-sizing: border-box; width: 100%; padding: 6px 0; }
 .t20tk-fb button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; width: auto; height: 28px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid rgb(128 128 128 / .55); border-radius: 4px; background: rgb(128 128 128 / .14); box-shadow: none; color: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; }
 .t20tk-fb button:is(:hover, :focus-visible) { background: rgb(128 128 128 / .32); }
-/* Ferramenta com pendência que trava algo: um ponto depois do nome (o texto está na dica). */
-.t20tk-fb button[data-warn]::after { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #d08a1c; }
+/* Ferramenta com pendência que trava algo: o botão fica na cor de aviso e diz o que falta fazer (o texto todo está na dica). */
+.t20tk-fb button[data-warn] { border-color: #d08a1c; background: rgb(208 138 28 / .2); }
+.t20tk-fb button > b { padding: 2px 6px; border-radius: 3px; background: #d08a1c; color: #1d1204; font-size: 12px; font-weight: 700; }
 .t20tk-fb .t20tk-ico { width: 15px; height: 15px; }
 .t20tk-fc-main > .t20tk-fb { flex: 0 0 auto; padding: 8px var(--t20-space-6); border-bottom: 1px solid var(--t20-border-subtle); }
 .t20tk-ficha .t20tk-fb button { border-color: var(--t20-border-strong); background: var(--t20-bg-surface); color: var(--t20-text-primary); }
 .t20tk-ficha .t20tk-fb button:is(:hover, :focus-visible) { border-color: var(--t20-accent); }
+.t20tk-ficha .t20tk-fb button[data-warn] { border-color: var(--t20-warning); background: color-mix(in srgb, var(--t20-warning) 16%, var(--t20-bg-surface)); }
+.t20tk-ficha .t20tk-fb button > b { background: var(--t20-warning); color: var(--t20-bg-window); }
 
 .t20tk-ms-more { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .t20tk-ms-more button { flex: 1 1 auto; min-width: 0; }

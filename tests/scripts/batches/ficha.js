@@ -21,7 +21,7 @@ export function fichaBatch(context) {
     it('layout do Figma: Resumo, Poderes, Magias, Inventário, Diário e Efeitos; Proficiências no Inventário', () => {
       const tabs = R.layoutTabs(R.DEFAULT_LAYOUT);
       assert.deepEqual(tabs.map(t => t.id), ['resumo', 'poderes', 'magias', 'inventario', 'diario', 'efeitos']);
-      assert.deepEqual(tabs[0].sections, ['atributos', 'pericias', 'favoritos']);
+      assert.deepEqual(tabs[0].sections, ['atributos', 'favoritos', 'pericias']);
       assert.deepEqual(tabs.find(t => t.id === 'inventario').sections, ['inventario', 'proficiencias']);
     });
 
@@ -80,11 +80,16 @@ export function fichaBatch(context) {
     });
 
     it('painel lateral (Direção B): Atributos, Perícias e Favoritos do Resumo; a aba Resumo some só se não sobrar nada', () => {
-      assert.deepEqual(R.sideBlocks(R.DEFAULT_LAYOUT), { ids: ['atributos', 'pericias', 'favoritos'], only: true });
+      assert.deepEqual(R.sideBlocks(R.DEFAULT_LAYOUT), { ids: ['atributos', 'favoritos', 'pericias'], only: true });
       const com = R.setBlockHost(R.DEFAULT_LAYOUT, 'proficiencias', 'resumo');
-      assert.deepEqual(R.sideBlocks(com), { ids: ['atributos', 'pericias', 'favoritos'], only: false });
+      assert.deepEqual(R.sideBlocks(com), { ids: ['atributos', 'favoritos', 'pericias'], only: false });
       const pericias = R.setBlockMode(R.DEFAULT_LAYOUT, 'pericias', 'aba');
       assert.deepEqual(R.sideBlocks(pericias).ids, ['atributos', 'favoritos'], 'Perícias como aba sai do painel');
+    });
+
+    it('por ação: o que gasta PM sem ter ação própria fica num grupo antes dos passivos', () => {
+      const p = (name, custo) => ({ name, system: { ativacao: { execucao: 'passive', custo } } });
+      assert.deepEqual(R.groupPowers([p('Esquiva', 0), p('Ataque Especial', 1)], 'acao').map(g => [g.id, g.items.length]), [['custo', 1], ['passive', 1]]);
     });
 
     it('topo da aba Magias: CD = 10 + metade do nível + atributo-chave; limite = nível', () => {
@@ -192,6 +197,7 @@ export function fichaBatch(context) {
       await wait(200);
       const r = root();
       assert.equal(r.querySelectorAll('.t20tk-fc-side .t20tk-fc-attr').length, 6);
+      assert.deepEqual([...r.querySelectorAll('.t20tk-fc-side .t20tk-fc-save')].map(b => b.dataset.key), ['fort', 'refl', 'vont'], 'as três resistências à mão, com treino ou sem');
       const resumo = r.querySelector('.t20tk-fc-tab[data-tab="resumo"]');
       assert.isTrue(resumo.classList.contains('is-side-only'));
       assert.equal(getComputedStyle(resumo).display, 'none');

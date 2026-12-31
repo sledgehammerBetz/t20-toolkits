@@ -28,15 +28,15 @@ export const GROUPINGS = Object.freeze([
 ]);
 export const DENSITIES = Object.freeze([{ id: 'confortavel', label: 'Confortável' }, { id: 'compacta', label: 'Compacta' }]);
 
-/** Layout do Figma: Atributos, Perícias e Favoritos no Resumo; Proficiências no Inventário; o resto em abas. */
 /** Aba Perícias: lista única ou agrupadas pelo atributo (Figma "Duas opções do painel Personalizar"). */
 export const SKILL_VIEWS = Object.freeze([{ id: 'lista', label: 'Lista' }, { id: 'atributo', label: 'Por atributo' }]);
 
+/** Layout de início: Atributos, Favoritos (o que se usa no turno) e Perícias no Resumo; Proficiências no Inventário; o resto em abas. */
 export const DEFAULT_LAYOUT = Object.freeze({
   blocks: Object.freeze([
     { id: 'atributos', mode: 'secao', host: 'resumo' },
-    { id: 'pericias', mode: 'secao', host: 'resumo' },
     { id: 'favoritos', mode: 'secao', host: 'resumo' },
+    { id: 'pericias', mode: 'secao', host: 'resumo' },
     { id: 'poderes', mode: 'aba', host: 'resumo' },
     { id: 'magias', mode: 'aba', host: 'resumo' },
     { id: 'inventario', mode: 'aba', host: 'resumo' },
@@ -206,7 +206,9 @@ export function groupPowers(powers, grouping, { level = () => 0, typeLabel = t =
       add(f, f, p, f === NO_FOLDER ? 999 : 0);
     } else {
       const a = powerAction(p);
-      add(a, ACTION_GROUPS.find(g => g.id === a).label, p, ACTION_GROUPS.findIndex(g => g.id === a));
+      // Sem ação própria mas com custo (Ataque Especial, Durão…): separados dos passivos, para o jogador lembrar deles.
+      if (a === 'passive' && powerCost(p)) add('custo', 'Gasta PM junto de outra ação', p, ACTION_GROUPS.length - 1.5);
+      else add(a, ACTION_GROUPS.find(g => g.id === a).label, p, ACTION_GROUPS.findIndex(g => g.id === a));
     }
   }
   return [...map.values()]
@@ -245,7 +247,7 @@ export function sideBlocks(layout) {
   const ids = resumo.filter(id => SIDE_BLOCKS.includes(id));
   const only = ids.length === resumo.length;
   // Perícias por atributo ocupam a aba; o painel guarda a lista curta das treinadas.
-  if (layout?.skills === 'atributo' && !ids.includes('pericias')) ids.splice(ids.indexOf('atributos') + 1, 0, 'pericias');
+  if (layout?.skills === 'atributo' && !ids.includes('pericias')) ids.push('pericias');
   return { ids, only };
 }
 

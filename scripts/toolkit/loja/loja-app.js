@@ -17,6 +17,7 @@ import { enchantsFor, enchantLabel } from '../fabricacao/forja-actions.js';
 import { getShop, setShop, shopGoods, getShopCatalog, traderInfo, sellable, cartLines, rollBarganha, rollPerkTest, checkout, forgive, toStock,
   shopSpells, addSpellToCart, extraGoods, addForgeToCart, searchItem, upgradeable, addUpgradeToCart } from './loja-actions.js';
 import { schoolIcon, schoolLine } from '../ui/escolas.js';
+import { plural } from '../ui/components.js';
 import { toolkitDialog } from '../ui/dialog.js';
 import { pickImage } from '../ui/cabecalho.js';
 import { detailHTML, hasMerchant, merchantHTML } from './mercador.js';
@@ -139,18 +140,17 @@ export class LojaApp extends ApplicationV2 {
           : this.ui.view === 'magias' ? this.#renderSpells(info)
             : this.ui.view === 'aprimorar' ? this.#renderUpgrade(info)
           : this.#renderShop(info);
-    // Herói do Figma: quem compra, a bolsa e o estado da loja; números: itens, balcão e barganha.
+    // Herói: estado da loja e quantos itens; números: o dinheiro para gastar, o balcão e a barganha.
     const lines = info ? cartLines(this.actor, this.cart, this.allGoods, this.shop) : [];
     const pct = this.deal.barganha?.pct ?? 0;
     const sum = lines.length ? settle(lines, { barganha: pct, perks: info.perks, ...this.adj() }) : null;
     const chips = [
-      this.actor ? { ico: 'user', text: this.actor.name.replace(/^\[[^\]]*\]\s*/, '') } : null,
-      info ? { ico: 'coins', text: formatTC(info.money) } : null,
-      { ico: 'crown', text: this.shop.mode === 'vitrine' ? 'Aberta pelo mestre' : 'Catálogo completo' }
-    ].filter(Boolean);
+      { ico: 'crown', text: this.shop.mode === 'vitrine' ? 'Aberta pelo mestre' : 'Catálogo completo' },
+      { ico: 'package', text: plural(this.goods.length, 'item', 'itens') }
+    ];
     const stats = [
-      { ico: 'package', label: 'Itens', value: this.goods.length },
-      { ico: 'coins', label: 'Balcão', value: sum ? formatTC(Math.abs(sum.net)) : '—', tone: 'gold' },
+      ...(info ? [{ ico: 'coins', label: 'Dinheiro', value: formatTC(info.money), tone: 'gold' }] : []),
+      { ico: 'store', label: 'Balcão', value: sum ? formatTC(Math.abs(sum.net)) : '—' },
       { ico: 'dice', label: 'Barganha', value: pct ? `−${pct}%` : this.shop.barganha ? '—' : 'não' }
     ];
     // Abas com desenho próprio devolvem { main, side, hero, right }; as outras ficam com o Balcão no painel (Figma).

@@ -236,7 +236,7 @@ export class GrupoApp extends ApplicationV2 {
       <p class="t20tk-bz-note">Com uma pasta, os personagens dentro dela são os membros: arraste para dentro ou para fora. Ao escolher, quem já está no grupo e o estoque vão para ela.</p>
       <p class="t20tk-bz-note">O jogador vê tudo da própria ficha; a escolha vale para as fichas dos colegas. Com aceite, nada sai da ficha até quem recebe clicar em Aceitar no chat.</p>
       <div class="t20tk-wz-chips">
-        <button type="button" class="t20tk-ui-button" data-action="addPlayers"><i class="fa-solid fa-user-plus" inert></i> Adicionar os personagens dos jogadores</button>
+        <button type="button" class="t20tk-ui-button${members.length ? '' : ' t20tk-ui-button--primary'}" data-action="addPlayers"><i class="fa-solid fa-user-plus" inert></i> Adicionar os personagens dos jogadores</button>
         ${getStash(group) ? '' : '<button type="button" class="t20tk-ui-button" data-action="createStash"><i class="fa-solid fa-box-archive" inert></i> Criar estoque</button>'}
       </div>
       <div class="t20tk-loja-drop" data-grupo-drop><i class="fa-solid fa-arrow-down" inert></i> Arraste personagens para cá</div>
