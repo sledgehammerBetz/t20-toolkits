@@ -70,12 +70,22 @@ export const enemyOf = (state, roll) => state.exercito.find(r => roll >= r.min &
 export const factorTotal = (f = {}) => Object.entries(FACTORS).reduce((s, [k, g]) => s + (g.options.some(([v]) => v === int(f[k])) ? int(f[k]) : 0), 0);
 
 const side = (raw, name) => ({ nome: String(raw?.nome ?? '').trim() || name, guerra: int(raw?.guerra), mod: int(raw?.mod), pontos: int(raw?.pontos) });
+/** Posição de cada herói. O Foundry grava "Actor.abc" como { Actor: { abc } }: lê dos dois jeitos. */
+function readWhere({ where, uuids }) {
+  const out = {};
+  for (const uuid of uuids ?? []) {
+    const pos = where?.[uuid] ?? String(uuid).split('.').reduce((o, k) => o?.[k], where);
+    if (Number.isInteger(pos) && POSITIONS[pos]) out[uuid] = pos;
+  }
+  return out;
+}
+
 export function normalizeBattle(raw = {}) {
   const size = SIZES[raw.size] ? raw.size : 'media';
   return {
     title: String(raw.title ?? '').trim() || 'Batalha', size, uuids: [...new Set(raw.uuids ?? [])], limit: Math.max(1, int(raw.limit) || 10), round: Math.max(1, int(raw.round) || 1),
     aliados: side(raw.aliados, 'Aliados'), inimigos: side(raw.inimigos, 'Inimigos'), pos: Math.min(3, Math.max(0, raw.pos === undefined ? 1 : int(raw.pos))),
-    where: { ...(raw.where ?? {}) }, groups: (Array.isArray(raw.groups) ? raw.groups : []).filter(g => EVENTS.some(e => e.id === g?.event)).map(g => ({ pos: int(g.pos), event: g.event, uuids: [...(g.uuids ?? [])], enemy: int(g.enemy) })),
+    where: readWhere(raw), groups: (Array.isArray(raw.groups) ? raw.groups : []).filter(g => EVENTS.some(e => e.id === g?.event)).map(g => ({ pos: int(g.pos), event: g.event, uuids: [...(g.uuids ?? [])], enemy: int(g.enemy) })),
     exercito: typeof raw.exercito === 'string' ? parseArmy(raw.exercito) : (Array.isArray(raw.exercito) ? raw.exercito : []).map(armyRow), enemy: int(raw.enemy),
     event: EVENTS.some(e => e.id === raw.event) ? raw.event : '', banner: !!raw.banner, fuga: ['aliados', 'inimigos'].includes(raw.fuga) ? raw.fuga : '', ended: String(raw.ended ?? ''),
     log: (Array.isArray(raw.log) ? raw.log : []).map(String)
