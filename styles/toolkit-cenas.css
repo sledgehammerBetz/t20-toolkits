@@ -776,7 +776,7 @@
 .t20tk-mestre .t20tk-ms-scenes b { font-family: var(--t20-font-head); font-size: var(--t20-fs-lg); }
 .t20tk-mestre .t20tk-ms-scenes small { color: inherit; font-size: var(--t20-fs-xs); font-weight: 400; line-height: 1.35; }
 .t20tk-mestre .t20tk-ms-scenes > .t20tk-ico { flex: 0 0 auto; color: inherit; }
-.t20tk-mestre .t20tk-ms-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--t20-space-2); margin: 0; }
+.t20tk-mestre .t20tk-ms-more { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--t20-space-2); margin: 0; }
 .t20tk-shell.t20tk-mestre .t20tk-ms-more .t20tk-ui-button { justify-content: flex-start; width: 100%; padding-inline: var(--t20-space-3); font-size: var(--t20-fs-sm); }
 .t20tk-mestre .t20tk-ms-empty > div { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--t20-space-3); margin-top: var(--t20-space-4); }
 
