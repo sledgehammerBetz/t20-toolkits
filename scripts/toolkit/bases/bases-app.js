@@ -344,11 +344,11 @@ export class BasesApp extends ApplicationV2 {
       ['home', 'Porte', porte.label],
       ['clock', 'Manutenção', upkeep ? `${tib(upkeep)} por aventura` : 'nenhuma'],
       ['package', 'Cômodos', String(t?.rooms ?? porte.rooms)],
-      ...(t?.special ? [['shield', 'Segurança', `+${t.securityBase}`], ['home', 'Já vem com', t.start.map(id => comodoOf(id).name).filter((n, i, l) => l.indexOf(n) === i).join(', ')]] : [])
+      ...(t?.special ? [['shield', 'Segurança', `+${t.securityBase}`]] : [])
     ];
     return `<h4 class="t20tk-gr-sidehead">${ico('castle')}Resumo</h4>
       <ul class="t20tk-gr-kv">${kv.map(([i, l, v, tone]) => `<li>${ico(i)}<span>${l}</span><b${tone ? ` data-tone="${tone}"` : ''}>${escapeHtml(v)}</b></li>`).join('')}</ul>
-      ${t ? `<p class="t20tk-gr-callout">${ico('star')}${escapeHtml(t.label)}: ${escapeHtml(t.short)}</p>` : ''}${this.tipoHtml}
+      ${t ? `<p class="t20tk-gr-callout">${ico('star')}${escapeHtml(t.label)}: ${escapeHtml(t.short)}</p>` : ''}${t?.start ? `<p class="t20tk-bz-note">Já vem com: ${escapeHtml([...new Set(t.start)].map(id => `${comodoOf(id).name}${t.start.filter(x => x === id).length > 1 ? ' (2)' : ''}`).join(', '))}.</p>` : ''}${this.tipoHtml}
       ${t?.special ? '' : `<p class="t20tk-bz-note">Construir faz uma base mínima; para começar maior, compre pronta (${BUY_FACTOR} × o custo da tabela) ou amplie depois.</p>`}`;
   }
 

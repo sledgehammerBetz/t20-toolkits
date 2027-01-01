@@ -62,7 +62,7 @@ export function mapHTML(d, { person = () => '', select = false, sel = '', next =
   const cols = d.mystic ? 3 : 4;
   const max = maxBuildings(d) + extraLots;
   const chosen = construcaoOf(sel);
-  const ghost = chosen && !has(d, sel) ? chosen : null;
+  const ghost = chosen && !chosen.unique && !has(d, sel) ? chosen : null;
   const common = commonBuildings(d).length, unique = d.buildings.length - common;
   const lots = [...d.buildings].sort((a, b) => isUnique(a) - isUnique(b)).map(id => {
     const c = construcaoOf(id);

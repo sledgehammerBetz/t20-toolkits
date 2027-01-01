@@ -686,6 +686,8 @@ export async function domainAction({ actor, id, op, payload = {}, skill = 'nobr'
   const d = getDomain(id);
   if (!d) throw new Error('Domínio não encontrado.');
   if (!free && actionsLeft(d) <= 0 && op !== 'battle') throw new Error('Sem ações de domínio neste turno.');
+  // Sem o dinheiro das finanças, avisa antes de rolar e de gastar as ajudas do turno.
+  if (op === 'finance' && payload.direction === 'toLO' && !canPay(payload.wallet, payload.amount * LO)) throw new Error(`${walletOf(payload.wallet)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(payload.amount * LO))}.`);
   const b = actionBonus(d, actor, skill, Number(extra) + Number(bonus));
   const used = free ? [] : boonsLeft(d).map(c => c.id).filter(x => boons.includes(x));
   const test = free ? { success: true, total: null } : await rollDomainSkill(actor, { skill, dc, bonus: b.total, title: `${d.name}: ${title}`, boons: used });
