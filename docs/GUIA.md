@@ -377,7 +377,7 @@ Pelas regras de Heróis de Arton (p. 314–327). O mapa mostra as construções 
 
 ![Domínios, novo domínio](img/dominios-novo-dominio.webp)
 
-**Domínio pronto de aventura** (mestre): o **Baronato de Karst**, de Guerra Artoniana, já com terreno, rio e popularidade do livro. O grupo entra como conselho.
+**Domínio pronto (mestre)**: o **Baronato de Karst**, de Guerra Artoniana, já com terreno, rio e popularidade do livro. O grupo entra como conselho.
 
 **Conselho:** quem governa junto com o regente abre a ficha, rola os testes e recebe o que vale para todos os administradores. O mestre muda em *Ajustes do mestre*.
 
