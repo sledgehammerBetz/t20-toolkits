@@ -614,7 +614,7 @@ export class DominiosApp extends ApplicationV2 {
     const main = `<section class="t20tk-fab-section">${sectionHead('castle', 'Terra e regente')}
       <p class="t20tk-bz-note">Primeiro, terras virgens (conquistadas numa aventura). Depois, uma ação de domínio, ${formatTC(toTC(CREATE_COST))} e Nobreza CD ${CREATE_DC}: domínio de nível 1, corte inexistente, popularidade tolerada, sem tesouro nem construções. O dinheiro é gasto mesmo se falhar.</p>
       <div class="t20tk-loja-grid">
-        ${gm ? `<label class="t20tk-pl-field">Domínio pronto de aventura (mestre) <select name="pronto">${opt('', 'nenhum', !ready)}${DOMINIOS_PRONTOS.map(x => opt(x.id, `${x.name} (${x.source})`, x.id === ready?.id)).join('')}</select></label>` : ''}
+        ${gm ? `<label class="t20tk-pl-field">Domínio pronto (mestre) <select name="pronto">${opt('', 'nenhum', !ready)}${DOMINIOS_PRONTOS.map(x => opt(x.id, `${x.name} (${x.source})`, x.id === ready?.id)).join('')}</select></label>` : ''}
         ${regent}
         ${nameField(this, 'Nome', 'Ex.: Baronato de Pedravale')}
         <label class="t20tk-pl-field">Terreno <select name="terrain">${TERRENOS.map(x => opt(x.id, `${x.name} (nível até ${x.max}, potencial ${x.potential})`, x.id === this.ui.terrain)).join('')}</select></label>

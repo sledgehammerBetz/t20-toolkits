@@ -568,6 +568,9 @@
 .t20tk-shell .t20tk-aj-row.is-wide .t20tk-aj-ctl > * { width: 100%; max-width: none; }
 .t20tk-shell.t20tk-bz .t20tk-aj-ctl :is(input[type="text"], select) { width: 210px; max-width: 100%; height: 34px; margin: 0; }
 .t20tk-shell.t20tk-bz .t20tk-aj-row.is-wide .t20tk-aj-ctl :is(input[type="text"], textarea) { width: 100%; }
+/* No painel lateral não cabem nome e lista na mesma linha. */
+.t20tk-shell .t20tk-gr-side .t20tk-aj-row:has(select) .t20tk-aj-ctl { grid-column: 2 / -1; justify-content: stretch; }
+.t20tk-shell.t20tk-bz .t20tk-gr-side .t20tk-aj-ctl select { width: 100%; }
 .t20tk-shell.t20tk-bz .t20tk-aj-ctl textarea { min-height: 90px; margin: 0; padding: var(--t20-space-3); font-size: var(--t20-fs-sm); resize: vertical; }
 .t20tk-shell .t20tk-aj-unit { display: inline-flex; align-items: center; gap: var(--t20-space-3); color: var(--t20-text-secondary); font-size: var(--t20-fs-sm); white-space: nowrap; }
 .t20tk-shell.t20tk-bz .t20tk-aj-unit input[type="number"] { width: 76px; height: 34px; margin: 0; font-size: var(--t20-fs-lg); font-weight: 700; text-align: center; }

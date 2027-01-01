@@ -222,6 +222,9 @@ export function dominiosBatch(context) {
       await waitFor(() => Number(ride(conselheira).value) === trained + 2, { what: '+2 em Cavalgar' });
       await wait(400);
       assert.equal(Number(ride(conselheira).value), trained + 2);
+      // Sem dinheiro para as finanças, avisa antes de rolar: a ajuda do turno não é gasta.
+      await rejects(A.domainAction({ actor: regente, id: made.id, op: 'finance', payload: { direction: 'toLO', amount: 1, wallet: { kind: 'actor', id: conselheira.id } }, boons: ['orquestra-vazia'] }), /não tem/);
+      assert.lengthOf(R.boonsLeft(karst()), 1, 'a Orquestra continua disponível');
       // Orquestra: uma vez por turno.
       assert.isTrue((await A.runOp('boon', { id: made.id, boons: ['orquestra-vazia'] })).ok);
       assert.isFalse((await A.runOp('boon', { id: made.id, boons: ['orquestra-vazia'] })).ok);
