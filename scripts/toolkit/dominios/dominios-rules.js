@@ -11,6 +11,7 @@
  * - Domínios místicos (p. 325), eventos (p. 325–327, Tabela 4-13), batalhas simplificadas e revoltas (p. 327).
  * - Benefícios valem para o regente (ou, pela regra opcional "Domínios e o Grupo", cada construção para um
  *   personagem) e não se acumulam com bases e negócios: core/structures.js fica com o maior.
+ * - Estruturas únicas e Baronato de Karst: Guerra Artoniana, p. 123–126 e 210 (ESTRUTURAS_UNICAS, DOMINIOS_PRONTOS).
  */
 export const PAGE = 'Heróis de Arton, p. 314–327';
 export const CREATE_COST = 5000;
@@ -176,7 +177,38 @@ export function setHomebrewConstrucoes(list = []) {
   CONSTRUCOES.push(...CONSTRUCOES_LIVRO, ...list.filter(e => !CONSTRUCOES_LIVRO.some(b => b.id === e.id)));
 }
 
-export const construcaoOf = id => CONSTRUCOES.find(c => c.id === id) ?? null;
+/* ---------- estruturas únicas (Guerra Artoniana, p. 123–126 e 210) ---------- */
+
+/**
+ * O mestre concede cada uma quando a aventura pede: sem custo, sem teste e sem ocupar lote (o livro dá até dez a um
+ * domínio de nível 1, que só tem três). Também ficam fora do sorteio de construções destruídas: são recompensa da
+ * campanha, e quem tira é o mestre. `partner`: quem a traz; `council`: vale para todos os que administram o domínio;
+ * `boon`: ajuda que se gasta uma vez por turno de domínio.
+ */
+export const ESTRUTURAS_UNICAS = Object.freeze([
+  { id: 'guilda-dos-arqueiros', name: 'Guilda dos Arqueiros', partner: 'Almuth Benkhart', page: '123', short: 'Pista de arquearia e arqueiros pela metade; arqueiros causam 1d8+3' },
+  { id: 'restaurante-barril-de-fogo', name: 'Restaurante Barril de Fogo', partner: 'Lasus de Gallien', page: '124', council: true, short: 'Pratos especiais do domínio em dobro', reminder: 'Pratos especiais adquiridos no domínio têm o efeito numérico dobrado (uma batata valkariana dá +2d6).' },
+  { id: 'a-torre-de-loras', name: 'A Torre de Loras', partner: 'Lady Loras Karst', page: '124', short: 'Impostos: rola de novo cada 1; finanças com CD 15' },
+  { id: 'estabulo-dos-cavalaricos', name: 'Estábulo dos Cavalariços', partner: 'Lothar Algherulff', page: '124', council: true, short: 'Treinado em Cavalgar, ou +2 se já for', dynamic: 'cavalgar' },
+  { id: 'templo-biblioteca-de-tibar', name: 'Templo-Biblioteca de Tibar', partner: 'Isilgro Coração de Ouro', page: '124', short: 'Uma vez por turno, rola dois dados num teste do domínio', boon: 'Rolar dois dados e usar o melhor' },
+  { id: 'orquestra-vazia', name: 'Orquestra Vazia', partner: 'Kadeen', page: '124', short: 'Uma vez por turno, +1d4 num teste de ação de domínio', boon: '+1d4 no teste' },
+  { id: 'filial-do-presunto', name: 'Filial do Presunto', partner: 'Klunc', page: '124', short: 'Impostos: rola de novo cada 1 ou 2' },
+  { id: 'a-guarda-de-karst', name: 'A Guarda de Karst', partner: 'Phryxos Filho de Goblin', page: '126', short: 'Convocar traz mais 1 unidade; camponeses com Defesa 16 e dano 1d8+1' },
+  { id: 'capela-da-guerra', name: 'Capela da Guerra', partner: 'Senhor Porrada', page: '126', short: 'Tropas com +5 no dano' },
+  { id: 'pier-dos-piratas', name: 'Píer dos Piratas', partner: 'Nargom Mandíbula', page: '126', short: 'Nos impostos, 1 LO e Jogatina CD 25 por 1d4+1 LO' },
+  { id: 'exclave-kovith', name: 'Exclave Kovith', partner: 'libertos das minas de Kovith', page: '210', council: true, short: '+5 em Luta, Misticismo ou Pontaria uma vez por aventura', reminder: 'Uma vez por aventura, +5 em uma perícia entre Luta, Misticismo ou Pontaria.' }
+].map(c => Object.freeze({ unique: true, skill: null, cost: 0, needs: [], terrain: null, changes: [], ...c })));
+export const PIER = Object.freeze({ id: 'pier-dos-piratas', cost: 1, dc: 25, gain: '1d4+1' });
+
+export const construcaoOf = id => CONSTRUCOES.find(c => c.id === id) ?? ESTRUTURAS_UNICAS.find(c => c.id === id) ?? null;
+export const isUnique = id => !!construcaoOf(id)?.unique;
+
+/** Domínios que uma aventura entrega prontos, sem custo nem teste. `council`: o grupo administra junto. */
+export const DOMINIOS_PRONTOS = Object.freeze([
+  { id: 'karst', name: 'Baronato de Karst', source: 'Guerra Artoniana, p. 123', council: true, terrain: 'floresta', river: true, level: 1, corte: 'inexistente', popularity: 3, treasury: 0,
+    note: 'Entregue pela rainha Ayleth a quem presta juramento. O grupo administra junto, como um conselho.' }
+].map(Object.freeze));
+export const dominioProntoOf = id => DOMINIOS_PRONTOS.find(x => x.id === id) ?? null;
 
 /* ---------- unidades (Tabela 4-11) ---------- */
 
@@ -248,6 +280,8 @@ export function normalizeTurn(raw = {}) {
     n: Math.max(0, Math.floor(num(raw.n))), actions: Math.max(0, Math.floor(num(raw.actions))), governed: !!raw.governed,
     mod: Math.floor(num(raw.mod)), noActions: !!raw.noActions, extraActions: Math.max(0, Math.floor(num(raw.extraActions))),
     eventDone: !!raw.eventDone, taxesDone: !!raw.taxesDone, incomeMod: Math.floor(num(raw.incomeMod)),
+    // Ajudas das estruturas únicas já gastas neste turno.
+    boons: [...new Set((Array.isArray(raw.boons) ? raw.boons : []).filter(id => construcaoOf(id)?.boon))],
     // O que os impostos deste turno trouxeram (total, manutenção paga e por construção), para mostrar no mapa.
     income: num(raw.income), upkeep: num(raw.upkeep), gains: Object.fromEntries(Object.entries(gains).filter(([id, v]) => construcaoOf(id) && Number.isFinite(Number(v))).map(([id, v]) => [id, Number(v)])),
     log: Array.isArray(raw.log) ? raw.log.map(String).slice(-30) : []
@@ -263,6 +297,7 @@ export function normalizeDomain(raw = {}) {
   const maxAdv = corteOf(corte).advisors;
   return {
     id: String(raw.id ?? ''), name: String(raw.name ?? '').trim() || 'Domínio', regentId: raw.regentId ?? null,
+    council: [...new Set((Array.isArray(raw.council) ? raw.council : []).filter(x => x && x !== raw.regentId).map(String))],
     mystic, terrain: terrenoOf(raw.terrain).id, river: !!raw.river, mysticElement: !!raw.mysticElement, racial: !!raw.racial,
     coexistsWith: raw.coexistsWith ?? null,
     level: clamp(Math.floor(num(raw.level, 1)), 0, MAX_LEVEL), corte,
@@ -280,6 +315,10 @@ export function normalizeDomain(raw = {}) {
 
 export const has = (d, id) => d.buildings.includes(id);
 export const maxBuildings = d => 3 * d.level;
+/** As que ocupam lote: todas, menos as estruturas únicas. */
+export const commonBuildings = d => d.buildings.filter(id => !isUnique(id));
+/** Quem administra: o regente e o conselho. */
+export const administrators = d => [...new Set([d.regentId, ...(d.council ?? [])].filter(Boolean))];
 
 /** Nível máximo do domínio pelo terreno (Tabela 4-9); místico pelo potencial mágico (menos o domínio normal da mesma terra). */
 export function maxLevel(d, coexistLevel = 0) {
@@ -311,17 +350,31 @@ export function advisorBonus(d, skill, { trained = false, level = 1 } = {}) {
   return d.advisors.some(id => conselheiroOf(id)?.skill === skill) ? trainingBonus(level) : 0;
 }
 
-/** Âmago de Escultor (Guia de Deuses Menores p. 22): 20% a menos, arredondado para baixo, no mínimo 1 LO. */
-export const buildCost = (c, sculptor = false) => (sculptor ? Math.min(c.cost, Math.max(1, Math.floor(c.cost * 0.8))) : c.cost);
+/**
+ * Custo em LO. Âmago de Escultor (Guia de Deuses Menores p. 22): 20% a menos, arredondado para baixo, no mínimo 1 LO.
+ * Com `d`, a Guilda dos Arqueiros deixa a pista de arquearia pela metade.
+ */
+export function buildCost(c, sculptor = false, d = null) {
+  const cost = d && c.id === 'pista-de-arquearia' && has(d, 'guilda-dos-arqueiros') ? c.cost / 2 : c.cost;
+  return sculptor ? Math.min(cost, Math.max(1, Math.floor(cost * 0.8))) : cost;
+}
+
+/** O mestre pode conceder a estrutura única? */
+export function canGrant(d, id) {
+  const c = construcaoOf(id);
+  if (!c?.unique) return { ok: false, reason: 'Só estruturas únicas são concedidas.' };
+  return has(d, id) ? { ok: false, reason: `O domínio já tem ${c.name}.` } : { ok: true, reason: '' };
+}
 
 /** Pode erguer a construção? { ok, reason }. `sculptor`: o regente tem Âmago de Escultor (uma construção acima do limite). */
 export function canBuild(d, id, sculptor = false) {
   const c = construcaoOf(id);
   if (!c) return { ok: false, reason: 'Construção desconhecida.' };
   if (has(d, id)) return { ok: false, reason: `O domínio já tem ${c.name}.` };
+  if (c.unique) return { ok: false, reason: 'Estrutura única: só o mestre concede.' };
   if (d.mystic && !['mist', 'reli'].includes(c.skill)) return { ok: false, reason: 'Domínio místico: só construções de Misticismo ou Religião.' };
   const max = maxBuildings(d) + (sculptor ? 1 : 0);
-  if (d.buildings.length >= max) return { ok: false, reason: `Limite de ${max} construções (3 × nível${sculptor ? ' + 1' : ''}).` };
+  if (commonBuildings(d).length >= max) return { ok: false, reason: `Limite de ${max} construções (3 × nível${sculptor ? ' + 1' : ''}).` };
   const missing = c.needs.filter(n => !has(d, n)).map(n => construcaoOf(n)?.name ?? n);
   if (missing.length) return { ok: false, reason: `Precisa de ${missing.join(' e ')}.` };
   if (c.terrain && !c.terrain.includes(d.terrain)) {
@@ -368,6 +421,33 @@ export function taxFormula(d, level = 'medios') {
   return IMPOSTOS[d.level]?.[level] ?? '0';
 }
 
+/** Os dados dos impostos com a Torre de Loras (rola de novo cada 1) e a Filial do Presunto (cada 1 ou 2), uma vez por dado. */
+export function taxRoll(d, level = 'medios') {
+  const again = has(d, 'filial-do-presunto') ? 'r<=2' : has(d, 'a-torre-de-loras') ? 'r=1' : '';
+  return taxFormula(d, level).replace(/\d+d\d+/g, die => die + again);
+}
+
+/** CD da ação finanças (15 com a Torre de Loras). */
+export const financeDC = d => (has(d, 'a-torre-de-loras') ? 15 : 20);
+
+/** Ajudas de uma vez por turno que ainda dá para usar. */
+export const boonsLeft = d => ESTRUTURAS_UNICAS.filter(c => c.boon && has(d, c.id) && !d.turn.boons.includes(c.id));
+
+/** Fórmula do teste com as ajudas escolhidas: o dado e o que se soma. */
+export const boonDice = ids => ({ die: ids.includes('templo-biblioteca-de-tibar') ? '2d20kh' : '1d20', plus: ids.includes('orquestra-vazia') ? '1d4' : '' });
+
+/** A unidade neste domínio, com o que as estruturas únicas mudam (Defesa, dano e manutenção). */
+export function unitStats(d, id) {
+  const u = { ...unidadeOf(id) };
+  if (id === 'arqueiros' && has(d, 'guilda-dos-arqueiros')) Object.assign(u, { damage: '1d8+3', upkeep: u.upkeep / 2 });
+  if (id === 'camponeses' && has(d, 'a-guarda-de-karst')) Object.assign(u, { defense: 16, damage: '1d8+1' });
+  if (has(d, 'capela-da-guerra')) {
+    const [dice, bonus] = u.damage.split('+');
+    u.damage = `${dice}+${(Number(bonus) || 0) + 5}`;
+  }
+  return u;
+}
+
 /** Posto de pedágio: +1 LO por nível com impostos altos. */
 export const tollBonus = (d, level) => (!d.mystic && level === 'altos' && has(d, 'posto-de-pedagio') ? d.level : 0);
 
@@ -377,7 +457,7 @@ export const eventRollMod = d => d.buildings.reduce((s, id) => s + (construcaoOf
 /** Manutenção por turno (LO): corte e unidades. */
 export function upkeepOf(d) {
   const court = corteOf(d.corte).upkeep;
-  const units = UNIDADES.map(u => ({ id: u.id, name: u.name, count: d.units[u.id] ?? 0, each: u.upkeep })).filter(u => u.count && u.each);
+  const units = UNIDADES.map(u => ({ id: u.id, name: u.name, count: d.units[u.id] ?? 0, each: unitStats(d, u.id).upkeep })).filter(u => u.count && u.each);
   return { court, units, total: court + units.reduce((s, u) => s + u.count * u.each, 0) };
 }
 
@@ -460,17 +540,18 @@ export const beneficiaryOf = (d, buildingId) => d.assign?.[buildingId] || d.rege
 
 /**
  * Mudanças e lembretes do domínio para um personagem.
- * `who`: { id, divine, arcane, craftSkills }.
+ * `who`: { id, divine, arcane, craftSkills, rides }. Estruturas únicas com `council` valem para todos os que administram.
  */
 export function domainBenefits(d, who = {}) {
   const changes = [], sources = [], reminders = [];
   for (const id of d.buildings) {
-    if (beneficiaryOf(d, id) !== who.id) continue;
     const c = construcaoOf(id);
+    if (c.council ? !administrators(d).includes(who.id) : beneficiaryOf(d, id) !== who.id) continue;
     const fx = [...c.changes];
     if (c.dynamic === 'divino') { if (who.divine) fx.push(PM(3)); else reminders.push({ name: c.name, text: 'Só conjuradores divinos recebem os +3 PM.' }); }
     if (c.dynamic === 'arcano') { if (who.arcane) fx.push(PM(3)); else reminders.push({ name: c.name, text: 'Só conjuradores arcanos recebem os +3 PM.' }); }
     if (c.dynamic === 'oficio') fx.push(...(who.craftSkills ?? []).map(k => SKILL(k, 2)));
+    if (c.dynamic === 'cavalgar') fx.push(who.rides ? SKILL('cava', 2) : Object.freeze({ key: 'system.pericias.cava.treinado', mode: 5, value: 'true' }));
     if (c.choice) {
       const pick = d.choices?.[id] in c.choice ? d.choices[id] : Object.keys(c.choice)[0];
       if (pick === 'ataque') fx.push(add('system.modificadores.ataque.geral', 1));

@@ -314,6 +314,14 @@ Os três funcionam igual. Cada um é um ator com ficha própria: clique nele na 
 - **Religa pelo nome:** dono, regente, residentes e a base ligada ao negócio. Se a ficha com aquele nome ainda não existe no mundo novo, o cabeçalho avisa, e a ligação volta quando ela chegar. Com duas fichas de mesmo nome, o mestre escolhe (Ajustes do mestre no negócio e no domínio; residentes na base).
 - **Não vai:** as fichas dos personagens (exporte cada uma), o estoque do grupo, os arquivos de imagem e o homebrew que a ficha não usa.
 
+**Com a Biblioteca de Arton ligada:**
+
+- **Texto e imagem:** cada cômodo, mobília, ativo, construção e tipo de base mostra a imagem e a descrição do compêndio no painel. Nas bases, clique no nome da opção na lista para abrir a descrição.
+- **Arrastar e soltar:** solte o item do compêndio na janela: ativo no negócio; construção no domínio; cômodo, mobília ou tipo na base. O Toolkit confere custo, requisitos e teste e pergunta antes de gastar. Ativo sem vitrine livre fica escolhido para o próximo nível.
+- **Sem bônus em dobro:** o item não é copiado. Os bônus continuam saindo só do efeito "Estruturas". Um cômodo ou mobília solto na ficha do sistema perde os efeitos que o Toolkit já aplica e guarda os de uso opcional.
+
+Sem a Biblioteca, tudo funciona como antes, com os resumos do Toolkit.
+
 ## Bases
 
 Pelas regras de Heróis de Arton (p. 244–251). A base aparece em corte, com os cômodos no lugar.
@@ -333,6 +341,11 @@ Pelas regras de Heróis de Arton (p. 244–251). A base aparece em corte, com os
 **Nova base:** nome, tipo e como obter (construir, comprar ou recompensa), com a Tabela 3-6 de portes.
 
 ![Bases, nova base](img/bases-nova-base.webp)
+
+**Bases de aventura** (mestre): no fim da lista de tipos. Vêm prontas, sem custo nem teste, e não entram em reforma.
+
+- **Torre dos Libertadores** (Dragão Brasil #211): grandiosa, 16 cômodos, segurança 17, manutenção de T$ 800. Vem com suítes que valem para todos os residentes, quarto adicional, cristal dimensional e runa de levitação. O +5 na Defesa e nas resistências só vale dentro dela, então fica como lembrete.
+- **Residência Paterfax** (Fim dos Tempos): básica, segurança 6, com biblioteca, memorial e duas suítes, sem manutenção em qualquer porte. O painel conta a reserva coletiva de PM: gastar e recuperar 1 por dia.
 
 ## Negócios
 
@@ -363,6 +376,17 @@ Pelas regras de Heróis de Arton (p. 314–327). O mapa mostra as construções 
 **Novo domínio:** terreno, quem paga, rio ou mar e domínio místico. O mestre pode marcar "sem custo e sem teste" para um domínio conquistado.
 
 ![Domínios, novo domínio](img/dominios-novo-dominio.webp)
+
+**Domínio pronto (mestre)**: o **Baronato de Karst**, de Guerra Artoniana, já com terreno, rio e popularidade do livro. O grupo entra como conselho.
+
+**Conselho:** quem governa junto com o regente abre a ficha, rola os testes e recebe o que vale para todos os administradores. O mestre muda em *Ajustes do mestre*.
+
+**Estruturas únicas** (mestre): em *Construções*, no filtro **Únicas**, estão as 11 de Guerra Artoniana. São recompensa de aventura: sem custo nem teste, não ocupam lote e não entram no sorteio de construções destruídas. O Toolkit já aplica o que elas mudam:
+
+- **Tropas:** Guilda dos Arqueiros, A Guarda de Karst e Capela da Guerra mudam dano, Defesa, manutenção e quantos camponeses vêm.
+- **Impostos e finanças:** A Torre de Loras e a Filial do Presunto rolam de novo os dados baixos dos impostos, e a Torre baixa a CD de finanças para 15. O Píer dos Piratas aparece na hora dos impostos.
+- **Testes:** Templo-Biblioteca de Tibar e Orquestra Vazia viram caixas de marcar junto dos testes, uma vez por turno.
+- **Ficha:** o Estábulo dos Cavalariços treina em Cavalgar todos os que administram (ou dá +2 a quem já é treinado). Restaurante Barril de Fogo e Exclave Kovith são lembretes.
 
 ## Aparência
 

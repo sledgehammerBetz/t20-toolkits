@@ -11,15 +11,17 @@ import { MODULE_ID } from '../../constants.js';
 import { actorLevel, hasPower } from '../core/t20.js';
 import { formatTC, toTC } from '../core/wallet.js';
 import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
-import { registerStructureProvider, syncStructures, sumChanges } from '../core/structures.js';
+import { registerStructureProvider, syncStructures, syncActorStructures, sumChanges } from '../core/structures.js';
 import { actorStore } from '../core/actor-store.js';
 import { postCard } from '../ui/chat.js';
 import { rollAsOwner } from '../core/remote-roll.js';
+import { groupMembers } from '../grupo/grupo-actions.js';
 import { pay, receive, canPay, walletOf, whoOf } from '../negocios/negocios-actions.js';
 import {
   CREATE_COST, CREATE_DC, LO, PAGE, normalizeDomain, normalizeTurn, has, canBuild, buildCost, usesOutpost, buildDC, governCost, construcaoOf,
-  unidadeOf, canRecruit, buildingIncome, taxFormula, tollBonus, eventRollMod, eventByRoll, eventoOf, upkeepOf, actionsLeft,
+  unidadeOf, dominioProntoOf, canRecruit, buildingIncome, tollBonus, eventRollMod, eventByRoll, eventoOf, upkeepOf, actionsLeft,
   actionMod, advisorBonus, shiftPopularity, shiftCourt, loseUnits, battleOutcome, battleMods, armyPower, fortification,
+  commonBuildings, administrators, canGrant, taxRoll, boonsLeft, boonDice, PIER,
   caravanReturn, domainBenefits, beneficiaryOf, corteOf, conselheiroOf, eventDC, CORTES, TAX_LABELS, POPULARIDADES
 } from './dominios-rules.js';
 
@@ -69,11 +71,19 @@ async function patchDomain(id, fn) {
 /** Nível do domínio normal que divide a terra com um místico (para o potencial mágico). */
 export const coexistLevel = d => (d?.mystic && d.coexistsWith ? getDomain(d.coexistsWith)?.level ?? 0 : 0);
 
-/** Personagens que recebem algo do domínio: o regente e quem tem construção indicada. */
-export const domainPeople = d => [...new Set([d.regentId, ...Object.values(d.assign ?? {})].filter(Boolean))];
+/** Personagens que recebem algo do domínio: o regente, o conselho e quem tem construção indicada. */
+export const domainPeople = d => [...new Set([...administrators(d), ...Object.values(d.assign ?? {})].filter(Boolean))];
+
+/** Já é treinado em Cavalgar sem contar o que as estruturas dão (senão o bônus mudaria a cada conta). */
+export function ridesAlready(actor) {
+  if (actor?._source?.system?.pericias?.cava?.treinado) return true;
+  return [...(actor?.allApplicableEffects?.() ?? actor?.effects ?? [])].some(e => !e.disabled && !e.isSuppressed && !e.flags?.[MODULE_ID]?.estruturas
+    && (e.changes ?? []).some(ch => ch.key === 'system.pericias.cava.treinado' && !['false', '0', ''].includes(String(ch.value))));
+}
+export const domainWho = actor => ({ id: actor.id, ...whoOf(actor), rides: ridesAlready(actor) });
 
 export function domainStructure(d, actor) {
-  const ben = domainBenefits(d, { id: actor.id, ...whoOf(actor) });
+  const ben = domainBenefits(d, domainWho(actor));
   return { key: `dominio:${d.id}`, name: `Domínio: ${d.name}`, changes: sumChanges(ben.changes), sources: ben.sources };
 }
 
@@ -94,12 +104,12 @@ async function roll(formula, preset) {
   return r.total;
 }
 
-/** Índice de uma construção aleatória (ou o `preset`). */
+/** Uma construção aleatória (ou o `preset`). Estruturas únicas não entram no sorteio. */
 async function randomBuilding(d, preset) {
-  if (!d.buildings.length) return null;
-  if (preset !== undefined && preset !== null) return d.buildings.includes(preset) ? preset : d.buildings[Math.max(0, Math.min(d.buildings.length - 1, Number(preset) || 0))];
-  const i = await roll(`1d${d.buildings.length}`);
-  return d.buildings[i - 1];
+  const list = commonBuildings(d);
+  if (!list.length) return null;
+  if (preset !== undefined && preset !== null) return list.includes(preset) ? preset : list[Math.max(0, Math.min(list.length - 1, Number(preset) || 0))];
+  return list[await roll(`1d${list.length}`) - 1];
 }
 
 const note = (d, text) => { d.turn.log = [...d.turn.log, text].slice(-30); };
@@ -115,8 +125,9 @@ function loseBuilding(d, id) {
 
 /* ---------- permissões ---------- */
 
-const rules = (d, user) => user.isGM || !!game.actors.get(d.regentId)?.testUserPermission(user, 'OWNER');
-const mustRule = (d, user) => { if (!rules(d, user)) throw new Error('Só o regente (ou o mestre) faz isso.'); };
+/** Manda no domínio: o mestre e quem controla o regente ou alguém do conselho. */
+export const canRule = (d, user = game.user) => !!user?.isGM || administrators(d).some(id => game.actors.get(id)?.testUserPermission(user, 'OWNER'));
+const mustRule = (d, user) => { if (!canRule(d, user)) throw new Error('Só quem administra o domínio (ou o mestre) faz isso.'); };
 const gmOnly = (user, what = 'isso') => { if (!user.isGM) throw new Error(`Só o mestre faz ${what}.`); };
 /** O regente tem Âmago de Escultor? */
 export const sculptorRegent = d => { const a = d?.regentId && game.actors.get(d.regentId); return !!a && hasPower(a, 'Âmago de Escultor'); };
@@ -144,7 +155,7 @@ const OPS = {
    * Novo domínio: T$ 5.000 + Nobreza CD 20 (paga na falha). O mestre pode criar sem custo um domínio conquistado
    * com as estatísticas que quiser (`free` com `level`, `corte`, `popularity`, `treasury`).
    */
-  async create({ name, regentId, terrain = 'planicie', river = false, mystic = false, mysticElement = false, racial = false, coexistsWith = null, success = true, payer = null, free = false, level = 1, corte = 'inexistente', popularity = 2, treasury = 0, draftId = null }, user) {
+  async create({ name, regentId, terrain = 'planicie', river = false, mystic = false, mysticElement = false, racial = false, coexistsWith = null, success = true, payer = null, free = false, level = 1, corte = 'inexistente', popularity = 2, treasury = 0, council = [], draftId = null }, user) {
     if (draftId) store.draft(draftId);
     const regent = game.actors.get(regentId);
     if (regent?.type !== 'character') throw new Error('Escolha o personagem regente.');
@@ -155,11 +166,11 @@ const OPS = {
     if (!success) return { ok: false, cost, paidBy };
     const d = normalizeDomain({
       id: foundry.utils.randomID(), name, regentId, terrain, river, mystic, mysticElement, racial, coexistsWith,
-      level: free ? level : 1, corte: free ? corte : 'inexistente', popularity: free ? popularity : 2, treasury: free ? treasury : 0, turn: { n: 1 }
+      level: free ? level : 1, corte: free ? corte : 'inexistente', popularity: free ? popularity : 2, treasury: free ? treasury : 0, council: free ? council : [], turn: { n: 1 }
     });
     if (draftId) await store.found(draftId, d);
     else await saveDomains([...getDomains(), d]);
-    await syncDomains([regentId]);
+    await syncDomains(domainPeople(d));
     return { ok: true, cost, paidBy, id: d.id };
   },
 
@@ -198,6 +209,30 @@ const OPS = {
     const before = found(id);
     await patchDomain(id, x => { const assign = { ...x.assign }; if (actorId && actorId !== x.regentId) assign[building] = actorId; else delete assign[building]; return { ...x, assign }; });
     await syncDomains(domainPeople(before));
+    return { ok: true };
+  },
+
+  /** Mestre: dá ao domínio uma estrutura única da aventura, sem custo, sem teste e sem ocupar lote. */
+  async grant({ id, building }, user) {
+    gmOnly(user, 'a entrega de estruturas únicas');
+    const d = structuredClone(found(id));
+    const check = canGrant(d, building);
+    if (!check.ok) throw new Error(check.reason);
+    d.buildings.push(building);
+    note(d, `Estrutura única: ${construcaoOf(building).name}.`);
+    await saveOne(d);
+    return { ok: true };
+  },
+
+  /** Gasta ajudas de uma vez por turno (Templo-Biblioteca de Tibar, Orquestra Vazia), já usadas num teste. */
+  async boon({ id, boons = [] }, user) {
+    const d = structuredClone(found(id));
+    mustRule(d, user);
+    const left = boonsLeft(d).filter(c => boons.includes(c.id));
+    if (!left.length) return { ok: false };
+    d.turn.boons.push(...left.map(c => c.id));
+    note(d, `Usou ${left.map(c => c.name).join(' e ')}.`);
+    await saveOne(d);
     return { ok: true };
   },
 
@@ -280,14 +315,14 @@ const OPS = {
     return out;
   },
 
-  /** Etapa dois: impostos, rendimentos, manutenção e popularidade. `rolls`: { tax, buildings: {id: v}, corruption, caravan }. */
-  async taxes({ id, level = 'medios', rolls = {}, caravanTest = null }, user) {
+  /** Etapa dois: impostos, rendimentos, manutenção e popularidade. `rolls`: { tax, buildings: {id: v}, corruption, caravan, pier }. */
+  async taxes({ id, level = 'medios', rolls = {}, caravanTest = null, pierTest = null }, user) {
     const d = structuredClone(found(id));
     mustRule(d, user);
     if (d.turn.taxesDone) throw new Error('Os impostos deste turno já foram cobrados.');
     if (!d.mystic && !TAX_LABELS[level]) throw new Error('Escolha impostos baixos, médios ou altos.');
     const lines = [];
-    const tax = await roll(taxFormula(d, level), rolls.tax);
+    const tax = await roll(taxRoll(d, level), rolls.tax);
     lines.push({ name: d.mystic ? 'Domínio místico (1 LO por nível)' : `Impostos ${TAX_LABELS[level].toLowerCase()}${d.revolt ? ' (revolta: 0)' : ''}`, value: tax });
     for (const b of buildingIncome(d)) {
       const value = await roll(b.formula, rolls.buildings?.[b.id]);
@@ -304,6 +339,14 @@ const OPS = {
       const v = c.ok ? await roll(c.formula, rolls.caravan) : 0;
       lines.push({ name: `Caravana (CD ${c.dc}${caravanTest !== null ? `, teste ${caravanTest}` : ''})`, value: v });
       d.caravan = null;
+    }
+    if (pierTest !== null && has(d, PIER.id)) {
+      // O lingote da aposta pode sair do que acabou de entrar.
+      if (d.treasury + lines.reduce((s, l) => s + l.value, 0) < PIER.cost) lines.push({ name: 'Píer dos Piratas: sem 1 LO para apostar', value: 0 });
+      else {
+        const won = Number(pierTest) >= PIER.dc ? await roll(PIER.gain, rolls.pier) : 0;
+        lines.push({ name: `Píer dos Piratas (Jogatina ${pierTest} contra CD ${PIER.dc}${won ? `: +${won} LO` : ''}, aposta de ${PIER.cost} LO)`, value: won - PIER.cost });
+      }
     }
     const income = lines.reduce((s, l) => s + l.value, 0);
     d.treasury = Math.round((d.treasury + income) * 100) / 100;
@@ -388,7 +431,7 @@ const OPS = {
     const check = canBuild(d, building, sculptor);
     if (!check.ok) throw new Error(check.reason);
     const c = construcaoOf(building);
-    const price = buildCost(c, sculptor);
+    const price = buildCost(c, sculptor, d);
     if (!free && !canSpend(d, price)) throw new Error(`O tesouro tem ${d.treasury} LO; ${c.name} custa ${price} LO.`);
     useAction(d, free);
     const cost = spend(d, price, free);
@@ -417,7 +460,7 @@ const OPS = {
     if (!free && !canSpend(d, 1)) throw new Error(`O tesouro tem ${d.treasury} LO; precisa de 1 LO.`);
     useAction(d, free);
     spend(d, 1, free);
-    const n = await roll('1d6', rolls.units);
+    const n = await roll('1d6', rolls.units) + (has(d, 'a-guarda-de-karst') ? 1 : 0);
     d.units.camponeses = (d.units.camponeses ?? 0) + n;
     applyPop(d, -1);
     note(d, `Convocar camponeses: ${n} unidades.`);
@@ -610,36 +653,45 @@ export function actionBonus(d, actor, skill, extra = 0) {
   return { total: actionMod(d).total + adv + (Number(extra) || 0), advisor: adv, mod: actionMod(d) };
 }
 
-export async function rollDomainSkill(actor, { skill = 'nobr', dc = 20, bonus = 0, title = 'Domínio' } = {}) {
+/** `boons`: ajudas das estruturas únicas usadas neste teste (`boonDice`). */
+export async function rollDomainSkill(actor, { skill = 'nobr', dc = 20, bonus = 0, title = 'Domínio', boons = [] } = {}) {
   if (!actor) throw new Error('Abra pela ficha do regente para rolar o teste.');
   const s = actor.system?.pericias?.[skill];
   const label = s?.label ? game.i18n.localize(s.label) : skill;
-  const formula = `1d20 + ${Number(s?.value) || 0}${bonus ? ` + ${Number(bonus) || 0}` : ''}`;
+  const { die, plus } = boonDice(boons);
+  const formula = `${die} + ${Number(s?.value) || 0}${bonus ? ` + ${Number(bonus) || 0}` : ''}${plus ? ` + ${plus}` : ''}`;
   const { total, success } = await rollAsOwner(actor, { formula, tool: 'dominios', title, label, dc });
   return { total, success };
 }
 
 const tib = v => formatTC(toTC(v));
 
-export async function createDomain({ actor, name, terrain, river, mystic, mysticElement, racial, coexistsWith, payer, bonus = 0, free = false, draftId = null }) {
+export async function createDomain({ actor, name, terrain, river, mystic, mysticElement, racial, coexistsWith, payer, bonus = 0, free = false, draftId = null, pronto = null }) {
   if (!actor) throw new Error('Abra pela ficha do futuro regente.');
   if (!free && !canPay(payer, CREATE_COST)) throw new Error(`${walletOf(payer)?.name ?? 'Quem paga'} não tem ${tib(CREATE_COST)}.`);
+  const ready = free ? dominioProntoOf(pronto) : null;
+  const given = ready ? { level: ready.level, corte: ready.corte, popularity: ready.popularity, treasury: ready.treasury, council: ready.council ? groupMembers().map(m => m.id) : [] } : {};
   const test = free ? { success: true } : await rollDomainSkill(actor, { skill: 'nobr', dc: CREATE_DC, bonus, title: `Criar ${name || 'domínio'}` });
-  const res = await domainOp('create', { name, regentId: actor.id, terrain, river, mystic, mysticElement, racial, coexistsWith, success: test.success, payer, free, draftId });
-  await postCard(actor, { tool: 'dominios', tone: res.ok ? 'success' : 'warning', title: res.ok ? `Domínio criado: ${name || 'domínio'}` : 'O domínio não saiu do papel', subtitle: actor.name, rows: [['Custo', res.cost ? `${tib(res.cost)}${res.paidBy ? ` pagos por ${res.paidBy}` : ''}` : 'sem custo']], note: res.ok ? 'Nível 1, corte inexistente, popularidade tolerada.' : 'Dá para tentar de novo com outra ação de domínio e outros T$ 5.000.' });
+  const res = await domainOp('create', { name, regentId: actor.id, terrain, river, mystic, mysticElement, racial, coexistsWith, success: test.success, payer, free, draftId, ...given });
+  await postCard(actor, { tool: 'dominios', tone: res.ok ? 'success' : 'warning', title: res.ok ? `Domínio criado: ${name || 'domínio'}` : 'O domínio não saiu do papel', subtitle: actor.name, rows: [['Custo', res.cost ? `${tib(res.cost)}${res.paidBy ? ` pagos por ${res.paidBy}` : ''}` : 'sem custo']], note: res.ok ? (ready ? `${ready.source}. Nível ${ready.level}, popularidade inicial ${POPULARIDADES[ready.popularity].name.toLowerCase()}.` : 'Nível 1, corte inexistente, popularidade tolerada.') : 'Dá para tentar de novo com outra ação de domínio e outros T$ 5.000.' });
   return res;
 }
 
 /**
  * Ação de domínio com teste: rola a perícia com os bônus do domínio e manda a ação.
- * `op`, `payload`, `skill`, `dc`, `extra` (bônus próprio, como banhos públicos), `title`.
+ * `op`, `payload`, `skill`, `dc`, `extra` (bônus próprio, como banhos públicos), `title`;
+ * `boons`: ajudas de uma vez por turno a gastar neste teste, passe ou não.
  */
-export async function domainAction({ actor, id, op, payload = {}, skill = 'nobr', dc = 20, extra = 0, bonus = 0, title = 'Ação de domínio', free = false }) {
+export async function domainAction({ actor, id, op, payload = {}, skill = 'nobr', dc = 20, extra = 0, bonus = 0, title = 'Ação de domínio', free = false, boons = [] }) {
   const d = getDomain(id);
   if (!d) throw new Error('Domínio não encontrado.');
   if (!free && actionsLeft(d) <= 0 && op !== 'battle') throw new Error('Sem ações de domínio neste turno.');
+  // Sem o dinheiro das finanças, avisa antes de rolar e de gastar as ajudas do turno.
+  if (op === 'finance' && payload.direction === 'toLO' && !canPay(payload.wallet, payload.amount * LO)) throw new Error(`${walletOf(payload.wallet)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(payload.amount * LO))}.`);
   const b = actionBonus(d, actor, skill, Number(extra) + Number(bonus));
-  const test = free ? { success: true, total: null } : await rollDomainSkill(actor, { skill, dc, bonus: b.total, title: `${d.name}: ${title}` });
+  const used = free ? [] : boonsLeft(d).map(c => c.id).filter(x => boons.includes(x));
+  const test = free ? { success: true, total: null } : await rollDomainSkill(actor, { skill, dc, bonus: b.total, title: `${d.name}: ${title}`, boons: used });
+  if (used.length) await domainOp('boon', { id, boons: used });
   const res = await domainOp(op, { id, ...payload, success: test.success, free });
   return { ...res, test };
 }
@@ -653,5 +705,10 @@ export { PAGE, eventDC, POPULARIDADES, CORTES, beneficiaryOf, buildDC, governCos
 export function installDominios() {
   store.install();
   Hooks.on('deleteActor', () => { if (isActiveGM()) syncDomains().catch(() => null); });
+  // Estábulo dos Cavalariços: o bônus depende de o personagem já ser treinado em Cavalgar.
+  Hooks.on('updateActor', (actor, change) => {
+    if (!isActiveGM() || change?.system?.pericias?.cava === undefined || actor.type !== 'character') return;
+    if (getDomains().some(d => has(d, 'estabulo-dos-cavalaricos') && administrators(d).includes(actor.id))) syncActorStructures(actor).catch(logError);
+  });
 }
 

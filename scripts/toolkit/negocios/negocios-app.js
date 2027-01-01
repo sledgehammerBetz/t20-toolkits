@@ -7,6 +7,7 @@
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
 import { escapeHtml, fold } from '../core/t20.js';
+import { libraryImg, libraryBlock, installLibraryDrop } from '../core/library-items.js';
 import { toolFrame, onNavigate, onTheme, single, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
 import { hostedWide } from '../ui/shell-app.js';
@@ -98,6 +99,8 @@ export class NegociosApp extends ApplicationV2 {
 
   async _renderHTML() {
     const b = this.business;
+    const asset = ativoOf(b ? this.ui.sel : this.ui.asset);
+    this.library = asset ? await libraryBlock('ativo', asset.name) : '';
     const view = b ? this.#viewBusiness(b) : this.#viewNew();
     return toolFrame({
       tool: 'negocios', extra: 't20tk-eng t20tk-negocios t20tk-mx t20tk-cn', actor: b ? this.actor : false, place: placeHead(this.place, { editable: !!game.user?.isGM || !!game.actors.get(b?.ownerId)?.isOwner }), buttons: importButton(),
@@ -182,11 +185,11 @@ export class NegociosApp extends ApplicationV2 {
     const open = rows.filter(x => x.check.ok);
     const shown = this.ui.filter === 'all' ? rows : open;
     const cards = shown.map(({ a, check }) => pickCard({
-      icon: assetIcon(a), name: a.name, text: a.short, locked: !check.ok, warn: check.ok ? (a.homebrew ? 'Homebrew do mestre' : '') : check.reason,
+      icon: assetIcon(a), img: libraryImg('ativo', a.name), name: a.name, text: a.short, locked: !check.ok, warn: check.ok ? (a.homebrew ? 'Homebrew do mestre' : '') : check.reason,
       selected: this.ui.sel === a.id, data: { 'data-action': 'asset', 'data-asset': a.id }
     }));
     return `${sceneHead('plus', slots ? 'Escolha um ativo' : `Ativo do nível ${level}`, slots ? plural(slots, 'vitrine livre', 'vitrines livres') : `escolha 1 entre ${open.length}`)}
-      ${chipFilter('filter', [['ok', 'Posso escolher'], ['all', 'Todos']], this.ui.filter, 'Mostrar')}${cardGrid(cards)}`;
+      ${chipFilter('filter', [['ok', 'Posso escolher'], ['all', 'Todos']], this.ui.filter, 'Mostrar')}${cardGrid(cards)}${note('Também dá para arrastar um ativo do compêndio para esta janela.')}`;
   }
 
   #businessSide(b, { mine, gm, inc, up, slots, people }) {
@@ -212,7 +215,7 @@ export class NegociosApp extends ApplicationV2 {
 
   #pickSide(b, pick) {
     const check = pick ? canTakeAsset(b, pick.id) : null;
-    return `${sideHead('plus', 'Vitrine livre')}${pick ? `<p class="t20tk-cn-lead">${escapeHtml(pick.name)}: ${escapeHtml(pick.short)}</p>${pick.reminder ? note(pick.reminder) : ''}${check.ok ? '' : note(check.reason, 'warn')}` : note('Escolha um ativo na lista.')}
+    return `${sideHead('plus', 'Vitrine livre')}${pick ? `<p class="t20tk-cn-lead">${escapeHtml(pick.name)}: ${escapeHtml(pick.short)}</p>${pick.reminder ? note(pick.reminder) : ''}${check.ok ? '' : note(check.reason, 'warn')}${this.library}` : note('Escolha um ativo na lista.')}
       ${button({ icon: 'plus', text: pick ? `Abrir ${pick.name}` : 'Abrir a vitrine', disabled: !check?.ok, data: { 'data-action': 'addAsset', 'data-asset': pick?.id ?? '' } })}`;
   }
 
@@ -225,7 +228,7 @@ export class NegociosApp extends ApplicationV2 {
       ${kvList([{ ico: 'coins', label: 'Na carteira', value: `T$ ${purse.toLocaleString('pt-BR')} / ${up.cost.toLocaleString('pt-BR')}` }])}
       <span class="t20tk-cn-progress" aria-hidden="true"><i style="width:${Math.min(100, Math.floor(purse / up.cost * 100))}%"></i></span>
       ${kvList([{ label: 'Teste', value: `Ofício ou Nobreza CD ${up.dc}` }, has(b, 'escritorio') ? { label: 'Escritório', value: 'metade do custo', tone: 'pos' } : null, has(b, 'estudio') ? { label: 'Estúdio', value: 'CD −5', tone: 'pos' } : null, { label: 'Ativo novo', value: pick?.name ?? 'escolha na lista' }])}
-      ${pick?.reminder ? note(pick.reminder) : ''}${this.ui.dedicate ? '' : this.#testFields()}${this.#freeField()}
+      ${pick?.reminder ? note(pick.reminder) : ''}${pick ? this.library : ''}${this.ui.dedicate ? '' : this.#testFields()}${this.#freeField()}
       ${note(why || (free ? 'Sem custo e sem teste.' : 'Um mês de trabalho. O dinheiro é gasto mesmo se o teste falhar.'), why ? 'warn' : '')}
       ${button({ icon: 'up', text: 'Subir de nível', disabled: !!why || !this.actor, data: { 'data-action': 'levelUp', 'data-asset': pick?.id ?? '' } })}`;
   }
@@ -235,7 +238,7 @@ export class NegociosApp extends ApplicationV2 {
     let choice = '';
     if (a.choice) choice = `<label class="t20tk-pl-field">Benefício <select name="choice" data-asset="${a.id}" ${mine ? '' : 'disabled'}>${Object.entries(a.choice).map(([k, l]) => opt(k, `+1 em ${l}`, (b.choices[a.id] ?? Object.keys(a.choice)[0]) === k)).join('')}</select></label>`;
     if (a.copy) choice = `<label class="t20tk-pl-field">Ativo copiado <select name="choice" data-asset="${a.id}" ${mine ? '' : 'disabled'}>${opt('', '— escolha —', !b.choices[a.id])}${ATIVOS.filter(x => !x.copy && !has(b, x.id) && canTakeAsset(b, x.id).ok).map(x => opt(x.id, x.name, b.choices[a.id] === x.id)).join('')}</select></label>`;
-    return `${sideHead(assetIcon(a), a.name)}<p class="t20tk-cn-lead">${escapeHtml(a.short)}</p>${a.reminder ? note(a.reminder) : ''}${choice}
+    return `${sideHead(assetIcon(a), a.name)}<p class="t20tk-cn-lead">${escapeHtml(a.short)}</p>${a.reminder ? note(a.reminder) : ''}${this.library}${choice}
       ${gm ? button({ icon: 'trash', text: 'Tirar o ativo', tone: 'danger', data: { 'data-action': 'removeAsset', 'data-asset': a.id } }) : ''}`;
   }
 
@@ -267,7 +270,7 @@ export class NegociosApp extends ApplicationV2 {
     const can = !!a && (gm || a.isOwner) && a.type === 'character';
     const first = ATIVOS.filter(x => x.level <= 1 && !x.needs.length);
     const chosen = ativoOf(this.ui.asset);
-    const cards = first.map(x => pickCard({ icon: assetIcon(x), name: x.name, text: x.short, warn: x.homebrew ? 'Homebrew do mestre' : '', selected: x.id === this.ui.asset, data: { 'data-action': 'asset', 'data-asset': x.id } }));
+    const cards = first.map(x => pickCard({ icon: assetIcon(x), img: libraryImg('ativo', x.name), name: x.name, text: x.short, warn: x.homebrew ? 'Homebrew do mestre' : '', selected: x.id === this.ui.asset, data: { 'data-action': 'asset', 'data-asset': x.id } }));
     return {
       title: 'Novo negócio', subtitle: `Tavernas, oficinas, lojas: ativos que ajudam o dono e o grupo, e um rendimento por aventura (${PAGE}).`,
       main: `<section class="t20tk-fab-section">${sectionHead('store', this.draft ? 'Dono' : 'Nome e dono')}<div class="t20tk-loja-grid">${owner}${nameField(this, 'Nome do negócio', 'Ex.: Empório de Armamentos')}</div></section>
@@ -275,7 +278,7 @@ export class NegociosApp extends ApplicationV2 {
           <ol class="t20tk-bz-list">${bases.map(x => cardHTML({ img: x.img, name: x.name, side: `<button type="button" class="t20tk-ui-button" data-action="fromBase" data-base="${x.id}">Virar negócio</button>` })).join('')}</ol></section>` : ''}
         ${sceneHead('star', 'Primeiro ativo', `escolha 1 entre ${first.length}`)}${cardGrid(cards)}`,
       side: `${sideHead('briefcase', 'Para abrir')}
-        ${kvList([{ ico: 'user', label: 'Dono', value: a?.name ?? 'escolha' }, { ico: 'coins', label: 'Custo', value: free ? 'sem custo' : tib(CREATE_COST), tone: 'gold' }, { ico: 'dice', label: 'Teste', value: free ? 'sem teste' : `Ofício ou Nobreza CD ${CREATE_DC}` }, { ico: 'clock', label: 'Tempo', value: '1 mês de trabalho' }, { ico: 'star', label: 'Primeiro ativo', value: chosen?.name ?? 'escolha na lista' }])}
+        ${kvList([{ ico: 'user', label: 'Dono', value: a?.name ?? 'escolha' }, { ico: 'coins', label: 'Custo', value: free ? 'sem custo' : tib(CREATE_COST), tone: 'gold' }, { ico: 'dice', label: 'Teste', value: free ? 'sem teste' : `Ofício ou Nobreza CD ${CREATE_DC}` }, { ico: 'clock', label: 'Tempo', value: '1 mês de trabalho' }, { ico: 'star', label: 'Primeiro ativo', value: chosen?.name ?? 'escolha na lista' }])}${this.library}
         ${this.#walletField('Quem paga')}${this.#testFields()}${this.#freeField()}
         ${free ? '' : note('O dinheiro é gasto mesmo se o teste falhar.', 'warn')}
         <div class="t20tk-cn-foot">${primary({ icon: 'briefcase', text: 'Abrir o negócio', disabled: !can, data: { 'data-action': 'create' } })}</div>`
@@ -303,7 +306,38 @@ export class NegociosApp extends ApplicationV2 {
     if (['free', 'payer', 'skill', 'dedicate'].includes(t.name)) this.render();
   }
 
+  /**
+   * Ativo da Biblioteca solto na janela: escolhe o ativo e, com vitrine livre, pergunta se abre. Sem vaga, ele fica
+   * escolhido para o próximo nível. O item não é copiado: os bônus continuam vindo do Toolkit.
+   */
+  async #onDropItem({ kind, name }) {
+    if (kind !== 'ativo') return false;
+    const warn = text => { ui.notifications.warn(text); return true; };
+    const b = this.business;
+    const a = ATIVOS.find(x => fold(x.name) === fold(name));
+    if (!a) return warn(`${name} não está entre os ativos do Toolkit. O mestre pode cadastrar na janela Homebrew.`);
+    if (!b) {
+      if (a.level > 1 || a.needs.length) return warn(`${a.name} não pode ser o primeiro ativo.`);
+      this.ui.asset = a.id;
+      await this.render();
+      return true;
+    }
+    if (!game.user?.isGM && !game.actors.get(b.ownerId)?.isOwner) return warn('Só o dono escolhe os ativos do negócio.');
+    this.ui.sel = a.id;
+    await this.render();
+    if (has(b, a.id)) return warn(`O negócio já tem ${a.name}.`);
+    const slots = freeSlots(b), up = levelUpCost(b);
+    if (!slots && !up) return warn('Negócio no nível máximo, com todos os ativos escolhidos.');
+    const check = canTakeAsset(b, a.id, { level: slots ? b.level : up.level });
+    if (!check.ok) return warn(`${a.name}: ${check.reason}`);
+    if (!slots) { ui.notifications.info(`${a.name} fica escolhido para o nível ${up.level}. Confira o custo no painel e clique em Subir de nível.`); return true; }
+    const ok = await toolkitDialog().confirm({ window: { title: 'Negócios' }, content: `<p>Abrir ${escapeHtml(a.name)} na vitrine livre de ${escapeHtml(b.name)}?</p>`, rejectClose: false });
+    if (ok) { await this.#run(() => businessOp('addAsset', { id: b.id, asset: a.id })); this.render(); }
+    return true;
+  }
+
   _onFirstRender() {
+    installLibraryDrop(this, found => this.#onDropItem(found));
     this.element.addEventListener('change', ev => this.#onChange(ev));
     let timer = null;
     const refresh = doc => {

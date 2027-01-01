@@ -5,7 +5,8 @@
  */
 import { replaceKeepingPlace } from '../ui/render.js';
 import { onlyIgnored, COMBAT_PATHS } from '../ui/live-refresh.js';
-import { escapeHtml } from '../core/t20.js';
+import { escapeHtml, fold } from '../core/t20.js';
+import { libraryEntry, libraryImg, libraryBlock, installLibraryDrop } from '../core/library-items.js';
 import { toolFrame, onNavigate, onTheme, single, ico } from '../ui/frame.js';
 import { placeHead, importButton, PLACE_ACTIONS, actingFor, ownerField, setActor, openWindow, arrived, draftOf, settleDraft, nameField } from '../lugares/ficha.js';
 import { cardHTML, sectionHead } from '../ui/components.js';
@@ -13,13 +14,13 @@ import { formatTC, toTC, coinsOf, formatCoins } from '../core/wallet.js';
 import { sheetSkills } from '../core/sheet-skills.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
 import {
-  PORTES, TIPOS, COMODOS, MOBILIAS, BUILD_COST, BUILD_DC, BUY_FACTOR, PAGE, SKILL_LABELS, porteOf, tipoOf, comodoOf, mobiliaOf,
-  maxRooms, roomLimit, roomDC, upgradeCost, reformCost, repairCost, canBuildRoom, roomsFor, security, invaderPenalty, residentBenefits,
+  PORTES, TIPOS, TIPOS_ESPECIAIS, MOBILIAS, BUILD_COST, BUILD_DC, BUY_FACTOR, PAGE, SKILL_LABELS, porteOf, tipoOf, comodoOf, comodoByName, mobiliaOf,
+  maxRooms, roomLimit, roomCatalog, buildDCOf, upkeepFor, upgradeCost, reformCost, repairCost, canBuildRoom, roomsFor, security, invaderPenalty, residentBenefits,
   gargoyleLimit, roomCapacity
 } from './bases-rules.js';
 import {
   visibleBases, stateOf, residentIds, isResident, canManage, baseOp, constructBase, buildRoom, upgradeBase, reformBase,
-  buyFurniture, repairRoom, startAdventure, collectIncome
+  buyFurniture, repairRoom, startAdventure, collectIncome, poolOf, priceFor
 } from './bases-actions.js';
 import { cutawayHTML, roomIcon } from './corte.js';
 import { hostedWide } from '../ui/shell-app.js';
@@ -41,6 +42,8 @@ export class BasesApp extends ApplicationV2 {
     position: { width: 980, height: 800 },
     actions: {
       view: BasesApp.#onView,
+      describe: BasesApp.#onDescribe,
+      pool: single(BasesApp.#onPool),
       create: single(BasesApp.#onCreate),
       build: single(BasesApp.#onBuild),
       buy: single(BasesApp.#onBuy),
@@ -69,7 +72,7 @@ export class BasesApp extends ApplicationV2 {
     this.actor = actor;
     this.ui = {
       view: view ?? 'comodos', baseId, draftId, payer: actor ? `actor:${actor.id}` : 'stash', skill: 'nobr', bonus: 0, free: false,
-      name: '', tipo: 'residencia', mode: 'construir', porte: 'min', reformTo: '', nd: '', managed: false, pay: true
+      name: '', tipo: 'residencia', mode: 'construir', porte: 'min', reformTo: '', nd: '', managed: false, pay: true, about: '', poolSpend: 1
     };
     this._hooks = [];
   }
@@ -99,6 +102,7 @@ export class BasesApp extends ApplicationV2 {
     const view = base ? this.ui.view : 'nova';
     const ICO = { comodos: 'home', mobilias: 'package' };
     const tabs = !base ? '' : `<div class="t20tk-gr-tabsrow"><div class="t20tk-es-tabs" role="tablist">${VIEWS.map(([id, label]) => `<button type="button" role="tab" data-action="view" data-view="${id}" aria-pressed="${view === id}">${ico(ICO[id])}${label}${id === 'comodos' && base ? ` <span class="t20tk-count">${stateOf(base).rooms.length}/${maxRooms(stateOf(base))}</span>` : ''}</button>`).join('')}</div><span class="t20tk-gr-tabsfill"></span></div>`;
+    await this.#readLibrary(base);
     const body = view === 'nova' ? this.#renderNew()
       : view === 'mobilias' ? this.#renderFurniture(base)
         : this.#renderRooms(base);
@@ -113,14 +117,46 @@ export class BasesApp extends ApplicationV2 {
       const state = stateOf(base);
       const p = porteOf(state.porte);
       const residents = residentIds(base).map(id => game.actors.get(id)).filter(Boolean);
-      frame.stats = [{ ico: 'home', label: 'Porte', value: p.label }, { ico: 'shield', label: 'Segurança', value: `+${security(state).total}` }, { ico: 'coins', label: 'Manutenção', value: tib(p.upkeep), tone: 'gold' }, { ico: 'package', label: 'Cômodos', value: `${state.rooms.length}/${p.rooms}` }];
+      frame.stats = [{ ico: 'home', label: 'Porte', value: p.label }, { ico: 'shield', label: 'Segurança', value: `+${security(state).total}` }, { ico: 'coins', label: 'Manutenção', value: upkeepFor(state) ? tib(upkeepFor(state)) : 'nenhuma', tone: 'gold' }, { ico: 'package', label: 'Cômodos', value: `${state.rooms.length}/${maxRooms(state)}` }];
       frame.chips = [{ ico: 'users', text: `${residents.length} residente${residents.length === 1 ? '' : 's'}` }, tipoOf(state.tipo) ? { ico: 'star', text: tipoOf(state.tipo).label } : null].filter(Boolean);
-      side = `${view === 'comodos' ? this.#renderRoomSide(base) : ''}${this.#renderResidents(base, residents)}${this.#renderBenefits(base, residents)}`;
+      side = `${this.aboutHtml}${this.#renderPool(base)}${view === 'comodos' ? this.#renderRoomSide(base) : ''}${this.#renderResidents(base, residents)}${this.#renderBenefits(base, residents)}`;
     }
     else side = this.#renderNewSide();
     return toolFrame(frame, side
       ? `<div class="t20tk-gr-split"><div class="t20tk-gr-col">${tabs}${body}</div><aside class="t20tk-gr-side">${side}</aside></div>`
       : `${tabs}${body}`);
+  }
+
+  /**
+   * Texto e imagem da Biblioteca para o painel: a opção aberta no catálogo (`ui.about` = "comodo:forjaria"), o cômodo
+   * escolhido no corte e, na janela Nova base, o tipo.
+   */
+  async #readLibrary(base) {
+    const [kind, id] = this.ui.about.split(':');
+    const about = kind === 'comodo' ? comodoOf(id) : kind === 'mobilia' ? mobiliaOf(id) : null;
+    const block = about ? await libraryBlock(kind, about.name) : '';
+    this.aboutHtml = block ? `<h4 class="t20tk-gr-sidehead">${ico(kind === 'comodo' ? roomIcon(id) : 'package')}${escapeHtml(about.name)}</h4>${block}` : '';
+    const room = base && this.ui.view === 'comodos' ? comodoOf(this.#room(stateOf(base))?.id) : null;
+    this.roomHtml = room && !(block && about === room) ? await libraryBlock('comodo', room.name) : '';
+    this.tipoHtml = base ? '' : await libraryBlock('tipo', tipoOf(this.ui.tipo)?.label);
+  }
+
+  /** O cartão do catálogo abre a descrição quando a opção está na Biblioteca. */
+  #aboutCard(kind, entry) {
+    const key = `${kind}:${entry.id}`;
+    return libraryEntry(kind, entry.name) ? { img: libraryImg(kind, entry.name), action: 'describe', uuid: key, selected: this.ui.about === key } : {};
+  }
+
+  /** Reserva coletiva de PM da Residência Paterfax. */
+  #renderPool(base) {
+    const p = poolOf(base);
+    if (!p) return '';
+    const off = canManage(base) ? '' : 'disabled';
+    return `<h4 class="t20tk-gr-sidehead">${ico('mana')}Reserva de PM</h4>
+      <ul class="t20tk-gr-kv"><li>${ico('mana')}<span>PM da base</span><b>${p.value}/${p.max}</b></li></ul>
+      <label class="t20tk-pl-field">Quantos PM gastar <input type="number" name="poolSpend" min="1" max="${p.value}" step="1" value="${this.ui.poolSpend}"></label>
+      <div class="t20tk-bc-acts"><button type="button" class="t20tk-ui-button" data-action="pool" data-mode="spend" ${p.value ? off : 'disabled'}>${ico('minus')}Gastar</button><button type="button" class="t20tk-ui-button" data-action="pool" data-mode="day" ${p.value < p.max ? off : 'disabled'}>${ico('plus')}Passou 1 dia</button></div>
+      <p class="t20tk-bz-note">Média dos PM máximos dos residentes, +5. Só para quem está na base; aqui só o contador muda, não a ficha.</p>`;
   }
 
   /** Quem paga, qual perícia testa, bônus e "sem custo" do mestre. */
@@ -175,15 +211,15 @@ export class BasesApp extends ApplicationV2 {
     const up = upgradeCost(state);
     const rf = reformCost(state);
     return `<section class="t20tk-fab-section t20tk-ba-actions">${sectionHead('clock', 'Entre aventuras')}
-        <div class="t20tk-ba-action">${up ? `<p><b>Ampliar para ${escapeHtml(up.label)}</b>: ${tib(up.cost)}, CD ${up.dc}, até ${porteOf(up.porte).rooms} cômodos.</p><button type="button" class="t20tk-ui-button" data-action="upgrade"><i class="fa-solid fa-up-right-and-down-left-from-center" inert></i> Ampliar</button>` : '<p>A base já é suprema.</p>'}</div>
-        <div class="t20tk-ba-action"><p><b>Reformar</b> (troca o tipo, a critério do mestre): ${tib(rf.cost)}, CD ${rf.dc}.</p>
+        <div class="t20tk-ba-action">${up ? `<p><b>Ampliar para ${escapeHtml(up.label)}</b>: ${tib(up.cost)}, CD ${up.dc}, até ${tipoOf(state.tipo)?.rooms ?? porteOf(up.porte).rooms} cômodos.</p><button type="button" class="t20tk-ui-button" data-action="upgrade"><i class="fa-solid fa-up-right-and-down-left-from-center" inert></i> Ampliar</button>` : `<p>${t?.fixed ? `${escapeHtml(t.label)} não muda de porte.` : 'A base já é suprema.'}</p>`}</div>
+        ${t?.special ? '' : `<div class="t20tk-ba-action"><p><b>Reformar</b> (troca o tipo, a critério do mestre): ${tib(rf.cost)}, CD ${rf.dc}.</p>
           <label class="t20tk-pl-field">Novo tipo <select name="reformTo">${TIPOS.filter(x => x.id !== t?.id).map(x => opt(x.id, `${x.label} — ${x.short}`, x.id === this.ui.reformTo)).join('')}</select></label>
-          <button type="button" class="t20tk-ui-button" data-action="reform"><i class="fa-solid fa-hammer" inert></i> Reformar</button></div>
+          <button type="button" class="t20tk-ui-button" data-action="reform"><i class="fa-solid fa-hammer" inert></i> Reformar</button></div>`}
         ${t?.id === 'empreendimento' && linkedBusiness(base.id) ? `<div class="t20tk-ba-action"><p><b>Empreendimento</b>: conta como o negócio ${escapeHtml(linkedBusiness(base.id).name)} (nível ${linkedBusiness(base.id).level}); o rendimento sai pela ficha dele.</p></div>` : ''}
         ${t?.id === 'empreendimento' && !linkedBusiness(base.id) ? `<div class="t20tk-ba-action"><p><b>Empreendimento</b>: uma vez por intervalo, um residente testa Inteligência + ${p.rooms} e a base rende o resultado em TO (o dinheiro vai para quem está em "Quem paga").</p>
           <label class="t20tk-bz-check"><input type="checkbox" name="managed" ${this.ui.managed ? 'checked' : ''}> O residente gastou a ação administrando (dobro)</label>
           <button type="button" class="t20tk-ui-button" data-action="income" ${me && isResident(base, me) ? '' : 'disabled'}><i class="fa-solid fa-coins" inert></i> Render</button></div>` : ''}
-        ${game.user?.isGM ? `<div class="t20tk-ba-action"><p><b>Início da aventura</b>: manutenção de ${tib(p.upkeep)}; sem pagar, um cômodo fica danificado. Também rola os PM da Ala dos Criados e lista o que cada um escolhe para a aventura.</p>
+        ${game.user?.isGM ? `<div class="t20tk-ba-action"><p><b>Início da aventura</b>: ${upkeepFor(state) ? `manutenção de ${tib(upkeepFor(state))}; sem pagar, um cômodo fica danificado` : 'sem manutenção'}. Também rola os PM da Ala dos Criados e lista o que cada um escolhe para a aventura.</p>
           <label class="t20tk-bz-check"><input type="checkbox" name="pay" ${this.ui.pay ? 'checked' : ''}> Pagar a manutenção</label>
           <button type="button" class="t20tk-ui-button t20tk-ui-button--primary" data-action="adventure"><i class="fa-solid fa-flag-checkered" inert></i> Começar aventura</button></div>` : ''}
       </section>`;
@@ -205,20 +241,20 @@ export class BasesApp extends ApplicationV2 {
     const residents = residentIds(base).map(id => game.actors.get(id)).filter(Boolean);
     const built = cutawayHTML({
       state, slots: roomLimit(state), residents, picked: this.#room(state)?.uid ?? '',
-      build: manage ? { cost: tib(BUILD_COST), dc: roomDC(state.porte) } : null, repair: r => (manage ? toTC(repairCost(r)) : null)
+      build: manage ? { cost: tib(BUILD_COST), dc: buildDCOf(state) } : null, repair: r => (manage ? toTC(repairCost(r)) : null)
     });
     const full = state.rooms.length >= roomLimit(state);
-    const catalog = `<ol class="t20tk-bz-list">${COMODOS.map(c => {
+    const catalog = `<ol class="t20tk-bz-list">${roomCatalog(state).map(c => {
       const check = canBuildRoom(state, c.id);
       const pre = [c.prereq?.porte ? `base ${porteOf(c.prereq.porte).label.toLowerCase()}+` : '', ...(c.prereq?.rooms ?? []).map(id => comodoOf(id)?.name)].filter(Boolean).join(', ');
       return cardHTML({
-        name: c.name, source: c.homebrew ? 'Homebrew do mestre' : '', status: check.ok ? 'allowed' : 'blocked', meta: `${c.short}${c.homebrew ? ` • ${tib(c.cost)}` : ''}`, sub: [pre ? `Pré-requisito: ${pre}` : '', !check.ok ? check.reason : ''].filter(Boolean).join(' • '),
+        ...this.#aboutCard('comodo', c), name: c.name, source: c.homebrew ? 'Homebrew do mestre' : '', status: check.ok ? 'allowed' : 'blocked', meta: `${c.short}${c.homebrew || c.only ? ` • ${tib(c.cost)}` : ''}`, sub: [pre ? `Pré-requisito: ${pre}` : '', !check.ok ? check.reason : ''].filter(Boolean).join(' • '),
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="build" data-id="${c.id}" ${check.ok ? '' : 'disabled'}><i class="fa-solid fa-trowel-bricks" inert></i> Construir</button>` : ''
       });
     }).join('')}</ol>`;
     return `${built}
       ${manage ? this.#renderWork() : ''}${this.#renderBetween(base)}${this.#renderSecurity(base)}
-      <section class="t20tk-fab-section" data-bases-build>${sectionHead('hammer', 'Construir um cômodo')}<p class="t20tk-bz-note">Cada cômodo: ação entre aventuras, ${tib(BUILD_COST)} e teste com CD ${roomDC(state.porte)} (20 + cômodos que a base pode ter). O dinheiro é gasto mesmo se falhar.${state.extraRooms ? ' Âmago de Escultor: um cômodo acima do limite, e 20% a menos quando quem tem o poder paga.' : ''}${full ? ' A base está cheia: amplie o porte para construir mais.' : ''}</p>${catalog}</section>`;
+      <section class="t20tk-fab-section" data-bases-build>${sectionHead('hammer', 'Construir um cômodo')}<p class="t20tk-bz-note">Cada cômodo: ação entre aventuras, ${tib(BUILD_COST)} e teste com CD ${buildDCOf(state)} (20 + cômodos que a base pode ter). O dinheiro é gasto mesmo se falhar.${state.extraRooms ? ' Âmago de Escultor: um cômodo acima do limite, e 20% a menos quando quem tem o poder paga.' : ''}${full ? ' A base está cheia.' : ''} Também dá para arrastar um cômodo do compêndio para esta janela.</p>${catalog}</section>`;
   }
 
   /** Cômodo aberto no painel: o escolhido no corte, senão o primeiro. */
@@ -231,11 +267,12 @@ export class BasesApp extends ApplicationV2 {
     const c = comodoOf(r.id), manage = canManage(base), gm = !!game.user?.isGM;
     const residents = residentIds(base).map(id => game.actors.get(id)).filter(Boolean);
     const fur = state.furniture.filter(f => f.room === r.uid);
-    const occ = c?.occupants ? `<span class="t20tk-ba-occ" data-occupants="${r.uid}">${Array.from({ length: c.occupants }, (_, i) => `<select name="occ${i}" aria-label="Quem dorme aqui" ${manage ? '' : 'disabled'}><option value="">ninguém dorme aqui</option>${residents.map(a => opt(a.id, a.name, r.occupants[i] === a.id)).join('')}</select>`).join('')}</span>` : '';
+    const occ = c?.occupants && !tipoOf(state.tipo)?.suites ? `<span class="t20tk-ba-occ" data-occupants="${r.uid}">${Array.from({ length: c.occupants }, (_, i) => `<select name="occ${i}" aria-label="Quem dorme aqui" ${manage ? '' : 'disabled'}><option value="">ninguém dorme aqui</option>${residents.map(a => opt(a.id, a.name, r.occupants[i] === a.id)).join('')}</select>`).join('')}</span>` : '';
     const btn = (action, icon, text, extra = '') => `<button type="button" class="t20tk-ui-button${action === 'removeItem' ? ' t20tk-cn-danger' : ''}" data-action="${action}" data-id="${r.uid}" ${extra}>${ico(icon)}${text}</button>`;
     return `<h4 class="t20tk-gr-sidehead">${ico(roomIcon(r.id))}${escapeHtml(r.name)}</h4>
       <ul class="t20tk-gr-kv"><li>${ico('star')}<span>Benefício</span><b>${escapeHtml(r.damaged ? 'danificado' : c?.short ?? 'do mestre')}</b></li>
         <li>${ico('package')}<span>Mobília ${fur.length}/${roomCapacity(r)}</span><b>${escapeHtml(fur.map(f => f.name).join(', ') || 'nenhuma')}</b></li></ul>
+      ${this.roomHtml}
       ${occ}<div class="t20tk-bc-acts">${manage ? `<button type="button" class="t20tk-ui-button" data-action="view" data-view="mobilias">${ico('package')}Mobílias</button>` : ''}${r.damaged && manage ? btn('repair', 'hammer', `Reparar (${tib(repairCost(r))})`) : ''}${gm && !r.damaged ? btn('damage', 'alert', 'Danificar') : ''}${gm ? btn('removeItem', 'trash', 'Demolir') : ''}</div>`;
   }
 
@@ -260,13 +297,13 @@ export class BasesApp extends ApplicationV2 {
     const catalog = `<ol class="t20tk-bz-list">${MOBILIAS.map(m => {
       const rooms = m.outside ? `lado de fora (até ${gargoyleLimit(state)})` : m.where['*'] ? 'qualquer cômodo' : Object.keys(m.where).map(id => comodoOf(id)?.name ?? id).join(', ');
       return cardHTML({
-        name: m.name, source: m.homebrew ? 'Homebrew do mestre' : '', meta: `${m.short} • ${tib(m.price)}`, sub: `Onde: ${rooms}`, status: m.outside && !gargoyleLimit(state) ? 'blocked' : 'allowed',
+        ...this.#aboutCard('mobilia', m), name: m.name, source: m.homebrew ? 'Homebrew do mestre' : '', meta: `${m.short} • ${tib(m.price)}`, sub: `Onde: ${rooms}`, status: m.outside && !gargoyleLimit(state) ? 'blocked' : 'allowed',
         side: manage ? `<button type="button" class="t20tk-ui-button" data-action="buy" data-id="${m.id}"><i class="fa-solid fa-cart-shopping" inert></i> Comprar</button>` : ''
       });
     }).join('')}</ol>`;
     return `<section class="t20tk-fab-section">${sectionHead('package', 'Na base', state.furniture.length)}${owned}</section>
       ${manage ? this.#renderWork({ test: false }) : ''}
-      <section class="t20tk-fab-section">${sectionHead('store', 'Comprar mobília')}<p class="t20tk-bz-note">Mobílias são itens comuns: compradas, fabricadas (equipamento de aventura) ou achadas como tesouro. Uma por cômodo (a sala de estar aceita três); o efeito depende do cômodo. Achou ou fabricou? O mestre marca "sem custo".</p>${catalog}</section>`;
+      <section class="t20tk-fab-section">${sectionHead('store', 'Comprar mobília')}<p class="t20tk-bz-note">Mobílias são itens comuns: compradas, fabricadas (equipamento de aventura) ou achadas como tesouro. Uma por cômodo (a sala de estar aceita três); o efeito depende do cômodo. Achou ou fabricou? O mestre marca "sem custo". Também dá para arrastar uma mobília do compêndio para esta janela.</p>${catalog}</section>`;
   }
 
   #renderNew() {
@@ -274,6 +311,8 @@ export class BasesApp extends ApplicationV2 {
     const a = this.actor;
     const modes = [['construir', `Construir (${tib(BUILD_COST)}, Nobreza CD ${BUILD_DC}, base mínima)`], ['comprar', `Comprar pronta (${BUY_FACTOR} × o custo)`], ...(gm ? [['receber', 'Recompensa do mestre (sem custo)']] : [])];
     if (!modes.some(([v]) => v === this.ui.mode)) this.ui.mode = 'construir';
+    const special = tipoOf(this.ui.tipo)?.special ? tipoOf(this.ui.tipo) : null;
+    if (special) this.ui.mode = gm ? 'receber' : 'construir';
     const porte = porteOf(this.ui.porte);
     const cost = this.ui.mode === 'construir' ? BUILD_COST : this.ui.mode === 'comprar' ? porte.cost * BUY_FACTOR : 0;
     const table = `<table class="t20tk-gr-table t20tk-ba-table"><thead><tr><th>Porte</th><th>Custo</th><th>Manutenção</th><th>Cômodos</th><th>Exemplos</th></tr></thead><tbody>${PORTES.map(p => `<tr><th scope="row">${p.label}</th><td>${tib(p.cost)}</td><td>${tib(p.upkeep)}</td><td>${p.rooms}</td><td>${escapeHtml(p.examples)}</td></tr>`).join('')}</tbody></table>`;
@@ -282,9 +321,9 @@ export class BasesApp extends ApplicationV2 {
       <div class="t20tk-loja-grid">
         ${nameField(this, 'Nome', 'Ex.: Torre do Vigia')}
         ${ownerField(this, 'Residente', { none: gm ? 'ninguém por enquanto' : '' })}
-        <label class="t20tk-pl-field">Tipo <select name="tipo">${TIPOS.map(t => opt(t.id, `${t.label} — ${t.short}`, t.id === this.ui.tipo)).join('')}</select></label>
-        <label class="t20tk-pl-field">Como <select name="mode">${modes.map(([v, l]) => opt(v, l, v === this.ui.mode)).join('')}</select></label>
-        ${this.ui.mode === 'construir' ? '' : `<label class="t20tk-pl-field">Porte <select name="porte">${PORTES.map(p => opt(p.id, p.label, p.id === this.ui.porte)).join('')}</select></label>`}
+        <label class="t20tk-pl-field">Tipo <select name="tipo">${TIPOS.map(t => opt(t.id, `${t.label} — ${t.short}`, t.id === this.ui.tipo)).join('')}${gm ? `<optgroup label="Bases de aventura (mestre)">${TIPOS_ESPECIAIS.map(t => opt(t.id, `${t.label} — ${t.short}`, t.id === this.ui.tipo)).join('')}</optgroup>` : ''}</select></label>
+        <label class="t20tk-pl-field">Como <select name="mode">${modes.filter(([v]) => !special || v === 'receber').map(([v, l]) => opt(v, l, v === this.ui.mode)).join('')}</select></label>
+        ${this.ui.mode === 'construir' || special ? '' : `<label class="t20tk-pl-field">Porte <select name="porte">${PORTES.map(p => opt(p.id, p.label, p.id === this.ui.porte)).join('')}</select></label>`}
       </div>
       <p class="t20tk-bz-note">${escapeHtml(tipoOf(this.ui.tipo)?.note ?? tipoOf(this.ui.tipo)?.reminder ?? '')} Custo: ${cost ? tib(cost) : 'nenhum'}${this.ui.mode === 'construir' ? ' (gasto mesmo se falhar; outros personagens podem ajudar no teste)' : ''}. ${a ? `${escapeHtml(a.name)} entra como residente.` : ''}</p>
     </section>
@@ -295,20 +334,22 @@ export class BasesApp extends ApplicationV2 {
 
   /** Coluna lateral de quem ainda não tem base: o que a escolha atual custa e pede. */
   #renderNewSide() {
-    const porte = porteOf(this.ui.mode === 'construir' ? 'min' : this.ui.porte);
-    const cost = this.ui.mode === 'construir' ? BUILD_COST : this.ui.mode === 'comprar' ? porte.cost * BUY_FACTOR : 0;
     const t = tipoOf(this.ui.tipo);
+    const porte = porteOf(t?.porte ?? (this.ui.mode === 'construir' ? 'min' : this.ui.porte));
+    const upkeep = t?.upkeep ?? porte.upkeep;
+    const cost = this.ui.mode === 'construir' ? BUILD_COST : this.ui.mode === 'comprar' ? porte.cost * BUY_FACTOR : 0;
     const kv = [
       ['coins', 'Custo', cost ? tib(cost) : 'nenhum', 'gold'],
       ['dice', 'Teste', this.ui.mode === 'construir' ? `Nobreza CD ${BUILD_DC}` : 'nenhum'],
       ['home', 'Porte', porte.label],
-      ['clock', 'Manutenção', `${tib(porte.upkeep)} por aventura`],
-      ['package', 'Cômodos', String(porte.rooms)]
+      ['clock', 'Manutenção', upkeep ? `${tib(upkeep)} por aventura` : 'nenhuma'],
+      ['package', 'Cômodos', String(t?.rooms ?? porte.rooms)],
+      ...(t?.special ? [['shield', 'Segurança', `+${t.securityBase}`]] : [])
     ];
     return `<h4 class="t20tk-gr-sidehead">${ico('castle')}Resumo</h4>
       <ul class="t20tk-gr-kv">${kv.map(([i, l, v, tone]) => `<li>${ico(i)}<span>${l}</span><b${tone ? ` data-tone="${tone}"` : ''}>${escapeHtml(v)}</b></li>`).join('')}</ul>
-      ${t ? `<p class="t20tk-gr-callout">${ico('star')}${escapeHtml(t.label)}: ${escapeHtml(t.short)}</p>` : ''}
-      <p class="t20tk-bz-note">Construir faz uma base mínima; para começar maior, compre pronta (${BUY_FACTOR} × o custo da tabela) ou amplie depois.</p>`;
+      ${t ? `<p class="t20tk-gr-callout">${ico('star')}${escapeHtml(t.label)}: ${escapeHtml(t.short)}</p>` : ''}${t?.start ? `<p class="t20tk-bz-note">Já vem com: ${escapeHtml([...new Set(t.start)].map(id => `${comodoOf(id).name}${t.start.filter(x => x === id).length > 1 ? ' (2)' : ''}`).join(', '))}.</p>` : ''}${this.tipoHtml}
+      ${t?.special ? '' : `<p class="t20tk-bz-note">Construir faz uma base mínima; para começar maior, compre pronta (${BUY_FACTOR} × o custo da tabela) ou amplie depois.</p>`}`;
   }
 
   _replaceHTML(result, content) { replaceKeepingPlace(content, result); }
@@ -348,11 +389,61 @@ export class BasesApp extends ApplicationV2 {
     if (name === 'rename') { if (t.value.trim()) await this.#run(() => this.place.update({ name: t.value.trim() })); return this.render(); }
     if (t.type === 'checkbox') this.ui[name] = t.checked;
     else if (name === 'bonus') this.ui.bonus = Math.floor(Number(t.value) || 0);
+    else if (name === 'poolSpend') this.ui.poolSpend = Math.max(1, Math.floor(Number(t.value) || 1));
     else this.ui[name] = t.value;
     if (['mode', 'porte', 'tipo', 'nd', 'free', 'payer', 'skill'].includes(name)) this.render();
   }
 
+  /** Item da Biblioteca solto na janela: abre a opção e pergunta antes de gastar. O item não é copiado com os efeitos. */
+  async #onDropItem({ kind, name }) {
+    const warn = text => { ui.notifications.warn(text); return true; };
+    const gm = !!game.user?.isGM, base = this.base;
+    const tipo = kind === 'tipo' ? tipoOf(name) : null;
+    if (!base) {
+      if (!tipo) return ['comodo', 'mobilia'].includes(kind) ? warn('Crie a base primeiro; depois solte o item na ficha dela.') : false;
+      if (tipo.special && !gm) return warn(`Só o mestre entrega a base ${tipo.label}.`);
+      Object.assign(this.ui, { tipo: tipo.id, ...(tipo.special ? { mode: 'receber' } : {}) });
+      await this.render();
+      return true;
+    }
+    if (!['tipo', 'comodo', 'mobilia'].includes(kind)) return false;
+    if (!canManage(base)) return warn('Só residentes e o mestre mexem nesta base.');
+    const { free, payer } = this.#work, state = stateOf(base);
+    const ask = text => toolkitDialog().confirm({ window: { title: 'Bases' }, content: `<p>${escapeHtml(text)}</p>`, rejectClose: false });
+    const who = `${sheetSkills(this.actor ?? {}).find(s => s.key === this.ui.skill)?.label ?? 'Nobreza'}`;
+    const price = (cost, dc) => (free ? 'Sem custo nem teste.' : `Custa ${tib(cost)} (${payer.kind === 'stash' ? 'estoque do grupo' : game.actors.get(payer.id)?.name ?? 'quem paga'})${dc ? `, com ${who} CD ${dc}. Se o teste falhar, o dinheiro é gasto mesmo assim` : ''}.`);
+    if (kind === 'tipo') {
+      if (!tipo) return false;
+      if (tipo.special || tipoOf(state.tipo)?.special) return warn('Bases de aventura não entram em reforma. Solte na janela Nova base.');
+      if (tipo.id === state.tipo) return warn(`A base já é ${tipo.label}.`);
+      const rf = reformCost(state);
+      this.ui.reformTo = tipo.id;
+      if (await ask(`Reformar ${base.name} para ${tipo.label}? ${price(rf.cost, rf.dc)}`)) await this.#run(() => reformBase({ ...this.#work, base, tipo: tipo.id }));
+      this.render();
+      return true;
+    }
+    if (kind === 'comodo') {
+      const c = comodoByName(name);
+      if (!c) return warn(`${name} não está entre os cômodos do Toolkit. O mestre pode cadastrar na janela Homebrew.`);
+      Object.assign(this.ui, { view: 'comodos', about: `comodo:${c.id}` });
+      await this.render();
+      const check = canBuildRoom(state, c.id);
+      if (!check.ok) return warn(`${c.name}: ${check.reason}`);
+      if (await ask(`Construir ${c.name} em ${base.name}? ${price(priceFor(payer, c.cost), buildDCOf(state))}`)) await this.#run(() => buildRoom({ ...this.#work, base, comodo: c.id }));
+      this.render();
+      return true;
+    }
+    const m = MOBILIAS.find(x => fold(x.name) === fold(name));
+    if (!m) return warn(`${name} não está entre as mobílias do Toolkit. O mestre pode cadastrar na janela Homebrew.`);
+    Object.assign(this.ui, { view: 'mobilias', about: `mobilia:${m.id}` });
+    await this.render();
+    if (await ask(`Comprar ${m.name} para ${base.name}? ${price(priceFor(payer, m.price))}`)) await this.#buy(m);
+    this.render();
+    return true;
+  }
+
   _onFirstRender() {
+    installLibraryDrop(this, found => this.#onDropItem(found));
     this.element.addEventListener('change', ev => this.#onChange(ev));
     const relevant = doc => {
       const actor = doc?.documentName === 'Actor' ? doc : doc?.parent?.documentName === 'Actor' ? doc.parent : null;
@@ -397,14 +488,25 @@ export class BasesApp extends ApplicationV2 {
     this.render();
   }
 
+  #buy(m) {
+    const room = m.outside && gargoyleLimit(stateOf(this.base)) ? 'exterior' : null;
+    return this.#run(() => buyFurniture({ ...this.#work, base: this.base, mobilia: m.id, room }));
+  }
+
   static async #onBuy(event, target) {
     target.disabled = true;
-    const m = mobiliaOf(target.dataset.id);
-    const state = stateOf(this.base);
-    const room = m?.outside ? 'exterior' : null;
-    await this.#run(() => buyFurniture({ ...this.#work, base: this.base, mobilia: target.dataset.id, room: room && gargoyleLimit(state) ? room : null }));
+    await this.#buy(mobiliaOf(target.dataset.id));
     this.render();
   }
+
+  static async #onPool(event, target) {
+    target.disabled = true;
+    await this.#run(() => baseOp('pool', { baseId: this.base.id, spend: target.dataset.mode === 'day' ? -1 : this.ui.poolSpend }));
+    this.render();
+  }
+
+  /** Cartão do catálogo: abre (ou fecha) a descrição da Biblioteca no painel. */
+  static #onDescribe(event, target) { this.ui.about = this.ui.about === target.dataset.uuid ? '' : target.dataset.uuid; this.render(); }
 
   static async #onUpgrade(event, target) {
     target.disabled = true;

@@ -38,7 +38,7 @@ export function linksOf(actor) {
     homebrew: { ativos: hb([...(f.negocio.assets ?? []), ...Object.values(f.negocio.choices ?? {})]) }
   };
   if (kind === 'dominio') return {
-    pessoas: uniq([f.dominio.regentId, ...Object.values(f.dominio.assign ?? {})]), bases: [], homebrew: { construcoes: hb(f.dominio.buildings ?? []) }
+    pessoas: uniq([f.dominio.regentId, ...(f.dominio.council ?? []), ...Object.values(f.dominio.assign ?? {})]), bases: [], homebrew: { construcoes: hb(f.dominio.buildings ?? []) }
   };
   return { pessoas: [], bases: [], homebrew: {} };
 }
@@ -73,7 +73,7 @@ async function relink(actor, map) {
     await actor.update({ [`flags.${F}.==negocio`]: { ...b, ownerId: to(b.ownerId), away: set(b.away ?? []), baseId: to(b.baseId) } });
   } else {
     const d = f.dominio;
-    await actor.update({ [`flags.${F}.==dominio`]: { ...d, regentId: to(d.regentId), assign: Object.fromEntries(Object.entries(d.assign ?? {}).map(([k, id]) => [k, to(id)])) } });
+    await actor.update({ [`flags.${F}.==dominio`]: { ...d, regentId: to(d.regentId), council: set(d.council ?? []), assign: Object.fromEntries(Object.entries(d.assign ?? {}).map(([k, id]) => [k, to(id)])) } });
   }
 }
 

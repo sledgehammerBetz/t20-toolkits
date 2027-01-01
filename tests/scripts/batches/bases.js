@@ -320,6 +320,49 @@ export function basesBatch(context) {
       assert.lengthOf(RR.waitingRolls(), 0);
     });
 
+    it('bases de aventura: Torre dos Libertadores e Residência Paterfax', async () => {
+      await rejects(A.runOp('create', { name: '[Teste] T', tipo: 'torre-dos-libertadores', mode: 'construir', residents: [nobre.id] }), /recompensa/);
+      const pv = Number(guerreira.system.attributes.pv.max), defesa = Number(guerreira.system.attributes.defesa.value);
+      const t = game.actors.get((await A.runOp('create', { name: '[Teste] Torre', tipo: 'torre-dos-libertadores', mode: 'receber', residents: [nobre.id, guerreira.id] })).baseId);
+      const state = A.stateOf(t);
+      assert.deepEqual(state.rooms.map(r => r.id).sort(), ['cristal-dimensional', 'quarto-adicional', 'runa-de-levitacao', 'suite']);
+      assert.equal(R.maxRooms(state), 16);
+      assert.equal(R.upkeepFor(state), 800);
+      assert.equal(R.security(state).total, 17);
+      assert.isNull(R.upgradeCost(state));
+      await waitFor(() => Number(guerreira.system.attributes.pv.max) === pv + 3, { what: 'a suíte para todos' });
+      assert.equal(Number(guerreira.system.attributes.defesa.value), defesa, 'o +5 só vale dentro da torre: é lembrete');
+      await rejects(A.runOp('reform', { baseId: t.id, tipo: 'movel', success: true, free: true }), /especial/);
+      assert.match((await A.runOp('buildRoom', { baseId: t.id, comodo: 'quarto-adicional', free: true })).name, /2$/);
+      await t.delete();
+      await waitFor(() => Number(guerreira.system.attributes.pv.max) === pv, { what: 'a suíte sair' });
+      const p = game.actors.get((await A.runOp('create', { name: '[Teste] Paterfax', tipo: 'residencia-paterfax', mode: 'receber', residents: [nobre.id, guerreira.id] })).baseId);
+      assert.equal(R.upkeepFor(A.stateOf(p)), 0);
+      assert.match(R.canBuildRoom(A.stateOf(p), 'runa-de-levitacao').reason, /Torre/);
+      const max = Math.floor((Number(nobre.system.attributes.pm.max) + Number(guerreira.system.attributes.pm.max)) / 2) + 5;
+      assert.deepEqual(A.poolOf(p), { max, value: max });
+      await A.runOp('pool', { baseId: p.id, spend: 3 });
+      assert.equal(A.poolOf(p).value, max - 3);
+      await A.runOp('pool', { baseId: p.id, spend: -1 });
+      assert.equal(A.poolOf(p).value, max - 2);
+      await rejects(A.runOp('pool', { baseId: p.id, spend: 99 }), /só/);
+      await p.delete();
+    });
+
+    it('cômodo solto na ficha do sistema perde os efeitos que o Toolkit já dá, e guarda os de uso', async () => {
+      const r = await A.runOp('create', { name: '[Teste] Solta', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
+      const base = game.actors.get(r.baseId);
+      const conh = skill(nobre, 'conh');
+      const [room] = await base.createEmbeddedDocuments('Item', [{ name: 'Biblioteca', type: 'comodo', effects: [
+        { name: 'Passivo', changes: [{ key: 'system.pericias.conh.bonus', mode: 2, value: '1' }] },
+        { name: 'De uso', disabled: true, changes: [{ key: 'roll', mode: 2, value: '2' }], flags: { tormenta20: { onuse: true } } }
+      ] }]);
+      await waitFor(() => base.items.get(room.id).effects.size === 1, { what: 'o efeito repetido sair' });
+      assert.equal([...base.items.get(room.id).effects][0].name, 'De uso');
+      await waitFor(() => skill(nobre, 'conh') === conh + 1, { what: '+1 uma vez só' });
+      await base.delete();
+    });
+
     it('janela: cômodos com residentes e efeitos, mobílias e, à parte, nova base', async () => {
       const r = await A.runOp('create', { name: '[Teste] Janela', tipo: 'residencia', porte: 'bas', mode: 'receber', residents: [nobre.id] });
       const app = await openApp(() => game.t20Toolkit.bases.open({ actor: nobre, baseId: r.baseId }), { selector: '.t20tk-bases' });

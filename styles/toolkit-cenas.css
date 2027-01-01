@@ -42,6 +42,7 @@
 .t20tk-shell.t20tk-cn button.t20tk-cn-card[aria-pressed="true"] { --t20-text-secondary: var(--t20-text-primary); border-color: var(--t20-accent); background: var(--t20-bg-selected); box-shadow: inset 0 0 0 1px var(--t20-accent); }
 .t20tk-cn .t20tk-cn-card-top { display: flex; align-items: center; gap: var(--t20-space-3); min-width: 0; }
 .t20tk-cn .t20tk-cn-card-top .t20tk-ico { flex: 0 0 auto; width: calc(16px * var(--t20tk-ui-scale, 1)); height: calc(16px * var(--t20tk-ui-scale, 1)); color: var(--t20-accent); }
+.t20tk-cn .t20tk-cn-card-top img { flex: 0 0 auto; width: calc(28px * var(--t20tk-ui-scale, 1)); height: calc(28px * var(--t20tk-ui-scale, 1)); border: 0; border-radius: var(--t20-radius-s); object-fit: cover; }
 .t20tk-cn .t20tk-cn-card-top b { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
 .t20tk-cn .t20tk-cn-card-top em { flex: 0 0 auto; font-size: var(--t20-fs-xs); font-style: normal; font-weight: 700; white-space: nowrap; }
 .t20tk-cn .t20tk-cn-card-text { display: flex; justify-content: space-between; gap: var(--t20-space-3); color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); }
@@ -567,6 +568,9 @@
 .t20tk-shell .t20tk-aj-row.is-wide .t20tk-aj-ctl > * { width: 100%; max-width: none; }
 .t20tk-shell.t20tk-bz .t20tk-aj-ctl :is(input[type="text"], select) { width: 210px; max-width: 100%; height: 34px; margin: 0; }
 .t20tk-shell.t20tk-bz .t20tk-aj-row.is-wide .t20tk-aj-ctl :is(input[type="text"], textarea) { width: 100%; }
+/* No painel lateral não cabem nome e lista na mesma linha. */
+.t20tk-shell .t20tk-gr-side .t20tk-aj-row:has(select) .t20tk-aj-ctl { grid-column: 2 / -1; justify-content: stretch; }
+.t20tk-shell.t20tk-bz .t20tk-gr-side .t20tk-aj-ctl select { width: 100%; }
 .t20tk-shell.t20tk-bz .t20tk-aj-ctl textarea { min-height: 90px; margin: 0; padding: var(--t20-space-3); font-size: var(--t20-fs-sm); resize: vertical; }
 .t20tk-shell .t20tk-aj-unit { display: inline-flex; align-items: center; gap: var(--t20-space-3); color: var(--t20-text-secondary); font-size: var(--t20-fs-sm); white-space: nowrap; }
 .t20tk-shell.t20tk-bz .t20tk-aj-unit input[type="number"] { width: 76px; height: 34px; margin: 0; font-size: var(--t20-fs-lg); font-weight: 700; text-align: center; }
@@ -805,3 +809,12 @@
   .t20tk-rx .t20tk-rx-rule:not(:has(.t20tk-rx-switch)) { grid-template-columns: minmax(0, 1fr); }
   .t20tk-rx .t20tk-rx-rule:not(:has(.t20tk-rx-switch)) .t20tk-rx-ctl { justify-content: flex-start; }
 }
+
+/* Opção vinda da Biblioteca de Arton: imagem e texto do livro no painel, e a janela acesa enquanto um item passa por cima. */
+.t20tk-lib { display: flex; flex-direction: column; gap: var(--t20-space-3); padding: var(--t20-space-4); border-radius: var(--t20-radius); background: var(--t20-bg-window); color: var(--t20-text-secondary); font-size: var(--t20-fs-xs); line-height: 1.45; }
+.t20tk-lib > img { width: calc(64px * var(--t20tk-ui-scale, 1)); height: calc(64px * var(--t20tk-ui-scale, 1)); border: 0; border-radius: var(--t20-radius); object-fit: cover; }
+.t20tk-lib p { margin: 0 0 var(--t20-space-3); text-align: left !important; }
+.t20tk-lib p:last-child { margin-bottom: 0; }
+.t20tk-lib strong { color: var(--t20-text-primary); }
+.t20tk-app.t20tk-lib-over .t20tk-shell { outline: 2px dashed var(--t20-accent); outline-offset: -4px; }
+.t20tk-cn .t20tk-dm-lot.is-unique .t20tk-dm-roof { background: var(--t20-gold); }
