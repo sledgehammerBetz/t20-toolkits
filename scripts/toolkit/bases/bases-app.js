@@ -154,7 +154,8 @@ export class BasesApp extends ApplicationV2 {
     const off = canManage(base) ? '' : 'disabled';
     return `<h4 class="t20tk-gr-sidehead">${ico('mana')}Reserva de PM</h4>
       <ul class="t20tk-gr-kv"><li>${ico('mana')}<span>PM da base</span><b>${p.value}/${p.max}</b></li></ul>
-      <div class="t20tk-bc-acts"><label class="t20tk-pl-field">Gastar <input type="number" name="poolSpend" min="1" max="${p.value}" step="1" value="${this.ui.poolSpend}"></label><button type="button" class="t20tk-ui-button" data-action="pool" data-mode="spend" ${p.value ? off : 'disabled'}>${ico('minus')}Gastar</button><button type="button" class="t20tk-ui-button" data-action="pool" data-mode="day" ${p.value < p.max ? off : 'disabled'}>${ico('plus')}Passou 1 dia</button></div>
+      <label class="t20tk-pl-field">Quantos PM gastar <input type="number" name="poolSpend" min="1" max="${p.value}" step="1" value="${this.ui.poolSpend}"></label>
+      <div class="t20tk-bc-acts"><button type="button" class="t20tk-ui-button" data-action="pool" data-mode="spend" ${p.value ? off : 'disabled'}>${ico('minus')}Gastar</button><button type="button" class="t20tk-ui-button" data-action="pool" data-mode="day" ${p.value < p.max ? off : 'disabled'}>${ico('plus')}Passou 1 dia</button></div>
       <p class="t20tk-bz-note">Média dos PM máximos dos residentes, +5. Só para quem está na base; aqui só o contador muda, não a ficha.</p>`;
   }
 
