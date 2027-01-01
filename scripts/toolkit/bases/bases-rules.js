@@ -14,6 +14,8 @@
  * - Cômodos (p. 246–249, Tabela 3-7): ação, T$ 1.000, Nobreza CD 20 + cômodos que a base pode ter.
  * - Mobílias (p. 250–251, Tabela 3-8): compradas como itens; uma por cômodo (a sala de estar aceita três);
  *   o efeito depende do cômodo onde está. Gárgula fica do lado de fora: uma por porte acima de básico.
+ * - Bases especiais de aventura: Torre dos Libertadores (Dragão Brasil #211, p. 69–75) e Residência Paterfax (Fim dos
+ *   Tempos, Arco 2, p. 44; reserva de PM no Arco 1, p. 61). Ver TIPOS_ESPECIAIS e COMODOS_ESPECIAIS.
  * - Benefícios da base somam entre si, mas não com os de outras estruturas (dádivas, domínios, negócios).
  *
  * Os benefícios que mexem na ficha viram mudanças de efeito ativo (chaves conferidas nos compêndios do sistema
@@ -76,8 +78,23 @@ export const TIPOS = Object.freeze([
     reminder: 'Uma vez por aventura, cada residente pode receber os benefícios de um prato especial (Tormenta20, p. 162).' }
 ].map(Object.freeze));
 
+/**
+ * Bases que uma aventura entrega prontas: só o mestre dá, e não há reforma para esses tipos nem a partir deles.
+ * `rooms`, `upkeep`: no lugar dos números do porte; `security`: segurança base da ficha; `start`: cômodos que já vêm;
+ * `fixed`: não muda de porte; `suites`: as suítes valem para todos os residentes; `pool`: reserva coletiva de PM
+ * (média dos PM máximos dos residentes, com este bônus).
+ */
+export const TIPOS_ESPECIAIS = Object.freeze([
+  { id: 'torre-dos-libertadores', label: 'Torre dos Libertadores', short: 'Castelo mágico dado por Valkaria', source: 'Dragão Brasil #211, p. 69–75', porte: 'gra', rooms: 16, upkeep: 800, securityBase: 17, fixed: true, suites: true,
+    start: ['suite', 'quarto-adicional', 'cristal-dimensional', 'runa-de-levitacao'],
+    reminder: 'Dentro da torre, os personagens recebem +5 na Defesa e em testes de resistência.' },
+  { id: 'residencia-paterfax', label: 'Residência Paterfax', short: 'Mansão senciente com PM próprios', source: 'Fim dos Tempos, Arco 2, p. 44', porte: 'bas', upkeep: 0, securityBase: 6, pool: 5,
+    start: ['biblioteca', 'memorial', 'suite', 'suite'],
+    reminder: 'Na base, todos podem gastar os PM da reserva coletiva. Ela recupera 1 PM por dia.' }
+].map(t => Object.freeze({ special: true, changes: [], ...t })));
+
 /** Tipo pelo id ou pelo texto de `system.tipo` (o sistema guarda texto livre). */
-export const tipoOf = value => TIPOS.find(t => t.id === value || fold(t.label) === fold(value)) ?? null;
+export const tipoOf = value => [...TIPOS, ...TIPOS_ESPECIAIS].find(t => t.id === value || fold(t.label) === fold(value)) ?? null;
 
 /* ---------- cômodos (Tabela 3-7) ---------- */
 
@@ -147,9 +164,16 @@ export const COMODOS = [
   { id: 'vergel', name: 'Vergel', short: '+1 em Sobrevivência', changes: [SKILL('sobr')] }
 ].map(r => Object.freeze({ cost: BUILD_COST, furniture: 1, changes: [], security: 0, ...r }));
 
-export const comodoOf = id => COMODOS.find(c => c.id === id) ?? null;
+/** Cômodos que só a base especial `only` tem. */
+export const COMODOS_ESPECIAIS = Object.freeze([
+  { id: 'quarto-adicional', name: 'Quarto Adicional', short: 'Acomoda mais 4 personagens', cost: 500, repeat: true, reminder: 'Aumenta a capacidade da base em +4 personagens.' },
+  { id: 'cristal-dimensional', name: 'Cristal Dimensional', short: 'A torre se teletransporta', cost: 0, reminder: 'A torre pode se teletransportar para outro lugar desocupado e simular Viagem Planar sem componentes materiais. Via segura para Cande’ssah.' },
+  { id: 'runa-de-levitacao', name: 'Runa de Levitação', short: 'A torre voa (36m)', cost: 0, reminder: 'Deslocamento de voo 36m, com um personagem de piloto (Pilotagem).' }
+].map(r => Object.freeze({ only: 'torre-dos-libertadores', furniture: 1, changes: [], security: 0, ...r })));
+
+export const comodoOf = id => COMODOS.find(c => c.id === id) ?? COMODOS_ESPECIAIS.find(c => c.id === id) ?? null;
 /** Cômodo do catálogo pelo nome do item (sem o número das suítes repetidas: "Suíte 2"). */
-export const comodoByName = name => COMODOS.find(c => fold(c.name) === fold(String(name ?? '').replace(/\s+\d+$/, ''))) ?? null;
+export const comodoByName = name => [...COMODOS, ...COMODOS_ESPECIAIS].find(c => fold(c.name) === fold(String(name ?? '').replace(/\s+\d+$/, ''))) ?? null;
 
 /* ---------- mobílias (Tabela 3-8) ---------- */
 
@@ -233,7 +257,17 @@ export function baseState({ porte = 'min', tipo = '', securityBase = 0, rooms = 
   };
 }
 
-export const maxRooms = state => porteOf(state.porte).rooms;
+export const maxRooms = state => tipoOf(state.tipo)?.rooms ?? porteOf(state.porte).rooms;
+/** Manutenção por aventura, em T$. */
+export const upkeepFor = state => tipoOf(state.tipo)?.upkeep ?? porteOf(state.porte).upkeep;
+/** Cômodos que esta base pode erguer: os do livro, os do mestre e os exclusivos do tipo dela. */
+export const roomCatalog = state => [...COMODOS, ...COMODOS_ESPECIAIS.filter(c => c.only === state.tipo)];
+/** Reserva coletiva de PM (Residência Paterfax): média dos PM máximos mais o bônus; null se a base não tem. */
+export function manaPool(state, maxPMs = []) {
+  const bonus = tipoOf(state.tipo)?.pool;
+  if (bonus === undefined) return null;
+  return maxPMs.length ? Math.floor(maxPMs.reduce((s, v) => s + (Number(v) || 0), 0) / maxPMs.length) + bonus : 0;
+}
 /** Limite para construir: o do porte, mais o aposento extra de Âmago de Escultor (Guia de Deuses Menores p. 22). */
 export const roomLimit = state => maxRooms(state) + (state.extraRooms ?? 0);
 /** Âmago de Escultor: quem paga com o poder gasta 20% a menos em aposentos e mobílias. */
@@ -247,9 +281,11 @@ export const gargoyleLimit = state => Math.max(0, porteRank(state.porte) - porte
 
 /** CD para construir cômodos ou subir de porte (20 + cômodos do porte). */
 export const roomDC = porteId => BUILD_DC + porteOf(porteId).rooms;
+/** A mesma CD para uma base que já existe (a Torre dos Libertadores tem mais cômodos que o porte dela). */
+export const buildDCOf = state => BUILD_DC + maxRooms(state);
 /** Custo e CD para subir de porte (diferença de preço, CD do novo porte). */
 export function upgradeCost(state) {
-  const next = nextPorte(state.porte);
+  const next = tipoOf(state.tipo)?.fixed ? null : nextPorte(state.porte);
   if (!next) return null;
   return { porte: next.id, label: next.label, cost: next.cost - porteOf(state.porte).cost, dc: roomDC(next.id) };
 }
@@ -262,7 +298,8 @@ export const repairCost = room => (comodoOf(room?.id)?.cost ?? BUILD_COST) / 2;
 export function canBuildRoom(state, id) {
   const c = comodoOf(id);
   if (!c) return { ok: false, reason: 'Cômodo desconhecido.' };
-  if (roomCount(state) >= roomLimit(state)) return { ok: false, reason: `A base ${porteOf(state.porte).label.toLowerCase()} já tem ${roomLimit(state)} cômodo(s); aumente o porte.` };
+  if (c.only && c.only !== state.tipo) return { ok: false, reason: `Exclusivo da ${tipoOf(c.only).label}.` };
+  if (roomCount(state) >= roomLimit(state)) return { ok: false, reason: `A base já tem ${roomLimit(state)} cômodo(s)${upgradeCost(state) ? '; aumente o porte' : ''}.` };
   if (!c.repeat && hasRoom(state, id)) return { ok: false, reason: `A base já tem ${c.name}.` };
   if (c.prereq?.porte && porteRank(state.porte) < porteRank(c.prereq.porte)) return { ok: false, reason: `Precisa de base ${porteOf(c.prereq.porte).label.toLowerCase()} ou melhor.` };
   const missing = (c.prereq?.rooms ?? []).filter(r => !hasRoom(state, r)).map(r => comodoOf(r)?.name ?? r);
@@ -338,7 +375,7 @@ export function residentBenefits(state, actorId) {
     if (r.damaged) continue;
     const c = comodoOf(r.id);
     if (!c) continue;
-    const mine = !c.occupants || r.occupants.includes(actorId);
+    const mine = !c.occupants || t?.suites || r.occupants.includes(actorId);
     if (!mine) continue;
     if (c.changes.length) { changes.push(...c.changes); sources.push({ name: r.name ?? c.name, text: c.short }); }
     if (c.reminder) reminders.push({ name: r.name ?? c.name, text: c.reminder });
@@ -351,7 +388,7 @@ export function residentBenefits(state, actorId) {
     if (!room || room.damaged) continue;
     const e = mobiliaEffect(m, room.id);
     if (!e) continue;
-    if (e.occupants && !room.occupants.includes(actorId)) continue;
+    if (e.occupants && !t?.suites && !room.occupants.includes(actorId)) continue;
     const label = `${f.name ?? m.name} (${room.name ?? comodoOf(room.id)?.name})`;
     let fx = e.changes ?? [];
     if (e.skillUp) {

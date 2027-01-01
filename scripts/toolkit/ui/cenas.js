@@ -31,11 +31,11 @@ export const chipFilter = (action, options, current, label) => `<div class="t20t
 
 /**
  * Cartão de escolha: ícone, nome, valor à direita, uma linha de texto e um aviso.
- * `data`: atributos do botão; `locked` troca o ícone por um cadeado e apaga o nome, mas o cartão continua clicável.
+ * `img`: imagem da Biblioteca no lugar do ícone; `data`: atributos do botão; `locked` troca o ícone por um cadeado e apaga o nome, mas o cartão continua clicável.
  */
-export const pickCard = ({ icon = 'star', name, value = '', valueTone = 'gold', text = '', side = '', warn = '', selected = false, locked = false, disabled = false, data = {}, title = '' }) =>
+export const pickCard = ({ icon = 'star', img = '', name, value = '', valueTone = 'gold', text = '', side = '', warn = '', selected = false, locked = false, disabled = false, data = {}, title = '' }) =>
   `<button type="button" class="t20tk-cn-card${locked ? ' is-locked' : ''}"${attrs({ ...data, title: title || null, 'aria-pressed': String(!!selected), disabled })}>
-    <span class="t20tk-cn-card-top">${ico(locked ? 'lock' : icon)}<b>${escapeHtml(name)}</b>${value !== '' ? `<em data-tone="${locked ? '' : valueTone}">${escapeHtml(value)}</em>` : ''}</span>
+    <span class="t20tk-cn-card-top">${locked ? ico('lock') : img ? `<img src="${escapeHtml(img)}" alt="" loading="lazy">` : ico(icon)}<b>${escapeHtml(name)}</b>${value !== '' ? `<em data-tone="${locked ? '' : valueTone}">${escapeHtml(value)}</em>` : ''}</span>
     ${text || side ? `<span class="t20tk-cn-card-text"><span>${escapeHtml(text)}</span>${side ? `<strong>${escapeHtml(side)}</strong>` : ''}</span>` : ''}
     ${warn ? `<span class="t20tk-cn-card-warn">${escapeHtml(warn)}</span>` : ''}
   </button>`;

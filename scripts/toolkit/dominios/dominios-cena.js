@@ -5,7 +5,7 @@
 import { escapeHtml } from '../core/t20.js';
 import { ico } from '../ui/frame.js';
 import { attrs } from '../ui/cenas.js';
-import { UNIDADES, construcaoOf, terrenoOf, unidadeOf, eventoOf, fortification, maxBuildings, has, armyPower, battleOutcome } from './dominios-rules.js';
+import { UNIDADES, construcaoOf, terrenoOf, unidadeOf, eventoOf, fortification, maxBuildings, commonBuildings, isUnique, has, armyPower, battleOutcome } from './dominios-rules.js';
 
 /** Número em português: 5,25. */
 export const lo = v => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
@@ -22,21 +22,23 @@ const ICONS = {
   'pista-de-arquearia': 'target', 'sala-de-mapas': 'map', 'torre-de-guarnicao': 'shield', 'posto-de-pedagio': 'coins',
   bazar: 'store', caravancara: 'backpack', emporio: 'store', esconderijo: 'skull', taverna: 'flame', 'antro-de-jogatina': 'dice', 'arena-clandestina': 'swords', palco: 'star',
   santuario: 'star', 'circulo-de-pedras': 'target', relicario: 'sun', 'estante-de-pergaminhos': 'scroll', 'poco-de-adivinhacao': 'eye', 'pedra-de-maldicoes': 'skull', 'sala-de-meditacao': 'moon',
+  'guilda-dos-arqueiros': 'target', 'restaurante-barril-de-fogo': 'flame', 'a-torre-de-loras': 'castle', 'estabulo-dos-cavalaricos': 'home', 'templo-biblioteca-de-tibar': 'sun',
+  'orquestra-vazia': 'star', 'filial-do-presunto': 'store', 'a-guarda-de-karst': 'shield', 'capela-da-guerra': 'swords', 'pier-dos-piratas': 'export', 'exclave-kovith': 'hammer',
   'arena-arcana': 'zap', 'circulo-de-poder': 'target', 'linhas-misticas': 'zap'
 };
 export const buildingIcon = c => ICONS[c?.id] ?? GROUP_ICON[c?.skill] ?? 'home';
 export const UNIT_ICON = { camponeses: 'users', milicia: 'swords', bandidos: 'skull', guardas: 'shield', arqueiros: 'target', caes: 'zap', cavaleiros: 'crown' };
 
 const FARMS = ['fazenda', 'celeiro', 'moinho', 'adega', 'madeireira', 'cabana-de-caca', 'mina'];
-const SHOPS = ['feira', 'mercado', 'bazar', 'emporio', 'porto', 'docas', 'caravancara', 'taverna', 'botica'];
+const SHOPS = ['feira', 'mercado', 'bazar', 'emporio', 'porto', 'docas', 'caravancara', 'taverna', 'botica', 'restaurante-barril-de-fogo', 'filial-do-presunto', 'pier-dos-piratas'];
 /** Telhado do lote: diz o tipo da construção antes de ler o nome. */
 export function roofOf(c) {
   if (!c) return 'casa';
   if (SHOPS.includes(c.id)) return 'toldo';
   if (FARMS.includes(c.id)) return 'arco';
-  if (c.skill === 'reli') return 'templo';
-  if (c.skill === 'mist') return 'torre';
-  if (c.skill === 'guer' || c.recruit || ['forte', 'castelo', 'palicada', 'muralha', 'torre-de-vigia', 'masmorra'].includes(c.id)) return 'ameias';
+  if (c.skill === 'reli' || c.id === 'templo-biblioteca-de-tibar') return 'templo';
+  if (c.skill === 'mist' || c.id === 'a-torre-de-loras') return 'torre';
+  if (c.skill === 'guer' || c.recruit || ['forte', 'castelo', 'palicada', 'muralha', 'torre-de-vigia', 'masmorra', 'guilda-dos-arqueiros', 'a-guarda-de-karst', 'capela-da-guerra'].includes(c.id)) return 'ameias';
   return 'casa';
 }
 
@@ -45,6 +47,7 @@ function lotStatus(d, c, person) {
   if (c.recruit) return { text: `${d.units[c.recruit] ?? 0} em serviço` };
   const gain = d.turn.gains?.[c.id];
   if (gain !== undefined) return { text: `${gain >= 0 ? '+' : '−'}${lo(Math.abs(gain))} LO neste turno`, tone: gain > 0 ? 'pos' : '' };
+  if (c.council) return { text: 'Para quem administra' };
   const who = person(c.id);
   if (!who) return null;
   if (c.changes.length || c.dynamic || c.choice) return { text: `Na ficha de ${who}` };
@@ -60,16 +63,17 @@ export function mapHTML(d, { person = () => '', select = false, sel = '', next =
   const max = maxBuildings(d) + extraLots;
   const chosen = construcaoOf(sel);
   const ghost = chosen && !has(d, sel) ? chosen : null;
-  const lots = d.buildings.map(id => {
+  const common = commonBuildings(d).length, unique = d.buildings.length - common;
+  const lots = [...d.buildings].sort((a, b) => isUnique(a) - isUnique(b)).map(id => {
     const c = construcaoOf(id);
     const st = lotStatus(d, c, person);
     const tag = select ? 'button' : 'div';
-    return `<${tag}${select ? ' type="button"' : ''} class="t20tk-dm-lot"${attrs(select ? { 'data-action': 'lot', 'data-building': id, 'aria-pressed': String(sel === id) } : {})}>
+    return `<${tag}${select ? ' type="button"' : ''} class="t20tk-dm-lot${c.unique ? ' is-unique' : ''}"${attrs(select ? { 'data-action': 'lot', 'data-building': id, 'aria-pressed': String(sel === id) } : {})}>
       <i class="t20tk-dm-roof" data-roof="${roofOf(c)}" aria-hidden="true"></i>
       <span class="t20tk-dm-lot-body"><b>${ico(buildingIcon(c))}<span>${escapeHtml(c.name)}</span></b><span>${escapeHtml(c.short)}</span>${st ? `<small${st.tone ? ` data-tone="${st.tone}"` : ''}>${escapeHtml(st.text)}</small>` : ''}</span>
     </${tag}>`;
   });
-  const free = Math.max(0, max - d.buildings.length);
+  const free = Math.max(0, max - common);
   const row = (cols - (d.buildings.length % cols)) % cols || cols;
   const shown = compact ? Math.min(free, row) : free;
   for (let i = 0; i < shown; i++) {
@@ -90,7 +94,7 @@ export function mapHTML(d, { person = () => '', select = false, sel = '', next =
   const troops = UNIDADES.filter(u => d.units[u.id]).map(u => `<span class="t20tk-dm-troop">${ico(UNIT_ICON[u.id])}${escapeHtml(u.name)} × ${d.units[u.id]}</span>`).join('');
   return `<section class="t20tk-dm-map${d.mystic ? ' is-mystic' : ''}" aria-label="Mapa do domínio">
     ${d.mystic ? '' : '<svg class="t20tk-dm-sky" viewBox="0 0 824 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H824V12C700 40 560 34 430 26C290 18 150 10 0 38Z"/></svg>'}
-    <header class="t20tk-dm-maphead"><b>${escapeHtml(terrenoOf(d.terrain).name)}${d.river ? ' com rio ou mar' : ''} · ${d.buildings.length} de ${max} construções</b><span>${next ? `O nível ${next} abre mais 3 lotes` : 'Nível máximo desta terra'}</span></header>
+    <header class="t20tk-dm-maphead"><b>${escapeHtml(terrenoOf(d.terrain).name)}${d.river ? ' com rio ou mar' : ''} · ${common} de ${max} construções${unique ? ` e ${unique} ${unique === 1 ? 'única' : 'únicas'}` : ''}</b><span>${next ? `O nível ${next} abre mais 3 lotes` : 'Nível máximo desta terra'}</span></header>
     ${threats ? `<div class="t20tk-dm-threats">${threats}</div>` : ''}
     <div class="t20tk-dm-land">${d.mystic ? '' : '<i class="t20tk-dm-road" aria-hidden="true"></i>'}
       ${fort ? `<span class="t20tk-dm-fort">${ico('shield')}${escapeHtml(walls.join(' e '))}: Fortificação +${fort}</span>` : ''}

@@ -182,7 +182,90 @@ export function dominiosBatch(context) {
       await waitFor(() => pmMax(regente) === pm0 && !has(conselheira, `dominio:${id}`), { what: 'os efeitos saírem' });
     });
 
+    /* ---------- estruturas únicas (Guerra Artoniana) ---------- */
+
+    it('estruturas únicas: fora do lote, do custo e do sorteio; mudam tropas, impostos e finanças', () => {
+      assert.equal(R.ESTRUTURAS_UNICAS.length, 11);
+      const d = R.normalizeDomain({ id: 'x', level: 1, terrain: 'floresta', buildings: R.ESTRUTURAS_UNICAS.map(c => c.id) });
+      assert.lengthOf(d.buildings, 11);
+      assert.lengthOf(R.commonBuildings(d), 0);
+      assert.isTrue(R.canBuild(d, 'feira').ok, 'os três lotes continuam livres');
+      assert.match(R.canBuild(R.normalizeDomain({ id: 'x' }), 'capela-da-guerra').reason, /mestre/);
+      assert.equal(R.buildCost(R.construcaoOf('pista-de-arquearia'), false, d), R.construcaoOf('pista-de-arquearia').cost / 2);
+      assert.include(R.unitStats(d, 'arqueiros'), { damage: '1d8+8', upkeep: 0.25 });
+      assert.include(R.unitStats(d, 'camponeses'), { damage: '1d8+6', defense: 16 });
+      assert.include(R.unitStats({ ...d, buildings: [] }, 'camponeses'), { damage: '1d6', defense: 10 });
+      assert.equal(R.financeDC(d), 15);
+      assert.match(R.taxRoll(d, 'altos'), /r<=2/, 'a Filial vale mais que a Torre');
+      assert.isTrue(Roll.validate(R.taxRoll(d, 'altos')));
+      assert.match(R.taxRoll({ ...d, buildings: ['a-torre-de-loras'] }, 'altos'), /r=1/);
+      assert.deepEqual(R.boonDice(R.boonsLeft(d).map(c => c.id)), { die: '2d20kh', plus: '1d4' });
+    });
+
+    it('Baronato de Karst: pronto, com o grupo no conselho; Estábulo, Orquestra, Píer e Guarda', async () => {
+      const ready = R.dominioProntoOf('karst');
+      const made = await A.createDomain({ actor: regente, name: '[Teste] Karst', terrain: ready.terrain, river: ready.river, payer: { kind: 'stash' }, free: true, pronto: 'karst' });
+      const karst = () => A.getDomain(made.id);
+      assert.include(karst(), { level: 1, popularity: 3, treasury: 0, corte: 'inexistente', river: true });
+      assert.deepEqual(karst().council, [conselheira.id], 'quem é regente não repete no conselho');
+      await rejects(A.runOp('grant', { id: made.id, building: 'feira' }), /únicas/);
+      await rejects(A.runOp('grant', { id: made.id, building: 'pier-dos-piratas' }, { isGM: false }), /mestre/);
+      const ride = a => a.system.pericias.cava;
+      const before = Number(ride(conselheira).value);
+      for (const b of ['estabulo-dos-cavalaricos', 'orquestra-vazia', 'pier-dos-piratas', 'a-guarda-de-karst']) await A.runOp('grant', { id: made.id, building: b });
+      await rejects(A.runOp('grant', { id: made.id, building: 'orquestra-vazia' }), /já tem/);
+      await waitFor(() => ride(conselheira).treinado && ride(regente).treinado, { what: 'os dois treinados em Cavalgar' });
+      const trained = Number(ride(conselheira).value);
+      assert.isAbove(trained, before);
+      // Quem já é treinado por conta própria recebe +2 no lugar do treino, sem ir e voltar.
+      await conselheira.update({ 'system.pericias.cava.treinado': true });
+      await waitFor(() => Number(ride(conselheira).value) === trained + 2, { what: '+2 em Cavalgar' });
+      await wait(400);
+      assert.equal(Number(ride(conselheira).value), trained + 2);
+      // Orquestra: uma vez por turno.
+      assert.isTrue((await A.runOp('boon', { id: made.id, boons: ['orquestra-vazia'] })).ok);
+      assert.isFalse((await A.runOp('boon', { id: made.id, boons: ['orquestra-vazia'] })).ok);
+      // Píer: aposta 1 LO e ganha 1d4+1.
+      const tax = await A.runOp('taxes', { id: made.id, level: 'medios', rolls: { tax: 2, pier: 4 }, pierTest: 25 });
+      assert.equal(tax.lines.find(l => /Píer/.test(l.name)).value, 3);
+      assert.equal(karst().treasury, 5);
+      assert.equal((await A.runOp('levy', { id: made.id, rolls: { units: 2 } })).units, 3, '+1 unidade com a Guarda de Karst');
+      await A.runOp('endTurn', { id: made.id });
+      assert.lengthOf(R.boonsLeft(karst()), 1, 'volta no turno seguinte');
+      await A.runOp('remove', { id: made.id });
+      await waitFor(() => !has(conselheira, `dominio:${made.id}`), { what: 'o efeito sair' });
+      await conselheira.update({ 'system.pericias.cava.treinado': false });
+    });
+
     /* ---------- janela ---------- */
+
+    it('Biblioteca: acha a opção pelo nome e solta a construção na ficha sem copiar o item', async () => {
+      const L = await tk('core/library-items.js');
+      assert.deepEqual(L.libraryKind({ type: 'tesouro', name: 'Forja (construção)' }), { kind: 'construcao', name: 'Forja' });
+      assert.deepEqual(L.libraryKind({ type: 'comodo', name: 'Adega' }), { kind: 'comodo', name: 'Adega' });
+      assert.isNull(L.libraryKind({ type: 'tesouro', name: 'Bastão (quebrado)' }));
+      const same = Array.from({ length: 6 }, (_, i) => ({ type: 'tesouro', name: `Obra ${i} (construção)`, img: 'a.webp', uuid: String(i) }));
+      assert.equal(L.indexLibrary([...same, { type: 'tesouro', name: 'Forja (construção)', img: 'b.webp', uuid: 'f' }]).get('construcao:forja').img, 'b.webp');
+      assert.equal(L.indexLibrary(same).get('construcao:obra 0').img, '', 'imagem repetida não conta');
+      const r = await A.runOp('create', { name: '[Teste] Solta', regentId: regente.id, free: true, level: 1, treasury: 9 });
+      const app = await openApp(() => game.t20Toolkit.dominios.open({ actor: regente, id: r.id }), { selector: '.t20tk-dominios' });
+      const item = await Item.create({ name: 'Capela da Guerra (construção)', type: 'tesouro' });
+      try {
+        app.element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: Object.assign(new DataTransfer(), {}) })); // sem item: nada acontece
+        const dataTransfer = new DataTransfer();
+        dataTransfer.setData('text/plain', JSON.stringify(item.toDragData()));
+        app.element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+        const yes = await waitFor(() => document.querySelector('dialog.t20tk-dialog button[data-action="yes"], .t20tk-dialog button[data-action="yes"]'), { what: 'a pergunta' });
+        assert.lengthOf(A.getDomain(r.id).buildings, 0, 'só depois do sim');
+        yes.click();
+        await waitFor(() => A.getDomain(r.id).buildings.includes('capela-da-guerra'), { what: 'a estrutura no domínio' });
+        assert.lengthOf([...A.domainActor(r.id).items], 0, 'o item não é copiado');
+      } finally {
+        await app.close();
+        await item.delete();
+        await A.runOp('remove', { id: r.id });
+      }
+    });
 
     it('janela: lista, turno e novo domínio', async () => {
       const r = await A.runOp('create', { name: '[Teste] Vale', regentId: regente.id, free: true, level: 3, corte: 'rica', treasury: 20 });

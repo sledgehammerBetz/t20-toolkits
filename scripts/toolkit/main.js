@@ -145,6 +145,7 @@ if (globalThis.Hooks?.once) {
     import('./mesa/mesa-actions.js').then(m=>m.installMesa()).catch(error=>console.error('[T20 Toolkit] Mesa:',error));
     import('./negocios/negocios-actions.js').then(m=>m.installNegocios()).catch(error=>console.error('[T20 Toolkit] Negócios:',error));
     import('./dominios/dominios-actions.js').then(m=>m.installDominios()).catch(error=>console.error('[T20 Toolkit] Domínios:',error));
+    import('./core/library-items.js').then(m=>m.installLibrary()).catch(error=>console.error('[T20 Toolkit] Biblioteca:',error));
     import('./bases/bases-actions.js').then(m=>m.installBases()).catch(error=>console.error('[T20 Toolkit] Bases:',error));
     import('./combate/criticos-actions.js').then(m=>m.installCriticos()).catch(error=>console.error('[T20 Toolkit] Críticos:',error));
     try { installBarra(); } catch(error) { console.error('[T20 Toolkit] Barra do personagem:',error); }

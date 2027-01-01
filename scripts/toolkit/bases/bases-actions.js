@@ -19,12 +19,13 @@ import { registerGmAction, gmCall, isActiveGM } from '../core/socket.js';
 import { postCard } from '../ui/chat.js';
 import { grantTemp } from '../core/temporarios.js';
 import { rollAsOwner, installRemoteRolls } from '../core/remote-roll.js';
+import { withLibrary } from '../core/library-items.js';
 import { registerStructureProvider, syncStructures } from '../core/structures.js';
 import { getStash, groupMembers } from '../grupo/grupo-actions.js';
 import { inGroupFolder } from '../grupo/pasta.js';
 import {
   PORTES, TIPOS, BUILD_COST, BUILD_DC, BUY_FACTOR, porteOf, tipoOf, comodoOf, comodoByName, mobiliaOf, mobiliaByName,
-  baseState, maxRooms, sculptorPrice, roomDC, upgradeCost, reformCost, repairCost, canBuildRoom, canInstall, security,
+  baseState, maxRooms, sculptorPrice, buildDCOf, upkeepFor, manaPool, upgradeCost, reformCost, repairCost, canBuildRoom, canInstall, security,
   residentBenefits, mergeChanges, treasureBonus, incomeOf, patamar, adventureStartNotes
 } from './bases-rules.js';
 
@@ -69,7 +70,7 @@ const html = (short, text, page) => `<p><strong>${short}.</strong>${text ? ` ${t
 export function comodoData(c, existing = 0) {
   return {
     name: existing ? `${c.name} ${existing + 1}` : c.name, type: 'comodo', img: ROOM_IMG,
-    system: { preco: c.cost, residentes: true, description: { value: html(c.short, c.reminder ?? c.start ?? '', c.homebrew ? 'Homebrew do mestre' : PAGE_ROOMS) } },
+    system: { preco: c.cost, residentes: true, description: { value: html(c.short, c.reminder ?? c.start ?? '', c.homebrew ? 'Homebrew do mestre' : c.only ? tipoOf(c.only).source : PAGE_ROOMS) } },
     flags: { [F]: { comodo: c.id } }
   };
 }
@@ -81,6 +82,30 @@ export function mobiliaData(m, room = null) {
     system: { preco: m.price, residentes: true, description: { value: html(m.short, [...new Set(notes)].join(' '), m.homebrew ? 'Homebrew do mestre' : PAGE_FURNITURE) } },
     flags: { [F]: { mobilia: m.id, room } }
   };
+}
+
+/** Item novo para a base: com a imagem e o texto da Biblioteca, se houver, e sempre sem efeitos. */
+const roomItem = (c, existing) => withLibrary('comodo', c.name, comodoData(c, existing));
+const furnitureItem = m => withLibrary('mobilia', m.name, mobiliaData(m, null));
+
+/**
+ * Cômodo ou mobília da Biblioteca solto na ficha do sistema: o Toolkit já dá esses bônus aos residentes, e o botão
+ * "Adicionar efeitos aos residentes" somaria de novo. Saem só os efeitos passivos que ele aplica; os de uso ficam.
+ */
+export function repeatedEffects(item) {
+  const key = ch => String(ch.key).replace(/\.(bonus|value)$/, '');
+  const entry = item.type === 'comodo' ? comodoOf(item.flags?.[F]?.comodo) ?? comodoByName(item.name) : mobiliaOf(item.flags?.[F]?.mobilia) ?? mobiliaByName(item.name);
+  const ours = new Set([...(entry?.changes ?? []), ...Object.values(entry?.where ?? {}).flatMap(w => w.changes ?? [])].map(key));
+  return [...(item.effects ?? [])].filter(e => !e.flags?.tormenta20?.onuse && e.changes?.length && e.changes.every(ch => ours.has(key(ch)))).map(e => e.id);
+}
+
+/* ---------- reserva coletiva de PM ---------- */
+
+/** { max, value } da reserva da base (Residência Paterfax), ou null. */
+export function poolOf(base) {
+  const pms = residentIds(base).map(id => game.actors.get(id)).filter(Boolean).map(a => Number(a.system?.attributes?.pm?.max) || 0);
+  const max = manaPool(stateOf(base), pms);
+  return max === null ? null : { max, value: Math.max(0, max - (Number(base.flags?.[F]?.pmGastos) || 0)) };
 }
 
 /* ---------- pagamento ---------- */
@@ -168,19 +193,21 @@ const OPS = {
     if (draftId && draftKind(draft) !== 'bases') throw new Error('Essa ficha já foi concluída ou apagada.');
     const t = tipoOf(tipo);
     if (!t) throw new Error('Escolha o tipo da base.');
-    const p = porteOf(mode === 'construir' ? 'min' : porte);
+    if (t.special && mode !== 'receber') throw new Error(`${t.label} é recompensa de aventura: o mestre a entrega sem custo.`);
+    const p = porteOf(t.porte ?? (mode === 'construir' ? 'min' : porte));
     if (mode === 'receber') gmOnly(user, 'dá uma base de recompensa');
     const cost = mode === 'construir' ? BUILD_COST : mode === 'comprar' ? p.cost * BUY_FACTOR : 0;
     if (!user.isGM && !residents.some(id => game.actors.get(id)?.testUserPermission(user, 'OWNER'))) throw new Error('Inclua o seu personagem como residente.');
     const paidBy = cost ? await payFrom(payer, cost, user) : null;
     if (!success) return { ok: false, cost, paidBy };
-    const system = { tipo: t.label, porte: p.id, rooms: p.rooms, seguranca: { base: 0, bonus: 0 }, residentes: residents.filter(id => game.actors.get(id)?.type === 'character') };
+    const system = { tipo: t.label, porte: p.id, rooms: t.rooms ?? p.rooms, seguranca: { base: t.securityBase ?? 0, bonus: 0 }, residentes: residents.filter(id => game.actors.get(id)?.type === 'character') };
     if (draft) await draft.update({ system, [`flags.${F}.base`]: true, [`flags.${F}.-=novo`]: null });
     const base = draft ?? await Actor.create({
       name: String(name ?? '').trim() || `Base ${t.label}`, type: 'bases', img: BASE_IMG,
       ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER },
       system, flags: { [F]: { base: true } }, ...inGroupFolder()
     });
+    if (t.start) await base.createEmbeddedDocuments('Item', await Promise.all(t.start.map((id, i) => roomItem(comodoOf(id), t.start.slice(0, i).filter(x => x === id).length))));
     await syncBase(base);
     return { ok: true, cost, paidBy, baseId: base.id };
   },
@@ -197,7 +224,7 @@ const OPS = {
     const paidBy = free ? null : await payFrom(payer, cost, user);
     if (!success) return { ok: false, cost, paidBy };
     const same = state.rooms.filter(r => r.id === c.id).length;
-    const [item] = await base.createEmbeddedDocuments('Item', [comodoData(c, same)]);
+    const [item] = await base.createEmbeddedDocuments('Item', [await roomItem(c, same)]);
     await syncBase(base);
     return { ok: true, cost, paidBy, itemId: item.id, name: item.name };
   },
@@ -207,7 +234,7 @@ const OPS = {
     if (!canManage(base, user)) throw new Error('Sem permissão nessa base.');
     sinceFree(free, user);
     const up = upgradeCost(stateOf(base));
-    if (!up) throw new Error('A base já é suprema.');
+    if (!up) throw new Error('Essa base não pode ser ampliada.');
     const paidBy = free ? null : await payFrom(payer, up.cost, user);
     if (!success) return { ok: false, cost: free ? 0 : up.cost, paidBy };
     await base.update({ 'system.porte': up.porte, 'system.rooms': porteOf(up.porte).rooms });
@@ -223,6 +250,7 @@ const OPS = {
     const t = tipoOf(tipo);
     if (!t) throw new Error('Escolha o novo tipo.');
     if (tipoOf(base.system.tipo)?.id === t.id) throw new Error(`A base já é ${t.label}.`);
+    if (t.special || tipoOf(base.system.tipo)?.special) throw new Error(`${(t.special ? t : tipoOf(base.system.tipo)).label} é uma base especial: não entra em reforma.`);
     const r = reformCost(stateOf(base));
     const paidBy = free ? null : await payFrom(payer, r.cost, user);
     if (!success) return { ok: false, cost: free ? 0 : r.cost, paidBy };
@@ -239,7 +267,7 @@ const OPS = {
     if (!m) throw new Error('Mobília desconhecida.');
     const cost = free ? 0 : priceFor(payer, m.price);
     const paidBy = free ? null : await payFrom(payer, cost, user);
-    const [item] = await base.createEmbeddedDocuments('Item', [mobiliaData(m, null)]);
+    const [item] = await base.createEmbeddedDocuments('Item', [await furnitureItem(m)]);
     let placed = null;
     if (room) {
       const check = canInstall(stateOf(base), item.id, room);
@@ -350,8 +378,9 @@ const OPS = {
     gmOnly(user, 'abre a aventura da base');
     const base = getBase(baseId);
     const state = stateOf(base);
-    const upkeep = porteOf(state.porte).upkeep;
+    const upkeep = upkeepFor(state);
     let paidBy = null, damaged = null;
+    if (!upkeep) pay = true;
     if (pay && !free) paidBy = await payFrom(payer, upkeep, user);
     if (!pay) {
       const working = state.rooms.filter(r => !r.damaged);
@@ -386,6 +415,19 @@ const OPS = {
     if (tc > 0) await target.update(coinUpdate(addCoins(coinsOf(target), tc)));
     await base.setFlag(F, 'lastIncome', Date.now());
     return { ok: true, to, tc, receivedBy: target.name };
+  },
+
+  /** Reserva coletiva de PM: `spend` tira, e negativo devolve (1 por dia). */
+  async pool({ baseId, spend = 1 }, user) {
+    const base = getBase(baseId);
+    if (!canManage(base, user)) throw new Error('Sem permissão nessa base.');
+    const p = poolOf(base);
+    if (!p) throw new Error('Essa base não tem reserva de PM.');
+    const n = Math.floor(Number(spend) || 0);
+    if (n > p.value) throw new Error(`A reserva tem só ${p.value} PM.`);
+    const value = Math.min(p.max, p.value - n);
+    await base.setFlag(F, 'pmGastos', p.max - value);
+    return { ok: true, value, max: p.max };
   },
 
   async sync({ baseId }) { return syncBase(getBase(baseId)); }
@@ -439,7 +481,7 @@ const paidNote = r => (r.cost ? `${formatTC(toTC(r.cost))}${r.paidBy ? ` pagos p
 
 export async function constructBase({ actor, name, tipo, mode = 'construir', porte = 'min', payer, skill = 'nobr', bonus = 0, residents = [], draftId = null }) {
   const t = tipoOf(tipo);
-  const p = porteOf(mode === 'construir' ? 'min' : porte);
+  const p = porteOf(t?.porte ?? (mode === 'construir' ? 'min' : porte));
   const cost = mode === 'construir' ? BUILD_COST : mode === 'comprar' ? p.cost * BUY_FACTOR : 0;
   if (mode !== 'construir') {
     if (cost && !canPay(payer, cost)) throw new Error(`${payerActor(payer)?.name ?? 'Quem paga'} não tem ${formatTC(toTC(cost))}.`);
@@ -456,14 +498,14 @@ export async function buildRoom({ actor, base, comodo, payer, skill = 'nobr', bo
   const c = comodoOf(comodo);
   const check = canBuildRoom(stateOf(base), comodo);
   if (!check.ok) throw new Error(check.reason);
-  const res = await attempt({ actor, payer, cost: priceFor(payer, c.cost), dc: roomDC(base.system.porte), skill, bonus, title: `Construir ${c.name}`, free, op: 'buildRoom', payload: { baseId: base.id, comodo } });
+  const res = await attempt({ actor, payer, cost: priceFor(payer, c.cost), dc: buildDCOf(stateOf(base)), skill, bonus, title: `Construir ${c.name}`, free, op: 'buildRoom', payload: { baseId: base.id, comodo } });
   await postCard(actor, { tool: 'bases', tone: res.ok ? 'success' : 'warning', title: res.ok ? `${res.name} construído` : `${c.name}: a obra não deu certo`, subtitle: base.name, rows: [['Benefício', c.short], ['Custo', paidNote(res)]] });
   return res;
 }
 
 export async function upgradeBase({ actor, base, payer, skill = 'nobr', bonus = 0, free = false }) {
   const up = upgradeCost(stateOf(base));
-  if (!up) throw new Error('A base já é suprema.');
+  if (!up) throw new Error('Essa base não pode ser ampliada.');
   const res = await attempt({ actor, payer, cost: up.cost, dc: up.dc, skill, bonus, title: `Ampliar ${base.name}`, free, op: 'upgrade', payload: { baseId: base.id } });
   await postCard(actor, { tool: 'bases', tone: res.ok ? 'success' : 'warning', title: res.ok ? `Base ampliada: ${up.label}` : 'A ampliação não deu certo', subtitle: base.name, rows: [['Cômodos', String(porteOf(up.porte).rooms)], ['Custo', paidNote(res)]] });
   return res;
@@ -499,7 +541,7 @@ export async function startAdventure({ base, pay = true, payer = null, damageId 
   const res = await baseOp('adventureStart', { baseId: base.id, pay, payer, damageId, free });
   await postCard(null, {
     tool: 'bases', tone: res.damaged ? 'warning' : 'info', title: 'Início da aventura', subtitle: base.name,
-    rows: [['Manutenção', res.upkeep ? `${formatTC(toTC(res.upkeep))}${res.paidBy ? ` pagos por ${res.paidBy}` : ''}` : (pay ? 'sem custo' : 'não paga')], ['Cômodo danificado', res.damaged ?? '']],
+    rows: [['Manutenção', !upkeepFor(stateOf(base)) ? 'não tem' : res.upkeep ? `${formatTC(toTC(res.upkeep))}${res.paidBy ? ` pagos por ${res.paidBy}` : ''}` : (pay ? 'sem custo' : 'não paga')], ['Cômodo danificado', res.damaged ?? '']],
     items: [...res.temp.map(t => ({ name: `${t.name}: ${t.value} PM temporários`, note: `Ala dos Criados (${t.formula})` })), ...res.notes.map(n => ({ name: n.name, note: n.text }))],
     itemsTitle: res.temp.length || res.notes.length ? 'Para esta aventura' : ''
   });
@@ -542,6 +584,11 @@ export function installBases() {
     if ('residentes' in s || 'porte' in s || 'tipo' in s || 'seguranca' in s || 'name' in change || 'img' in change) later(actor);
   });
   for (const hook of ['createItem', 'deleteItem', 'updateItem']) Hooks.on(hook, item => { if (item.parent?.type === 'bases') later(item.parent); });
+  Hooks.on('createItem', item => {
+    if (!isActiveGM() || item.parent?.type !== 'bases' || !['comodo', 'mobilia'].includes(item.type)) return;
+    const ids = repeatedEffects(item);
+    if (ids.length) item.deleteEmbeddedDocuments('ActiveEffect', ids).catch(e => console.error('[T20 Toolkit] Bases:', e));
+  });
   Hooks.on('deleteActor', actor => { if (actor.type === 'bases' && isActiveGM()) syncStructures([]).catch(e => console.error('[T20 Toolkit] Bases:', e)); });
 }
 
