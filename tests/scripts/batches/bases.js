@@ -322,7 +322,7 @@ export function basesBatch(context) {
 
     it('bases de aventura: Torre dos Libertadores e Residência Paterfax', async () => {
       await rejects(A.runOp('create', { name: '[Teste] T', tipo: 'torre-dos-libertadores', mode: 'construir', residents: [nobre.id] }), /recompensa/);
-      const pv = Number(nobre.system.attributes.pv.max), defesa = Number(guerreira.system.attributes.defesa.value);
+      const pv = Number(guerreira.system.attributes.pv.max), defesa = Number(guerreira.system.attributes.defesa.value);
       const t = game.actors.get((await A.runOp('create', { name: '[Teste] Torre', tipo: 'torre-dos-libertadores', mode: 'receber', residents: [nobre.id, guerreira.id] })).baseId);
       const state = A.stateOf(t);
       assert.deepEqual(state.rooms.map(r => r.id).sort(), ['cristal-dimensional', 'quarto-adicional', 'runa-de-levitacao', 'suite']);
@@ -330,12 +330,12 @@ export function basesBatch(context) {
       assert.equal(R.upkeepFor(state), 800);
       assert.equal(R.security(state).total, 17);
       assert.isNull(R.upgradeCost(state));
-      await waitFor(() => Number(nobre.system.attributes.pv.max) === pv + 3, { what: 'a suíte para todos' });
+      await waitFor(() => Number(guerreira.system.attributes.pv.max) === pv + 3, { what: 'a suíte para todos' });
       assert.equal(Number(guerreira.system.attributes.defesa.value), defesa, 'o +5 só vale dentro da torre: é lembrete');
       await rejects(A.runOp('reform', { baseId: t.id, tipo: 'movel', success: true, free: true }), /especial/);
       assert.match((await A.runOp('buildRoom', { baseId: t.id, comodo: 'quarto-adicional', free: true })).name, /2$/);
       await t.delete();
-      await waitFor(() => Number(nobre.system.attributes.pv.max) === pv, { what: 'a suíte sair' });
+      await waitFor(() => Number(guerreira.system.attributes.pv.max) === pv, { what: 'a suíte sair' });
       const p = game.actors.get((await A.runOp('create', { name: '[Teste] Paterfax', tipo: 'residencia-paterfax', mode: 'receber', residents: [nobre.id, guerreira.id] })).baseId);
       assert.equal(R.upkeepFor(A.stateOf(p)), 0);
       assert.match(R.canBuildRoom(A.stateOf(p), 'runa-de-levitacao').reason, /Torre/);
